@@ -2,19 +2,51 @@
 import { ClientRouter } from 'astro:transitions';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import LuckyDraw from '../components/LuckyDraw.astro';
+import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
 import '../styles/global.css';
-import path from 'path';
 
 interface Props {
   title: string;
   description?: string;
+  ogImage?: string;
+  keywords?: string[];
+  canonicalPath?: string;
+  jsonLd?: Record<string, any> | null;
 }
 
 const {
   title,
   description = 'Itsme - Shop in áo DTG chất lượng cao, theo yêu cầu tại 80 Bà Triệu, TP. Huế. Miễn phí thiết kế theo phong cách riêng, hình in sắc nét, thoáng mịn. Nuông chiều mọi cá tính.',
+  ogImage,
+  keywords = DEFAULT_MARKETING_CONFIG.seoKeywords,
+  canonicalPath = '/',
+  jsonLd = null,
 } = Astro.props;
+
 const { BASE_URL } = import.meta.env;
+const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.siteUrl).toString();
+const metaKeywords = Array.from(
+  new Set([...keywords, ...DEFAULT_MARKETING_CONFIG.seoKeywords]),
+).join(', ');
+
+const localBusinessSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ClothingStore',
+  name: 'ITSME DTG Studio',
+  slogan: 'Nuông chiều mọi cá tính',
+  url: SITE_CONFIG.siteUrl,
+  telephone: '+84392350929',
+  email: SITE_CONFIG.email,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: '80 Bà Triệu',
+    addressLocality: 'TP. Huế',
+    addressRegion: 'Thừa Thiên Huế',
+    addressCountry: 'VN',
+  },
+  sameAs: [SITE_CONFIG.zaloUrl],
+};
 ---
 
 <!doctype html>
@@ -23,11 +55,30 @@ const { BASE_URL } = import.meta.env;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    <meta name="keywords" content={metaKeywords} />
+    <link rel="canonical" href={canonicalUrl} />
     <title>{title}</title>
+
+    <!-- Open Graph / Zalo & Facebook Share Preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ITSME DTG Studio" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
+
+    <script type="application/ld+json" set:html={JSON.stringify(localBusinessSchema)} />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+
     <link
       rel="icon"
       type="image/svg+xml"
-      href={path.join(BASE_URL, 'favicon.svg')}
+      href={withBase(BASE_URL, 'favicon.svg')}
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -82,11 +133,40 @@ const { BASE_URL } = import.meta.env;
     class="min-h-screen flex flex-col bg-paper font-sans text-ink antialiased transition-colors duration-300"
     transition:animate="initial"
   >
+    <!-- Live Announcement Promo Bar (Controlled from Google Sheet "Từ khóa & Tiếp cận") -->
+    <div
+      id="itsme-announcement-bar"
+      class="relative border-b border-accent/25 bg-accent/12 px-3 py-1.5 text-center text-[11px] text-ink sm:px-6 sm:text-xs"
+    >
+      <div class="mx-auto flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pr-6">
+        <span data-ann-vi class="lang-vi font-normal">{DEFAULT_MARKETING_CONFIG.announcement.vi}</span>
+        <span data-ann-en class="lang-en font-normal">{DEFAULT_MARKETING_CONFIG.announcement.en}</span>
+        <a
+          id="itsme-announcement-cta"
+          href={DEFAULT_MARKETING_CONFIG.announcement.ctaUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-paper transition-opacity hover:opacity-90"
+        >
+          <span data-ann-cta-vi class="lang-vi">{DEFAULT_MARKETING_CONFIG.announcement.ctaVi}</span>
+          <span data-ann-cta-en class="lang-en">{DEFAULT_MARKETING_CONFIG.announcement.ctaEn}</span>
+        </a>
+      </div>
+      <button
+        id="itsme-announcement-close"
+        type="button"
+        aria-label="Đóng thông báo / Dismiss banner"
+        class="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-xs text-muted hover:text-ink"
+      >
+        ✕
+      </button>
+    </div>
+
     <!-- Compact Full-Width Top Header: Brand Left | DTG Info + Controls Right -->
     <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/90 backdrop-blur-md">
-      <div class="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
+      <div class="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
         <!-- Left: Brand & Slogan -->
-        <a href={BASE_URL} class="group flex flex-wrap items-baseline gap-x-2.5">
+        <a href={withBase(BASE_URL)} class="group flex flex-wrap items-baseline gap-x-2.5">
           <span class="font-display text-2xl font-semibold tracking-wide text-ink transition-colors group-hover:text-accent sm:text-3xl">
             ITSME
           </span>
@@ -96,31 +176,61 @@ const { BASE_URL } = import.meta.env;
           </span>
         </a>
 
-        <!-- Right: Shop Info (aligned horizontally) + Zalo + VI/EN + Theme -->
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <p class="hidden text-xs font-normal text-muted lg:block xl:text-sm">
+        <!-- Right: Shop Info + Wishlist + Zalo + Messenger (auto) + VI/EN + Theme -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+          <p class="hidden text-xs font-normal text-muted xl:block">
             <span class="lang-vi">
-              Shop in áo DTG chất lượng cao, theo yêu cầu • <strong class="font-medium text-ink">80 Bà Triệu, TP. Huế</strong>
+              In áo DTG theo yêu cầu • <strong class="font-medium text-ink">{SITE_CONFIG.addressVi}</strong>
             </span>
             <span class="lang-en">
-              High-quality Custom DTG T-Shirt Printing • <strong class="font-medium text-ink">80 Ba Trieu, Hue City</strong>
+              Custom DTG Printing • <strong class="font-medium text-ink">{SITE_CONFIG.addressEn}</strong>
             </span>
           </p>
 
+          <!-- Saved Favorites Quick Button -->
+          <button
+            id="wishlist-open-btn"
+            type="button"
+            aria-label="Xem danh sách mẫu yêu thích"
+            class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent"
+          >
+            <span class="text-rose-400" aria-hidden="true">♥</span>
+            <span class="hidden sm:inline lang-vi">Đã lưu</span>
+            <span class="hidden sm:inline lang-en">Saved</span>
+            <span
+              id="wishlist-count-badge"
+              class="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-semibold text-accent"
+            >
+              0
+            </span>
+          </button>
+
+          <!-- Auto-shown Facebook Messenger button when owner fills Link Messenger in Google Sheet -->
           <a
-            href="https://zalo.me/0392350929"
+            id="header-messenger-link"
+            href="#"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:text-sm"
+            class="hidden h-9 items-center gap-1 rounded-full border border-rule bg-paper-2 px-3 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
           >
-            <span>Zalo: 039 235 0929</span>
+            <span>Messenger</span>
+          </a>
+
+          <a
+            href={SITE_CONFIG.zaloUrl}
+            data-zalo-link
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:text-sm"
+          >
+            <span>Zalo: <span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span></span>
           </a>
 
           <button
             id="lang-toggle"
             type="button"
             aria-label="Chuyển đổi ngôn ngữ Tiếng Việt / English"
-            class="inline-flex h-9 items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 text-xs font-medium tracking-wide text-ink transition-colors hover:border-accent"
+            class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 text-xs font-medium tracking-wide text-ink transition-colors hover:border-accent"
           >
             <span data-lang-pill="vi" class="rounded-full px-1.5 py-0.5 transition-colors">VI</span>
             <span class="text-muted/50">/</span>
@@ -131,10 +241,10 @@ const { BASE_URL } = import.meta.env;
         </div>
       </div>
 
-      <!-- Compact sub-line only on mobile/tablet so address is still visible cleanly -->
-      <div class="border-t border-rule/40 px-4 py-1 text-center text-[11px] text-muted lg:hidden">
-        <span class="lang-vi">Shop in áo DTG chất lượng cao, theo yêu cầu • 80 Bà Triệu, TP. Huế</span>
-        <span class="lang-en">High-quality Custom DTG Printing • 80 Ba Trieu, Hue City</span>
+      <!-- Compact sub-line on smaller screens -->
+      <div class="border-t border-rule/40 px-4 py-1 text-center text-[11px] text-muted xl:hidden">
+        <span class="lang-vi">Shop in áo DTG chất lượng cao, theo yêu cầu • {SITE_CONFIG.addressVi}</span>
+        <span class="lang-en">High-quality Custom DTG Printing • {SITE_CONFIG.addressEn}</span>
       </div>
     </header>
 
@@ -142,13 +252,12 @@ const { BASE_URL } = import.meta.env;
       <slot />
     </main>
 
-    <!-- Ultra-Compact Footer with Collapsible Brand Story (hidden by default) -->
+    <!-- Ultra-Compact Footer with Collapsible Brand Story + Maps & Hours -->
     <footer
       class="mt-10 border-t border-rule/80 bg-paper-2/75 py-5 pb-20 sm:pb-5"
       transition:name="footer"
     >
       <div class="mx-auto w-full px-4 text-center sm:px-6 lg:px-8">
-        <!-- Clickable Brand Title to Toggle Introduction -->
         <button
           id="footer-about-toggle"
           type="button"
@@ -173,7 +282,6 @@ const { BASE_URL } = import.meta.env;
           </svg>
         </button>
 
-        <!-- Hidden by default: expands only when clicking "ITSME — Nuông chiều mọi cá tính" -->
         <div
           id="footer-about-panel"
           class="mx-auto mt-3 hidden max-w-3xl rounded-2xl border border-rule/70 bg-paper/85 px-5 py-4 text-left sm:text-center"
@@ -196,28 +304,36 @@ const { BASE_URL } = import.meta.env;
           </div>
         </div>
 
-        <!-- Single Compact Contact & Copyright Row -->
-        <div class="mt-2.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-xs font-light text-muted">
+        <div class="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-light text-muted">
           <a
-            href="https://zalo.me/0392350929"
+            href={SITE_CONFIG.zaloUrl}
+            data-zalo-link
             target="_blank"
             rel="noopener noreferrer"
             class="font-medium text-ink transition-colors hover:text-accent"
           >
-            Zalo: 039 235 0929
+            Zalo: <span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>
           </a>
           <span class="text-muted/40">•</span>
           <a
-            href="mailto:Itsmestyle102@gmail.com"
+            href={`mailto:${SITE_CONFIG.email}`}
             class="transition-colors hover:text-accent"
           >
-            Itsmestyle102@gmail.com
+            {SITE_CONFIG.email}
           </a>
           <span class="text-muted/40">•</span>
-          <span>
-            <span class="lang-vi">80 Bà Triệu, TP. Huế</span>
-            <span class="lang-en">80 Ba Trieu, Hue City</span>
-          </span>
+          <a
+            id="footer-maps-link"
+            href={SITE_CONFIG.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="transition-colors hover:text-accent"
+          >
+            <span class="lang-vi">📍 {SITE_CONFIG.addressVi}</span>
+            <span class="lang-en">📍 {SITE_CONFIG.addressEn}</span>
+          </a>
+          <span class="text-muted/40">•</span>
+          <span id="footer-open-hours">{SITE_CONFIG.openHours}</span>
           <span class="hidden sm:inline text-muted/40">•</span>
           <span class="w-full text-[11px] text-muted/70 sm:w-auto sm:text-xs">
             &copy; {new Date().getFullYear()} ITSME DTG Studio
@@ -226,10 +342,138 @@ const { BASE_URL } = import.meta.env;
       </div>
     </footer>
 
-    <!-- Floating Lucky Draw & Weekly Winners Widget -->
+    <!-- Wishlist / Saved Designs Modal -->
+    <div
+      id="wishlist-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="wishlist-title"
+    >
+      <div class="relative max-h-[88vh] w-full max-w-md overflow-y-auto rounded-2xl border border-rule bg-paper p-5 text-ink shadow-2xl">
+        <button
+          id="wishlist-close-btn"
+          type="button"
+          aria-label="Đóng / Close"
+          class="absolute top-3.5 right-3.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-paper-2 text-muted hover:text-ink"
+        >
+          ✕
+        </button>
+
+        <h2 id="wishlist-title" class="font-display text-xl font-semibold text-ink pr-8">
+          <span class="lang-vi">♥ Mẫu áo bạn đã lưu</span>
+          <span class="lang-en">♥ Saved Designs</span>
+        </h2>
+        <p class="mt-1 text-xs font-light text-muted">
+          <span class="lang-vi">Lưu các mẫu ưng ý rồi gửi cả danh sách qua Zalo để ITSME báo giá & tư vấn nhanh nhất!</span>
+          <span class="lang-en">Save your favorite designs and send all codes to Zalo at once!</span>
+        </p>
+
+        <div id="wishlist-empty" class="mt-5 rounded-xl border border-rule/70 bg-paper-2/60 p-6 text-center text-xs text-muted">
+          <span class="lang-vi">Bạn chưa lưu mẫu nào. Bấm biểu tượng ♡ trên từng mẫu áo để lưu lại nhé!</span>
+          <span class="lang-en">No saved designs yet. Tap ♡ on any design card to bookmark it!</span>
+        </div>
+
+        <div id="wishlist-items" class="mt-4 space-y-2"></div>
+
+        <div id="wishlist-actions" class="mt-4 hidden flex-col gap-2">
+          <button
+            id="wishlist-send-zalo-btn"
+            type="button"
+            class="w-full cursor-pointer rounded-full bg-accent py-2.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:text-sm"
+          >
+            <span class="lang-vi">💬 Chép mã & Gửi tư vấn qua Zalo</span>
+            <span class="lang-en">💬 Copy codes & Order via Zalo</span>
+          </button>
+          <button
+            id="wishlist-clear-btn"
+            type="button"
+            class="w-full cursor-pointer rounded-full border border-rule bg-paper-2 py-2 text-xs text-muted transition-colors hover:border-accent hover:text-ink"
+          >
+            <span class="lang-vi">Xóa danh sách đã lưu</span>
+            <span class="lang-en">Clear saved list</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Optional Live Promo Toast (Enabled only when Shop Owner toggles "Bật" on Sheet) -->
+    <div
+      id="itsme-promo-toast"
+      class="fixed left-3 bottom-4 z-40 hidden max-w-xs rounded-2xl border border-accent/60 bg-paper/95 p-3.5 pr-8 text-xs text-ink shadow-2xl backdrop-blur-md sm:left-4 sm:bottom-5"
+      role="status"
+    >
+      <button
+        id="itsme-promo-toast-close"
+        type="button"
+        aria-label="Đóng thông báo ưu đãi"
+        class="absolute top-2 right-2 cursor-pointer text-muted hover:text-ink"
+      >
+        ✕
+      </button>
+      <p data-promo-vi class="lang-vi leading-relaxed font-normal"></p>
+      <p data-promo-en class="lang-en leading-relaxed font-normal"></p>
+      <a
+        href={SITE_CONFIG.zaloUrl}
+        data-zalo-link
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mt-2 inline-flex items-center rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-paper hover:opacity-90"
+      >
+        <span class="lang-vi">Nhắn Zalo nhận ưu đãi →</span>
+        <span class="lang-en">Claim on Zalo →</span>
+      </a>
+    </div>
+
+    <!-- Global Toast Feedback (for copy & smart Zalo order message) -->
+    <div
+      id="itsme-toast"
+      class="pointer-events-none fixed left-1/2 bottom-20 z-50 hidden -translate-x-1/2 rounded-full border border-accent/60 bg-paper/95 px-4 py-2 text-xs font-medium text-ink shadow-xl backdrop-blur-md"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <!-- Floating Lucky Draw & Weekly Winners Widget (also fetches & broadcasts live Sheet config) -->
     <LuckyDraw />
 
     <script>
+      interface SavedDesign {
+        code: string;
+        id: string;
+        src: string;
+        url: string;
+      }
+
+      const WISHLIST_KEY = 'itsme-wishlist-v1';
+      const ANN_DISMISS_KEY = 'itsme-ann-dismissed';
+      const PROMO_DISMISS_KEY = 'itsme-promo-dismissed';
+
+      function getWishlist(): SavedDesign[] {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveWishlist(list: SavedDesign[]) {
+        localStorage.setItem(WISHLIST_KEY, JSON.stringify(list));
+      }
+
+      function showToast(msg: string) {
+        const el = document.getElementById('itsme-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout((el as any)._timer);
+        (el as any)._timer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2800);
+      }
+
+      (window as any).__ITSME_SHOW_TOAST__ = showToast;
+
       function updateLangPills(lang: string) {
         document.querySelectorAll('[data-lang-pill]').forEach((el) => {
           const isActive = el.getAttribute('data-lang-pill') === lang;
@@ -244,12 +488,150 @@ const { BASE_URL } = import.meta.env;
         root.dataset.lang = next;
         root.lang = next;
         updateLangPills(next);
+        window.dispatchEvent(new CustomEvent('itsme:lang-change', { detail: next }));
+      }
+
+      function syncWishlistUI() {
+        const list = getWishlist();
+        const savedCodes = new Set(list.map((x) => x.code));
+        const badge = document.getElementById('wishlist-count-badge');
+        if (badge) badge.textContent = String(list.length);
+
+        document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
+          const code = btn.dataset.favToggle || '';
+          const isSaved = savedCodes.has(code);
+          btn.classList.toggle('is-saved', isSaved);
+          const icon = btn.querySelector('[data-fav-icon]');
+          if (icon) icon.textContent = isSaved ? '♥' : '♡';
+        });
+
+        const emptyEl = document.getElementById('wishlist-empty');
+        const listEl = document.getElementById('wishlist-items');
+        const actionsEl = document.getElementById('wishlist-actions');
+        if (!listEl || !emptyEl || !actionsEl) return;
+
+        emptyEl.classList.toggle('hidden', list.length > 0);
+        actionsEl.classList.toggle('hidden', list.length === 0);
+        actionsEl.classList.toggle('flex', list.length > 0);
+
+        listEl.innerHTML = '';
+        list.forEach((item) => {
+          const row = document.createElement('div');
+          row.className =
+            'flex items-center gap-3 rounded-xl border border-rule/80 bg-paper-2/70 p-2';
+          row.innerHTML = `
+            <a href="${item.url}" class="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60">
+              <img src="${item.src}" alt="${item.code}" class="h-full w-full object-cover" loading="lazy" />
+            </a>
+            <a href="${item.url}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${item.code}</a>
+            <button type="button" data-remove-code="${item.code}" class="cursor-pointer rounded-lg border border-rule px-2 py-1 text-xs text-muted hover:border-accent hover:text-ink">✕</button>
+          `;
+          row.querySelector('[data-remove-code]')?.addEventListener('click', () => {
+            saveWishlist(getWishlist().filter((x) => x.code !== item.code));
+            syncWishlistUI();
+          });
+          listEl.appendChild(row);
+        });
+      }
+
+      function applyMarketingToLayout(marketing: any) {
+        if (!marketing) return;
+
+        // 1. Top Announcement Bar
+        const annBar = document.getElementById('itsme-announcement-bar');
+        if (annBar && marketing.announcement) {
+          const dismissed = sessionStorage.getItem(ANN_DISMISS_KEY) === '1';
+          const enabled = marketing.announcement.enabled !== false && !dismissed;
+          annBar.classList.toggle('hidden', !enabled);
+          const vi = annBar.querySelector('[data-ann-vi]');
+          const en = annBar.querySelector('[data-ann-en]');
+          const ctaVi = annBar.querySelector('[data-ann-cta-vi]');
+          const ctaEn = annBar.querySelector('[data-ann-cta-en]');
+          const ctaLink = document.getElementById('itsme-announcement-cta') as HTMLAnchorElement | null;
+          if (vi && marketing.announcement.vi) vi.textContent = marketing.announcement.vi;
+          if (en && marketing.announcement.en) en.textContent = marketing.announcement.en;
+          if (ctaVi && marketing.announcement.ctaVi) ctaVi.textContent = marketing.announcement.ctaVi;
+          if (ctaEn && marketing.announcement.ctaEn) ctaEn.textContent = marketing.announcement.ctaEn;
+          if (ctaLink && marketing.announcement.ctaUrl) ctaLink.href = marketing.announcement.ctaUrl;
+        }
+
+        // 2. Contact Links (Zalo / Messenger / Maps / Hours)
+        if (marketing.contact) {
+          if (marketing.contact.zaloPhone) {
+            document.querySelectorAll('[data-zalo-phone]').forEach((el) => {
+              el.textContent = marketing.contact.zaloPhone;
+            });
+          }
+          if (marketing.contact.zaloUrl) {
+            document.querySelectorAll<HTMLAnchorElement>('[data-zalo-link]').forEach((a) => {
+              a.href = marketing.contact.zaloUrl;
+            });
+          }
+          const msgLink = document.getElementById('header-messenger-link') as HTMLAnchorElement | null;
+          if (msgLink) {
+            const url = String(marketing.contact.messengerUrl || '').trim();
+            if (url && /^https?:\/\//i.test(url)) {
+              msgLink.href = url;
+              msgLink.classList.remove('hidden');
+              msgLink.classList.add('inline-flex');
+            } else {
+              msgLink.classList.add('hidden');
+              msgLink.classList.remove('inline-flex');
+            }
+          }
+          const mapsLink = document.getElementById('footer-maps-link') as HTMLAnchorElement | null;
+          if (mapsLink && marketing.contact.mapsUrl) {
+            mapsLink.href = marketing.contact.mapsUrl;
+          }
+          const hoursEl = document.getElementById('footer-open-hours');
+          if (hoursEl && marketing.contact.openHours) {
+            hoursEl.textContent = marketing.contact.openHours;
+          }
+        }
+
+        // 3. Optional Promo Toast
+        const promoEl = document.getElementById('itsme-promo-toast');
+        if (promoEl && marketing.promoToast) {
+          const dismissed = sessionStorage.getItem(PROMO_DISMISS_KEY) === '1';
+          const show = marketing.promoToast.enabled === true && !dismissed;
+          promoEl.classList.toggle('hidden', !show);
+          const pVi = promoEl.querySelector('[data-promo-vi]');
+          const pEn = promoEl.querySelector('[data-promo-en]');
+          if (pVi && marketing.promoToast.vi) pVi.textContent = marketing.promoToast.vi;
+          if (pEn && marketing.promoToast.en) pEn.textContent = marketing.promoToast.en;
+        }
       }
 
       function setupLayoutControls() {
         const current = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         applyLang(document.documentElement, current);
 
+        // Announcement dismiss
+        const annBar = document.getElementById('itsme-announcement-bar');
+        const annClose = document.getElementById('itsme-announcement-close');
+        if (annBar && sessionStorage.getItem(ANN_DISMISS_KEY) === '1') {
+          annBar.classList.add('hidden');
+        }
+        if (annClose && annClose.dataset.bound !== 'true') {
+          annClose.dataset.bound = 'true';
+          annClose.addEventListener('click', () => {
+            sessionStorage.setItem(ANN_DISMISS_KEY, '1');
+            annBar?.classList.add('hidden');
+          });
+        }
+
+        // Promo Toast dismiss
+        const promoEl = document.getElementById('itsme-promo-toast');
+        const promoClose = document.getElementById('itsme-promo-toast-close');
+        if (promoClose && promoClose.dataset.bound !== 'true') {
+          promoClose.dataset.bound = 'true';
+          promoClose.addEventListener('click', () => {
+            sessionStorage.setItem(PROMO_DISMISS_KEY, '1');
+            promoEl?.classList.add('hidden');
+          });
+        }
+
+        // Language Toggle
         const langBtn = document.getElementById('lang-toggle');
         if (langBtn && langBtn.dataset.bound !== 'true') {
           langBtn.dataset.bound = 'true';
@@ -260,6 +642,7 @@ const { BASE_URL } = import.meta.env;
           });
         }
 
+        // Footer About Toggle
         const aboutToggle = document.getElementById('footer-about-toggle');
         const aboutPanel = document.getElementById('footer-about-panel');
         const aboutChevron = document.getElementById('footer-about-chevron');
@@ -272,7 +655,103 @@ const { BASE_URL } = import.meta.env;
             aboutChevron?.classList.toggle('rotate-180', isHidden);
           });
         }
+
+        // Wishlist Bindings
+        document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
+          if (btn.dataset.favBound === 'true') return;
+          btn.dataset.favBound = 'true';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const code = btn.dataset.favToggle || '';
+            if (!code) return;
+            const list = getWishlist();
+            const exists = list.some((x) => x.code === code);
+            const next = exists
+              ? list.filter((x) => x.code !== code)
+              : [
+                  ...list,
+                  {
+                    code,
+                    id: btn.dataset.favId || '',
+                    src: btn.dataset.favSrc || '',
+                    url: btn.dataset.favUrl || '',
+                  },
+                ];
+            saveWishlist(next);
+            syncWishlistUI();
+            const isEn = document.documentElement.dataset.lang === 'en';
+            showToast(
+              exists
+                ? isEn
+                  ? `Removed ${code} from saved list`
+                  : `Đã bỏ lưu ${code}`
+                : isEn
+                  ? `♥ Saved ${code} to your list`
+                  : `♥ Đã lưu mẫu ${code} vào danh sách yêu thích`,
+            );
+          });
+        });
+
+        const wlOpen = document.getElementById('wishlist-open-btn');
+        const wlModal = document.getElementById('wishlist-modal');
+        const wlClose = document.getElementById('wishlist-close-btn');
+        const wlClear = document.getElementById('wishlist-clear-btn');
+        const wlSendZalo = document.getElementById('wishlist-send-zalo-btn');
+
+        if (wlOpen && wlModal && wlOpen.dataset.bound !== 'true') {
+          wlOpen.dataset.bound = 'true';
+          const closeWl = () => {
+            wlModal.classList.add('hidden');
+            wlModal.classList.remove('flex');
+            document.body.style.overflow = '';
+          };
+          wlOpen.addEventListener('click', () => {
+            syncWishlistUI();
+            wlModal.classList.remove('hidden');
+            wlModal.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+          });
+          wlClose?.addEventListener('click', closeWl);
+          wlModal.addEventListener('click', (e) => {
+            if (e.target === wlModal) closeWl();
+          });
+          wlClear?.addEventListener('click', () => {
+            saveWishlist([]);
+            syncWishlistUI();
+          });
+          wlSendZalo?.addEventListener('click', async () => {
+            const list = getWishlist();
+            if (list.length === 0) return;
+            const codes = list.map((x) => x.code).join(', ');
+            const msg = `Chào ITSME! Mình thích các mẫu: ${codes} — tư vấn giúp mình size áo & giá in DTG nhé!`;
+            try {
+              await navigator.clipboard.writeText(msg);
+              showToast(`✓ Đã chép sẵn tin nhắn (${codes}) — hãy dán vào Zalo nhé!`);
+            } catch {
+              // ignore clipboard error
+            }
+            const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
+            const zaloUrl = liveCfg?.marketing?.contact?.zaloUrl || 'https://zalo.me/0392350929';
+            setTimeout(() => {
+              window.open(zaloUrl, '_blank', 'noopener,noreferrer');
+            }, 450);
+          });
+        }
+
+        syncWishlistUI();
+
+        const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
+        if (liveCfg?.marketing) {
+          applyMarketingToLayout(liveCfg.marketing);
+        }
       }
+
+      window.addEventListener('itsme:config-updated', (ev: any) => {
+        if (ev?.detail?.marketing) {
+          applyMarketingToLayout(ev.detail.marketing);
+        }
+      });
 
       setupLayoutControls();
       document.addEventListener('astro:page-load', setupLayoutControls);

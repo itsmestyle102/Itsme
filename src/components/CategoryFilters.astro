@@ -1,11 +1,11 @@
 ---
-import path from 'path';
 import {
   STYLE_GROUPS,
   ALL_STYLES,
   getStyleSlug,
   findStyleMeta,
 } from '../data/styles';
+import { withBase } from '../utils/url';
 
 interface Props {
   categories: string[];
@@ -22,7 +22,7 @@ const {
 } = Astro.props;
 const { BASE_URL } = import.meta.env;
 
-// Identify any custom categories in gallery.json that are outside the 49 predefined styles
+// Identify any custom categories in gallery.json outside predefined styles
 const knownSlugs = new Set(ALL_STYLES.map((s) => s.slug));
 const extraCategories = categories
   .map((c) => ({ label: c, slug: getStyleSlug(c) }))
@@ -39,24 +39,52 @@ const activeGroupId =
     : STYLE_GROUPS.find((g) => g.items.some((i) => i.slug === active))?.id ??
       null;
 
-// Quick list of styles that already have designs uploaded
-const populatedStyles = ALL_STYLES.filter(
-  (s) => (categoryCounts[s.slug] || 0) > 0,
-);
+// Build unified "Có sẵn" (ready / in-stock) list, sorted by MOST DESIGNS FIRST
+interface ReadyItem {
+  slug: string;
+  vi: string;
+  en: string;
+  count: number;
+}
 
+const readyItems: ReadyItem[] = [
+  ...ALL_STYLES.filter((s) => (categoryCounts[s.slug] || 0) > 0).map((s) => ({
+    slug: s.slug,
+    vi: s.vi,
+    en: s.en,
+    count: categoryCounts[s.slug] || 0,
+  })),
+  ...extraCategories
+    .filter((extra) => (categoryCounts[extra.slug] || 0) > 0)
+    .map((extra) => {
+      const meta = findStyleMeta(extra.label);
+      return {
+        slug: extra.slug,
+        vi: meta?.vi ?? extra.label,
+        en: meta?.en ?? extra.label,
+        count: categoryCounts[extra.slug] || 0,
+      };
+    }),
+].sort((a, b) => {
+  if (b.count !== a.count) return b.count - a.count;
+  return a.vi.localeCompare(b.vi, 'vi');
+});
+
+const totalStylesCount = ALL_STYLES.length;
 const chipBase =
   'category-chip shrink-0 inline-flex items-center gap-1 rounded-full border border-rule px-3 py-1 text-xs font-normal tracking-wide text-muted transition-all duration-200 hover:border-accent hover:text-ink sm:text-[13px]';
 ---
 
 <nav
   id="category-filters"
-  class="mb-5 space-y-2.5"
+  data-total-styles={totalStylesCount}
+  class="mb-4 space-y-2"
   aria-label="Bộ lọc phong cách / Style filters"
 >
-  <!-- Row 1: Compact Single-Line Scrollable Menu Bar (Mobile: swipeable, Desktop: clean inline) -->
+  <!-- Row 1: Compact Single-Line Menu Bar -->
   <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible">
     <a
-      href={BASE_URL}
+      href={withBase(BASE_URL)}
       class:list={[chipBase, 'py-1.5 px-3.5 font-medium', { 'is-active': active === 'all' }]}
       aria-current={active === 'all' ? 'page' : undefined}
     >
@@ -107,42 +135,67 @@ const chipBase =
       id="expand-all-groups"
       class="shrink-0 inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-rule px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-ink"
     >
-      <span class="lang-vi" data-expand-label-vi>Xem 49 mục</span>
-      <span class="lang-en" data-expand-label-en>All 49</span>
+      <span class="lang-vi" data-expand-label-vi>Xem {totalStylesCount} mục</span>
+      <span class="lang-en" data-expand-label-en>All {totalStylesCount}</span>
     </button>
   </div>
 
-  <!-- Row 2: Ultra-Compact Single Horizontal Strip of Available Styles -->
+  <!-- Row 2: "Hàng có sẵn" — Strictly 1 Single Row by Default, Priority-Sorted by Most Designs, with Auto Expand/Collapse -->
   {
-    (populatedStyles.length > 0 || extraCategories.length > 0) && (
-      <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto py-0.5">
-        <span class="shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted/75 mr-0.5">
+    readyItems.length > 0 && (
+      <div
+        id="ready-categories-bar"
+        data-expanded="false"
+        class="ready-bar flex flex-nowrap items-center gap-1.5 overflow-hidden py-0.5"
+      >
+        <span
+          id="ready-categories-label"
+          class="shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted/80 mr-0.5"
+        >
           <span class="lang-vi">Có sẵn:</span>
-          <span class="lang-en">Ready:</span>
+          <span class="lang-en">In stock:</span>
         </span>
-        {populatedStyles.map((item) => (
+
+        {readyItems.map((item) => (
           <a
-            href={path.join(BASE_URL, 'category', item.slug)}
-            class:list={[chipBase, 'text-xs py-0.5 px-2.5', { 'is-active': active === item.slug }]}
+            href={withBase(BASE_URL, 'category', item.slug)}
+            data-ready-chip
+            data-ready-count={item.count}
+            class:list={[
+              chipBase,
+              'ready-chip text-xs py-0.5 px-2.5',
+              { 'is-active': active === item.slug },
+            ]}
             aria-current={active === item.slug ? 'page' : undefined}
           >
             <span class="lang-vi">{item.vi}</span>
             <span class="lang-en">{item.en}</span>
-            <span class="text-[10px] opacity-70">({categoryCounts[item.slug]})</span>
+            <span class="text-[10px] opacity-75">({item.count})</span>
           </a>
         ))}
-        {extraCategories.map((extra) => (
-          <a
-            href={path.join(BASE_URL, 'category', extra.slug)}
-            class:list={[chipBase, 'text-xs py-0.5 px-2.5', { 'is-active': active === extra.slug }]}
-            aria-current={active === extra.slug ? 'page' : undefined}
+
+        <button
+          type="button"
+          id="ready-toggle-btn"
+          aria-expanded="false"
+          class="hidden shrink-0 cursor-pointer items-center gap-1 rounded-full border border-dashed border-accent/60 bg-paper-2 px-2.5 py-0.5 text-xs font-medium text-accent transition-colors hover:border-accent hover:bg-accent/10"
+        >
+          <span class="lang-vi" data-ready-toggle-vi>Xem thêm</span>
+          <span class="lang-en" data-ready-toggle-en>More</span>
+          <svg
+            data-ready-chevron
+            class="h-3 w-3 transition-transform duration-200"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
           >
-            <span>{findStyleMeta(extra.label)?.vi ?? extra.label}</span>
-            {categoryCounts[extra.slug] && (
-              <span class="text-[10px] opacity-70">({categoryCounts[extra.slug]})</span>
-            )}
-          </a>
-        ))}
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
       </div>
     )
   }
@@ -175,7 +228,7 @@ const chipBase =
                 const count = categoryCounts[item.slug] || 0;
                 return (
                   <a
-                    href={path.join(BASE_URL, 'category', item.slug)}
+                    href={withBase(BASE_URL, 'category', item.slug)}
                     class:list={[
                       chipBase,
                       'bg-paper text-xs',
@@ -218,6 +271,19 @@ const chipBase =
     transform: rotate(180deg);
     color: var(--color-accent);
   }
+
+  .ready-chip.ready-overflow-hidden {
+    display: none !important;
+  }
+
+  .ready-bar[data-expanded='true'] {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .ready-bar[data-expanded='true'] [data-ready-chevron] {
+    transform: rotate(180deg);
+  }
 </style>
 
 <script>
@@ -226,6 +292,7 @@ const chipBase =
     if (!nav || nav.dataset.bound === 'true') return;
     nav.dataset.bound = 'true';
 
+    const totalStyles = Number(nav.dataset.totalStyles || 48);
     const triggers = Array.from(
       nav.querySelectorAll<HTMLButtonElement>('[data-group-trigger]'),
     );
@@ -238,8 +305,8 @@ const chipBase =
 
     function syncExpandAllLabel() {
       const allOpen = panels.every((p) => !p.classList.contains('hidden'));
-      if (expandVi) expandVi.textContent = allOpen ? 'Thu gọn' : 'Xem 49 mục';
-      if (expandEn) expandEn.textContent = allOpen ? 'Collapse' : 'All 49';
+      if (expandVi) expandVi.textContent = allOpen ? 'Thu gọn' : `Xem ${totalStyles} mục`;
+      if (expandEn) expandEn.textContent = allOpen ? 'Collapse' : `All ${totalStyles}`;
     }
 
     triggers.forEach((btn) => {
@@ -249,7 +316,6 @@ const chipBase =
         if (!panel) return;
         const shouldOpen = panel.classList.contains('hidden');
 
-        // Clean accordion: close other panels when opening one
         panels.forEach((p) => p.classList.add('hidden'));
         triggers.forEach((t) => {
           t.classList.remove('is-open');
@@ -277,6 +343,120 @@ const chipBase =
     });
 
     syncExpandAllLabel();
+
+    // =========================================================================
+    // Single-Row Auto-Fit Logic for "Có sẵn" (In-Stock Categories)
+    // Shows top categories with MOST designs on strictly 1 single row,
+    // and automatically shows "+N mục" / "Ẩn bớt" toggle when overflow occurs.
+    // =========================================================================
+    const readyBar = document.getElementById('ready-categories-bar');
+    const readyLabel = document.getElementById('ready-categories-label');
+    const readyToggleBtn = document.getElementById('ready-toggle-btn');
+    const readyToggleVi = readyBar?.querySelector('[data-ready-toggle-vi]');
+    const readyToggleEn = readyBar?.querySelector('[data-ready-toggle-en]');
+    const readyChips = readyBar
+      ? Array.from(readyBar.querySelectorAll<HTMLElement>('[data-ready-chip]'))
+      : [];
+
+    let isReadyExpanded = false;
+
+    function layoutReadyRow() {
+      if (!readyBar || !readyLabel || !readyToggleBtn || readyChips.length === 0) return;
+
+      // First unhide all chips to measure exact widths
+      readyChips.forEach((c) => c.classList.remove('ready-overflow-hidden'));
+
+      if (isReadyExpanded) {
+        readyBar.dataset.expanded = 'true';
+        readyToggleBtn.classList.remove('hidden');
+        readyToggleBtn.classList.add('inline-flex');
+        readyToggleBtn.setAttribute('aria-expanded', 'true');
+        if (readyToggleVi) readyToggleVi.textContent = 'Ẩn bớt';
+        if (readyToggleEn) readyToggleEn.textContent = 'Show less';
+        return;
+      }
+
+      readyBar.dataset.expanded = 'false';
+      const gap = 6; // Tailwind gap-1.5 = 6px
+      const barWidth = readyBar.clientWidth;
+      if (barWidth <= 0) return;
+
+      const labelWidth = readyLabel.getBoundingClientRect().width + gap + 2;
+      const chipWidths = readyChips.map((c) => c.getBoundingClientRect().width);
+
+      // Check if ALL chips fit on 1 single row without needing a toggle button
+      const totalWidthAll =
+        labelWidth + chipWidths.reduce((sum, w) => sum + w + gap, 0);
+
+      if (totalWidthAll <= barWidth + 2) {
+        readyToggleBtn.classList.add('hidden');
+        readyToggleBtn.classList.remove('inline-flex');
+        readyToggleBtn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+
+      // Measure actual toggle button width so it never clips or wraps at any font size / language
+      if (readyToggleVi) readyToggleVi.textContent = `+${readyChips.length} mục`;
+      if (readyToggleEn) readyToggleEn.textContent = `+${readyChips.length} more`;
+      readyToggleBtn.classList.remove('hidden');
+      readyToggleBtn.classList.add('inline-flex');
+      const measuredToggleWidth =
+        Math.ceil(readyToggleBtn.getBoundingClientRect().width) + gap + 4;
+      const budget = Math.max(80, barWidth - labelWidth - measuredToggleWidth);
+
+      let used = 0;
+      let visibleCount = 0;
+
+      for (let i = 0; i < readyChips.length; i++) {
+        const w = chipWidths[i] + gap;
+        if (used + w <= budget || visibleCount === 0) {
+          used += w;
+          visibleCount++;
+        } else {
+          readyChips[i].classList.add('ready-overflow-hidden');
+        }
+      }
+
+      const hiddenCount = readyChips.length - visibleCount;
+      if (hiddenCount > 0) {
+        readyToggleBtn.classList.remove('hidden');
+        readyToggleBtn.classList.add('inline-flex');
+        readyToggleBtn.setAttribute('aria-expanded', 'false');
+        if (readyToggleVi) readyToggleVi.textContent = `+${hiddenCount} mục`;
+        if (readyToggleEn) readyToggleEn.textContent = `+${hiddenCount} more`;
+      } else {
+        readyToggleBtn.classList.add('hidden');
+        readyToggleBtn.classList.remove('inline-flex');
+      }
+    }
+
+    readyToggleBtn?.addEventListener('click', () => {
+      isReadyExpanded = !isReadyExpanded;
+      layoutReadyRow();
+    });
+
+    if (readyBar && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        if (!isReadyExpanded) layoutReadyRow();
+      });
+      ro.observe(readyBar);
+    }
+
+    const onLangChange = () => requestAnimationFrame(layoutReadyRow);
+    window.addEventListener('itsme:lang-change', onLangChange);
+    // Clean up listener before Astro swaps page DOM
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('itsme:lang-change', onLangChange);
+      },
+      { once: true },
+    );
+
+    requestAnimationFrame(layoutReadyRow);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => requestAnimationFrame(layoutReadyRow));
+    }
   }
 
   setupCategoryMenu();

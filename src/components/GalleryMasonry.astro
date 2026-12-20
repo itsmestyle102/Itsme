@@ -1,15 +1,21 @@
 ---
-import { Image } from 'astro:assets';
-import path from 'path';
-import { findStyleMeta } from '../data/styles';
+import { findStyleMeta, getStyleKeywords } from '../data/styles';
+import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
+import {
+  withBase,
+  optimizeCloudinaryUrl,
+  buildCloudinarySrcSet,
+} from '../utils/url';
 
 interface ImageItem {
   id: string;
   src: string;
   alt: string;
   title: string;
+  description?: string;
   categories?: string[];
   category?: string;
+  keywords?: string[];
 }
 
 interface Props {
@@ -24,11 +30,38 @@ function formatLocalizedCategories(img: ImageItem) {
   const cats = img.categories ?? (img.category ? [img.category] : []);
   const vi = cats.map((c) => findStyleMeta(c)?.vi ?? c).join(' · ');
   const en = cats.map((c) => findStyleMeta(c)?.en ?? c).join(' · ');
-  return { vi, en };
+  return { vi, en, cats };
+}
+
+function normalizeSearchStr(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase();
 }
 ---
 
-<div id="gallery-root" data-page-size={pageSize}>
+<div
+  id="gallery-root"
+  data-page-size={pageSize}
+  data-zalo-url={SITE_CONFIG.zaloUrl}
+  data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
+>
+  <!-- Compact Trust Bar (Live-controlled from Google Sheet "Từ khóa & Tiếp cận") -->
+  <div
+    id="itsme-trust-bar"
+    class="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-rule/70 bg-paper-2/65 px-3 py-2 text-[11px] text-muted sm:grid-cols-4 sm:gap-2 sm:px-4 sm:text-xs"
+  >
+    {DEFAULT_MARKETING_CONFIG.trustBar.vi.map((itemVi, idx) => (
+      <div class="flex items-center justify-center text-center font-normal text-ink/90" data-trust-slot={idx}>
+        <span class="lang-vi" data-trust-vi={idx}>{itemVi}</span>
+        <span class="lang-en" data-trust-en={idx}>{DEFAULT_MARKETING_CONFIG.trustBar.en[idx] ?? itemVi}</span>
+      </div>
+    ))}
+  </div>
+
   {
     images.length === 0 ? (
       <div class="rounded-2xl border border-rule bg-paper-2/60 px-6 py-14 text-center">
@@ -38,24 +71,25 @@ function formatLocalizedCategories(img: ImageItem) {
         </p>
         <p class="mx-auto mt-3 max-w-xl text-sm font-light leading-relaxed text-muted">
           <span class="lang-vi">
-            Bạn đã có sẵn ý tưởng, câu chữ hoặc hình ảnh muốn in? Nhắn ngay cho Itsme để được thiết kế miễn phí theo đúng cá tính của bạn!
+            Bạn đã có sẵn ý tưởng, câu chữ hoặc hình ảnh muốn in? Nhắn ngay cho Itsme để được thiết kế miễn phí 100% theo đúng cá tính của bạn!
           </span>
           <span class="lang-en">
-            Have an idea, quote, or photo in mind? Message Itsme now for a completely free custom design tailored just for you!
+            Have an idea, quote, or photo in mind? Message Itsme now for a 100% free custom design tailored just for you!
           </span>
         </p>
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
           <a
-            href="https://zalo.me/0392350929"
+            href={SITE_CONFIG.zaloUrl}
+            data-zalo-link
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-paper transition-opacity hover:opacity-90"
           >
-            <span class="lang-vi">Nhắn Zalo thiết kế miễn phí (039 235 0929)</span>
-            <span class="lang-en">Message Zalo for Free Design (039 235 0929)</span>
+            <span class="lang-vi">Nhắn Zalo thiết kế miễn phí ({SITE_CONFIG.zaloPhone})</span>
+            <span class="lang-en">Message Zalo for Free Design ({SITE_CONFIG.zaloPhone})</span>
           </a>
           <a
-            href={BASE_URL}
+            href={withBase(BASE_URL)}
             class="inline-flex items-center rounded-full border border-rule px-5 py-2.5 text-sm font-normal text-ink transition-colors hover:border-accent"
           >
             <span class="lang-vi">Xem tất cả mẫu đang có</span>
@@ -65,8 +99,9 @@ function formatLocalizedCategories(img: ImageItem) {
       </div>
     ) : (
       <>
-        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div class="relative w-full sm:max-w-sm">
+        <!-- Search Input + Status Row -->
+        <div class="mb-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div class="relative w-full sm:max-w-md">
             <svg
               class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               viewBox="0 0 20 20"
@@ -81,51 +116,133 @@ function formatLocalizedCategories(img: ImageItem) {
             </svg>
             <input
               id="gallery-search"
-              type="search"
-              placeholder="Tìm số mã (vd: 1, 2, 15) hoặc phong cách..."
-              class="w-full rounded-full border border-rule bg-paper-2 py-1.5 pl-9 pr-4 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
+              type="text"
+              inputmode="search"
+              autocomplete="off"
+              data-placeholder-vi="Tìm mã áo (vd: 1, 2) hoặc từ khóa (Huế, cà phê, anime...)"
+              data-placeholder-en="Search code (e.g. 1, 2) or keyword (Hue, coffee, anime...)"
+              placeholder="Tìm mã áo (vd: 1, 2) hoặc từ khóa (Huế, cà phê, anime...)"
+              class="w-full rounded-full border border-rule bg-paper-2 py-1.5 pl-9 pr-9 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
             />
+            <button
+              id="gallery-search-clear"
+              type="button"
+              aria-label="Xóa tìm kiếm / Clear search"
+              class="hidden absolute right-2.5 top-1/2 h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-paper text-[11px] text-muted transition-colors hover:text-ink"
+            >
+              ✕
+            </button>
           </div>
 
           <p id="gallery-status" class="text-xs font-light text-muted">
             <span class="lang-vi">
-              Hiển thị <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / {images.length} mẫu thiết kế
+              Hiển thị <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-vi>{images.length}</span> mẫu thiết kế
             </span>
             <span class="lang-en">
-              Showing <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> of {images.length} designs
+              Showing <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> of <span data-total-matched-en>{images.length}</span> designs
             </span>
           </p>
         </div>
 
+        <!-- Hot Keyword Quick Chips (Live-editable in Google Sheet "Từ khóa & Tiếp cận") -->
         <div
-          id="gallery-no-results"
-          class="hidden rounded-2xl border border-rule bg-paper-2/60 px-6 py-10 text-center text-sm text-muted"
+          id="hot-keywords-bar"
+          class="no-scrollbar mb-4 flex items-center gap-1.5 overflow-x-auto pb-0.5"
         >
-          <span class="lang-vi">Không tìm thấy mẫu phù hợp với từ khóa của bạn.</span>
-          <span class="lang-en">No designs matched your search.</span>
+          <span class="shrink-0 text-[11px] font-medium text-muted/80">
+            <span class="lang-vi">🔥 Gợi ý:</span>
+            <span class="lang-en">🔥 Hot:</span>
+          </span>
+          <div id="hot-keywords-list" class="flex items-center gap-1.5">
+            {DEFAULT_MARKETING_CONFIG.hotKeywords.map((kw) => (
+              <button
+                type="button"
+                data-hot-kw={kw}
+                class="hot-kw-pill shrink-0 cursor-pointer rounded-full border border-rule/80 bg-paper-2/70 px-2.5 py-0.5 text-[11px] text-muted transition-colors hover:border-accent hover:text-accent"
+              >
+                #{kw}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <!-- Full-Width Left-to-Right Responsive CSS Grid (Phone: 2 | Tablet: 3 | Laptop: 4 | Desktop: 5 | Ultrawide: 6) -->
+        <!-- Empty Search Conversion Box: Turns unmatched searches into Custom Free Design Orders! -->
+        <div
+          id="gallery-no-results"
+          class="hidden rounded-2xl border border-rule bg-paper-2/70 px-6 py-10 text-center"
+        >
+          <p class="font-display text-xl text-ink">
+            <span class="lang-vi">
+              Chưa có mẫu sẵn cho "<span id="no-results-query-vi" class="text-accent"></span>"
+            </span>
+            <span class="lang-en">
+              No ready-made design yet for "<span id="no-results-query-en" class="text-accent"></span>"
+            </span>
+          </p>
+          <p class="mx-auto mt-2 max-w-lg text-xs font-light leading-relaxed text-muted sm:text-sm">
+            <span class="lang-vi">
+              Đừng lo! ITSME nhận <strong>thiết kế MIỄN PHÍ 100%</strong> theo đúng ý tưởng bạn đang tìm và in DTG sắc nét dù chỉ 1 áo.
+            </span>
+            <span class="lang-en">
+              No worries! ITSME offers <strong>100% FREE custom design</strong> for your exact idea and crisp DTG printing from just 1 shirt.
+            </span>
+          </p>
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <a
+              id="no-results-zalo-btn"
+              href={SITE_CONFIG.zaloUrl}
+              data-zalo-link
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:text-sm"
+            >
+              <span class="lang-vi">✨ Nhắn Zalo thiết kế miễn phí ngay</span>
+              <span class="lang-en">✨ Request Free Design on Zalo</span>
+            </a>
+            <button
+              id="no-results-reset-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-rule bg-paper px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-accent sm:text-sm"
+            >
+              <span class="lang-vi">Xem lại tất cả mẫu</span>
+              <span class="lang-en">Reset search</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Full-Width Left-to-Right Responsive CSS Grid -->
         <div
           id="gallery-grid"
           class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6"
         >
           {images.map((image, index) => {
             const labels = formatLocalizedCategories(image);
+            const styleKeywords = getStyleKeywords(labels.cats);
+            const itemKeywords = Array.isArray(image.keywords) ? image.keywords : [];
             const numMatch = image.title.match(/(\d+)/);
             const codeNum = numMatch ? String(Number.parseInt(numMatch[1], 10)) : '';
             const codePadded = numMatch ? numMatch[1] : '';
-            const rawSearch = `${image.title} ${codeNum ? `itsme${codeNum} itsme ${codeNum} ${codeNum} ${codePadded}` : ''} ${image.alt} ${labels.vi} ${labels.en}`;
-            const searchKey = rawSearch
-              .normalize('NFD')
-              .replace(/[\u0300-\u036f]/g, '')
-              .replace(/đ/g, 'd')
-              .replace(/Đ/g, 'd')
-              .toLowerCase();
+
+            const rawSearch = [
+              image.title,
+              codeNum ? `itsme${codeNum} itsme ${codeNum} ${codeNum} ${codePadded}` : '',
+              image.alt,
+              image.description || '',
+              labels.vi,
+              labels.en,
+              ...styleKeywords,
+              ...itemKeywords,
+            ].join(' ');
+            const searchKey = normalizeSearchStr(rawSearch);
+
+            const thumbSrc = optimizeCloudinaryUrl(image.src, 720);
+            const thumbSrcSet = buildCloudinarySrcSet(image.src, [420, 720, 1080]);
+            const detailUrl = withBase(BASE_URL, 'image', image.id);
+
             return (
               <div
                 class:list={[
-                  'gallery-card',
+                  'gallery-card relative',
                   { hidden: index >= pageSize },
                 ]}
                 data-gallery-item
@@ -134,16 +251,18 @@ function formatLocalizedCategories(img: ImageItem) {
                 data-search={searchKey}
               >
                 <a
-                  href={path.join(BASE_URL, 'image', image.id)}
+                  href={detailUrl}
                   class="group relative block overflow-hidden rounded-xl border border-rule/40 bg-paper-2/60 transition-all duration-300 hover:-translate-y-1 hover:border-accent/60 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
                   transition:name={`image-${image.id}`}
                 >
                   <div class="relative aspect-square w-full overflow-hidden">
-                    <Image
-                      src={image.src}
+                    <img
+                      src={thumbSrc}
+                      srcset={thumbSrcSet}
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
                       alt={image.alt}
-                      width="800"
-                      height="800"
+                      width="720"
+                      height="720"
                       class="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                       loading={index < 10 ? 'eager' : 'lazy'}
                       fetchpriority={index < 4 ? 'high' : undefined}
@@ -160,6 +279,20 @@ function formatLocalizedCategories(img: ImageItem) {
                     </div>
                   </div>
                 </a>
+
+                <!-- Wishlist / Save Design Quick Toggle -->
+                <button
+                  type="button"
+                  data-fav-toggle={image.title}
+                  data-fav-id={image.id}
+                  data-fav-src={thumbSrc}
+                  data-fav-url={detailUrl}
+                  aria-label={`Lưu mẫu yêu thích ${image.title}`}
+                  title="Lưu mẫu yêu thích"
+                  class="fav-btn absolute top-2 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"
+                >
+                  <span data-fav-icon>♡</span>
+                </button>
               </div>
             );
           })}
@@ -175,7 +308,7 @@ function formatLocalizedCategories(img: ImageItem) {
           <button
             type="button"
             id="page-prev"
-            class="rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
             <span class="lang-vi">← Trang trước</span>
             <span class="lang-en">← Previous</span>
@@ -186,7 +319,7 @@ function formatLocalizedCategories(img: ImageItem) {
           <button
             type="button"
             id="page-next"
-            class="rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
             <span class="lang-vi">Trang sau →</span>
             <span class="lang-en">Next →</span>
@@ -206,9 +339,37 @@ function formatLocalizedCategories(img: ImageItem) {
       transparent 100%
     );
   }
+
+  .hot-kw-pill.is-active {
+    background-color: var(--color-accent-soft);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  .fav-btn.is-saved {
+    background-color: #f43f5e;
+    border-color: #fda4af;
+    color: #ffffff;
+  }
 </style>
 
 <script>
+  interface SynonymRule {
+    triggers: string[];
+    expandsTo: string;
+  }
+
+  function normalizeText(str: string): string {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .toLowerCase()
+      .trim();
+  }
+
   function setupGalleryControls() {
     const root = document.getElementById('gallery-root');
     if (!root || root.dataset.bound === 'true') return;
@@ -216,32 +377,155 @@ function formatLocalizedCategories(img: ImageItem) {
 
     const pageSize = Number(root.dataset.pageSize || 50);
     const items = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
-    if (items.length === 0) return;
+    const trustBar = document.getElementById('itsme-trust-bar');
+    const hotKwBar = document.getElementById('hot-keywords-bar');
+    const hotKwList = document.getElementById('hot-keywords-list');
+
+    let defaultMarketing: any = {};
+    try {
+      defaultMarketing = JSON.parse(root.dataset.defaultMarketing || '{}');
+    } catch {
+      defaultMarketing = {};
+    }
+
+    let liveSynonyms: SynonymRule[] = Array.isArray(defaultMarketing.synonyms)
+      ? defaultMarketing.synonyms
+      : [];
+
+    function applyMarketingToGallery(marketing: any) {
+      if (!marketing) return;
+
+      // 1. Update Trust Bar
+      if (trustBar && marketing.trustBar) {
+        const enabled = marketing.trustBar.enabled !== false;
+        trustBar.classList.toggle('hidden', !enabled);
+        const viList: string[] = Array.isArray(marketing.trustBar.vi) ? marketing.trustBar.vi : [];
+        const enList: string[] = Array.isArray(marketing.trustBar.en) ? marketing.trustBar.en : [];
+        if (viList.length > 0) {
+          for (let i = 0; i < 4; i++) {
+            const slot = trustBar.querySelector(`[data-trust-slot="${i}"]`);
+            const viEl = trustBar.querySelector(`[data-trust-vi="${i}"]`);
+            const enEl = trustBar.querySelector(`[data-trust-en="${i}"]`);
+            if (viList[i]) {
+              slot?.classList.remove('hidden');
+              if (viEl) viEl.textContent = viList[i];
+              if (enEl) enEl.textContent = enList[i] || viList[i];
+            } else {
+              slot?.classList.add('hidden');
+            }
+          }
+        }
+      }
+
+      // 2. Update Live Synonyms
+      if (Array.isArray(marketing.synonyms) && marketing.synonyms.length > 0) {
+        liveSynonyms = marketing.synonyms;
+      }
+
+      // 3. Update Hot Keywords Quick Chips
+      if (hotKwBar && hotKwList && Array.isArray(marketing.hotKeywords)) {
+        const kws: string[] = marketing.hotKeywords.filter((k: string) => String(k || '').trim());
+        hotKwBar.classList.toggle('hidden', kws.length === 0);
+        if (kws.length > 0) {
+          hotKwList.innerHTML = '';
+          kws.forEach((kw) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.hotKw = kw;
+            btn.className =
+              'hot-kw-pill shrink-0 cursor-pointer rounded-full border border-rule/80 bg-paper-2/70 px-2.5 py-0.5 text-[11px] text-muted transition-colors hover:border-accent hover:text-accent';
+            btn.textContent = `#${kw}`;
+            btn.addEventListener('click', () => handleHotKwClick(kw));
+            hotKwList.appendChild(btn);
+          });
+          syncHotKwActiveState();
+        }
+      }
+    }
 
     const gridEl = document.getElementById('gallery-grid');
     const searchInput = document.getElementById('gallery-search') as HTMLInputElement | null;
+    const clearSearchBtn = document.getElementById('gallery-search-clear');
     const noResults = document.getElementById('gallery-no-results');
+    const noResQueryVi = document.getElementById('no-results-query-vi');
+    const noResQueryEn = document.getElementById('no-results-query-en');
+    const noResResetBtn = document.getElementById('no-results-reset-btn');
     const paginationWrap = document.getElementById('gallery-pagination');
     const pageNumbersWrap = document.getElementById('page-numbers');
     const prevBtn = document.getElementById('page-prev') as HTMLButtonElement | null;
     const nextBtn = document.getElementById('page-next') as HTMLButtonElement | null;
     const shownCountVi = root.querySelector('[data-shown-count]');
     const shownCountEn = root.querySelector('[data-shown-count-en]');
+    const totalMatchedVi = root.querySelector('[data-total-matched-vi]');
+    const totalMatchedEn = root.querySelector('[data-total-matched-en]');
 
     let currentPage = 1;
     let filtered = items;
 
-    function normalizeQuery(str: string) {
-      return str
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/g, 'd')
-        .replace(/Đ/g, 'd')
-        .toLowerCase()
-        .trim();
+    function syncPlaceholder() {
+      if (!searchInput) return;
+      const isEn = document.documentElement.dataset.lang === 'en';
+      searchInput.placeholder = isEn
+        ? searchInput.dataset.placeholderEn || 'Search...'
+        : searchInput.dataset.placeholderVi || 'Tìm kiếm...';
+    }
+
+    function syncHotKwActiveState() {
+      if (!hotKwList || !searchInput) return;
+      const cur = normalizeText(searchInput.value);
+      hotKwList.querySelectorAll<HTMLButtonElement>('[data-hot-kw]').forEach((btn) => {
+        const val = normalizeText(btn.dataset.hotKw || '');
+        btn.classList.toggle('is-active', Boolean(cur && val === cur));
+      });
+    }
+
+    function handleHotKwClick(kw: string) {
+      if (!searchInput) return;
+      const same = normalizeText(searchInput.value) === normalizeText(kw);
+      searchInput.value = same ? '' : kw;
+      runSearch();
+    }
+
+    // Bind initial SSR hot keyword chips
+    hotKwList?.querySelectorAll<HTMLButtonElement>('[data-hot-kw]').forEach((btn) => {
+      btn.addEventListener('click', () => handleHotKwClick(btn.dataset.hotKw || ''));
+    });
+
+    function expandQueryWithSynonyms(normQuery: string): string[][] {
+      // Split into tokens, then for each token OR whole phrase check synonyms
+      const extraAlts: string[] = [];
+      for (const rule of liveSynonyms) {
+        const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
+        const target = normalizeText(rule.expandsTo || '');
+        if (!target) continue;
+        for (const trig of triggers) {
+          if (normQuery === trig || normQuery.includes(trig)) {
+            extraAlts.push(...target.split(/\s+/).filter(Boolean));
+            break;
+          }
+        }
+      }
+
+      const rawTokens = normQuery.split(/\s+/).filter(Boolean);
+      return rawTokens.map((tok) => {
+        const alts = new Set<string>([tok]);
+        for (const rule of liveSynonyms) {
+          const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
+          const target = normalizeText(rule.expandsTo || '');
+          if (!target) continue;
+          if (triggers.some((t) => t === tok || (tok.length >= 3 && t.includes(tok)))) {
+            target.split(/\s+/).filter(Boolean).forEach((w) => alts.add(w));
+          }
+        }
+        if (rawTokens.length === 1) {
+          extraAlts.forEach((w) => alts.add(w));
+        }
+        return Array.from(alts);
+      });
     }
 
     function render(shouldScroll = false) {
+      if (items.length === 0) return;
       const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
       if (currentPage > totalPages) currentPage = totalPages;
 
@@ -254,7 +538,6 @@ function formatLocalizedCategories(img: ImageItem) {
         item.classList.toggle('hidden', !visibleSet.has(item));
       });
 
-      // Re-order visible items in DOM so exact numeric match (e.g. typing "1" -> ITSME-001) appears first
       if (gridEl) {
         pageItems.forEach((item) => gridEl.appendChild(item));
       }
@@ -262,7 +545,18 @@ function formatLocalizedCategories(img: ImageItem) {
       const shown = visibleSet.size;
       if (shownCountVi) shownCountVi.textContent = String(shown);
       if (shownCountEn) shownCountEn.textContent = String(shown);
+      if (totalMatchedVi) totalMatchedVi.textContent = String(filtered.length);
+      if (totalMatchedEn) totalMatchedEn.textContent = String(filtered.length);
+
+      const rawQ = (searchInput?.value || '').trim();
       if (noResults) noResults.classList.toggle('hidden', filtered.length > 0);
+      if (noResQueryVi) noResQueryVi.textContent = rawQ;
+      if (noResQueryEn) noResQueryEn.textContent = rawQ;
+      if (clearSearchBtn) {
+        clearSearchBtn.classList.toggle('hidden', !rawQ);
+        clearSearchBtn.classList.toggle('inline-flex', Boolean(rawQ));
+      }
+
       if (paginationWrap) paginationWrap.classList.toggle('hidden', totalPages <= 1);
       if (prevBtn) prevBtn.disabled = currentPage <= 1;
       if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
@@ -275,8 +569,8 @@ function formatLocalizedCategories(img: ImageItem) {
           btn.textContent = String(p);
           btn.className =
             p === currentPage
-              ? 'h-9 min-w-9 rounded-full bg-accent px-3 text-sm font-medium text-paper'
-              : 'h-9 min-w-9 rounded-full border border-rule bg-paper-2 px-3 text-sm text-ink transition-colors hover:border-accent';
+              ? 'h-9 min-w-9 cursor-pointer rounded-full bg-accent px-3 text-sm font-medium text-paper'
+              : 'h-9 min-w-9 cursor-pointer rounded-full border border-rule bg-paper-2 px-3 text-sm text-ink transition-colors hover:border-accent';
           btn.addEventListener('click', () => {
             currentPage = p;
             render(true);
@@ -290,8 +584,11 @@ function formatLocalizedCategories(img: ImageItem) {
       }
     }
 
-    searchInput?.addEventListener('input', () => {
-      const q = normalizeQuery(searchInput.value);
+    function runSearch() {
+      if (!searchInput) return;
+      const q = normalizeText(searchInput.value);
+      syncHotKwActiveState();
+
       if (!q) {
         filtered = items;
       } else {
@@ -311,11 +608,47 @@ function formatLocalizedCategories(img: ImageItem) {
           }
           filtered = [...exactMatches, ...partialMatches];
         } else {
-          filtered = items.filter((item) => (item.dataset.search || '').includes(q));
+          // Multi-word + synonym-aware search
+          const tokenGroups = expandQueryWithSynonyms(q);
+          // Also check whole-phrase synonym match directly
+          const phraseExpansions: string[] = [];
+          for (const rule of liveSynonyms) {
+            const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
+            if (triggers.some((t) => t === q || q.includes(t))) {
+              phraseExpansions.push(...normalizeText(rule.expandsTo || '').split(/\s+/).filter(Boolean));
+            }
+          }
+
+          filtered = items.filter((item) => {
+            const hay = item.dataset.search || '';
+            if (hay.includes(q)) return true;
+            const allTokensMatch = tokenGroups.every((alts) =>
+              alts.some((alt) => hay.includes(alt)),
+            );
+            if (allTokensMatch) return true;
+            if (phraseExpansions.length > 0) {
+              return phraseExpansions.some((w) => hay.includes(w));
+            }
+            return false;
+          });
         }
       }
+
       currentPage = 1;
       render(false);
+    }
+
+    searchInput?.addEventListener('input', runSearch);
+    clearSearchBtn?.addEventListener('click', () => {
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+      }
+      runSearch();
+    });
+    noResResetBtn?.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      runSearch();
     });
 
     prevBtn?.addEventListener('click', () => {
@@ -333,6 +666,31 @@ function formatLocalizedCategories(img: ImageItem) {
       }
     });
 
+    // Listen to live config updates from Google Sheet + language changes
+    const onConfigUpdated = (ev: any) => {
+      const marketing = ev?.detail?.marketing;
+      if (marketing) applyMarketingToGallery(marketing);
+    };
+    const onLangChange = () => syncPlaceholder();
+
+    window.addEventListener('itsme:config-updated', onConfigUpdated);
+    window.addEventListener('itsme:lang-change', onLangChange);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('itsme:config-updated', onConfigUpdated);
+        window.removeEventListener('itsme:lang-change', onLangChange);
+      },
+      { once: true },
+    );
+
+    // Apply cached config immediately if available
+    const cachedGlobal = (window as any).__ITSME_LIVE_CONFIG__;
+    if (cachedGlobal?.marketing) {
+      applyMarketingToGallery(cachedGlobal.marketing);
+    }
+
+    syncPlaceholder();
     render(false);
   }
 

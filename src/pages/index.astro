@@ -5,6 +5,7 @@ import CategoryFilters from '../components/CategoryFilters.astro';
 import GalleryMasonry from '../components/GalleryMasonry.astro';
 import { categoriesOf } from '../utils/categories';
 import { getCategoryCounts } from '../data/styles';
+import { optimizeCloudinaryUrl } from '../utils/url';
 
 const collection = await getCollection('gallery');
 const images = collection.map((a) => ({ ...a.data, id: a.id }));
@@ -12,9 +13,14 @@ const allCategories = [
   ...new Set(images.flatMap((img) => categoriesOf(img))),
 ].sort((a, b) => a.localeCompare(b));
 const categoryCounts = getCategoryCounts(images);
+const ogImage = images[0]?.src ? optimizeCloudinaryUrl(images[0].src, 1200) : undefined;
 ---
 
-<Layout title="ITSME — Nuông chiều mọi cá tính | Kho Mẫu In Áo DTG Huế">
+<Layout
+  title="ITSME — Nuông chiều mọi cá tính | Kho Mẫu In Áo DTG Huế"
+  ogImage={ogImage}
+  canonicalPath="/"
+>
   <div class="w-full px-3 py-4 sm:px-6 lg:px-8">
     <CategoryFilters
       categories={allCategories}

@@ -1,7 +1,5 @@
 ---
-// URL Web App Google Apps Script liên kết file GG Sheet "Data-Boc-Tham-ITSME"
-const GOOGLE_SHEET_WEBHOOK_URL =
-  'https://script.google.com/macros/s/AKfycbxu0AMSvr1fcV2hPxk9NoFP62vqo1O4bzJuUp_cawTwyAyuabs8jhuVkNWCEW1HOWY/exec';
+import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 ---
 
 <!-- Floating Animated Lucky Draw + Weekly Winners Dock -->
@@ -49,7 +47,9 @@ const GOOGLE_SHEET_WEBHOOK_URL =
 <!-- Lucky Draw & Weekly Winners Modal -->
 <div
   id="lucky-modal"
-  data-webhook={GOOGLE_SHEET_WEBHOOK_URL}
+  data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  data-cache-key={SITE_CONFIG.cacheKey}
+  data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
   class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
   role="dialog"
   aria-modal="true"
@@ -76,8 +76,8 @@ const GOOGLE_SHEET_WEBHOOK_URL =
         <span class="lang-en">ITSME Weekly Lucky Draw</span>
       </h2>
       <p class="mt-1 text-xs font-light text-muted">
-        <span class="lang-vi">Quay số tự động Thứ 6 hàng tuần • Mã có giá trị suốt 1 năm</span>
-        <span class="lang-en">Automatic weekly draw every Friday • Ticket valid for 1 full year</span>
+        <span class="lang-vi">Quay số tự động Thứ 6 hàng tuần • Mã có giá trị suốt <span data-valid-years>1</span> năm</span>
+        <span class="lang-en">Automatic weekly draw every Friday • Ticket valid for <span data-valid-years-en>1</span> full year</span>
       </p>
     </div>
 
@@ -194,17 +194,17 @@ const GOOGLE_SHEET_WEBHOOK_URL =
         </div>
       </div>
 
-      <!-- Concise Rules Box -->
+      <!-- Concise Rules Box (Dynamic claimMonths / validYears / storeAddress from Sheet!) -->
       <div class="rounded-xl border border-rule/70 bg-paper-2/60 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted sm:text-xs">
         <ul class="lang-vi space-y-1 list-disc pl-4">
           <li>Hệ thống tạo <strong>mã số khách hàng</strong> riêng và gửi về <strong>Email đã đăng ký</strong>.</li>
-          <li>Mã số có hiệu lực tham gia quay số tự động <strong>Thứ 6 hàng tuần trong suốt 1 năm</strong> — hãy ghé website hàng tuần để đối chiếu kết quả!</li>
-          <li>Người trúng giải sẽ nhận thông báo qua Email. Thời hạn nhận thưởng là <strong>3 tháng</strong> kể từ lúc có thông báo email — vui lòng đến cửa hàng <strong>ITSME (80 Bà Triệu, TP. Huế)</strong> để nhận thưởng.</li>
+          <li>Mã số có hiệu lực tham gia quay số tự động <strong>Thứ 6 hàng tuần trong suốt <span data-valid-years>1</span> năm</strong> — hãy ghé website hàng tuần để đối chiếu kết quả!</li>
+          <li>Người trúng giải sẽ nhận thông báo qua Email. Thời hạn nhận thưởng là <strong><span data-claim-months>3</span> tháng</strong> kể từ lúc có thông báo email — vui lòng đến <strong data-store-address>Cửa hàng ITSME — 80 Bà Triệu, TP. Huế</strong> để nhận thưởng.</li>
         </ul>
         <ul class="lang-en space-y-1 list-disc pl-4">
           <li>You will receive a unique <strong>Customer Lucky Code</strong> sent directly to your <strong>registered Email</strong>.</li>
-          <li>Your code stays active for <strong>automatic weekly Friday draws for 1 full year</strong> — revisit the website each week to check winning numbers!</li>
-          <li>Winners are notified by Email and have <strong>3 months</strong> from the email date to claim their prize at <strong>ITSME Store (80 Ba Trieu, Hue City)</strong>.</li>
+          <li>Your code stays active for <strong>automatic weekly Friday draws for <span data-valid-years-en>1</span> full year</strong> — revisit the website each week to check winning numbers!</li>
+          <li>Winners are notified by Email and have <strong><span data-claim-months-en>3</span> months</strong> from the email date to claim their prize at <strong data-store-address-en>ITSME Store — 80 Ba Trieu, Hue City</strong>.</li>
         </ul>
       </div>
 
@@ -308,8 +308,8 @@ const GOOGLE_SHEET_WEBHOOK_URL =
 
         <div class="mt-3 rounded-xl border border-dashed border-accent/60 bg-paper px-4 py-3">
           <span class="text-[11px] text-muted">
-            <span class="lang-vi">Mã số dự thưởng của bạn (hiệu lực 1 năm):</span>
-            <span class="lang-en">Your Official Lucky Code (valid 1 year):</span>
+            <span class="lang-vi">Mã số dự thưởng của bạn:</span>
+            <span class="lang-en">Your Official Lucky Code:</span>
           </span>
           <div class="mt-1 flex items-center justify-center gap-2">
             <p
@@ -373,7 +373,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
 
       <!-- 3 Weekly Winning Numbers -->
       <div class="space-y-2.5">
-        <!-- 1st Prize Winner Code -->
         <div class="flex items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3">
           <div class="min-w-0">
             <p class="text-xs font-semibold text-amber-400">
@@ -394,7 +393,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
           </span>
         </div>
 
-        <!-- 2nd Prize Winner Code -->
         <div class="flex items-center justify-between gap-3 rounded-xl border border-rule bg-paper-2/90 px-4 py-3">
           <div class="min-w-0">
             <p class="text-xs font-semibold text-accent">
@@ -415,7 +413,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
           </span>
         </div>
 
-        <!-- 3rd Prize Winner Code -->
         <div class="flex items-center justify-between gap-3 rounded-xl border border-rule bg-paper-2/90 px-4 py-3">
           <div class="min-w-0">
             <p class="text-xs font-semibold text-ink">
@@ -465,14 +462,14 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       <!-- Claim Instruction -->
       <div class="rounded-xl border border-rule/60 bg-paper-2/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
         <span class="lang-vi">
-          📩 Khách hàng trúng giải sẽ nhận <strong>Email thông báo chính thức</strong> từ ITSME. Thời hạn nhận thưởng là <strong>3 tháng</strong> kể từ lúc có kết quả từ email. Vui lòng mang mã số & email đến cửa hàng <strong>ITSME — 80 Bà Triệu, TP. Huế</strong> để nhận thưởng!
+          📩 Khách hàng trúng giải sẽ nhận <strong>Email thông báo chính thức</strong> từ ITSME. Thời hạn nhận thưởng là <strong><span data-claim-months>3</span> tháng</strong> kể từ lúc có kết quả từ email. Vui lòng mang mã số & email đến <strong data-store-address>Cửa hàng ITSME — 80 Bà Triệu, TP. Huế</strong> để nhận thưởng!
         </span>
         <span class="lang-en">
-          📩 Winners receive an <strong>official Email notification</strong> from ITSME. Prizes must be claimed within <strong>3 months</strong> from the email date at <strong>ITSME Store — 80 Ba Trieu, Hue City</strong>.
+          📩 Winners receive an <strong>official Email notification</strong> from ITSME. Prizes must be claimed within <strong><span data-claim-months-en>3</span> months</strong> from the email date at <strong data-store-address-en>ITSME Store — 80 Ba Trieu, Hue City</strong>.
         </span>
       </div>
 
-      <!-- Recent Past Draws (auto-populated if available) -->
+      <!-- Recent Past Draws -->
       <div id="lucky-recent-wrap" class="hidden">
         <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
           <span class="lang-vi">Các kỳ quay trước</span>
@@ -485,7 +482,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
 </div>
 
 <style>
-  /* Attention-grabbing floating gift animations */
   .lucky-trigger-btn {
     box-shadow: 0 10px 28px oklch(78% 0.16 210 / 0.35);
   }
@@ -589,6 +585,11 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       second: { vi: string; en: string };
       third: { vi: string; en: string };
     };
+    rules?: {
+      claimMonths: number;
+      validYears: number;
+      storeAddress: string;
+    };
     weeklyDraw: {
       drawLabel: string;
       drawDate: string;
@@ -603,6 +604,7 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       secondCode: string;
       thirdCode: string;
     }>;
+    marketing?: any;
   }
 
   const DEFAULT_CONFIG: LuckyConfig = {
@@ -620,6 +622,11 @@ const GOOGLE_SHEET_WEBHOOK_URL =
         en: '500,000 VND Cash',
       },
     },
+    rules: {
+      claimMonths: 3,
+      validYears: 1,
+      storeAddress: 'Cửa hàng ITSME — 80 Bà Triệu, TP. Huế',
+    },
     weeklyDraw: {
       drawLabel: 'Quay số tự động Thứ 6 hàng tuần',
       drawDate: '',
@@ -631,27 +638,13 @@ const GOOGLE_SHEET_WEBHOOK_URL =
     recentDraws: [],
   };
 
-  const CACHE_KEY = 'itsme-lucky-config-v2';
   const TICKET_KEY = 'itsme-lucky-ticket-v2';
-
-  function loadCachedConfig(): LuckyConfig {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      if (!raw) return DEFAULT_CONFIG;
-      const parsed = JSON.parse(raw);
-      if (parsed?.prizes?.first) return parsed;
-    } catch {
-      // ignore invalid cache
-    }
-    return DEFAULT_CONFIG;
-  }
 
   function shouldAutoRefresh(cfg: LuckyConfig): boolean {
     if (!cfg.fetchedAt) return true;
     const ageMs = Date.now() - cfg.fetchedAt;
     const now = new Date();
-    // On Fridays refresh every 60s; other days refresh every 5 min
-    const ttl = now.getDay() === 5 ? 60_000 : 300_000;
+    const ttl = now.getDay() === 5 ? 60_000 : 180_000;
     return ageMs > ttl;
   }
 
@@ -697,14 +690,57 @@ const GOOGLE_SHEET_WEBHOOK_URL =
     modal.dataset.bound = 'true';
 
     const webhook = modal.dataset.webhook || '';
+    const cacheKey = modal.dataset.cacheKey || 'itsme-site-config-v3';
+    let defaultMarketing: any = null;
+    try {
+      defaultMarketing = JSON.parse(modal.dataset.defaultMarketing || 'null');
+    } catch {
+      defaultMarketing = null;
+    }
+
+    function loadCachedConfig(): LuckyConfig {
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.prizes?.first) return parsed;
+        }
+      } catch {
+        // ignore invalid cache
+      }
+      return { ...DEFAULT_CONFIG, marketing: defaultMarketing };
+    }
+
     let liveConfig: LuckyConfig = loadCachedConfig();
 
     function isEn() {
       return document.documentElement.dataset.lang === 'en';
     }
 
+    function escapeHtml(str: string) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function localizePendingCode(code: string) {
+      const c = (code || '').trim();
+      if (!c || c === 'Chưa công bố') {
+        return isEn() ? 'TBA' : 'Chưa công bố';
+      }
+      return c;
+    }
+
+    function broadcastConfig(cfg: LuckyConfig) {
+      (window as any).__ITSME_LIVE_CONFIG__ = cfg;
+      window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: cfg }));
+    }
+
     function applyConfigToUI(cfg: LuckyConfig) {
       liveConfig = cfg;
+      broadcastConfig(cfg);
 
       modal.querySelectorAll('[data-prize-first-vi]').forEach((el) => {
         el.textContent = cfg.prizes.first.vi || DEFAULT_CONFIG.prizes.first.vi;
@@ -725,6 +761,20 @@ const GOOGLE_SHEET_WEBHOOK_URL =
         el.textContent = cfg.prizes.third.en || cfg.prizes.third.vi || DEFAULT_CONFIG.prizes.third.en;
       });
 
+      const claimMonths = cfg.rules?.claimMonths || 3;
+      const validYears = cfg.rules?.validYears || 1;
+      const storeAddress = cfg.rules?.storeAddress || DEFAULT_CONFIG.rules!.storeAddress;
+
+      modal.querySelectorAll('[data-claim-months], [data-claim-months-en]').forEach((el) => {
+        el.textContent = String(claimMonths);
+      });
+      modal.querySelectorAll('[data-valid-years], [data-valid-years-en]').forEach((el) => {
+        el.textContent = String(validYears);
+      });
+      modal.querySelectorAll('[data-store-address]').forEach((el) => {
+        el.textContent = storeAddress;
+      });
+
       if (drawLabelEl) {
         drawLabelEl.textContent =
           cfg.weeklyDraw.drawLabel ||
@@ -735,11 +785,10 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       if (statusPillEl) {
         statusPillEl.textContent = cfg.weeklyDraw.status || 'Thứ 6';
       }
-      if (winFirstEl) winFirstEl.textContent = cfg.weeklyDraw.firstCode || '---';
-      if (winSecondEl) winSecondEl.textContent = cfg.weeklyDraw.secondCode || '---';
-      if (winThirdEl) winThirdEl.textContent = cfg.weeklyDraw.thirdCode || '---';
+      if (winFirstEl) winFirstEl.textContent = localizePendingCode(cfg.weeklyDraw.firstCode);
+      if (winSecondEl) winSecondEl.textContent = localizePendingCode(cfg.weeklyDraw.secondCode);
+      if (winThirdEl) winThirdEl.textContent = localizePendingCode(cfg.weeklyDraw.thirdCode);
 
-      // Render recent draws if present
       if (recentWrap && recentList) {
         const recent = Array.isArray(cfg.recentDraws) ? cfg.recentDraws : [];
         if (recent.length > 0) {
@@ -758,14 +807,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
           recentWrap.classList.add('hidden');
         }
       }
-    }
-
-    function escapeHtml(str: string) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
     }
 
     async function fetchLiveConfig(manual = false) {
@@ -800,6 +841,11 @@ const GOOGLE_SHEET_WEBHOOK_URL =
                 en: data.prizes.third?.en || data.prizes.third?.vi || DEFAULT_CONFIG.prizes.third.en,
               },
             },
+            rules: {
+              claimMonths: Number(data.rules?.claimMonths) || 3,
+              validYears: Number(data.rules?.validYears) || 1,
+              storeAddress: data.rules?.storeAddress || DEFAULT_CONFIG.rules!.storeAddress,
+            },
             weeklyDraw: {
               drawLabel: data.weeklyDraw?.drawLabel || DEFAULT_CONFIG.weeklyDraw.drawLabel,
               drawDate: data.weeklyDraw?.drawDate || '',
@@ -809,9 +855,10 @@ const GOOGLE_SHEET_WEBHOOK_URL =
               status: data.weeklyDraw?.status || 'Thứ 6',
             },
             recentDraws: Array.isArray(data.recentDraws) ? data.recentDraws : [],
+            marketing: data.marketing || defaultMarketing,
           };
 
-          localStorage.setItem(CACHE_KEY, JSON.stringify(normalized));
+          localStorage.setItem(cacheKey, JSON.stringify(normalized));
           applyConfigToUI(normalized);
 
           if (syncStatusEl) {
@@ -848,7 +895,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       panelWinners?.classList.toggle('hidden', isReg);
 
       if (!isReg) {
-        // Pre-fill saved ticket code in checker
         try {
           const saved = JSON.parse(localStorage.getItem(TICKET_KEY) || 'null');
           if (saved?.code && checkInput && !checkInput.value) {
@@ -878,10 +924,16 @@ const GOOGLE_SHEET_WEBHOOK_URL =
           : `<span class="lang-vi">🎊 Đăng ký tham gia bốc thăm thành công!</span><span class="lang-en">🎊 Registration Confirmed!</span>`;
       }
       if (resultMetaEl) {
-        const expText = ticket.validUntil ? ` (hiệu lực đến ${ticket.validUntil})` : ' (hiệu lực 1 năm)';
-        resultMetaEl.textContent = isEn()
-          ? `Your lucky code has been sent to ${ticket.email}. Keep this code and check weekly Friday draws for 1 year!`
-          : `Mã dự thưởng đã được gửi về email ${ticket.email}${expText}. Hãy ghé website Thứ 6 hàng tuần để đối chiếu kết quả nhé!`;
+        const expText = ticket.validUntil ? ` (hiệu lực đến ${ticket.validUntil})` : '';
+        if (ticket.emailSent === false) {
+          resultMetaEl.textContent = isEn()
+            ? `Code saved for ${ticket.email}. Please copy/screenshot this code now (email delivery was delayed).`
+            : `Mã đã được lưu cho ${ticket.email}${expText}. Hãy sao chép hoặc chụp màn hình mã này để lưu lại (email tạm chậm).`;
+        } else {
+          resultMetaEl.textContent = isEn()
+            ? `Your lucky code has been sent to ${ticket.email}. Keep this code and check weekly Friday draws!`
+            : `Mã dự thưởng đã được gửi về email ${ticket.email}${expText}. Hãy ghé website Thứ 6 hàng tuần để đối chiếu kết quả nhé!`;
+        }
       }
       if (checkInput) checkInput.value = ticket.code;
     }
@@ -907,8 +959,8 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       switchTab(tab);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
 
-      // Refresh smoothly if cache is older than 60s
       if (!liveConfig.fetchedAt || Date.now() - liveConfig.fetchedAt > 60_000) {
         fetchLiveConfig(false);
       }
@@ -917,6 +969,7 @@ const GOOGLE_SHEET_WEBHOOK_URL =
     function closeModal() {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      document.body.style.overflow = '';
     }
 
     openBtn.addEventListener('click', () => openModal('register'));
@@ -925,6 +978,29 @@ const GOOGLE_SHEET_WEBHOOK_URL =
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal();
     });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeModal();
+      }
+    };
+    const onLangChange = () => {
+      applyConfigToUI(liveConfig);
+      if (checkResultEl && !checkResultEl.classList.contains('hidden')) {
+        runCodeCheck();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('itsme:lang-change', onLangChange);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        document.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('itsme:lang-change', onLangChange);
+        document.body.style.overflow = '';
+      },
+      { once: true },
+    );
 
     tabRegister?.addEventListener('click', () => switchTab('register'));
     tabWinners?.addEventListener('click', () => switchTab('winners'));
@@ -972,29 +1048,31 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       const c1 = (w.firstCode || '').trim().toUpperCase();
       const c2 = (w.secondCode || '').trim().toUpperCase();
       const c3 = (w.thirdCode || '').trim().toUpperCase();
+      const claimMonths = liveConfig.rules?.claimMonths || 3;
+      const validYears = liveConfig.rules?.validYears || 1;
 
-      checkResultEl.classList.remove('hidden', 'text-amber-400', 'text-emerald-400', 'text-muted');
+      checkResultEl.classList.remove('hidden', 'text-amber-400', 'text-emerald-400', 'text-muted', 'font-semibold');
 
       if (code === c1 && c1 && c1 !== '---' && c1 !== 'CHƯA CÔNG BỐ') {
         checkResultEl.classList.add('text-amber-400', 'font-semibold');
         checkResultEl.textContent = isEn()
-          ? `🎉 CONGRATULATIONS! Code ${code} won 1st PRIZE (${liveConfig.prizes.first.en})! Check your email and visit ITSME within 3 months.`
-          : `🎉 CHÚC MỪNG! Mã ${code} TRÚNG GIẢI NHẤT (${liveConfig.prizes.first.vi})! Vui lòng kiểm tra Email và đến cửa hàng ITSME trong vòng 3 tháng để nhận thưởng!`;
+          ? `🎉 CONGRATULATIONS! Code ${code} won 1st PRIZE (${liveConfig.prizes.first.en})! Check your email and visit ITSME within ${claimMonths} months.`
+          : `🎉 CHÚC MỪNG! Mã ${code} TRÚNG GIẢI NHẤT (${liveConfig.prizes.first.vi})! Vui lòng kiểm tra Email và đến cửa hàng ITSME trong vòng ${claimMonths} tháng để nhận thưởng!`;
       } else if (code === c2 && c2 && c2 !== '---' && c2 !== 'CHƯA CÔNG BỐ') {
         checkResultEl.classList.add('text-emerald-400', 'font-semibold');
         checkResultEl.textContent = isEn()
-          ? `🎉 CONGRATULATIONS! Code ${code} won 2nd PRIZE (${liveConfig.prizes.second.en})! Check your email and visit ITSME within 3 months.`
-          : `🎉 CHÚC MỪNG! Mã ${code} TRÚNG GIẢI NHÌ (${liveConfig.prizes.second.vi})! Vui lòng kiểm tra Email và đến cửa hàng ITSME trong vòng 3 tháng để nhận thưởng!`;
+          ? `🎉 CONGRATULATIONS! Code ${code} won 2nd PRIZE (${liveConfig.prizes.second.en})! Check your email and visit ITSME within ${claimMonths} months.`
+          : `🎉 CHÚC MỪNG! Mã ${code} TRÚNG GIẢI NHÌ (${liveConfig.prizes.second.vi})! Vui lòng kiểm tra Email và đến cửa hàng ITSME trong vòng ${claimMonths} tháng để nhận thưởng!`;
       } else if (code === c3 && c3 && c3 !== '---' && c3 !== 'CHƯA CÔNG BỐ') {
         checkResultEl.classList.add('text-emerald-400', 'font-semibold');
         checkResultEl.textContent = isEn()
-          ? `🎉 CONGRATULATIONS! Code ${code} won 3rd PRIZE (${liveConfig.prizes.third.en})! Check your email and visit ITSME within 3 months.`
-          : `🎉 CHÚC MỪNG! Mã ${code} TRÚNG GIẢI BA (${liveConfig.prizes.third.vi})! Vui lòng kiểm tra Email và đến cửa hàng ITSME trong vòng 3 tháng để nhận thưởng!`;
+          ? `🎉 CONGRATULATIONS! Code ${code} won 3rd PRIZE (${liveConfig.prizes.third.en})! Check your email and visit ITSME within ${claimMonths} months.`
+          : `🎉 CHÚC MỪNG! Mã ${code} TRÚNG GIẢI BA (${liveConfig.prizes.third.vi})! Vui lòng kiểm tra Email và đến cửa hàng ITSME trong vòng ${claimMonths} tháng để nhận thưởng!`;
       } else {
         checkResultEl.classList.add('text-muted');
         checkResultEl.textContent = isEn()
-          ? `Code ${code} did not match this week's numbers — your code remains active for weekly Friday draws for 1 full year. Good luck next week!`
-          : `Mã ${code} chưa trùng với kỳ quay tuần này — mã của bạn vẫn còn hiệu lực quay số Thứ 6 hàng tuần trong suốt 1 năm. Chúc bạn may mắn ở kỳ quay tiếp theo!`;
+          ? `Code ${code} did not match this week's numbers — your code remains active for weekly Friday draws for ${validYears} year(s). Good luck next week!`
+          : `Mã ${code} chưa trùng với kỳ quay tuần này — mã của bạn vẫn còn hiệu lực quay số Thứ 6 hàng tuần trong suốt ${validYears} năm. Chúc bạn may mắn ở kỳ quay tiếp theo!`;
       }
     }
 
@@ -1006,7 +1084,6 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       }
     });
 
-    // Submit Registration -> Apps Script creates unique customer code, emails customer, writes to Google Sheet
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const formData = new FormData(form);
@@ -1016,13 +1093,22 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       const note = String(formData.get('note') || '').trim();
       if (!name || !email || !phone) return;
 
+      if (phone.replace(/\D/g, '').length < 9) {
+        if (formError) {
+          formError.textContent = isEn()
+            ? 'Please enter a valid phone / Zalo number (at least 9 digits).'
+            : 'Vui lòng nhập số điện thoại / Zalo hợp lệ (tối thiểu 9 chữ số).';
+          formError.classList.remove('hidden');
+        }
+        return;
+      }
+
       formError?.classList.add('hidden');
       if (submitBtn) submitBtn.disabled = true;
       form.classList.add('hidden');
       rolling?.classList.remove('hidden');
 
       try {
-        // text/plain avoids CORS preflight while allowing Google Apps Script JSON response to be read!
         const res = await fetch(webhook, {
           method: 'POST',
           redirect: 'follow',
@@ -1055,15 +1141,19 @@ const GOOGLE_SHEET_WEBHOOK_URL =
           name,
           validUntil: data.validUntil || '',
           alreadyRegistered: Boolean(data.alreadyRegistered),
-          emailSent: Boolean(data.emailSent),
+          emailSent: data.emailSent !== false,
         };
 
         localStorage.setItem(TICKET_KEY, JSON.stringify(ticket));
         showTicketResult(ticket);
 
-        // If response also brought latest prizes, apply them immediately
         if (data.prizes?.first) {
-          applyConfigToUI({ ...liveConfig, prizes: data.prizes, fetchedAt: Date.now() });
+          applyConfigToUI({
+            ...liveConfig,
+            prizes: data.prizes,
+            rules: data.rules || liveConfig.rules,
+            fetchedAt: Date.now(),
+          });
         }
       } catch (err: any) {
         rolling?.classList.add('hidden');
@@ -1079,7 +1169,7 @@ const GOOGLE_SHEET_WEBHOOK_URL =
       }
     });
 
-    // Initial UI hydration + silent background refresh if stale / Friday
+    // Hydrate cached config immediately + silent background sync from Google Sheet
     applyConfigToUI(liveConfig);
     if (shouldAutoRefresh(liveConfig)) {
       fetchLiveConfig(false);

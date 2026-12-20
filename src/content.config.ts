@@ -1,21 +1,10 @@
-import { defineCollection } from "astro:content";
-import { z } from "astro/zod";
-import { file } from "astro/loaders";
-
-function slugify(text: string): string {
-  return text
-    .toString()
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/[^\w\-]+/g, '')
-    .replace(/\-\-+/g, '-')
-    .replace(/^-+/, '')
-    .replace(/-+$/, '');
-}
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
+import { file } from 'astro/loaders';
+import { slugify } from './utils/slug';
 
 const gallery = defineCollection({
-  loader: file("src/data/gallery.json", {
+  loader: file('src/data/gallery.json', {
     parser: (text) => {
       const data = JSON.parse(text);
       return data.map((item: any) => ({
@@ -30,6 +19,7 @@ const gallery = defineCollection({
     title: z.string(),
     description: z.string(),
     categories: z.array(z.string()).min(1),
+    keywords: z.array(z.string()).optional(),
     date: z.string(),
     photographer: z.string(),
     photographerLink: z.string().optional(),

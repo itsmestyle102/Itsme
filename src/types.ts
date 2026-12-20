@@ -1,10 +1,13 @@
 // src/types.ts
 export interface ImageData {
-  id: number;
+  id: string;
   src: string;
   alt: string;
   title: string;
   description: string;
   categories: string[];
+  keywords?: string[];
   date: string;
+  photographer: string;
+  photographerLink?: string;
 }

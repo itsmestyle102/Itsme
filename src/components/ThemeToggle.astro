@@ -1,13 +1,13 @@
 <button
   id="theme-toggle"
   type="button"
-  aria-label="Toggle dark mode"
-  class="inline-flex size-10 items-center justify-center rounded-full bg-paper-2 text-ink transition-colors duration-200 hover:opacity-90"
+  aria-label="Chuyển đổi giao diện Sáng / Tối"
+  class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-rule bg-paper-2 text-ink transition-colors duration-200 hover:border-accent"
 >
   <!-- Sun icon for dark mode (shown when in dark mode) -->
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    class="hidden h-5 w-5 dark:block"
+    class="hidden h-4 w-4 dark:block"
     viewBox="0 0 20 20"
     fill="currentColor"
     aria-hidden="true"
@@ -20,7 +20,7 @@
   <!-- Moon icon for light mode (shown when in light mode) -->
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    class="block h-5 w-5 dark:hidden"
+    class="block h-4 w-4 dark:hidden"
     viewBox="0 0 20 20"
     fill="currentColor"
     aria-hidden="true"
@@ -31,37 +31,32 @@
 </button>
 
 <script>
-  function setupThemeToggle() {
-    const themeToggle = document.getElementById('theme-toggle');
-    if (!themeToggle) return;
-
-    themeToggle.addEventListener('click', () => {
-      const root = document.documentElement;
-      const next = root.classList.contains('dark') ? 'light' : 'dark';
-      root.classList.toggle('dark', next === 'dark');
-      root.classList.toggle('light', next === 'light');
-      root.style.colorScheme = next;
-      localStorage.setItem('theme', next);
-    });
-  }
-
-  // Setup on initial load
-  setupThemeToggle();
-
-  // Handle reattaching event listeners on page navigation
-  function applyTheme(root, theme) {
+  function applyTheme(root: HTMLElement, theme: string | null) {
     const next = theme === 'light' ? 'light' : 'dark';
     root.classList.toggle('dark', next === 'dark');
     root.classList.toggle('light', next === 'light');
     root.style.colorScheme = next;
   }
 
-  document.addEventListener('astro:after-swap', () => {
+  function setupThemeToggle() {
+    const themeToggle = document.getElementById('theme-toggle');
+    if (!themeToggle || themeToggle.dataset.bound === 'true') return;
+    themeToggle.dataset.bound = 'true';
+
+    themeToggle.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.classList.contains('dark') ? 'light' : 'dark';
+      applyTheme(root, next);
+      localStorage.setItem('theme', next);
+    });
+  }
+
+  setupThemeToggle();
+  document.addEventListener('astro:page-load', () => {
     applyTheme(document.documentElement, localStorage.getItem('theme'));
     setupThemeToggle();
   });
-
-  document.addEventListener('astro:before-swap', (ev) => {
+  document.addEventListener('astro:before-swap', (ev: any) => {
     applyTheme(ev.newDocument.documentElement, localStorage.getItem('theme'));
   });
 </script>
