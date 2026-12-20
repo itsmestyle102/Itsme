@@ -1,10 +1,10 @@
 ---
-// src/pages/image/[title].astro
 import { Image } from 'astro:assets';
 import Layout from '../../layouts/Layout.astro';
 import { getCollection } from 'astro:content';
 import path from 'path';
-import { categoriesOf, formatCategories } from '../../utils/categories';
+import { categoriesOf } from '../../utils/categories';
+import { findStyleMeta, getStyleSlug } from '../../data/styles';
 
 export async function getStaticPaths() {
   const RELATED_LIMIT = 8;
@@ -12,12 +12,14 @@ export async function getStaticPaths() {
   const images = collection.map((a) => ({ ...a.data, id: a.id }));
 
   return images.map((image) => {
-    const imageCats = categoriesOf(image);
+    const imageSlugs = categoriesOf(image).map((c) => getStyleSlug(c));
     const related = images
       .filter((img) => img.id !== image.id)
       .map((img) => {
-        const otherCats = new Set(categoriesOf(img));
-        const score = imageCats.filter((cat) => otherCats.has(cat)).length;
+        const otherSlugs = new Set(
+          categoriesOf(img).map((c) => getStyleSlug(c)),
+        );
+        const score = imageSlugs.filter((s) => otherSlugs.has(s)).length;
         return { img, score };
       })
       .filter(({ score }) => score > 0)
@@ -37,125 +39,156 @@ export async function getStaticPaths() {
 
 const { image, related } = Astro.props;
 const { BASE_URL } = import.meta.env;
-const categoryLabel = formatCategories(image);
 
-const largeUrl = new URL(image.src, 'https://images.unsplash.com');
-largeUrl.searchParams.set('w', '2400');
-largeUrl.searchParams.set('q', '80');
-largeUrl.searchParams.set('fit', 'max');
-largeUrl.searchParams.delete('h');
-largeUrl.searchParams.delete('crop');
-const largeSrc = largeUrl.toString();
+const imageCats = categoriesOf(image).map((c) => {
+  const meta = findStyleMeta(c);
+  return {
+    slug: getStyleSlug(c),
+    vi: meta?.vi ?? c,
+    en: meta?.en ?? c,
+  };
+});
+
+// Use original Cloudinary / R2 URL directly for full-size zoom
+const largeSrc = image.src;
+const orderLink =
+  image.photographerLink && !image.photographerLink.includes('SO-ZALO')
+    ? image.photographerLink
+    : 'https://zalo.me/0392350929';
 ---
 
-<Layout title={`${image.title} — Frame Shift`}>
-  <div class="container mx-auto px-6 py-16">
+<Layout title={`${image.title} — ITSME DTG`}>
+  <div class="container mx-auto px-6 py-14 sm:py-16">
     <a
       href={BASE_URL}
-      class="mb-12 inline-flex items-center font-light text-muted transition-colors duration-300 hover:text-accent"
+      class="mb-10 inline-flex items-center font-light text-muted transition-colors duration-300 hover:text-accent"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        class="h-5 w-5 mr-1"
+        class="mr-1 h-5 w-5"
         viewBox="0 0 20 20"
         fill="currentColor"
       >
         <path
           fill-rule="evenodd"
           d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-          clip-rule="evenodd"></path>
+          clip-rule="evenodd"
+        />
       </svg>
-      Back to Gallery
+      <span class="lang-vi">Quay lại kho mẫu ITSME</span>
+      <span class="lang-en">Back to ITSME Gallery</span>
     </a>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-12 items-start">
+    <div class="grid grid-cols-1 items-start gap-12 lg:grid-cols-3">
       <div
-        class="lg:col-span-2 overflow-hidden rounded-lg max-h-[85vh] flex items-center justify-center bg-transparent"
+        class="flex max-h-[85vh] items-center justify-center overflow-hidden rounded-xl bg-transparent lg:col-span-2"
         transition:name={`image-${image.id}`}
       >
         <button
           type="button"
           class="zoom-trigger"
           popovertarget="image-zoom"
-          aria-label={`View larger: ${image.title}`}
+          aria-label={`Phóng to / View larger: ${image.title}`}
         >
           <Image
             src={image.src}
             alt={image.alt}
             width="800"
             height="800"
-            class="w-auto h-auto object-contain max-h-[85vh] max-w-full"
+            class="h-auto max-h-[85vh] w-auto max-w-full object-contain"
             loading="eager"
           />
         </button>
       </div>
 
-      <div class="lg:col-span-1 py-4 lg:sticky lg:top-8">
-        <h1
-          class="text-3xl font-light tracking-wide mb-2 text-ink"
-        >
+      <div class="py-2 lg:sticky lg:top-8 lg:col-span-1">
+        <h1 class="font-display mb-3 text-3xl font-semibold tracking-wide text-ink">
           {image.title}
         </h1>
 
-        <h2
-          class="text-lg font-light mb-8 text-muted tracking-wide"
-        >
-          {categoryLabel}
-        </h2>
+        <div class="mb-6 flex flex-wrap gap-1.5">
+          {
+            imageCats.map((cat) => (
+              <a
+                href={path.join(BASE_URL, 'category', cat.slug)}
+                class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs text-muted transition-colors hover:border-accent hover:text-ink"
+              >
+                <span class="lang-vi">{cat.vi}</span>
+                <span class="lang-en">{cat.en}</span>
+              </a>
+            ))
+          }
+        </div>
 
-        <div class="mb-8">
-          <p
-            class="text-ink leading-relaxed font-light"
-          >
+        <div class="mb-6">
+          <p class="font-light leading-relaxed text-ink">
             {image.description}
           </p>
         </div>
 
-        <div class="space-y-4 text-sm">
-          <div class="flex">
-            <span class="font-medium w-28 text-muted"
-              >Categories:</span
-            >
-            <span class="text-ink/80 font-light"
-              >{categoryLabel}</span
-            >
+        <!-- Quick Order & Copy Code Buttons -->
+        <div class="mb-8 flex flex-col gap-2.5">
+          <a
+            href={orderLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-paper transition-opacity hover:opacity-90"
+          >
+            <span class="lang-vi">Đặt in mẫu này qua Zalo (039 235 0929)</span>
+            <span class="lang-en">Order this design on Zalo (039 235 0929)</span>
+          </a>
+
+          <button
+            type="button"
+            id="copy-design-code"
+            data-code={image.title}
+            class="inline-flex items-center justify-center gap-2 rounded-full border border-rule bg-paper-2 px-5 py-2.5 text-sm font-normal text-ink transition-colors hover:border-accent"
+          >
+            <span class="lang-vi" data-copy-vi>Sao chép mã mẫu ({image.title})</span>
+            <span class="lang-en" data-copy-en>Copy design code ({image.title})</span>
+          </button>
+        </div>
+
+        <div class="space-y-3 border-t border-rule pt-5 text-sm">
+          <div class="flex gap-2">
+            <span class="w-28 shrink-0 font-medium text-muted">
+              <span class="lang-vi">Phong cách:</span>
+              <span class="lang-en">Styles:</span>
+            </span>
+            <span class="font-light text-ink/85">
+              <span class="lang-vi">{imageCats.map((c) => c.vi).join(' · ')}</span>
+              <span class="lang-en">{imageCats.map((c) => c.en).join(' · ')}</span>
+            </span>
           </div>
 
-          <div class="flex">
-            <span class="font-medium w-28 text-muted"
-              >Date:</span
-            >
-            <span class="text-ink/80 font-light"
-              >{
-                new Date(image.date).toLocaleDateString('en-US', {
+          <div class="flex gap-2">
+            <span class="w-28 shrink-0 font-medium text-muted">
+              <span class="lang-vi">Cập nhật:</span>
+              <span class="lang-en">Updated:</span>
+            </span>
+            <span class="font-light text-ink/85">
+              <span class="lang-vi">
+                {new Date(image.date).toLocaleDateString('vi-VN')}
+              </span>
+              <span class="lang-en">
+                {new Date(image.date).toLocaleDateString('en-US', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
-                })
-              }</span
-            >
+                })}
+              </span>
+            </span>
           </div>
 
-          <div class="flex">
-            <span class="font-medium w-28 text-muted"
-              >Photo by:</span
-            >
-            {
-              image.photographerLink ? (
-                <a
-                  href={image.photographerLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-ink/80 hover:text-ink transition-colors duration-300 font-light"
-                >
-                  {image.photographer}
-                </a>
-              ) : (
-                <span class="text-ink/80 font-light">
-                  {image.photographer}
-                </span>
-              )
-            }
+          <div class="flex gap-2">
+            <span class="w-28 shrink-0 font-medium text-muted">
+              <span class="lang-vi">Cửa hàng:</span>
+              <span class="lang-en">Studio:</span>
+            </span>
+            <span class="font-light text-ink/85">
+              <span class="lang-vi">ITSME — 80 Bà Triệu, TP. Huế</span>
+              <span class="lang-en">ITSME — 80 Ba Trieu, Hue City</span>
+            </span>
           </div>
         </div>
       </div>
@@ -164,38 +197,47 @@ const largeSrc = largeUrl.toString();
     {
       related.length > 0 && (
         <div class="mt-16">
-          <h2 class="text-2xl font-light tracking-wide mb-8 text-ink">
-            Related Images
+          <h2 class="font-display mb-8 text-2xl font-medium tracking-wide text-ink">
+            <span class="lang-vi">Các mẫu tương tự</span>
+            <span class="lang-en">Related Designs</span>
           </h2>
-          <div class="masonry-container columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6">
-            {related.map((image, i) => (
-              <div class="masonry-item break-inside-avoid mb-6">
-                <a
-                  href={path.join(BASE_URL, 'image', image.id)}
-                  class="group block overflow-hidden rounded-sm transition-all duration-300 relative"
-                  transition:name={`image-${image.id}`}
-                >
-                  <div class="overflow-hidden relative">
-                    <Image
-                      src={image.src}
-                      alt={image.alt}
-                      loading={i < 5 ? 'eager' : 'lazy'}
-                      width="800"
-                      height="800"
-                      class="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-102"
-                    />
-                    <div class="absolute inset-0 bg-black opacity-0 group-hover:opacity-40 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                      <div class="text-white text-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 p-4">
-                        <h3 class="text-lg font-medium mb-1">{image.title}</h3>
-                        <p class="text-sm font-light tracking-wide opacity-90">
-                          {formatCategories(image)}
-                        </p>
+          <div class="masonry-container columns-1 gap-6 space-y-6 sm:columns-2 md:columns-3 lg:columns-4">
+            {related.map((item, i) => {
+              const relCats = categoriesOf(item).map((c) => findStyleMeta(c));
+              return (
+                <div class="masonry-item mb-6 break-inside-avoid">
+                  <a
+                    href={path.join(BASE_URL, 'image', item.id)}
+                    class="group relative block overflow-hidden rounded-lg transition-all duration-300"
+                    transition:name={`image-${item.id}`}
+                  >
+                    <div class="relative overflow-hidden">
+                      <Image
+                        src={item.src}
+                        alt={item.alt}
+                        loading={i < 5 ? 'eager' : 'lazy'}
+                        width="800"
+                        height="800"
+                        class="h-auto w-full object-cover transition-transform duration-500 group-hover:scale-102"
+                      />
+                      <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black opacity-0 transition-opacity duration-300 group-hover:opacity-45">
+                        <div class="p-4 text-center text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                          <h3 class="mb-1 text-base font-medium">{item.title}</h3>
+                          <p class="text-xs font-light tracking-wide opacity-90">
+                            <span class="lang-vi">
+                              {relCats.map((m, idx) => m?.vi ?? categoriesOf(item)[idx]).join(' · ')}
+                            </span>
+                            <span class="lang-en">
+                              {relCats.map((m, idx) => m?.en ?? categoriesOf(item)[idx]).join(' · ')}
+                            </span>
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </a>
-              </div>
-            ))}
+                  </a>
+                </div>
+              );
+            })}
           </div>
         </div>
       )
@@ -209,7 +251,7 @@ const largeSrc = largeUrl.toString();
     class="zoom-backdrop"
     popovertarget="image-zoom"
     popovertargetaction="hide"
-    aria-label="Close larger image"
+    aria-label="Đóng phóng to / Close larger image"
   >
     <img src={largeSrc} alt={image.alt} />
   </button>
@@ -300,3 +342,30 @@ const largeSrc = largeUrl.toString();
   }
 </style>
 
+<script>
+  function setupCopyCode() {
+    const btn = document.getElementById('copy-design-code');
+    if (!btn || btn.dataset.bound === 'true') return;
+    btn.dataset.bound = 'true';
+
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.code || '';
+      try {
+        await navigator.clipboard.writeText(code);
+        const viEl = btn.querySelector('[data-copy-vi]');
+        const enEl = btn.querySelector('[data-copy-en]');
+        if (viEl) viEl.textContent = `✓ Đã sao chép: ${code}`;
+        if (enEl) enEl.textContent = `✓ Copied: ${code}`;
+        setTimeout(() => {
+          if (viEl) viEl.textContent = `Sao chép mã mẫu (${code})`;
+          if (enEl) enEl.textContent = `Copy design code (${code})`;
+        }, 2000);
+      } catch {
+        // Fallback if clipboard blocked
+      }
+    });
+  }
+
+  setupCopyCode();
+  document.addEventListener('astro:page-load', setupCopyCode);
+</script>
