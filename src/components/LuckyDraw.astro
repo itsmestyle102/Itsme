@@ -1,0 +1,277 @@
+---
+// Sau khi làm bước Google Sheets bên dưới, dán link Web App vào giữa 2 dấu nháy này:
+const GOOGLE_SHEET_WEBHOOK_URL = '';
+---
+
+<!-- Floating Lucky Draw Trigger on the Right Edge -->
+<button
+  id="lucky-open-btn"
+  type="button"
+  aria-label="Mở bốc thăm trúng thưởng ITSME"
+  class="fixed right-3 bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-3 text-sm font-semibold text-paper shadow-lg transition-transform duration-200 hover:scale-105 sm:right-5 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:flex-col sm:rounded-2xl sm:px-3 sm:py-4 sm:text-xs"
+>
+  <span class="text-xl leading-none" aria-hidden="true">🎁</span>
+  <span class="lang-vi leading-tight text-center">Bốc thăm<br class="hidden sm:inline" /> trúng quà</span>
+  <span class="lang-en leading-tight text-center">Lucky<br class="hidden sm:inline" /> Draw</span>
+</button>
+
+<!-- Lucky Draw Modal -->
+<div
+  id="lucky-modal"
+  data-webhook={GOOGLE_SHEET_WEBHOOK_URL}
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="lucky-title"
+>
+  <div class="relative w-full max-w-md rounded-2xl border border-rule bg-paper p-6 text-ink shadow-2xl">
+    <button
+      id="lucky-close-btn"
+      type="button"
+      aria-label="Đóng / Close"
+      class="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-full bg-paper-2 text-muted transition-colors hover:text-ink"
+    >
+      ✕
+    </button>
+
+    <div class="text-center">
+      <div class="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-3xl">
+        🎁
+      </div>
+      <h2 id="lucky-title" class="font-display text-2xl font-semibold text-ink">
+        <span class="lang-vi">Bốc Thăm Trúng Thưởng</span>
+        <span class="lang-en">ITSME Lucky Draw</span>
+      </h2>
+      <p class="mt-1.5 text-xs font-light text-muted sm:text-sm">
+        <span class="lang-vi">Điền thông tin nhận ngay ưu đãi in áo DTG tại 80 Bà Triệu, TP. Huế!</span>
+        <span class="lang-en">Enter your info to unlock a DTG printing gift at 80 Ba Trieu, Hue!</span>
+      </p>
+    </div>
+
+    <!-- Form State -->
+    <form id="lucky-form" class="mt-5 space-y-3">
+      <div>
+        <label for="lucky-name" class="mb-1 block text-xs font-medium text-muted">
+          <span class="lang-vi">Họ và tên *</span>
+          <span class="lang-en">Full Name *</span>
+        </label>
+        <input
+          id="lucky-name"
+          name="name"
+          type="text"
+          required
+          placeholder="Nguyễn Văn A..."
+          class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="lucky-phone" class="mb-1 block text-xs font-medium text-muted">
+          <span class="lang-vi">Số điện thoại / Zalo *</span>
+          <span class="lang-en">Phone / Zalo Number *</span>
+        </label>
+        <input
+          id="lucky-phone"
+          name="phone"
+          type="tel"
+          required
+          placeholder="09xx xxx xxx"
+          class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="lucky-note" class="mb-1 block text-xs font-medium text-muted">
+          <span class="lang-vi">Mã mẫu hoặc phong cách bạn thích (không bắt buộc)</span>
+          <span class="lang-en">Favorite code or style (optional)</span>
+        </label>
+        <input
+          id="lucky-note"
+          name="note"
+          type="text"
+          placeholder="Vd: ITSME-001, Streetwear..."
+          class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+        />
+      </div>
+
+      <button
+        id="lucky-submit-btn"
+        type="submit"
+        class="mt-2 w-full rounded-full bg-accent py-3 text-sm font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-60"
+      >
+        <span class="lang-vi">🎉 Bốc thăm nhận quà ngay!</span>
+        <span class="lang-en">🎉 Draw My Prize Now!</span>
+      </button>
+    </form>
+
+    <!-- Rolling Animation State -->
+    <div id="lucky-rolling" class="hidden py-10 text-center">
+      <div class="mx-auto mb-3 text-5xl animate-bounce">🎁</div>
+      <p id="lucky-rolling-text" class="text-base font-medium text-accent">...</p>
+      <p class="mt-2 text-xs text-muted">
+        <span class="lang-vi">Đang chọn phần quà may mắn cho bạn...</span>
+        <span class="lang-en">Picking your lucky gift...</span>
+      </p>
+    </div>
+
+    <!-- Result State -->
+    <div id="lucky-result" class="hidden mt-5 rounded-2xl border border-accent/40 bg-paper-2 p-5 text-center">
+      <p class="text-xs font-medium uppercase tracking-wider text-accent">
+        <span class="lang-vi">🎊 Chúc mừng bạn đã trúng thưởng!</span>
+        <span class="lang-en">🎊 Congratulations! You Won!</span>
+      </p>
+      <p id="lucky-prize-vi" class="lang-vi mt-2 text-lg font-semibold text-ink"></p>
+      <p id="lucky-prize-en" class="lang-en mt-2 text-lg font-semibold text-ink"></p>
+
+      <div class="mt-3 rounded-xl border border-dashed border-accent/50 bg-paper px-3 py-2">
+        <span class="text-xs text-muted">
+          <span class="lang-vi">Mã nhận quà của bạn:</span>
+          <span class="lang-en">Your Voucher Code:</span>
+        </span>
+        <p id="lucky-voucher" class="mt-0.5 font-mono text-base font-bold tracking-wider text-accent"></p>
+      </div>
+
+      <p class="mt-3 text-xs font-light text-muted">
+        <span class="lang-vi">Chụp màn hình mã này và gửi qua Zalo 039 235 0929 khi đặt in áo nhé!</span>
+        <span class="lang-en">Screenshot this code and send it to Zalo 039 235 0929 when ordering!</span>
+      </p>
+
+      <a
+        href="https://zalo.me/0392350929"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mt-4 inline-flex w-full items-center justify-center rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-paper transition-opacity hover:opacity-90"
+      >
+        <span class="lang-vi">Nhắn Zalo nhận ưu đãi ngay</span>
+        <span class="lang-en">Claim Prize on Zalo Now</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PRIZES = [
+    { vi: 'Voucher Giảm 10% tổng hóa đơn in áo DTG', en: '10% OFF your custom DTG T-shirt order', weight: 35 },
+    { vi: 'Voucher Giảm 15% cho đơn từ 2 áo trở lên', en: '15% OFF orders of 2+ T-shirts', weight: 25 },
+    { vi: 'Giảm ngay 20.000đ + Miễn phí thiết kế riêng', en: '20,000 VND OFF + Free Custom Design', weight: 20 },
+    { vi: 'Freeship nội thành Huế + Tặng bộ Sticker Huế', en: 'Free Shipping in Hue + Free Hue Sticker Pack', weight: 15 },
+    { vi: 'GIẢI ĐẶC BIỆT: Giảm 30% cho 1 chiếc áo DTG!', en: 'GRAND PRIZE: 30% OFF 1 Custom DTG Tee!', weight: 5 },
+  ];
+
+  function pickWeightedPrize() {
+    const total = PRIZES.reduce((sum, p) => sum + p.weight, 0);
+    let r = Math.random() * total;
+    for (const p of PRIZES) {
+      r -= p.weight;
+      if (r <= 0) return p;
+    }
+    return PRIZES[0];
+  }
+
+  function setupLuckyDraw() {
+    const openBtn = document.getElementById('lucky-open-btn');
+    const modal = document.getElementById('lucky-modal');
+    const closeBtn = document.getElementById('lucky-close-btn');
+    const form = document.getElementById('lucky-form') as HTMLFormElement | null;
+    const rolling = document.getElementById('lucky-rolling');
+    const rollingText = document.getElementById('lucky-rolling-text');
+    const resultBox = document.getElementById('lucky-result');
+    const prizeViEl = document.getElementById('lucky-prize-vi');
+    const prizeEnEl = document.getElementById('lucky-prize-en');
+    const voucherEl = document.getElementById('lucky-voucher');
+
+    if (!openBtn || !modal || modal.dataset.bound === 'true') return;
+    modal.dataset.bound = 'true';
+
+    function showSavedIfExists() {
+      const savedRaw = localStorage.getItem('itsme-lucky-result');
+      if (!savedRaw) return;
+      try {
+        const saved = JSON.parse(savedRaw);
+        if (prizeViEl) prizeViEl.textContent = saved.prizeVi;
+        if (prizeEnEl) prizeEnEl.textContent = saved.prizeEn;
+        if (voucherEl) voucherEl.textContent = saved.code;
+        form?.classList.add('hidden');
+        rolling?.classList.add('hidden');
+        resultBox?.classList.remove('hidden');
+      } catch {
+        // ignore invalid storage
+      }
+    }
+
+    function openModal() {
+      showSavedIfExists();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const name = String(formData.get('name') || '').trim();
+      const phone = String(formData.get('phone') || '').trim();
+      const note = String(formData.get('note') || '').trim();
+      if (!name || !phone) return;
+
+      const prize = pickWeightedPrize();
+      const code = `ITSME-${Math.floor(1000 + Math.random() * 9000)}`;
+      const webhook = modal.dataset.webhook || '';
+
+      form.classList.add('hidden');
+      rolling?.classList.remove('hidden');
+
+      let step = 0;
+      const isEn = document.documentElement.dataset.lang === 'en';
+      const ticker = setInterval(() => {
+        const sample = PRIZES[step % PRIZES.length];
+        if (rollingText) rollingText.textContent = isEn ? sample.en : sample.vi;
+        step++;
+      }, 110);
+
+      // Send customer info silently to Google Sheets Web App (if configured)
+      if (webhook) {
+        fetch(webhook, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            time: new Date().toLocaleString('vi-VN'),
+            name,
+            phone,
+            note,
+            prize: prize.vi,
+            code,
+          }),
+        }).catch(() => {});
+      }
+
+      setTimeout(() => {
+        clearInterval(ticker);
+        rolling?.classList.add('hidden');
+        if (prizeViEl) prizeViEl.textContent = prize.vi;
+        if (prizeEnEl) prizeEnEl.textContent = prize.en;
+        if (voucherEl) voucherEl.textContent = code;
+        resultBox?.classList.remove('hidden');
+
+        localStorage.setItem(
+          'itsme-lucky-result',
+          JSON.stringify({ prizeVi: prize.vi, prizeEn: prize.en, code }),
+        );
+      }, 1400);
+    });
+  }
+
+  setupLuckyDraw();
+  document.addEventListener('astro:page-load', setupLuckyDraw);
+</script>
