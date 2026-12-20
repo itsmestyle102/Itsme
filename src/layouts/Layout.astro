@@ -18,7 +18,7 @@ interface Props {
 const {
   title,
   description = 'Itsme - Shop in áo DTG chất lượng cao, theo yêu cầu tại 80 Bà Triệu, TP. Huế. Miễn phí thiết kế theo phong cách riêng, hình in sắc nét, thoáng mịn. Nuông chiều mọi cá tính.',
-  ogImage,
+  ogImage = SITE_CONFIG.defaultOgImage,
   keywords = DEFAULT_MARKETING_CONFIG.seoKeywords,
   canonicalPath = '/',
   jsonLd = null,
@@ -26,6 +26,7 @@ const {
 
 const { BASE_URL } = import.meta.env;
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.siteUrl).toString();
+const isDefaultOg = ogImage === SITE_CONFIG.defaultOgImage;
 const metaKeywords = Array.from(
   new Set([...keywords, ...DEFAULT_MARKETING_CONFIG.seoKeywords]),
 ).join(', ');
@@ -66,11 +67,17 @@ const localBusinessSchema = {
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    {ogImage && <meta property="og:image" content={ogImage} />}
-    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:secure_url" content={ogImage} />
+    <meta property="og:image:alt" content={title} />
+    {isDefaultOg && <meta property="og:image:type" content="image/jpeg" />}
+    {isDefaultOg && <meta property="og:image:width" content={String(SITE_CONFIG.defaultOgImageWidth)} />}
+    {isDefaultOg && <meta property="og:image:height" content={String(SITE_CONFIG.defaultOgImageHeight)} />}
+    <link rel="image_src" href={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    {ogImage && <meta name="twitter:image" content={ogImage} />}
+    <meta name="twitter:image" content={ogImage} />
 
     <script type="application/ld+json" set:html={JSON.stringify(localBusinessSchema)} />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
@@ -125,6 +132,27 @@ const localBusinessSchema = {
       }
       html[data-lang='en'] .lang-vi {
         display: none !important;
+      }
+
+      @keyframes trustTickerIn {
+        0% {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .trust-ticker-enter {
+        animation: trustTickerIn 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .trust-ticker-enter {
+          animation: none !important;
+        }
       }
     </style>
     <ClientRouter />
@@ -254,7 +282,7 @@ const localBusinessSchema = {
 
     <!-- Ultra-Compact Footer with Collapsible Brand Story + Maps & Hours -->
     <footer
-      class="mt-10 border-t border-rule/80 bg-paper-2/75 py-5 pb-20 sm:pb-5"
+      class="mt-10 border-t border-rule/80 bg-paper-2/75 py-5 pb-28 sm:pb-14"
       transition:name="footer"
     >
       <div class="mx-auto w-full px-4 text-center sm:px-6 lg:px-8">
@@ -433,6 +461,46 @@ const localBusinessSchema = {
       aria-live="polite"
     ></div>
 
+    <!-- Compact Animated Bottom-Right Rotating Trust Ticker (Live-synced from Google Sheet) -->
+    <div
+      id="itsme-trust-ticker"
+      data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
+      data-default-en={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.en)}
+      class="fixed right-3 bottom-[68px] z-30 inline-flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border border-accent/40 bg-paper/92 px-3 py-1.5 text-[11px] font-medium text-ink shadow-lg backdrop-blur-md transition-all duration-300 hover:border-accent sm:right-4 sm:bottom-4 sm:max-w-xs sm:px-3.5 sm:py-2 sm:text-xs"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70"></span>
+        <span class="relative inline-flex h-2 w-2 rounded-full bg-accent"></span>
+      </span>
+
+      <button
+        id="itsme-trust-ticker-text"
+        type="button"
+        title="Bấm để xem ưu điểm tiếp theo"
+        class="min-w-0 cursor-pointer truncate text-left tracking-wide text-ink/95 hover:text-accent"
+      >
+        <span data-ticker-vi class="lang-vi inline-block">{DEFAULT_MARKETING_CONFIG.trustBar.vi[0]}</span>
+        <span data-ticker-en class="lang-en inline-block">{DEFAULT_MARKETING_CONFIG.trustBar.en[0]}</span>
+      </button>
+
+      <span
+        id="itsme-trust-ticker-dots"
+        class="hidden shrink-0 items-center gap-1 sm:inline-flex"
+        aria-hidden="true"
+      ></span>
+
+      <button
+        id="itsme-trust-ticker-close"
+        type="button"
+        aria-label="Ẩn thông điệp / Hide highlight"
+        class="ml-0.5 shrink-0 cursor-pointer text-[11px] text-muted/80 transition-colors hover:text-ink"
+      >
+        ✕
+      </button>
+    </div>
+
     <!-- Floating Lucky Draw & Weekly Winners Widget (also fetches & broadcasts live Sheet config) -->
     <LuckyDraw />
 
@@ -447,6 +515,72 @@ const localBusinessSchema = {
       const WISHLIST_KEY = 'itsme-wishlist-v1';
       const ANN_DISMISS_KEY = 'itsme-ann-dismissed';
       const PROMO_DISMISS_KEY = 'itsme-promo-dismissed';
+      const TICKER_DISMISS_KEY = 'itsme-ticker-dismissed';
+
+      let tickerItemsVi: string[] = [];
+      let tickerItemsEn: string[] = [];
+      let tickerIndex = 0;
+      let tickerTimer: number | null = null;
+      let tickerPaused = false;
+      let tickerEnabled = true;
+
+      function renderTrustTicker(animate = true) {
+        const wrap = document.getElementById('itsme-trust-ticker');
+        if (!wrap) return;
+        const dismissed = sessionStorage.getItem(TICKER_DISMISS_KEY) === '1';
+        const hasItems = tickerItemsVi.length > 0;
+        const shouldShow = tickerEnabled && hasItems && !dismissed;
+        wrap.classList.toggle('hidden', !shouldShow);
+        wrap.classList.toggle('inline-flex', shouldShow);
+        if (!shouldShow) return;
+
+        const idx = tickerIndex % tickerItemsVi.length;
+        const viEl = wrap.querySelector<HTMLElement>('[data-ticker-vi]');
+        const enEl = wrap.querySelector<HTMLElement>('[data-ticker-en]');
+        const dotsWrap = document.getElementById('itsme-trust-ticker-dots');
+
+        if (viEl) {
+          viEl.textContent = tickerItemsVi[idx] || '';
+          if (animate) {
+            viEl.classList.remove('trust-ticker-enter');
+            void viEl.offsetWidth;
+            viEl.classList.add('trust-ticker-enter');
+          }
+        }
+        if (enEl) {
+          enEl.textContent = tickerItemsEn[idx] || tickerItemsVi[idx] || '';
+          if (animate) {
+            enEl.classList.remove('trust-ticker-enter');
+            void enEl.offsetWidth;
+            enEl.classList.add('trust-ticker-enter');
+          }
+        }
+        if (dotsWrap) {
+          dotsWrap.innerHTML = tickerItemsVi
+            .map(
+              (_, i) =>
+                `<span class="h-1 rounded-full transition-all duration-300 ${
+                  i === idx ? 'w-3 bg-accent' : 'w-1 bg-muted/40'
+                }"></span>`,
+            )
+            .join('');
+        }
+      }
+
+      function startTrustTickerLoop() {
+        if (tickerTimer !== null) {
+          window.clearInterval(tickerTimer);
+          tickerTimer = null;
+        }
+        if (tickerItemsVi.length <= 1) return;
+        tickerTimer = window.setInterval(() => {
+          if (tickerPaused || document.hidden) return;
+          const wrap = document.getElementById('itsme-trust-ticker');
+          if (!wrap || wrap.classList.contains('hidden')) return;
+          tickerIndex = (tickerIndex + 1) % tickerItemsVi.length;
+          renderTrustTicker(true);
+        }, 3600);
+      }
 
       function getWishlist(): SavedDesign[] {
         try {
@@ -600,6 +734,21 @@ const localBusinessSchema = {
           if (pVi && marketing.promoToast.vi) pVi.textContent = marketing.promoToast.vi;
           if (pEn && marketing.promoToast.en) pEn.textContent = marketing.promoToast.en;
         }
+
+        // 4. Bottom-Right Rotating Trust Ticker (live-synced from Sheet "Từ khóa & Tiếp cận")
+        if (marketing.trustBar) {
+          tickerEnabled = marketing.trustBar.enabled !== false;
+          if (Array.isArray(marketing.trustBar.vi) && marketing.trustBar.vi.length > 0) {
+            tickerItemsVi = marketing.trustBar.vi;
+            tickerItemsEn =
+              Array.isArray(marketing.trustBar.en) && marketing.trustBar.en.length > 0
+                ? marketing.trustBar.en
+                : marketing.trustBar.vi;
+            tickerIndex = tickerIndex % tickerItemsVi.length;
+          }
+          renderTrustTicker(false);
+          startTrustTickerLoop();
+        }
       }
 
       function setupLayoutControls() {
@@ -629,6 +778,42 @@ const localBusinessSchema = {
             sessionStorage.setItem(PROMO_DISMISS_KEY, '1');
             promoEl?.classList.add('hidden');
           });
+        }
+
+        // Bottom-Right Rotating Trust Ticker setup
+        const tickerEl = document.getElementById('itsme-trust-ticker');
+        const tickerTextBtn = document.getElementById('itsme-trust-ticker-text');
+        const tickerCloseBtn = document.getElementById('itsme-trust-ticker-close');
+        if (tickerEl && tickerEl.dataset.bound !== 'true') {
+          tickerEl.dataset.bound = 'true';
+          if (tickerItemsVi.length === 0) {
+            try {
+              tickerItemsVi = JSON.parse(tickerEl.dataset.defaultVi || '[]');
+              tickerItemsEn = JSON.parse(tickerEl.dataset.defaultEn || '[]');
+            } catch {
+              tickerItemsVi = [];
+              tickerItemsEn = [];
+            }
+          }
+          tickerEl.addEventListener('mouseenter', () => {
+            tickerPaused = true;
+          });
+          tickerEl.addEventListener('mouseleave', () => {
+            tickerPaused = false;
+          });
+          tickerTextBtn?.addEventListener('click', () => {
+            if (tickerItemsVi.length > 1) {
+              tickerIndex = (tickerIndex + 1) % tickerItemsVi.length;
+              renderTrustTicker(true);
+              startTrustTickerLoop();
+            }
+          });
+          tickerCloseBtn?.addEventListener('click', () => {
+            sessionStorage.setItem(TICKER_DISMISS_KEY, '1');
+            renderTrustTicker(false);
+          });
+          renderTrustTicker(false);
+          startTrustTickerLoop();
         }
 
         // Language Toggle

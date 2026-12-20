@@ -39,6 +39,9 @@ export interface SiteMarketingConfig {
 export const SITE_CONFIG = {
   brand: 'ITSME',
   siteUrl: 'https://itsme102.pages.dev',
+  defaultOgImage: 'https://itsme102.pages.dev/og-itsme.jpg',
+  defaultOgImageWidth: 1200,
+  defaultOgImageHeight: 675,
   email: 'Itsmestyle102@gmail.com',
   zaloPhone: '039 235 0929',
   zaloUrl: 'https://zalo.me/0392350929',

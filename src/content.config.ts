@@ -21,6 +21,7 @@ const gallery = defineCollection({
     categories: z.array(z.string()).min(1),
     keywords: z.array(z.string()).optional(),
     date: z.string(),
+    uploadedAt: z.string().optional(),
     photographer: z.string(),
     photographerLink: z.string().optional(),
   }),

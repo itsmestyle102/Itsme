@@ -49,19 +49,6 @@ function normalizeSearchStr(input: string): string {
   data-zalo-url={SITE_CONFIG.zaloUrl}
   data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
 >
-  <!-- Compact Trust Bar (Live-controlled from Google Sheet "Từ khóa & Tiếp cận") -->
-  <div
-    id="itsme-trust-bar"
-    class="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-rule/70 bg-paper-2/65 px-3 py-2 text-[11px] text-muted sm:grid-cols-4 sm:gap-2 sm:px-4 sm:text-xs"
-  >
-    {DEFAULT_MARKETING_CONFIG.trustBar.vi.map((itemVi, idx) => (
-      <div class="flex items-center justify-center text-center font-normal text-ink/90" data-trust-slot={idx}>
-        <span class="lang-vi" data-trust-vi={idx}>{itemVi}</span>
-        <span class="lang-en" data-trust-en={idx}>{DEFAULT_MARKETING_CONFIG.trustBar.en[idx] ?? itemVi}</span>
-      </div>
-    ))}
-  </div>
-
   {
     images.length === 0 ? (
       <div class="rounded-2xl border border-rule bg-paper-2/60 px-6 py-14 text-center">
@@ -377,7 +364,6 @@ function normalizeSearchStr(input: string): string {
 
     const pageSize = Number(root.dataset.pageSize || 50);
     const items = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
-    const trustBar = document.getElementById('itsme-trust-bar');
     const hotKwBar = document.getElementById('hot-keywords-bar');
     const hotKwList = document.getElementById('hot-keywords-list');
 
@@ -395,34 +381,12 @@ function normalizeSearchStr(input: string): string {
     function applyMarketingToGallery(marketing: any) {
       if (!marketing) return;
 
-      // 1. Update Trust Bar
-      if (trustBar && marketing.trustBar) {
-        const enabled = marketing.trustBar.enabled !== false;
-        trustBar.classList.toggle('hidden', !enabled);
-        const viList: string[] = Array.isArray(marketing.trustBar.vi) ? marketing.trustBar.vi : [];
-        const enList: string[] = Array.isArray(marketing.trustBar.en) ? marketing.trustBar.en : [];
-        if (viList.length > 0) {
-          for (let i = 0; i < 4; i++) {
-            const slot = trustBar.querySelector(`[data-trust-slot="${i}"]`);
-            const viEl = trustBar.querySelector(`[data-trust-vi="${i}"]`);
-            const enEl = trustBar.querySelector(`[data-trust-en="${i}"]`);
-            if (viList[i]) {
-              slot?.classList.remove('hidden');
-              if (viEl) viEl.textContent = viList[i];
-              if (enEl) enEl.textContent = enList[i] || viList[i];
-            } else {
-              slot?.classList.add('hidden');
-            }
-          }
-        }
-      }
-
-      // 2. Update Live Synonyms
+      // 1. Update Live Synonyms
       if (Array.isArray(marketing.synonyms) && marketing.synonyms.length > 0) {
         liveSynonyms = marketing.synonyms;
       }
 
-      // 3. Update Hot Keywords Quick Chips
+      // 2. Update Hot Keywords Quick Chips
       if (hotKwBar && hotKwList && Array.isArray(marketing.hotKeywords)) {
         const kws: string[] = marketing.hotKeywords.filter((k: string) => String(k || '').trim());
         hotKwBar.classList.toggle('hidden', kws.length === 0);

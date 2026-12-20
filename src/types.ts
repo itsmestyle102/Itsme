@@ -8,6 +8,7 @@ export interface ImageData {
   categories: string[];
   keywords?: string[];
   date: string;
+  uploadedAt?: string;
   photographer: string;
   photographerLink?: string;
 }
