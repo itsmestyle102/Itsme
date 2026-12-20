@@ -1,40 +1,204 @@
 ---
 import path from 'path';
-import { slugify } from '../utils/slug';
+import {
+  STYLE_GROUPS,
+  ALL_STYLES,
+  getStyleSlug,
+  findStyleMeta,
+} from '../data/styles';
 
 interface Props {
   categories: string[];
   active: string | 'all';
+  categoryCounts?: Record<string, number>;
+  totalCount?: number;
 }
 
-const { categories, active } = Astro.props;
+const {
+  categories,
+  active,
+  categoryCounts = {},
+  totalCount = 0,
+} = Astro.props;
 const { BASE_URL } = import.meta.env;
-const chipClass =
-  'category-chip rounded-full border border-rule px-3 py-1 text-sm font-light tracking-wide text-muted transition-colors duration-300 hover:text-ink';
+
+// Identify any custom categories in gallery.json that are outside the 49 predefined styles
+const knownSlugs = new Set(ALL_STYLES.map((s) => s.slug));
+const extraCategories = categories
+  .map((c) => ({ label: c, slug: getStyleSlug(c) }))
+  .filter(
+    (item, idx, arr) =>
+      !knownSlugs.has(item.slug) &&
+      arr.findIndex((x) => x.slug === item.slug) === idx,
+  );
+
+// Active group (auto-open if user is currently browsing a style in that group)
+const activeGroupId =
+  active === 'all'
+    ? null
+    : STYLE_GROUPS.find((g) => g.items.some((i) => i.slug === active))?.id ??
+      null;
+
+// Quick list of styles that already have designs uploaded
+const populatedStyles = ALL_STYLES.filter(
+  (s) => (categoryCounts[s.slug] || 0) > 0,
+);
+
+const chipBase =
+  'category-chip inline-flex items-center gap-1.5 rounded-full border border-rule px-3.5 py-1.5 text-sm font-normal tracking-wide text-muted transition-all duration-200 hover:border-accent hover:text-ink';
 ---
 
-<nav id="category-filters" class="mb-12 flex flex-wrap gap-2" aria-label="Filter by category">
-  <a
-    href={BASE_URL}
-    class:list={[chipClass, { 'is-active': active === 'all' }]}
-    aria-current={active === 'all' ? 'page' : undefined}
-  >
-    All
-  </a>
+<nav
+  id="category-filters"
+  class="mb-10 space-y-4"
+  aria-label="Bộ lọc phong cách / Style filters"
+>
+  <!-- Row 1: All Designs + 4 Expandable Style Group Triggers + Expand All -->
+  <div class="flex flex-wrap items-center gap-2">
+    <a
+      href={BASE_URL}
+      class:list={[chipBase, { 'is-active': active === 'all' }]}
+      aria-current={active === 'all' ? 'page' : undefined}
+    >
+      <span class="lang-vi">Tất cả mẫu</span>
+      <span class="lang-en">All Designs</span>
+      {totalCount > 0 && (
+        <span class="rounded-full bg-paper-2 px-1.5 py-0.5 text-xs opacity-80">
+          {totalCount}
+        </span>
+      )}
+    </a>
+
+    {
+      STYLE_GROUPS.map((group) => {
+        const isGroupActive = activeGroupId === group.id;
+        return (
+          <button
+            type="button"
+            data-group-trigger={group.id}
+            aria-expanded={isGroupActive ? 'true' : 'false'}
+            class:list={[
+              'group-trigger inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3.5 py-1.5 text-sm font-medium text-ink transition-all duration-200 hover:border-accent',
+              { 'is-open': isGroupActive },
+            ]}
+          >
+            <span class="lang-vi">{group.vi}</span>
+            <span class="lang-en">{group.en}</span>
+            <span class="text-xs text-muted">({group.items.length})</span>
+            <svg
+              class="chevron h-4 w-4 text-muted transition-transform duration-200"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+        );
+      })
+    }
+
+    <button
+      type="button"
+      id="expand-all-groups"
+      class="inline-flex items-center gap-1 rounded-full border border-dashed border-rule px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+    >
+      <span class="lang-vi" data-expand-label-vi>Mở rộng tất cả (49)</span>
+      <span class="lang-en" data-expand-label-en>Expand all (49)</span>
+    </button>
+  </div>
+
+  <!-- Row 2: Quick chips for categories that currently have designs uploaded -->
   {
-    categories.map((category) => {
-      const slug = slugify(category);
-      return (
-        <a
-          href={path.join(BASE_URL, 'category', slug)}
-          class:list={[chipClass, { 'is-active': active === slug }]}
-          aria-current={active === slug ? 'page' : undefined}
-        >
-          {category}
-        </a>
-      );
-    })
+    (populatedStyles.length > 0 || extraCategories.length > 0) && (
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <span class="text-xs font-medium uppercase tracking-wider text-muted/80 mr-1">
+          <span class="lang-vi">Đang có sẵn:</span>
+          <span class="lang-en">Available now:</span>
+        </span>
+        {populatedStyles.map((item) => (
+          <a
+            href={path.join(BASE_URL, 'category', item.slug)}
+            class:list={[chipBase, 'text-xs py-1 px-3', { 'is-active': active === item.slug }]}
+            aria-current={active === item.slug ? 'page' : undefined}
+          >
+            <span class="lang-vi">{item.vi}</span>
+            <span class="lang-en">{item.en}</span>
+            <span class="text-[11px] opacity-70">({categoryCounts[item.slug]})</span>
+          </a>
+        ))}
+        {extraCategories.map((extra) => (
+          <a
+            href={path.join(BASE_URL, 'category', extra.slug)}
+            class:list={[chipBase, 'text-xs py-1 px-3', { 'is-active': active === extra.slug }]}
+            aria-current={active === extra.slug ? 'page' : undefined}
+          >
+            <span>{findStyleMeta(extra.label)?.vi ?? extra.label}</span>
+            {categoryCounts[extra.slug] && (
+              <span class="text-[11px] opacity-70">({categoryCounts[extra.slug]})</span>
+            )}
+          </a>
+        ))}
+      </div>
+    )
   }
+
+  <!-- Row 3: Expandable Panels for all 4 Style Groups -->
+  <div class="space-y-3">
+    {
+      STYLE_GROUPS.map((group) => {
+        const isGroupActive = activeGroupId === group.id;
+        return (
+          <div
+            data-group-panel={group.id}
+            class:list={[
+              'rounded-2xl border border-rule bg-paper-2/70 p-4 sm:p-5 transition-all',
+              { hidden: !isGroupActive },
+            ]}
+          >
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-muted">
+                <span class="lang-vi">{group.vi}</span>
+                <span class="lang-en">{group.en}</span>
+              </h2>
+              <span class="text-xs text-muted/70">
+                <span class="lang-vi">Chọn phong cách bạn thích</span>
+                <span class="lang-en">Pick a style</span>
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              {group.items.map((item) => {
+                const count = categoryCounts[item.slug] || 0;
+                return (
+                  <a
+                    href={path.join(BASE_URL, 'category', item.slug)}
+                    class:list={[
+                      chipBase,
+                      'bg-paper text-xs sm:text-sm',
+                      { 'is-active': active === item.slug },
+                    ]}
+                    aria-current={active === item.slug ? 'page' : undefined}
+                  >
+                    <span class="lang-vi">{item.vi}</span>
+                    <span class="lang-en">{item.en}</span>
+                    {count > 0 && (
+                      <span class="rounded-full bg-paper-2 px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                        {count}
+                      </span>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })
+    }
+  </div>
 </nav>
 
 <style>
@@ -42,5 +206,69 @@ const chipClass =
     background-color: var(--color-accent-soft);
     color: var(--color-accent);
     border-color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  .group-trigger.is-open {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .group-trigger.is-open .chevron {
+    transform: rotate(180deg);
+    color: var(--color-accent);
   }
 </style>
+
+<script>
+  function setupCategoryMenu() {
+    const nav = document.getElementById('category-filters');
+    if (!nav || nav.dataset.bound === 'true') return;
+    nav.dataset.bound = 'true';
+
+    const triggers = Array.from(
+      nav.querySelectorAll<HTMLButtonElement>('[data-group-trigger]'),
+    );
+    const panels = Array.from(
+      nav.querySelectorAll<HTMLElement>('[data-group-panel]'),
+    );
+    const expandAllBtn = document.getElementById('expand-all-groups');
+    const expandVi = nav.querySelector('[data-expand-label-vi]');
+    const expandEn = nav.querySelector('[data-expand-label-en]');
+
+    function syncExpandAllLabel() {
+      const allOpen = panels.every((p) => !p.classList.contains('hidden'));
+      if (expandVi) expandVi.textContent = allOpen ? 'Thu gọn tất cả' : 'Mở rộng tất cả (49)';
+      if (expandEn) expandEn.textContent = allOpen ? 'Collapse all' : 'Expand all (49)';
+    }
+
+    triggers.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.groupTrigger;
+        const panel = nav.querySelector<HTMLElement>(`[data-group-panel="${id}"]`);
+        if (!panel) return;
+        const isCurrentlyHidden = panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !isCurrentlyHidden);
+        btn.classList.toggle('is-open', isCurrentlyHidden);
+        btn.setAttribute('aria-expanded', isCurrentlyHidden ? 'true' : 'false');
+        syncExpandAllLabel();
+      });
+    });
+
+    expandAllBtn?.addEventListener('click', () => {
+      const allOpen = panels.every((p) => !p.classList.contains('hidden'));
+      const shouldOpen = !allOpen;
+      panels.forEach((p) => p.classList.toggle('hidden', !shouldOpen));
+      triggers.forEach((btn) => {
+        btn.classList.toggle('is-open', shouldOpen);
+        btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      });
+      syncExpandAllLabel();
+    });
+
+    syncExpandAllLabel();
+  }
+
+  setupCategoryMenu();
+  document.addEventListener('astro:page-load', setupCategoryMenu);
+</script>
