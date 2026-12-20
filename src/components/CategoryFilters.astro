@@ -78,7 +78,7 @@ const chipBase =
 <nav
   id="category-filters"
   data-total-styles={totalStylesCount}
-  class="mb-4 space-y-2"
+  class="mb-2.5 space-y-1.5 sm:mb-3.5 sm:space-y-2"
   aria-label="Bộ lọc phong cách / Style filters"
 >
   <!-- Row 1: Compact Single-Line Menu Bar -->
@@ -163,7 +163,7 @@ const chipBase =
             data-ready-count={item.count}
             class:list={[
               chipBase,
-              'ready-chip text-xs py-0.5 px-2.5',
+              'ready-chip text-[11px] py-0.5 px-2 sm:text-xs sm:px-2.5',
               { 'is-active': active === item.slug },
             ]}
             aria-current={active === item.slug ? 'page' : undefined}
@@ -406,13 +406,16 @@ const chipBase =
 
       let used = 0;
       let visibleCount = 0;
+      let overflowed = false;
 
+      // Strictly preserve highest-count priority order: once a chip doesn't fit, hide it and all remaining chips
       for (let i = 0; i < readyChips.length; i++) {
         const w = chipWidths[i] + gap;
-        if (used + w <= budget || visibleCount === 0) {
+        if (!overflowed && (used + w <= budget || visibleCount === 0)) {
           used += w;
           visibleCount++;
         } else {
+          overflowed = true;
           readyChips[i].classList.add('ready-overflow-hidden');
         }
       }

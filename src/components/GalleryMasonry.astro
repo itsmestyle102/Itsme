@@ -86,11 +86,11 @@ function normalizeSearchStr(input: string): string {
       </div>
     ) : (
       <>
-        <!-- Search Input + Status Row -->
-        <div class="mb-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div class="relative w-full sm:max-w-md">
+        <!-- Single Compact Row: Search Box + Inline Hot Keywords (PC only, hidden on phone!) + Count (sm+ only) -->
+        <div class="mb-2.5 flex items-center gap-2 sm:mb-3.5 sm:gap-3">
+          <div class="relative w-full sm:w-72 sm:shrink-0 lg:w-80">
             <svg
-              class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               viewBox="0 0 20 20"
               fill="currentColor"
               aria-hidden="true"
@@ -106,10 +106,10 @@ function normalizeSearchStr(input: string): string {
               type="text"
               inputmode="search"
               autocomplete="off"
-              data-placeholder-vi="Tìm mã áo (vd: 1, 2) hoặc từ khóa (Huế, cà phê, anime...)"
-              data-placeholder-en="Search code (e.g. 1, 2) or keyword (Hue, coffee, anime...)"
-              placeholder="Tìm mã áo (vd: 1, 2) hoặc từ khóa (Huế, cà phê, anime...)"
-              class="w-full rounded-full border border-rule bg-paper-2 py-1.5 pl-9 pr-9 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
+              data-placeholder-vi="Tìm mã áo (1, 2...) hoặc từ khóa (Huế, cà phê...)"
+              data-placeholder-en="Search code (1, 2...) or keyword (Hue, coffee...)"
+              placeholder="Tìm mã áo (1, 2...) hoặc từ khóa (Huế, cà phê...)"
+              class="w-full rounded-full border border-rule bg-paper-2 py-1.5 pl-9 pr-8 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
             />
             <button
               id="gallery-search-clear"
@@ -121,36 +121,36 @@ function normalizeSearchStr(input: string): string {
             </button>
           </div>
 
-          <p id="gallery-status" class="text-xs font-light text-muted">
+          <!-- Hot Keyword Quick Chips: Desktop ONLY (inline beside search box), hidden completely on phone! -->
+          <div
+            id="hot-keywords-bar"
+            class="no-scrollbar hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto lg:flex"
+          >
+            <span class="shrink-0 text-[11px] font-medium text-muted/80">
+              <span class="lang-vi">🔥 Gợi ý:</span>
+              <span class="lang-en">🔥 Hot:</span>
+            </span>
+            <div id="hot-keywords-list" class="flex items-center gap-1.5">
+              {DEFAULT_MARKETING_CONFIG.hotKeywords.map((kw) => (
+                <button
+                  type="button"
+                  data-hot-kw={kw}
+                  class="hot-kw-pill shrink-0 cursor-pointer rounded-full border border-rule/80 bg-paper-2/70 px-2.5 py-0.5 text-[11px] text-muted transition-colors hover:border-accent hover:text-accent"
+                >
+                  #{kw}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p id="gallery-status" class="hidden shrink-0 text-xs font-light text-muted sm:ml-auto sm:block">
             <span class="lang-vi">
-              Hiển thị <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-vi>{images.length}</span> mẫu thiết kế
+              <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-vi>{images.length}</span> mẫu
             </span>
             <span class="lang-en">
-              Showing <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> of <span data-total-matched-en>{images.length}</span> designs
+              <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-en>{images.length}</span>
             </span>
           </p>
-        </div>
-
-        <!-- Hot Keyword Quick Chips (Live-editable in Google Sheet "Từ khóa & Tiếp cận") -->
-        <div
-          id="hot-keywords-bar"
-          class="no-scrollbar mb-4 flex items-center gap-1.5 overflow-x-auto pb-0.5"
-        >
-          <span class="shrink-0 text-[11px] font-medium text-muted/80">
-            <span class="lang-vi">🔥 Gợi ý:</span>
-            <span class="lang-en">🔥 Hot:</span>
-          </span>
-          <div id="hot-keywords-list" class="flex items-center gap-1.5">
-            {DEFAULT_MARKETING_CONFIG.hotKeywords.map((kw) => (
-              <button
-                type="button"
-                data-hot-kw={kw}
-                class="hot-kw-pill shrink-0 cursor-pointer rounded-full border border-rule/80 bg-paper-2/70 px-2.5 py-0.5 text-[11px] text-muted transition-colors hover:border-accent hover:text-accent"
-              >
-                #{kw}
-              </button>
-            ))}
-          </div>
         </div>
 
         <!-- Empty Search Conversion Box: Turns unmatched searches into Custom Free Design Orders! -->
@@ -386,10 +386,11 @@ function normalizeSearchStr(input: string): string {
         liveSynonyms = marketing.synonyms;
       }
 
-      // 2. Update Hot Keywords Quick Chips
+      // 2. Update Hot Keywords Quick Chips (Desktop lg+ inline only, stays hidden on mobile)
       if (hotKwBar && hotKwList && Array.isArray(marketing.hotKeywords)) {
         const kws: string[] = marketing.hotKeywords.filter((k: string) => String(k || '').trim());
-        hotKwBar.classList.toggle('hidden', kws.length === 0);
+        hotKwBar.classList.toggle('lg:flex', kws.length > 0);
+        hotKwBar.classList.toggle('lg:hidden', kws.length === 0);
         if (kws.length > 0) {
           hotKwList.innerHTML = '';
           kws.forEach((kw) => {
