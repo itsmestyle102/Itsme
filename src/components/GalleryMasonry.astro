@@ -65,9 +65,8 @@ function formatLocalizedCategories(img: ImageItem) {
       </div>
     ) : (
       <>
-        <!-- Search bar + Count summary -->
-        <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="relative w-full sm:max-w-sm">
+        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="relative w-full sm:max-w-md">
             <svg
               class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               viewBox="0 0 20 20"
@@ -98,7 +97,6 @@ function formatLocalizedCategories(img: ImageItem) {
           </p>
         </div>
 
-        <!-- Empty search message -->
         <div
           id="gallery-no-results"
           class="hidden rounded-2xl border border-rule bg-paper-2/60 px-6 py-10 text-center text-sm text-muted"
@@ -107,10 +105,10 @@ function formatLocalizedCategories(img: ImageItem) {
           <span class="lang-en">No designs matched your search.</span>
         </div>
 
-        <!-- Masonry Grid -->
+        <!-- Responsive Full-Width Masonry: 2 cols Phone -> 3 Tablet -> 4 Laptop -> 5-6 Wide PC -->
         <div
           id="gallery-grid"
-          class="masonry-container columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6"
+          class="masonry-container columns-2 gap-3 sm:columns-3 sm:gap-4 md:columns-4 lg:columns-5 lg:gap-5 2xl:columns-6"
         >
           {images.map((image, index) => {
             const labels = formatLocalizedCategories(image);
@@ -118,7 +116,7 @@ function formatLocalizedCategories(img: ImageItem) {
             return (
               <div
                 class:list={[
-                  'masonry-item break-inside-avoid mb-6',
+                  'masonry-item mb-3 break-inside-avoid sm:mb-4 lg:mb-5',
                   { hidden: index >= pageSize },
                 ]}
                 data-gallery-item
@@ -126,25 +124,25 @@ function formatLocalizedCategories(img: ImageItem) {
               >
                 <a
                   href={path.join(BASE_URL, 'image', image.id)}
-                  class="group block overflow-hidden rounded-lg relative transition-shadow duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
+                  class="group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
                   transition:name={`image-${image.id}`}
                 >
-                  <div class="overflow-hidden relative">
+                  <div class="relative overflow-hidden">
                     <Image
                       src={image.src}
                       alt={image.alt}
                       width="800"
                       height="800"
-                      class="w-full h-auto object-cover"
-                      loading={index < 6 ? 'eager' : 'lazy'}
+                      class="h-auto w-full object-cover"
+                      loading={index < 8 ? 'eager' : 'lazy'}
                       fetchpriority={index < 2 ? 'high' : undefined}
                       decoding="async"
                     />
-                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-3 pb-3 pt-10">
-                      <h3 class="text-sm font-medium text-stone-50 md:text-base">
+                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-8 sm:px-3 sm:pb-3">
+                      <h3 class="text-xs font-medium text-stone-50 sm:text-sm md:text-base">
                         {image.title}
                       </h3>
-                      <p class="mt-0.5 text-xs font-light tracking-wide text-stone-200/90 md:text-sm">
+                      <p class="mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide text-stone-200/90 sm:text-xs">
                         <span class="lang-vi">{labels.vi}</span>
                         <span class="lang-en">{labels.en}</span>
                       </p>
@@ -156,11 +154,10 @@ function formatLocalizedCategories(img: ImageItem) {
           })}
         </div>
 
-        <!-- Pagination controls (auto-shown when > 50 images) -->
         <div
           id="gallery-pagination"
           class:list={[
-            'mt-12 flex flex-wrap items-center justify-center gap-2',
+            'mt-10 flex flex-wrap items-center justify-center gap-2',
             { hidden: images.length <= pageSize },
           ]}
         >
@@ -193,7 +190,7 @@ function formatLocalizedCategories(img: ImageItem) {
   .gallery-caption {
     background: linear-gradient(
       to top,
-      var(--color-overlay, oklch(8% 0.03 285 / 0.6)) 0%,
+      var(--color-overlay, oklch(8% 0.03 285 / 0.65)) 0%,
       transparent 100%
     );
   }
@@ -236,13 +233,8 @@ function formatLocalizedCategories(img: ImageItem) {
       const shown = visibleSet.size;
       if (shownCountVi) shownCountVi.textContent = String(shown);
       if (shownCountEn) shownCountEn.textContent = String(shown);
-
       if (noResults) noResults.classList.toggle('hidden', filtered.length > 0);
-
-      if (paginationWrap) {
-        paginationWrap.classList.toggle('hidden', totalPages <= 1);
-      }
-
+      if (paginationWrap) paginationWrap.classList.toggle('hidden', totalPages <= 1);
       if (prevBtn) prevBtn.disabled = currentPage <= 1;
       if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 
