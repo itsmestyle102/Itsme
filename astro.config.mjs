@@ -6,10 +6,10 @@ const isDev = import.meta.env.DEV;
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://emasuriano.github.io',
+  site: 'https://itsme102.pages.dev',
   base: '/',
   prefetch: { defaultStrategy: 'viewport' },
   vite: { plugins: [tailwindcss()] },
-  // Authorizing remote images https://images.unsplash.com/
+  // Authorizing remote images
   image: { remotePatterns: [{ protocol: 'https' }] },
 });
