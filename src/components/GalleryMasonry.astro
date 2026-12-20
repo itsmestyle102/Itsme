@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import path from 'path';
-import { formatCategories } from '../utils/categories';
+import { findStyleMeta } from '../data/styles';
 
 interface ImageItem {
   id: string;
@@ -14,47 +14,178 @@ interface ImageItem {
 
 interface Props {
   images: ImageItem[];
+  pageSize?: number;
 }
 
-const { images } = Astro.props;
+const { images, pageSize = 50 } = Astro.props;
 const { BASE_URL } = import.meta.env;
+
+function formatLocalizedCategories(img: ImageItem) {
+  const cats = img.categories ?? (img.category ? [img.category] : []);
+  const vi = cats.map((c) => findStyleMeta(c)?.vi ?? c).join(' · ');
+  const en = cats.map((c) => findStyleMeta(c)?.en ?? c).join(' · ');
+  return { vi, en };
+}
 ---
 
-<div class="masonry-container columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6">
+<div id="gallery-root" data-page-size={pageSize}>
   {
-    images.map((image, index) => (
-      <div class="masonry-item break-inside-avoid mb-6">
-        <a
-          href={path.join(BASE_URL, 'image', image.id)}
-          class="group block overflow-hidden rounded-lg relative transition-shadow duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
-          transition:name={`image-${image.id}`}
-        >
-          <div class="overflow-hidden relative">
-            <Image
-              src={image.src}
-              alt={image.alt}
-              width="800"
-              height="800"
-              class="w-full h-auto object-cover"
-              loading={index < 6 ? 'eager' : 'lazy'}
-              fetchpriority={index < 2 ? 'high' : undefined}
-              decoding="async"
-            />
-            {/* Always-visible caption for touch + keyboard; hover only deepens the scrim */}
-            <div
-              class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-3 pb-3 pt-10"
-            >
-              <h3 class="text-sm font-medium text-stone-50 md:text-base">
-                {image.title}
-              </h3>
-              <p class="mt-0.5 text-xs font-light tracking-wide text-stone-200/90 md:text-sm">
-                {formatCategories(image)}
-              </p>
-            </div>
-          </div>
-        </a>
+    images.length === 0 ? (
+      <div class="rounded-2xl border border-rule bg-paper-2/60 px-6 py-14 text-center">
+        <p class="font-display text-2xl text-ink">
+          <span class="lang-vi">Itsme đang cập nhật thêm mẫu cho phong cách này</span>
+          <span class="lang-en">New designs for this style are coming soon</span>
+        </p>
+        <p class="mx-auto mt-3 max-w-xl text-sm font-light leading-relaxed text-muted">
+          <span class="lang-vi">
+            Bạn đã có sẵn ý tưởng, câu chữ hoặc hình ảnh muốn in? Nhắn ngay cho Itsme để được thiết kế miễn phí theo đúng cá tính của bạn!
+          </span>
+          <span class="lang-en">
+            Have an idea, quote, or photo in mind? Message Itsme now for a completely free custom design tailored just for you!
+          </span>
+        </p>
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="https://zalo.me/0392350929"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-paper transition-opacity hover:opacity-90"
+          >
+            <span class="lang-vi">Nhắn Zalo thiết kế miễn phí (039 235 0929)</span>
+            <span class="lang-en">Message Zalo for Free Design (039 235 0929)</span>
+          </a>
+          <a
+            href={BASE_URL}
+            class="inline-flex items-center rounded-full border border-rule px-5 py-2.5 text-sm font-normal text-ink transition-colors hover:border-accent"
+          >
+            <span class="lang-vi">Xem tất cả mẫu đang có</span>
+            <span class="lang-en">Browse all designs</span>
+          </a>
+        </div>
       </div>
-    ))
+    ) : (
+      <>
+        <!-- Search bar + Count summary -->
+        <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="relative w-full sm:max-w-sm">
+            <svg
+              class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <input
+              id="gallery-search"
+              type="search"
+              placeholder="Tìm mã mẫu / Search code (vd: ITSME-001)..."
+              class="w-full rounded-full border border-rule bg-paper-2 py-2 pl-10 pr-4 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <p id="gallery-status" class="text-xs font-light text-muted">
+            <span class="lang-vi">
+              Hiển thị <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / {images.length} mẫu thiết kế
+            </span>
+            <span class="lang-en">
+              Showing <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> of {images.length} designs
+            </span>
+          </p>
+        </div>
+
+        <!-- Empty search message -->
+        <div
+          id="gallery-no-results"
+          class="hidden rounded-2xl border border-rule bg-paper-2/60 px-6 py-10 text-center text-sm text-muted"
+        >
+          <span class="lang-vi">Không tìm thấy mẫu phù hợp với từ khóa của bạn.</span>
+          <span class="lang-en">No designs matched your search.</span>
+        </div>
+
+        <!-- Masonry Grid -->
+        <div
+          id="gallery-grid"
+          class="masonry-container columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6"
+        >
+          {images.map((image, index) => {
+            const labels = formatLocalizedCategories(image);
+            const searchKey = `${image.title} ${image.alt} ${labels.vi} ${labels.en}`.toLowerCase();
+            return (
+              <div
+                class:list={[
+                  'masonry-item break-inside-avoid mb-6',
+                  { hidden: index >= pageSize },
+                ]}
+                data-gallery-item
+                data-search={searchKey}
+              >
+                <a
+                  href={path.join(BASE_URL, 'image', image.id)}
+                  class="group block overflow-hidden rounded-lg relative transition-shadow duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
+                  transition:name={`image-${image.id}`}
+                >
+                  <div class="overflow-hidden relative">
+                    <Image
+                      src={image.src}
+                      alt={image.alt}
+                      width="800"
+                      height="800"
+                      class="w-full h-auto object-cover"
+                      loading={index < 6 ? 'eager' : 'lazy'}
+                      fetchpriority={index < 2 ? 'high' : undefined}
+                      decoding="async"
+                    />
+                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-3 pb-3 pt-10">
+                      <h3 class="text-sm font-medium text-stone-50 md:text-base">
+                        {image.title}
+                      </h3>
+                      <p class="mt-0.5 text-xs font-light tracking-wide text-stone-200/90 md:text-sm">
+                        <span class="lang-vi">{labels.vi}</span>
+                        <span class="lang-en">{labels.en}</span>
+                      </p>
+                    </div>
+                  </div>
+                </a>
+              </div>
+            );
+          })}
+        </div>
+
+        <!-- Pagination controls (auto-shown when > 50 images) -->
+        <div
+          id="gallery-pagination"
+          class:list={[
+            'mt-12 flex flex-wrap items-center justify-center gap-2',
+            { hidden: images.length <= pageSize },
+          ]}
+        >
+          <button
+            type="button"
+            id="page-prev"
+            class="rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <span class="lang-vi">← Trang trước</span>
+            <span class="lang-en">← Previous</span>
+          </button>
+
+          <div id="page-numbers" class="flex flex-wrap items-center justify-center gap-1.5" />
+
+          <button
+            type="button"
+            id="page-next"
+            class="rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <span class="lang-vi">Trang sau →</span>
+            <span class="lang-en">Next →</span>
+          </button>
+        </div>
+      </>
+    )
   }
 </div>
 
@@ -62,8 +193,109 @@ const { BASE_URL } = import.meta.env;
   .gallery-caption {
     background: linear-gradient(
       to top,
-      var(--color-overlay, oklch(8% 0.03 285 / 0.55)) 0%,
+      var(--color-overlay, oklch(8% 0.03 285 / 0.6)) 0%,
       transparent 100%
     );
   }
 </style>
+
+<script>
+  function setupGalleryControls() {
+    const root = document.getElementById('gallery-root');
+    if (!root || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const pageSize = Number(root.dataset.pageSize || 50);
+    const items = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
+    if (items.length === 0) return;
+
+    const searchInput = document.getElementById('gallery-search') as HTMLInputElement | null;
+    const noResults = document.getElementById('gallery-no-results');
+    const paginationWrap = document.getElementById('gallery-pagination');
+    const pageNumbersWrap = document.getElementById('page-numbers');
+    const prevBtn = document.getElementById('page-prev') as HTMLButtonElement | null;
+    const nextBtn = document.getElementById('page-next') as HTMLButtonElement | null;
+    const shownCountVi = root.querySelector('[data-shown-count]');
+    const shownCountEn = root.querySelector('[data-shown-count-en]');
+
+    let currentPage = 1;
+    let filtered = items;
+
+    function render(shouldScroll = false) {
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      const visibleSet = new Set(filtered.slice(start, end));
+
+      items.forEach((item) => {
+        item.classList.toggle('hidden', !visibleSet.has(item));
+      });
+
+      const shown = visibleSet.size;
+      if (shownCountVi) shownCountVi.textContent = String(shown);
+      if (shownCountEn) shownCountEn.textContent = String(shown);
+
+      if (noResults) noResults.classList.toggle('hidden', filtered.length > 0);
+
+      if (paginationWrap) {
+        paginationWrap.classList.toggle('hidden', totalPages <= 1);
+      }
+
+      if (prevBtn) prevBtn.disabled = currentPage <= 1;
+      if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+
+      if (pageNumbersWrap) {
+        pageNumbersWrap.innerHTML = '';
+        for (let p = 1; p <= totalPages; p++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = String(p);
+          btn.className =
+            p === currentPage
+              ? 'h-9 min-w-9 rounded-full bg-accent px-3 text-sm font-medium text-paper'
+              : 'h-9 min-w-9 rounded-full border border-rule bg-paper-2 px-3 text-sm text-ink transition-colors hover:border-accent';
+          btn.addEventListener('click', () => {
+            currentPage = p;
+            render(true);
+          });
+          pageNumbersWrap.appendChild(btn);
+        }
+      }
+
+      if (shouldScroll) {
+        root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    searchInput?.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      filtered = q
+        ? items.filter((item) => (item.dataset.search || '').includes(q))
+        : items;
+      currentPage = 1;
+      render(false);
+    });
+
+    prevBtn?.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        render(true);
+      }
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        render(true);
+      }
+    });
+
+    render(false);
+  }
+
+  setupGalleryControls();
+  document.addEventListener('astro:page-load', setupGalleryControls);
+</script>
