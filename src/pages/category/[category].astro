@@ -4,7 +4,12 @@ import Layout from '../../layouts/Layout.astro';
 import CategoryFilters from '../../components/CategoryFilters.astro';
 import GalleryMasonry from '../../components/GalleryMasonry.astro';
 import { categoriesOf } from '../../utils/categories';
-import { slugify } from '../../utils/slug';
+import {
+  ALL_STYLES,
+  getStyleSlug,
+  getCategoryCounts,
+  findStyleMeta,
+} from '../../data/styles';
 
 export async function getStaticPaths() {
   const collection = await getCollection('gallery');
@@ -12,32 +17,88 @@ export async function getStaticPaths() {
   const allCategories = [
     ...new Set(images.flatMap((img) => categoriesOf(img))),
   ].sort((a, b) => a.localeCompare(b));
+  const categoryCounts = getCategoryCounts(images);
 
-  return allCategories.map((category) => {
-    const slug = slugify(category);
+  // Build static pages for ALL 49 predefined styles PLUS any custom categories in gallery.json
+  const slugMap = new Map<string, { vi: string; en: string }>();
+
+  for (const style of ALL_STYLES) {
+    slugMap.set(style.slug, { vi: style.vi, en: style.en });
+  }
+
+  for (const rawCat of allCategories) {
+    const slug = getStyleSlug(rawCat);
+    if (!slugMap.has(slug)) {
+      const meta = findStyleMeta(rawCat);
+      slugMap.set(slug, {
+        vi: meta?.vi ?? rawCat,
+        en: meta?.en ?? rawCat,
+      });
+    }
+  }
+
+  return Array.from(slugMap.entries()).map(([slug, label]) => {
     const filtered = images.filter((img) =>
-      categoriesOf(img).some((c) => slugify(c) === slug),
+      categoriesOf(img).some((c) => getStyleSlug(c) === slug),
     );
     return {
       params: { category: slug },
-      props: { category, images: filtered, allCategories },
+      props: {
+        slug,
+        label,
+        images: filtered,
+        allCategories,
+        categoryCounts,
+        totalCount: images.length,
+      },
     };
   });
 }
 
-const { category, images, allCategories } = Astro.props;
+const { slug, label, images, allCategories, categoryCounts, totalCount } =
+  Astro.props;
+const { BASE_URL } = import.meta.env;
 ---
 
-<Layout title={`${category} — Frame Shift`}>
-  <div class="container mx-auto px-6 py-16">
-    <h1
-      class="font-display mb-8 text-5xl font-normal tracking-wide text-ink"
-    >
-      Gallery
-    </h1>
+<Layout title={`${label.vi} (${label.en}) — ITSME DTG`}>
+  <div class="container mx-auto px-6 py-14 sm:py-16">
+    <div class="mb-8">
+      <a
+        href={BASE_URL}
+        class="inline-flex items-center text-sm font-light text-muted transition-colors hover:text-accent"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="mr-1 h-4 w-4"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span class="lang-vi">Trang chủ ITSME</span>
+        <span class="lang-en">ITSME Home</span>
+      </a>
 
-    <CategoryFilters categories={allCategories} active={slugify(category)} />
-    <GalleryMasonry images={images} />
+      <h1 class="font-display mt-3 text-3xl font-semibold tracking-wide text-ink sm:text-5xl">
+        <span class="lang-vi">{label.vi}</span>
+        <span class="lang-en">{label.en}</span>
+      </h1>
+      <p class="mt-2 text-sm font-light text-muted">
+        <span class="lang-vi">Kho mẫu in áo DTG phong cách {label.vi} tại Itsme — 80 Bà Triệu, TP. Huế</span>
+        <span class="lang-en">{label.en} custom DTG T-shirt designs at Itsme — 80 Ba Trieu, Hue City</span>
+      </p>
+    </div>
+
+    <CategoryFilters
+      categories={allCategories}
+      active={slug}
+      categoryCounts={categoryCounts}
+      totalCount={totalCount}
+    />
+    <GalleryMasonry images={images} pageSize={50} />
   </div>
 </Layout>
-
