@@ -65,8 +65,8 @@ function formatLocalizedCategories(img: ImageItem) {
       </div>
     ) : (
       <>
-        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="relative w-full sm:max-w-md">
+        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div class="relative w-full sm:max-w-sm">
             <svg
               class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               viewBox="0 0 20 20"
@@ -82,8 +82,8 @@ function formatLocalizedCategories(img: ImageItem) {
             <input
               id="gallery-search"
               type="search"
-              placeholder="Tìm mã mẫu / Search code (vd: ITSME-001)..."
-              class="w-full rounded-full border border-rule bg-paper-2 py-2 pl-10 pr-4 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+              placeholder="Tìm số mã (vd: 1, 2, 15) hoặc phong cách..."
+              class="w-full rounded-full border border-rule bg-paper-2 py-1.5 pl-9 pr-4 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -105,41 +105,52 @@ function formatLocalizedCategories(img: ImageItem) {
           <span class="lang-en">No designs matched your search.</span>
         </div>
 
-        <!-- Responsive Full-Width Masonry: 2 cols Phone -> 3 Tablet -> 4 Laptop -> 5-6 Wide PC -->
+        <!-- Full-Width Left-to-Right Responsive CSS Grid (Phone: 2 | Tablet: 3 | Laptop: 4 | Desktop: 5 | Ultrawide: 6) -->
         <div
           id="gallery-grid"
-          class="masonry-container columns-2 gap-3 sm:columns-3 sm:gap-4 md:columns-4 lg:columns-5 lg:gap-5 2xl:columns-6"
+          class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6"
         >
           {images.map((image, index) => {
             const labels = formatLocalizedCategories(image);
-            const searchKey = `${image.title} ${image.alt} ${labels.vi} ${labels.en}`.toLowerCase();
+            const numMatch = image.title.match(/(\d+)/);
+            const codeNum = numMatch ? String(Number.parseInt(numMatch[1], 10)) : '';
+            const codePadded = numMatch ? numMatch[1] : '';
+            const rawSearch = `${image.title} ${codeNum ? `itsme${codeNum} itsme ${codeNum} ${codeNum} ${codePadded}` : ''} ${image.alt} ${labels.vi} ${labels.en}`;
+            const searchKey = rawSearch
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/đ/g, 'd')
+              .replace(/Đ/g, 'd')
+              .toLowerCase();
             return (
               <div
                 class:list={[
-                  'masonry-item mb-3 break-inside-avoid sm:mb-4 lg:mb-5',
+                  'gallery-card',
                   { hidden: index >= pageSize },
                 ]}
                 data-gallery-item
+                data-code-num={codeNum}
+                data-code-padded={codePadded}
                 data-search={searchKey}
               >
                 <a
                   href={path.join(BASE_URL, 'image', image.id)}
-                  class="group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
+                  class="group relative block overflow-hidden rounded-xl border border-rule/40 bg-paper-2/60 transition-all duration-300 hover:-translate-y-1 hover:border-accent/60 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
                   transition:name={`image-${image.id}`}
                 >
-                  <div class="relative overflow-hidden">
+                  <div class="relative aspect-square w-full overflow-hidden">
                     <Image
                       src={image.src}
                       alt={image.alt}
                       width="800"
                       height="800"
-                      class="h-auto w-full object-cover"
-                      loading={index < 8 ? 'eager' : 'lazy'}
-                      fetchpriority={index < 2 ? 'high' : undefined}
+                      class="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      loading={index < 10 ? 'eager' : 'lazy'}
+                      fetchpriority={index < 4 ? 'high' : undefined}
                       decoding="async"
                     />
-                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-8 sm:px-3 sm:pb-3">
-                      <h3 class="text-xs font-medium text-stone-50 sm:text-sm md:text-base">
+                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-10 sm:px-3.5 sm:pb-3">
+                      <h3 class="text-xs font-semibold tracking-wide text-stone-50 sm:text-sm md:text-base">
                         {image.title}
                       </h3>
                       <p class="mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide text-stone-200/90 sm:text-xs">
@@ -190,7 +201,8 @@ function formatLocalizedCategories(img: ImageItem) {
   .gallery-caption {
     background: linear-gradient(
       to top,
-      var(--color-overlay, oklch(8% 0.03 285 / 0.65)) 0%,
+      oklch(8% 0.03 260 / 0.82) 0%,
+      oklch(8% 0.03 260 / 0.35) 55%,
       transparent 100%
     );
   }
@@ -206,6 +218,7 @@ function formatLocalizedCategories(img: ImageItem) {
     const items = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
     if (items.length === 0) return;
 
+    const gridEl = document.getElementById('gallery-grid');
     const searchInput = document.getElementById('gallery-search') as HTMLInputElement | null;
     const noResults = document.getElementById('gallery-no-results');
     const paginationWrap = document.getElementById('gallery-pagination');
@@ -218,17 +231,33 @@ function formatLocalizedCategories(img: ImageItem) {
     let currentPage = 1;
     let filtered = items;
 
+    function normalizeQuery(str: string) {
+      return str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase()
+        .trim();
+    }
+
     function render(shouldScroll = false) {
       const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
       if (currentPage > totalPages) currentPage = totalPages;
 
       const start = (currentPage - 1) * pageSize;
       const end = start + pageSize;
-      const visibleSet = new Set(filtered.slice(start, end));
+      const pageItems = filtered.slice(start, end);
+      const visibleSet = new Set(pageItems);
 
       items.forEach((item) => {
         item.classList.toggle('hidden', !visibleSet.has(item));
       });
+
+      // Re-order visible items in DOM so exact numeric match (e.g. typing "1" -> ITSME-001) appears first
+      if (gridEl) {
+        pageItems.forEach((item) => gridEl.appendChild(item));
+      }
 
       const shown = visibleSet.size;
       if (shownCountVi) shownCountVi.textContent = String(shown);
@@ -262,10 +291,29 @@ function formatLocalizedCategories(img: ImageItem) {
     }
 
     searchInput?.addEventListener('input', () => {
-      const q = searchInput.value.trim().toLowerCase();
-      filtered = q
-        ? items.filter((item) => (item.dataset.search || '').includes(q))
-        : items;
+      const q = normalizeQuery(searchInput.value);
+      if (!q) {
+        filtered = items;
+      } else {
+        const numericOnly = q.replace(/^#/, '');
+        if (/^\d+$/.test(numericOnly)) {
+          const targetNum = String(Number.parseInt(numericOnly, 10));
+          const exactMatches: HTMLElement[] = [];
+          const partialMatches: HTMLElement[] = [];
+          for (const item of items) {
+            const cNum = item.dataset.codeNum || '';
+            const cPad = item.dataset.codePadded || '';
+            if (cNum === targetNum) {
+              exactMatches.push(item);
+            } else if (cNum.includes(targetNum) || cPad.includes(numericOnly)) {
+              partialMatches.push(item);
+            }
+          }
+          filtered = [...exactMatches, ...partialMatches];
+        } else {
+          filtered = items.filter((item) => (item.dataset.search || '').includes(q));
+        }
+      }
       currentPage = 1;
       render(false);
     });

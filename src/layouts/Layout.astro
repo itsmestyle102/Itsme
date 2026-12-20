@@ -75,11 +75,6 @@ const { BASE_URL } = import.meta.env;
       html[data-lang='en'] .lang-vi {
         display: none !important;
       }
-
-      .masonry-item {
-        display: inline-block;
-        width: 100%;
-      }
     </style>
     <ClientRouter />
   </head>
@@ -89,7 +84,7 @@ const { BASE_URL } = import.meta.env;
   >
     <!-- Compact Full-Width Top Header: Brand Left | DTG Info + Controls Right -->
     <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/90 backdrop-blur-md">
-      <div class="mx-auto flex w-full max-w-[1920px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+      <div class="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
         <!-- Left: Brand & Slogan -->
         <a href={BASE_URL} class="group flex flex-wrap items-baseline gap-x-2.5">
           <span class="font-display text-2xl font-semibold tracking-wide text-ink transition-colors group-hover:text-accent sm:text-3xl">
@@ -137,7 +132,7 @@ const { BASE_URL } = import.meta.env;
       </div>
 
       <!-- Compact sub-line only on mobile/tablet so address is still visible cleanly -->
-      <div class="border-t border-rule/40 px-4 py-1.5 text-center text-[11px] text-muted lg:hidden">
+      <div class="border-t border-rule/40 px-4 py-1 text-center text-[11px] text-muted lg:hidden">
         <span class="lang-vi">Shop in áo DTG chất lượng cao, theo yêu cầu • 80 Bà Triệu, TP. Huế</span>
         <span class="lang-en">High-quality Custom DTG Printing • 80 Ba Trieu, Hue City</span>
       </div>
@@ -147,69 +142,91 @@ const { BASE_URL } = import.meta.env;
       <slot />
     </main>
 
-    <!-- Brand Story moved neatly to the bottom of the page -->
-    <section class="mt-16 border-t border-rule bg-paper-2/40 py-10">
-      <div class="mx-auto w-full max-w-5xl px-4 text-center sm:px-6">
-        <h2 class="font-display text-2xl font-medium text-ink">
-          <span class="lang-vi">Về ITSME — Nuông chiều mọi cá tính</span>
-          <span class="lang-en">About ITSME — Pampering every personality</span>
-        </h2>
-        <div class="lang-vi mt-4 space-y-3 text-sm font-light leading-relaxed text-muted">
-          <p>
-            Tại Itsme, chúng mình tin rằng một chiếc áo đẹp nhất là chiếc áo nói lên được đúng con người bạn. Thay vì mặc những mẫu in đại trà dễ đụng hàng, bạn chỉ cần chia sẻ ý tưởng — từ một câu nói tâm đắc, nhân vật yêu thích cho đến bức ảnh kỷ niệm — đội ngũ Itsme sẽ thiết kế miễn phí cho đến khi bạn thật sự ưng ý.
-          </p>
-          <p>
-            Kết hợp cùng công nghệ in kỹ thuật số trực tiếp lên vải (DTG) hiện đại, từng chi tiết nhỏ và dải màu chuyển sắc phức tạp đều tái hiện sắc nét, thấm mực mềm mịn, không bí nóng và bền màu theo thời gian. Dù bạn chỉ in 1 chiếc hay đặt cho cả nhóm, Itsme luôn sẵn sàng lắng nghe và hiện thực hóa phong cách của riêng bạn.
-          </p>
-        </div>
-        <div class="lang-en mt-4 space-y-3 text-sm font-light leading-relaxed text-muted">
-          <p>
-            At Itsme, we believe the best T-shirt is one that truly expresses who you are. Instead of wearing mass-produced prints, simply share your idea — from a favorite quote or beloved character to a cherished photo — and our team will design it for free until you love every detail.
-          </p>
-          <p>
-            Paired with modern Direct-to-Garment (DTG) digital printing, fine details and rich color gradients come out razor-sharp, soft to the touch, breathable, and long-lasting. Whether you order a single custom tee or a full group set, Itsme is always ready to bring your style to life.
-          </p>
-        </div>
-      </div>
-    </section>
-
+    <!-- Ultra-Compact Footer with Collapsible Brand Story (hidden by default) -->
     <footer
-      class="border-t border-rule bg-paper-2 py-8"
+      class="mt-10 border-t border-rule/80 bg-paper-2/75 py-5 pb-20 sm:pb-5"
       transition:name="footer"
     >
-      <div class="mx-auto w-full max-w-[1920px] px-4 text-center text-sm font-light text-muted sm:px-6 lg:px-8">
-        <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
+      <div class="mx-auto w-full px-4 text-center sm:px-6 lg:px-8">
+        <!-- Clickable Brand Title to Toggle Introduction -->
+        <button
+          id="footer-about-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="footer-about-panel"
+          class="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-transparent px-3.5 py-1 font-display text-base font-medium text-ink transition-all duration-200 hover:border-rule hover:bg-paper hover:text-accent sm:text-lg"
+        >
+          <span class="lang-vi">ITSME — Nuông chiều mọi cá tính</span>
+          <span class="lang-en">ITSME — Pampering every personality</span>
+          <svg
+            id="footer-about-chevron"
+            class="h-4 w-4 text-muted transition-transform duration-300 group-hover:text-accent"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+
+        <!-- Hidden by default: expands only when clicking "ITSME — Nuông chiều mọi cá tính" -->
+        <div
+          id="footer-about-panel"
+          class="mx-auto mt-3 hidden max-w-3xl rounded-2xl border border-rule/70 bg-paper/85 px-5 py-4 text-left sm:text-center"
+        >
+          <div class="lang-vi space-y-2.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+            <p>
+              Tại Itsme, chúng mình tin rằng một chiếc áo đẹp nhất là chiếc áo nói lên được đúng con người bạn. Thay vì mặc những mẫu in đại trà dễ đụng hàng, bạn chỉ cần chia sẻ ý tưởng — từ một câu nói tâm đắc, nhân vật yêu thích cho đến bức ảnh kỷ niệm — đội ngũ Itsme sẽ thiết kế miễn phí cho đến khi bạn thật sự ưng ý.
+            </p>
+            <p>
+              Kết hợp cùng công nghệ in kỹ thuật số trực tiếp lên vải (DTG) hiện đại, từng chi tiết nhỏ và dải màu chuyển sắc phức tạp đều tái hiện sắc nét, thấm mực mềm mịn, không bí nóng và bền màu theo thời gian. Dù bạn chỉ in 1 chiếc hay đặt cho cả nhóm, Itsme luôn sẵn sàng lắng nghe và hiện thực hóa phong cách của riêng bạn.
+            </p>
+          </div>
+          <div class="lang-en space-y-2.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+            <p>
+              At Itsme, we believe the best T-shirt is one that truly expresses who you are. Instead of wearing mass-produced prints, simply share your idea — from a favorite quote or beloved character to a cherished photo — and our team will design it for free until you love every detail.
+            </p>
+            <p>
+              Paired with modern Direct-to-Garment (DTG) digital printing, fine details and rich color gradients come out razor-sharp, soft to the touch, breathable, and long-lasting. Whether you order a single custom tee or a full group set, Itsme is always ready to bring your style to life.
+            </p>
+          </div>
+        </div>
+
+        <!-- Single Compact Contact & Copyright Row -->
+        <div class="mt-2.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-xs font-light text-muted">
           <a
             href="https://zalo.me/0392350929"
             target="_blank"
             rel="noopener noreferrer"
             class="font-medium text-ink transition-colors hover:text-accent"
           >
-            Zalo / Hotline: 039 235 0929
+            Zalo: 039 235 0929
           </a>
-          <span class="hidden sm:inline text-muted/40">•</span>
+          <span class="text-muted/40">•</span>
           <a
             href="mailto:Itsmestyle102@gmail.com"
             class="transition-colors hover:text-accent"
           >
             Itsmestyle102@gmail.com
           </a>
-          <span class="hidden sm:inline text-muted/40">•</span>
+          <span class="text-muted/40">•</span>
           <span>
             <span class="lang-vi">80 Bà Triệu, TP. Huế</span>
-            <span class="lang-en">80 Ba Trieu St., Hue City, Vietnam</span>
+            <span class="lang-en">80 Ba Trieu, Hue City</span>
+          </span>
+          <span class="hidden sm:inline text-muted/40">•</span>
+          <span class="w-full text-[11px] text-muted/70 sm:w-auto sm:text-xs">
+            &copy; {new Date().getFullYear()} ITSME DTG Studio
           </span>
         </div>
-
-        <p class="mt-4 text-xs text-muted/75">
-          &copy; {new Date().getFullYear()} ITSME DTG Studio.
-          <span class="lang-vi"> Bảo lưu mọi quyền.</span>
-          <span class="lang-en"> All rights reserved.</span>
-        </p>
       </div>
     </footer>
 
-    <!-- Floating Lucky Draw Feature on the Right -->
+    <!-- Floating Lucky Draw & Weekly Winners Widget -->
     <LuckyDraw />
 
     <script>
@@ -229,23 +246,36 @@ const { BASE_URL } = import.meta.env;
         updateLangPills(next);
       }
 
-      function setupLangToggle() {
+      function setupLayoutControls() {
         const current = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         applyLang(document.documentElement, current);
 
-        const btn = document.getElementById('lang-toggle');
-        if (!btn || btn.dataset.bound === 'true') return;
-        btn.dataset.bound = 'true';
+        const langBtn = document.getElementById('lang-toggle');
+        if (langBtn && langBtn.dataset.bound !== 'true') {
+          langBtn.dataset.bound = 'true';
+          langBtn.addEventListener('click', () => {
+            const next = document.documentElement.dataset.lang === 'en' ? 'vi' : 'en';
+            localStorage.setItem('itsme-lang', next);
+            applyLang(document.documentElement, next);
+          });
+        }
 
-        btn.addEventListener('click', () => {
-          const next = document.documentElement.dataset.lang === 'en' ? 'vi' : 'en';
-          localStorage.setItem('itsme-lang', next);
-          applyLang(document.documentElement, next);
-        });
+        const aboutToggle = document.getElementById('footer-about-toggle');
+        const aboutPanel = document.getElementById('footer-about-panel');
+        const aboutChevron = document.getElementById('footer-about-chevron');
+        if (aboutToggle && aboutPanel && aboutToggle.dataset.bound !== 'true') {
+          aboutToggle.dataset.bound = 'true';
+          aboutToggle.addEventListener('click', () => {
+            const isHidden = aboutPanel.classList.contains('hidden');
+            aboutPanel.classList.toggle('hidden', !isHidden);
+            aboutToggle.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+            aboutChevron?.classList.toggle('rotate-180', isHidden);
+          });
+        }
       }
 
-      setupLangToggle();
-      document.addEventListener('astro:page-load', setupLangToggle);
+      setupLayoutControls();
+      document.addEventListener('astro:page-load', setupLayoutControls);
       document.addEventListener('astro:before-swap', (ev: any) => {
         const lang = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         ev.newDocument.documentElement.dataset.lang = lang;
