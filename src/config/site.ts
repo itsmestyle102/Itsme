@@ -39,7 +39,7 @@ export interface SiteMarketingConfig {
 export const SITE_CONFIG = {
   brand: 'ITSME',
   siteUrl: 'https://itsme102.pages.dev',
-  defaultOgImage: 'https://itsme102.pages.dev/og-itsme.jpg',
+  defaultOgImage: 'https://itsme102.pages.dev/og-itsme.jpg?v=2',
   defaultOgImageWidth: 1200,
   defaultOgImageHeight: 675,
   email: 'Itsmestyle102@gmail.com',

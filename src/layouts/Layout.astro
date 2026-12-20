@@ -73,6 +73,9 @@ const localBusinessSchema = {
     {isDefaultOg && <meta property="og:image:type" content="image/jpeg" />}
     {isDefaultOg && <meta property="og:image:width" content={String(SITE_CONFIG.defaultOgImageWidth)} />}
     {isDefaultOg && <meta property="og:image:height" content={String(SITE_CONFIG.defaultOgImageHeight)} />}
+    <meta itemprop="name" content={title} />
+    <meta itemprop="description" content={description} />
+    <meta itemprop="image" content={ogImage} />
     <link rel="image_src" href={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
@@ -274,59 +277,70 @@ const localBusinessSchema = {
       <slot />
     </main>
 
-    <!-- Ultra-Compact Footer flush near bottom edge (no wasted whitespace) -->
+    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (maximum room for designs) -->
     <footer
-      class="mt-6 border-t border-rule/80 bg-paper-2/75 py-2.5 pb-16 sm:py-2.5"
+      class="mt-4 border-t border-rule/80 bg-paper-2/75 py-1.5 pb-12 sm:mt-5 sm:py-2"
       transition:name="footer"
     >
-      <div class="mx-auto w-full px-4 text-center sm:px-6 lg:px-8">
-        <button
-          id="footer-about-toggle"
-          type="button"
-          aria-expanded="false"
-          aria-controls="footer-about-panel"
-          class="group inline-flex cursor-pointer items-center gap-1 rounded-full border border-transparent px-3 py-0.5 font-display text-sm font-medium text-ink transition-all duration-200 hover:border-rule hover:bg-paper hover:text-accent sm:text-base"
-        >
-          <span class="lang-vi">ITSME — Nuông chiều mọi cá tính</span>
-          <span class="lang-en">ITSME — Pampering every personality</span>
-          <svg
-            id="footer-about-chevron"
-            class="h-4 w-4 text-muted transition-transform duration-300 group-hover:text-accent"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </button>
-
+      <div class="mx-auto w-full px-3 text-center sm:px-6 lg:px-8">
+        <!-- Expandable Brand Story Panel (hidden by default, opens upward cleanly) -->
         <div
           id="footer-about-panel"
-          class="mx-auto mt-3 hidden max-w-3xl rounded-2xl border border-rule/70 bg-paper/85 px-5 py-4 text-left sm:text-center"
+          class="mx-auto mb-2.5 hidden max-w-3xl rounded-2xl border border-rule/70 bg-paper/90 px-4 py-3 text-left sm:px-5 sm:text-center"
         >
-          <div class="lang-vi space-y-2.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+          <div class="lang-vi space-y-2 text-xs font-light leading-relaxed text-muted">
             <p>
-              Tại Itsme, chúng mình tin rằng một chiếc áo đẹp nhất là chiếc áo nói lên được đúng con người bạn. Thay vì mặc những mẫu in đại trà dễ đụng hàng, bạn chỉ cần chia sẻ ý tưởng — từ một câu nói tâm đắc, nhân vật yêu thích cho đến bức ảnh kỷ niệm — đội ngũ Itsme sẽ thiết kế miễn phí cho đến khi bạn thật sự ưng ý.
+              Tại Itsme, chúng mình tin rằng một chiếc áo đẹp nhất là chiếc áo nói lên được đúng con người bạn. Bạn chỉ cần chia sẻ ý tưởng — từ câu nói tâm đắc, nhân vật yêu thích đến bức ảnh kỷ niệm — đội ngũ Itsme sẽ thiết kế miễn phí cho đến khi bạn thật sự ưng ý.
             </p>
             <p>
-              Kết hợp cùng công nghệ in kỹ thuật số trực tiếp lên vải (DTG) hiện đại, từng chi tiết nhỏ và dải màu chuyển sắc phức tạp đều tái hiện sắc nét, thấm mực mềm mịn, không bí nóng và bền màu theo thời gian. Dù bạn chỉ in 1 chiếc hay đặt cho cả nhóm, Itsme luôn sẵn sàng lắng nghe và hiện thực hóa phong cách của riêng bạn.
+              Công nghệ in DTG trực tiếp lên vải cho hình in sắc nét, mềm mịn, bền màu — nhận in từ 1 chiếc đến đồng phục nhóm tại 80 Bà Triệu, TP. Huế.
             </p>
           </div>
-          <div class="lang-en space-y-2.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+          <div class="lang-en space-y-2 text-xs font-light leading-relaxed text-muted">
             <p>
-              At Itsme, we believe the best T-shirt is one that truly expresses who you are. Instead of wearing mass-produced prints, simply share your idea — from a favorite quote or beloved character to a cherished photo — and our team will design it for free until you love every detail.
+              At Itsme, simply share your idea — a quote, character, or favorite photo — and our team designs it for free until you love every detail.
             </p>
             <p>
-              Paired with modern Direct-to-Garment (DTG) digital printing, fine details and rich color gradients come out razor-sharp, soft to the touch, breathable, and long-lasting. Whether you order a single custom tee or a full group set, Itsme is always ready to bring your style to life.
+              Modern DTG printing delivers razor-sharp, soft, breathable prints from a single tee to full group sets at 80 Ba Trieu, Hue City.
             </p>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 border-t border-rule/50 pt-2 text-[11px] text-muted">
+            <a href={`mailto:${SITE_CONFIG.email}`} class="hover:text-accent">{SITE_CONFIG.email}</a>
+            <span class="text-muted/40">•</span>
+            <span id="footer-open-hours">{SITE_CONFIG.openHours}</span>
+            <span class="text-muted/40">•</span>
+            <span>&copy; {new Date().getFullYear()} ITSME DTG Studio</span>
           </div>
         </div>
 
-        <div class="mt-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-[11px] font-light text-muted sm:text-xs">
+        <!-- Single Ultra-Slim Row on Phone, Laptop & Desktop -->
+        <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-light text-muted sm:gap-x-3 sm:text-xs">
+          <button
+            id="footer-about-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="footer-about-panel"
+            class="group inline-flex cursor-pointer items-center gap-0.5 font-display text-xs font-medium text-ink transition-colors hover:text-accent sm:text-sm"
+          >
+            <span class="lang-vi">ITSME<span class="hidden sm:inline"> — Nuông chiều mọi cá tính</span></span>
+            <span class="lang-en">ITSME<span class="hidden sm:inline"> — Pampering every personality</span></span>
+            <svg
+              id="footer-about-chevron"
+              class="h-3.5 w-3.5 text-muted transition-transform duration-300 group-hover:text-accent"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+
+          <span class="text-muted/40">•</span>
+
           <a
             href={SITE_CONFIG.zaloUrl}
             data-zalo-link
@@ -336,14 +350,9 @@ const localBusinessSchema = {
           >
             Zalo: <span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>
           </a>
+
           <span class="text-muted/40">•</span>
-          <a
-            href={`mailto:${SITE_CONFIG.email}`}
-            class="transition-colors hover:text-accent"
-          >
-            {SITE_CONFIG.email}
-          </a>
-          <span class="text-muted/40">•</span>
+
           <a
             id="footer-maps-link"
             href={SITE_CONFIG.mapsUrl}
@@ -354,11 +363,18 @@ const localBusinessSchema = {
             <span class="lang-vi">📍 {SITE_CONFIG.addressVi}</span>
             <span class="lang-en">📍 {SITE_CONFIG.addressEn}</span>
           </a>
-          <span class="text-muted/40">•</span>
-          <span id="footer-open-hours">{SITE_CONFIG.openHours}</span>
-          <span class="hidden sm:inline text-muted/40">•</span>
-          <span class="w-full text-[11px] text-muted/70 sm:w-auto sm:text-xs">
-            &copy; {new Date().getFullYear()} ITSME DTG Studio
+
+          <span class="hidden text-muted/40 md:inline">•</span>
+          <a
+            href={`mailto:${SITE_CONFIG.email}`}
+            class="hidden transition-colors hover:text-accent md:inline"
+          >
+            {SITE_CONFIG.email}
+          </a>
+
+          <span class="hidden text-muted/40 lg:inline">•</span>
+          <span class="hidden text-muted/75 lg:inline">
+            &copy; {new Date().getFullYear()} ITSME
           </span>
         </div>
       </div>
