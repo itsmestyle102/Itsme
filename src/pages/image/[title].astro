@@ -73,19 +73,68 @@ const orderLink =
     ? image.photographerLink
     : SITE_CONFIG.zaloUrl;
 
+const primaryCat = imageCats[0];
 const productSchema = {
   '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: `Mẫu in áo DTG ${image.title} — ITSME`,
-  sku: image.title,
-  image: [detailSrc],
-  description: image.description,
-  brand: {
-    '@type': 'Brand',
-    name: 'ITSME DTG Studio',
-  },
-  category: imageCats.map((c) => c.vi).join(', '),
-  url: canonicalFullUrl,
+  '@graph': [
+    {
+      '@type': 'Product',
+      '@id': `${canonicalFullUrl}#product`,
+      name: `Mẫu in áo DTG ${image.title} — ITSME`,
+      sku: image.title,
+      image: [detailSrc],
+      description: image.description,
+      keywords: itemKeywords.join(', '),
+      brand: {
+        '@type': 'Brand',
+        name: 'ITSME DTG Studio',
+      },
+      category: imageCats.map((c) => `${c.vi} (${c.en})`).join(', '),
+      url: canonicalFullUrl,
+      offers: {
+        '@type': 'Offer',
+        url: canonicalFullUrl,
+        priceCurrency: 'VND',
+        availability: 'https://schema.org/InStock',
+        seller: {
+          '@type': 'Organization',
+          name: 'ITSME DTG Studio',
+        },
+      },
+    },
+    {
+      '@type': 'ImageObject',
+      '@id': `${canonicalFullUrl}#image`,
+      contentUrl: detailSrc,
+      url: canonicalFullUrl,
+      name: image.title,
+      caption: image.alt,
+      description: image.description,
+      keywords: itemKeywords.join(', '),
+      inLanguage: ['vi-VN', 'en-US'],
+      creator: {
+        '@type': 'Organization',
+        name: 'ITSME DTG Studio',
+      },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'ITSME Home', item: SITE_CONFIG.siteUrl },
+        ...(primaryCat
+          ? [
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: primaryCat.vi,
+                item: new URL(`/category/${primaryCat.slug}`, SITE_CONFIG.siteUrl).toString(),
+              },
+              { '@type': 'ListItem', position: 3, name: image.title, item: canonicalFullUrl },
+            ]
+          : [{ '@type': 'ListItem', position: 2, name: image.title, item: canonicalFullUrl }]),
+      ],
+    },
+  ],
 };
 ---
 
@@ -120,7 +169,7 @@ const productSchema = {
 
     <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
       <div
-        class="flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl border border-rule/50 bg-paper-2/40 p-2 lg:col-span-2"
+        class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6 lg:col-span-2"
         transition:name={`image-${image.id}`}
       >
         <button
@@ -134,7 +183,7 @@ const productSchema = {
             srcset={detailSrcSet}
             sizes="(max-width: 1024px) 95vw, 65vw"
             alt={image.alt}
-            class="h-auto max-h-[80vh] w-auto max-w-full rounded-xl object-contain"
+            class="product-cutout-img h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
             loading="eager"
             decoding="async"
           />
@@ -190,10 +239,16 @@ const productSchema = {
             data-code={image.title}
             data-link={canonicalFullUrl}
             data-zalo-url={orderLink}
-            class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-paper shadow-md transition-opacity hover:opacity-90"
+            class="zalo-cta-btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-paper shadow-md transition-transform duration-200 hover:scale-[1.02]"
           >
-            <span class="lang-vi">💬 Đặt in mẫu này qua Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span>
-            <span class="lang-en">💬 Order this design on Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span>
+            <span class="zalo-shimmer-mask" aria-hidden="true"></span>
+            <span class="zalo-phone-icon relative z-10" aria-hidden="true">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+              </svg>
+            </span>
+            <span class="lang-vi relative z-10">Đặt in mẫu này qua Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span>
+            <span class="lang-en relative z-10">Order this design on Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span>
           </button>
 
           <div class="grid grid-cols-2 gap-2">
@@ -297,10 +352,10 @@ const productSchema = {
                 <div>
                   <a
                     href={withBase(BASE_URL, 'image', item.id)}
-                    class="group relative block overflow-hidden rounded-xl border border-rule/40 bg-paper-2/60 transition-all duration-300 hover:-translate-y-1 hover:border-accent/60 hover:shadow-lg"
+                    class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
                     transition:name={`image-${item.id}`}
                   >
-                    <div class="relative aspect-square w-full overflow-hidden">
+                    <div class="relative aspect-square w-full overflow-hidden p-3">
                       <img
                         src={optimizeCloudinaryUrl(item.src, 520)}
                         alt={item.alt}
@@ -308,7 +363,7 @@ const productSchema = {
                         decoding="async"
                         width="520"
                         height="520"
-                        class="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                        class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                       />
                       <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                         <div class="p-4 text-center text-white">
@@ -449,9 +504,19 @@ const productSchema = {
     const orderBtn = document.getElementById('smart-order-zalo');
     if (orderBtn && orderBtn.dataset.bound !== 'true') {
       orderBtn.dataset.bound = 'true';
+      // Track design detail page view once per page load
+      if (typeof (window as any).__ITSME_TRACK__ === 'function' && orderBtn.dataset.code) {
+        (window as any).__ITSME_TRACK__('design_view', {
+          targetId: orderBtn.dataset.code,
+          label: orderBtn.dataset.code,
+        });
+      }
       orderBtn.addEventListener('click', async () => {
         const code = orderBtn.dataset.code || '';
         const link = orderBtn.dataset.link || window.location.href;
+        if (typeof (window as any).__ITSME_TRACK__ === 'function' && code) {
+          (window as any).__ITSME_TRACK__('zalo_click', { targetId: code, label: code });
+        }
         const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
         const template =
           liveCfg?.marketing?.contact?.orderTemplateVi ||

@@ -3,6 +3,16 @@ import { getCollection } from 'astro:content';
 import { ALL_STYLES, getStyleSlug } from '../data/styles';
 import { categoriesOf } from '../utils/categories';
 import { SITE_CONFIG } from '../config/site';
+import { optimizeCloudinaryUrl } from '../utils/url';
+
+function xmlEscape(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
 
 export const GET: APIRoute = async () => {
   const collection = await getCollection('gallery');
@@ -18,34 +28,27 @@ export const GET: APIRoute = async () => {
   const base = SITE_CONFIG.siteUrl.replace(/\/+$/, '');
   const today = new Date().toISOString().slice(0, 10);
 
-  const urls: Array<{ loc: string; lastmod: string; priority: string }> = [
-    { loc: `${base}/`, lastmod: today, priority: '1.0' },
+  const entries: string[] = [
+    `  <url>\n    <loc>${xmlEscape(`${base}/`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
   ];
 
   for (const slug of categorySlugs) {
-    urls.push({
-      loc: `${base}/category/${slug}`,
-      lastmod: today,
-      priority: '0.8',
-    });
+    entries.push(
+      `  <url>\n    <loc>${xmlEscape(`${base}/category/${slug}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
+    );
   }
 
   for (const img of images) {
-    urls.push({
-      loc: `${base}/image/${img.id}`,
-      lastmod: img.date || today,
-      priority: '0.7',
-    });
+    const imgLoc = optimizeCloudinaryUrl(img.src, 1200);
+    entries.push(
+      `  <url>\n    <loc>${xmlEscape(`${base}/image/${img.id}`)}</loc>\n    <lastmod>${xmlEscape(img.date || today)}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n    <image:image>\n      <image:loc>${xmlEscape(imgLoc)}</image:loc>\n      <image:title>${xmlEscape(img.title)}</image:title>\n      <image:caption>${xmlEscape(img.alt || img.description)}</image:caption>\n    </image:image>\n  </url>`,
+    );
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls
-  .map(
-    (u) =>
-      `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <priority>${u.priority}</priority>\n  </url>`,
-  )
-  .join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${entries.join('\n')}
 </urlset>`;
 
   return new Response(xml, {

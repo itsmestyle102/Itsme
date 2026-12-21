@@ -81,8 +81,8 @@ const chipBase =
   class="mb-2.5 space-y-1.5 sm:mb-3.5 sm:space-y-2"
   aria-label="Bộ lọc phong cách / Style filters"
 >
-  <!-- Row 1: Compact Single-Line Menu Bar -->
-  <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible">
+  <!-- Row 1: Compact Single-Line Menu Bar (Mobile & Tablet only — on PC lg+ moved UP into the sticky Header!) -->
+  <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible lg:hidden">
     <a
       href={withBase(BASE_URL)}
       class:list={[chipBase, 'py-1.5 px-3.5 font-medium', { 'is-active': active === 'all' }]}
@@ -200,8 +200,8 @@ const chipBase =
     )
   }
 
-  <!-- Row 3: Compact Accordion Panels for the 4 Style Groups -->
-  <div class="space-y-2">
+  <!-- Row 3: Compact Accordion Panels for the 4 Style Groups (Mobile & Tablet only; PC uses Header dropdown drawer) -->
+  <div class="space-y-2 lg:hidden">
     {
       STYLE_GROUPS.map((group) => {
         const isGroupActive = activeGroupId === group.id;

@@ -1,0 +1,285 @@
+---
+import { STYLE_GROUPS, ALL_STYLES } from '../data/styles';
+import { withBase } from '../utils/url';
+
+interface Props {
+  active?: string | 'all';
+  categoryCounts?: Record<string, number>;
+  totalCount?: number;
+}
+
+const { active, categoryCounts = {}, totalCount = 0 } = Astro.props;
+const { BASE_URL } = import.meta.env;
+
+const activeGroupId =
+  !active || active === 'all'
+    ? null
+    : STYLE_GROUPS.find((g) => g.items.some((i) => i.slug === active))?.id ??
+      null;
+
+const totalStylesCount = ALL_STYLES.length;
+---
+
+<!-- PC / Desktop Category Navigation sitting directly inside the Header center gap (lg+) -->
+<nav
+  id="header-category-nav"
+  data-total-styles={totalStylesCount}
+  aria-label="Danh mục phong cách / Style navigation"
+  class="no-scrollbar hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto px-1 lg:flex xl:gap-1.5"
+>
+  <a
+    href={withBase(BASE_URL)}
+    class:list={[
+      'header-cat-chip shrink-0 inline-flex items-center gap-1 rounded-full border border-rule/80 px-2 py-1 text-[11.5px] font-medium tracking-wide text-muted transition-all duration-200 hover:border-accent hover:text-ink 2xl:px-2.5 2xl:text-xs',
+      { 'is-active': active === 'all' },
+    ]}
+    aria-current={active === 'all' ? 'page' : undefined}
+  >
+    <span class="lang-vi">Tất cả</span>
+    <span class="lang-en">All</span>
+    {totalCount > 0 && (
+      <span class="rounded-full bg-paper-2 px-1.5 py-0.2 text-[10px] opacity-85">
+        {totalCount}
+      </span>
+    )}
+  </a>
+
+  {
+    STYLE_GROUPS.map((group) => {
+      const isCurrentGroup = activeGroupId === group.id;
+      return (
+        <button
+          type="button"
+          data-hdr-group-trigger={group.id}
+          aria-expanded="false"
+          class:list={[
+            'hdr-group-trigger shrink-0 inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule/80 bg-paper-2/85 px-2 py-1 text-[11.5px] font-medium text-ink transition-all duration-200 hover:border-accent hover:text-accent 2xl:px-2.5 2xl:text-xs',
+            { 'is-current-group': isCurrentGroup },
+          ]}
+        >
+          <span class="lang-vi">{group.vi}</span>
+          <span class="lang-en">{group.en}</span>
+          <span class="hidden text-[10px] text-muted 2xl:inline">({group.items.length})</span>
+          <svg
+            class="hdr-chevron h-3 w-3 text-muted transition-transform duration-200"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+      );
+    })
+  }
+
+  <button
+    type="button"
+    id="hdr-expand-all-groups"
+    class="shrink-0 inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-rule px-2 py-1 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-ink 2xl:px-2.5"
+  >
+    <span class="lang-vi" data-hdr-expand-vi>{totalStylesCount} mục</span>
+    <span class="lang-en" data-hdr-expand-en>All {totalStylesCount}</span>
+  </button>
+</nav>
+
+<!-- Glassmorphic Floating Dropdown Drawer beneath the Sticky Header (PC lg+) -->
+<div
+  id="header-cat-drawer"
+  class="hidden absolute left-0 right-0 top-full z-40 border-b border-rule/90 bg-paper/95 shadow-2xl backdrop-blur-xl"
+>
+  <div class="mx-auto max-h-[72vh] overflow-y-auto px-6 py-4 lg:px-8">
+    <div id="header-cat-panels" class="grid grid-cols-1 gap-3">
+      {
+        STYLE_GROUPS.map((group) => (
+          <div
+            data-hdr-group-panel={group.id}
+            class="hidden rounded-xl border border-rule/80 bg-paper-2/70 p-3.5"
+          >
+            <div class="mb-2.5 flex items-center justify-between">
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-accent">
+                <span class="lang-vi">{group.vi}</span>
+                <span class="lang-en">{group.en}</span>
+              </h2>
+              <span class="text-[11px] text-muted">
+                <span class="lang-vi">{group.items.length} phong cách</span>
+                <span class="lang-en">{group.items.length} styles</span>
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {group.items.map((item) => {
+                const count = categoryCounts[item.slug] || 0;
+                return (
+                  <a
+                    href={withBase(BASE_URL, 'category', item.slug)}
+                    class:list={[
+                      'header-cat-chip inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-1 text-xs text-muted transition-all duration-200 hover:border-accent hover:text-ink',
+                      { 'is-active': active === item.slug },
+                    ]}
+                    aria-current={active === item.slug ? 'page' : undefined}
+                  >
+                    <span class="lang-vi">{item.vi}</span>
+                    <span class="lang-en">{item.en}</span>
+                    {count > 0 && (
+                      <span class="rounded-full bg-paper-2 px-1.5 py-0.2 text-[10px] font-medium text-accent">
+                        {count}
+                      </span>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</div>
+
+<style>
+  .header-cat-chip.is-active {
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  .hdr-group-trigger.is-current-group {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .hdr-group-trigger.is-open {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+
+  .hdr-group-trigger.is-open .hdr-chevron {
+    transform: rotate(180deg);
+    color: var(--color-accent);
+  }
+</style>
+
+<script>
+  function setupHeaderCategoryNav() {
+    const nav = document.getElementById('header-category-nav');
+    const drawer = document.getElementById('header-cat-drawer');
+    const panelsWrap = document.getElementById('header-cat-panels');
+    if (!nav || !drawer || !panelsWrap || nav.dataset.bound === 'true') return;
+    nav.dataset.bound = 'true';
+
+    const totalStyles = Number(nav.dataset.totalStyles || 48);
+    const triggers = Array.from(
+      nav.querySelectorAll<HTMLButtonElement>('[data-hdr-group-trigger]'),
+    );
+    const panels = Array.from(
+      drawer.querySelectorAll<HTMLElement>('[data-hdr-group-panel]'),
+    );
+    const expandAllBtn = document.getElementById('hdr-expand-all-groups');
+    const expandVi = nav.querySelector('[data-hdr-expand-vi]');
+    const expandEn = nav.querySelector('[data-hdr-expand-en]');
+
+    let mode: 'closed' | 'single' | 'all' = 'closed';
+    let activeGroup: string | null = null;
+
+    function closeDrawer() {
+      mode = 'closed';
+      activeGroup = null;
+      drawer.classList.add('hidden');
+      panels.forEach((p) => p.classList.add('hidden'));
+      triggers.forEach((t) => {
+        t.classList.remove('is-open');
+        t.setAttribute('aria-expanded', 'false');
+      });
+      panelsWrap.classList.remove('lg:grid-cols-2', '2xl:grid-cols-4');
+      if (expandVi) expandVi.textContent = `${totalStyles} mục`;
+      if (expandEn) expandEn.textContent = `All ${totalStyles}`;
+    }
+
+    function openSingle(groupId: string) {
+      if (mode === 'single' && activeGroup === groupId) {
+        closeDrawer();
+        return;
+      }
+      mode = 'single';
+      activeGroup = groupId;
+      drawer.classList.remove('hidden');
+      panelsWrap.classList.remove('lg:grid-cols-2', '2xl:grid-cols-4');
+      panels.forEach((p) => {
+        p.classList.toggle('hidden', p.dataset.hdrGroupPanel !== groupId);
+      });
+      triggers.forEach((t) => {
+        const open = t.dataset.hdrGroupTrigger === groupId;
+        t.classList.toggle('is-open', open);
+        t.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      if (expandVi) expandVi.textContent = `${totalStyles} mục`;
+      if (expandEn) expandEn.textContent = `All ${totalStyles}`;
+    }
+
+    function toggleAll() {
+      if (mode === 'all') {
+        closeDrawer();
+        return;
+      }
+      mode = 'all';
+      activeGroup = null;
+      drawer.classList.remove('hidden');
+      panelsWrap.classList.add('lg:grid-cols-2', '2xl:grid-cols-4');
+      panels.forEach((p) => p.classList.remove('hidden'));
+      triggers.forEach((t) => {
+        t.classList.add('is-open');
+        t.setAttribute('aria-expanded', 'true');
+      });
+      if (expandVi) expandVi.textContent = 'Thu gọn';
+      if (expandEn) expandEn.textContent = 'Close';
+    }
+
+    triggers.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.hdrGroupTrigger;
+        if (id) openSingle(id);
+      });
+    });
+
+    expandAllBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleAll();
+    });
+
+    const onDocClick = (e: MouseEvent) => {
+      if (mode === 'closed') return;
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (!nav.contains(target) && !drawer.contains(target)) {
+        closeDrawer();
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && mode !== 'closed') {
+        closeDrawer();
+      }
+    };
+
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        document.removeEventListener('click', onDocClick);
+        document.removeEventListener('keydown', onKeyDown);
+      },
+      { once: true },
+    );
+  }
+
+  setupHeaderCategoryNav();
+  document.addEventListener('astro:page-load', setupHeaderCategoryNav);
+</script>

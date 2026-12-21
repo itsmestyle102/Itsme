@@ -1,8 +1,13 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+import { getCollection } from 'astro:content';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import LuckyDraw from '../components/LuckyDraw.astro';
+import FloatingPromoDock from '../components/FloatingPromoDock.astro';
+import AmbientWaves from '../components/AmbientWaves.astro';
+import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
+import { getCategoryCounts } from '../data/styles';
 import { withBase } from '../utils/url';
 import '../styles/global.css';
 
@@ -13,6 +18,10 @@ interface Props {
   keywords?: string[];
   canonicalPath?: string;
   jsonLd?: Record<string, any> | null;
+  activeCategory?: string | 'all';
+  noIndex?: boolean;
+  hideCategoryNav?: boolean;
+  hideLuckyDraw?: boolean;
 }
 
 const {
@@ -22,31 +31,67 @@ const {
   keywords = DEFAULT_MARKETING_CONFIG.seoKeywords,
   canonicalPath = '/',
   jsonLd = null,
+  activeCategory,
+  noIndex = false,
+  hideCategoryNav = false,
+  hideLuckyDraw = false,
 } = Astro.props;
 
 const { BASE_URL } = import.meta.env;
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.siteUrl).toString();
 const isDefaultOg = ogImage === SITE_CONFIG.defaultOgImage;
 const metaKeywords = Array.from(
-  new Set([...keywords, ...DEFAULT_MARKETING_CONFIG.seoKeywords]),
+  new Set([
+    ...keywords,
+    ...DEFAULT_MARKETING_CONFIG.seoKeywords,
+    'custom DTG t-shirt printing Hue Vietnam',
+    'ITSME DTG Studio',
+  ]),
 ).join(', ');
 
-const localBusinessSchema = {
+let navCounts: Record<string, number> = {};
+let navTotal = 0;
+if (!hideCategoryNav) {
+  const navCollection = await getCollection('gallery');
+  const navImages = navCollection.map((a) => a.data);
+  navCounts = getCategoryCounts(navImages);
+  navTotal = navImages.length;
+}
+
+const siteGraphSchema = {
   '@context': 'https://schema.org',
-  '@type': 'ClothingStore',
-  name: 'ITSME DTG Studio',
-  slogan: 'Nuông chiều mọi cá tính',
-  url: SITE_CONFIG.siteUrl,
-  telephone: '+84392350929',
-  email: SITE_CONFIG.email,
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: '80 Bà Triệu',
-    addressLocality: 'TP. Huế',
-    addressRegion: 'Thừa Thiên Huế',
-    addressCountry: 'VN',
-  },
-  sameAs: [SITE_CONFIG.zaloUrl],
+  '@graph': [
+    {
+      '@type': 'ClothingStore',
+      '@id': `${SITE_CONFIG.siteUrl}/#store`,
+      name: 'ITSME DTG Studio',
+      alternateName: 'Itsme — Nuông chiều mọi cá tính',
+      slogan: 'Nuông chiều mọi cá tính / Pampering every personality',
+      url: SITE_CONFIG.siteUrl,
+      image: SITE_CONFIG.defaultOgImage,
+      telephone: '+84392350929',
+      email: SITE_CONFIG.email,
+      priceRange: '₫₫',
+      openingHours: 'Mo-Su 08:30-21:30',
+      areaServed: ['Huế', 'Thừa Thiên Huế', 'Vietnam'],
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: '80 Bà Triệu',
+        addressLocality: 'TP. Huế',
+        addressRegion: 'Thừa Thiên Huế',
+        addressCountry: 'VN',
+      },
+      sameAs: [SITE_CONFIG.zaloUrl],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_CONFIG.siteUrl}/#website`,
+      url: SITE_CONFIG.siteUrl,
+      name: 'ITSME DTG Studio',
+      inLanguage: ['vi-VN', 'en-US'],
+      publisher: { '@id': `${SITE_CONFIG.siteUrl}/#store` },
+    },
+  ],
 };
 ---
 
@@ -55,15 +100,26 @@ const localBusinessSchema = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="robots"
+      content={
+        noIndex
+          ? 'noindex, nofollow'
+          : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+      }
+    />
+    <meta name="author" content="ITSME DTG Studio" />
+    <meta name="theme-color" content="#0b1220" />
     <meta name="description" content={description} />
     <meta name="keywords" content={metaKeywords} />
     <link rel="canonical" href={canonicalUrl} />
     <title>{title}</title>
 
-    <!-- Open Graph / Zalo & Facebook Share Preview -->
+    <!-- Open Graph / International SEO, Zalo & Facebook Share Preview -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ITSME DTG Studio" />
     <meta property="og:locale" content="vi_VN" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -82,8 +138,8 @@ const localBusinessSchema = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
-    <script type="application/ld+json" set:html={JSON.stringify(localBusinessSchema)} />
-    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    {!noIndex && <script type="application/ld+json" set:html={JSON.stringify(siteGraphSchema)} />}
+    {!noIndex && jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 
     <link
       rel="icon"
@@ -152,26 +208,191 @@ const localBusinessSchema = {
         animation: trustTickerIn 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
 
+      /* Animated Zalo Phone CTA & Number */
+      .zalo-cta-btn {
+        position: relative;
+        overflow: visible;
+        box-shadow: 0 0 0 0 oklch(78% 0.16 210 / 0.45);
+        animation: zaloSoftGlow 2.8s ease-in-out infinite;
+      }
+
+      .zalo-pulse-ring {
+        position: absolute;
+        inset: -2px;
+        border-radius: 9999px;
+        border: 1.5px solid var(--color-accent);
+        pointer-events: none;
+        animation: zaloPulseRing 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      }
+
+      .zalo-shimmer-mask {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .zalo-shimmer-mask::after {
+        content: '';
+        position: absolute;
+        top: -25%;
+        left: -130%;
+        width: 55%;
+        height: 150%;
+        background: linear-gradient(
+          115deg,
+          transparent 0%,
+          rgba(255, 255, 255, 0.48) 50%,
+          transparent 100%
+        );
+        transform: skewX(-22deg);
+        animation: zaloShimmerSweep 3.8s ease-in-out infinite;
+      }
+
+      .zalo-phone-icon {
+        display: inline-flex;
+        transform-origin: center;
+        animation: zaloRingWiggle 3s ease-in-out infinite;
+      }
+
+      .zalo-number-anim {
+        display: inline-block;
+        letter-spacing: 0.02em;
+        animation: zaloDigitsBreath 2.8s ease-in-out infinite;
+      }
+
+      .zalo-footer-link {
+        position: relative;
+      }
+
+      .zalo-footer-link [data-zalo-phone] {
+        display: inline-block;
+        background: linear-gradient(
+          90deg,
+          var(--color-ink) 0%,
+          var(--color-accent) 48%,
+          var(--color-ink) 100%
+        );
+        background-size: 220% auto;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: zaloTextShine 3.6s linear infinite;
+      }
+
+      @keyframes zaloPulseRing {
+        0% {
+          transform: scale(1);
+          opacity: 0.72;
+        }
+        70% {
+          transform: scale(1.12, 1.32);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1.12, 1.32);
+          opacity: 0;
+        }
+      }
+
+      @keyframes zaloSoftGlow {
+        0%, 100% {
+          box-shadow: 0 2px 12px oklch(78% 0.16 210 / 0.28);
+        }
+        50% {
+          box-shadow: 0 4px 20px oklch(78% 0.16 210 / 0.52);
+        }
+      }
+
+      @keyframes zaloShimmerSweep {
+        0%, 58% {
+          left: -130%;
+        }
+        100% {
+          left: 165%;
+        }
+      }
+
+      @keyframes zaloRingWiggle {
+        0%, 60%, 100% {
+          transform: rotate(0deg) scale(1);
+        }
+        66% {
+          transform: rotate(-16deg) scale(1.1);
+        }
+        72% {
+          transform: rotate(16deg) scale(1.12);
+        }
+        78% {
+          transform: rotate(-12deg) scale(1.08);
+        }
+        84% {
+          transform: rotate(10deg) scale(1.04);
+        }
+        90% {
+          transform: rotate(0deg) scale(1);
+        }
+      }
+
+      @keyframes zaloDigitsBreath {
+        0%, 100% {
+          transform: translateY(0);
+          opacity: 1;
+        }
+        50% {
+          transform: translateY(-0.5px);
+          opacity: 0.92;
+        }
+      }
+
+      @keyframes zaloTextShine {
+        0% {
+          background-position: 200% center;
+        }
+        100% {
+          background-position: -200% center;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
-        .trust-ticker-enter {
+        .trust-ticker-enter,
+        .zalo-cta-btn,
+        .zalo-pulse-ring,
+        .zalo-shimmer-mask::after,
+        .zalo-phone-icon,
+        .zalo-number-anim,
+        .zalo-footer-link [data-zalo-phone] {
           animation: none !important;
+        }
+        .zalo-footer-link [data-zalo-phone] {
+          background: none;
+          color: var(--color-ink);
         }
       }
     </style>
     <ClientRouter />
   </head>
   <body
-    class="min-h-screen flex flex-col bg-paper font-sans text-ink antialiased transition-colors duration-300"
+    class="relative min-h-screen flex flex-col bg-paper font-sans text-ink antialiased transition-colors duration-300"
     transition:animate="initial"
   >
+    <!-- Soft Flowing Organic Background Waves (low opacity, behind all content) -->
+    <AmbientWaves />
+
     <!-- Live Announcement Promo Bar (Desktop/Tablet only so mobile stays clean & image-first) -->
+    {!hideCategoryNav && (
     <div
       id="itsme-announcement-bar"
-      class="relative hidden border-b border-accent/25 bg-accent/12 px-3 py-1 text-center text-xs text-ink md:block sm:px-6"
+      class="relative z-20 hidden border-b border-accent/25 bg-accent/12 px-3 py-1 text-center text-xs text-ink md:block sm:px-6"
     >
       <div class="mx-auto flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pr-6">
         <span data-ann-vi class="lang-vi font-normal">{DEFAULT_MARKETING_CONFIG.announcement.vi}</span>
         <span data-ann-en class="lang-en font-normal">{DEFAULT_MARKETING_CONFIG.announcement.en}</span>
+        <span
+          id="itsme-flash-countdown"
+          class="hidden items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300"
+        ></span>
         <a
           id="itsme-announcement-cta"
           href={DEFAULT_MARKETING_CONFIG.announcement.ctaUrl}
@@ -192,69 +413,97 @@ const localBusinessSchema = {
         ✕
       </button>
     </div>
+    )}
 
-    <!-- Compact Full-Width Top Header: Single Ultra-Clean Row on BOTH Mobile & Desktop -->
-    <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/90 backdrop-blur-md">
-      <div class="flex w-full items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5 lg:px-8">
-        <!-- Left: Brand (Slogan shown on sm+ so mobile stays 1 clean row) -->
-        <a href={withBase(BASE_URL)} class="group flex shrink-0 items-baseline gap-x-2">
-          <span class="font-display text-xl font-semibold tracking-wide text-ink transition-colors group-hover:text-accent sm:text-3xl">
+    <!-- Compact Full-Width Top Header: Brand | PC Category Menu (lg+) | Shop Info & Animated Zalo -->
+    <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">
+      <div class="flex w-full items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2 lg:gap-3 lg:px-6">
+        <!-- Left: Brand + Compact Slogan -->
+        <a href={withBase(BASE_URL)} class="group flex shrink-0 flex-col leading-none 2xl:flex-row 2xl:items-baseline 2xl:gap-x-2">
+          <span class="font-display text-xl font-semibold tracking-wide text-ink transition-colors group-hover:text-accent sm:text-2xl lg:text-[26px]">
             ITSME
           </span>
-          <span class="hidden text-xs italic text-muted sm:inline sm:text-sm">
-            <span class="lang-vi">— Nuông chiều mọi cá tính</span>
-            <span class="lang-en">— Pampering every personality</span>
+          <span class="hidden text-[10px] italic text-muted sm:inline 2xl:text-xs">
+            <span class="lang-vi"><span class="hidden 2xl:inline">— </span>Nuông chiều mọi cá tính</span>
+            <span class="lang-en"><span class="hidden 2xl:inline">— </span>Pampering every personality</span>
           </span>
         </a>
 
-        <!-- Right: Shop Info (xl+) + Wishlist + Zalo + Messenger (auto) + VI/EN + Theme -->
-        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          <p class="hidden text-xs font-normal text-muted xl:block">
-            <span class="lang-vi">
-              In áo DTG theo yêu cầu • <strong class="font-medium text-ink">{SITE_CONFIG.addressVi}</strong>
-            </span>
-            <span class="lang-en">
-              Custom DTG Printing • <strong class="font-medium text-ink">{SITE_CONFIG.addressEn}</strong>
-            </span>
-          </p>
+        <!-- Center (PC lg+): Category Menu moved UP into the Header Gap to maximize product display space! -->
+        {!hideCategoryNav && (
+          <HeaderCategoryNav
+            active={activeCategory}
+            categoryCounts={navCounts}
+            totalCount={navTotal}
+          />
+        )}
+
+        <!-- Right: Shop Info (xl+) + Wishlist + Animated Zalo + Messenger (auto) + VI/EN + Theme -->
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {!hideCategoryNav && (
+            <p class="hidden text-[11px] font-normal text-muted xl:block">
+              <span class="lang-vi">
+                <span class="hidden min-[1420px]:inline">In áo DTG theo yêu cầu • </span>
+                <strong class="font-medium text-ink">{SITE_CONFIG.addressVi}</strong>
+              </span>
+              <span class="lang-en">
+                <span class="hidden min-[1420px]:inline">Custom DTG Printing • </span>
+                <strong class="font-medium text-ink">{SITE_CONFIG.addressEn}</strong>
+              </span>
+            </p>
+          )}
 
           <!-- Saved Favorites Quick Button -->
-          <button
-            id="wishlist-open-btn"
-            type="button"
-            aria-label="Xem danh sách mẫu yêu thích"
-            class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 text-xs font-medium text-ink transition-colors hover:border-accent sm:h-9 sm:px-2.5"
-          >
-            <span class="text-rose-400" aria-hidden="true">♥</span>
-            <span class="hidden sm:inline lang-vi">Đã lưu</span>
-            <span class="hidden sm:inline lang-en">Saved</span>
-            <span
-              id="wishlist-count-badge"
-              class="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-semibold text-accent"
+          {!hideCategoryNav && (
+            <button
+              id="wishlist-open-btn"
+              type="button"
+              aria-label="Xem danh sách mẫu yêu thích"
+              class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 text-xs font-medium text-ink transition-colors hover:border-accent sm:h-9 sm:px-2.5"
             >
-              0
-            </span>
-          </button>
+              <span class="text-rose-400" aria-hidden="true">♥</span>
+              <span class="hidden min-[1560px]:inline lang-vi">Đã lưu</span>
+              <span class="hidden min-[1560px]:inline lang-en">Saved</span>
+              <span
+                id="wishlist-count-badge"
+                class="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-semibold text-accent"
+              >
+                0
+              </span>
+            </button>
+          )}
 
           <!-- Auto-shown Facebook Messenger button when owner fills Link Messenger in Google Sheet -->
-          <a
-            id="header-messenger-link"
-            href="#"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="hidden h-8 items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent sm:h-9 sm:px-3"
-          >
-            <span>Messenger</span>
-          </a>
+          {!hideCategoryNav && (
+            <a
+              id="header-messenger-link"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hidden h-8 items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent sm:h-9 sm:px-3"
+            >
+              <span>Messenger</span>
+            </a>
+          )}
 
+          <!-- Animated Zalo Phone CTA -->
           <a
             href={SITE_CONFIG.zaloUrl}
             data-zalo-link
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex h-8 items-center gap-1 rounded-full bg-accent px-2.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:h-9 sm:px-3.5 sm:text-sm"
+            class="zalo-cta-btn inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-semibold text-paper transition-transform duration-200 hover:scale-[1.03] sm:h-9 sm:px-3.5 sm:text-sm"
           >
-            <span>Zalo<span class="hidden sm:inline">: <span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span></span></span>
+            <span class="zalo-pulse-ring" aria-hidden="true"></span>
+            <span class="zalo-shimmer-mask" aria-hidden="true"></span>
+            <span class="zalo-phone-icon relative z-10" aria-hidden="true">
+              <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+              </svg>
+            </span>
+            <span class="relative z-10 whitespace-nowrap">
+              Zalo<span class="hidden sm:inline">: <span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span></span>
+            </span>
           </a>
 
           <button
@@ -273,13 +522,13 @@ const localBusinessSchema = {
       </div>
     </header>
 
-    <main class="flex-1">
+    <main class="relative z-10 flex-1">
       <slot />
     </main>
 
     <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (maximum room for designs) -->
     <footer
-      class="mt-4 border-t border-rule/80 bg-paper-2/75 py-1.5 pb-12 sm:mt-5 sm:py-2"
+      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-1.5 pb-12 backdrop-blur-sm sm:mt-5 sm:py-2"
       transition:name="footer"
     >
       <div class="mx-auto w-full px-3 text-center sm:px-6 lg:px-8">
@@ -346,9 +595,13 @@ const localBusinessSchema = {
             data-zalo-link
             target="_blank"
             rel="noopener noreferrer"
-            class="font-medium text-ink transition-colors hover:text-accent"
+            class="zalo-footer-link inline-flex items-center gap-1 font-semibold text-ink transition-colors hover:text-accent"
           >
-            Zalo: <span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>
+            <span class="relative inline-flex h-2 w-2" aria-hidden="true">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75"></span>
+              <span class="relative inline-flex h-2 w-2 rounded-full bg-accent"></span>
+            </span>
+            <span>Zalo: <span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span></span>
           </a>
 
           <span class="text-muted/40">•</span>
@@ -471,7 +724,8 @@ const localBusinessSchema = {
       aria-live="polite"
     ></div>
 
-    <!-- Compact Animated Bottom-Right Rotating Trust Ticker (Desktop/Tablet bottom-right; hidden on small phones to keep photo area 100% clean) -->
+    <!-- Compact Animated Bottom-Right Rotating Trust Ticker (Desktop/Tablet bottom-right; hidden on small phones & /admin) -->
+    {!hideLuckyDraw && (
     <div
       id="itsme-trust-ticker"
       data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
@@ -510,9 +764,67 @@ const localBusinessSchema = {
         ✕
       </button>
     </div>
+    )}
+
+    <!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (hidden on /admin) -->
+    {!hideLuckyDraw && <FloatingPromoDock />}
 
     <!-- Floating Lucky Draw & Weekly Winners Widget (also fetches & broadcasts live Sheet config) -->
-    <LuckyDraw />
+    {!hideLuckyDraw && <LuckyDraw />}
+
+    <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>
+      (function () {
+        if (window.__ITSME_TRACK_INIT__) return;
+        window.__ITSME_TRACK_INIT__ = true;
+
+        function getUtmSource() {
+          try {
+            const p = new URLSearchParams(window.location.search);
+            const s = p.get('utm_source') || '';
+            const c = p.get('utm_campaign') || '';
+            if (s) {
+              const combined = c ? `${s} / ${c}` : s;
+              sessionStorage.setItem('itsme-utm', combined);
+              return combined;
+            }
+            return sessionStorage.getItem('itsme-utm') || '';
+          } catch {
+            return '';
+          }
+        }
+
+        window.__ITSME_TRACK__ = function (eventType, meta) {
+          if (!webhookForTrack || window.location.pathname.startsWith('/admin')) return;
+          try {
+            const payload = JSON.stringify({
+              action: 'trackEvent',
+              eventType: String(eventType || 'page_view'),
+              targetId: String((meta && meta.targetId) || ''),
+              label: String((meta && meta.label) || ''),
+              source: String((meta && meta.source) || getUtmSource() || 'direct'),
+              path: window.location.pathname,
+            });
+            if (navigator.sendBeacon) {
+              const blob = new Blob([payload], { type: 'text/plain;charset=UTF-8' });
+              navigator.sendBeacon(webhookForTrack, blob);
+            } else {
+              fetch(webhookForTrack, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: payload,
+              }).catch(() => {});
+            }
+          } catch {}
+        };
+
+        // Track 1 session page view (with UTM source if arrived from TikTok/FB/Zalo/KOL)
+        if (!window.location.pathname.startsWith('/admin') && !sessionStorage.getItem('itsme-pv-sent')) {
+          sessionStorage.setItem('itsme-pv-sent', '1');
+          window.__ITSME_TRACK__('page_view', { source: getUtmSource() || 'direct' });
+        }
+      })();
+    </script>
 
     <script>
       interface SavedDesign {
@@ -759,6 +1071,41 @@ const localBusinessSchema = {
           }
           renderTrustTicker(false);
           startTrustTickerLoop();
+        }
+
+        // 5. Flash Sale Countdown Timer inside Top Announcement Bar
+        const cdEl = document.getElementById('itsme-flash-countdown');
+        if (cdEl) {
+          const prevTimer = (cdEl as any)._cdTimer;
+          if (prevTimer) window.clearInterval(prevTimer);
+          const fs = marketing.flashSale;
+          const endMs = fs?.enabled && fs?.endIso ? Date.parse(fs.endIso) : NaN;
+          if (!isNaN(endMs) && endMs > Date.now()) {
+            const tick = () => {
+              const diff = endMs - Date.now();
+              if (diff <= 0) {
+                cdEl.classList.add('hidden');
+                cdEl.classList.remove('inline-flex');
+                window.clearInterval((cdEl as any)._cdTimer);
+                return;
+              }
+              const d = Math.floor(diff / 86400000);
+              const h = Math.floor((diff % 86400000) / 3600000);
+              const m = Math.floor((diff % 3600000) / 60000);
+              const s = Math.floor((diff % 60000) / 1000);
+              const pad = (n: number) => String(n).padStart(2, '0');
+              const isEnLang = document.documentElement.dataset.lang === 'en';
+              const prefix = isEnLang ? (fs.labelEn || 'Ends in') : (fs.labelVi || 'Còn lại');
+              cdEl.textContent = `⏳ ${prefix}: ${d > 0 ? `${d}d ` : ''}${pad(h)}:${pad(m)}:${pad(s)}`;
+              cdEl.classList.remove('hidden');
+              cdEl.classList.add('inline-flex');
+            };
+            tick();
+            (cdEl as any)._cdTimer = window.setInterval(tick, 1000);
+          } else {
+            cdEl.classList.add('hidden');
+            cdEl.classList.remove('inline-flex');
+          }
         }
       }
 

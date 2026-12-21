@@ -239,10 +239,10 @@ function normalizeSearchStr(input: string): string {
               >
                 <a
                   href={detailUrl}
-                  class="group relative block overflow-hidden rounded-xl border border-rule/40 bg-paper-2/60 transition-all duration-300 hover:-translate-y-1 hover:border-accent/60 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
+                  class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
                   transition:name={`image-${image.id}`}
                 >
-                  <div class="relative aspect-square w-full overflow-hidden">
+                  <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
                     <img
                       src={thumbSrc}
                       srcset={thumbSrcSet}
@@ -250,16 +250,16 @@ function normalizeSearchStr(input: string): string {
                       alt={image.alt}
                       width="720"
                       height="720"
-                      class="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                       loading={index < 10 ? 'eager' : 'lazy'}
                       fetchpriority={index < 4 ? 'high' : undefined}
                       decoding="async"
                     />
-                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-10 sm:px-3.5 sm:pb-3">
-                      <h3 class="text-xs font-semibold tracking-wide text-stone-50 sm:text-sm md:text-base">
+                    <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
+                      <h3 class="gallery-caption-title text-xs font-semibold tracking-wide sm:text-sm">
                         {image.title}
                       </h3>
-                      <p class="mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide text-stone-200/90 sm:text-xs">
+                      <p class="gallery-caption-sub mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide sm:text-xs">
                         <span class="lang-vi">{labels.vi}</span>
                         <span class="lang-en">{labels.en}</span>
                       </p>
@@ -321,10 +321,35 @@ function normalizeSearchStr(input: string): string {
   .gallery-caption {
     background: linear-gradient(
       to top,
-      oklch(8% 0.03 260 / 0.82) 0%,
-      oklch(8% 0.03 260 / 0.35) 55%,
+      rgba(16, 16, 20, 0.92) 0%,
+      rgba(16, 16, 20, 0.55) 65%,
       transparent 100%
     );
+  }
+
+  .gallery-caption-title {
+    color: #f8fafc;
+  }
+
+  .gallery-caption-sub {
+    color: rgba(226, 232, 240, 0.85);
+  }
+
+  :global(.light) .gallery-caption {
+    background: linear-gradient(
+      to top,
+      rgba(244, 244, 245, 0.96) 0%,
+      rgba(244, 244, 245, 0.82) 72%,
+      transparent 100%
+    );
+  }
+
+  :global(.light) .gallery-caption-title {
+    color: #0f172a;
+  }
+
+  :global(.light) .gallery-caption-sub {
+    color: #475569;
   }
 
   .hot-kw-pill.is-active {
@@ -520,6 +545,16 @@ function normalizeSearchStr(input: string): string {
       if (clearSearchBtn) {
         clearSearchBtn.classList.toggle('hidden', !rawQ);
         clearSearchBtn.classList.toggle('inline-flex', Boolean(rawQ));
+      }
+
+      // Debounced tracking of zero-result searches -> goldmine for shop owner in /admin!
+      if (rawQ.length >= 2 && filtered.length === 0) {
+        clearTimeout((root as any)._missTimer);
+        (root as any)._missTimer = setTimeout(() => {
+          if (typeof (window as any).__ITSME_TRACK__ === 'function') {
+            (window as any).__ITSME_TRACK__('search_miss', { label: rawQ });
+          }
+        }, 1600);
       }
 
       if (paginationWrap) paginationWrap.classList.toggle('hidden', totalPages <= 1);

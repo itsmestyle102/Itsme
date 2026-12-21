@@ -1,0 +1,270 @@
+---
+// Soft flowing organic waves & gentle morphing shapes in the background.
+// Calibrated with subtle opacity in both Dark & Light modes so product imagery remains crisp and distraction-free.
+---
+
+<div
+  class="ambient-bg pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+  aria-hidden="true"
+>
+  <!-- Soft Morphing Organic Blobs -->
+  <div class="ambient-blob ambient-blob-1"></div>
+  <div class="ambient-blob ambient-blob-2"></div>
+  <div class="ambient-blob ambient-blob-3"></div>
+
+  <!-- Flowing Organic Silk Wave Ribbon A (Upper-Mid Sweep) -->
+  <svg
+    class="ambient-wave ambient-wave-a"
+    viewBox="0 0 1600 420"
+    fill="none"
+    preserveAspectRatio="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <defs>
+      <linearGradient id="itsmeWaveGradA" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+        <stop offset="22%" stop-color="currentColor" stop-opacity="0.7" />
+        <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.95" />
+        <stop offset="82%" stop-color="#818cf8" stop-opacity="0.65" />
+        <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M-80 210 C 210 60, 440 350, 760 190 C 1080 30, 1320 330, 1680 160"
+      stroke="url(#itsmeWaveGradA)"
+      stroke-width="2.2"
+    />
+    <path
+      d="M-80 245 C 240 95, 470 375, 790 215 C 1110 55, 1350 355, 1680 195"
+      stroke="url(#itsmeWaveGradA)"
+      stroke-width="1.35"
+      stroke-opacity="0.65"
+    />
+    <path
+      d="M-80 175 C 190 30, 420 320, 740 165 C 1060 10, 1300 305, 1680 135"
+      stroke="url(#itsmeWaveGradA)"
+      stroke-width="1"
+      stroke-opacity="0.45"
+    />
+  </svg>
+
+  <!-- Flowing Organic Silk Wave Ribbon B (Lower Counter-Drift) -->
+  <svg
+    class="ambient-wave ambient-wave-b"
+    viewBox="0 0 1600 420"
+    fill="none"
+    preserveAspectRatio="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <defs>
+      <linearGradient id="itsmeWaveGradB" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+        <stop offset="25%" stop-color="#2dd4bf" stop-opacity="0.75" />
+        <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.85" />
+        <stop offset="85%" stop-color="#a78bfa" stop-opacity="0.55" />
+        <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M-100 180 C 220 340, 520 40, 860 220 C 1180 390, 1410 90, 1700 230"
+      stroke="url(#itsmeWaveGradB)"
+      stroke-width="2"
+    />
+    <path
+      d="M-100 220 C 250 370, 540 80, 890 255 C 1200 410, 1440 130, 1700 265"
+      stroke="url(#itsmeWaveGradB)"
+      stroke-width="1.2"
+      stroke-opacity="0.6"
+    />
+    <path
+      d="M-100 140 C 200 300, 500 10, 830 185 C 1150 355, 1380 55, 1700 195"
+      stroke="url(#itsmeWaveGradB)"
+      stroke-width="0.9"
+      stroke-opacity="0.4"
+    />
+  </svg>
+</div>
+
+<style>
+  .ambient-bg {
+    color: var(--color-accent);
+  }
+
+  .ambient-blob {
+    position: absolute;
+    border-radius: 42% 58% 64% 36% / 44% 38% 62% 56%;
+    filter: blur(78px);
+    will-change: transform, border-radius;
+  }
+
+  /* Dark-mode calibrated soft atmospheric opacity so product photos stay crisp */
+  .ambient-blob-1 {
+    top: -10%;
+    left: -8%;
+    width: clamp(320px, 42vw, 640px);
+    height: clamp(280px, 38vw, 560px);
+    background: radial-gradient(
+      circle at 35% 35%,
+      oklch(74% 0.16 210 / 0.14),
+      oklch(62% 0.14 255 / 0.06) 55%,
+      transparent 75%
+    );
+    animation: ambientFloatA 26s ease-in-out infinite alternate;
+  }
+
+  .ambient-blob-2 {
+    top: 32%;
+    right: -10%;
+    width: clamp(300px, 38vw, 600px);
+    height: clamp(300px, 40vw, 580px);
+    background: radial-gradient(
+      circle at 60% 40%,
+      oklch(68% 0.15 265 / 0.12),
+      oklch(75% 0.14 195 / 0.06) 55%,
+      transparent 75%
+    );
+    animation: ambientFloatB 32s ease-in-out infinite alternate;
+  }
+
+  .ambient-blob-3 {
+    bottom: -14%;
+    left: 24%;
+    width: clamp(340px, 44vw, 680px);
+    height: clamp(240px, 30vw, 440px);
+    background: radial-gradient(
+      circle at 50% 50%,
+      oklch(76% 0.14 185 / 0.11),
+      oklch(68% 0.13 230 / 0.05) 60%,
+      transparent 78%
+    );
+    animation: ambientFloatC 30s ease-in-out infinite alternate;
+  }
+
+  /* Light-mode tuning: airy & gentle so light cards look clean */
+  :global(.light) .ambient-blob-1 {
+    background: radial-gradient(
+      circle at 35% 35%,
+      oklch(66% 0.14 210 / 0.12),
+      oklch(72% 0.11 250 / 0.05) 58%,
+      transparent 76%
+    );
+  }
+
+  :global(.light) .ambient-blob-2 {
+    background: radial-gradient(
+      circle at 60% 40%,
+      oklch(70% 0.12 260 / 0.11),
+      oklch(74% 0.12 195 / 0.05) 58%,
+      transparent 76%
+    );
+  }
+
+  :global(.light) .ambient-blob-3 {
+    background: radial-gradient(
+      circle at 50% 50%,
+      oklch(72% 0.12 190 / 0.1),
+      transparent 76%
+    );
+  }
+
+  .ambient-wave {
+    position: absolute;
+    left: -12%;
+    width: 124%;
+    height: clamp(240px, 38vh, 420px);
+    will-change: transform;
+  }
+
+  .ambient-wave-a {
+    top: 10%;
+    opacity: 0.16;
+    animation: waveDriftA 24s ease-in-out infinite alternate;
+  }
+
+  .ambient-wave-b {
+    bottom: 8%;
+    opacity: 0.14;
+    animation: waveDriftB 29s ease-in-out infinite alternate;
+  }
+
+  :global(.light) .ambient-wave-a {
+    opacity: 0.15;
+  }
+
+  :global(.light) .ambient-wave-b {
+    opacity: 0.13;
+  }
+
+  @keyframes ambientFloatA {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+      border-radius: 42% 58% 64% 36% / 44% 38% 62% 56%;
+    }
+    50% {
+      transform: translate3d(5vw, 4vh, 0) scale(1.08) rotate(12deg);
+      border-radius: 56% 44% 38% 62% / 58% 48% 52% 42%;
+    }
+    100% {
+      transform: translate3d(2vw, 8vh, 0) scale(0.96) rotate(-8deg);
+      border-radius: 48% 52% 56% 44% / 38% 62% 38% 62%;
+    }
+  }
+
+  @keyframes ambientFloatB {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+      border-radius: 54% 46% 42% 58% / 48% 58% 42% 52%;
+    }
+    50% {
+      transform: translate3d(-5vw, -5vh, 0) scale(1.09) rotate(-14deg);
+      border-radius: 40% 60% 58% 42% / 55% 40% 60% 45%;
+    }
+    100% {
+      transform: translate3d(-2vw, 5vh, 0) scale(0.95) rotate(10deg);
+      border-radius: 60% 40% 46% 54% / 42% 54% 46% 58%;
+    }
+  }
+
+  @keyframes ambientFloatC {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(6vw, -4vh, 0) scale(1.07);
+    }
+    100% {
+      transform: translate3d(-4vw, -2vh, 0) scale(0.97);
+    }
+  }
+
+  @keyframes waveDriftA {
+    0% {
+      transform: translate3d(-3%, 0, 0) scaleY(1);
+    }
+    50% {
+      transform: translate3d(3%, 22px, 0) scaleY(1.08);
+    }
+    100% {
+      transform: translate3d(-1.5%, -14px, 0) scaleY(0.95);
+    }
+  }
+
+  @keyframes waveDriftB {
+    0% {
+      transform: translate3d(3%, 0, 0) scaleY(1);
+    }
+    50% {
+      transform: translate3d(-3%, -24px, 0) scaleY(1.1);
+    }
+    100% {
+      transform: translate3d(2%, 14px, 0) scaleY(0.94);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-blob,
+    .ambient-wave {
+      animation: none !important;
+    }
+  }
+</style>
