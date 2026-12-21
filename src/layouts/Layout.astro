@@ -146,6 +146,10 @@ const siteGraphSchema = {
       type="image/svg+xml"
       href={withBase(BASE_URL, 'favicon.svg')}
     />
+    <link rel="manifest" href={withBase(BASE_URL, 'manifest.webmanifest')} />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ITSME" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -625,6 +629,23 @@ const siteGraphSchema = {
             {SITE_CONFIG.email}
           </a>
 
+          <span class="hidden text-muted/40 sm:inline">•</span>
+          <a
+            href={withBase(BASE_URL, 'bo-suu-tap')}
+            class="hidden transition-colors hover:text-accent sm:inline"
+          >
+            <span class="lang-vi">✨ Bộ sưu tập</span>
+            <span class="lang-en">✨ Collections</span>
+          </a>
+
+          <button
+            id="pwa-install-btn"
+            type="button"
+            class="hidden cursor-pointer items-center gap-1 rounded-full border border-accent/50 bg-accent/12 px-2 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper"
+          >
+            📲 <span class="lang-vi">Cài App</span><span class="lang-en">Install App</span>
+          </button>
+
           <span class="hidden text-muted/40 lg:inline">•</span>
           <span class="hidden text-muted/75 lg:inline">
             &copy; {new Date().getFullYear()} ITSME
@@ -633,9 +654,12 @@ const siteGraphSchema = {
       </div>
     </footer>
 
-    <!-- Wishlist / Saved Designs Modal -->
+    <!-- Wishlist / Saved Designs Modal + Discreet Admin Heart-Pin Mode -->
     <div
       id="wishlist-modal"
+      data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+      data-cache-key={SITE_CONFIG.cacheKey}
+      data-admin-email={SITE_CONFIG.adminHeartEmail}
       class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
@@ -656,7 +680,7 @@ const siteGraphSchema = {
           <span class="lang-en">♥ Saved Designs</span>
         </h2>
         <p class="mt-1 text-xs font-light text-muted">
-          <span class="lang-vi">Lưu các mẫu ưng ý rồi gửi cả danh sách qua Zalo để ITSME báo giá & tư vấn nhanh nhất!</span>
+          <span class="lang-vi">Lưu các mẫu ưng ý rồi gửi cả danh sách qua Zalo để ITSME báo giá &amp; tư vấn nhanh nhất!</span>
           <span class="lang-en">Save your favorite designs and send all codes to Zalo at once!</span>
         </p>
 
@@ -673,8 +697,8 @@ const siteGraphSchema = {
             type="button"
             class="w-full cursor-pointer rounded-full bg-accent py-2.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:text-sm"
           >
-            <span class="lang-vi">💬 Chép mã & Gửi tư vấn qua Zalo</span>
-            <span class="lang-en">💬 Copy codes & Order via Zalo</span>
+            <span class="lang-vi">💬 Chép mã &amp; Gửi tư vấn qua Zalo</span>
+            <span class="lang-en">💬 Copy codes &amp; Order via Zalo</span>
           </button>
           <button
             id="wishlist-clear-btn"
@@ -684,6 +708,37 @@ const siteGraphSchema = {
             <span class="lang-vi">Xóa danh sách đã lưu</span>
             <span class="lang-en">Clear saved list</span>
           </button>
+        </div>
+
+        <!-- Admin Heart-Pin Mode Box (for itsmestyle102@gmail.com) -->
+        <div class="mt-5 border-t border-rule/60 pt-3.5 text-xs">
+          <div id="wl-admin-active-box" class="hidden rounded-xl border border-amber-400/50 bg-amber-400/12 p-3 space-y-2">
+            <p class="font-semibold text-amber-300">
+              👑 Đang bật chế độ Admin Thả tim Ghim đầu trang
+            </p>
+            <p class="text-[11px] text-muted leading-relaxed">
+              Tài khoản <strong id="wl-admin-active-email" class="text-ink">itsmestyle102@gmail.com</strong>: mỗi lần bấm <strong>♡</strong> trên bất kỳ mẫu áo nào sẽ tự động <strong>ghim / bỏ ghim lên vị trí #1 đầu trang</strong> cho mọi khách xem!
+            </p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <a href={withBase(BASE_URL, 'admin')} class="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-paper">⚙️ Mở /admin</a>
+              <button id="wl-admin-logout-btn" type="button" class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1 text-[11px] text-muted hover:text-ink">Tắt chế độ Admin</button>
+            </div>
+          </div>
+
+          <div id="wl-admin-login-wrap">
+            <button id="wl-admin-toggle-btn" type="button" class="cursor-pointer text-[11px] text-muted/80 hover:text-accent">
+              👑 Chủ shop? Bật chế độ Thả tim ghim lên đầu trang
+            </button>
+            <form id="wl-admin-login-form" class="mt-2.5 hidden space-y-2 rounded-xl border border-rule bg-paper-2/70 p-3">
+              <p class="text-[11px] text-muted">Đăng nhập tài khoản Admin để mỗi cú bấm ♡ trên web tự ghim mẫu lên đầu trang:</p>
+              <input id="wl-admin-email" type="email" required value={SITE_CONFIG.adminHeartEmail} placeholder="itsmestyle102@gmail.com" class="w-full rounded-lg border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none" />
+              <input id="wl-admin-pw" type="password" required placeholder="Mật khẩu Admin (giống /admin)" class="w-full rounded-lg border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none" />
+              <p id="wl-admin-err" class="hidden text-[11px] text-red-400"></p>
+              <button id="wl-admin-submit" type="submit" class="w-full cursor-pointer rounded-full bg-amber-400 py-1.5 text-xs font-bold text-stone-950 hover:opacity-90">
+                🔓 Kích hoạt Thả tim Ghim đầu trang
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </div>
@@ -835,9 +890,33 @@ const siteGraphSchema = {
       }
 
       const WISHLIST_KEY = 'itsme-wishlist-v1';
+      const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+      const ADMIN_EMAIL_KEY = 'itsme-admin-email-v1';
       const ANN_DISMISS_KEY = 'itsme-ann-dismissed';
       const PROMO_DISMISS_KEY = 'itsme-promo-dismissed';
       const TICKER_DISMISS_KEY = 'itsme-ticker-dismissed';
+
+      function normalizeCodeSimple(raw: string): string {
+        const s = String(raw || '').trim().toUpperCase().replace(/^#/, '');
+        const m = s.match(/^(?:ITSME[-_\s]*)?0*(\d+)$/i);
+        if (m) return `ITSME-${String(Number.parseInt(m[1], 10)).padStart(3, '0')}`;
+        return s;
+      }
+
+      function getAdminHeartSession() {
+        const token = localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+        const email = (localStorage.getItem(ADMIN_EMAIL_KEY) || '').trim().toLowerCase();
+        const cfgEmail = String((window as any).__ITSME_LIVE_CONFIG__?.adminHeartEmail || 'itsmestyle102@gmail.com')
+          .trim()
+          .toLowerCase();
+        const active = Boolean(token && (!email || email === cfgEmail));
+        return { active, token, email: email || cfgEmail };
+      }
+
+      function getLivePinnedSet(): Set<string> {
+        const arr = (window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns;
+        return new Set(Array.isArray(arr) ? arr.map(normalizeCodeSimple) : []);
+      }
 
       let tickerItemsVi: string[] = [];
       let tickerItemsEn: string[] = [];
@@ -950,15 +1029,37 @@ const siteGraphSchema = {
       function syncWishlistUI() {
         const list = getWishlist();
         const savedCodes = new Set(list.map((x) => x.code));
+        const adminSess = getAdminHeartSession();
+        const pinnedSet = getLivePinnedSet();
+
         const badge = document.getElementById('wishlist-count-badge');
-        if (badge) badge.textContent = String(list.length);
+        if (badge) {
+          badge.textContent = adminSess.active ? `👑 ${pinnedSet.size}` : String(list.length);
+        }
+
+        const admBox = document.getElementById('wl-admin-active-box');
+        const admWrap = document.getElementById('wl-admin-login-wrap');
+        const admEmailEl = document.getElementById('wl-admin-active-email');
+        if (admBox && admWrap) {
+          admBox.classList.toggle('hidden', !adminSess.active);
+          admWrap.classList.toggle('hidden', adminSess.active);
+          if (admEmailEl) admEmailEl.textContent = adminSess.email;
+        }
 
         document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
           const code = btn.dataset.favToggle || '';
+          const normCode = normalizeCodeSimple(code);
           const isSaved = savedCodes.has(code);
-          btn.classList.toggle('is-saved', isSaved);
+          const isPinned = adminSess.active && pinnedSet.has(normCode);
+          btn.classList.toggle('is-admin-pinned', isPinned);
+          btn.classList.toggle('is-saved', !isPinned && isSaved);
+          btn.title = adminSess.active
+            ? isPinned
+              ? `Admin (${adminSess.email}): Đang ghim đầu trang — bấm để bỏ ghim`
+              : `Admin (${adminSess.email}): Bấm thả tim để ghim lên đầu trang!`
+            : 'Lưu mẫu yêu thích';
           const icon = btn.querySelector('[data-fav-icon]');
-          if (icon) icon.textContent = isSaved ? '♥' : '♡';
+          if (icon) icon.textContent = isPinned ? '★' : isSaved ? '♥' : '♡';
         });
 
         const emptyEl = document.getElementById('wishlist-empty');
@@ -1201,15 +1302,72 @@ const siteGraphSchema = {
           });
         }
 
-        // Wishlist Bindings
+        // Wishlist & Admin Heart-Pin Bindings
         document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
           if (btn.dataset.favBound === 'true') return;
           btn.dataset.favBound = 'true';
-          btn.addEventListener('click', (e) => {
+          btn.addEventListener('click', async (e) => {
             e.preventDefault();
             e.stopPropagation();
             const code = btn.dataset.favToggle || '';
             if (!code) return;
+
+            const adminSess = getAdminHeartSession();
+            if (adminSess.active) {
+              const wlModalEl = document.getElementById('wishlist-modal');
+              const webhook = wlModalEl?.dataset.webhook || '';
+              const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v4';
+              if (webhook) {
+                btn.style.opacity = '0.6';
+                try {
+                  const res = await fetch(webhook, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                      action: 'adminTogglePinDesign',
+                      token: adminSess.token,
+                      code,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (data?.authError) {
+                    localStorage.removeItem(ADMIN_TOKEN_KEY);
+                    showToast('🔐 Phiên Admin hết hạn — vui lòng xác thực lại trong mục ♥ Đã lưu hoặc /admin!');
+                    syncWishlistUI();
+                    return;
+                  }
+                  if (data?.ok && Array.isArray(data.pinnedDesigns)) {
+                    const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
+                    liveCfg.pinnedDesigns = data.pinnedDesigns;
+                    (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
+                    try {
+                      const rawCache = localStorage.getItem(cacheKey);
+                      if (rawCache) {
+                        const parsed = JSON.parse(rawCache);
+                        parsed.pinnedDesigns = data.pinnedDesigns;
+                        localStorage.setItem(cacheKey, JSON.stringify(parsed));
+                      }
+                    } catch {}
+                    window.dispatchEvent(new CustomEvent('itsme:pinned-updated', { detail: data.pinnedDesigns }));
+                    syncWishlistUI();
+                    showToast(
+                      data.pinned
+                        ? `📌 Đã ghim ${data.code} lên vị trí #1 đầu trang (Admin ${adminSess.email})!`
+                        : `Đã bỏ ghim ${data.code} khỏi danh sách ưu tiên đầu trang`,
+                    );
+                  } else {
+                    showToast(`❌ ${data?.error || 'Không cập nhật được ghim đầu trang'}`);
+                  }
+                } catch {
+                  showToast('❌ Lỗi kết nối Google Sheet khi ghim đầu trang');
+                } finally {
+                  btn.style.opacity = '';
+                }
+                return;
+              }
+            }
+
             const list = getWishlist();
             const exists = list.some((x) => x.code === code);
             const next = exists
@@ -1237,6 +1395,90 @@ const siteGraphSchema = {
             );
           });
         });
+
+        // Admin Heart-Pin Sign-in Form inside Wishlist Modal
+        const wlAdmToggle = document.getElementById('wl-admin-toggle-btn');
+        const wlAdmForm = document.getElementById('wl-admin-login-form') as HTMLFormElement | null;
+        const wlAdmLogout = document.getElementById('wl-admin-logout-btn');
+        if (wlAdmToggle && wlAdmForm && wlAdmToggle.dataset.bound !== 'true') {
+          wlAdmToggle.dataset.bound = 'true';
+          wlAdmToggle.addEventListener('click', () => wlAdmForm.classList.toggle('hidden'));
+          wlAdmLogout?.addEventListener('click', () => {
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            localStorage.removeItem(ADMIN_EMAIL_KEY);
+            syncWishlistUI();
+            showToast('Đã tắt chế độ Admin Thả tim trên trình duyệt này');
+          });
+          wlAdmForm.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const wlModalEl = document.getElementById('wishlist-modal');
+            const webhook = wlModalEl?.dataset.webhook || '';
+            const email = ((document.getElementById('wl-admin-email') as HTMLInputElement)?.value || '').trim();
+            const pw = ((document.getElementById('wl-admin-pw') as HTMLInputElement)?.value || '').trim();
+            const errEl = document.getElementById('wl-admin-err')!;
+            const subBtn = document.getElementById('wl-admin-submit') as HTMLButtonElement;
+            errEl.classList.add('hidden');
+            subBtn.disabled = true;
+            try {
+              const res = await fetch(webhook, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                  action: 'adminLogin',
+                  email,
+                  password: pw,
+                  requireHeartEmail: true,
+                  lightweight: true,
+                }),
+              });
+              const data = await res.json();
+              if (!data?.ok || !data.token) throw new Error(data?.error || 'Sai Email hoặc mật khẩu Admin');
+              localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+              localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail || email);
+              wlAdmForm.classList.add('hidden');
+              (document.getElementById('wl-admin-pw') as HTMLInputElement).value = '';
+              syncWishlistUI();
+              showToast(`👑 Đã bật Thả tim Ghim đầu trang cho ${data.adminHeartEmail || email}!`);
+            } catch (e: any) {
+              errEl.textContent = e?.message || 'Xác thực thất bại';
+              errEl.classList.remove('hidden');
+            } finally {
+              subBtn.disabled = false;
+            }
+          });
+        }
+
+        // PWA Service Worker + Install Prompt
+        if ('serviceWorker' in navigator && !(window as any).__ITSME_SW_REG__) {
+          (window as any).__ITSME_SW_REG__ = true;
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+        const pwaBtn = document.getElementById('pwa-install-btn');
+        if (pwaBtn && pwaBtn.dataset.bound !== 'true') {
+          pwaBtn.dataset.bound = 'true';
+          const showPwaIfReady = () => {
+            if ((window as any).__ITSME_DEFERRED_PWA__) {
+              pwaBtn.classList.remove('hidden');
+              pwaBtn.classList.add('inline-flex');
+            }
+          };
+          window.addEventListener('beforeinstallprompt', (ev: any) => {
+            ev.preventDefault();
+            (window as any).__ITSME_DEFERRED_PWA__ = ev;
+            showPwaIfReady();
+          });
+          pwaBtn.addEventListener('click', async () => {
+            const promptEv = (window as any).__ITSME_DEFERRED_PWA__;
+            if (!promptEv) return;
+            promptEv.prompt();
+            await promptEv.userChoice.catch(() => {});
+            (window as any).__ITSME_DEFERRED_PWA__ = null;
+            pwaBtn.classList.add('hidden');
+            pwaBtn.classList.remove('inline-flex');
+          });
+          showPwaIfReady();
+        }
 
         const wlOpen = document.getElementById('wishlist-open-btn');
         const wlModal = document.getElementById('wishlist-modal');
@@ -1296,6 +1538,10 @@ const siteGraphSchema = {
         if (ev?.detail?.marketing) {
           applyMarketingToLayout(ev.detail.marketing);
         }
+        syncWishlistUI();
+      });
+      window.addEventListener('itsme:pinned-updated', () => {
+        syncWishlistUI();
       });
 
       setupLayoutControls();

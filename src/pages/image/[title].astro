@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import ShirtInteractiveStudio from '../../components/ShirtInteractiveStudio.astro';
 import { getCollection } from 'astro:content';
 import { categoriesOf } from '../../utils/categories';
 import { findStyleMeta, getStyleSlug, getStyleKeywords } from '../../data/styles';
@@ -168,26 +169,47 @@ const productSchema = {
     </a>
 
     <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
-      <div
-        class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6 lg:col-span-2"
-        transition:name={`image-${image.id}`}
-      >
-        <button
-          type="button"
-          class="zoom-trigger"
-          popovertarget="image-zoom"
-          aria-label={`Phóng to / View larger: ${image.title}`}
+      <div class="lg:col-span-2">
+        <div
+          class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6"
+          transition:name={`image-${image.id}`}
         >
-          <img
-            src={detailSrc}
-            srcset={detailSrcSet}
-            sizes="(max-width: 1024px) 95vw, 65vw"
-            alt={image.alt}
-            class="product-cutout-img h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
-            loading="eager"
-            decoding="async"
-          />
-        </button>
+          <button
+            type="button"
+            class="zoom-trigger"
+            popovertarget="image-zoom"
+            aria-label={`Phóng to / View larger: ${image.title}`}
+          >
+            <img
+              id="detail-main-img"
+              src={detailSrc}
+              srcset={detailSrcSet}
+              sizes="(max-width: 1024px) 95vw, 65vw"
+              alt={image.alt}
+              data-multi-cdn-img
+              data-code={image.title}
+              data-cld-src={image.src}
+              data-drive-id={image.driveId || ''}
+              data-r2-key={image.r2Key || ''}
+              data-width="1200"
+              class="product-cutout-img h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
+              loading="eager"
+              decoding="async"
+            />
+            <canvas
+              id="detail-recolor-canvas"
+              class="product-cutout-img hidden h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
+            ></canvas>
+          </button>
+        </div>
+
+        <ShirtInteractiveStudio
+          code={image.title}
+          imageSrc={detailSrc}
+          printPngUrl={image.printPngUrl || ''}
+          driveId={image.driveId || ''}
+          r2Key={image.r2Key || ''}
+        />
       </div>
 
       <div class="py-1 lg:sticky lg:top-20 lg:col-span-1">
@@ -494,12 +516,48 @@ const productSchema = {
 </style>
 
 <script>
+  import { buildStorageCandidateUrls } from '../../utils/url';
+
   function setupDetailActions() {
     const toast = (msg: string) => {
       if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
         (window as any).__ITSME_SHOW_TOAST__(msg);
       }
     };
+
+    // Live 3-Provider CDN Switching on Detail Page
+    const applyDetailMultiCdn = (storage: any) => {
+      if (!storage || !storage.activeProvider || storage.activeProvider === 'cloudinary') return;
+      document.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]').forEach((img) => {
+        const cands = buildStorageCandidateUrls({
+          code: img.dataset.code || '',
+          cloudinaryUrl: img.dataset.cldSrc || '',
+          driveId: img.dataset.driveId || '',
+          r2Key: img.dataset.r2Key || '',
+          width: Number(img.dataset.width || 1200),
+          storage,
+        });
+        if (cands.length === 0) return;
+        let idx = 0;
+        img.removeAttribute('srcset');
+        img.src = cands[0];
+        img.onerror = () => {
+          idx++;
+          if (idx < cands.length) img.src = cands[idx];
+          else img.onerror = null;
+        };
+      });
+    };
+
+    const cachedCfg = (window as any).__ITSME_LIVE_CONFIG__;
+    if (cachedCfg?.storage) applyDetailMultiCdn(cachedCfg.storage);
+    const onDetailCfg = (ev: any) => {
+      if (ev?.detail?.storage) applyDetailMultiCdn(ev.detail.storage);
+    };
+    window.addEventListener('itsme:config-updated', onDetailCfg);
+    document.addEventListener('astro:before-swap', () => {
+      window.removeEventListener('itsme:config-updated', onDetailCfg);
+    }, { once: true });
 
     const orderBtn = document.getElementById('smart-order-zalo');
     if (orderBtn && orderBtn.dataset.bound !== 'true') {
@@ -513,7 +571,7 @@ const productSchema = {
       }
       orderBtn.addEventListener('click', async () => {
         const code = orderBtn.dataset.code || '';
-        const link = orderBtn.dataset.link || window.location.href;
+        const link = window.location.href || orderBtn.dataset.link || '';
         if (typeof (window as any).__ITSME_TRACK__ === 'function' && code) {
           (window as any).__ITSME_TRACK__('zalo_click', { targetId: code, label: code });
         }
@@ -526,13 +584,16 @@ const productSchema = {
           orderBtn.dataset.zaloUrl ||
           'https://zalo.me/0392350929';
 
-        const message = template
-          .replace(/\{code\}/gi, code)
-          .replace(/\{link\}/gi, link);
+        const pickedColor = (window as any).__ITSME_SELECTED_COLOR__;
+        const colorSuffix = pickedColor?.nameVi ? ` — Màu áo: ${pickedColor.nameVi}` : '';
+        const message =
+          template
+            .replace(/\{code\}/gi, code)
+            .replace(/\{link\}/gi, link) + colorSuffix;
 
         try {
           await navigator.clipboard.writeText(message);
-          toast(`✓ Đã chép sẵn mã ${code} — bạn chỉ cần dán vào Zalo!`);
+          toast(`✓ Đã chép sẵn mã ${code}${colorSuffix} — bạn chỉ cần dán vào Zalo!`);
         } catch {
           // ignore if clipboard unavailable
         }
@@ -567,7 +628,7 @@ const productSchema = {
       shareBtn.dataset.bound = 'true';
       shareBtn.addEventListener('click', async () => {
         const code = shareBtn.dataset.code || '';
-        const link = shareBtn.dataset.link || window.location.href;
+        const link = window.location.href || shareBtn.dataset.link || '';
         try {
           if (navigator.share) {
             await navigator.share({

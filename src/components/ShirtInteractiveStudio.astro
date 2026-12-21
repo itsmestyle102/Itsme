@@ -1,0 +1,1343 @@
+---
+import { DEFAULT_SHIRT_COLORS, SITE_CONFIG } from '../config/site';
+
+interface Props {
+  code: string;
+  imageSrc: string;
+  printPngUrl?: string;
+  driveId?: string;
+  r2Key?: string;
+}
+
+const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.props;
+---
+
+<div
+  id="shirt-studio-root"
+  data-code={code}
+  data-image-src={imageSrc}
+  data-print-png={printPngUrl}
+  data-drive-id={driveId}
+  data-r2-key={r2Key}
+  data-default-colors={JSON.stringify(DEFAULT_SHIRT_COLORS)}
+  data-zalo-phone={SITE_CONFIG.zaloPhone}
+  class="mt-4 space-y-3"
+>
+  <!-- Prominent Action Buttons Right Below Product Image -->
+  <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+    <button
+      id="studio-open-color-btn"
+      type="button"
+      class="studio-glow-btn group relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-accent/60 bg-gradient-to-r from-cyan-500/20 via-sky-500/15 to-indigo-500/20 px-4 py-3 text-xs font-semibold text-ink shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-cyan-500/20 sm:text-sm"
+    >
+      <span class="text-lg leading-none">🎨</span>
+      <span class="text-left leading-tight">
+        <span class="lang-vi block">Đổi màu vải áo (10+ màu)</span>
+        <span class="lang-en block">Change Shirt Color (10+)</span>
+        <span class="lang-vi block text-[10px] font-normal text-accent">Giữ nguyên 100% hình in DTG</span>
+        <span class="lang-en block text-[10px] font-normal text-accent">100% original print preserved</span>
+      </span>
+    </button>
+
+    <button
+      id="studio-open-3d-btn"
+      type="button"
+      class="group relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-purple-400/55 bg-gradient-to-r from-purple-500/20 via-fuchsia-500/15 to-cyan-500/20 px-4 py-3 text-xs font-semibold text-ink shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-purple-500/20 sm:text-sm"
+    >
+      <span class="text-lg leading-none">🕺</span>
+      <span class="text-left leading-tight">
+        <span class="lang-vi block">Người mẫu 3D &amp; Thử áo AR</span>
+        <span class="lang-en block">3D Catwalk &amp; Camera AR</span>
+        <span class="lang-vi block text-[10px] font-normal text-purple-300">Đi bộ 360° hoặc thử qua Camera</span>
+        <span class="lang-en block text-[10px] font-normal text-purple-300">360° runway walk or live mirror</span>
+      </span>
+    </button>
+  </div>
+
+  <!-- Expandable Live Fabric Color Changer Dock -->
+  <div
+    id="studio-color-dock"
+    class="hidden rounded-2xl border border-accent/40 bg-paper-2/90 p-4 shadow-xl backdrop-blur-md space-y-3"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <p class="text-xs font-semibold text-ink sm:text-sm">
+          🎨 <span class="lang-vi">Chọn màu vải áo muốn in:</span><span class="lang-en">Choose fabric color:</span>
+          <strong id="studio-active-color-name" class="ml-1 text-accent">Màu gốc</strong>
+        </p>
+        <p class="text-[11px] text-muted">
+          <span class="lang-vi">AI tự nhận diện vùng vải áo &amp; bảo vệ hình in — link chia sẻ &amp; tin nhắn Zalo tự kèm màu bạn chọn!</span>
+          <span class="lang-en">Automatically dyes fabric while keeping artwork crisp — Zalo message &amp; share link auto-include your color!</span>
+        </p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button
+          id="studio-download-color-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper"
+        >
+          📸 <span class="lang-vi">Tải ảnh phối màu</span><span class="lang-en">Save Preview</span>
+        </button>
+        <button
+          id="studio-reset-color-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:text-ink"
+        >
+          ↺ <span class="lang-vi">Màu gốc</span><span class="lang-en">Original</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Swatches Grid -->
+    <div id="studio-swatches-wrap" class="flex flex-wrap items-center gap-2"></div>
+
+    <!-- Fine-tune Print Protection Slider -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rule/60 pt-2.5 text-[11px] text-muted">
+      <label class="flex flex-1 min-w-[200px] items-center gap-2.5">
+        <span class="shrink-0">
+          🛡️ <span class="lang-vi">Độ bảo vệ hình in:</span><span class="lang-en">Print protection:</span>
+        </span>
+        <input
+          id="studio-protect-slider"
+          type="range"
+          min="18"
+          max="68"
+          value="38"
+          class="flex-1 accent-cyan-400 cursor-pointer"
+        />
+        <span id="studio-protect-val" class="w-7 text-right font-mono text-ink">38</span>
+      </label>
+      <span id="studio-color-status" class="text-[11px] text-accent"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== FULL 3D CATWALK + LIVE CAMERA AR MODAL ==================== -->
+<div
+  id="studio-3d-modal"
+  class="fixed inset-0 z-[55] hidden items-center justify-center bg-black/85 p-2 backdrop-blur-md sm:p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="studio-3d-title"
+>
+  <div class="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-rule bg-paper text-ink shadow-2xl">
+    <!-- Modal Header -->
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/80 bg-paper-2/90 px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-xl">🕺</span>
+        <div>
+          <h2 id="studio-3d-title" class="font-display text-base font-semibold text-ink sm:text-lg">
+            <span class="lang-vi">Trải Nghiệm 3D &amp; Thử Áo AR — {code}</span>
+            <span class="lang-en">3D Runway &amp; Live AR Try-On — {code}</span>
+          </h2>
+          <p class="text-[11px] text-muted">
+            <span class="lang-vi">100% chạy trực tiếp trên thiết bị của bạn • Không lưu ảnh khách lên máy chủ</span>
+            <span class="lang-en">Runs 100% privately on your device • Zero photos uploaded</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="inline-flex rounded-full border border-rule bg-paper p-0.5 text-xs">
+          <button
+            id="studio-tab-3d"
+            type="button"
+            class="studio-mode-tab is-active cursor-pointer rounded-full px-3 py-1 font-semibold transition-colors"
+          >
+            🕺 <span class="lang-vi">Người mẫu 3D</span><span class="lang-en">3D Model</span>
+          </button>
+          <button
+            id="studio-tab-ar"
+            type="button"
+            class="studio-mode-tab cursor-pointer rounded-full px-3 py-1 font-semibold transition-colors"
+          >
+            📷 <span class="lang-vi">Camera thử áo AR</span><span class="lang-en">Camera AR</span>
+          </button>
+        </div>
+        <button
+          id="studio-3d-close"
+          type="button"
+          aria-label="Đóng / Close"
+          class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-paper text-muted hover:text-ink"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal Stage Body -->
+    <div class="relative flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
+      <!-- PANEL 1: 3D RUNWAY WALKING MODEL -->
+      <div id="studio-panel-3d" class="space-y-3">
+        <div class="relative h-[54vh] min-h-[340px] w-full overflow-hidden rounded-2xl border border-rule bg-gradient-to-b from-[#0d1424] via-[#121a2d] to-[#0a0f1c]">
+          <div id="studio-three-mount" class="h-full w-full"></div>
+          <div
+            id="studio-3d-loader"
+            class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-paper/85 text-center"
+          >
+            <div class="mb-2 text-3xl animate-bounce">🕺</div>
+            <p class="text-xs font-semibold text-accent">
+              <span class="lang-vi">Đang khởi tạo sàn diễn Người mẫu 3D...</span>
+              <span class="lang-en">Loading 3D Runway Studio...</span>
+            </p>
+          </div>
+          <div class="pointer-events-none absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] text-white/85 backdrop-blur-sm">
+            <span class="lang-vi">🖱️ Kéo để xoay 360° • Cuộn để phóng to</span>
+            <span class="lang-en">🖱️ Drag to orbit 360° • Scroll/Pinch to zoom</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="studio-3d-walk-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-paper hover:opacity-90"
+            >
+              🚶 <span class="lang-vi">Đang đi Catwalk (Tạm dừng)</span><span class="lang-en">Walking (Pause)</span>
+            </button>
+            <button
+              id="studio-3d-spin-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3.5 py-1.5 text-xs font-medium text-ink hover:border-accent"
+            >
+              🔄 <span class="lang-vi">Tự xoay 360°</span><span class="lang-en">Auto Spin</span>
+            </button>
+          </div>
+          <button
+            id="studio-3d-snap-btn"
+            type="button"
+            class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-400/25"
+          >
+            📸 <span class="lang-vi">Chụp ảnh 3D (có logo itsme.style)</span><span class="lang-en">Snapshot 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL 2: LIVE CAMERA AR TRY-ON -->
+      <div id="studio-panel-ar" class="hidden space-y-3">
+        <div class="relative flex h-[54vh] min-h-[340px] w-full items-center justify-center overflow-hidden rounded-2xl border border-rule bg-[#0b101b]">
+          <video id="studio-ar-video" autoplay playsinline muted class="hidden"></video>
+          <canvas id="studio-ar-canvas" class="h-full w-full object-contain"></canvas>
+
+          <div id="studio-ar-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-3">
+            <div class="text-4xl">📷</div>
+            <p class="max-w-md text-xs leading-relaxed text-muted sm:text-sm">
+              <span class="lang-vi">Đứng cách Camera khoảng 1–1,5m để AI tự nhận diện vai &amp; thân trên, ghép mẫu áo <strong>{code}</strong> trực tiếp lên người bạn theo thời gian thực!</span>
+              <span class="lang-en">Stand 1–1.5m from your camera so AI tracks your shoulders &amp; torso and fits <strong>{code}</strong> live!</span>
+            </p>
+            <button
+              id="studio-ar-start-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-xs font-semibold text-paper shadow-lg hover:opacity-90 sm:text-sm"
+            >
+              📷 <span class="lang-vi">Bật Camera thử áo ngay</span><span class="lang-en">Start Camera Try-On</span>
+            </button>
+          </div>
+
+          <div
+            id="studio-ar-status-pill"
+            class="pointer-events-none hidden absolute top-3 left-3 rounded-full bg-black/65 px-3 py-1 text-[11px] font-medium text-cyan-300 backdrop-blur-sm"
+          >
+            AI Pose Ready
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-paper-2/70 p-3 text-xs">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 text-muted">
+              <span>📏 <span class="lang-vi">Cỡ áo:</span><span class="lang-en">Size:</span></span>
+              <input id="studio-ar-scale" type="range" min="0.7" max="1.6" step="0.05" value="1.05" class="w-24 accent-cyan-400" />
+            </label>
+            <label class="inline-flex items-center gap-2 text-muted">
+              <span>↕️ <span class="lang-vi">Cao/Thấp:</span><span class="lang-en">Offset Y:</span></span>
+              <input id="studio-ar-offset-y" type="range" min="-80" max="80" step="2" value="0" class="w-24 accent-cyan-400" />
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="studio-ar-snap-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-stone-950 hover:opacity-90"
+            >
+              📸 <span class="lang-vi">Chụp ảnh thử áo</span><span class="lang-en">Take AR Photo</span>
+            </button>
+            <button
+              id="studio-ar-stop-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20"
+            >
+              ⏹ <span class="lang-vi">Tắt Camera</span><span class="lang-en">Stop</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Quick Color Strip inside 3D/AR Modal -->
+      <div class="flex flex-wrap items-center gap-2 rounded-xl border border-rule/80 bg-paper-2/60 px-3 py-2">
+        <span class="text-[11px] font-medium text-muted">
+          🎨 <span class="lang-vi">Đổi màu áo trực tiếp:</span><span class="lang-en">Live color:</span>
+        </span>
+        <div id="studio-modal-swatches" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .studio-mode-tab {
+    color: var(--color-muted);
+  }
+  .studio-mode-tab.is-active {
+    background-color: var(--color-accent);
+    color: var(--color-paper);
+  }
+
+  .studio-swatch-btn.is-active {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent);
+    transform: scale(1.06);
+  }
+
+  .studio-glow-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.16) 50%, transparent 75%);
+    transform: translateX(-100%);
+    animation: studioShimmer 4.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  @keyframes studioShimmer {
+    0%, 60% { transform: translateX(-100%); }
+    100% { transform: translateX(120%); }
+  }
+</style>
+
+<script>
+  interface ShirtColor {
+    id: string;
+    nameVi: string;
+    nameEn: string;
+    hex: string;
+    mockupUrl?: string;
+  }
+
+  function hexToRgb(hex: string): [number, number, number] {
+    const clean = hex.replace('#', '').trim();
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+    const n = Number.parseInt(full, 16);
+    if (Number.isNaN(n)) return [24, 25, 29];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function clampByte(v: number): number {
+    return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+  }
+
+  function setupShirtInteractiveStudio() {
+    const root = document.getElementById('shirt-studio-root');
+    if (!root || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const code = root.dataset.code || 'ITSME';
+    const zaloPhone = root.dataset.zaloPhone || '039 235 0929';
+    const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
+    const recolorCanvas = document.getElementById('detail-recolor-canvas') as HTMLCanvasElement | null;
+    const zoomImg = document.querySelector<HTMLImageElement>('#image-zoom img');
+
+    const openColorBtn = document.getElementById('studio-open-color-btn');
+    const open3dBtn = document.getElementById('studio-open-3d-btn');
+    const colorDock = document.getElementById('studio-color-dock');
+    const swatchesWrap = document.getElementById('studio-swatches-wrap');
+    const modalSwatchesWrap = document.getElementById('studio-modal-swatches');
+    const activeColorLabel = document.getElementById('studio-active-color-name');
+    const colorStatusEl = document.getElementById('studio-color-status');
+    const protectSlider = document.getElementById('studio-protect-slider') as HTMLInputElement | null;
+    const protectVal = document.getElementById('studio-protect-val');
+    const resetColorBtn = document.getElementById('studio-reset-color-btn');
+    const downloadColorBtn = document.getElementById('studio-download-color-btn');
+
+    let palette: ShirtColor[] = [];
+    try { palette = JSON.parse(root.dataset.defaultColors || '[]'); } catch {}
+
+    let selectedColor: ShirtColor | null = null;
+    let sourceBitmapCanvas: HTMLCanvasElement | null = null;
+    let sourceAnalysis: {
+      baseR: number;
+      baseG: number;
+      baseB: number;
+      baseL: number;
+      baseStd: number;
+      minX: number;
+      maxX: number;
+      minY: number;
+      maxY: number;
+    } | null = null;
+    let liveShirtCanvas: HTMLCanvasElement | null = null; // Holds current transparent shirt (original or recolored) for 3D & AR!
+    let customModel3dUrl = '';
+
+    function isEn() {
+      return document.documentElement.dataset.lang === 'en';
+    }
+    function toast(msg: string) {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+    }
+
+    function getCurrentImgUrl(): string {
+      return mainImg?.currentSrc || mainImg?.src || root.dataset.imageSrc || '';
+    }
+
+    async function ensureSourceCanvas(): Promise<HTMLCanvasElement> {
+      if (sourceBitmapCanvas && sourceAnalysis) return sourceBitmapCanvas;
+
+      const url = getCurrentImgUrl();
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('CORS/Image load failed'));
+        img.src = url + (url.includes('?') ? '&' : '?') + '_cors=1';
+      });
+
+      const maxDim = 960;
+      const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const w = Math.max(1, Math.round((img.naturalWidth || 720) * ratio));
+      const h = Math.max(1, Math.round((img.naturalHeight || 720) * ratio));
+
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let minX = w, maxX = 0, minY = h, maxY = 0;
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 160) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX <= minX) { minX = 0; maxX = w - 1; minY = 0; maxY = h - 1; }
+      const bw = Math.max(1, maxX - minX);
+      const bh = Math.max(1, maxY - minY);
+
+      // Sample garment outer perimeter (sleeves, collar rim, side seams, lower hem) OUTSIDE chest artwork box
+      const rVals: number[] = [];
+      const gVals: number[] = [];
+      const bVals: number[] = [];
+      const lVals: number[] = [];
+
+      for (let y = minY; y <= maxY; y += 3) {
+        const ny = (y - minY) / bh;
+        for (let x = minX; x <= maxX; x += 3) {
+          const nx = (x - minX) / bw;
+          // Exclude inner chest print rectangle so artwork colors NEVER bias fabric color detection!
+          const inChestPrint = nx > 0.23 && nx < 0.77 && ny > 0.17 && ny < 0.75;
+          if (inChestPrint) continue;
+          const idx = (y * w + x) * 4;
+          if (data[idx + 3] < 220) continue;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          rVals.push(r);
+          gVals.push(g);
+          bVals.push(b);
+          lVals.push(0.299 * r + 0.587 * g + 0.114 * b);
+        }
+      }
+
+      const median = (arr: number[], fb: number) => {
+        if (arr.length === 0) return fb;
+        const sorted = [...arr].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      };
+
+      const baseR = median(rVals, 30);
+      const baseG = median(gVals, 30);
+      const baseB = median(bVals, 30);
+      const baseL = 0.299 * baseR + 0.587 * baseG + 0.114 * baseB;
+
+      let variance = 0;
+      for (const l of lVals) variance += (l - baseL) * (l - baseL);
+      const baseStd = lVals.length > 0 ? Math.sqrt(variance / lVals.length) : 18;
+
+      sourceBitmapCanvas = c;
+      sourceAnalysis = { baseR, baseG, baseB, baseL, baseStd, minX, maxX, minY, maxY };
+      if (!liveShirtCanvas) liveShirtCanvas = c;
+      return c;
+    }
+
+    async function applyShirtColor(color: ShirtColor | null, updateUrl = true) {
+      selectedColor = color;
+      (window as any).__ITSME_SELECTED_COLOR__ = color
+        ? { id: color.id, nameVi: color.nameVi, nameEn: color.nameEn, hex: color.hex }
+        : null;
+
+      if (activeColorLabel) {
+        activeColorLabel.textContent = color
+          ? isEn() ? color.nameEn : color.nameVi
+          : isEn() ? 'Original' : 'Màu gốc';
+      }
+
+      if (updateUrl) {
+        try {
+          const u = new URL(window.location.href);
+          if (color) u.searchParams.set('color', color.id);
+          else u.searchParams.delete('color');
+          window.history.replaceState({}, '', u.toString());
+        } catch {}
+      }
+
+      syncSwatchHighlights();
+
+      if (!color) {
+        if (recolorCanvas) recolorCanvas.classList.add('hidden');
+        if (mainImg) mainImg.classList.remove('hidden');
+        if (zoomImg && mainImg) zoomImg.src = mainImg.src;
+        liveShirtCanvas = sourceBitmapCanvas;
+        if (colorStatusEl) colorStatusEl.textContent = '';
+        update3DShirtTexture();
+        return;
+      }
+
+      if (colorStatusEl) colorStatusEl.textContent = isEn() ? 'Applying fabric dye...' : 'Đang đổi màu vải...';
+
+      try {
+        const srcCanvas = await ensureSourceCanvas();
+        const an = sourceAnalysis!;
+        const w = srcCanvas.width;
+        const h = srcCanvas.height;
+        const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true })!;
+        const srcImgData = srcCtx.getImageData(0, 0, w, h);
+        const sData = srcImgData.data;
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = w;
+        outCanvas.height = h;
+        const outCtx = outCanvas.getContext('2d')!;
+        const outImgData = outCtx.createImageData(w, h);
+        const dData = outImgData.data;
+
+        const [tR, tG, tB] = hexToRgb(color.hex);
+        const targetL = 0.299 * tR + 0.587 * tG + 0.114 * tB;
+        const sensitivity = Number(protectSlider?.value || 38);
+        const bw = Math.max(1, an.maxX - an.minX);
+        const bh = Math.max(1, an.maxY - an.minY);
+        const baseMax = Math.max(an.baseR, an.baseG, an.baseB);
+        const baseMin = Math.min(an.baseR, an.baseG, an.baseB);
+        const baseChroma = baseMax - baseMin;
+        const shadeScale = Math.max(an.baseStd * 3.1, 32);
+
+        for (let y = 0; y < h; y++) {
+          const ny = (y - an.minY) / bh;
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const alpha = sData[idx + 3];
+            if (alpha < 10) {
+              dData[idx + 3] = 0;
+              continue;
+            }
+            const r = sData[idx], g = sData[idx + 1], b = sData[idx + 2];
+            const nx = (x - an.minX) / bw;
+
+            const dR = r - an.baseR;
+            const dG = g - an.baseG;
+            const dB = b - an.baseB;
+            const pixL = 0.299 * r + 0.587 * g + 0.114 * b;
+            const pixChroma = Math.max(r, g, b) - Math.min(r, g, b);
+            const chromaDiff = Math.abs(pixChroma - baseChroma);
+            const colorDist = Math.sqrt(0.30 * dR * dR + 0.59 * dG * dG + 0.11 * dB * dB) + chromaDiff * 0.55;
+
+            // Tight protection inside chest print zone; relaxed on sleeves/collar/hem
+            const inChest = nx > 0.22 && nx < 0.78 && ny > 0.16 && ny < 0.76;
+            const threshLow = inChest ? sensitivity * 0.65 : sensitivity * 1.15;
+            const threshHigh = inChest ? sensitivity * 1.18 : sensitivity * 1.95;
+
+            let fabricWeight = 1;
+            if (colorDist >= threshHigh) {
+              fabricWeight = 0; // 100% protected graphic print!
+            } else if (colorDist > threshLow) {
+              const t = (colorDist - threshLow) / Math.max(1, threshHigh - threshLow);
+              fabricWeight = 1 - t * t * (3 - 2 * t); // smoothstep feather
+            }
+
+            if (fabricWeight <= 0.005) {
+              dData[idx] = r;
+              dData[idx + 1] = g;
+              dData[idx + 2] = b;
+              dData[idx + 3] = alpha;
+              continue;
+            }
+
+            // Realistic fabric folds shading (works across Black <-> White <-> Pastel!)
+            const rel = Math.max(-0.42, Math.min(0.42, (pixL - an.baseL) / shadeScale));
+            let nR: number, nG: number, nB: number;
+            if (targetL > 185) {
+              // Light fabric (White/Cream): crisp folds without gray muddiness
+              const factor = 1 + rel * 0.22;
+              const lift = rel * 12;
+              nR = clampByte(tR * factor + lift);
+              nG = clampByte(tG * factor + lift);
+              nB = clampByte(tB * factor + lift);
+            } else if (targetL < 55) {
+              // Dark fabric (Black/Navy/Burgundy): visible highlights on folds
+              const factor = 1 + rel * 0.55;
+              const hi = rel > 0 ? rel * 32 : rel * 10;
+              nR = clampByte(tR * factor + hi);
+              nG = clampByte(tG * factor + hi);
+              nB = clampByte(tB * factor + hi);
+            } else {
+              // Mid-tone cotton fabrics
+              const factor = 1 + rel * 0.36;
+              const hi = rel * 18;
+              nR = clampByte(tR * factor + hi);
+              nG = clampByte(tG * factor + hi);
+              nB = clampByte(tB * factor + hi);
+            }
+
+            dData[idx] = clampByte(r * (1 - fabricWeight) + nR * fabricWeight);
+            dData[idx + 1] = clampByte(g * (1 - fabricWeight) + nG * fabricWeight);
+            dData[idx + 2] = clampByte(b * (1 - fabricWeight) + nB * fabricWeight);
+            dData[idx + 3] = alpha;
+          }
+        }
+
+        outCtx.putImageData(outImgData, 0, 0);
+        liveShirtCanvas = outCanvas;
+
+        if (recolorCanvas && mainImg) {
+          recolorCanvas.width = w;
+          recolorCanvas.height = h;
+          const rCtx = recolorCanvas.getContext('2d')!;
+          rCtx.clearRect(0, 0, w, h);
+          rCtx.drawImage(outCanvas, 0, 0);
+          mainImg.classList.add('hidden');
+          recolorCanvas.classList.remove('hidden');
+          if (zoomImg) {
+            try { zoomImg.src = outCanvas.toDataURL('image/png'); } catch {}
+          }
+        }
+
+        if (colorStatusEl) colorStatusEl.textContent = isEn() ? '✓ Artwork protected' : '✓ Đã giữ nguyên hình in';
+        update3DShirtTexture();
+      } catch (err) {
+        if (colorStatusEl) colorStatusEl.textContent = '⚠️ Trình duyệt chặn CORS ảnh tạm thời';
+      }
+    }
+
+    function syncSwatchHighlights() {
+      document.querySelectorAll<HTMLButtonElement>('[data-swatch-id]').forEach((b) => {
+        const id = b.dataset.swatchId || '';
+        const active = (selectedColor === null && id === 'original') || selectedColor?.id === id;
+        b.classList.toggle('is-active', active);
+      });
+    }
+
+    function renderSwatches() {
+      const buildButtons = (container: HTMLElement | null, compact = false) => {
+        if (!container) return;
+        container.innerHTML = '';
+
+        const origBtn = document.createElement('button');
+        origBtn.type = 'button';
+        origBtn.dataset.swatchId = 'original';
+        origBtn.className = `studio-swatch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'} text-ink transition-all hover:border-accent`;
+        origBtn.innerHTML = `<span class="h-3.5 w-3.5 rounded-full border border-rule bg-gradient-to-tr from-slate-700 via-cyan-400 to-white"></span><span>${isEn() ? 'Original' : 'Gốc'}</span>`;
+        origBtn.addEventListener('click', () => applyShirtColor(null));
+        container.appendChild(origBtn);
+
+        palette.forEach((col) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.swatchId = col.id;
+          btn.className = `studio-swatch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'} text-ink transition-all hover:border-accent`;
+          btn.innerHTML = `<span class="h-3.5 w-3.5 rounded-full border border-white/25 shadow-inner" style="background:${col.hex}"></span><span>${isEn() ? col.nameEn : col.nameVi}</span>`;
+          btn.addEventListener('click', () => applyShirtColor(col));
+          container.appendChild(btn);
+        });
+      };
+
+      buildButtons(swatchesWrap, false);
+      buildButtons(modalSwatchesWrap, true);
+      syncSwatchHighlights();
+    }
+
+    // Export Watermarked Studio Card (Viral Traffic Engine: itsme.style!)
+    function downloadCanvasWithWatermark(sourceCanvas: HTMLCanvasElement, suffix: string) {
+      const pad = 44;
+      const footerH = 74;
+      const outW = Math.max(760, sourceCanvas.width + pad * 2);
+      const outH = sourceCanvas.height + pad * 2 + footerH;
+      const exp = document.createElement('canvas');
+      exp.width = outW;
+      exp.height = outH;
+      const ctx = exp.getContext('2d')!;
+
+      const bgGrad = ctx.createLinearGradient(0, 0, outW, outH);
+      bgGrad.addColorStop(0, '#0f172a');
+      bgGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, outW, outH);
+
+      const drawX = Math.round((outW - sourceCanvas.width) / 2);
+      ctx.drawImage(sourceCanvas, drawX, pad);
+
+      // Subtle Brand Footer Watermark
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fillRect(0, outH - footerH, outW, footerH);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, outH - footerH, outW, 2);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+      const colorNote = selectedColor ? ` • Màu vải: ${selectedColor.nameVi}` : '';
+      ctx.fillText(`ITSME DTG STUDIO — Mẫu ${code}${colorNote}`, 28, outH - 40);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '15px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${zaloPhone}`, 28, outH - 14);
+
+      const a = document.createElement('a');
+      a.download = `${code.toLowerCase()}-${suffix}-itsme-style.png`;
+      a.href = exp.toDataURL('image/png');
+      a.click();
+      toast('✅ Đã tải ảnh kèm thông tin itsme.style — chia sẻ ngay cho bạn bè nhé!');
+    }
+
+    openColorBtn?.addEventListener('click', () => {
+      colorDock?.classList.toggle('hidden');
+      if (!colorDock?.classList.contains('hidden')) {
+        ensureSourceCanvas().catch(() => {});
+      }
+    });
+
+    resetColorBtn?.addEventListener('click', () => applyShirtColor(null));
+    protectSlider?.addEventListener('input', () => {
+      if (protectVal) protectVal.textContent = protectSlider.value;
+      if (selectedColor) applyShirtColor(selectedColor, false);
+    });
+    downloadColorBtn?.addEventListener('click', async () => {
+      try {
+        const c = liveShirtCanvas || (await ensureSourceCanvas());
+        downloadCanvasWithWatermark(c, selectedColor ? selectedColor.id : 'goc');
+      } catch {
+        toast('⚠️ Không xuất được ảnh trên trình duyệt này');
+      }
+    });
+
+    // ==================== 3D CATWALK RUNWAY (THREE.JS LAZY LOADED!) ====================
+    const modal3d = document.getElementById('studio-3d-modal');
+    const close3dBtn = document.getElementById('studio-3d-close');
+    const tab3d = document.getElementById('studio-tab-3d');
+    const tabAr = document.getElementById('studio-tab-ar');
+    const panel3d = document.getElementById('studio-panel-3d');
+    const panelAr = document.getElementById('studio-panel-ar');
+    const threeMount = document.getElementById('studio-three-mount');
+    const threeLoader = document.getElementById('studio-3d-loader');
+    const walkBtn = document.getElementById('studio-3d-walk-btn');
+    const spinBtn = document.getElementById('studio-3d-spin-btn');
+    const snap3dBtn = document.getElementById('studio-3d-snap-btn');
+
+    let threeInitialized = false;
+    let threeRenderer: any = null;
+    let threeScene: any = null;
+    let threeCamera: any = null;
+    let threeControls: any = null;
+    let threeAnimId = 0;
+    let isWalking = true;
+    let isAutoSpin = false;
+    let shirtTextureRef: any = null;
+    let fabricMatRef: any = null;
+    let gltfMixer: any = null;
+    let THREE_MOD: any = null;
+
+    // Animated Procedural Runway Model Rig references
+    let rig: any = null;
+    let runwayStrips: any[] = [];
+
+    function createShirtTextureCanvas(): HTMLCanvasElement {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d')!;
+
+      const bgHex = selectedColor
+        ? selectedColor.hex
+        : sourceAnalysis
+          ? `rgb(${Math.round(sourceAnalysis.baseR)},${Math.round(sourceAnalysis.baseG)},${Math.round(sourceAnalysis.baseB)})`
+          : '#1c1e26';
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      const src = liveShirtCanvas || sourceBitmapCanvas;
+      if (src) {
+        // Crop central chest torso graphic onto the front UV area of the 3D tee!
+        const an = sourceAnalysis;
+        const sx = an ? an.minX + (an.maxX - an.minX) * 0.19 : src.width * 0.19;
+        const sy = an ? an.minY + (an.maxY - an.minY) * 0.12 : src.height * 0.12;
+        const sw = an ? (an.maxX - an.minX) * 0.62 : src.width * 0.62;
+        const sh = an ? (an.maxY - an.minY) * 0.72 : src.height * 0.72;
+        ctx.drawImage(src, sx, sy, sw, sh, 72, 46, 368, 410);
+      }
+      return c;
+    }
+
+    function update3DShirtTexture() {
+      if (!THREE_MOD) return;
+      if (fabricMatRef) {
+        const bgHex = selectedColor
+          ? selectedColor.hex
+          : sourceAnalysis
+            ? `rgb(${Math.round(sourceAnalysis.baseR)},${Math.round(sourceAnalysis.baseG)},${Math.round(sourceAnalysis.baseB)})`
+            : '#222631';
+        fabricMatRef.color.set(bgHex);
+      }
+      if (shirtTextureRef) {
+        shirtTextureRef.image = createShirtTextureCanvas();
+        shirtTextureRef.needsUpdate = true;
+      }
+    }
+
+    async function initThreeStudio() {
+      if (threeInitialized || !threeMount) return;
+      threeInitialized = true;
+      threeLoader?.classList.remove('hidden');
+
+      try {
+        await ensureSourceCanvas().catch(() => {});
+        const THREE: any = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js');
+        const { OrbitControls }: any = await import(
+          /* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js'
+        );
+        THREE_MOD = THREE;
+
+        const w = threeMount.clientWidth || 640;
+        const h = threeMount.clientHeight || 420;
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x0b1220, 6, 18);
+
+        const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 50);
+        camera.position.set(0, 1.48, 3.65);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        threeMount.innerHTML = '';
+        threeMount.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 1.18, 0);
+        controls.enableDamping = true;
+        controls.minDistance = 1.9;
+        controls.maxDistance = 6.2;
+        controls.maxPolarAngle = Math.PI * 0.54;
+
+        // Studio Runway Lighting
+        scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+        keyLight.position.set(2.5, 4.5, 3.5);
+        keyLight.castShadow = true;
+        scene.add(keyLight);
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
+        rimLight.position.set(-2.5, 2.5, -2.5);
+        scene.add(rimLight);
+
+        // Glowing Studio Runway Floor
+        const floorGeo = new THREE.PlaneGeometry(5, 16);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.45 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Animated Runway Light Strips
+        runwayStrips = [];
+        const stripGeo = new THREE.BoxGeometry(0.06, 0.01, 0.65);
+        const stripMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        for (let i = 0; i < 10; i++) {
+          for (const side of [-1.05, 1.05]) {
+            const st = new THREE.Mesh(stripGeo, stripMat);
+            st.position.set(side, 0.01, -5 + i * 1.15);
+            scene.add(st);
+            runwayStrips.push(st);
+          }
+        }
+
+        const fabricColorHex = selectedColor
+          ? selectedColor.hex
+          : sourceAnalysis
+            ? `rgb(${Math.round(sourceAnalysis.baseR)},${Math.round(sourceAnalysis.baseG)},${Math.round(sourceAnalysis.baseB)})`
+            : '#222631';
+
+        const shirtTex = new THREE.CanvasTexture(createShirtTextureCanvas());
+        shirtTex.colorSpace = THREE.SRGBColorSpace;
+        shirtTextureRef = shirtTex;
+
+        const fabricMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(fabricColorHex),
+          roughness: 0.82,
+          metalness: 0.04,
+        });
+        fabricMatRef = fabricMat;
+
+        const frontPrintMat = new THREE.MeshStandardMaterial({
+          map: shirtTex,
+          roughness: 0.72,
+          metalness: 0.02,
+        });
+
+        let loadedCustomGlb = false;
+        if (customModel3dUrl) {
+          try {
+            const { GLTFLoader }: any = await import(
+              /* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js'
+            );
+            const loader = new GLTFLoader();
+            const gltf = await loader.loadAsync(customModel3dUrl);
+            scene.add(gltf.scene);
+            if (gltf.animations && gltf.animations.length > 0) {
+              gltfMixer = new THREE.AnimationMixer(gltf.scene);
+              gltfMixer.clipAction(gltf.animations[0]).play();
+            }
+            loadedCustomGlb = true;
+          } catch {
+            loadedCustomGlb = false;
+          }
+        }
+
+        if (!loadedCustomGlb) {
+          // Stylized Sculpted Runway Mannequin wearing the customer's live ITSME Tee!
+          const rootGroup = new THREE.Group();
+          const skinMat = new THREE.MeshStandardMaterial({ color: 0xe8c4a6, roughness: 0.55 });
+          const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e2028, roughness: 0.65 });
+          const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+          const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+
+          const bodyPivot = new THREE.Group();
+          bodyPivot.position.y = 0.96;
+          rootGroup.add(bodyPivot);
+
+          // Sculpted Oversized T-Shirt Torso
+          const torsoGeo = new THREE.CylinderGeometry(0.245, 0.235, 0.64, 32);
+          torsoGeo.scale(1.16, 1, 0.68);
+          const torsoMesh = new THREE.Mesh(torsoGeo, fabricMat);
+          torsoMesh.position.y = 0.34;
+          torsoMesh.castShadow = true;
+          bodyPivot.add(torsoMesh);
+
+          // Curved Front DTG Print Surface seamlessly hugged onto chest
+          const frontGeo = new THREE.CylinderGeometry(0.249, 0.239, 0.54, 28, 1, true, -Math.PI * 0.34, Math.PI * 0.68);
+          frontGeo.scale(1.16, 1, 0.69);
+          const frontMesh = new THREE.Mesh(frontGeo, frontPrintMat);
+          frontMesh.position.y = 0.34;
+          bodyPivot.add(frontMesh);
+
+          // Crew Collar Ring
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 12, 28), fabricMat);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.y = 0.66;
+          bodyPivot.add(collar);
+
+          // Neck & Head
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.12, 16), skinMat);
+          neck.position.y = 0.72;
+          bodyPivot.add(neck);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 24), skinMat);
+          head.scale.set(0.92, 1.08, 0.96);
+          head.position.y = 0.86;
+          head.castShadow = true;
+          bodyPivot.add(head);
+
+          const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.119, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+          hairCap.scale.set(0.95, 1.06, 0.98);
+          hairCap.position.set(0, 0.875, -0.01);
+          bodyPivot.add(hairCap);
+
+          // Left & Right Arms (with matching T-shirt sleeves!)
+          const makeArm = (side: number) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(side * 0.31, 0.60, 0);
+            const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.25, 20), fabricMat);
+            sleeve.position.set(side * 0.03, -0.10, 0);
+            sleeve.rotation.z = side * 0.22;
+            pivot.add(sleeve);
+
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.42, 16), skinMat);
+            arm.position.set(side * 0.05, -0.36, 0);
+            pivot.add(arm);
+
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 14), skinMat);
+            hand.position.set(side * 0.05, -0.58, 0);
+            pivot.add(hand);
+            bodyPivot.add(pivot);
+            return pivot;
+          };
+          const leftArm = makeArm(-1);
+          const rightArm = makeArm(1);
+
+          // Pelvis + Left & Right Legs + Sneakers
+          const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.14, 24), pantsMat);
+          pelvis.scale.set(1.08, 1, 0.72);
+          pelvis.position.y = 0.95;
+          rootGroup.add(pelvis);
+
+          const makeLeg = (side: number) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(side * 0.12, 0.90, 0);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.068, 0.80, 20), pantsMat);
+            leg.position.y = -0.40;
+            leg.castShadow = true;
+            pivot.add(leg);
+
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.23), shoeMat);
+            shoe.position.set(0, -0.84, 0.04);
+            pivot.add(shoe);
+            rootGroup.add(pivot);
+            return pivot;
+          };
+          const leftLeg = makeLeg(-1);
+          const rightLeg = makeLeg(1);
+
+          scene.add(rootGroup);
+          rig = { rootGroup, bodyPivot, leftArm, rightArm, leftLeg, rightLeg };
+        }
+
+        threeRenderer = renderer;
+        threeScene = scene;
+        threeCamera = camera;
+        threeControls = controls;
+
+        const clock = new THREE.Clock();
+        const animate = () => {
+          threeAnimId = requestAnimationFrame(animate);
+          const dt = clock.getDelta();
+          const t = clock.elapsedTime;
+
+          if (gltfMixer && isWalking) gltfMixer.update(dt);
+
+          if (rig && isWalking) {
+            const phase = t * 4.4;
+            const swing = Math.sin(phase);
+            rig.leftLeg.rotation.x = swing * 0.42;
+            rig.rightLeg.rotation.x = -swing * 0.42;
+            rig.leftArm.rotation.x = -swing * 0.32;
+            rig.rightArm.rotation.x = swing * 0.32;
+            rig.rootGroup.position.y = Math.abs(Math.cos(phase)) * 0.045;
+            rig.bodyPivot.rotation.y = Math.sin(phase) * 0.08;
+            rig.bodyPivot.rotation.z = Math.cos(phase) * 0.025;
+
+            for (const st of runwayStrips) {
+              st.position.z += dt * 2.4;
+              if (st.position.z > 6) st.position.z -= 11.5;
+            }
+          }
+
+          if (rig && isAutoSpin) {
+            rig.rootGroup.rotation.y += dt * 0.65;
+          }
+
+          controls.update();
+          renderer.render(scene, camera);
+        };
+        animate();
+
+        const onResize = () => {
+          if (!threeMount || !threeRenderer || !threeCamera) return;
+          const nw = threeMount.clientWidth || 640;
+          const nh = threeMount.clientHeight || 420;
+          threeCamera.aspect = nw / nh;
+          threeCamera.updateProjectionMatrix();
+          threeRenderer.setSize(nw, nh);
+        };
+        window.addEventListener('resize', onResize);
+        threeLoader?.classList.add('hidden');
+      } catch (e) {
+        if (threeLoader) {
+          threeLoader.innerHTML = `<p class="px-4 text-xs text-red-400">Không tải được thư viện 3D (hãy kiểm tra kết nối mạng).</p>`;
+        }
+      }
+    }
+
+    walkBtn?.addEventListener('click', () => {
+      isWalking = !isWalking;
+      walkBtn.innerHTML = isWalking
+        ? `🚶 <span class="lang-vi">Đang đi Catwalk (Tạm dừng)</span><span class="lang-en">Walking (Pause)</span>`
+        : `▶️ <span class="lang-vi">Tiếp tục đi Catwalk</span><span class="lang-en">Resume Walk</span>`;
+    });
+
+    spinBtn?.addEventListener('click', () => {
+      isAutoSpin = !isAutoSpin;
+      spinBtn.classList.toggle('border-accent', isAutoSpin);
+      spinBtn.classList.toggle('text-accent', isAutoSpin);
+    });
+
+    snap3dBtn?.addEventListener('click', () => {
+      if (!threeRenderer?.domElement) return;
+      threeRenderer.render(threeScene, threeCamera);
+      downloadCanvasWithWatermark(threeRenderer.domElement, '3d-runway');
+    });
+
+    // ==================== LIVE CAMERA AR TRY-ON (MEDIAPIPE POSE) ====================
+    const arVideo = document.getElementById('studio-ar-video') as HTMLVideoElement | null;
+    const arCanvas = document.getElementById('studio-ar-canvas') as HTMLCanvasElement | null;
+    const arPlaceholder = document.getElementById('studio-ar-placeholder');
+    const arStatusPill = document.getElementById('studio-ar-status-pill');
+    const arStartBtn = document.getElementById('studio-ar-start-btn');
+    const arStopBtn = document.getElementById('studio-ar-stop-btn');
+    const arSnapBtn = document.getElementById('studio-ar-snap-btn');
+    const arScaleInput = document.getElementById('studio-ar-scale') as HTMLInputElement | null;
+    const arOffsetYInput = document.getElementById('studio-ar-offset-y') as HTMLInputElement | null;
+
+    let arStream: MediaStream | null = null;
+    let arRaf = 0;
+    let poseLandmarker: any = null;
+    let smoothBox: { cx: number; cy: number; w: number; h: number; angle: number } | null = null;
+
+    function stopArCamera() {
+      if (arRaf) {
+        cancelAnimationFrame(arRaf);
+        arRaf = 0;
+      }
+      if (arStream) {
+        arStream.getTracks().forEach((t) => t.stop());
+        arStream = null;
+      }
+      arPlaceholder?.classList.remove('hidden');
+      arStatusPill?.classList.add('hidden');
+      smoothBox = null;
+    }
+
+    async function startArCamera() {
+      if (!arVideo || !arCanvas) return;
+      try {
+        await ensureSourceCanvas().catch(() => {});
+        arStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        arVideo.srcObject = arStream;
+        await arVideo.play();
+
+        arPlaceholder?.classList.add('hidden');
+        if (arStatusPill) {
+          arStatusPill.classList.remove('hidden');
+          arStatusPill.textContent = '⏳ Đang tải AI nhận diện cơ thể (MediaPipe)...';
+        }
+
+        // Lazy load Google MediaPipe Pose Landmarker (100% on-device)
+        if (!poseLandmarker) {
+          try {
+            const vision: any = await import(
+              /* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'
+            );
+            const fileset = await vision.FilesetResolver.forVisionTasks(
+              'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+            );
+            poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+              baseOptions: {
+                modelAssetPath:
+                  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+                delegate: 'GPU',
+              },
+              runningMode: 'VIDEO',
+              numPoses: 1,
+            });
+            if (arStatusPill) arStatusPill.textContent = '🟢 AI Pose đã nhận diện — di chuyển tự nhiên!';
+          } catch {
+            if (arStatusPill) arStatusPill.textContent = '📷 Chế độ gương AR thủ công (chỉnh Cỡ áo & Cao/Thấp bên dưới)';
+          }
+        } else if (arStatusPill) {
+          arStatusPill.textContent = '🟢 AI Pose đã sẵn sàng!';
+        }
+
+        let lastVideoTime = -1;
+        const ctx = arCanvas.getContext('2d')!;
+
+        const renderArFrame = () => {
+          if (!arStream || !arVideo) return;
+          arRaf = requestAnimationFrame(renderArFrame);
+          const vw = arVideo.videoWidth || 640;
+          const vh = arVideo.videoHeight || 480;
+          if (arCanvas.width !== vw || arCanvas.height !== vh) {
+            arCanvas.width = vw;
+            arCanvas.height = vh;
+          }
+
+          // Draw mirrored selfie feed
+          ctx.save();
+          ctx.scale(-1, 1);
+          ctx.drawImage(arVideo, -vw, 0, vw, vh);
+          ctx.restore();
+
+          const userScale = Number(arScaleInput?.value || 1.05);
+          const userOffsetY = Number(arOffsetYInput?.value || 0);
+
+          let target = {
+            cx: vw * 0.5,
+            cy: vh * 0.62 + userOffsetY,
+            w: vw * 0.46 * userScale,
+            h: vw * 0.46 * userScale,
+            angle: 0,
+          };
+
+          if (poseLandmarker && arVideo.currentTime !== lastVideoTime) {
+            lastVideoTime = arVideo.currentTime;
+            try {
+              const res = poseLandmarker.detectForVideo(arVideo, performance.now());
+              const lm = res?.landmarks?.[0];
+              if (lm && lm[11] && lm[12]) {
+                // Mirror X coordinates to match mirrored canvas!
+                const ls = { x: (1 - lm[11].x) * vw, y: lm[11].y * vh };
+                const rs = { x: (1 - lm[12].x) * vw, y: lm[12].y * vh };
+                const lh = lm[23] ? { x: (1 - lm[23].x) * vw, y: lm[23].y * vh } : null;
+                const rh = lm[24] ? { x: (1 - lm[24].x) * vw, y: lm[24].y * vh } : null;
+
+                const shoulderDist = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+                const shMidX = (ls.x + rs.x) / 2;
+                const shMidY = (ls.y + rs.y) / 2;
+                const hipMidY = lh && rh ? (lh.y + rh.y) / 2 : shMidY + shoulderDist * 1.35;
+                const torsoH = Math.max(shoulderDist * 1.15, Math.abs(hipMidY - shMidY));
+
+                const shirtW = shoulderDist * 1.92 * userScale;
+                const shirtH = torsoH * 1.32 * userScale;
+                const angle = Math.atan2(ls.y - rs.y, ls.x - rs.x);
+                const normAngle = angle > Math.PI / 2 ? angle - Math.PI : angle < -Math.PI / 2 ? angle + Math.PI : angle;
+
+                target = {
+                  cx: shMidX,
+                  cy: shMidY + torsoH * 0.44 + userOffsetY,
+                  w: shirtW,
+                  h: Math.max(shirtH, shirtW * 0.92),
+                  angle: normAngle,
+                };
+              }
+            } catch {}
+          }
+
+          if (!smoothBox) {
+            smoothBox = target;
+          } else {
+            const a = 0.28;
+            smoothBox = {
+              cx: smoothBox.cx + (target.cx - smoothBox.cx) * a,
+              cy: smoothBox.cy + (target.cy - smoothBox.cy) * a,
+              w: smoothBox.w + (target.w - smoothBox.w) * a,
+              h: smoothBox.h + (target.h - smoothBox.h) * a,
+              angle: smoothBox.angle + (target.angle - smoothBox.angle) * a,
+            };
+          }
+
+          const shirtImg = liveShirtCanvas || sourceBitmapCanvas;
+          if (shirtImg && smoothBox) {
+            ctx.save();
+            ctx.translate(smoothBox.cx, smoothBox.cy);
+            ctx.rotate(smoothBox.angle);
+            ctx.globalAlpha = 0.95;
+            ctx.drawImage(shirtImg, -smoothBox.w / 2, -smoothBox.h / 2, smoothBox.w, smoothBox.h);
+            ctx.restore();
+          }
+        };
+        renderArFrame();
+      } catch (err: any) {
+        toast('⚠️ Không mở được Camera — hãy cho phép quyền Camera trên trình duyệt nhé!');
+      }
+    }
+
+    arStartBtn?.addEventListener('click', startArCamera);
+    arStopBtn?.addEventListener('click', stopArCamera);
+    arSnapBtn?.addEventListener('click', () => {
+      if (!arCanvas || !arStream) {
+        toast('Hãy bật Camera trước khi chụp ảnh thử áo nhé!');
+        return;
+      }
+      downloadCanvasWithWatermark(arCanvas, 'ar-tryon');
+    });
+
+    function switchStudioModalTab(mode: '3d' | 'ar') {
+      const is3d = mode === '3d';
+      tab3d?.classList.toggle('is-active', is3d);
+      tabAr?.classList.toggle('is-active', !is3d);
+      panel3d?.classList.toggle('hidden', !is3d);
+      panelAr?.classList.toggle('hidden', is3d);
+      if (is3d) {
+        stopArCamera();
+        initThreeStudio();
+      }
+    }
+
+    function open3dModal() {
+      if (!modal3d) return;
+      modal3d.classList.remove('hidden');
+      modal3d.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      switchStudioModalTab('3d');
+    }
+
+    function close3dModal() {
+      if (!modal3d) return;
+      stopArCamera();
+      modal3d.classList.add('hidden');
+      modal3d.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    open3dBtn?.addEventListener('click', open3dModal);
+    close3dBtn?.addEventListener('click', close3dModal);
+    modal3d?.addEventListener('click', (e) => { if (e.target === modal3d) close3dModal(); });
+    tab3d?.addEventListener('click', () => switchStudioModalTab('3d'));
+    tabAr?.addEventListener('click', () => switchStudioModalTab('ar'));
+
+    // Sync live Studio config from Google Sheet (colors, toggles, custom .glb URL)
+    function applyStudioConfig(cfg: any) {
+      const stu = cfg?.studio;
+      if (!stu) return;
+      if (openColorBtn) openColorBtn.classList.toggle('hidden', stu.colorChangerEnabled === false);
+      if (open3dBtn) open3dBtn.classList.toggle('hidden', stu.studio3dEnabled === false);
+      if (Array.isArray(stu.colors) && stu.colors.length > 0) {
+        palette = stu.colors;
+        renderSwatches();
+      }
+      if (stu.model3dUrl) customModel3dUrl = stu.model3dUrl;
+    }
+
+    const onCfg = (ev: any) => applyStudioConfig(ev?.detail);
+    window.addEventListener('itsme:config-updated', onCfg);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('itsme:config-updated', onCfg);
+        stopArCamera();
+        if (threeAnimId) cancelAnimationFrame(threeAnimId);
+      },
+      { once: true },
+    );
+
+    renderSwatches();
+    const cached = (window as any).__ITSME_LIVE_CONFIG__;
+    if (cached) applyStudioConfig(cached);
+
+    // Auto-apply ?color=... from shared link!
+    try {
+      const urlColor = new URLSearchParams(window.location.search).get('color');
+      if (urlColor) {
+        const match = palette.find((c) => c.id.toLowerCase() === urlColor.toLowerCase());
+        if (match) {
+          colorDock?.classList.remove('hidden');
+          applyShirtColor(match, false);
+        }
+      }
+    } catch {}
+  }
+
+  setupShirtInteractiveStudio();
+  document.addEventListener('astro:page-load', setupShirtInteractiveStudio);
+</script>

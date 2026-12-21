@@ -16,6 +16,9 @@ interface ImageItem {
   categories?: string[];
   category?: string;
   keywords?: string[];
+  driveId?: string;
+  r2Key?: string;
+  printPngUrl?: string;
 }
 
 interface Props {
@@ -86,9 +89,9 @@ function normalizeSearchStr(input: string): string {
       </div>
     ) : (
       <>
-        <!-- Single Compact Row: Search Box + Inline Hot Keywords (PC only, hidden on phone!) + Count (sm+ only) -->
-        <div class="mb-2.5 flex items-center gap-2 sm:mb-3.5 sm:gap-3">
-          <div class="relative w-full sm:w-72 sm:shrink-0 lg:w-80">
+        <!-- Single Compact Row: Search Box + Inline Hot Keywords (PC lg+) + Count + 50/100 View Switcher (Far Right!) -->
+        <div class="mb-2.5 flex flex-wrap items-center gap-2 sm:mb-3.5 sm:flex-nowrap sm:gap-3">
+          <div class="relative min-w-0 flex-1 sm:w-72 sm:flex-none lg:w-80">
             <svg
               class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               viewBox="0 0 20 20"
@@ -143,14 +146,42 @@ function normalizeSearchStr(input: string): string {
             </div>
           </div>
 
-          <p id="gallery-status" class="hidden shrink-0 text-xs font-light text-muted sm:ml-auto sm:block">
-            <span class="lang-vi">
-              <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-vi>{images.length}</span> mẫu
-            </span>
-            <span class="lang-en">
-              <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-en>{images.length}</span>
-            </span>
-          </p>
+          <!-- Right Controls (same row as Search): Count + 50/100 Mode Switcher -->
+          <div class="ml-auto flex shrink-0 items-center gap-2">
+            <p id="gallery-status" class="hidden text-xs font-light text-muted md:block">
+              <span class="lang-vi">
+                <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-vi>{images.length}</span> mẫu
+              </span>
+              <span class="lang-en">
+                <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-en>{images.length}</span>
+              </span>
+            </p>
+
+            <div
+              class="inline-flex items-center gap-0.5 rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]"
+              role="group"
+              aria-label="Số ảnh mỗi trang / Designs per page"
+            >
+              <span class="hidden pl-2 pr-1 text-[11px] text-muted xl:inline">
+                <span class="lang-vi">Hiển thị:</span>
+                <span class="lang-en">Show:</span>
+              </span>
+              <button
+                type="button"
+                data-page-size-btn="50"
+                class="page-size-btn is-active cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
+              >
+                50<span class="hidden sm:inline lang-vi"> ảnh</span>
+              </button>
+              <button
+                type="button"
+                data-page-size-btn="100"
+                class="page-size-btn cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
+              >
+                100<span class="hidden sm:inline lang-vi"> ảnh</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Empty Search Conversion Box: Turns unmatched searches into Custom Free Design Orders! -->
@@ -233,6 +264,8 @@ function normalizeSearchStr(input: string): string {
                   { hidden: index >= pageSize },
                 ]}
                 data-gallery-item
+                data-title={image.title}
+                data-base-order={index}
                 data-code-num={codeNum}
                 data-code-padded={codePadded}
                 data-search={searchKey}
@@ -250,6 +283,12 @@ function normalizeSearchStr(input: string): string {
                       alt={image.alt}
                       width="720"
                       height="720"
+                      data-multi-cdn-img
+                      data-code={image.title}
+                      data-cld-src={image.src}
+                      data-drive-id={image.driveId || ''}
+                      data-r2-key={image.r2Key || ''}
+                      data-width="720"
                       class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                       loading={index < 10 ? 'eager' : 'lazy'}
                       fetchpriority={index < 4 ? 'high' : undefined}
@@ -267,7 +306,15 @@ function normalizeSearchStr(input: string): string {
                   </div>
                 </a>
 
-                <!-- Wishlist / Save Design Quick Toggle -->
+                <!-- Subtle Priority Top Badge (auto-shown when pinned by Admin / Sheet!) -->
+                <span
+                  data-pin-badge
+                  class="pointer-events-none hidden absolute top-2 left-2 z-10 items-center gap-0.5 rounded-full border border-amber-300/60 bg-amber-400/90 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-sm"
+                >
+                  ⭐ <span class="lang-vi">Nổi bật</span><span class="lang-en">Top</span>
+                </span>
+
+                <!-- Wishlist / Admin Heart-Pin Quick Toggle -->
                 <button
                   type="button"
                   data-fav-toggle={image.title}
@@ -285,32 +332,59 @@ function normalizeSearchStr(input: string): string {
           })}
         </div>
 
+        <!-- Bottom Bar (Near Footer): Prev / Page Numbers / Next + Synchronized 50 / 100 Mode Switcher -->
         <div
           id="gallery-pagination"
-          class:list={[
-            'mt-10 flex flex-wrap items-center justify-center gap-2',
-            { hidden: images.length <= pageSize },
-          ]}
+          class="mt-8 flex flex-wrap items-center justify-center gap-2.5 sm:mt-10 sm:gap-3"
         >
-          <button
-            type="button"
-            id="page-prev"
-            class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <span class="lang-vi">← Trang trước</span>
-            <span class="lang-en">← Previous</span>
-          </button>
+          <div id="page-nav-group" class:list={['flex flex-wrap items-center justify-center gap-2', { hidden: images.length <= pageSize }]}>
+            <button
+              type="button"
+              id="page-prev"
+              class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span class="lang-vi">← Trang trước</span>
+              <span class="lang-en">← Previous</span>
+            </button>
 
-          <div id="page-numbers" class="flex flex-wrap items-center justify-center gap-1.5" />
+            <div id="page-numbers" class="flex flex-wrap items-center justify-center gap-1.5" />
 
-          <button
-            type="button"
-            id="page-next"
-            class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            <button
+              type="button"
+              id="page-next"
+              class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-sm text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span class="lang-vi">Trang sau →</span>
+              <span class="lang-en">Next →</span>
+            </button>
+          </div>
+
+          <div
+            class="inline-flex items-center gap-0.5 rounded-full border border-rule bg-paper-2 p-1 text-xs"
+            role="group"
+            aria-label="Chọn số lượng ảnh hiển thị / Items per page"
           >
-            <span class="lang-vi">Trang sau →</span>
-            <span class="lang-en">Next →</span>
-          </button>
+            <span class="px-2 text-muted">
+              <span class="lang-vi">Hiển thị:</span>
+              <span class="lang-en">Show:</span>
+            </span>
+            <button
+              type="button"
+              data-page-size-btn="50"
+              class="page-size-btn is-active cursor-pointer rounded-full px-3 py-1 font-medium transition-colors"
+            >
+              <span class="lang-vi">50 ảnh</span>
+              <span class="lang-en">50</span>
+            </button>
+            <button
+              type="button"
+              data-page-size-btn="100"
+              class="page-size-btn cursor-pointer rounded-full px-3 py-1 font-medium transition-colors"
+            >
+              <span class="lang-vi">100 ảnh</span>
+              <span class="lang-en">100</span>
+            </button>
+          </div>
         </div>
       </>
     )
@@ -364,13 +438,36 @@ function normalizeSearchStr(input: string): string {
     border-color: #fda4af;
     color: #ffffff;
   }
+
+  .fav-btn.is-admin-pinned {
+    background-color: #f59e0b;
+    border-color: #fde68a;
+    color: #1c1917;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+  }
+
+  .page-size-btn {
+    color: var(--color-muted);
+  }
+  .page-size-btn:hover {
+    color: var(--color-ink);
+  }
+  .page-size-btn.is-active {
+    background-color: var(--color-accent);
+    color: var(--color-paper);
+    font-weight: 600;
+  }
 </style>
 
 <script>
+  import { buildStorageCandidateUrls, normalizeDesignCode } from '../utils/url';
+
   interface SynonymRule {
     triggers: string[];
     expandsTo: string;
   }
+
+  const PAGE_SIZE_STORAGE_KEY = 'itsme-gallery-page-size-v1';
 
   function normalizeText(str: string): string {
     return String(str || '')
@@ -387,8 +484,11 @@ function normalizeSearchStr(input: string): string {
     if (!root || root.dataset.bound === 'true') return;
     root.dataset.bound = 'true';
 
-    const pageSize = Number(root.dataset.pageSize || 50);
-    const items = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
+    const storedSize = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY) || root.dataset.pageSize || 50);
+    let pageSize = storedSize === 100 ? 100 : 50;
+
+    const baseItems = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
+    let orderedItems = [...baseItems];
     const hotKwBar = document.getElementById('hot-keywords-bar');
     const hotKwList = document.getElementById('hot-keywords-list');
 
@@ -402,6 +502,70 @@ function normalizeSearchStr(input: string): string {
     let liveSynonyms: SynonymRule[] = Array.isArray(defaultMarketing.synonyms)
       ? defaultMarketing.synonyms
       : [];
+
+    function applyMultiCdnToImages(storage: any) {
+      if (!storage || !storage.activeProvider) return;
+      const imgs = root.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]');
+      imgs.forEach((img) => {
+        const candidates = buildStorageCandidateUrls({
+          code: img.dataset.code || '',
+          cloudinaryUrl: img.dataset.cldSrc || '',
+          driveId: img.dataset.driveId || '',
+          r2Key: img.dataset.r2Key || '',
+          width: Number(img.dataset.width || 720),
+          storage,
+        });
+        if (candidates.length === 0) return;
+
+        // Nếu đang dùng Cloudinary (mặc định) và URL khớp -> giữ nguyên srcset siêu tối ưu
+        if (storage.activeProvider === 'cloudinary' && candidates[0].includes('res.cloudinary.com')) {
+          return;
+        }
+
+        let idx = 0;
+        if (img.src !== candidates[0]) {
+          img.removeAttribute('srcset');
+          img.src = candidates[0];
+        }
+        img.onerror = () => {
+          idx++;
+          if (idx < candidates.length) {
+            img.src = candidates[idx];
+          } else {
+            img.onerror = null;
+          }
+        };
+      });
+    }
+
+    function applyPinnedOrder(pinnedCodes: string[]) {
+      const rankMap = new Map<string, number>();
+      (pinnedCodes || []).forEach((raw, idx) => {
+        const norm = normalizeDesignCode(raw);
+        if (norm && !rankMap.has(norm)) rankMap.set(norm, idx);
+      });
+
+      orderedItems = [...baseItems].sort((a, b) => {
+        const codeA = normalizeDesignCode(a.dataset.title || '');
+        const codeB = normalizeDesignCode(b.dataset.title || '');
+        const rA = rankMap.has(codeA) ? rankMap.get(codeA)! : Number.MAX_SAFE_INTEGER;
+        const rB = rankMap.has(codeB) ? rankMap.get(codeB)! : Number.MAX_SAFE_INTEGER;
+        if (rA !== rB) return rA - rB;
+        return Number(a.dataset.baseOrder || 0) - Number(b.dataset.baseOrder || 0);
+      });
+
+      orderedItems.forEach((card) => {
+        const code = normalizeDesignCode(card.dataset.title || '');
+        const isPinned = rankMap.has(code);
+        const badge = card.querySelector<HTMLElement>('[data-pin-badge]');
+        if (badge) {
+          badge.classList.toggle('hidden', !isPinned);
+          badge.classList.toggle('inline-flex', isPinned);
+        }
+      });
+
+      runSearch(false);
+    }
 
     function applyMarketingToGallery(marketing: any) {
       if (!marketing) return;
@@ -441,6 +605,7 @@ function normalizeSearchStr(input: string): string {
     const noResQueryEn = document.getElementById('no-results-query-en');
     const noResResetBtn = document.getElementById('no-results-reset-btn');
     const paginationWrap = document.getElementById('gallery-pagination');
+    const pageNavGroup = document.getElementById('page-nav-group');
     const pageNumbersWrap = document.getElementById('page-numbers');
     const prevBtn = document.getElementById('page-prev') as HTMLButtonElement | null;
     const nextBtn = document.getElementById('page-next') as HTMLButtonElement | null;
@@ -448,9 +613,36 @@ function normalizeSearchStr(input: string): string {
     const shownCountEn = root.querySelector('[data-shown-count-en]');
     const totalMatchedVi = root.querySelector('[data-total-matched-vi]');
     const totalMatchedEn = root.querySelector('[data-total-matched-en]');
+    const pageSizeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-page-size-btn]'));
 
     let currentPage = 1;
-    let filtered = items;
+    let filtered = orderedItems;
+
+    function syncPageSizeButtons() {
+      pageSizeBtns.forEach((btn) => {
+        const val = Number(btn.dataset.pageSizeBtn || 50);
+        btn.classList.toggle('is-active', val === pageSize);
+        btn.setAttribute('aria-pressed', val === pageSize ? 'true' : 'false');
+      });
+    }
+
+    pageSizeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextSize = Number(btn.dataset.pageSizeBtn || 50) === 100 ? 100 : 50;
+        if (nextSize === pageSize) return;
+        pageSize = nextSize;
+        localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(pageSize));
+        currentPage = 1;
+        syncPageSizeButtons();
+        render(false);
+        if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+          const isEn = document.documentElement.dataset.lang === 'en';
+          (window as any).__ITSME_SHOW_TOAST__(
+            isEn ? `Showing ${pageSize} designs per page` : `Đã chuyển sang hiển thị ${pageSize} ảnh / trang`,
+          );
+        }
+      });
+    });
 
     function syncPlaceholder() {
       if (!searchInput) return;
@@ -473,7 +665,7 @@ function normalizeSearchStr(input: string): string {
       if (!searchInput) return;
       const same = normalizeText(searchInput.value) === normalizeText(kw);
       searchInput.value = same ? '' : kw;
-      runSearch();
+      runSearch(true);
     }
 
     // Bind initial SSR hot keyword chips
@@ -482,7 +674,6 @@ function normalizeSearchStr(input: string): string {
     });
 
     function expandQueryWithSynonyms(normQuery: string): string[][] {
-      // Split into tokens, then for each token OR whole phrase check synonyms
       const extraAlts: string[] = [];
       for (const rule of liveSynonyms) {
         const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
@@ -515,7 +706,7 @@ function normalizeSearchStr(input: string): string {
     }
 
     function render(shouldScroll = false) {
-      if (items.length === 0) return;
+      if (orderedItems.length === 0) return;
       const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
       if (currentPage > totalPages) currentPage = totalPages;
 
@@ -524,7 +715,7 @@ function normalizeSearchStr(input: string): string {
       const pageItems = filtered.slice(start, end);
       const visibleSet = new Set(pageItems);
 
-      items.forEach((item) => {
+      orderedItems.forEach((item) => {
         item.classList.toggle('hidden', !visibleSet.has(item));
       });
 
@@ -557,7 +748,8 @@ function normalizeSearchStr(input: string): string {
         }, 1600);
       }
 
-      if (paginationWrap) paginationWrap.classList.toggle('hidden', totalPages <= 1);
+      if (paginationWrap) paginationWrap.classList.toggle('hidden', filtered.length === 0);
+      if (pageNavGroup) pageNavGroup.classList.toggle('hidden', totalPages <= 1);
       if (prevBtn) prevBtn.disabled = currentPage <= 1;
       if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 
@@ -584,20 +776,24 @@ function normalizeSearchStr(input: string): string {
       }
     }
 
-    function runSearch() {
-      if (!searchInput) return;
+    function runSearch(resetPage = true) {
+      if (!searchInput) {
+        filtered = orderedItems;
+        render(false);
+        return;
+      }
       const q = normalizeText(searchInput.value);
       syncHotKwActiveState();
 
       if (!q) {
-        filtered = items;
+        filtered = orderedItems;
       } else {
         const numericOnly = q.replace(/^#/, '');
         if (/^\d+$/.test(numericOnly)) {
           const targetNum = String(Number.parseInt(numericOnly, 10));
           const exactMatches: HTMLElement[] = [];
           const partialMatches: HTMLElement[] = [];
-          for (const item of items) {
+          for (const item of orderedItems) {
             const cNum = item.dataset.codeNum || '';
             const cPad = item.dataset.codePadded || '';
             if (cNum === targetNum) {
@@ -608,9 +804,7 @@ function normalizeSearchStr(input: string): string {
           }
           filtered = [...exactMatches, ...partialMatches];
         } else {
-          // Multi-word + synonym-aware search
           const tokenGroups = expandQueryWithSynonyms(q);
-          // Also check whole-phrase synonym match directly
           const phraseExpansions: string[] = [];
           for (const rule of liveSynonyms) {
             const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
@@ -619,7 +813,7 @@ function normalizeSearchStr(input: string): string {
             }
           }
 
-          filtered = items.filter((item) => {
+          filtered = orderedItems.filter((item) => {
             const hay = item.dataset.search || '';
             if (hay.includes(q)) return true;
             const allTokensMatch = tokenGroups.every((alts) =>
@@ -634,21 +828,21 @@ function normalizeSearchStr(input: string): string {
         }
       }
 
-      currentPage = 1;
+      if (resetPage) currentPage = 1;
       render(false);
     }
 
-    searchInput?.addEventListener('input', runSearch);
+    searchInput?.addEventListener('input', () => runSearch(true));
     clearSearchBtn?.addEventListener('click', () => {
       if (searchInput) {
         searchInput.value = '';
         searchInput.focus();
       }
-      runSearch();
+      runSearch(true);
     });
     noResResetBtn?.addEventListener('click', () => {
       if (searchInput) searchInput.value = '';
-      runSearch();
+      runSearch(true);
     });
 
     prevBtn?.addEventListener('click', () => {
@@ -666,30 +860,38 @@ function normalizeSearchStr(input: string): string {
       }
     });
 
-    // Listen to live config updates from Google Sheet + language changes
-    const onConfigUpdated = (ev: any) => {
-      const marketing = ev?.detail?.marketing;
-      if (marketing) applyMarketingToGallery(marketing);
+    function applyFullLiveConfig(cfg: any) {
+      if (!cfg) return;
+      if (cfg.marketing) applyMarketingToGallery(cfg.marketing);
+      if (Array.isArray(cfg.pinnedDesigns)) applyPinnedOrder(cfg.pinnedDesigns);
+      if (cfg.storage) applyMultiCdnToImages(cfg.storage);
+    }
+
+    const onConfigUpdated = (ev: any) => applyFullLiveConfig(ev?.detail);
+    const onPinnedUpdated = (ev: any) => {
+      if (Array.isArray(ev?.detail)) applyPinnedOrder(ev.detail);
     };
     const onLangChange = () => syncPlaceholder();
 
     window.addEventListener('itsme:config-updated', onConfigUpdated);
+    window.addEventListener('itsme:pinned-updated', onPinnedUpdated);
     window.addEventListener('itsme:lang-change', onLangChange);
     document.addEventListener(
       'astro:before-swap',
       () => {
         window.removeEventListener('itsme:config-updated', onConfigUpdated);
+        window.removeEventListener('itsme:pinned-updated', onPinnedUpdated);
         window.removeEventListener('itsme:lang-change', onLangChange);
       },
       { once: true },
     );
 
-    // Apply cached config immediately if available
     const cachedGlobal = (window as any).__ITSME_LIVE_CONFIG__;
-    if (cachedGlobal?.marketing) {
-      applyMarketingToGallery(cachedGlobal.marketing);
+    if (cachedGlobal) {
+      applyFullLiveConfig(cachedGlobal);
     }
 
+    syncPageSizeButtons();
     syncPlaceholder();
     render(false);
   }

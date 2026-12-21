@@ -1,10 +1,22 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import AdminTooltip from '../components/AdminTooltip.astro';
-import { SITE_CONFIG } from '../config/site';
-import { withBase } from '../utils/url';
+import { SITE_CONFIG, DEFAULT_SHIRT_COLORS, DEFAULT_SEO_COLLECTIONS } from '../config/site';
+import { sortGalleryNewestFirst } from '../utils/sort';
+import { withBase, optimizeCloudinaryUrl } from '../utils/url';
 
 const { BASE_URL } = import.meta.env;
+const galleryCol = await getCollection('gallery');
+const catalogItems = sortGalleryNewestFirst(
+  galleryCol.map((a) => ({ ...a.data, id: a.id })),
+).map((img) => ({
+  title: img.title,
+  id: img.id,
+  thumb: optimizeCloudinaryUrl(img.src, 220),
+  hasDrive: Boolean(img.driveId),
+  hasR2: Boolean(img.r2Key),
+}));
 ---
 
 <Layout
@@ -18,8 +30,12 @@ const { BASE_URL } = import.meta.env;
   <div
     id="admin-app"
     data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+    data-cache-key={SITE_CONFIG.cacheKey}
     data-home-url={withBase(BASE_URL)}
-    class="mx-auto w-full max-w-7xl px-3 py-5 sm:px-6 lg:px-8"
+    data-catalog={JSON.stringify(catalogItems)}
+    data-default-colors={JSON.stringify(DEFAULT_SHIRT_COLORS)}
+    data-default-collections={JSON.stringify(DEFAULT_SEO_COLLECTIONS)}
+    class="w-full max-w-none px-3 py-4 sm:px-5 lg:px-8 xl:px-10"
   >
     <!-- ==================== 1. PASSWORD LOCK SCREEN ==================== -->
     <section
@@ -187,40 +203,56 @@ const { BASE_URL } = import.meta.env;
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
+      <!-- Navigation Tabs (Responsive Wrap — Never Cropped on Any Screen!) -->
       <div
-        class="no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-rule bg-paper-2/75 p-1.5"
+        class="flex flex-wrap items-center gap-1.5 rounded-2xl border border-rule bg-paper-2/80 p-2"
         role="tablist"
       >
-        <button type="button" data-adm-tab="overview" class="adm-tab-btn is-active shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="overview" class="adm-tab-btn is-active cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📊 <span class="lang-vi">Tổng quan</span><span class="lang-en">Overview</span>
         </button>
-        <button type="button" data-adm-tab="lucky" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="pinned" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          📌 <span class="lang-vi">Ghim đầu trang</span><span class="lang-en">Pinned Top</span>
+          <span id="adm-tab-pin-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
+        </button>
+        <button type="button" data-adm-tab="storage3d" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          ☁️ <span class="lang-vi">Kho 3 CDN &amp; 3D/AR</span><span class="lang-en">3-CDN &amp; 3D/AR</span>
+        </button>
+        <button type="button" data-adm-tab="lucky" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🎁 <span class="lang-vi">Bốc thăm &amp; Giải thưởng</span><span class="lang-en">Lucky Draw</span>
         </button>
-        <button type="button" data-adm-tab="marketing" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="marketing" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📣 <span class="lang-vi">Marketing &amp; SEO</span><span class="lang-en">Marketing &amp; SEO</span>
         </button>
-        <button type="button" data-adm-tab="promos" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="promos" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🛍️ <span class="lang-vi">Link KOL / Shopee</span><span class="lang-en">KOL &amp; Affiliate</span>
           <span id="adm-tab-promo-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
-        <button type="button" data-adm-tab="insights" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
-          📈 <span class="lang-vi">Thống kê &amp; Gợi ý AI</span><span class="lang-en">Analytics &amp; AI</span>
+        <button type="button" data-adm-tab="insights" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          📈 <span class="lang-vi">Thống kê &amp; AI</span><span class="lang-en">Analytics &amp; AI</span>
         </button>
-        <button type="button" data-adm-tab="customers" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="customers" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           👥 <span class="lang-vi">Khách hàng</span><span class="lang-en">Customers</span>
           <span id="adm-tab-cust-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
-        <button type="button" data-adm-tab="history" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="history" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🏆 <span class="lang-vi">Lịch sử quay</span><span class="lang-en">Draw History</span>
         </button>
-        <button type="button" data-adm-tab="pcsync" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="pcsync" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🖼️ <span class="lang-vi">Change-Pic &amp; App PC</span><span class="lang-en">Change-Pic &amp; PC</span>
         </button>
-        <button type="button" data-adm-tab="guide" class="adm-tab-btn shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-all sm:text-sm">
+        <button type="button" data-adm-tab="guide" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📘 <span class="lang-vi">Hướng dẫn</span><span class="lang-en">Guide</span>
         </button>
+      </div>
+
+      <!-- Inline Live Action Banner (Clear confirmation/warning without losing work) -->
+      <div
+        id="adm-status-banner"
+        class="hidden items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium"
+      >
+        <span id="adm-status-banner-text"></span>
+        <button id="adm-status-banner-close" type="button" class="cursor-pointer opacity-75 hover:opacity-100">✕</button>
       </div>
 
       <!-- ==================== TAB 1: OVERVIEW ==================== -->
@@ -372,6 +404,305 @@ const { BASE_URL } = import.meta.env;
           <strong class="text-ink">🔐 <span class="lang-vi">Nguyên tắc đồng bộ &amp; bảo mật:</span><span class="lang-en">Sync &amp; Security Principle:</span></strong>
           <span class="lang-vi"> Mọi thay đổi bạn lưu trên trang <code>/admin</code> này đều ghi trực tiếp vào file Google Sheet <strong>Data-Boc-Tham-ITSME</strong> (và ngược lại). Riêng <strong>Mật khẩu đăng nhập</strong> chỉ lưu tại ô <strong>B4</strong> của Sheet <code>05. Admin &amp; PC Sync</code> trên Google Drive để chủ shop tiện xem/đổi khi quên mà không lộ lên web.</span>
           <span class="lang-en"> Every change saved here writes directly to your Master Google Sheet <strong>Data-Boc-Tham-ITSME</strong> (and vice versa). Only the <strong>Admin Password</strong> stays exclusively inside cell <strong>B4</strong> of Sheet <code>05. Admin &amp; PC Sync</code> on your private Drive.</span>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1B: PINNED TOP DESIGNS & ADMIN HEART (SHEET 05 B32:B33) ==================== -->
+      <div data-adm-panel="pinned" class="hidden space-y-5">
+        <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-400">
+                📌 <span class="lang-vi">Ưu tiên hiển thị sản phẩm lên đầu trang (Trang chủ &amp; Danh mục)</span>
+                <span class="lang-en">Priority Pinned Top Designs (Home &amp; Categories)</span>
+                <AdminTooltip
+                  vi="Các mẫu trong danh sách này luôn đứng ở vị trí #1, #2, #3... đầu tiên trên Website! Bạn có thể nhập nhanh số thứ tự (vd: 051 hoặc 51), tên đầy đủ (ITSME-051), sửa trực tiếp tại Sheet 05 ô B32, HOẶC bấm nút Trái tim (♡) ngay trên trang chủ khi đang đăng nhập tài khoản Admin!"
+                  en="Designs listed here always appear first (#1, #2, #3...) on the storefront! Enter short numbers (051) or full codes (ITSME-051), edit Sheet 05 B32, or simply tap the Heart button on the website while logged in as Admin."
+                />
+              </h2>
+              <p class="mt-1 text-xs text-muted">
+                <span class="lang-vi">Đồng bộ 2 chiều với Sheet <code>05. Admin &amp; PC Sync</code> (ô <strong>B32</strong> &amp; <strong>B33</strong>) — hỗ trợ gõ số ngắn <code>051</code> hay mã đầy đủ <code>ITSME-051</code>!</span>
+                <span class="lang-en">Two-way synced with Sheet <code>05. Admin &amp; PC Sync</code> (cells <strong>B32</strong> &amp; <strong>B33</strong>).</span>
+              </p>
+            </div>
+            <a
+              href={withBase(BASE_URL)}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-500/12 px-3.5 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+            >
+              ❤️ <span class="lang-vi">Mở Web để Thả tim ghim trực tiếp</span><span class="lang-en">Open Site to Heart-Pin Live</span> ↗
+            </a>
+          </div>
+
+          <!-- Quick Add + Admin Heart Email -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div class="lg:col-span-7 space-y-2">
+              <label class="adm-label">
+                ⚡ <span class="lang-vi">Nhập nhanh mã SP cần đưa lên đầu (vd: <code>051</code>, <code>12</code> hoặc <code>ITSME-051, ITSME-048</code>)</span>
+                <span class="lang-en">Quick Add Codes (e.g. 051, 12 or ITSME-051)</span>
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <input
+                  id="pin-quick-input"
+                  type="text"
+                  placeholder="Gõ 051 hoặc ITSME-051, 048..."
+                  class="adm-input flex-1 min-w-[200px]"
+                />
+                <button
+                  id="pin-quick-add-btn"
+                  type="button"
+                  class="cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-stone-950 hover:opacity-90"
+                >
+                  + <span class="lang-vi">Thêm lên đầu</span><span class="lang-en">Pin to Top</span>
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <select id="pin-catalog-select" class="adm-input max-w-xs text-xs"></select>
+                <button
+                  id="pin-pick-btn"
+                  type="button"
+                  class="cursor-pointer rounded-xl border border-rule bg-paper px-3.5 py-2 text-xs font-medium text-ink hover:border-accent"
+                >
+                  📌 <span class="lang-vi">Chọn từ kho mẫu</span><span class="lang-en">Pick from Catalog</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 rounded-xl border border-rose-400/35 bg-rose-500/8 p-3.5 space-y-2">
+              <label class="adm-label text-rose-300">
+                ❤️ <span class="lang-vi">Email Admin được quyền Thả tim ghim đầu trang (ô B33)</span>
+                <span class="lang-en">Admin Email with Heart-Pin Permission (Cell B33)</span>
+                <AdminTooltip
+                  vi="Khi bạn đăng nhập /admin trên trình duyệt này (hoặc xác thực bằng Email này trong mục Đã lưu trên Web), mỗi cú bấm ♡ trên bất kỳ mẫu áo nào sẽ tự ghim/bỏ ghim lên vị trí #1 cho tất cả khách hàng!"
+                  en="When signed in on this browser with this email, tapping ♡ on any design toggles its top pinned status for all visitors!"
+                />
+              </label>
+              <input id="pin-heart-email" type="email" class="adm-input text-xs font-mono" value="itsmestyle102@gmail.com" />
+              <p class="text-[11px] text-muted leading-relaxed">
+                <span class="lang-vi">🟢 Trình duyệt hiện tại của bạn đã sẵn sàng chế độ <strong>Thả tim Ghim đầu trang</strong> ngay khi bạn mở lại trang chủ!</span>
+                <span class="lang-en">🟢 This browser session is ready for live <strong>Heart-Pin</strong> on the storefront!</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Active Pinned List (Reorderable Cards) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-muted">
+                <span class="lang-vi">Thứ tự ưu tiên đang ghim (từ #1 trở xuống):</span>
+                <span class="lang-en">Current Priority Order (#1 first):</span>
+              </h3>
+              <button id="pin-clear-all-btn" type="button" class="cursor-pointer text-xs text-red-400 hover:underline">
+                <span class="lang-vi">Xóa hết danh sách ghim</span><span class="lang-en">Clear all pinned</span>
+              </button>
+            </div>
+            <div id="pin-cards-list" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+          </div>
+
+          <div class="flex justify-end border-t border-rule/60 pt-4">
+            <button
+              id="pin-save-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90"
+            >
+              💾 <span class="lang-vi">Lưu thứ tự ưu tiên lên Website &amp; Sheet</span><span class="lang-en">Save Pinned Order Live</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1C: 3-PROVIDER STORAGE SWITCH + STUDIO 3D/AR & COLORS (SHEET 05 & 09) ==================== -->
+      <div data-adm-panel="storage3d" class="hidden space-y-5">
+        <!-- 1. 3-PROVIDER STORAGE SWITCH -->
+        <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-accent">
+                ☁️ <span class="lang-vi">1. Công tắc 3 Nền Tảng Lưu Trữ Ảnh (Chống phụ thuộc băng thông 1 bên!)</span>
+                <span class="lang-en">1. 3-Provider Image CDN Switch (Zero Lock-in)</span>
+                <AdminTooltip
+                  vi="Chọn 1 trong 3 nguồn phân phát ảnh chính (Cloudinary, Google Drive + CF Worker, hoặc Cloudflare R2). Khi 1 bên gặp sự cố hoặc gần hết băng thông, bạn chỉ cần gạt sang nền tảng khác và bấm Lưu — Website tự đổi link ảnh ngay lập tức mà KHÔNG cần build lại, kèm cơ chế tự dự phòng nếu 1 ảnh bị lỗi!"
+                  en="Switch live between Cloudinary, Google Drive (+ free Cloudflare Worker Cache), and Cloudflare R2 with automatic fallback — zero rebuild needed!"
+                />
+              </h2>
+              <p class="mt-1 text-xs text-muted">
+                <span class="lang-vi">Đồng bộ trực tiếp với Sheet <code>05. Admin &amp; PC Sync</code> (ô <strong>B37:B40</strong>) &amp; Sheet <code>09. Media Map | Kho 3 Nền Tảng</code>.</span>
+                <span class="lang-en">Synced with Sheet 05 (B37:B40) &amp; Sheet 09 Media Map.</span>
+              </p>
+            </div>
+            <button
+              id="st-scan-drive-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+            >
+              ☁️ <span class="lang-vi">Quét Drive 01-Kho-Anh-San-Pham</span><span class="lang-en">Scan Drive Product Folder</span>
+            </button>
+          </div>
+
+          <!-- 3 Mode Radio Cards -->
+          <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <label class="st-provider-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-rule bg-paper p-4 transition-all hover:border-accent">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                  <input type="radio" name="st-provider" value="cloudinary" class="h-4 w-4 accent-cyan-400" checked />
+                  ⚡ Mode 1: Cloudinary
+                </span>
+                <span class="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">Mặc định</span>
+              </div>
+              <p class="text-xs leading-relaxed text-muted">
+                Đang chạy ổn định cho toàn bộ mẫu hiện tại, tự nén <code>f_auto,q_auto</code>. Nếu sau này lưu lượng TikTok/KOL tăng mạnh vượt 25GB/tháng, hãy gạt sang Mode 2 hoặc Mode 3!
+              </p>
+              <p id="st-stat-cld" class="mt-auto text-[11px] font-mono text-accent">--</p>
+            </label>
+
+            <label class="st-provider-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-rule bg-paper p-4 transition-all hover:border-emerald-400">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                  <input type="radio" name="st-provider" value="gdrive" class="h-4 w-4 accent-emerald-400" />
+                  📁 Mode 2: Google Drive (+ CF Worker)
+                </span>
+                <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">0đ • Không cần Visa</span>
+              </div>
+              <p class="text-xs leading-relaxed text-muted">
+                Dùng ảnh <code>.webp</code> siêu nhẹ trong folder Drive <code>01-Kho-Anh-San-Pham</code> (52 ảnh chỉ tốn ~6MB / 5GB!). Gắn thêm link Worker miễn phí từ <code>Cloudflare-CDN/worker-gdrive-cache.js</code> để cache vĩnh viễn tại Việt Nam!
+              </p>
+              <p id="st-stat-drv" class="mt-auto text-[11px] font-mono text-emerald-400">--</p>
+            </label>
+
+            <label class="st-provider-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-rule bg-paper p-4 transition-all hover:border-amber-400">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                  <input type="radio" name="st-provider" value="r2" class="h-4 w-4 accent-amber-400" />
+                  🚀 Mode 3: Cloudflare R2
+                </span>
+                <span class="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">0đ băng thông mãi mãi</span>
+              </div>
+              <p class="text-xs leading-relaxed text-muted">
+                Bộ khung đã làm sẵn! Khi nào bạn gắn thẻ Visa mở R2 (10GB miễn phí), chỉ cần điền key vào <code>Upload-Tools/storage.env</code>, chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> (phím 2) rồi gạt công tắc sang đây!
+              </p>
+              <p id="st-stat-r2" class="mt-auto text-[11px] font-mono text-amber-300">--</p>
+            </label>
+          </div>
+
+          <!-- Endpoints & Fallback Config -->
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div>
+              <label class="adm-label">
+                ⚡ <span class="lang-vi">Link Cloudflare Worker Cache Google Drive (Tùy chọn)</span><span class="lang-en">Cloudflare Worker URL (Optional)</span>
+                <AdminTooltip
+                  vi="Sau khi dán file Cloudflare-CDN/worker-gdrive-cache.js lên Cloudflare Workers (miễn phí, không cần thẻ Visa), dán link vào đây vd: https://img.itsme.style — để trống thì Mode Google Drive vẫn chạy bình thường qua lh3.googleusercontent.com!"
+                  en="Optional Cloudflare Worker URL caching Drive images (free, no Visa required). Leave blank to use direct Google CDN."
+                />
+              </label>
+              <input id="st-worker-url" type="url" class="adm-input text-xs font-mono" placeholder="https://img.itsme.style (để trống vẫn chạy)" />
+            </div>
+            <div>
+              <label class="adm-label">
+                🚀 <span class="lang-vi">Link Public Cloudflare R2 Bucket (Khi đã bật R2)</span><span class="lang-en">Cloudflare R2 Public URL</span>
+                <AdminTooltip
+                  vi="Điền domain Public của R2 Bucket vd: https://cdn.itsme.style sau khi chạy migration bằng 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat."
+                  en="Public URL of your R2 bucket once enabled."
+                />
+              </label>
+              <input id="st-r2-url" type="url" class="adm-input text-xs font-mono" placeholder="https://cdn.itsme.style" />
+            </div>
+            <div>
+              <label class="adm-label">
+                🛡️ <span class="lang-vi">Thứ tự dự phòng tự động khi ảnh lỗi</span><span class="lang-en">Auto-Fallback Order</span>
+              </label>
+              <input id="st-fallback" type="text" class="adm-input text-xs font-mono" value="cloudinary,gdrive,r2" />
+            </div>
+          </div>
+
+          <!-- Quick Links to 5 Google Drive Asset Folders -->
+          <div class="rounded-xl border border-rule/80 bg-paper p-3.5">
+            <p class="mb-2 text-xs font-semibold text-ink">
+              📂 <span class="lang-vi">Mở nhanh 5 thư mục tài nguyên tập trung trên Google Drive ("Khach hang - info from website"):</span>
+              <span class="lang-en">Quick Open 5 Master Google Drive Asset Folders:</span>
+            </p>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <a id="drv-link-products" href="#" target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-ink hover:border-accent">🖼️ 01-Kho-Anh-San-Pham ↗</a>
+              <a id="drv-link-prints" href="#" target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-ink hover:border-accent">🎨 02-Hinh-In-PNG ↗</a>
+              <a id="drv-link-mockups" href="#" target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-ink hover:border-accent">👕 03-Phoi-Ao-Mau ↗</a>
+              <a id="drv-link-models3d" href="#" target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-ink hover:border-accent">🕺 04-Tai-Nguyen-3D-AR ↗</a>
+              <a id="drv-link-promos" href="#" target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-ink hover:border-accent">🛍️ Add-Link-pic-video ↗</a>
+            </div>
+          </div>
+
+          <div class="flex justify-end border-t border-rule/60 pt-3">
+            <button id="st-save-btn" type="button" class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90">
+              💾 <span class="lang-vi">Lưu Công tắc 3 Nền Tảng Lưu Trữ</span><span class="lang-en">Save Storage CDN Settings</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. SHIRT COLOR CHANGER, 3D CATWALK MODEL, CAMERA AR & SEO COLLECTIONS -->
+        <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-purple-300">
+                🎨🕺 <span class="lang-vi">2. Đổi màu vải áo (giữ nguyên hình in), Người mẫu 3D / AR &amp; Bộ sưu tập SEO</span>
+                <span class="lang-en">2. Fabric Color Changer, 3D/AR Studio &amp; SEO Collections</span>
+                <AdminTooltip
+                  vi="Quản lý danh sách màu vải áo shop đang bán, bật/tắt nút Người mẫu 3D mặc áo đi lại & Thử áo qua Camera AR, và tạo các Bộ sưu tập SEO tại /bo-suu-tap để hút khách tự nhiên từ Google!"
+                  en="Manage shop fabric colors, toggle 3D Catwalk & Camera AR Try-On, and edit SEO landing collections at /bo-suu-tap."
+                />
+              </h2>
+            </div>
+            <a href={withBase(BASE_URL, 'bo-suu-tap')} target="_blank" rel="noopener noreferrer" class="rounded-full border border-purple-400/50 bg-purple-500/12 px-3 py-1 text-xs font-medium text-purple-300 hover:bg-purple-500/20">
+              📈 <span class="lang-vi">Xem trang /bo-suu-tap</span><span class="lang-en">View /bo-suu-tap</span> ↗
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <label class="flex cursor-pointer items-center justify-between rounded-xl border border-rule bg-paper px-4 py-3 text-xs">
+              <span class="font-semibold text-ink">🎨 <span class="lang-vi">Bật Đổi màu vải áo trên trang chi tiết</span><span class="lang-en">Enable Fabric Color Changer</span></span>
+              <input id="stu-color-enabled" type="checkbox" class="h-4 w-4 accent-cyan-400" checked />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between rounded-xl border border-rule bg-paper px-4 py-3 text-xs">
+              <span class="font-semibold text-ink">🕺 <span class="lang-vi">Bật Người mẫu 3D &amp; Camera AR</span><span class="lang-en">Enable 3D Catwalk &amp; Camera AR</span></span>
+              <input id="stu-3d-enabled" type="checkbox" class="h-4 w-4 accent-purple-400" checked />
+            </label>
+            <div>
+              <label class="adm-label">📦 <span class="lang-vi">Link file Model 3D (.glb) riêng (để trống = dùng Model tích hợp sẵn)</span><span class="lang-en">Custom 3D .glb URL (optional)</span></label>
+              <input id="stu-glb-url" type="url" class="adm-input text-xs font-mono" placeholder="Để trống = dùng Người mẫu 3D Catwalk sẵn có" />
+            </div>
+          </div>
+
+          <!-- Dynamic Shirt Color Palette -->
+          <div class="space-y-2.5 border-t border-rule/60 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-accent">
+                🎨 <span class="lang-vi">Bảng màu vải áo thật của shop ITSME (khách bấm đổi ngay trên Web)</span>
+                <span class="lang-en">ITSME Real T-Shirt Fabric Colors</span>
+              </h3>
+              <button id="stu-add-color-btn" type="button" class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-3 py-1 text-xs font-semibold text-accent hover:bg-accent hover:text-paper">
+                + <span class="lang-vi">Thêm màu vải</span><span class="lang-en">Add Color</span>
+              </button>
+            </div>
+            <div id="stu-colors-list" class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3"></div>
+          </div>
+
+          <!-- Dynamic SEO Collections -->
+          <div class="space-y-2.5 border-t border-rule/60 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                📈 <span class="lang-vi">Bộ sưu tập &amp; Bài viết SEO tự nhiên (Hiển thị tại /bo-suu-tap)</span>
+                <span class="lang-en">Organic SEO Collections (/bo-suu-tap)</span>
+              </h3>
+              <button id="stu-add-col-btn" type="button" class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-400/25">
+                + <span class="lang-vi">Thêm bộ sưu tập SEO</span><span class="lang-en">Add SEO Collection</span>
+              </button>
+            </div>
+            <div id="stu-cols-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="flex justify-end border-t border-rule/60 pt-3">
+            <button id="stu-save-btn" type="button" class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90">
+              💾 <span class="lang-vi">Lưu Bảng Màu Áo, 3D/AR &amp; Bộ Sưu Tập SEO</span><span class="lang-en">Save Color, 3D/AR &amp; SEO Settings</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -598,11 +929,11 @@ const { BASE_URL } = import.meta.env;
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
               <label class="adm-label"><span class="lang-vi">Nội dung Banner (Tiếng Việt)</span><span class="lang-en">Banner Text (Vietnamese)</span></label>
-              <input id="mk-ann-vi" type="text" class="adm-input" />
+              <textarea id="mk-ann-vi" rows="2" class="adm-input"></textarea>
             </div>
             <div>
               <label class="adm-label"><span class="lang-vi">Nội dung Banner (English)</span><span class="lang-en">Banner Text (English)</span></label>
-              <input id="mk-ann-en" type="text" class="adm-input" />
+              <textarea id="mk-ann-en" rows="2" class="adm-input"></textarea>
             </div>
             <div>
               <label class="adm-label"><span class="lang-vi">Chữ nút bấm CTA (VI)</span><span class="lang-en">CTA Button (VI)</span></label>
@@ -644,7 +975,7 @@ const { BASE_URL } = import.meta.env;
               <span class="lang-vi">Bộ từ khóa SEO gốc toàn trang (Meta Keywords &amp; Auto-SEO)</span>
               <span class="lang-en">Core Global SEO Keywords</span>
             </label>
-            <textarea id="mk-seo-kw" rows="2" class="adm-input"></textarea>
+            <textarea id="mk-seo-kw" rows="3" class="adm-input"></textarea>
           </div>
 
           <div>
@@ -652,7 +983,7 @@ const { BASE_URL } = import.meta.env;
               <span class="lang-vi">Mô tả mặc định tự gắn cho mẫu mới / Change-Pic</span>
               <span class="lang-en">Default Auto-Description for New / Replaced Designs</span>
             </label>
-            <textarea id="mk-auto-desc" rows="2" class="adm-input"></textarea>
+            <textarea id="mk-auto-desc" rows="3" class="adm-input"></textarea>
           </div>
         </div>
 
@@ -700,7 +1031,7 @@ const { BASE_URL } = import.meta.env;
                   en="Keep {code} and {link} placeholders — automatically copied when customers click Order on Zalo!"
                 />
               </label>
-              <input id="mk-order-tpl" type="text" class="adm-input" />
+              <textarea id="mk-order-tpl" rows="2" class="adm-input"></textarea>
             </div>
           </div>
 
@@ -731,11 +1062,11 @@ const { BASE_URL } = import.meta.env;
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
                 <label class="adm-label"><span class="lang-vi">Nội dung ưu đãi nổi (VI)</span><span class="lang-en">Promo Toast (VI)</span></label>
-                <input id="mk-toast-vi" type="text" class="adm-input" />
+                <textarea id="mk-toast-vi" rows="2" class="adm-input"></textarea>
               </div>
               <div>
                 <label class="adm-label"><span class="lang-vi">Nội dung ưu đãi nổi (EN)</span><span class="lang-en">Promo Toast (EN)</span></label>
-                <input id="mk-toast-en" type="text" class="adm-input" />
+                <textarea id="mk-toast-en" rows="2" class="adm-input"></textarea>
               </div>
             </div>
           </div>
@@ -1230,62 +1561,116 @@ const { BASE_URL } = import.meta.env;
             <span class="lang-en">Complete Store Owner Handbook (Zero Coding Required)</span>
           </h2>
 
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">1. 🖼️ <span class="lang-vi">Thay ảnh lỗi / ảnh tạm bằng folder Change-pic</span><span class="lang-en">Replacing Images with Change-pic</span></h3>
+              <h3 class="font-semibold text-amber-400">1. 📌 <span class="lang-vi">Ưu tiên ghim mẫu lên đầu trang &amp; Thả tim Admin</span><span class="lang-en">Priority Pinned Top &amp; Admin Heart</span></h3>
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Copy ảnh mới cần thay vào thư mục <code>Change-pic</code> trên máy tính, đặt <strong>cùng tên</strong> với mẫu cần thay (vd: <code>Itsme2.webp</code> hoặc <code>ITSME-002.webp</code>).</li>
-                <li><strong>Cách 1 (trên máy tính):</strong> Mở ứng dụng <strong>ITSME-Manager.exe</strong> → bấm nút xanh <strong>🖼️ CHANGE PIC</strong>.</li>
-                <li><strong>Cách 2 (từ Google Sheet hoặc điện thoại qua /admin):</strong> Bật sẵn chế độ <em>"Tự động nghe lệnh"</em> trong <strong>ITSME-Manager.exe</strong>, sau đó chỉ cần bấm nút <strong>Change Pic</strong> trên Google Sheet hoặc ngay trong tab <em>Change-Pic &amp; App PC</em> ở đây!</li>
-                <li>Hệ thống tự thay thế ảnh trên Cloudinary, giữ nguyên mã &amp; danh mục, gắn đầy đủ Meta &amp; từ khóa chuẩn SEO quốc tế, rồi tự đẩy lên Website sau 1–2 phút.</li>
+                <li><strong>Cách 1 (Thả tim trực tiếp trên Web):</strong> Sau khi đăng nhập trang <code>/admin</code> (hoặc xác thực email <code>itsmestyle102@gmail.com</code> ở mục <em>♥ Đã lưu</em>), chỉ cần bấm nút <strong>♡</strong> trên bất kỳ mẫu áo nào → mẫu đó tự nhảy lên vị trí <strong>#1 đầu trang</strong> cho mọi khách hàng!</li>
+                <li><strong>Cách 2 (Tại tab 📌 Ghim đầu trang):</strong> Nhập số ngắn như <code>051</code> hoặc tên đầy đủ <code>ITSME-051</code>, sắp xếp thứ tự <code>↑ ↓</code> rồi bấm Lưu.</li>
+                <li><strong>Cách 3 (Trên Google Sheet):</strong> Gõ thẳng <code>051, 048, ITSME-012</code> vào ô <strong>B32</strong> của Sheet <code>05. Admin &amp; PC Sync</code>.</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Drop the replacement image into <code>Change-pic</code> on your PC with a matching name (e.g. <code>Itsme2.webp</code> or <code>ITSME-002.webp</code>).</li>
-                <li>Click <strong>🖼️ CHANGE PIC</strong> inside <strong>ITSME-Manager.exe</strong>, or trigger it remotely from Google Sheet / this <code>/admin</code> tab!</li>
-                <li>Images are replaced on Cloudinary with automatic cache-busting and full bilingual SEO metadata preserved.</li>
+                <li>Tap ♡ while signed in as admin (<code>itsmestyle102@gmail.com</code>), manage codes in the Pinned tab, or edit cell <strong>B32</strong> in Sheet 05.</li>
               </ul>
             </div>
 
             <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">2. 🎁 <span class="lang-vi">Quản lý Bốc thăm trúng quà Thứ 6 hàng tuần</span><span class="lang-en">Managing Weekly Friday Lucky Draws</span></h3>
+              <h3 class="font-semibold text-emerald-400">2. ☁️ <span class="lang-vi">Công tắc 3 nền tảng lưu trữ ảnh (Chống hết băng thông)</span><span class="lang-en">3-Provider Storage Switch</span></h3>
+              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
+                <li>Mặc định Web dùng <strong>Cloudinary</strong>. Nếu có sự cố, chỉ cần vào tab <strong>☁️ Kho 3 CDN &amp; 3D/AR</strong> (hoặc ô <strong>B37</strong> trên Sheet 05) gạt sang <strong>Google Drive</strong> hoặc <strong>Cloudflare R2</strong>!</li>
+                <li>Để <strong>Google Drive</strong> luôn sẵn sàng (52 ảnh .webp chỉ tốn ~6MB trong 5GB): chạy file <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> → chọn <strong>phím 1</strong>. Có thể dán thêm <code>Cloudflare-CDN/worker-gdrive-cache.js</code> lên Cloudflare Workers miễn phí (không cần Visa!).</li>
+                <li>Sau này gắn thẻ Visa bật <strong>Cloudflare R2</strong> (0đ băng thông mãi mãi): điền key vào <code>Upload-Tools/storage.env</code> → chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> → chọn <strong>phím 2</strong> → gạt công tắc sang <code>r2</code>.</li>
+              </ul>
+              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
+                <li>Switch anytime between Cloudinary, Google Drive (+ free Cloudflare Worker Cache), and Cloudflare R2 via Sheet 05 B37 or the 3-CDN tab.</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
+              <h3 class="font-semibold text-purple-300">3. 🎨🕺 <span class="lang-vi">Đổi màu vải áo, Người mẫu 3D đi lại &amp; Camera AR</span><span class="lang-en">Fabric Color Changer &amp; 3D/AR Try-On</span></h3>
+              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
+                <li>Trên mọi trang xem mẫu áo (<code>/image/itsme-xxx</code>), khách có thể bấm <strong>🎨 Đổi màu vải áo</strong> (giữ nguyên 100% hình in DTG) và tải ảnh phối màu có sẵn logo <code>itsme.style</code>!</li>
+                <li>Bấm <strong>🕺 Người mẫu 3D &amp; Camera AR</strong> để xem người mẫu 3D mặc đúng mẫu áo &amp; màu vải đang chọn đi catwalk xoay 360°, hoặc bật Camera thử áo trực tiếp lên người (100% xử lý trên máy khách, miễn phí 0đ).</li>
+                <li>Chủ shop tự thêm/sửa màu vải áo &amp; bật/tắt 3D/AR ngay tại tab <strong>☁️ Kho 3 CDN &amp; 3D/AR</strong>.</li>
+              </ul>
+              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
+                <li>Every design detail page supports live fabric recoloring preserving artwork, 3D walking runway preview, and on-device Camera AR try-on.</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
+              <h3 class="font-semibold text-accent">4. 🖼️ <span class="lang-vi">Thay ảnh lỗi / ảnh tạm bằng folder Change-pic</span><span class="lang-en">Replacing Images with Change-pic</span></h3>
+              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
+                <li>Copy ảnh mới cần thay vào thư mục <code>Change-pic</code> trên máy tính, đặt <strong>cùng tên</strong> với mẫu cần thay (vd: <code>Itsme2.webp</code> hoặc <code>ITSME-002.webp</code>).</li>
+                <li>Bấm nút xanh <strong>🖼️ CHANGE PIC</strong> trong <strong>ITSME-Manager.exe</strong>, hoặc bấm từ xa ngay tại tab <em>Change-Pic &amp; App PC</em> / Menu Google Sheet!</li>
+                <li>Hệ thống tự tách nền AI BiRefNet, nén WebP siêu nhẹ, thay thế ảnh trên Web &amp; tự đẩy GitHub.</li>
+              </ul>
+              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
+                <li>Drop matching filenames into <code>Change-pic</code> and click Change Pic in ITSME-Manager.exe or remotely from /admin.</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
+              <h3 class="font-semibold text-accent">5. 🎁 <span class="lang-vi">Quản lý Bốc thăm trúng quà Thứ 6 hàng tuần</span><span class="lang-en">Managing Weekly Friday Lucky Draws</span></h3>
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
                 <li>Vào tab <strong>Bốc thăm &amp; Giải thưởng</strong> để đổi nội dung Giải Nhất / Nhì / Ba bất cứ lúc nào.</li>
                 <li>Mặc định cả 3 giải để <strong>Không trúng giải</strong> (an toàn). Khi nào muốn tri ân có khách trúng thật, chuyển giải đó sang <strong>Cho phép trúng giải</strong> → bấm Lưu → đợi Thứ 6 tự quay hoặc bấm <em>Quay số ngay</em>.</li>
                 <li>Email chúc mừng sẽ tự động gửi tới khách trúng giải với thời hạn nhận thưởng tại 80 Bà Triệu, TP. Huế.</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Edit 1st / 2nd / 3rd prize text anytime in the <strong>Lucky Draw</strong> tab.</li>
-                <li>By default all prizes stay in safe <strong>No Win</strong> mode. Switch a prize to <strong>Allow Win</strong> whenever you want a real registered customer to win and receive an automatic congratulation email.</li>
+                <li>Edit prizes anytime in the Lucky Draw tab. Default mode is safe No-Win; switch to Allow Win whenever you want a live winner.</li>
               </ul>
             </div>
 
             <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">3. 📣 <span class="lang-vi">Đổi Banner khuyến mãi, Zalo &amp; Từ khóa SEO</span><span class="lang-en">Promo Banner, Zalo &amp; SEO Keywords</span></h3>
+              <h3 class="font-semibold text-accent">6. 📣🔐 <span class="lang-vi">Marketing, SEO, Link KOL &amp; Bảo mật mật khẩu</span><span class="lang-en">Marketing, KOL Links &amp; Security</span></h3>
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Mở tab <strong>Marketing, SEO &amp; Đồng nghĩa</strong> để bật/tắt thanh khuyến mãi đầu trang, sửa thông báo Flash Sale, đổi số Zalo hoặc thêm link Facebook Messenger.</li>
-                <li>Khi có trend mới (vd: lễ hội, nhân vật hot...), chỉ cần thêm 1 dòng vào <strong>Bảng từ đồng nghĩa</strong> là khách gõ từ nào web cũng tìm ra mẫu!</li>
+                <li><strong>Marketing &amp; SEO:</strong> Sửa Banner đầu trang, Bộ từ khóa SEO, Zalo/Messenger, Flash Sale, Từ đồng nghĩa rồi bấm Lưu (đã fix bền vững 12 giờ, không bị thoát giữa chừng!).</li>
+                <li><strong>Link KOL / Shopee:</strong> Thả ảnh/video vào Drive <code>Add-Link-pic-video</code> → bấm <em>Quét Drive</em> → dán link Affiliate để hiện khung nổi &amp; đếm click tự động.</li>
+                <li><strong>Đổi / Quên mật khẩu Admin:</strong> Chỉ lưu tại file Google Sheet gốc → tab <strong>05. Admin &amp; PC Sync</strong> → ô <strong>B4</strong>. Đổi xong mật khẩu cũ lập tức hết hiệu lực!</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Toggle the top banner, floating Flash Sale toast, Zalo phone, Messenger URL, and search synonyms right inside the <strong>Marketing &amp; SEO</strong> tab.</li>
-              </ul>
-            </div>
-
-            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">4. 🔐 <span class="lang-vi">Bàn giao cửa hàng &amp; Đổi mật khẩu Admin</span><span class="lang-en">Store Handover &amp; Password Control</span></h3>
-              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Toàn bộ dữ liệu nằm trên Google Drive của chủ shop trong thư mục <code>Khach hang - info from website</code> → file <code>Data-Boc-Tham-ITSME</code>.</li>
-                <li>6 Sheet đã được đặt tên song ngữ Anh/Việt rõ ràng và có ghi chú hướng dẫn từng ô.</li>
-                <li>Để đổi mật khẩu trang <code>/admin</code>: mở tab <strong>05. Admin &amp; PC Sync</strong> → sửa ô <strong>B4</strong>. Ngay lập tức mật khẩu cũ hết hiệu lực!</li>
-              </ul>
-              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>All data lives in your own Google Drive folder <code>Khach hang - info from website</code> → <code>Data-Boc-Tham-ITSME</code>.</li>
-                <li>To change the <code>/admin</code> password anytime, edit cell <strong>B4</strong> in Sheet <strong>05. Admin &amp; PC Sync</strong> — all old sessions log out immediately.</li>
+                <li>All 9 sheets live in Google Drive folder <code>Khach hang - info from website</code>. Edit password anytime at Sheet 05 cell <strong>B4</strong>.</li>
               </ul>
             </div>
           </div>
         </div>
       </div>
     </section>
+
+    <!-- ==================== MODAL: SAFE RE-AUTH (PRESERVES ALL UNSAVED FORM DATA!) ==================== -->
+    <div
+      id="reauth-modal"
+      class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div class="relative w-full max-w-md rounded-2xl border border-amber-400/50 bg-paper p-5 text-ink shadow-2xl space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="font-display text-lg font-semibold text-amber-300">🔐 Phiên đăng nhập cần xác nhận lại</h3>
+            <p class="mt-1 text-xs text-muted leading-relaxed">
+              Dữ liệu bạn vừa nhập vẫn được <strong>giữ nguyên 100%</strong> phía sau! Nhập lại mật khẩu Admin để tự động tiếp tục lưu ngay lên Google Sheet.
+            </p>
+          </div>
+          <button id="reauth-close-btn" type="button" class="cursor-pointer rounded-full bg-paper-2 px-2 py-1 text-xs text-muted hover:text-ink">✕</button>
+        </div>
+        <form id="reauth-form" class="space-y-3">
+          <input
+            id="reauth-pw-input"
+            type="password"
+            required
+            placeholder="Nhập mật khẩu Admin (vd: itsme2026)"
+            class="adm-input"
+          />
+          <p id="reauth-error" class="hidden rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-400"></p>
+          <div class="flex justify-end gap-2">
+            <button id="reauth-cancel-btn" type="button" class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-xs text-muted hover:text-ink">Hủy</button>
+            <button id="reauth-submit-btn" type="submit" class="cursor-pointer rounded-full bg-accent px-5 py-2 text-xs font-semibold text-paper hover:opacity-90">🔓 Xác nhận &amp; Tiếp tục lưu</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- ==================== MODAL: ADD / EDIT CUSTOMER ==================== -->
     <div
@@ -1374,6 +1759,7 @@ const { BASE_URL } = import.meta.env;
 
 <script>
   const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+  const ADMIN_EMAIL_KEY = 'itsme-admin-email-v1';
 
   function setupAdminDashboard() {
     const app = document.getElementById('admin-app');
@@ -1381,6 +1767,7 @@ const { BASE_URL } = import.meta.env;
     app.dataset.bound = 'true';
 
     const webhook = app.dataset.webhook || '';
+    const siteCacheKey = app.dataset.cacheKey || 'itsme-site-config-v4';
     const loginScreen = document.getElementById('admin-login-screen')!;
     const dashboard = document.getElementById('admin-dashboard')!;
     const loginForm = document.getElementById('admin-login-form') as HTMLFormElement;
@@ -1389,8 +1776,17 @@ const { BASE_URL } = import.meta.env;
     const loginErr = document.getElementById('admin-login-error')!;
     const loginBtn = document.getElementById('admin-login-btn') as HTMLButtonElement;
 
-    let adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    let catalog: Array<{ title: string; id: string; thumb: string; hasDrive?: boolean; hasR2?: boolean }> = [];
+    let defaultColors: any[] = [];
+    let defaultCollections: any[] = [];
+    try { catalog = JSON.parse(app.dataset.catalog || '[]'); } catch {}
+    try { defaultColors = JSON.parse(app.dataset.defaultColors || '[]'); } catch {}
+    try { defaultCollections = JSON.parse(app.dataset.defaultCollections || '[]'); } catch {}
+    const catalogMap = new Map(catalog.map((c) => [c.title.toUpperCase(), c]));
+
+    let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
     let state: any = null;
+    let workingPinnedCodes: string[] = [];
     let custPage = 1;
     const CUST_PER_PAGE = 25;
     let pcPollTimer: number | null = null;
@@ -1399,10 +1795,34 @@ const { BASE_URL } = import.meta.env;
       return document.documentElement.dataset.lang === 'en';
     }
 
+    function clearPublicSiteCaches() {
+      localStorage.removeItem('itsme-site-config-v3');
+      localStorage.removeItem(siteCacheKey);
+    }
+
+    function showBanner(msg: string, kind: 'ok' | 'err' = 'ok') {
+      const box = document.getElementById('adm-status-banner');
+      const txt = document.getElementById('adm-status-banner-text');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.className =
+        kind === 'ok'
+          ? 'flex items-center justify-between gap-3 rounded-xl border border-emerald-500/45 bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-300'
+          : 'flex items-center justify-between gap-3 rounded-xl border border-red-500/45 bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-300';
+      clearTimeout((box as any)._t);
+      (box as any)._t = setTimeout(() => box.classList.add('hidden'), 6500);
+    }
+
+    document.getElementById('adm-status-banner-close')?.addEventListener('click', () => {
+      document.getElementById('adm-status-banner')?.classList.add('hidden');
+    });
+
     function toast(msg: string) {
       if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
         (window as any).__ITSME_SHOW_TOAST__(msg);
       }
+      if (msg.startsWith('❌')) showBanner(msg, 'err');
+      else if (msg.startsWith('✅') || msg.startsWith('✓')) showBanner(msg, 'ok');
     }
 
     function esc(str: any) {
@@ -1413,7 +1833,84 @@ const { BASE_URL } = import.meta.env;
         .replace(/"/g, '&quot;');
     }
 
-    async function apiPost(body: Record<string, any>) {
+    function normalizeCode(raw: string): string {
+      const s = String(raw || '').trim().toUpperCase().replace(/^#/, '');
+      if (!s) return '';
+      const m = s.match(/^(?:ITSME[-_\s]*)?0*(\d+)$/i);
+      if (m) {
+        const num = Number.parseInt(m[1], 10);
+        if (!Number.isNaN(num) && num > 0) return `ITSME-${String(num).padStart(3, '0')}`;
+      }
+      return s;
+    }
+
+    // Safe Re-Auth Popup: NEVER kicks user out or erases their unsaved form edits!
+    function promptSafeReauth(): Promise<string> {
+      return new Promise((resolve, reject) => {
+        const modal = document.getElementById('reauth-modal')!;
+        const form = document.getElementById('reauth-form') as HTMLFormElement;
+        const input = document.getElementById('reauth-pw-input') as HTMLInputElement;
+        const errEl = document.getElementById('reauth-error')!;
+        const submitBtn = document.getElementById('reauth-submit-btn') as HTMLButtonElement;
+        const closeBtn = document.getElementById('reauth-close-btn')!;
+        const cancelBtn = document.getElementById('reauth-cancel-btn')!;
+
+        errEl.classList.add('hidden');
+        input.value = '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => input.focus(), 60);
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          form.onsubmit = null;
+          closeBtn.onclick = null;
+          cancelBtn.onclick = null;
+        };
+
+        const cancel = () => {
+          cleanup();
+          reject(new Error('Đã hủy xác nhận lại — dữ liệu trên màn hình vẫn được giữ nguyên, bạn có thể bấm Lưu lại sau!'));
+        };
+
+        closeBtn.onclick = cancel;
+        cancelBtn.onclick = cancel;
+
+        form.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const pw = input.value.trim();
+          if (!pw) return;
+          errEl.classList.add('hidden');
+          submitBtn.disabled = true;
+          try {
+            const res = await fetch(webhook, {
+              method: 'POST',
+              redirect: 'follow',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'adminLogin', password: pw, lightweight: true }),
+            });
+            const data = await res.json();
+            if (!data?.ok || !data.token) {
+              throw new Error(data?.error || 'Sai mật khẩu Admin.');
+            }
+            adminToken = data.token;
+            localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+            sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+            if (data.adminHeartEmail) localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail);
+            cleanup();
+            resolve(adminToken);
+          } catch (e: any) {
+            errEl.textContent = e?.message || 'Sai mật khẩu';
+            errEl.classList.remove('hidden');
+          } finally {
+            submitBtn.disabled = false;
+          }
+        };
+      });
+    }
+
+    async function apiPost(body: Record<string, any>, isRetry = false): Promise<any> {
       const res = await fetch(webhook, {
         method: 'POST',
         redirect: 'follow',
@@ -1432,8 +1929,13 @@ const { BASE_URL } = import.meta.env;
         );
       }
       if (data?.authError) {
+        // Nếu đang mở sẵn dashboard (tránh mất công nhập liệu!), mở popup xác thực lại và TỰ ĐỘNG THỬ LẠI LỆNH LƯU!
+        if (!dashboard.classList.contains('hidden') && !isRetry) {
+          await promptSafeReauth();
+          return apiPost(body, true);
+        }
         handleLogout(false);
-        throw new Error(data.error || 'Authentication expired');
+        throw new Error(data.error || 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!');
       }
       if (!data?.ok) {
         throw new Error(data?.error || 'Request failed');
@@ -1443,6 +1945,8 @@ const { BASE_URL } = import.meta.env;
 
     function showUnlocked(fullState: any) {
       state = fullState;
+      const heartEmail = fullState?.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com';
+      localStorage.setItem(ADMIN_EMAIL_KEY, heartEmail);
       loginScreen.classList.add('hidden');
       dashboard.classList.remove('hidden');
       renderAll();
@@ -1451,6 +1955,8 @@ const { BASE_URL } = import.meta.env;
     function handleLogout(notify = true) {
       adminToken = '';
       state = null;
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+      localStorage.removeItem(ADMIN_EMAIL_KEY);
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       stopPcAutoPoll();
       dashboard.classList.add('hidden');
@@ -1502,7 +2008,9 @@ const { BASE_URL } = import.meta.env;
           throw new Error(data?.error || 'Sai mật khẩu Admin.');
         }
         adminToken = data.token;
+        localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
         sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+        if (data.adminHeartEmail) localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail);
         showUnlocked(data.state);
         toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
       } catch (err: any) {
@@ -1527,6 +2035,8 @@ const { BASE_URL } = import.meta.env;
       if (sheetLink && state.spreadsheetUrl) sheetLink.href = state.spreadsheetUrl;
 
       renderOverview();
+      renderPinnedPanel();
+      renderStorageAndStudioPanel();
       renderLuckyForm();
       renderMarketingForm();
       renderPromoLinks();
@@ -1537,6 +2047,342 @@ const { BASE_URL } = import.meta.env;
       renderPcSync();
       updateUtmPreview();
     }
+
+    // ==================== PINNED TOP DESIGNS PANEL ====================
+    function renderPinnedCards() {
+      const wrap = document.getElementById('pin-cards-list');
+      const badge = document.getElementById('adm-tab-pin-count');
+      if (badge) badge.textContent = String(workingPinnedCodes.length);
+      if (!wrap) return;
+      if (workingPinnedCodes.length === 0) {
+        wrap.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-rule bg-paper/60 p-5 text-center text-xs text-muted">Chưa có mẫu nào được ghim đầu trang (Website đang xếp theo thứ tự mới đăng lên trước). Hãy nhập mã <code>051</code> ở trên hoặc bấm nút ♡ trên trang chủ để ghim!</div>`;
+        return;
+      }
+      wrap.innerHTML = workingPinnedCodes
+        .map((code, idx) => {
+          const item = catalogMap.get(code.toUpperCase());
+          const thumbHtml = item?.thumb
+            ? `<img src="${esc(item.thumb)}" alt="${esc(code)}" class="h-12 w-12 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-1" />`
+            : `<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-rule bg-paper-2 text-xs font-bold text-accent">#${idx + 1}</div>`;
+          return `
+            <div class="flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-paper p-2.5">
+              ${thumbHtml}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">#${idx + 1}</span>
+                  <span class="truncate font-mono text-xs font-bold text-ink">${esc(code)}</span>
+                </div>
+                <p class="mt-0.5 text-[10px] text-muted">${item ? 'Khớp kho mẫu Web' : 'Mã nhập tay'}</p>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-pin-up="${idx}" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-1.5 py-1 text-[11px] hover:border-accent disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" data-pin-down="${idx}" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-1.5 py-1 text-[11px] hover:border-accent disabled:opacity-30" ${idx === workingPinnedCodes.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" data-pin-del="${idx}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-1.5 py-1 text-[11px] text-red-400 hover:bg-red-500/20">✕</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      wrap.querySelectorAll<HTMLButtonElement>('[data-pin-up]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const i = Number(b.dataset.pinUp);
+          if (i > 0) {
+            [workingPinnedCodes[i - 1], workingPinnedCodes[i]] = [workingPinnedCodes[i], workingPinnedCodes[i - 1]];
+            renderPinnedCards();
+          }
+        });
+      });
+      wrap.querySelectorAll<HTMLButtonElement>('[data-pin-down]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const i = Number(b.dataset.pinDown);
+          if (i < workingPinnedCodes.length - 1) {
+            [workingPinnedCodes[i + 1], workingPinnedCodes[i]] = [workingPinnedCodes[i], workingPinnedCodes[i + 1]];
+            renderPinnedCards();
+          }
+        });
+      });
+      wrap.querySelectorAll<HTMLButtonElement>('[data-pin-del]').forEach((b) => {
+        b.addEventListener('click', () => {
+          workingPinnedCodes.splice(Number(b.dataset.pinDel), 1);
+          renderPinnedCards();
+        });
+      });
+    }
+
+    function renderPinnedPanel() {
+      const pin = state.pinned || {};
+      workingPinnedCodes = Array.isArray(pin.codes) ? [...pin.codes] : [];
+      const emailEl = document.getElementById('pin-heart-email') as HTMLInputElement | null;
+      if (emailEl) emailEl.value = pin.adminHeartEmail || 'itsmestyle102@gmail.com';
+
+      const sel = document.getElementById('pin-catalog-select') as HTMLSelectElement | null;
+      if (sel && sel.options.length === 0) {
+        sel.innerHTML = catalog
+          .map((c) => `<option value="${esc(c.title)}">${esc(c.title)}</option>`)
+          .join('');
+      }
+      renderPinnedCards();
+    }
+
+    function addCodesToPinned(rawStr: string) {
+      const parts = rawStr.split(/[,;\s\n]+/).map(normalizeCode).filter(Boolean);
+      if (parts.length === 0) return;
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const c = parts[i];
+        workingPinnedCodes = [c, ...workingPinnedCodes.filter((x) => x !== c)];
+      }
+      renderPinnedCards();
+    }
+
+    document.getElementById('pin-quick-add-btn')?.addEventListener('click', () => {
+      const inp = document.getElementById('pin-quick-input') as HTMLInputElement;
+      addCodesToPinned(inp.value);
+      inp.value = '';
+    });
+    document.getElementById('pin-quick-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const inp = e.currentTarget as HTMLInputElement;
+        addCodesToPinned(inp.value);
+        inp.value = '';
+      }
+    });
+    document.getElementById('pin-pick-btn')?.addEventListener('click', () => {
+      const sel = document.getElementById('pin-catalog-select') as HTMLSelectElement;
+      if (sel?.value) addCodesToPinned(sel.value);
+    });
+    document.getElementById('pin-clear-all-btn')?.addEventListener('click', () => {
+      workingPinnedCodes = [];
+      renderPinnedCards();
+    });
+    document.getElementById('pin-save-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('pin-save-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const email = (document.getElementById('pin-heart-email') as HTMLInputElement)?.value || 'itsmestyle102@gmail.com';
+        const res = await apiPost({
+          action: 'adminSavePinned',
+          data: { codes: workingPinnedCodes, adminHeartEmail: email },
+        });
+        state.pinned = res.pinned;
+        localStorage.setItem(ADMIN_EMAIL_KEY, res.pinned?.adminHeartEmail || email);
+        clearPublicSiteCaches();
+        renderPinnedPanel();
+        toast(`✅ Đã lưu ${workingPinnedCodes.length} mẫu ưu tiên đầu trang lên Google Sheet & Website!`);
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ==================== 3-PROVIDER STORAGE + STUDIO 3D/AR PANEL ====================
+    function appendColorRow(c?: any) {
+      const wrap = document.getElementById('stu-colors-list');
+      if (!wrap) return;
+      const col = c || { id: '', nameVi: '', nameEn: '', hex: '#38bdf8' };
+      const row = document.createElement('div');
+      row.className = 'stu-color-row flex items-center gap-2 rounded-xl border border-rule bg-paper p-2';
+      row.innerHTML = `
+        <input type="color" data-col-hex class="h-8 w-10 shrink-0 cursor-pointer rounded border border-rule bg-transparent" value="${esc(col.hex || '#18191d')}" />
+        <input type="text" data-col-vi class="adm-input flex-1 text-xs" placeholder="Tên VI (vd: Xanh Navy)" value="${esc(col.nameVi)}" />
+        <input type="text" data-col-en class="adm-input flex-1 text-xs" placeholder="Name EN (Navy)" value="${esc(col.nameEn)}" />
+        <button type="button" data-col-del class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs text-red-400">✕</button>
+      `;
+      row.querySelector('[data-col-del]')?.addEventListener('click', () => row.remove());
+      wrap.appendChild(row);
+    }
+
+    function appendSeoCollectionRow(item?: any) {
+      const wrap = document.getElementById('stu-cols-list');
+      if (!wrap) return;
+      const c = item || { slug: '', titleVi: '', titleEn: '', descVi: '', descEn: '', keywords: '', badge: 'Hot' };
+      const row = document.createElement('div');
+      row.className = 'stu-col-row rounded-xl border border-rule bg-paper p-3 space-y-2';
+      row.innerHTML = `
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-12">
+          <input type="text" data-sc-title-vi class="adm-input text-xs md:col-span-4" placeholder="Tiêu đề VI (vd: In áo lớp Huế lấy nhanh)" value="${esc(c.titleVi)}" />
+          <input type="text" data-sc-title-en class="adm-input text-xs md:col-span-4" placeholder="Title EN" value="${esc(c.titleEn)}" />
+          <input type="text" data-sc-keywords class="adm-input text-xs md:col-span-2" placeholder="Từ khóa lọc mẫu (vd: huế, lớp)" value="${esc(c.keywords)}" />
+          <input type="text" data-sc-badge class="adm-input text-xs md:col-span-1" placeholder="Badge" value="${esc(c.badge || 'Hot')}" />
+          <button type="button" data-sc-del class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs text-red-400 md:col-span-1">Xóa</button>
+        </div>
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <textarea data-sc-desc-vi rows="2" class="adm-input text-xs" placeholder="Mô tả SEO Tiếng Việt...">${esc(c.descVi)}</textarea>
+          <textarea data-sc-desc-en rows="2" class="adm-input text-xs" placeholder="SEO Description English...">${esc(c.descEn)}</textarea>
+        </div>
+      `;
+      row.querySelector('[data-sc-del]')?.addEventListener('click', () => row.remove());
+      wrap.appendChild(row);
+    }
+
+    function renderStorageAndStudioPanel() {
+      const st = state.storage || {};
+      const activeProv = st.activeProvider || 'cloudinary';
+      document.querySelectorAll<HTMLInputElement>('input[name="st-provider"]').forEach((r) => {
+        r.checked = r.value === activeProv;
+        r.closest('.st-provider-card')?.classList.toggle('border-accent', r.checked);
+        r.closest('.st-provider-card')?.classList.toggle('bg-accent/8', r.checked);
+      });
+
+      const setVal = (id: string, v: any) => {
+        const el = document.getElementById(id) as HTMLInputElement | null;
+        if (el) el.value = String(v ?? '');
+      };
+      setVal('st-worker-url', st.gdriveWorkerUrl || '');
+      setVal('st-r2-url', st.r2PublicUrl || '');
+      setVal('st-fallback', Array.isArray(st.fallbackOrder) ? st.fallbackOrder.join(',') : 'cloudinary,gdrive,r2');
+
+      const ms = st.mediaStats || {};
+      const totalCatalog = catalog.length;
+      const driveTotal = Math.max(ms.withDrive || 0, catalog.filter((x) => x.hasDrive).length);
+      const r2Total = Math.max(ms.withR2 || 0, catalog.filter((x) => x.hasR2).length);
+      const setTxt = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('st-stat-cld', `✅ Đang sẵn sàng: ${totalCatalog}/${totalCatalog} mẫu`);
+      setTxt('st-stat-drv', driveTotal > 0 ? `✅ Đã ánh xạ Drive: ${driveTotal}/${totalCatalog} mẫu` : `ℹ️ Chưa đồng bộ (chạy 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat phím 1)`);
+      setTxt('st-stat-r2', r2Total > 0 ? `✅ Đã chuyển sang R2: ${r2Total}/${totalCatalog} mẫu` : `🧰 Khung sẵn sàng (chạy phím 2 khi đã bật R2)`);
+
+      const folders = state.driveFolders || {};
+      const setHref = (id: string, url?: string) => {
+        const a = document.getElementById(id) as HTMLAnchorElement | null;
+        if (a && url) a.href = url;
+      };
+      setHref('drv-link-products', folders.products);
+      setHref('drv-link-prints', folders.prints);
+      setHref('drv-link-mockups', folders.mockups);
+      setHref('drv-link-models3d', folders.models3d);
+      setHref('drv-link-promos', folders.promos || state.promoDriveFolderUrl);
+
+      // Studio 3D/AR & Colors
+      const stu = state.studio || {};
+      const cChk = document.getElementById('stu-color-enabled') as HTMLInputElement | null;
+      const dChk = document.getElementById('stu-3d-enabled') as HTMLInputElement | null;
+      if (cChk) cChk.checked = stu.colorChangerEnabled !== false;
+      if (dChk) dChk.checked = stu.studio3dEnabled !== false;
+      setVal('stu-glb-url', stu.model3dUrl || '');
+
+      const colorsWrap = document.getElementById('stu-colors-list');
+      if (colorsWrap) {
+        colorsWrap.innerHTML = '';
+        const colors = Array.isArray(stu.colors) && stu.colors.length > 0 ? stu.colors : defaultColors;
+        colors.forEach((c: any) => appendColorRow(c));
+      }
+
+      const colsWrap = document.getElementById('stu-cols-list');
+      if (colsWrap) {
+        colsWrap.innerHTML = '';
+        const cols = Array.isArray(stu.seoCollections) && stu.seoCollections.length > 0 ? stu.seoCollections : defaultCollections;
+        cols.forEach((c: any) => appendSeoCollectionRow(c));
+      }
+    }
+
+    document.querySelectorAll<HTMLInputElement>('input[name="st-provider"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        document.querySelectorAll<HTMLInputElement>('input[name="st-provider"]').forEach((x) => {
+          x.closest('.st-provider-card')?.classList.toggle('border-accent', x.checked);
+          x.closest('.st-provider-card')?.classList.toggle('bg-accent/8', x.checked);
+        });
+      });
+    });
+
+    document.getElementById('stu-add-color-btn')?.addEventListener('click', () => appendColorRow());
+    document.getElementById('stu-add-col-btn')?.addEventListener('click', () => appendSeoCollectionRow());
+
+    document.getElementById('st-scan-drive-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('st-scan-drive-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await apiPost({ action: 'adminScanDriveProducts' });
+        state.storage = res.storage;
+        clearPublicSiteCaches();
+        renderStorageAndStudioPanel();
+        toast(`☁️ Đã quét Drive: ${res.scan?.productsMapped || 0} ảnh SP + ${res.scan?.printsMapped || 0} hình in PNG!`);
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('st-save-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('st-save-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const activeProvider =
+          (document.querySelector('input[name="st-provider"]:checked') as HTMLInputElement)?.value || 'cloudinary';
+        const res = await apiPost({
+          action: 'adminSaveStorage',
+          data: {
+            activeProvider,
+            gdriveWorkerUrl: (document.getElementById('st-worker-url') as HTMLInputElement)?.value || '',
+            r2PublicUrl: (document.getElementById('st-r2-url') as HTMLInputElement)?.value || '',
+            fallbackOrder: (document.getElementById('st-fallback') as HTMLInputElement)?.value || 'cloudinary,gdrive,r2',
+          },
+        });
+        state.storage = res.storage;
+        clearPublicSiteCaches();
+        renderStorageAndStudioPanel();
+        toast(`✅ Đã bật nguồn lưu trữ ảnh "${activeProvider.toUpperCase()}" trên Website & Google Sheet!`);
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('stu-save-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('stu-save-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const colors: any[] = [];
+        document.querySelectorAll<HTMLElement>('#stu-colors-list .stu-color-row').forEach((row, i) => {
+          const hex = (row.querySelector('[data-col-hex]') as HTMLInputElement)?.value || '#18191d';
+          const nameVi = (row.querySelector('[data-col-vi]') as HTMLInputElement)?.value?.trim() || '';
+          const nameEn = (row.querySelector('[data-col-en]') as HTMLInputElement)?.value?.trim() || nameVi;
+          if (nameVi) {
+            const id = nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `color-${i + 1}`;
+            colors.push({ id, nameVi, nameEn, hex });
+          }
+        });
+
+        const seoCollections: any[] = [];
+        document.querySelectorAll<HTMLElement>('#stu-cols-list .stu-col-row').forEach((row, i) => {
+          const titleVi = (row.querySelector('[data-sc-title-vi]') as HTMLInputElement)?.value?.trim() || '';
+          if (!titleVi) return;
+          const titleEn = (row.querySelector('[data-sc-title-en]') as HTMLInputElement)?.value?.trim() || titleVi;
+          const slug = titleEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `bo-suu-tap-${i + 1}`;
+          seoCollections.push({
+            slug,
+            titleVi,
+            titleEn,
+            descVi: (row.querySelector('[data-sc-desc-vi]') as HTMLTextAreaElement)?.value?.trim() || '',
+            descEn: (row.querySelector('[data-sc-desc-en]') as HTMLTextAreaElement)?.value?.trim() || '',
+            keywords: (row.querySelector('[data-sc-keywords]') as HTMLInputElement)?.value?.trim() || '',
+            badge: (row.querySelector('[data-sc-badge]') as HTMLInputElement)?.value?.trim() || 'Hot',
+          });
+        });
+
+        const res = await apiPost({
+          action: 'adminSaveStudioConfig',
+          data: {
+            colorChangerEnabled: (document.getElementById('stu-color-enabled') as HTMLInputElement)?.checked !== false,
+            colors: colors.length > 0 ? colors : defaultColors,
+            studio3dEnabled: (document.getElementById('stu-3d-enabled') as HTMLInputElement)?.checked !== false,
+            model3dUrl: (document.getElementById('stu-glb-url') as HTMLInputElement)?.value || '',
+            seoCollections,
+          },
+        });
+        state.studio = res.studio;
+        clearPublicSiteCaches();
+        renderStorageAndStudioPanel();
+        toast('✅ Đã lưu Bảng Màu Áo, 3D/AR & Bộ Sưu Tập SEO lên Website!');
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     function renderOverview() {
       const st = state.stats || {};
@@ -2042,7 +2888,7 @@ const { BASE_URL } = import.meta.env;
         });
         const res = await apiPost({ action: 'adminSavePromoLinks', items });
         state.promoLinks = res.promoLinks;
-        localStorage.removeItem('itsme-site-config-v3');
+        clearPublicSiteCaches();
         renderPromoLinks();
         toast('✅ Đã lưu toàn bộ Link Quảng Bá & KOL lên Website!');
       } catch (err: any) {
@@ -2344,23 +3190,28 @@ const { BASE_URL } = import.meta.env;
           synonyms,
         };
 
-        const res = await apiPost({ action: 'adminSaveMarketing', data: payload });
-        state.marketing = res.marketing;
-
-        // Also save Flash Sale Countdown config (Sheet 05 rows 26-29)
         const fsPayload = {
           enabled: (document.getElementById('fs-enabled') as HTMLInputElement)?.checked || false,
           endRaw: (document.getElementById('fs-end-raw') as HTMLInputElement)?.value || '',
           labelVi: (document.getElementById('fs-label-vi') as HTMLInputElement)?.value || 'Ưu đãi kết thúc sau',
           labelEn: (document.getElementById('fs-label-en') as HTMLInputElement)?.value || 'Sale ends in',
         };
-        try {
-          const fsRes = await apiPost({ action: 'adminSaveFlashSale', data: fsPayload });
-          state.flashSale = fsRes.flashSale;
-        } catch {}
 
-        localStorage.removeItem('itsme-site-config-v3');
-        toast('✅ Đã lưu Marketing, SEO, Flash Sale & Từ đồng nghĩa lên Google Sheet!');
+        // Lưu gộp Marketing + SEO + Đồng nghĩa + Flash Sale trong 1 request nguyên tử duy nhất!
+        const res = await apiPost({ action: 'adminSaveMarketing', data: payload, flashSale: fsPayload });
+        state.marketing = res.marketing;
+        if (res.flashSale) {
+          state.flashSale = res.flashSale;
+        } else {
+          // Tương thích ngược nếu Apps Script chưa dán bản mới
+          try {
+            const fsRes = await apiPost({ action: 'adminSaveFlashSale', data: fsPayload });
+            state.flashSale = fsRes.flashSale;
+          } catch {}
+        }
+
+        clearPublicSiteCaches();
+        toast('✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Từ đồng nghĩa lên Google Sheet!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -2498,7 +3349,7 @@ const { BASE_URL } = import.meta.env;
     document.getElementById('ov-touch-btn')?.addEventListener('click', async () => {
       try {
         await apiPost({ action: 'adminTouchUpdated' });
-        localStorage.removeItem('itsme-site-config-v3');
+        clearPublicSiteCaches();
         toast('✅ Đã ghi dấu cập nhật mới nhất cho Website!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);

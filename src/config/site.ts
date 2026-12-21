@@ -36,6 +36,73 @@ export interface SiteMarketingConfig {
   synonyms: SynonymRule[];
 }
 
+export interface ShirtColorOption {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  hex: string;
+  mockupUrl?: string;
+}
+
+export interface SeoCollectionItem {
+  slug: string;
+  titleVi: string;
+  titleEn: string;
+  descVi: string;
+  descEn: string;
+  keywords: string;
+  badge?: string;
+}
+
+export const DEFAULT_SHIRT_COLORS: ShirtColorOption[] = [
+  { id: 'black', nameVi: 'Đen', nameEn: 'Black', hex: '#18191d' },
+  { id: 'white', nameVi: 'Trắng', nameEn: 'White', hex: '#f4f5f7' },
+  { id: 'cream', nameVi: 'Kem / Be', nameEn: 'Cream', hex: '#ece2cf' },
+  { id: 'heather-gray', nameVi: 'Xám Tiêu', nameEn: 'Heather Gray', hex: '#9ca3af' },
+  { id: 'navy', nameVi: 'Xanh Navy', nameEn: 'Navy Blue', hex: '#1e2f4d' },
+  { id: 'forest', nameVi: 'Xanh Rêu', nameEn: 'Forest Green', hex: '#2e4738' },
+  { id: 'burgundy', nameVi: 'Đỏ Đô', nameEn: 'Burgundy', hex: '#6e1d2a' },
+  { id: 'coffee', nameVi: 'Nâu Café', nameEn: 'Coffee Brown', hex: '#5b4032' },
+  { id: 'pastel-pink', nameVi: 'Hồng Pastel', nameEn: 'Pastel Pink', hex: '#f2c2cf' },
+  { id: 'cobalt', nameVi: 'Xanh Dương', nameEn: 'Cobalt Blue', hex: '#2a5ea1' },
+];
+
+export const DEFAULT_SEO_COLLECTIONS: SeoCollectionItem[] = [
+  {
+    slug: 'in-ao-lop-hue',
+    titleVi: 'In Áo Lớp & Đồng Phục Nhóm Huế Lấy Nhanh',
+    titleEn: 'Fast Class & Group Custom Tees in Hue',
+    descVi:
+      'Thiết kế áo lớp, áo CLB, đồng phục team building miễn phí 100% tại 80 Bà Triệu, TP. Huế. In DTG sắc nét, bền màu, nhận in từ 1 chiếc.',
+    descEn:
+      '100% free custom artwork for school classes, clubs & team outings in Hue. Crisp breathable DTG printing with no minimum order.',
+    keywords: 'áo lớp, đồng phục, nhóm, team, club',
+    badge: 'Hot',
+  },
+  {
+    slug: 'ao-qua-luu-niem-hue',
+    titleVi: 'Áo Thun Quà Lưu Niệm Huế — Local Pride Độc Bản',
+    titleEn: 'Hue Souvenir & Local Pride Graphic Tees',
+    descVi:
+      'Bộ sưu tập áo in hình Cố Đô Huế, cà phê muối, sông Hương, Đại Nội mang đậm dấu ấn xứ Huế — món quà cực chất cho khách du lịch.',
+    descEn:
+      'Original Hue Imperial City, Salt Coffee & Perfume River artwork tees — memorable wearable souvenirs printed fresh in Hue.',
+    keywords: 'huế, cố đô, du lịch, cà phê, việt nam',
+    badge: 'Huế',
+  },
+  {
+    slug: 'in-ao-doi-theo-yeu-cau',
+    titleVi: 'In Áo Đôi & In Ảnh Cá Nhân Từ 1 Cái',
+    titleEn: 'Couple Tees & Custom Photo Printing from 1 Shirt',
+    descVi:
+      'Biến ảnh kỷ niệm, thú cưng hoặc câu nói riêng của 2 bạn thành áo thun DTG mềm mịn — lấy ngay trong ngày tại ITSME Huế.',
+    descEn:
+      'Turn favorite memories, pet photos, or custom quotes into soft DTG graphic tees with same-day pickup at ITSME Hue.',
+    keywords: 'áo đôi, couple, in ảnh cá nhân, thú cưng',
+    badge: 'Couple',
+  },
+];
+
 export const SITE_CONFIG = {
   brand: 'ITSME',
   siteUrl: 'https://itsme102.pages.dev',
@@ -43,6 +110,7 @@ export const SITE_CONFIG = {
   defaultOgImageWidth: 1200,
   defaultOgImageHeight: 675,
   email: 'Itsmestyle102@gmail.com',
+  adminHeartEmail: 'itsmestyle102@gmail.com',
   zaloPhone: '039 235 0929',
   zaloUrl: 'https://zalo.me/0392350929',
   addressVi: '80 Bà Triệu, TP. Huế',
@@ -51,7 +119,7 @@ export const SITE_CONFIG = {
   openHours: '08:30 – 21:30 hàng ngày',
   googleSheetWebhookUrl:
     'https://script.google.com/macros/s/AKfycbxu0AMSvr1fcV2hPxk9NoFP62vqo1O4bzJuUp_cawTwyAyuabs8jhuVkNWCEW1HOWY/exec',
-  cacheKey: 'itsme-site-config-v3',
+  cacheKey: 'itsme-site-config-v4',
 };
 
 export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {

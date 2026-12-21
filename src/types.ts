@@ -11,4 +11,7 @@ export interface ImageData {
   uploadedAt?: string;
   photographer: string;
   photographerLink?: string;
+  driveId?: string;
+  r2Key?: string;
+  printPngUrl?: string;
 }

@@ -24,6 +24,9 @@ const gallery = defineCollection({
     uploadedAt: z.string().optional(),
     photographer: z.string(),
     photographerLink: z.string().optional(),
+    driveId: z.string().optional(),
+    r2Key: z.string().optional(),
+    printPngUrl: z.string().optional(),
   }),
 });
 
