@@ -636,6 +636,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     categoryOverrides?: Record<string, string[]>;
     storage?: any;
     studio?: any;
+    survey?: any;
+    source?: string;
   }
 
   const DEFAULT_CONFIG: LuckyConfig = {
@@ -675,7 +677,10 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     if (!cfg.fetchedAt) return true;
     const ageMs = Date.now() - cfg.fetchedAt;
     const now = new Date();
-    const ttl = now.getDay() === 5 ? 60_000 : 180_000;
+    const cfgMin = Number(cfg.survey?.cacheMinutes);
+    const defaultTtl =
+      Number.isFinite(cfgMin) && cfgMin >= 1 && cfgMin <= 10 ? cfgMin * 60_000 : 180_000;
+    const ttl = now.getDay() === 5 ? Math.min(60_000, defaultTtl) : defaultTtl;
     return ageMs > ttl;
   }
 
@@ -897,6 +902,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
             : {},
         storage: data.storage || null,
         studio: data.studio || null,
+        survey: data.survey && typeof data.survey === 'object' ? data.survey : null,
+        source: data.source || '',
       };
     }
 
@@ -927,11 +934,13 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       }
 
       try {
-        // 1. Ưu tiên Cloudflare R2 Edge Config (< 100ms, chịu tải TikTok không giới hạn!)
+        // 1. Ưu tiên Cloudflare R2 Edge Config (< 100ms, chịu tải bài Facebook/TikTok hàng nghìn người bấm cùng lúc mà KHÔNG gọi Apps Script!)
         let edgeAppliedAt = 0;
+        let edgeSucceeded = false;
         if (edgeConfigUrl && !manual) {
           const edgeCfg = await fetchEdgeFastConfig();
           if (edgeCfg) {
+            edgeSucceeded = true;
             edgeAppliedAt = Date.parse(edgeCfg.updatedAt || '') || 0;
             const curAt = Date.parse(liveConfig.updatedAt || '') || 0;
             if (edgeAppliedAt >= curAt || !liveConfig.fetchedAt) {
@@ -941,8 +950,12 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
           }
         }
 
-        // 2. Đồng bộ tiếp Google Apps Script (bản có CacheService) chỉ để kiểm tra nếu có cập nhật mới hơn từ Sheet!
-        if (webhook) {
+        // 2. Chỉ gọi Google Apps Script khi: người dùng bấm "Cập nhật" thủ công, HOẶC Edge chưa có dữ liệu survey/bị lỗi,
+        // giúp tránh nghẽn Google Sheet khi bài Facebook khai trương nhiều người bấm cùng lúc!
+        const shouldHitGas = Boolean(
+          webhook && (manual || !edgeSucceeded || !liveConfig?.survey),
+        );
+        if (shouldHitGas) {
           const url = `${webhook}?action=getConfig&_t=${Date.now()}`;
           const res = await fetch(url, { method: 'GET', redirect: 'follow' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);

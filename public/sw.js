@@ -20,7 +20,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/admin')) return; // covers /admin and /admin1
+  if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/ql')) return; // covers /admin, /admin1, /ql
 
   event.respondWith(
     fetch(req)

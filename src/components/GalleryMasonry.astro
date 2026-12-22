@@ -184,6 +184,14 @@ function normalizeSearchStr(input: string): string {
               >
                 100<span class="hidden sm:inline lang-vi"> ảnh</span>
               </button>
+              <button
+                type="button"
+                data-page-size-btn="all"
+                title="Hiển thị toàn bộ ảnh đang có / Show all designs"
+                class="page-size-btn cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
+              >
+                All<span class="hidden md:inline text-[10px] opacity-80"> (<span data-all-count>{images.length}</span>)</span>
+              </button>
             </div>
           </div>
         </div>
@@ -398,6 +406,13 @@ function normalizeSearchStr(input: string): string {
               <span class="lang-vi">100 ảnh</span>
               <span class="lang-en">100</span>
             </button>
+            <button
+              type="button"
+              data-page-size-btn="all"
+              class="page-size-btn cursor-pointer rounded-full px-3 py-1 font-medium transition-colors"
+            >
+              <span>All (<span data-all-count>{images.length}</span>)</span>
+            </button>
           </div>
         </div>
       </>
@@ -500,8 +515,13 @@ function normalizeSearchStr(input: string): string {
     if (!root || root.dataset.bound === 'true') return;
     root.dataset.bound = 'true';
 
-    const storedSize = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY) || root.dataset.pageSize || 50);
-    let pageSize = storedSize === 100 ? 100 : 50;
+    const rawStoredSize = String(localStorage.getItem(PAGE_SIZE_STORAGE_KEY) || root.dataset.pageSize || '50').toLowerCase();
+    let pageSizeMode: '50' | '100' | 'all' =
+      rawStoredSize === 'all' ? 'all' : rawStoredSize === '100' ? '100' : '50';
+    function getEffectivePageSize(): number {
+      if (pageSizeMode === 'all') return Math.max(1, filtered.length || orderedItems.length || 99999);
+      return pageSizeMode === '100' ? 100 : 50;
+    }
 
     const baseItems = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
     let orderedItems = [...baseItems];
@@ -608,26 +628,38 @@ function normalizeSearchStr(input: string): string {
 
     function syncPageSizeButtons() {
       pageSizeBtns.forEach((btn) => {
-        const val = Number(btn.dataset.pageSizeBtn || 50);
-        btn.classList.toggle('is-active', val === pageSize);
-        btn.setAttribute('aria-pressed', val === pageSize ? 'true' : 'false');
+        const val = String(btn.dataset.pageSizeBtn || '50').toLowerCase();
+        const isActive = val === pageSizeMode;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+      root.querySelectorAll('[data-all-count]').forEach((el) => {
+        el.textContent = String(filtered.length);
       });
     }
 
     pageSizeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextSize = Number(btn.dataset.pageSizeBtn || 50) === 100 ? 100 : 50;
-        if (nextSize === pageSize) return;
-        pageSize = nextSize;
-        localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(pageSize));
+        const rawVal = String(btn.dataset.pageSizeBtn || '50').toLowerCase();
+        const nextMode: '50' | '100' | 'all' =
+          rawVal === 'all' ? 'all' : rawVal === '100' ? '100' : '50';
+        if (nextMode === pageSizeMode) return;
+        pageSizeMode = nextMode;
+        localStorage.setItem(PAGE_SIZE_STORAGE_KEY, pageSizeMode);
         currentPage = 1;
         syncPageSizeButtons();
         render(false);
         if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
           const isEn = document.documentElement.dataset.lang === 'en';
-          (window as any).__ITSME_SHOW_TOAST__(
-            isEn ? `Showing ${pageSize} designs per page` : `Đã chuyển sang hiển thị ${pageSize} ảnh / trang`,
-          );
+          const msg =
+            pageSizeMode === 'all'
+              ? isEn
+                ? `Showing all ${filtered.length} designs`
+                : `Đã chuyển sang hiển thị tất cả (${filtered.length} ảnh)`
+              : isEn
+                ? `Showing ${pageSizeMode} designs per page`
+                : `Đã chuyển sang hiển thị ${pageSizeMode} ảnh / trang`;
+          (window as any).__ITSME_SHOW_TOAST__(msg);
         }
       });
     });
@@ -695,11 +727,12 @@ function normalizeSearchStr(input: string): string {
 
     function render(shouldScroll = false) {
       if (orderedItems.length === 0) return;
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      const effSize = getEffectivePageSize();
+      const totalPages = pageSizeMode === 'all' ? 1 : Math.max(1, Math.ceil(filtered.length / effSize));
       if (currentPage > totalPages) currentPage = totalPages;
 
-      const start = (currentPage - 1) * pageSize;
-      const end = start + pageSize;
+      const start = (currentPage - 1) * effSize;
+      const end = pageSizeMode === 'all' ? filtered.length : start + effSize;
       const pageItems = filtered.slice(start, end);
       const visibleSet = new Set(pageItems);
 
@@ -716,6 +749,9 @@ function normalizeSearchStr(input: string): string {
       if (shownCountEn) shownCountEn.textContent = String(shown);
       if (totalMatchedVi) totalMatchedVi.textContent = String(filtered.length);
       if (totalMatchedEn) totalMatchedEn.textContent = String(filtered.length);
+      root.querySelectorAll('[data-all-count]').forEach((el) => {
+        el.textContent = String(filtered.length);
+      });
 
       const rawQ = (searchInput?.value || '').trim();
       if (noResults) noResults.classList.toggle('hidden', filtered.length > 0);
@@ -841,7 +877,8 @@ function normalizeSearchStr(input: string): string {
     });
 
     nextBtn?.addEventListener('click', () => {
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      const effSize = getEffectivePageSize();
+      const totalPages = pageSizeMode === 'all' ? 1 : Math.max(1, Math.ceil(filtered.length / effSize));
       if (currentPage < totalPages) {
         currentPage += 1;
         render(true);

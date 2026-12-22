@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import AdminTooltip from './AdminTooltip.astro';
+import SurveyManagerSection from './SurveyManagerSection.astro';
 import {
   SITE_CONFIG,
   DEFAULT_SHIRT_COLORS,
@@ -296,6 +297,31 @@ const catalogItems = sortGalleryNewestFirst(
           </a>
 
           <a
+            id="adm-open-survey-sheet-top"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở nhanh File Google Sheet riêng lưu thông tin khách khảo sát 230K"
+            class="hidden items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/12 px-3 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-400/22"
+          >
+            <span>📋</span>
+            <span class="lang-vi">Sheet Data Khảo sát</span>
+            <span class="lang-en">Survey Sheet</span>
+          </a>
+
+          <a
+            href={withBase(BASE_URL, 'ql')}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở trang đối chiếu 1 chạm cho nhân sự tại quầy 80 Bà Triệu (/ql)"
+            class="inline-flex items-center gap-1 rounded-full border border-purple-400/45 bg-purple-500/12 px-3 py-1.5 text-xs font-semibold text-purple-300 transition-colors hover:bg-purple-500/25"
+          >
+            <span>🏪</span>
+            <span class="lang-vi">Quầy /ql</span>
+            <span class="lang-en">Counter /ql</span>
+          </a>
+
+          <a
             href={withBase(BASE_URL, isBackup ? 'admin' : 'admin1')}
             title={
               isBackup
@@ -342,6 +368,10 @@ const catalogItems = sortGalleryNewestFirst(
       >
         <button type="button" data-adm-tab="overview" title="Xem nhanh tổng số khách, kết quả bốc thăm tuần này và các nút thao tác 1 chạm" class="adm-tab-btn is-active cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📊 <span class="lang-vi">Tổng quan</span><span class="lang-en">Overview</span>
+        </button>
+        <button type="button" data-adm-tab="survey" title="Đối chiếu 1 chạm theo 4 số cuối SĐT, quản lý quà 230K, lọc tháng sinh nhật/Có-Không/Nguồn Tracking, bật tắt & sửa nội dung Form Khảo sát" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          🎁 <span class="lang-vi">Khảo sát 230K</span><span class="lang-en">Survey 230K</span>
+          <span id="adm-tab-survey-count" class="ml-1 rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">0</span>
         </button>
         <button type="button" data-adm-tab="pinned" title="Sắp xếp mẫu áo muốn ưu tiên đẩy lên vị trí #1, #2, #3 đầu trang (không giới hạn số lượng)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📌 <span class="lang-vi">Ghim đầu trang</span><span class="lang-en">Pinned Top</span>
@@ -538,12 +568,55 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
+        <!-- Opening Campaign Survey Quick Banner -->
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-400/12 via-orange-400/8 to-transparent p-4">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">
+              🎁 Chiến dịch Khai trương 80 Bà Triệu — Khảo sát 30 giây (Quà 230K)
+            </p>
+            <p id="ov-survey-summary" class="mt-1 text-xs text-muted">
+              Đang tải số liệu khảo sát 230K...
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="ov-open-survey-tab-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-90"
+            >
+              🎯 Quản lý &amp; Đối chiếu 1 chạm →
+            </button>
+            <a
+              id="ov-open-survey-sheet-btn"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hidden items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+            >
+              📊 Mở File Data Khảo Sát
+            </a>
+            <a
+              href={withBase(BASE_URL, 'ql')}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent hover:text-accent"
+            >
+              🏪 Trang Quầy /ql ↗
+            </a>
+          </div>
+        </div>
+
         <!-- Security Notice Banner -->
         <div class="rounded-2xl border border-accent/30 bg-accent/8 px-4 py-3 text-xs leading-relaxed text-muted">
           <strong class="text-ink">🔐 <span class="lang-vi">Nguyên tắc đồng bộ &amp; bảo mật:</span><span class="lang-en">Sync &amp; Security Principle:</span></strong>
           <span class="lang-vi"> Mọi thay đổi bạn lưu trên trang <code>/admin</code> này đều ghi trực tiếp vào file Google Sheet <strong>Data-Boc-Tham-ITSME</strong> (và ngược lại). Riêng <strong>Mật khẩu đăng nhập</strong> chỉ lưu tại ô <strong>B4</strong> của Sheet <code>05. Admin &amp; PC Sync</code> trên Google Drive để chủ shop tiện xem/đổi khi quên mà không lộ lên web.</span>
           <span class="lang-en"> Every change saved here writes directly to your Master Google Sheet <strong>Data-Boc-Tham-ITSME</strong> (and vice versa). Only the <strong>Admin Password</strong> stays exclusively inside cell <strong>B4</strong> of Sheet <code>05. Admin &amp; PC Sync</code> on your private Drive.</span>
         </div>
+      </div>
+
+      <!-- ==================== TAB 1A: OPENING CAMPAIGN SURVEY 230K & 1-TAP COUNTER CHECK-IN ==================== -->
+      <div data-adm-panel="survey" class="hidden space-y-5">
+        <SurveyManagerSection mode="admin" />
       </div>
 
       <!-- ==================== TAB 1B: PINNED TOP DESIGNS & ADMIN HEART (SHEET 05 B32:B33) ==================== -->
@@ -2665,6 +2738,7 @@ const catalogItems = sortGalleryNewestFirst(
               <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">08. Analytics:</strong> Nhật ký lượt xem Web, click đặt Zalo, từ khóa khách tìm thiếu.</div>
               <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">09. Media Map | Kho 3 Nền Tảng:</strong> Bản đồ link ảnh của từng mẫu trên 3 kho (Cloudflare R2, Cloudinary, Drive).</div>
               <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-emerald-300">10. Quick Uploads | Upload Nhanh:</strong> Lưu các mẫu ảnh đăng nhanh từ tab 📤 Upload nhanh (trạng thái <code>draft</code> / <code>published</code> / <code>hidden</code>).</div>
+              <div class="rounded-lg border border-amber-400/40 bg-amber-400/8 p-2.5"><strong class="text-amber-300">11. Survey | Khảo Sát Khai Trương:</strong> Bật/Tắt &amp; chỉnh nội dung Form 230K, danh sách Link/QR gắn nguồn Tracking (<code>?survey=open&amp;src=...</code>) &amp; liên kết tới file Data khảo sát riêng <code>Data-Khao-Sat-Khai-Truong-ITSME</code> + trang quầy <code>/ql</code> (mật khẩu tại Sheet 05 ô <strong>B7</strong>).</div>
             </div>
           </div>
 
@@ -3017,6 +3091,7 @@ const catalogItems = sortGalleryNewestFirst(
           mediaMap: overrideMap,
         },
         studio: state.studio || {},
+        survey: state.survey?.config || null,
       };
     }
 
@@ -3369,6 +3444,7 @@ const catalogItems = sortGalleryNewestFirst(
       if (sheetLink && state.spreadsheetUrl) sheetLink.href = state.spreadsheetUrl;
 
       renderOverview();
+      renderSurveyAdminTab();
       renderPinnedPanel();
       renderStorageAndStudioPanel();
       renderQuickUploadsPanel();
@@ -4570,7 +4646,77 @@ const catalogItems = sortGalleryNewestFirst(
       }
       setText('kpi-pc-status', pcOnline ? '🟢 Trực tuyến | Online' : '⚪ Chưa mở trên PC');
       setText('kpi-pc-exec', pc.status || '--');
+
+      const sv = state.survey;
+      const svStats = sv?.stats || { total: st.surveyTotal ?? 0, claimed: st.surveyClaimed ?? 0, pending: st.surveyPending ?? 0, yesCount: 0 };
+      setText('adm-tab-survey-count', String(svStats.total ?? 0));
+      setText(
+        'ov-survey-summary',
+        `Tổng ${svStats.total ?? 0} khách đã đăng ký • 🎁 Đã trao quà: ${svStats.claimed ?? 0} • ⏳ Chưa nhận: ${svStats.pending ?? 0} • ✅ Chọn Có: ${svStats.yesCount ?? 0} (${sv?.config?.enabled === false ? '⏸️ Form đang TẮT' : '🟢 Form đang BẬT trên Web'})`,
+      );
+      const topSvLink = document.getElementById('adm-open-survey-sheet-top') as HTMLAnchorElement | null;
+      const ovSvLink = document.getElementById('ov-open-survey-sheet-btn') as HTMLAnchorElement | null;
+      if (sv?.surveySheetUrl) {
+        if (topSvLink) {
+          topSvLink.href = sv.surveySheetUrl;
+          topSvLink.classList.remove('hidden');
+          topSvLink.classList.add('inline-flex');
+        }
+        if (ovSvLink) {
+          ovSvLink.href = sv.surveySheetUrl;
+          ovSvLink.classList.remove('hidden');
+          ovSvLink.classList.add('inline-flex');
+        }
+      }
     }
+
+    function renderSurveyAdminTab() {
+      const opts = {
+        getAuth: () => ({ token: adminToken, role: 'admin' }),
+        onAuthFail: () => {
+          toast('🔐 Phiên Admin hết hạn — vui lòng đăng nhập lại!');
+        },
+        onWorkspaceUpdated: (nextWs: any) => {
+          if (state && nextWs) {
+            state.survey = nextWs;
+            saveAdminStateCache(state);
+            renderOverview();
+          }
+        },
+      };
+      const mgr = (window as any).__ITSME_SURVEY_MGR__;
+      if (mgr) {
+        mgr.configure(opts);
+        if (state?.survey) mgr.setWorkspace(state.survey);
+      } else {
+        (window as any).__ITSME_SURVEY_MGR_PENDING__ = {
+          opts,
+          ws: state?.survey || null,
+          refreshSilent: false,
+          focusSearch: false,
+        };
+      }
+    }
+
+    document.getElementById('ov-open-survey-tab-btn')?.addEventListener('click', () => {
+      switchTab('survey');
+      (window as any).__ITSME_SURVEY_MGR__?.focusSearch?.();
+    });
+
+    window.addEventListener('itsme:survey-config-saved', (ev: any) => {
+      if (state && ev?.detail) {
+        state.survey = ev.detail;
+        saveAdminStateCache(state);
+        clearPublicSiteCaches();
+        renderOverview();
+        publishEdgeConfig(true);
+      }
+    });
+
+    window.addEventListener('itsme:survey-sync-requested', () => {
+      clearPublicSiteCaches();
+      publishEdgeConfig(true);
+    });
 
     type EmailTplKey = 'regVi' | 'regEn' | 'winVi';
     let workingEmailTemplates: Record<EmailTplKey, { subject: string; intro: string; rulesOrGuide: string; footer: string }> = {

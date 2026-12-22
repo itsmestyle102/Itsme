@@ -2,11 +2,11 @@
 import { SITE_CONFIG } from '../config/site';
 ---
 
-<!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (Bottom-Left) -->
+<!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (Bottom-Left, auto-stacks cleanly above Survey Dock) -->
 <div
   id="itsme-promo-dock"
   data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
-  class="fixed left-3 bottom-3 z-40 hidden sm:left-4 sm:bottom-11"
+  class="promo-dock-wrap fixed left-3 bottom-3 z-40 hidden sm:left-4 sm:bottom-11 transition-all duration-300"
   aria-label="Ưu đãi & Link sản phẩm đối tác / Featured Deals & KOL Picks"
 >
   <!-- Expanded Mini Floating Window -->
@@ -124,6 +124,16 @@ import { SITE_CONFIG } from '../config/site';
 </div>
 
 <style>
+  :global(body[data-survey-dock-active='true']) .promo-dock-wrap {
+    bottom: 4.75rem;
+  }
+
+  @media (min-width: 640px) {
+    :global(body[data-survey-dock-active='true']) .promo-dock-wrap {
+      bottom: 6.25rem;
+    }
+  }
+
   .promo-dock-glass {
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
   }
@@ -162,7 +172,11 @@ import { SITE_CONFIG } from '../config/site';
     position?: 'left' | 'right';
   }
 
-  const PROMO_MIN_KEY = 'itsme-promo-dock-minimized';
+  const LEGACY_PROMO_MIN_KEY = 'itsme-promo-dock-minimized';
+  // Xóa trạng thái cũ từng lưu trong sessionStorage để F5 luôn khôi phục popup đúng cấu hình Admin/Sheet
+  try {
+    sessionStorage.removeItem(LEGACY_PROMO_MIN_KEY);
+  } catch {}
 
   function badgeColorClass(badge: string): string {
     const b = String(badge || '').toLowerCase();
@@ -199,9 +213,11 @@ import { SITE_CONFIG } from '../config/site';
     let currentIdx = 0;
     let paused = false;
     let rotateTimer: number | null = null;
+    // Chỉ lưu trạng thái thu gọn trong bộ nhớ tạm của trang hiện tại — F5 reset trang sẽ tự hiện lại đầy đủ!
+    let minimized = false;
 
     function isMinimized() {
-      return sessionStorage.getItem(PROMO_MIN_KEY) === '1';
+      return minimized;
     }
 
     function applyVisibility() {
@@ -318,12 +334,12 @@ import { SITE_CONFIG } from '../config/site';
     minBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      sessionStorage.setItem(PROMO_MIN_KEY, '1');
+      minimized = true;
       applyVisibility();
     });
 
     bubble.addEventListener('click', () => {
-      sessionStorage.removeItem(PROMO_MIN_KEY);
+      minimized = false;
       if (items[currentIdx]?.displayMode === 'bubble') {
         // Direct open if configured strictly as bubble mode
         const url = items[currentIdx]?.targetUrl;

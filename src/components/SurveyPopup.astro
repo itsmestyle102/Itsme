@@ -1,0 +1,825 @@
+---
+import { DEFAULT_SURVEY_CONFIG, SITE_CONFIG } from '../config/site';
+
+const currentYear = new Date().getFullYear();
+const years: number[] = [];
+for (let y = currentYear - 10; y >= 1945; y--) {
+  years.push(y);
+}
+const days = Array.from({ length: 31 }, (_, i) => i + 1);
+const months = Array.from({ length: 12 }, (_, i) => i + 1);
+---
+
+<!-- Bottom-Left Animated Survey Floating Widget (Above / Overlapping Footer on PC, Compact + × Tuck on Mobile) -->
+<div
+  id="itsme-survey-dock"
+  data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  data-cache-key={SITE_CONFIG.cacheKey}
+  data-maps-url={SITE_CONFIG.mapsUrl}
+  data-zalo-url={SITE_CONFIG.zaloUrl}
+  data-default-config={JSON.stringify(DEFAULT_SURVEY_CONFIG)}
+  class="fixed left-2.5 bottom-2.5 z-40 hidden sm:left-4 sm:bottom-3.5"
+  aria-label="Khảo sát khai trương ITSME 80 Bà Triệu"
+>
+  <!-- Expanded Animated Floating Trigger -->
+  <div id="survey-dock-expanded" class="relative inline-flex items-center">
+    <button
+      id="survey-open-btn"
+      type="button"
+      aria-label="Mở khảo sát 30 giây nhận bộ quà bí mật 230K"
+      class="survey-trigger-btn group relative inline-flex cursor-pointer items-center gap-2 overflow-visible rounded-2xl border border-amber-300/75 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 px-3 py-2 pr-7 text-left text-stone-950 shadow-2xl transition-transform duration-200 hover:scale-[1.03] sm:gap-2.5 sm:px-4 sm:py-2.5 sm:pr-8"
+    >
+      <span class="survey-pulse-ring pointer-events-none absolute inset-0 rounded-2xl" aria-hidden="true"></span>
+      <span class="survey-shimmer pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true"></span>
+
+      <span
+        id="survey-badge-pill"
+        class="absolute -top-2.5 left-2.5 rounded-full border border-stone-950/20 bg-stone-950 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-amber-300 shadow"
+      >
+        {DEFAULT_SURVEY_CONFIG.badgeText}
+      </span>
+
+      <span class="survey-gift-bounce relative z-10 text-xl leading-none sm:text-2xl" aria-hidden="true">🎁</span>
+      <span class="relative z-10 flex flex-col leading-tight">
+        <span
+          id="survey-floating-title"
+          class="text-[11px] font-extrabold tracking-tight text-stone-950 sm:text-xs"
+        >
+          {DEFAULT_SURVEY_CONFIG.floatingTitle}
+        </span>
+        <span
+          id="survey-floating-sub"
+          class="hidden text-[10px] font-semibold text-stone-900/85 sm:block"
+        >
+          {DEFAULT_SURVEY_CONFIG.floatingSub}
+        </span>
+      </span>
+    </button>
+
+    <!-- Tuck-to-Side × Button (Mobile & PC: tucks neatly to left edge; F5 restores full button!) -->
+    <button
+      id="survey-tuck-btn"
+      type="button"
+      title="Thu gọn sang cạnh trái / Minimize"
+      aria-label="Thu gọn nút khảo sát sang 1 bên"
+      class="absolute -top-1.5 -right-1.5 z-20 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-white/40 bg-stone-950/90 text-[10px] font-bold text-white shadow transition-colors hover:bg-stone-800 sm:h-6 sm:w-6 sm:text-[11px]"
+    >
+      ×
+    </button>
+  </div>
+
+  <!-- Tucked-to-Left-Edge Compact Pill (appears when user clicks ×; click to open or restore; F5 resets to expanded) -->
+  <button
+    id="survey-dock-tucked"
+    type="button"
+    aria-label="Mở lại khảo sát nhận quà 230K"
+    class="survey-tuck-pill hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-amber-400/70 bg-stone-950/92 py-1.5 pl-2 pr-2.5 text-[11px] font-bold text-amber-300 shadow-xl backdrop-blur-md transition-transform hover:translate-x-0.5 -ml-2.5 sm:-ml-4"
+  >
+    <span class="text-sm leading-none" aria-hidden="true">🎁</span>
+    <span id="survey-tucked-badge">{DEFAULT_SURVEY_CONFIG.badgeText}</span>
+  </button>
+</div>
+
+<!-- Opening Campaign Survey Modal (Instant open on click OR ?survey=open&src=...) -->
+<div
+  id="itsme-survey-modal"
+  class="fixed inset-0 z-[55] hidden items-center justify-center bg-black/80 p-2.5 backdrop-blur-sm sm:p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="survey-modal-title"
+>
+  <div class="relative max-h-[93vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-amber-400/45 bg-paper p-4 text-ink shadow-2xl sm:p-6">
+    <!-- Close Button -->
+    <button
+      id="survey-modal-close"
+      type="button"
+      aria-label="Đóng bảng khảo sát"
+      class="absolute top-3 right-3 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-paper-2 text-muted transition-colors hover:text-ink"
+    >
+      ✕
+    </button>
+
+    <!-- Header -->
+    <div class="pr-8 text-center">
+      <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-[10.5px] font-bold uppercase tracking-wider text-amber-400">
+        <span>✨</span>
+        <span>CHIẾN DỊCH KHAI TRƯƠNG • 80 BÀ TRIỆU</span>
+      </div>
+      <h2
+        id="survey-modal-title"
+        class="copy-balance font-display mt-2.5 text-xl font-semibold leading-snug text-ink sm:text-2xl"
+      >
+        {DEFAULT_SURVEY_CONFIG.title}
+      </h2>
+      <div
+        id="survey-modal-subtitle"
+        class="copy-balance mt-1.5 space-y-0.5 text-xs font-light leading-relaxed text-muted sm:text-[13px]"
+      >
+        <span class="block">Áp dụng trực tiếp cho 100% khách tham&nbsp;gia.</span>
+        <span class="block">Ghé trải nghiệm chất vải &amp; mẫu in DTG tại <strong class="font-medium text-ink">ITSME 80&nbsp;Bà&nbsp;Triệu</strong>.</span>
+      </div>
+    </div>
+
+    <!-- Secret Gift Teaser Strip (NEVER reveals the 2 items online!) -->
+    <div class="mt-3.5 flex items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-400/12 via-orange-400/10 to-rose-400/12 px-3 py-2 text-center text-[11.5px] text-ink">
+      <span class="text-lg leading-none" aria-hidden="true">🎁</span>
+      <p class="font-medium leading-snug">
+        <strong class="text-amber-400">100% nhận Bộ 2 món quà bí mật 230.000đ</strong> + đặc quyền ưu đãi tháng sinh nhật!
+      </p>
+    </div>
+
+    <!-- ==================== FORM STATE ==================== -->
+    <form id="itsme-survey-form" class="mt-4 space-y-3">
+      <!-- 1. Họ tên + Số điện thoại -->
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div>
+          <label for="sv-name" class="mb-1 block text-xs font-medium text-ink">
+            Họ và tên <span class="text-rose-400">*</span>
+          </label>
+          <input
+            id="sv-name"
+            name="name"
+            type="text"
+            required
+            autocomplete="name"
+            placeholder="Nguyễn Văn A"
+            class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="sv-phone" class="mb-1 flex items-center justify-between text-xs font-medium text-ink">
+            <span>Số điện thoại <span class="text-rose-400">*</span></span>
+            <span class="text-[10px] font-normal text-amber-400/90">1 SĐT = 1 quà</span>
+          </label>
+          <input
+            id="sv-phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            required
+            autocomplete="tel"
+            placeholder="09xx xxx xxx"
+            class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- 2. Email -->
+      <div>
+        <label for="sv-email" class="mb-1 block text-xs font-medium text-ink">
+          Địa chỉ Email <span class="text-rose-400">*</span>
+        </label>
+        <input
+          id="sv-email"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="email@gmail.com"
+          class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
+        />
+      </div>
+
+      <!-- 3. Ngày / Tháng / Năm sinh (3 clean fast selects — zero mobile date-picker bugs!) -->
+      <div>
+        <label class="mb-1 flex items-center justify-between text-xs font-medium text-ink">
+          <span>Ngày / Tháng / Năm sinh <span class="text-rose-400">*</span></span>
+          <span class="text-[10px] font-normal text-muted">🎂 Nhận quà tháng sinh nhật</span>
+        </label>
+        <div class="grid grid-cols-3 gap-2">
+          <select
+            id="sv-bday"
+            name="birthDay"
+            required
+            aria-label="Ngày sinh"
+            class="w-full rounded-xl border border-rule bg-paper-2 px-2.5 py-2 text-xs text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+          >
+            <option value="">Ngày</option>
+            {days.map((d) => (
+              <option value={String(d)}>Ngày {d < 10 ? `0${d}` : d}</option>
+            ))}
+          </select>
+          <select
+            id="sv-bmonth"
+            name="birthMonth"
+            required
+            aria-label="Tháng sinh"
+            class="w-full rounded-xl border border-rule bg-paper-2 px-2.5 py-2 text-xs text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+          >
+            <option value="">Tháng</option>
+            {months.map((m) => (
+              <option value={String(m)}>Tháng {m < 10 ? `0${m}` : m}</option>
+            ))}
+          </select>
+          <select
+            id="sv-byear"
+            name="birthYear"
+            required
+            aria-label="Năm sinh"
+            class="w-full rounded-xl border border-rule bg-paper-2 px-2.5 py-2 text-xs text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+          >
+            <option value="">Năm sinh</option>
+            {years.map((y) => (
+              <option value={String(y)}>{y}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <!-- 4. Optional Social Links (Facebook & TikTok — NOT required!) -->
+      <div id="sv-social-grid" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div id="sv-fb-wrap">
+          <label for="sv-facebook" class="mb-1 block text-[11.5px] font-medium text-muted">
+            📘 Link Facebook <span class="font-normal opacity-75">(không bắt buộc)</span>
+          </label>
+          <input
+            id="sv-facebook"
+            name="facebook"
+            type="text"
+            placeholder="fb.com/tenban hoặc tên FB..."
+            class="w-full rounded-xl border border-rule bg-paper-2/80 px-3 py-1.5 text-xs text-ink placeholder:text-muted/55 focus:border-amber-400 focus:outline-none sm:text-sm"
+          />
+        </div>
+        <div id="sv-tt-wrap">
+          <label for="sv-tiktok" class="mb-1 block text-[11.5px] font-medium text-muted">
+            🎵 Link TikTok <span class="font-normal opacity-75">(không bắt buộc)</span>
+          </label>
+          <input
+            id="sv-tiktok"
+            name="tiktok"
+            type="text"
+            placeholder="@idtiktok hoặc link kênh..."
+            class="w-full rounded-xl border border-rule bg-paper-2/80 px-3 py-1.5 text-xs text-ink placeholder:text-muted/55 focus:border-amber-400 focus:outline-none sm:text-sm"
+          />
+        </div>
+      </div>
+
+      <!-- 5. The Single Multiple-Choice Question (Yes / No) -->
+      <div class="rounded-xl border border-amber-400/40 bg-paper-2/80 p-3.5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+          ❓ Câu hỏi khảo sát duy nhất (1 chạm) <span class="text-rose-400">*</span>
+        </p>
+        <p id="sv-question-text" class="mt-1.5 text-xs font-semibold leading-relaxed text-ink sm:text-[13.5px]">
+          {DEFAULT_SURVEY_CONFIG.question}
+        </p>
+
+        <div class="mt-3 grid grid-cols-2 gap-2.5">
+          <label class="sv-choice-card relative flex cursor-pointer items-center gap-2 rounded-xl border border-rule bg-paper px-3 py-2.5 text-xs font-semibold text-ink transition-all hover:border-amber-400 sm:text-sm">
+            <input type="radio" name="answer" value="Có" required class="h-4 w-4 accent-amber-400" />
+            <span id="sv-yes-label" class="leading-snug">{DEFAULT_SURVEY_CONFIG.yesLabel}</span>
+          </label>
+          <label class="sv-choice-card relative flex cursor-pointer items-center gap-2 rounded-xl border border-rule bg-paper px-3 py-2.5 text-xs font-semibold text-ink transition-all hover:border-amber-400 sm:text-sm">
+            <input type="radio" name="answer" value="Không" required class="h-4 w-4 accent-amber-400" />
+            <span id="sv-no-label" class="leading-snug">{DEFAULT_SURVEY_CONFIG.noLabel}</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Error / Duplicate Phone Notice -->
+      <div
+        id="sv-form-error"
+        class="hidden rounded-xl border border-red-500/40 bg-red-500/12 px-3.5 py-2.5 text-xs leading-relaxed text-red-300"
+      ></div>
+
+      <!-- Submit Button -->
+      <button
+        id="sv-submit-btn"
+        type="submit"
+        class="w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 py-3 text-sm font-extrabold text-stone-950 shadow-lg transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <span id="sv-submit-label">{DEFAULT_SURVEY_CONFIG.submitBtnText}</span>
+      </button>
+
+      <p id="sv-footer-note" class="copy-balance text-center text-[11px] leading-relaxed text-muted">
+        {DEFAULT_SURVEY_CONFIG.footerNote}
+      </p>
+    </form>
+
+    <!-- ==================== LOADING STATE ==================== -->
+    <div id="sv-loading" class="hidden py-10 text-center">
+      <div class="mx-auto mb-3 text-4xl animate-bounce">🎁</div>
+      <p class="text-sm font-semibold text-amber-400">Đang xác nhận thông tin &amp; giữ suất quà bí mật 230K cho bạn...</p>
+      <p class="mt-1 text-xs text-muted">Vui lòng đợi 1–2 giây nhé!</p>
+    </div>
+
+    <!-- ==================== SUCCESS / BRANCHING REPLY STATE ==================== -->
+    <div id="sv-success" class="mt-4 hidden space-y-4 text-center">
+      <div class="rounded-2xl border border-emerald-400/50 bg-emerald-500/10 p-4 sm:p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+          🎉 HOÀN TẤT KHẢO SÁT THÀNH CÔNG!
+        </p>
+        <div
+          id="sv-branch-reply"
+          class="copy-balance mt-2.5 space-y-1.5 text-sm font-semibold leading-relaxed text-ink sm:text-[15px]"
+        ></div>
+
+        <!-- Counter Fast Check-in Pass (4 last digits) -->
+        <div class="mt-4 rounded-xl border border-dashed border-amber-400/60 bg-paper px-4 py-3">
+          <p class="text-[11px] text-muted">Mã đối chiếu 3 giây tại quầy 80 Bà Triệu (4 số cuối SĐT):</p>
+          <p
+            id="sv-pass-last4"
+            class="mt-1 font-mono text-2xl font-extrabold tracking-[0.22em] text-amber-400"
+          >
+            ----
+          </p>
+          <p class="mt-1 text-[11px] text-muted">
+            Khách hàng: <strong id="sv-pass-name" class="text-ink">--</strong> • Đã kích hoạt ưu đãi tháng sinh nhật 🎂
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <a
+          id="sv-maps-btn"
+          href={SITE_CONFIG.mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-stone-950 transition-opacity hover:opacity-90 sm:text-sm"
+        >
+          📍 Chỉ đường tới 80 Bà Triệu
+        </a>
+        <a
+          href={SITE_CONFIG.zaloUrl}
+          data-zalo-link
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-rule bg-paper-2 px-4 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent sm:text-sm"
+        >
+          💬 Nhắn Zalo ITSME
+        </a>
+      </div>
+
+      <div class="flex items-center justify-center gap-3 pt-1 text-[11px] text-muted">
+        <button id="sv-close-after-btn" type="button" class="cursor-pointer underline hover:text-ink">
+          Tiếp tục xem mẫu áo
+        </button>
+        <span class="opacity-40">•</span>
+        <button id="sv-register-other-btn" type="button" class="cursor-pointer hover:text-amber-400">
+          Đăng ký cho người thân (SĐT khác)
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .survey-trigger-btn {
+    box-shadow: 0 10px 28px rgba(245, 158, 11, 0.38);
+  }
+
+  .survey-pulse-ring {
+    border: 2px solid #fbbf24;
+    animation: surveyPulse 2.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .survey-shimmer::after {
+    content: '';
+    position: absolute;
+    top: -30%;
+    left: -130%;
+    width: 60%;
+    height: 160%;
+    background: linear-gradient(
+      115deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.55) 50%,
+      transparent 100%
+    );
+    transform: skewX(-20deg);
+    animation: surveyShimmer 3.4s ease-in-out infinite;
+  }
+
+  .survey-gift-bounce {
+    display: inline-block;
+    animation: surveyGiftWiggle 2.9s ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+
+  .sv-choice-card:has(input:checked) {
+    border-color: #fbbf24;
+    background-color: rgba(251, 191, 36, 0.14);
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45);
+  }
+
+  @keyframes surveyPulse {
+    0% {
+      transform: scale(1);
+      opacity: 0.78;
+    }
+    70% {
+      transform: scale(1.12, 1.24);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1.12, 1.24);
+      opacity: 0;
+    }
+  }
+
+  @keyframes surveyShimmer {
+    0%, 55% {
+      left: -130%;
+    }
+    100% {
+      left: 165%;
+    }
+  }
+
+  @keyframes surveyGiftWiggle {
+    0%, 60%, 100% {
+      transform: rotate(0deg) scale(1);
+    }
+    66% {
+      transform: rotate(-14deg) scale(1.14);
+    }
+    72% {
+      transform: rotate(14deg) scale(1.16);
+    }
+    78% {
+      transform: rotate(-10deg) scale(1.1);
+    }
+    84% {
+      transform: rotate(8deg) scale(1.05);
+    }
+    90% {
+      transform: rotate(0deg) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .survey-pulse-ring,
+    .survey-shimmer::after,
+    .survey-gift-bounce {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { formatReadableCopyHtml } from '../utils/readable-copy';
+
+  const SURVEY_SUBMITTED_KEY = 'itsme-survey-submitted-v1';
+  const SURVEY_SRC_KEY = 'itsme-survey-src-v1';
+
+  // In-memory ONLY tuck state so pressing F5 ALWAYS restores the animated floating button!
+  let surveyTuckedInMemory = false;
+  let surveyAutoOpenedOnce = false;
+
+  function captureSurveyUrlIntent(): { shouldAutoOpen: boolean; source: string } {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const surveyParam = (params.get('survey') || params.get('khaosat') || '').trim().toLowerCase();
+      const hash = (window.location.hash || '').trim().toLowerCase();
+      const shouldAutoOpen =
+        surveyParam === 'open' ||
+        surveyParam === '1' ||
+        surveyParam === 'true' ||
+        hash === '#survey' ||
+        hash === '#khaosat';
+
+      const rawSrc = (
+        params.get('src') ||
+        params.get('source') ||
+        params.get('utm_source') ||
+        ''
+      )
+        .trim()
+        .replace(/[^a-zA-Z0-9._-]/g, '_')
+        .slice(0, 60);
+
+      if (rawSrc) {
+        sessionStorage.setItem(SURVEY_SRC_KEY, rawSrc);
+      }
+      const savedSrc = sessionStorage.getItem(SURVEY_SRC_KEY) || '';
+      return { shouldAutoOpen, source: rawSrc || savedSrc };
+    } catch {
+      return { shouldAutoOpen: false, source: '' };
+    }
+  }
+
+  function setupSurveyPopup() {
+    const dock = document.getElementById('itsme-survey-dock');
+    const modal = document.getElementById('itsme-survey-modal');
+    if (!dock || !modal || dock.dataset.bound === 'true') return;
+    dock.dataset.bound = 'true';
+
+    const webhook = dock.dataset.webhook || '';
+    const cacheKey = dock.dataset.cacheKey || 'itsme-site-config-v6';
+    let defaultCfg: any = {};
+    try {
+      defaultCfg = JSON.parse(dock.dataset.defaultConfig || '{}');
+    } catch {}
+
+    const expandedWrap = document.getElementById('survey-dock-expanded')!;
+    const tuckedBtn = document.getElementById('survey-dock-tucked')!;
+    const openBtn = document.getElementById('survey-open-btn')!;
+    const tuckBtn = document.getElementById('survey-tuck-btn')!;
+    const closeBtn = document.getElementById('survey-modal-close')!;
+
+    const badgePill = document.getElementById('survey-badge-pill');
+    const tuckedBadge = document.getElementById('survey-tucked-badge');
+    const floatingTitle = document.getElementById('survey-floating-title');
+    const floatingSub = document.getElementById('survey-floating-sub');
+    const modalTitle = document.getElementById('survey-modal-title');
+    const modalSub = document.getElementById('survey-modal-subtitle');
+    const questionText = document.getElementById('sv-question-text');
+    const yesLabelEl = document.getElementById('sv-yes-label');
+    const noLabelEl = document.getElementById('sv-no-label');
+    const submitLabelEl = document.getElementById('sv-submit-label');
+    const footerNoteEl = document.getElementById('sv-footer-note');
+    const fbWrap = document.getElementById('sv-fb-wrap');
+    const ttWrap = document.getElementById('sv-tt-wrap');
+    const socialGrid = document.getElementById('sv-social-grid');
+
+    const form = document.getElementById('itsme-survey-form') as HTMLFormElement;
+    const errBox = document.getElementById('sv-form-error')!;
+    const submitBtn = document.getElementById('sv-submit-btn') as HTMLButtonElement;
+    const loadingBox = document.getElementById('sv-loading')!;
+    const successBox = document.getElementById('sv-success')!;
+    const branchReplyEl = document.getElementById('sv-branch-reply')!;
+    const passLast4El = document.getElementById('sv-pass-last4')!;
+    const passNameEl = document.getElementById('sv-pass-name')!;
+    const closeAfterBtn = document.getElementById('sv-close-after-btn');
+    const registerOtherBtn = document.getElementById('sv-register-other-btn');
+
+    function loadInitialSurveyCfg() {
+      const live = (window as any).__ITSME_LIVE_CONFIG__?.survey;
+      if (live && typeof live === 'object') return { ...defaultCfg, ...live };
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.survey && typeof parsed.survey === 'object') {
+            return { ...defaultCfg, ...parsed.survey };
+          }
+        }
+      } catch {}
+      return { ...defaultCfg };
+    }
+
+    let cfg = loadInitialSurveyCfg();
+
+    function applyDockVisibility() {
+      const enabled = cfg.enabled !== false;
+      dock.classList.toggle('hidden', !enabled);
+      document.body.dataset.surveyDockActive = enabled ? 'true' : 'false';
+      if (!enabled) return;
+
+      expandedWrap.classList.toggle('hidden', surveyTuckedInMemory);
+      expandedWrap.classList.toggle('inline-flex', !surveyTuckedInMemory);
+      tuckedBtn.classList.toggle('hidden', !surveyTuckedInMemory);
+      tuckedBtn.classList.toggle('inline-flex', surveyTuckedInMemory);
+    }
+
+    function applySurveyConfig(nextCfg: any) {
+      if (!nextCfg || typeof nextCfg !== 'object') return;
+      cfg = { ...defaultCfg, ...nextCfg };
+
+      if (badgePill && cfg.badgeText) badgePill.textContent = cfg.badgeText;
+      if (tuckedBadge && cfg.badgeText) tuckedBadge.textContent = cfg.badgeText;
+      if (floatingTitle && cfg.floatingTitle) floatingTitle.textContent = cfg.floatingTitle;
+      if (floatingSub && cfg.floatingSub) floatingSub.textContent = cfg.floatingSub;
+      if (modalTitle && cfg.title) modalTitle.textContent = cfg.title;
+      if (modalSub && cfg.subtitle) {
+        modalSub.innerHTML = formatReadableCopyHtml(cfg.subtitle, 'block');
+      }
+      if (questionText && cfg.question) questionText.textContent = cfg.question;
+      if (yesLabelEl && cfg.yesLabel) yesLabelEl.textContent = cfg.yesLabel;
+      if (noLabelEl && cfg.noLabel) noLabelEl.textContent = cfg.noLabel;
+      if (submitLabelEl && cfg.submitBtnText) submitLabelEl.textContent = cfg.submitBtnText;
+      if (footerNoteEl && cfg.footerNote) footerNoteEl.textContent = cfg.footerNote;
+
+      const showFb = cfg.showFacebookField !== false;
+      const showTt = cfg.showTiktokField !== false;
+      fbWrap?.classList.toggle('hidden', !showFb);
+      ttWrap?.classList.toggle('hidden', !showTt);
+      socialGrid?.classList.toggle('hidden', !showFb && !showTt);
+
+      applyDockVisibility();
+    }
+
+    function showSuccessView(info: { name: string; phoneLast4: string; replyMessage: string }) {
+      form.classList.add('hidden');
+      loadingBox.classList.add('hidden');
+      successBox.classList.remove('hidden');
+      branchReplyEl.innerHTML = formatReadableCopyHtml(info.replyMessage || cfg.replyYes || '', 'block');
+      passLast4El.textContent = info.phoneLast4 || '----';
+      passNameEl.textContent = info.name || '--';
+    }
+
+    function showFormView() {
+      successBox.classList.add('hidden');
+      loadingBox.classList.add('hidden');
+      form.classList.remove('hidden');
+      errBox.classList.add('hidden');
+    }
+
+    function openModal(triggerSource?: string) {
+      if (triggerSource) {
+        const curSrc = sessionStorage.getItem(SURVEY_SRC_KEY) || '';
+        if (!curSrc) sessionStorage.setItem(SURVEY_SRC_KEY, triggerSource);
+      }
+      // Show previous submitted confirmation if same user re-opens, with option to register another person
+      try {
+        const saved = JSON.parse(localStorage.getItem(SURVEY_SUBMITTED_KEY) || 'null');
+        if (saved?.phoneLast4 && saved?.replyMessage) {
+          showSuccessView(saved);
+        } else {
+          showFormView();
+        }
+      } catch {
+        showFormView();
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    openBtn.addEventListener('click', () => openModal('web_icon'));
+    tuckBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      surveyTuckedInMemory = true;
+      applyDockVisibility();
+    });
+    tuckedBtn.addEventListener('click', () => {
+      surveyTuckedInMemory = false;
+      applyDockVisibility();
+      openModal('web_icon');
+    });
+
+    closeBtn.addEventListener('click', closeModal);
+    closeAfterBtn?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    registerOtherBtn?.addEventListener('click', () => {
+      form.reset();
+      showFormView();
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeModal();
+      }
+    };
+    const onConfigUpdated = (ev: any) => {
+      if (ev?.detail?.survey) {
+        applySurveyConfig(ev.detail.survey);
+      }
+      if (ev?.detail?.marketing?.contact?.mapsUrl) {
+        const mb = document.getElementById('sv-maps-btn') as HTMLAnchorElement | null;
+        if (mb) mb.href = ev.detail.marketing.contact.mapsUrl;
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('itsme:config-updated', onConfigUpdated);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        document.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('itsme:config-updated', onConfigUpdated);
+        document.body.style.overflow = '';
+      },
+      { once: true },
+    );
+
+    // Expose programmatic opener for debugging or deep links
+    (window as any).__ITSME_OPEN_SURVEY__ = openModal;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.classList.add('hidden');
+
+      const fd = new FormData(form);
+      const name = String(fd.get('name') || '').trim();
+      const phoneRaw = String(fd.get('phone') || '').trim();
+      const email = String(fd.get('email') || '').trim();
+      const birthDay = String(fd.get('birthDay') || '').trim();
+      const birthMonth = String(fd.get('birthMonth') || '').trim();
+      const birthYear = String(fd.get('birthYear') || '').trim();
+      const facebook = String(fd.get('facebook') || '').trim();
+      const tiktok = String(fd.get('tiktok') || '').trim();
+      const answer = String(fd.get('answer') || '').trim();
+
+      let digits = phoneRaw.replace(/\D/g, '');
+      if (digits.startsWith('84') && digits.length >= 10) digits = '0' + digits.slice(2);
+      if (digits.length < 9 || digits.length > 11) {
+        errBox.textContent = '⚠️ Vui lòng nhập Số điện thoại hợp lệ (9–11 chữ số) để đối chiếu nhận quà tại quầy.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!birthDay || !birthMonth || !birthYear) {
+        errBox.textContent = '⚠️ Vui lòng chọn đầy đủ Ngày / Tháng / Năm sinh nhé!';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!answer) {
+        errBox.textContent = '⚠️ Vui lòng chọn Có hoặc Không cho câu hỏi khảo sát!';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const source = sessionStorage.getItem(SURVEY_SRC_KEY) || 'web_icon';
+
+      submitBtn.disabled = true;
+      form.classList.add('hidden');
+      loadingBox.classList.remove('hidden');
+
+      try {
+        const res = await fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'submitSurvey',
+            name,
+            phone: phoneRaw,
+            email,
+            birthDay,
+            birthMonth,
+            birthYear,
+            facebook,
+            tiktok,
+            answer,
+            source,
+          }),
+        });
+
+        const text = await res.text();
+        let data: any = null;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error('Hệ thống Google Sheet chưa cập nhật phiên bản mới nhất — vui lòng thử lại sau giây lát.');
+        }
+
+        if (!data?.ok) {
+          loadingBox.classList.add('hidden');
+          form.classList.remove('hidden');
+          if (data?.duplicate) {
+            const ex = data.existing || {};
+            const extra = ex.claimed
+              ? ` (đã trao quà lúc ${ex.claimedAt || 'trước đó'}).`
+              : ` — bạn chỉ cần ghé 80 Bà Triệu đọc 4 số cuối "${ex.phoneLast4 || digits.slice(-4)}" để nhận quà nhé!`;
+            errBox.innerHTML = `<strong class="text-amber-300">🛡️ Số điện thoại đã đăng ký trước đó:</strong> ${String(data.error || 'Mỗi SĐT chỉ đăng ký 1 lần.')}${extra}`;
+          } else {
+            errBox.textContent = `⚠️ ${data?.error || 'Chưa gửi được khảo sát, vui lòng thử lại!'}`;
+          }
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const savedInfo = {
+          name: data.name || name,
+          phoneLast4: data.phoneLast4 || digits.slice(-4),
+          answer: data.answer || answer,
+          source: data.source || source,
+          replyMessage:
+            data.replyMessage || (answer === 'Có' ? cfg.replyYes : cfg.replyNo),
+          registeredAt: data.registeredAt || '',
+        };
+        try {
+          localStorage.setItem(SURVEY_SUBMITTED_KEY, JSON.stringify(savedInfo));
+        } catch {}
+
+        showSuccessView(savedInfo);
+
+        if (typeof (window as any).__ITSME_TRACK__ === 'function') {
+          (window as any).__ITSME_TRACK__('survey_submit', {
+            label: `${answer} | ${source}`,
+            source,
+          });
+        }
+      } catch (err: any) {
+        loadingBox.classList.add('hidden');
+        form.classList.remove('hidden');
+        errBox.textContent = `⚠️ Lỗi kết nối (${err?.message || 'mạng chậm'}). Vui lòng bấm gửi lại nhé!`;
+        errBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Apply cached/default config instantly (0ms!)
+    applySurveyConfig(cfg);
+
+    // Auto-open immediately if visitor came from Link / QR (?survey=open&src=...)
+    const intent = captureSurveyUrlIntent();
+    if (intent.shouldAutoOpen && !surveyAutoOpenedOnce && cfg.autoOpenByLink !== false) {
+      surveyAutoOpenedOnce = true;
+      openModal(intent.source || 'direct_link');
+    }
+  }
+
+  setupSurveyPopup();
+  document.addEventListener('astro:page-load', setupSurveyPopup);
+</script>

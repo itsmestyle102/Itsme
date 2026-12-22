@@ -4,6 +4,7 @@ import { getCollection } from 'astro:content';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import LuckyDraw from '../components/LuckyDraw.astro';
 import FloatingPromoDock from '../components/FloatingPromoDock.astro';
+import SurveyPopup from '../components/SurveyPopup.astro';
 import AmbientWaves from '../components/AmbientWaves.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
@@ -247,6 +248,18 @@ const siteGraphSchema = {
       }
       html[data-lang='en'] .lang-vi {
         display: none !important;
+      }
+
+      /* Coordinate bottom-left floating popups so Promo Toast & Survey Dock never collide */
+      body[data-survey-dock-active='true'] #itsme-promo-toast,
+      body[data-survey-dock-active='true'] #itsme-promo-toast-tab {
+        bottom: 5.25rem;
+      }
+      @media (min-width: 640px) {
+        body[data-survey-dock-active='true'] #itsme-promo-toast,
+        body[data-survey-dock-active='true'] #itsme-promo-toast-tab {
+          bottom: 5.75rem;
+        }
       }
 
       @keyframes trustTickerIn {
@@ -840,16 +853,17 @@ const siteGraphSchema = {
       </div>
     </div>
 
-    <!-- Optional Live Promo Toast (Enabled only when Shop Owner toggles "Bật" on Sheet) -->
+    <!-- Optional Live Promo Toast (Enabled when Shop Owner toggles "Bật" on Sheet/Admin; × tucks to left side, F5 restores!) -->
     <div
       id="itsme-promo-toast"
-      class="fixed left-3 bottom-14 z-40 hidden w-[min(calc(100vw-1.5rem),23rem)] rounded-2xl border border-accent/60 bg-paper/95 p-4 pr-9 text-xs text-ink shadow-2xl backdrop-blur-md sm:left-4 sm:bottom-12"
+      class="fixed left-3 bottom-14 z-40 hidden w-[min(calc(100vw-1.5rem),23rem)] rounded-2xl border border-accent/60 bg-paper/95 p-4 pr-9 text-xs text-ink shadow-2xl backdrop-blur-md transition-all duration-300 sm:left-4 sm:bottom-12"
       role="status"
     >
       <button
         id="itsme-promo-toast-close"
         type="button"
-        aria-label="Đóng thông báo ưu đãi"
+        title="Ẩn gọn sang bên trái / Minimize to left edge"
+        aria-label="Ẩn gọn thông báo ưu đãi sang bên trái"
         class="absolute top-2.5 right-2.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink"
       >
         ✕
@@ -868,6 +882,18 @@ const siteGraphSchema = {
       </a>
     </div>
 
+    <!-- Tucked-to-Left Tab for Promo Toast (only shown while user clicked ✕; F5 resets to full toast!) -->
+    <button
+      id="itsme-promo-toast-tab"
+      type="button"
+      aria-label="Mở lại thông báo ưu đãi"
+      class="fixed left-0 bottom-14 z-40 hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-accent/60 bg-paper/95 py-1.5 pl-2 pr-2.5 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:translate-x-0.5 sm:bottom-12"
+    >
+      <span aria-hidden="true">🎁</span>
+      <span class="lang-vi">Ưu đãi</span>
+      <span class="lang-en">Promo</span>
+    </button>
+
     <!-- Global Toast Feedback (for copy & smart Zalo order message) -->
     <div
       id="itsme-toast"
@@ -876,49 +902,67 @@ const siteGraphSchema = {
       aria-live="polite"
     ></div>
 
-    <!-- Compact Animated Bottom-Right Rotating Trust Ticker (Desktop/Tablet bottom-right; hidden on small phones & /admin) -->
+    <!-- Compact Animated Bottom-Right Rotating Trust Ticker (× tucks to right edge; F5 always restores!) -->
     {!hideLuckyDraw && (
-    <div
-      id="itsme-trust-ticker"
-      data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
-      data-default-en={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.en)}
-      class="fixed right-4 bottom-2.5 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent/40 bg-paper/92 px-3 py-1.5 text-xs font-medium text-ink shadow-lg backdrop-blur-md transition-all duration-300 hover:border-accent sm:inline-flex"
-      role="status"
-      aria-live="polite"
-    >
-      <span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70"></span>
-        <span class="relative inline-flex h-2 w-2 rounded-full bg-accent"></span>
-      </span>
-
-      <button
-        id="itsme-trust-ticker-text"
-        type="button"
-        title="Bấm để xem ưu điểm tiếp theo"
-        class="min-w-0 cursor-pointer truncate text-left tracking-wide text-ink/95 hover:text-accent"
+    <>
+      <div
+        id="itsme-trust-ticker"
+        data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
+        data-default-en={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.en)}
+        class="fixed right-4 bottom-2.5 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent/40 bg-paper/92 px-3 py-1.5 text-xs font-medium text-ink shadow-lg backdrop-blur-md transition-all duration-300 hover:border-accent sm:inline-flex"
+        role="status"
+        aria-live="polite"
       >
-        <span data-ticker-vi class="lang-vi inline-block">{DEFAULT_MARKETING_CONFIG.trustBar.vi[0]}</span>
-        <span data-ticker-en class="lang-en inline-block">{DEFAULT_MARKETING_CONFIG.trustBar.en[0]}</span>
-      </button>
+        <span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-accent"></span>
+        </span>
 
-      <span
-        id="itsme-trust-ticker-dots"
-        class="hidden shrink-0 items-center gap-1 sm:inline-flex"
-        aria-hidden="true"
-      ></span>
+        <button
+          id="itsme-trust-ticker-text"
+          type="button"
+          title="Bấm để xem ưu điểm tiếp theo"
+          class="min-w-0 cursor-pointer truncate text-left tracking-wide text-ink/95 hover:text-accent"
+        >
+          <span data-ticker-vi class="lang-vi inline-block">{DEFAULT_MARKETING_CONFIG.trustBar.vi[0]}</span>
+          <span data-ticker-en class="lang-en inline-block">{DEFAULT_MARKETING_CONFIG.trustBar.en[0]}</span>
+        </button>
 
+        <span
+          id="itsme-trust-ticker-dots"
+          class="hidden shrink-0 items-center gap-1 sm:inline-flex"
+          aria-hidden="true"
+        ></span>
+
+        <button
+          id="itsme-trust-ticker-close"
+          type="button"
+          title="Ẩn gọn sang bên phải / Minimize to right edge"
+          aria-label="Ẩn gọn thông điệp sang bên phải"
+          class="ml-0.5 shrink-0 cursor-pointer text-[11px] text-muted/80 transition-colors hover:text-ink"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Tucked-to-Right Tab for Trust Ticker (click to expand; F5 restores expanded ticker!) -->
       <button
-        id="itsme-trust-ticker-close"
+        id="itsme-trust-ticker-tab"
         type="button"
-        aria-label="Ẩn thông điệp / Hide highlight"
-        class="ml-0.5 shrink-0 cursor-pointer text-[11px] text-muted/80 transition-colors hover:text-ink"
+        aria-label="Mở lại thông điệp ưu điểm ITSME"
+        class="fixed right-0 bottom-2.5 z-30 hidden cursor-pointer items-center gap-1 rounded-l-full border border-r-0 border-accent/50 bg-paper/92 py-1.5 pl-2.5 pr-2 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:-translate-x-0.5"
       >
-        ✕
+        <span aria-hidden="true">✨</span>
+        <span class="lang-vi">Ưu điểm</span>
+        <span class="lang-en">Highlights</span>
       </button>
-    </div>
+    </>
     )}
 
-    <!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (hidden on /admin) -->
+    <!-- Opening Campaign 30s Survey Floating Widget & Modal (Bottom-Left, hidden on /admin & /ql) -->
+    {!hideLuckyDraw && <SurveyPopup />}
+
+    <!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (hidden on /admin & /ql) -->
     {!hideLuckyDraw && <FloatingPromoDock />}
 
     <!-- Floating Lucky Draw & Weekly Winners Widget (also fetches & broadcasts live Sheet config) -->
@@ -1008,9 +1052,20 @@ const siteGraphSchema = {
       const WISHLIST_KEY = 'itsme-wishlist-v1';
       const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
       const ADMIN_EMAIL_KEY = 'itsme-admin-email-v1';
-      const ANN_DISMISS_KEY = 'itsme-ann-dismissed';
-      const PROMO_DISMISS_KEY = 'itsme-promo-dismissed';
-      const TICKER_DISMISS_KEY = 'itsme-ticker-dismissed';
+
+      // Xóa mọi khóa dismiss cũ từng lưu trong sessionStorage để F5 reset trang luôn khôi phục đúng popup đang bật trên Admin/Sheet!
+      try {
+        sessionStorage.removeItem('itsme-ann-dismissed');
+        sessionStorage.removeItem('itsme-promo-dismissed');
+        sessionStorage.removeItem('itsme-ticker-dismissed');
+        sessionStorage.removeItem('itsme-promo-dock-minimized');
+      } catch {}
+
+      // Trạng thái ẩn gọn qua 1 bên CHỈ lưu trong RAM phiên trang hiện tại — F5 là tự hiện lại 100%!
+      let annDismissedInMemory = false;
+      let promoTuckedInMemory = false;
+      let promoToastEnabledLive = false;
+      let tickerTuckedInMemory = false;
 
       let catalogLookupCache: Record<string, CatalogMeta> | null = null;
       let pinDebounceTimer: number | null = null;
@@ -1216,15 +1271,34 @@ const siteGraphSchema = {
       let tickerPaused = false;
       let tickerEnabled = true;
 
+      function renderPromoToastVisibility() {
+        const promoEl = document.getElementById('itsme-promo-toast');
+        const promoTab = document.getElementById('itsme-promo-toast-tab');
+        if (!promoEl) return;
+        const showFull = promoToastEnabledLive && !promoTuckedInMemory;
+        const showTab = promoToastEnabledLive && promoTuckedInMemory;
+        promoEl.classList.toggle('hidden', !showFull);
+        if (promoTab) {
+          promoTab.classList.toggle('hidden', !showTab);
+          promoTab.classList.toggle('inline-flex', showTab);
+        }
+      }
+
       function renderTrustTicker(animate = true) {
         const wrap = document.getElementById('itsme-trust-ticker');
+        const tab = document.getElementById('itsme-trust-ticker-tab');
         if (!wrap) return;
-        const dismissed = sessionStorage.getItem(TICKER_DISMISS_KEY) === '1';
         const hasItems = tickerItemsVi.length > 0;
-        const shouldShow = tickerEnabled && hasItems && !dismissed;
-        wrap.classList.toggle('sm:inline-flex', shouldShow);
-        wrap.classList.toggle('sm:hidden', !shouldShow);
-        if (!shouldShow) return;
+        const shouldShowFull = tickerEnabled && hasItems && !tickerTuckedInMemory;
+        const shouldShowTab = tickerEnabled && hasItems && tickerTuckedInMemory;
+        wrap.classList.toggle('sm:inline-flex', shouldShowFull);
+        wrap.classList.toggle('sm:hidden', !shouldShowFull);
+        if (tab) {
+          tab.classList.toggle('sm:inline-flex', shouldShowTab);
+          tab.classList.toggle('sm:hidden', !shouldShowTab);
+          tab.classList.add('hidden');
+        }
+        if (!shouldShowFull) return;
 
         const idx = tickerIndex % tickerItemsVi.length;
         const viEl = wrap.querySelector<HTMLElement>('[data-ticker-vi]');
@@ -1493,11 +1567,10 @@ const siteGraphSchema = {
       function applyMarketingToLayout(marketing: any) {
         if (!marketing) return;
 
-        // 1. Top Announcement Bar (Desktop md+ only)
+        // 1. Top Announcement Bar (Desktop md+ only; F5 always restores if enabled in Admin/Sheet)
         const annBar = document.getElementById('itsme-announcement-bar');
         if (annBar && marketing.announcement) {
-          const dismissed = sessionStorage.getItem(ANN_DISMISS_KEY) === '1';
-          const enabled = marketing.announcement.enabled !== false && !dismissed;
+          const enabled = marketing.announcement.enabled !== false && !annDismissedInMemory;
           annBar.classList.toggle('md:block', enabled);
           annBar.classList.toggle('md:hidden', !enabled);
           const vi = annBar.querySelector('[data-ann-vi]');
@@ -1559,12 +1632,10 @@ const siteGraphSchema = {
           }
         }
 
-        // 3. Optional Promo Toast (auto-formatted with clean sentence/clause line breaks!)
+        // 3. Optional Promo Toast (× tucks to left edge; F5 always restores when enabled in Admin/Sheet!)
         const promoEl = document.getElementById('itsme-promo-toast');
         if (promoEl && marketing.promoToast) {
-          const dismissed = sessionStorage.getItem(PROMO_DISMISS_KEY) === '1';
-          const show = marketing.promoToast.enabled === true && !dismissed;
-          promoEl.classList.toggle('hidden', !show);
+          promoToastEnabledLive = marketing.promoToast.enabled === true;
           const pVi = promoEl.querySelector('[data-promo-vi]');
           const pEn = promoEl.querySelector('[data-promo-en]');
           if (pVi && marketing.promoToast.vi) {
@@ -1573,6 +1644,7 @@ const siteGraphSchema = {
           if (pEn && marketing.promoToast.en) {
             pEn.innerHTML = formatReadableCopyHtml(marketing.promoToast.en, 'block');
           }
+          renderPromoToastVisibility();
         }
 
         // 4. Bottom-Right Rotating Trust Ticker (live-synced from Sheet "Từ khóa & Tiếp cận")
@@ -1642,37 +1714,45 @@ const siteGraphSchema = {
         const current = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         applyLang(document.documentElement, current);
 
-        // Announcement dismiss
+        // Announcement dismiss (in-memory only — F5 restores!)
         const annBar = document.getElementById('itsme-announcement-bar');
         const annClose = document.getElementById('itsme-announcement-close');
-        if (annBar && sessionStorage.getItem(ANN_DISMISS_KEY) === '1') {
+        if (annBar && annDismissedInMemory) {
           annBar.classList.remove('md:block');
           annBar.classList.add('md:hidden');
         }
         if (annClose && annClose.dataset.bound !== 'true') {
           annClose.dataset.bound = 'true';
           annClose.addEventListener('click', () => {
-            sessionStorage.setItem(ANN_DISMISS_KEY, '1');
+            annDismissedInMemory = true;
             annBar?.classList.remove('md:block');
             annBar?.classList.add('md:hidden');
           });
         }
 
-        // Promo Toast dismiss
-        const promoEl = document.getElementById('itsme-promo-toast');
+        // Promo Toast tuck-to-left (in-memory only — clicking ✕ tucks to left edge, F5 restores!)
         const promoClose = document.getElementById('itsme-promo-toast-close');
+        const promoTab = document.getElementById('itsme-promo-toast-tab');
         if (promoClose && promoClose.dataset.bound !== 'true') {
           promoClose.dataset.bound = 'true';
           promoClose.addEventListener('click', () => {
-            sessionStorage.setItem(PROMO_DISMISS_KEY, '1');
-            promoEl?.classList.add('hidden');
+            promoTuckedInMemory = true;
+            renderPromoToastVisibility();
+          });
+        }
+        if (promoTab && promoTab.dataset.bound !== 'true') {
+          promoTab.dataset.bound = 'true';
+          promoTab.addEventListener('click', () => {
+            promoTuckedInMemory = false;
+            renderPromoToastVisibility();
           });
         }
 
-        // Bottom-Right Rotating Trust Ticker setup
+        // Bottom-Right Rotating Trust Ticker setup (× tucks to right edge; F5 restores!)
         const tickerEl = document.getElementById('itsme-trust-ticker');
         const tickerTextBtn = document.getElementById('itsme-trust-ticker-text');
         const tickerCloseBtn = document.getElementById('itsme-trust-ticker-close');
+        const tickerTabBtn = document.getElementById('itsme-trust-ticker-tab');
         if (tickerEl && tickerEl.dataset.bound !== 'true') {
           tickerEl.dataset.bound = 'true';
           if (tickerItemsVi.length === 0) {
@@ -1698,8 +1778,13 @@ const siteGraphSchema = {
             }
           });
           tickerCloseBtn?.addEventListener('click', () => {
-            sessionStorage.setItem(TICKER_DISMISS_KEY, '1');
+            tickerTuckedInMemory = true;
             renderTrustTicker(false);
+          });
+          tickerTabBtn?.addEventListener('click', () => {
+            tickerTuckedInMemory = false;
+            renderTrustTicker(true);
+            startTrustTickerLoop();
           });
           renderTrustTicker(false);
           startTrustTickerLoop();

@@ -145,6 +145,65 @@ export interface CustomerEmailTemplatesConfig {
   winVi: CustomerEmailTemplateItem;
 }
 
+export interface SurveyConfig {
+  enabled: boolean;
+  autoOpenByLink: boolean;
+  preventDuplicatePhone: boolean;
+  badgeText: string;
+  floatingTitle: string;
+  floatingSub: string;
+  title: string;
+  subtitle: string;
+  question: string;
+  yesLabel: string;
+  noLabel: string;
+  replyYes: string;
+  replyNo: string;
+  submitBtnText: string;
+  footerNote: string;
+  storeAddress: string;
+  showFacebookField: boolean;
+  showTiktokField: boolean;
+  cacheMinutes: number;
+  updatedAt?: string;
+}
+
+export const SURVEY_PRESET_SOURCES = [
+  { key: 'fb_11h', label: 'Facebook 11h–13h (Khung trưa)', note: 'Bài đăng Fanpage khung giờ nghỉ trưa 11h–13h' },
+  { key: 'fb_19h', label: 'Facebook 19h–22h (Khung tối)', note: 'Bài đăng Fanpage khung giờ thư giãn tối 19h–22h' },
+  { key: 'qr_cuahang', label: 'QR tại cửa hàng 80 Bà Triệu', note: 'Khách quét mã QR trực tiếp tại quầy/biển cửa hàng' },
+  { key: 'tiktok', label: 'TikTok / Bio', note: 'Khách vào từ kênh TikTok hoặc link Bio' },
+  { key: 'zalo', label: 'Zalo / Khách quen', note: 'Khách nhấn link gửi qua Zalo' },
+  { key: 'web_icon', label: 'Icon nổi trên Website', note: 'Khách tự bấm nút khảo sát nổi góc dưới trái web' },
+] as const;
+
+export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
+  enabled: true,
+  autoOpenByLink: true,
+  preventDuplicatePhone: true,
+  badgeText: 'Quà 230K',
+  floatingTitle: 'Khảo sát 30s • Nhận quà 230K',
+  floatingSub: '100% nhận quà bí mật tại 80 Bà Triệu',
+  title: 'Khảo sát 30 giây – Rinh ngay bộ quà bí mật 230K',
+  subtitle:
+    'Áp dụng trực tiếp cho 100% khách tham gia khi ghé trải nghiệm chất vải & mẫu in DTG tại ITSME 80 Bà Triệu.',
+  question:
+    'Bạn có muốn áo quần mình mặc mang dấu ấn cá nhân, được hỗ trợ thiết kế miễn phí, giá cả vẫn như trên thị trường không?',
+  yesLabel: 'Có, mình rất thích!',
+  noLabel: 'Không, mình chưa có nhu cầu',
+  replyYes:
+    'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k.\nHãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
+  replyNo:
+    'Không sao, Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k.\nHãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
+  submitBtnText: '🎁 Gửi khảo sát – Nhận quà bí mật 230K',
+  footerNote:
+    'Thao tác chỉ 30 giây • Tự động kích hoạt ưu đãi tháng sinh nhật • 1 SĐT = 1 phần quà',
+  storeAddress: '80 Bà Triệu, TP. Huế',
+  showFacebookField: true,
+  showTiktokField: true,
+  cacheMinutes: 3,
+};
+
 export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
   regVi: {
     subject: '[ITSME] Mã dự thưởng Bốc Thăm Trúng Quà của bạn: {code}',

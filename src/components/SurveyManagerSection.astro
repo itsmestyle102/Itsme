@@ -1,0 +1,1365 @@
+---
+import { DEFAULT_SURVEY_CONFIG, SITE_CONFIG, SURVEY_PRESET_SOURCES } from '../config/site';
+
+interface Props {
+  mode: 'admin' | 'ql';
+}
+
+const { mode } = Astro.props;
+const isAdmin = mode === 'admin';
+const currentMonthNum = new Date().getMonth() + 1;
+const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}` : currentMonthNum}`;
+---
+
+<div
+  id="sv-mgr-root"
+  data-sv-mode={mode}
+  data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  data-site-url={SITE_CONFIG.siteUrl}
+  data-cache-key={SITE_CONFIG.cacheKey}
+  data-default-config={JSON.stringify(DEFAULT_SURVEY_CONFIG)}
+  data-preset-sources={JSON.stringify(SURVEY_PRESET_SOURCES)}
+  data-current-month={currentMonthLabel}
+  class="space-y-4"
+>
+  <!-- Top Action & Status Strip -->
+  <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/8 p-3.5 sm:p-4">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="font-display text-lg font-semibold text-ink sm:text-xl">
+          🎁 Chiến dịch Khai trương 230K — Khảo sát &amp; Đối chiếu Quầy
+        </h2>
+        <span
+          id="svm-live-status-pill"
+          class="inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300"
+        >
+          🟢 Form đang BẬT trên Web
+        </span>
+      </div>
+      <p class="mt-1 text-xs text-muted">
+        Dữ liệu lưu riêng trên file Google Sheet <strong id="svm-sheet-name" class="text-ink">Data-Khao-Sat-Khai-Truong-ITSME</strong> • Chống trùng 1 SĐT = 1 phần quà.
+        <span id="svm-sync-time" class="ml-1 text-accent"></span>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        id="svm-refresh-btn"
+        type="button"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+      >
+        <span id="svm-refresh-ico">🔄</span>
+        <span>Tải danh sách mới</span>
+      </button>
+
+      <label
+        title="Tự động tải khách mới mỗi 30 giây — rất tiện khi quán đông dịp khai trương"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-muted hover:border-accent hover:text-ink"
+      >
+        <input id="svm-autopoll-cb" type="checkbox" class="h-3.5 w-3.5 accent-amber-400" />
+        <span>⏱️ Tự cập nhật 30s</span>
+      </label>
+
+      <button
+        id="svm-sync-now-btn"
+        type="button"
+        title="Xóa bộ nhớ đệm Google Sheet & đẩy cấu hình Form mới nhất lên Cloudflare Edge (<100ms) ngay lập tức sau khi sửa trên Sheet"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-90"
+      >
+        <span>⚡</span>
+        <span>Đồng bộ lại ngay</span>
+      </button>
+
+      <a
+        id="svm-open-sheet-btn"
+        href="#"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25"
+      >
+        <span>📊</span>
+        <span>Mở File Sheet Khảo Sát</span>
+      </a>
+
+      {isAdmin ? (
+        <a
+          id="svm-open-ql-btn"
+          href="/ql"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/15 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-accent hover:text-paper"
+        >
+          <span>🏪</span>
+          <span>Mở trang Quầy /ql ↗</span>
+        </a>
+      ) : (
+        <a
+          href="/admin"
+          class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+        >
+          <span>⚙️</span>
+          <span>/admin</span>
+        </a>
+      )}
+    </div>
+  </div>
+
+  <!-- 4 Interactive KPI Summary Cards (Click any card to quick-filter!) -->
+  <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+    <button
+      type="button"
+      data-svm-kpi-filter="all"
+      class="cursor-pointer rounded-2xl border border-rule bg-paper-2/85 p-3.5 text-left transition-colors hover:border-accent"
+    >
+      <p class="text-[11px] font-medium text-muted">👥 Tổng khách khảo sát</p>
+      <p id="svm-kpi-total" class="mt-1 font-display text-2xl font-bold text-ink sm:text-3xl">0</p>
+      <p class="mt-0.5 text-[10.5px] text-muted">1 SĐT duy nhất = 1 suất quà</p>
+    </button>
+
+    <button
+      type="button"
+      data-svm-kpi-filter="pending"
+      class="cursor-pointer rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3.5 text-left transition-colors hover:border-amber-400"
+    >
+      <p class="text-[11px] font-semibold text-amber-300">⏳ Chưa nhận quà</p>
+      <p id="svm-kpi-pending" class="mt-1 font-display text-2xl font-bold text-amber-300 sm:text-3xl">0</p>
+      <p class="mt-0.5 text-[10.5px] text-amber-200/80">Bấm để lọc khách chờ trao quà</p>
+    </button>
+
+    <button
+      type="button"
+      data-svm-kpi-filter="claimed"
+      class="cursor-pointer rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-left transition-colors hover:border-emerald-400"
+    >
+      <p class="text-[11px] font-semibold text-emerald-300">🎁 Đã trao quà 230K</p>
+      <p id="svm-kpi-claimed" class="mt-1 font-display text-2xl font-bold text-emerald-300 sm:text-3xl">0</p>
+      <p id="svm-kpi-claim-rate" class="mt-0.5 text-[10.5px] text-emerald-200/80">Tỷ lệ tới quầy: 0%</p>
+    </button>
+
+    <button
+      type="button"
+      data-svm-kpi-filter="yes"
+      class="cursor-pointer rounded-2xl border border-accent/40 bg-accent/10 p-3.5 text-left transition-colors hover:border-accent"
+    >
+      <p class="text-[11px] font-semibold text-accent">✅ Chọn CÓ in áo cá nhân hóa</p>
+      <p id="svm-kpi-yes" class="mt-1 font-display text-2xl font-bold text-accent sm:text-3xl">0</p>
+      <p id="svm-kpi-yes-rate" class="mt-0.5 text-[10.5px] text-muted">Tỷ lệ Có: 0% • Không: 0</p>
+    </button>
+  </div>
+
+  <!-- Sub-Navigation Pills -->
+  <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-rule bg-paper-2/80 p-1.5">
+    <button
+      type="button"
+      data-svm-subtab="checkin"
+      class="svm-subtab is-active cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+    >
+      🎯 Đối chiếu 1 chạm &amp; Danh sách KH
+    </button>
+    <button
+      type="button"
+      data-svm-subtab="report"
+      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+    >
+      📊 Báo cáo Nguồn Tracking &amp; Sinh nhật
+    </button>
+    <button
+      type="button"
+      data-svm-subtab="links"
+      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+    >
+      🔗 Link Khảo sát &amp; Mã QR Tracking
+    </button>
+    <button
+      type="button"
+      data-svm-subtab="config"
+      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+    >
+      ⚙️ {isAdmin ? 'Bật/Tắt & Chỉnh nội dung Form' : 'Xem cấu hình Form hiện tại'}
+    </button>
+  </div>
+
+  <!-- ==================== SUBTAB 1: 1-TAP COUNTER CHECK-IN & FILTERS ==================== -->
+  <div data-svm-panel="checkin" class="space-y-3.5">
+    <!-- Giant Fast 4-Last-Digits Phone Search + Multi-Filter Bar -->
+    <div class="rounded-2xl border border-amber-400/45 bg-paper-2/90 p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+        <!-- Prominent 4-last-digits Counter Input -->
+        <div class="relative flex-1">
+          <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg" aria-hidden="true">🔎</span>
+          <input
+            id="svm-search-input"
+            type="text"
+            inputmode="search"
+            autocomplete="off"
+            placeholder="Nhập 4 số cuối SĐT (vd: 0929) hoặc Họ tên / SĐT / Email..."
+            class="w-full rounded-xl border-2 border-amber-400/60 bg-paper py-2.5 pl-11 pr-10 text-sm font-semibold text-ink placeholder:font-normal placeholder:text-muted/70 focus:border-amber-400 focus:outline-none sm:text-base"
+          />
+          <button
+            id="svm-search-clear"
+            type="button"
+            aria-label="Xóa ô tìm kiếm"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-paper-2 text-xs text-muted hover:text-ink"
+          >
+            ✕
+          </button>
+        </div>
+
+        <button
+          id="svm-export-csv-btn"
+          type="button"
+          class="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+        >
+          <span>📥</span>
+          <span>Xuất Excel (CSV)</span>
+        </button>
+      </div>
+
+      <!-- 4 Classification Filters -->
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+        <div>
+          <label for="svm-filter-month" class="mb-1 block text-[11px] font-medium text-muted">🎂 Tháng sinh nhật</label>
+          <select id="svm-filter-month" class="w-full rounded-xl border border-rule bg-paper px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none">
+            <option value="all">Tất cả 12 tháng</option>
+            <option value={currentMonthLabel}>⭐ Tháng này ({currentMonthLabel})</option>
+            <option value="Tháng 01">Tháng 01</option>
+            <option value="Tháng 02">Tháng 02</option>
+            <option value="Tháng 03">Tháng 03</option>
+            <option value="Tháng 04">Tháng 04</option>
+            <option value="Tháng 05">Tháng 05</option>
+            <option value="Tháng 06">Tháng 06</option>
+            <option value="Tháng 07">Tháng 07</option>
+            <option value="Tháng 08">Tháng 08</option>
+            <option value="Tháng 09">Tháng 09</option>
+            <option value="Tháng 10">Tháng 10</option>
+            <option value="Tháng 11">Tháng 11</option>
+            <option value="Tháng 12">Tháng 12</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="svm-filter-answer" class="mb-1 block text-[11px] font-medium text-muted">❓ Câu trả lời Có/Không</label>
+          <select id="svm-filter-answer" class="w-full rounded-xl border border-rule bg-paper px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none">
+            <option value="all">Tất cả (Có &amp; Không)</option>
+            <option value="Có">✅ Có nhu cầu in áo</option>
+            <option value="Không">➖ Không</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="svm-filter-gift" class="mb-1 block text-[11px] font-medium text-muted">🎁 Trạng thái nhận quà</label>
+          <select id="svm-filter-gift" class="w-full rounded-xl border border-rule bg-paper px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="pending">⏳ Chưa nhận quà</option>
+            <option value="claimed">✅ Đã trao quà</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="svm-filter-source" class="mb-1 block text-[11px] font-medium text-muted">📡 Nguồn (Tracking)</label>
+          <select id="svm-filter-source" class="w-full rounded-xl border border-rule bg-paper px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none">
+            <option value="all">Tất cả nguồn</option>
+          </select>
+        </div>
+
+        <div class="col-span-2 flex items-end sm:col-span-4 lg:col-span-1">
+          <button
+            id="svm-reset-filters-btn"
+            type="button"
+            class="w-full cursor-pointer rounded-xl border border-rule bg-paper px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+          >
+            ↺ Xóa bộ lọc
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span>
+          Hiển thị <strong id="svm-filtered-count" class="text-ink">0</strong> / <span id="svm-total-count">0</span> khách hàng
+        </span>
+        <span class="text-[11px]">
+          💡 Mẹo tại quầy: Khách chỉ cần đọc <strong>4 số cuối SĐT</strong> → gõ vào ô trên → bấm 1 chạm <strong>🎁 Xác nhận đã trao quà</strong>!
+        </span>
+      </div>
+    </div>
+
+    <!-- Responsive Customer Cards / Counter List -->
+    <div id="svm-list-empty" class="hidden rounded-2xl border border-rule bg-paper-2/60 p-8 text-center text-sm text-muted">
+      Chưa tìm thấy khách hàng nào khớp điều kiện lọc hiện tại.
+    </div>
+
+    <div id="svm-list-container" class="space-y-2.5"></div>
+  </div>
+
+  <!-- ==================== SUBTAB 2: TRACKING SOURCE & BIRTHDAY ANALYTICS ==================== -->
+  <div data-svm-panel="report" class="hidden space-y-4">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <!-- Tracking Source Performance -->
+      <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">📡 Báo cáo hiệu quả theo Nguồn Tracking (?src=...)</h3>
+          <p class="mt-0.5 text-xs text-muted">
+            Biết chính xác bài Facebook khung giờ nào (<code>fb_11h</code>, <code>fb_19h</code>) hay mã QR tại shop (<code>qr_cuahang</code>) kéo nhiều khách nhất. Bấm vào từng nguồn để lọc danh sách!
+          </p>
+        </div>
+        <div id="svm-source-report" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 12-Month Birthday CRM Breakdown -->
+      <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-purple-300">🎂 Tệp CRM theo 12 Tháng Sinh Nhật</h3>
+          <p class="mt-0.5 text-xs text-muted">
+            Bấm vào bất kỳ tháng nào để lọc ngay danh sách khách chuẩn bị sinh nhật (gửi ưu đãi trước 3–5 ngày).
+          </p>
+        </div>
+        <div id="svm-birthday-grid" class="grid grid-cols-3 gap-2 sm:grid-cols-4"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SUBTAB 3: READY-TO-USE LINKS & LIVE QR GENERATOR ==================== -->
+  <div data-svm-panel="links" class="hidden space-y-4">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <!-- Preset Campaign Links List -->
+      <div class="lg:col-span-7 rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-accent">🔗 Danh sách Link Khảo sát tự bật Form (kèm mã nguồn Tracking)</h3>
+          <p class="mt-1 text-xs text-muted leading-relaxed">
+            Gửi link hoặc in mã QR dưới đây cho khách — khi khách mở link là <strong>Website tự bật ngay bảng Khảo sát 230K</strong> và tự động ghi nhận mã nguồn vào cột <code>Nguồn (Tracking)</code> trên Google Sheet!
+          </p>
+        </div>
+        <div id="svm-preset-links-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Custom Source Builder + Scannable QR Preview -->
+      <div class="lg:col-span-5 rounded-2xl border border-amber-400/40 bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">📱 Tạo Link &amp; Mã QR gắn nguồn tùy chỉnh</h3>
+          <p class="mt-0.5 text-xs text-muted">Đặt tên nguồn bất kỳ (vd: <code>fb_11h</code>, <code>qr_cuahang</code>, <code>kol_hue</code>) để đo hiệu quả riêng từng bài đăng hoặc standee.</p>
+        </div>
+
+        <div class="space-y-2">
+          <label for="svm-custom-src-input" class="block text-xs font-medium text-muted">Mã nguồn Tracking (<code>src=</code>)</label>
+          <input
+            id="svm-custom-src-input"
+            type="text"
+            value="qr_cuahang"
+            placeholder="vd: qr_cuahang, fb_11h, fb_19h..."
+            class="w-full rounded-xl border border-rule bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+          />
+          <div class="rounded-xl border border-rule bg-paper p-2.5 font-mono text-[11px] break-all text-accent" id="svm-custom-url-preview">
+            {SITE_CONFIG.siteUrl}/?survey=open&amp;src=qr_cuahang
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center rounded-2xl border border-rule bg-white p-4 text-center">
+          <img
+            id="svm-qr-img"
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(`${SITE_CONFIG.siteUrl}/?survey=open&src=qr_cuahang`)}`}
+            alt="Mã QR khảo sát ITSME 230K"
+            width="220"
+            height="220"
+            class="h-48 w-48 rounded-lg object-contain"
+            loading="lazy"
+          />
+          <p class="mt-2 text-[11px] font-semibold text-stone-800">
+            Quét mã QR → Tự bật Form Khảo sát 30 giây (230K)
+          </p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="svm-copy-custom-link"
+            type="button"
+            class="cursor-pointer rounded-xl bg-accent px-2.5 py-2 text-xs font-bold text-paper hover:opacity-90"
+          >
+            📋 Chép link
+          </button>
+          <a
+            id="svm-test-custom-link"
+            href={`${SITE_CONFIG.siteUrl}/?survey=open&src=qr_cuahang`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center justify-center rounded-xl border border-rule bg-paper px-2.5 py-2 text-xs font-semibold text-ink hover:border-accent"
+          >
+            🌐 Mở thử
+          </a>
+          <a
+            id="svm-download-qr-btn"
+            href={`https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&data=${encodeURIComponent(`${SITE_CONFIG.siteUrl}/?survey=open&src=qr_cuahang`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            download="ITSME-QR-KhaoSat-230K.png"
+            class="inline-flex items-center justify-center rounded-xl border border-amber-400/50 bg-amber-400/15 px-2.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/25"
+          >
+            ⬇️ Ảnh QR
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SUBTAB 4: FORM CONFIG EDITOR (2-WAY SYNC WITH SHEET 11) ==================== -->
+  <div data-svm-panel="config" class="hidden space-y-4">
+    <form id="svm-config-form" class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+            ⚙️ Bật/Tắt &amp; Nội dung Form Khảo Sát (Đồng bộ 2 chiều với Google Sheet 11)
+          </h3>
+          <p class="mt-1 text-xs text-muted">
+            {isAdmin
+              ? 'Mọi thay đổi lưu tại đây sẽ tự động ghi về Sheet "11. Survey | Khảo Sát Khai Trương", xóa Cache và đẩy lên Cloudflare Edge (<100ms) ngay lập tức!'
+              : 'Nhân sự tại quầy xem cấu hình Form hiện tại ở đây. Để sửa nội dung hoặc bật/tắt chiến dịch, chủ shop chỉnh tại /admin hoặc Google Sheet 11 (nếu đăng nhập /ql bằng mật khẩu Admin thì vẫn lưu được trực tiếp).'}
+          </p>
+        </div>
+      </div>
+
+      <!-- Master Toggles -->
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-semibold text-ink">
+          <input id="svcfg-enabled" type="checkbox" class="h-4 w-4 accent-emerald-400" checked />
+          <span>🟢 Bật Form Khảo Sát nổi trên Website (góc dưới Trái)</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rule bg-paper p-3 text-xs font-semibold text-ink">
+          <input id="svcfg-autoopen" type="checkbox" class="h-4 w-4 accent-amber-400" checked />
+          <span>🔗 Tự bật bảng Form khi vào qua Link/QR (?survey=open)</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rule bg-paper p-3 text-xs font-semibold text-ink">
+          <input id="svcfg-dedupe" type="checkbox" class="h-4 w-4 accent-amber-400" checked />
+          <span>🛡️ Chống trùng lặp SĐT ngay lúc đăng ký (1 SĐT = 1 quà)</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rule bg-paper p-3 text-xs font-medium text-ink">
+          <input id="svcfg-showfb" type="checkbox" class="h-4 w-4 accent-accent" checked />
+          <span>📘 Hiện ô Link Facebook (không bắt buộc)</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-rule bg-paper p-3 text-xs font-medium text-ink">
+          <input id="svcfg-showtt" type="checkbox" class="h-4 w-4 accent-accent" checked />
+          <span>🎵 Hiện ô Link TikTok (không bắt buộc)</span>
+        </label>
+        <div class="flex items-center justify-between gap-2 rounded-xl border border-rule bg-paper px-3 py-2 text-xs">
+          <label for="svcfg-cachemin" class="font-medium text-muted">⚡ Cache Form (1–5 phút):</label>
+          <input id="svcfg-cachemin" type="number" min="1" max="10" value="3" class="w-16 rounded-lg border border-rule bg-paper-2 px-2 py-1 text-center font-bold text-ink" />
+        </div>
+      </div>
+
+      <!-- Editable Copy Fields -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <label for="svcfg-badge" class="mb-1 block text-xs font-medium text-muted">🏷️ Nhãn ngắn trên nút nổi</label>
+          <input id="svcfg-badge" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+        <div>
+          <label for="svcfg-fltitle" class="mb-1 block text-xs font-medium text-muted">✨ Dòng chính nút nổi (Animation)</label>
+          <input id="svcfg-fltitle" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+        <div>
+          <label for="svcfg-flsub" class="mb-1 block text-xs font-medium text-muted">💬 Dòng phụ nút nổi (PC)</label>
+          <input id="svcfg-flsub" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label for="svcfg-title" class="mb-1 block text-xs font-medium text-muted">🎯 Tiêu đề bảng Form Khảo Sát</label>
+          <input id="svcfg-title" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+        <div>
+          <label for="svcfg-submit" class="mb-1 block text-xs font-medium text-muted">🔘 Chữ trên nút Gửi Form</label>
+          <input id="svcfg-submit" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label for="svcfg-subtitle" class="mb-1 block text-xs font-medium text-muted">📝 Mô tả ngắn dưới tiêu đề (Lưu ý: KHÔNG công bố chi tiết 2 món quà bí mật trên online!)</label>
+        <textarea id="svcfg-subtitle" rows="2" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm"></textarea>
+      </div>
+
+      <div>
+        <label for="svcfg-question" class="mb-1 block text-xs font-medium text-muted">❓ Câu hỏi trắc nghiệm Có / Không</label>
+        <textarea id="svcfg-question" rows="2" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label for="svcfg-yeslabel" class="mb-1 block text-xs font-medium text-muted">✅ Nhãn nút chọn CÓ</label>
+          <input id="svcfg-yeslabel" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+        <div>
+          <label for="svcfg-nolabel" class="mb-1 block text-xs font-medium text-muted">➖ Nhãn nút chọn KHÔNG</label>
+          <input id="svcfg-nolabel" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label for="svcfg-replyyes" class="mb-1 block text-xs font-medium text-emerald-300">🎉 Phản hồi rẽ nhánh khi khách chọn CÓ</label>
+          <textarea id="svcfg-replyyes" rows="3" class="w-full rounded-xl border border-emerald-500/40 bg-paper px-3 py-2 text-xs text-ink sm:text-sm"></textarea>
+        </div>
+        <div>
+          <label for="svcfg-replyno" class="mb-1 block text-xs font-medium text-amber-300">🎁 Phản hồi rẽ nhánh khi khách chọn KHÔNG</label>
+          <textarea id="svcfg-replyno" rows="3" class="w-full rounded-xl border border-amber-400/40 bg-paper px-3 py-2 text-xs text-ink sm:text-sm"></textarea>
+        </div>
+      </div>
+
+      <div>
+        <label for="svcfg-footernote" class="mb-1 block text-xs font-medium text-muted">📌 Ghi chú chân Form</label>
+        <input id="svcfg-footernote" type="text" class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink sm:text-sm" />
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-rule/60">
+        <p id="svm-cfg-hint" class="text-[11px] text-muted">
+          Tự động đồng bộ 2 chiều: Web Admin ↔ Google Sheet 11 ↔ File Data Khảo Sát ↔ Cloudflare Edge!
+        </p>
+        <button
+          id="svm-save-config-btn"
+          type="submit"
+          class="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-paper shadow transition-opacity hover:opacity-90 sm:text-sm"
+        >
+          💾 Lưu cấu hình Form &amp; Đồng bộ Website ngay
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+  .svm-subtab {
+    color: var(--color-muted);
+  }
+  .svm-subtab:hover {
+    color: var(--color-ink);
+  }
+  .svm-subtab.is-active {
+    background-color: var(--color-accent);
+    color: var(--color-paper);
+  }
+</style>
+
+<script>
+  function setupSurveyManagerSection() {
+    const root = document.getElementById('sv-mgr-root');
+    if (!root || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const mode = root.dataset.svMode === 'ql' ? 'ql' : 'admin';
+    const webhook = root.dataset.webhook || '';
+    const defaultSiteUrl = (root.dataset.siteUrl || 'https://itsme.style').replace(/\/+$/, '');
+    const cacheKey = root.dataset.cacheKey || 'itsme-site-config-v6';
+    const currentMonthLabel = root.dataset.currentMonth || '';
+    let defaultCfg: any = {};
+    let presetSources: Array<{ key: string; label: string; note: string }> = [];
+    try { defaultCfg = JSON.parse(root.dataset.defaultConfig || '{}'); } catch {}
+    try { presetSources = JSON.parse(root.dataset.presetSources || '[]'); } catch {}
+
+    let workspace: any = null;
+    let authGetter: (() => { token: string; role: string }) | null = null;
+    let onAuthFail: (() => void) | null = null;
+    let onConfigChangedCb: ((ws: any) => void) | null = null;
+    let autoPollTimer: number | null = null;
+
+    const searchInput = document.getElementById('svm-search-input') as HTMLInputElement;
+    const searchClear = document.getElementById('svm-search-clear')!;
+    const filterMonth = document.getElementById('svm-filter-month') as HTMLSelectElement;
+    const filterAnswer = document.getElementById('svm-filter-answer') as HTMLSelectElement;
+    const filterGift = document.getElementById('svm-filter-gift') as HTMLSelectElement;
+    const filterSource = document.getElementById('svm-filter-source') as HTMLSelectElement;
+    const resetFiltersBtn = document.getElementById('svm-reset-filters-btn')!;
+    const listWrap = document.getElementById('svm-list-container')!;
+    const listEmpty = document.getElementById('svm-list-empty')!;
+    const filteredCountEl = document.getElementById('svm-filtered-count')!;
+    const totalCountEl = document.getElementById('svm-total-count')!;
+
+    const refreshBtn = document.getElementById('svm-refresh-btn') as HTMLButtonElement;
+    const refreshIco = document.getElementById('svm-refresh-ico')!;
+    const autoPollCb = document.getElementById('svm-autopoll-cb') as HTMLInputElement;
+    const syncNowBtn = document.getElementById('svm-sync-now-btn') as HTMLButtonElement;
+    const exportCsvBtn = document.getElementById('svm-export-csv-btn') as HTMLButtonElement;
+    const configForm = document.getElementById('svm-config-form') as HTMLFormElement;
+    const saveCfgBtn = document.getElementById('svm-save-config-btn') as HTMLButtonElement;
+
+    const customSrcInput = document.getElementById('svm-custom-src-input') as HTMLInputElement;
+    const customUrlPreview = document.getElementById('svm-custom-url-preview')!;
+    const qrImg = document.getElementById('svm-qr-img') as HTMLImageElement;
+    const copyCustomBtn = document.getElementById('svm-copy-custom-link')!;
+    const testCustomLink = document.getElementById('svm-test-custom-link') as HTMLAnchorElement;
+    const downloadQrBtn = document.getElementById('svm-download-qr-btn') as HTMLAnchorElement;
+
+    function toast(msg: string) {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+    }
+
+    function esc(s: any): string {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function normSearch(s: string): string {
+      return String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase()
+        .trim();
+    }
+
+    function getAuth() {
+      if (authGetter) return authGetter();
+      const token =
+        mode === 'ql'
+          ? localStorage.getItem('itsme-ql-token-v1') || localStorage.getItem('itsme-admin-token-v1') || ''
+          : localStorage.getItem('itsme-admin-token-v1') || sessionStorage.getItem('itsme-admin-token-v1') || '';
+      const role = token.startsWith('v2.') ? 'admin' : 'ql';
+      return { token, role };
+    }
+
+    async function callApi(action: string, extra: Record<string, any> = {}) {
+      const { token } = getAuth();
+      const res = await fetch(webhook, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, token, ...extra }),
+      });
+      const data = await res.json();
+      if (data?.authError) {
+        if (onAuthFail) onAuthFail();
+        throw new Error(data.error || 'Phiên đăng nhập hết hạn — vui lòng nhập lại mật khẩu!');
+      }
+      if (!data?.ok) {
+        throw new Error(data?.error || 'Thao tác thất bại');
+      }
+      return data;
+    }
+
+    function switchSubtab(name: string) {
+      root.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.svmSubtab === name);
+      });
+      root.querySelectorAll<HTMLElement>('[data-svm-panel]').forEach((p) => {
+        p.classList.toggle('hidden', p.dataset.svmPanel !== name);
+      });
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (b.dataset.svmSubtab) switchSubtab(b.dataset.svmSubtab);
+      });
+    });
+
+    // KPI click shortcuts
+    root.querySelectorAll<HTMLButtonElement>('[data-svm-kpi-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.svmKpiFilter;
+        filterMonth.value = 'all';
+        filterSource.value = 'all';
+        filterAnswer.value = k === 'yes' ? 'Có' : 'all';
+        filterGift.value = k === 'pending' ? 'pending' : k === 'claimed' ? 'claimed' : 'all';
+        switchSubtab('checkin');
+        renderList();
+      });
+    });
+
+    function getSiteBase(): string {
+      return String(workspace?.websiteUrl || defaultSiteUrl).replace(/\/+$/, '');
+    }
+
+    function formatPhoneHighlight(phone: string, last4: string, queryDigits: string): string {
+      const clean = String(phone || '').trim();
+      const l4 = last4 || clean.slice(-4);
+      if (clean.length <= 4) {
+        return `<span class="rounded bg-amber-400/25 px-1.5 py-0.5 font-mono font-extrabold text-amber-300">${esc(clean)}</span>`;
+      }
+      const head = clean.slice(0, clean.length - 4);
+      const isMatch = queryDigits.length >= 2 && l4.includes(queryDigits);
+      const cls = isMatch
+        ? 'rounded bg-amber-400 px-1.5 py-0.5 font-mono font-extrabold text-stone-950 ring-2 ring-amber-300'
+        : 'rounded bg-amber-400/20 px-1.5 py-0.5 font-mono font-extrabold text-amber-300';
+      return `<span class="font-mono text-muted">${esc(head)}</span><span class="${cls}">${esc(l4)}</span>`;
+    }
+
+    function buildSocialHref(raw: string, kind: 'fb' | 'tt'): string {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s)) return s;
+      if (kind === 'fb') return s.includes('.') ? `https://${s}` : `https://facebook.com/${encodeURIComponent(s.replace(/^@/, ''))}`;
+      return s.includes('.') ? `https://${s}` : `https://www.tiktok.com/@${encodeURIComponent(s.replace(/^@/, ''))}`;
+    }
+
+    function getFilteredResponses(): any[] {
+      const all: any[] = Array.isArray(workspace?.responses) ? workspace.responses : [];
+      const qRaw = (searchInput.value || '').trim();
+      const qNorm = normSearch(qRaw);
+      const qDigits = qRaw.replace(/\D/g, '');
+      const mVal = filterMonth.value;
+      const aVal = filterAnswer.value;
+      const gVal = filterGift.value;
+      const sVal = filterSource.value;
+
+      return all.filter((item) => {
+        if (mVal !== 'all' && item.birthMonth !== mVal) return false;
+        if (aVal !== 'all' && item.answer !== aVal) return false;
+        if (gVal === 'pending' && item.claimed) return false;
+        if (gVal === 'claimed' && !item.claimed) return false;
+        if (sVal !== 'all' && (item.source || 'direct') !== sVal) return false;
+
+        if (qNorm) {
+          // Ưu tiên tìm siêu nhanh theo 4 số cuối SĐT!
+          if (qDigits && /^\d+$/.test(qRaw.replace(/\s+/g, ''))) {
+            const pNorm = String(item.phoneNorm || item.phone || '').replace(/\D/g, '');
+            const l4 = String(item.phoneLast4 || pNorm.slice(-4));
+            if (l4.includes(qDigits) || pNorm.includes(qDigits)) return true;
+            return false;
+          }
+          const hay = normSearch(`${item.name} ${item.phone} ${item.phoneLast4} ${item.email} ${item.source} ${item.dob}`);
+          if (!hay.includes(qNorm)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderKpis() {
+      const st = workspace?.stats || { total: 0, claimed: 0, pending: 0, claimRate: 0, yesCount: 0, noCount: 0, yesRate: 0 };
+      const setTxt = (id: string, txt: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+      setTxt('svm-kpi-total', String(st.total || 0));
+      setTxt('svm-kpi-pending', String(st.pending || 0));
+      setTxt('svm-kpi-claimed', String(st.claimed || 0));
+      setTxt('svm-kpi-claim-rate', `Tỷ lệ tới quầy: ${st.claimRate || 0}%`);
+      setTxt('svm-kpi-yes', String(st.yesCount || 0));
+      setTxt('svm-kpi-yes-rate', `Tỷ lệ Có: ${st.yesRate || 0}% • Không: ${st.noCount || 0}`);
+
+      const cfg = workspace?.config || defaultCfg;
+      const pill = document.getElementById('svm-live-status-pill');
+      if (pill) {
+        const on = cfg.enabled !== false;
+        pill.textContent = on ? '🟢 Form đang BẬT trên Web' : '⏸️ Form đang TẮT trên Web';
+        pill.className = on
+          ? 'inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300'
+          : 'inline-flex items-center gap-1 rounded-full border border-red-500/50 bg-red-500/12 px-2.5 py-0.5 text-[11px] font-bold text-red-300';
+      }
+
+      const sheetLink = document.getElementById('svm-open-sheet-btn') as HTMLAnchorElement | null;
+      if (sheetLink && workspace?.surveySheetUrl) sheetLink.href = workspace.surveySheetUrl;
+      const sheetNameEl = document.getElementById('svm-sheet-name');
+      if (sheetNameEl && workspace?.surveySheetName) sheetNameEl.textContent = workspace.surveySheetName;
+      const syncTimeEl = document.getElementById('svm-sync-time');
+      if (syncTimeEl) {
+        syncTimeEl.textContent = `• Cập nhật ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      }
+    }
+
+    function populateSourceFilterOptions() {
+      const cur = filterSource.value;
+      const found = new Set<string>();
+      presetSources.forEach((p) => found.add(p.key));
+      (workspace?.responses || []).forEach((r: any) => {
+        if (r?.source) found.add(String(r.source));
+      });
+      const labelMap = new Map(presetSources.map((p) => [p.key, p.label]));
+      filterSource.innerHTML =
+        `<option value="all">Tất cả nguồn</option>` +
+        Array.from(found)
+          .map((s) => `<option value="${esc(s)}">${esc(labelMap.get(s) ? `${s} — ${labelMap.get(s)}` : s)}</option>`)
+          .join('');
+      if (cur && (cur === 'all' || found.has(cur))) filterSource.value = cur;
+    }
+
+    function renderList() {
+      const all: any[] = Array.isArray(workspace?.responses) ? workspace.responses : [];
+      const rows = getFilteredResponses();
+      const qRaw = (searchInput.value || '').trim();
+      const qDigits = qRaw.replace(/\D/g, '');
+      const { role } = getAuth();
+      const canDelete = mode === 'admin' || role === 'admin';
+
+      searchClear.classList.toggle('hidden', !qRaw);
+      searchClear.classList.toggle('inline-flex', Boolean(qRaw));
+      filteredCountEl.textContent = String(rows.length);
+      totalCountEl.textContent = String(all.length);
+
+      listEmpty.classList.toggle('hidden', rows.length > 0);
+      listWrap.innerHTML = '';
+
+      rows.slice(0, 250).forEach((item) => {
+        const card = document.createElement('div');
+        card.className = item.claimed
+          ? 'rounded-2xl border border-emerald-500/35 bg-emerald-500/6 p-3.5 transition-all'
+          : 'rounded-2xl border border-rule bg-paper-2/90 p-3.5 transition-all hover:border-amber-400/60';
+
+        const isCurMonth = item.birthMonth && item.birthMonth === currentMonthLabel;
+        const ansHtml =
+          item.answer === 'Có'
+            ? `<span class="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">✅ Có nhu cầu in áo</span>`
+            : `<span class="rounded-full border border-rule bg-paper px-2 py-0.5 text-[10.5px] font-medium text-muted">➖ Không</span>`;
+
+        const fbHref = buildSocialHref(item.facebook, 'fb');
+        const ttHref = buildSocialHref(item.tiktok, 'tt');
+        const socialHtml =
+          (fbHref
+            ? `<a href="${esc(fbHref)}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-blue-500/40 bg-blue-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-blue-300 hover:bg-blue-500/25">📘 Facebook ↗</a>`
+            : '') +
+          (ttHref
+            ? `<a href="${esc(ttHref)}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-pink-500/40 bg-pink-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-pink-300 hover:bg-pink-500/25">🎵 TikTok ↗</a>`
+            : '');
+
+        const actionHtml = item.claimed
+          ? `<div class="flex flex-col items-stretch sm:items-end gap-1.5">
+               <div class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/20 px-3.5 py-2 text-xs font-extrabold text-emerald-300">
+                 <span>✅ Đã trao quà</span>
+               </div>
+               <p class="text-[10.5px] text-emerald-200/80 text-center sm:text-right">
+                 🕒 ${esc(item.claimedAt || '--')} ${item.staffNote ? `• ${esc(item.staffNote)}` : ''}
+               </p>
+               <div class="flex items-center justify-center sm:justify-end gap-2">
+                 <button type="button" data-sv-undo class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300">↩ Hoàn tác</button>
+                 ${canDelete ? `<button type="button" data-sv-del class="cursor-pointer text-[11px] text-red-400/80 hover:text-red-300">🗑️ Xóa</button>` : ''}
+               </div>
+             </div>`
+          : `<div class="flex flex-col items-stretch sm:items-end gap-1.5">
+               <button
+                 type="button"
+                 data-sv-claim
+                 class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-3 text-xs font-extrabold text-stone-950 shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+               >
+                 🎁 Xác nhận đã trao quà
+               </button>
+               ${canDelete ? `<button type="button" data-sv-del class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300 text-right">🗑️ Xóa dòng test</button>` : ''}
+             </div>`;
+
+        card.innerHTML = `
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded bg-paper px-1.5 py-0.5 font-mono text-[10.5px] text-muted">#${esc(item.stt)}</span>
+                <strong class="text-sm font-bold text-ink sm:text-base">${esc(item.name)}</strong>
+                <span class="text-sm sm:text-base">${formatPhoneHighlight(item.phone, item.phoneLast4, qDigits)}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                <span>✉️ ${esc(item.email || '--')}</span>
+                <span class="${isCurMonth ? 'rounded-full bg-purple-500/20 px-2 py-0.5 font-semibold text-purple-300' : ''}">
+                  🎂 ${esc(item.dob || '--')} (${esc(item.birthMonth || '--')})
+                </span>
+                <span>🕒 ${esc(item.registeredAt || '--')}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                ${ansHtml}
+                <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-accent">
+                  📡 ${esc(item.source || 'direct')}
+                </span>
+                ${socialHtml}
+              </div>
+            </div>
+
+            <div class="shrink-0 sm:min-w-[205px]">
+              ${actionHtml}
+            </div>
+          </div>
+        `;
+
+        // 1-Tap Claim Gift Handler (instant, zero confirm friction!)
+        const claimBtn = card.querySelector<HTMLButtonElement>('[data-sv-claim]');
+        claimBtn?.addEventListener('click', async () => {
+          claimBtn.disabled = true;
+          claimBtn.textContent = '⏳ Đang ghi nhận...';
+          try {
+            const res = await callApi('surveyClaimGift', {
+              data: { rowIndex: item.rowIndex, phone: item.phoneNorm || item.phone, claimed: true },
+            });
+            item.claimed = true;
+            item.giftStatus = 'Đã trao quà';
+            item.claimedAt = res.claimedAt || '';
+            item.staffNote = res.staffNote || '';
+            if (res.stats) workspace.stats = res.stats;
+            if (res.bySource) workspace.bySource = res.bySource;
+            renderKpis();
+            renderList();
+            renderReports();
+            toast(`✅ Đã xác nhận trao quà cho ${item.name} (SĐT *${item.phoneLast4}) lúc ${res.claimedAt}!`);
+          } catch (err: any) {
+            claimBtn.disabled = false;
+            claimBtn.textContent = '🎁 Xác nhận đã trao quà';
+            toast(`❌ ${err?.message || 'Lỗi đồng bộ Google Sheet'}`);
+          }
+        });
+
+        // Discreet Undo Claim Handler
+        const undoBtn = card.querySelector<HTMLButtonElement>('[data-sv-undo]');
+        undoBtn?.addEventListener('click', async () => {
+          if (!confirm(`Hoàn tác trạng thái đã trao quà của "${item.name}" (*${item.phoneLast4}) về "Chưa nhận quà"?`)) return;
+          try {
+            const res = await callApi('surveyClaimGift', {
+              data: { rowIndex: item.rowIndex, phone: item.phoneNorm || item.phone, claimed: false },
+            });
+            item.claimed = false;
+            item.giftStatus = 'Chưa nhận quà';
+            item.claimedAt = '';
+            item.staffNote = res.staffNote || '';
+            if (res.stats) workspace.stats = res.stats;
+            if (res.bySource) workspace.bySource = res.bySource;
+            renderKpis();
+            renderList();
+            renderReports();
+            toast(`↩ Đã hoàn tác trạng thái cho ${item.name}`);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Lỗi hoàn tác'}`);
+          }
+        });
+
+        // Admin Delete Test Row Handler
+        const delBtn = card.querySelector<HTMLButtonElement>('[data-sv-del]');
+        delBtn?.addEventListener('click', async () => {
+          if (!confirm(`Xóa vĩnh viễn dòng khảo sát của "${item.name}" (${item.phone}) khỏi file Google Sheet?`)) return;
+          try {
+            const res = await callApi('adminDeleteSurveyResponse', {
+              data: { rowIndex: item.rowIndex, phone: item.phoneNorm || item.phone },
+            });
+            if (res.workspace) {
+              setWorkspace(res.workspace);
+            }
+            toast(`🗑️ Đã xóa dòng khảo sát của ${item.name}`);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Không xóa được'}`);
+          }
+        });
+
+        listWrap.appendChild(card);
+      });
+
+      if (rows.length > 250) {
+        const moreNote = document.createElement('p');
+        moreNote.className = 'text-center text-xs text-muted py-2';
+        moreNote.textContent = `Đang hiển thị 250 / ${rows.length} kết quả — hãy gõ 4 số cuối SĐT hoặc dùng bộ lọc để xem nhanh hơn.`;
+        listWrap.appendChild(moreNote);
+      }
+    }
+
+    function renderReports() {
+      // 1. Source Report
+      const srcWrap = document.getElementById('svm-source-report')!;
+      const bySource: Array<{ source: string; total: number; claimed: number; yes: number }> =
+        Array.isArray(workspace?.bySource) ? workspace.bySource : [];
+      const totalAll = Math.max(1, Number(workspace?.stats?.total) || 1);
+      const labelMap = new Map(presetSources.map((p) => [p.key, p.label]));
+
+      if (bySource.length === 0) {
+        srcWrap.innerHTML = `<p class="rounded-xl border border-rule bg-paper p-4 text-center text-xs text-muted">Chưa có dữ liệu nguồn Tracking nào. Khi khách điền qua link <code>?survey=open&amp;src=fb_11h</code> hay <code>qr_cuahang</code>, báo cáo sẽ tự hiện tại đây!</p>`;
+      } else {
+        srcWrap.innerHTML = bySource
+          .map((s) => {
+            const sharePct = Math.round((s.total * 100) / totalAll);
+            const claimPct = s.total > 0 ? Math.round((s.claimed * 100) / s.total) : 0;
+            const yesPct = s.total > 0 ? Math.round((s.yes * 100) / s.total) : 0;
+            const desc = labelMap.get(s.source) || 'Nguồn tùy chỉnh';
+            return `
+              <button type="button" data-report-src="${esc(s.source)}" class="w-full cursor-pointer rounded-xl border border-rule bg-paper p-3 text-left transition-colors hover:border-amber-400">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span class="font-mono font-bold text-accent">${esc(s.source)}</span>
+                    <span class="ml-1.5 text-[11px] text-muted">${esc(desc)}</span>
+                  </div>
+                  <div class="font-semibold text-ink">${s.total} khách (${sharePct}%)</div>
+                </div>
+                <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-paper-2">
+                  <div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-accent" style="width:${Math.max(4, sharePct)}%"></div>
+                </div>
+                <div class="mt-1.5 flex flex-wrap gap-3 text-[11px] text-muted">
+                  <span class="text-emerald-300">🎁 Đã trao: ${s.claimed}/${s.total} (${claimPct}%)</span>
+                  <span class="text-accent">✅ Chọn Có: ${s.yes} (${yesPct}%)</span>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        srcWrap.querySelectorAll<HTMLButtonElement>('[data-report-src]').forEach((b) => {
+          b.addEventListener('click', () => {
+            filterSource.value = b.dataset.reportSrc || 'all';
+            switchSubtab('checkin');
+            renderList();
+          });
+        });
+      }
+
+      // 2. 12-Month Birthday CRM Grid
+      const bGrid = document.getElementById('svm-birthday-grid')!;
+      const byMonth: Array<{ month: number; label: string; count: number }> =
+        Array.isArray(workspace?.byMonth) && workspace.byMonth.length === 12
+          ? workspace.byMonth
+          : Array.from({ length: 12 }, (_, i) => ({
+              month: i + 1,
+              label: `Tháng ${i + 1 < 10 ? `0${i + 1}` : i + 1}`,
+              count: 0,
+            }));
+
+      bGrid.innerHTML = byMonth
+        .map((m) => {
+          const isCur = m.label === currentMonthLabel;
+          return `
+            <button
+              type="button"
+              data-report-month="${esc(m.label)}"
+              class="cursor-pointer rounded-xl border p-2.5 text-center transition-colors ${
+                isCur
+                  ? 'border-purple-400/70 bg-purple-500/15 hover:bg-purple-500/25'
+                  : 'border-rule bg-paper hover:border-accent'
+              }"
+            >
+              <p class="text-[11px] font-semibold ${isCur ? 'text-purple-300' : 'text-muted'}">${esc(m.label)}${isCur ? ' ⭐' : ''}</p>
+              <p class="mt-1 font-display text-xl font-bold text-ink">${m.count}</p>
+              <p class="text-[10px] text-muted">khách</p>
+            </button>
+          `;
+        })
+        .join('');
+
+      bGrid.querySelectorAll<HTMLButtonElement>('[data-report-month]').forEach((b) => {
+        b.addEventListener('click', () => {
+          filterMonth.value = b.dataset.reportMonth || 'all';
+          switchSubtab('checkin');
+          renderList();
+        });
+      });
+    }
+
+    function updateCustomQrPreview() {
+      const base = getSiteBase();
+      const raw = (customSrcInput.value || '').trim().replace(/[^a-zA-Z0-9._-]/g, '_');
+      const url = raw ? `${base}/?survey=open&src=${encodeURIComponent(raw)}` : `${base}/?survey=open`;
+      customUrlPreview.textContent = url;
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(url)}`;
+      testCustomLink.href = url;
+      downloadQrBtn.href = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&data=${encodeURIComponent(url)}`;
+    }
+
+    function renderPresetLinks() {
+      const wrap = document.getElementById('svm-preset-links-list')!;
+      const base = getSiteBase();
+      const list = [
+        { key: '', label: '🔗 Link Khảo sát gốc (Tự bật Form ngay)', note: 'Mở thẳng bảng khảo sát không gắn nguồn riêng' },
+        ...presetSources.filter((p) => p.key !== 'web_icon'),
+      ];
+
+      wrap.innerHTML = list
+        .map((p) => {
+          const url = p.key ? `${base}/?survey=open&src=${encodeURIComponent(p.key)}` : `${base}/?survey=open`;
+          return `
+            <div class="rounded-xl border border-rule bg-paper p-3 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <strong class="text-xs font-semibold text-ink">${esc(p.label)}</strong>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-copy-url="${esc(url)}" class="cursor-pointer rounded-lg bg-accent px-2.5 py-1 text-[11px] font-bold text-paper hover:opacity-90">📋 Chép</button>
+                  <button type="button" data-preview-src="${esc(p.key)}" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/25">📱 Mã QR</button>
+                </div>
+              </div>
+              <p class="font-mono text-[11px] break-all text-accent">${esc(url)}</p>
+              <p class="text-[11px] text-muted">${esc(p.note)}</p>
+            </div>
+          `;
+        })
+        .join('');
+
+      wrap.querySelectorAll<HTMLButtonElement>('[data-copy-url]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const u = b.dataset.copyUrl || '';
+          try {
+            await navigator.clipboard.writeText(u);
+            toast(`✓ Đã sao chép link: ${u}`);
+          } catch {
+            toast('Không chép được tự động — hãy bôi đen link để chép.');
+          }
+        });
+      });
+
+      wrap.querySelectorAll<HTMLButtonElement>('[data-preview-src]').forEach((b) => {
+        b.addEventListener('click', () => {
+          customSrcInput.value = b.dataset.previewSrc || '';
+          updateCustomQrPreview();
+          toast('📱 Đã cập nhật mã QR bên phải!');
+        });
+      });
+
+      updateCustomQrPreview();
+    }
+
+    function renderConfigForm() {
+      const cfg = { ...defaultCfg, ...(workspace?.config || {}) };
+      const { role } = getAuth();
+      const canEdit = mode === 'admin' || role === 'admin';
+
+      const setChk = (id: string, val: boolean) => {
+        const el = document.getElementById(id) as HTMLInputElement | null;
+        if (el) {
+          el.checked = val;
+          el.disabled = !canEdit;
+        }
+      };
+      const setVal = (id: string, val: any) => {
+        const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) {
+          el.value = String(val ?? '');
+          el.disabled = !canEdit;
+        }
+      };
+
+      setChk('svcfg-enabled', cfg.enabled !== false);
+      setChk('svcfg-autoopen', cfg.autoOpenByLink !== false);
+      setChk('svcfg-dedupe', cfg.preventDuplicatePhone !== false);
+      setChk('svcfg-showfb', cfg.showFacebookField !== false);
+      setChk('svcfg-showtt', cfg.showTiktokField !== false);
+      setVal('svcfg-cachemin', cfg.cacheMinutes || 3);
+      setVal('svcfg-badge', cfg.badgeText);
+      setVal('svcfg-fltitle', cfg.floatingTitle);
+      setVal('svcfg-flsub', cfg.floatingSub);
+      setVal('svcfg-title', cfg.title);
+      setVal('svcfg-subtitle', cfg.subtitle);
+      setVal('svcfg-question', cfg.question);
+      setVal('svcfg-yeslabel', cfg.yesLabel);
+      setVal('svcfg-nolabel', cfg.noLabel);
+      setVal('svcfg-replyyes', cfg.replyYes);
+      setVal('svcfg-replyno', cfg.replyNo);
+      setVal('svcfg-submit', cfg.submitBtnText);
+      setVal('svcfg-footernote', cfg.footerNote);
+
+      saveCfgBtn.classList.toggle('hidden', !canEdit);
+    }
+
+    function setWorkspace(nextWs: any) {
+      if (!nextWs) return;
+      workspace = nextWs;
+      renderKpis();
+      populateSourceFilterOptions();
+      renderList();
+      renderReports();
+      renderPresetLinks();
+      renderConfigForm();
+    }
+
+    async function refreshFromServer(silent = false) {
+      refreshBtn.disabled = true;
+      refreshIco.classList.add('animate-spin');
+      try {
+        const ws = await callApi('surveyGetAll');
+        setWorkspace(ws);
+        if (onConfigChangedCb) onConfigChangedCb(ws);
+        if (!silent) toast(`🔄 Đã tải mới ${ws.stats?.total || 0} khách hàng khảo sát!`);
+      } catch (err: any) {
+        if (!silent) toast(`❌ ${err?.message || 'Không tải được dữ liệu khảo sát'}`);
+      } finally {
+        refreshBtn.disabled = false;
+        refreshIco.classList.remove('animate-spin');
+      }
+    }
+
+    // Bind filters & actions
+    searchInput.addEventListener('input', renderList);
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      searchInput.focus();
+      renderList();
+    });
+    filterMonth.addEventListener('change', renderList);
+    filterAnswer.addEventListener('change', renderList);
+    filterGift.addEventListener('change', renderList);
+    filterSource.addEventListener('change', renderList);
+    resetFiltersBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      filterMonth.value = 'all';
+      filterAnswer.value = 'all';
+      filterGift.value = 'all';
+      filterSource.value = 'all';
+      renderList();
+    });
+
+    refreshBtn.addEventListener('click', () => refreshFromServer(false));
+
+    autoPollCb.addEventListener('change', () => {
+      if (autoPollTimer !== null) {
+        window.clearInterval(autoPollTimer);
+        autoPollTimer = null;
+      }
+      if (autoPollCb.checked) {
+        autoPollTimer = window.setInterval(() => {
+          if (!document.hidden) refreshFromServer(true);
+        }, 30_000);
+        toast('⏱️ Đã bật tự động cập nhật khách mới mỗi 30 giây!');
+      } else {
+        toast('Đã tắt tự động cập nhật 30 giây');
+      }
+    });
+
+    // "Đồng bộ lại ngay" button (invalidates Sheet Cache + publishes Cloudflare R2 Edge Config!)
+    syncNowBtn.addEventListener('click', async () => {
+      syncNowBtn.disabled = true;
+      const orig = syncNowBtn.innerHTML;
+      syncNowBtn.innerHTML = '<span>⏳</span><span>Đang đồng bộ...</span>';
+      try {
+        const res = await callApi('adminSyncSurveyNow');
+        try { localStorage.removeItem(cacheKey); } catch {}
+        if (res.workspace) {
+          setWorkspace(res.workspace);
+          if (onConfigChangedCb) onConfigChangedCb(res.workspace);
+        }
+        window.dispatchEvent(new CustomEvent('itsme:survey-sync-requested'));
+        toast(
+          res.edgePublished
+            ? '⚡ Đã xóa Cache & đẩy cấu hình Form mới nhất lên Cloudflare Edge (<100ms)!'
+            : '✅ Đã xóa Cache Google Sheet & tải lại cấu hình mới nhất thành công!',
+        );
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa đồng bộ được'}`);
+      } finally {
+        syncNowBtn.disabled = false;
+        syncNowBtn.innerHTML = orig;
+      }
+    });
+
+    // Export filtered list to Excel-friendly UTF-8 CSV
+    exportCsvBtn.addEventListener('click', () => {
+      const rows = getFilteredResponses();
+      if (rows.length === 0) {
+        toast('Không có dòng nào để xuất Excel!');
+        return;
+      }
+      const headers = [
+        'STT', 'Thời gian đăng ký', 'Họ và tên', 'Số điện thoại', '4 số cuối',
+        'Email', 'Ngày sinh', 'Tháng sinh', 'Facebook', 'TikTok',
+        'Nhu cầu in áo', 'Nguồn Tracking', 'Trạng thái quà', 'Thời gian trao quà', 'Người trao / Ghi chú',
+      ];
+      const csvCell = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [
+        headers.map(csvCell).join(','),
+        ...rows.map((r) =>
+          [
+            r.stt, r.registeredAt, r.name, `="${r.phone}"`, `="${r.phoneLast4}"`,
+            r.email, r.dob, r.birthMonth, r.facebook, r.tiktok,
+            r.answer, r.source, r.giftStatus, r.claimedAt, r.staffNote,
+          ]
+            .map(csvCell)
+            .join(','),
+        ),
+      ];
+      const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ITSME-KhaoSat-230K-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast(`📥 Đã xuất ${rows.length} khách hàng ra file Excel (CSV)!`);
+    });
+
+    // Custom QR input & copy
+    customSrcInput.addEventListener('input', updateCustomQrPreview);
+    copyCustomBtn.addEventListener('click', async () => {
+      const u = customUrlPreview.textContent || '';
+      try {
+        await navigator.clipboard.writeText(u);
+        toast(`✓ Đã sao chép link: ${u}`);
+      } catch {}
+    });
+
+    // Save Survey Config (Admin / 2-way Sheet 11 sync)
+    configForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      saveCfgBtn.disabled = true;
+      const origText = saveCfgBtn.textContent;
+      saveCfgBtn.textContent = '⏳ Đang lưu lên Google Sheet & Cloudflare Edge...';
+      try {
+        const val = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement)?.value || '';
+        const chk = (id: string) => Boolean((document.getElementById(id) as HTMLInputElement)?.checked);
+        const payload = {
+          enabled: chk('svcfg-enabled'),
+          autoOpenByLink: chk('svcfg-autoopen'),
+          preventDuplicatePhone: chk('svcfg-dedupe'),
+          showFacebookField: chk('svcfg-showfb'),
+          showTiktokField: chk('svcfg-showtt'),
+          cacheMinutes: Math.max(1, Math.min(10, Number(val('svcfg-cachemin')) || 3)),
+          badgeText: val('svcfg-badge').trim(),
+          floatingTitle: val('svcfg-fltitle').trim(),
+          floatingSub: val('svcfg-flsub').trim(),
+          title: val('svcfg-title').trim(),
+          subtitle: val('svcfg-subtitle').trim(),
+          question: val('svcfg-question').trim(),
+          yesLabel: val('svcfg-yeslabel').trim(),
+          noLabel: val('svcfg-nolabel').trim(),
+          replyYes: val('svcfg-replyyes').trim(),
+          replyNo: val('svcfg-replyno').trim(),
+          submitBtnText: val('svcfg-submit').trim(),
+          footerNote: val('svcfg-footernote').trim(),
+        };
+        const res = await callApi('adminSaveSurveyConfig', { data: payload });
+        try { localStorage.removeItem(cacheKey); } catch {}
+        if (res.workspace) {
+          setWorkspace(res.workspace);
+          if (onConfigChangedCb) onConfigChangedCb(res.workspace);
+        }
+        window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: res.workspace }));
+        toast(
+          res.edgePublished
+            ? '✅ Đã lưu cấu hình Form lên Google Sheet 11 & đẩy Cloudflare Edge (<100ms)!'
+            : '✅ Đã lưu cấu hình Form lên Google Sheet 11 thành công!',
+        );
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa lưu được cấu hình Form'}`);
+      } finally {
+        saveCfgBtn.disabled = false;
+        saveCfgBtn.textContent = origText;
+      }
+    });
+
+    // Expose clean API for parent page (ql.astro OR AdminDashboard.astro)
+    const api = {
+      configure(opts: {
+        getAuth: () => { token: string; role: string };
+        onAuthFail?: () => void;
+        onWorkspaceUpdated?: (ws: any) => void;
+      }) {
+        authGetter = opts.getAuth;
+        onAuthFail = opts.onAuthFail || null;
+        onConfigChangedCb = opts.onWorkspaceUpdated || null;
+      },
+      setWorkspace,
+      refreshFromServer,
+      focusSearch() {
+        searchInput?.focus();
+      },
+    };
+    (window as any).__ITSME_SURVEY_MGR__ = api;
+
+    // Apply any queued parent init if parent script ran earlier than this component script
+    const pending = (window as any).__ITSME_SURVEY_MGR_PENDING__;
+    if (pending) {
+      if (pending.opts) api.configure(pending.opts);
+      if (pending.ws) api.setWorkspace(pending.ws);
+      if (pending.refreshSilent) api.refreshFromServer(true);
+      if (pending.focusSearch) window.setTimeout(() => api.focusSearch(), 80);
+      (window as any).__ITSME_SURVEY_MGR_PENDING__ = null;
+    }
+    window.dispatchEvent(new CustomEvent('itsme:survey-mgr-ready'));
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        if (autoPollTimer !== null) window.clearInterval(autoPollTimer);
+      },
+      { once: true },
+    );
+  }
+
+  setupSurveyManagerSection();
+  document.addEventListener('astro:page-load', setupSurveyManagerSection);
+</script>

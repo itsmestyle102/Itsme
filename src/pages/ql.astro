@@ -1,0 +1,282 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SurveyManagerSection from '../components/SurveyManagerSection.astro';
+import { SITE_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+---
+
+<Layout
+  title="ITSME Quầy 80 Bà Triệu (/ql) — Đối Chiếu 1 Chạm & Quản Lý Quà Khai Trương"
+  description="Trang đối chiếu 1 chạm cho quản lý và nhân sự tại cửa hàng ITSME 80 Bà Triệu."
+  canonicalPath="/ql"
+  noIndex={true}
+  hideCategoryNav={true}
+  hideLuckyDraw={true}
+>
+  <div
+    id="ql-app"
+    data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+    class="w-full max-w-none px-3 py-4 sm:px-5 lg:px-8 xl:px-10"
+  >
+    <!-- ==================== 1. LONG-LIVED PASSWORD LOCK SCREEN ==================== -->
+    <section
+      id="ql-login-screen"
+      class="mx-auto my-8 max-w-md rounded-2xl border border-amber-400/45 bg-paper-2/90 p-6 shadow-2xl backdrop-blur-md sm:my-14 sm:p-8"
+    >
+      <div class="text-center">
+        <div class="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-amber-400/15 text-3xl">
+          🏪
+        </div>
+        <h1 class="font-display text-2xl font-semibold text-ink sm:text-3xl">
+          Quầy Quản Lý ITSME <span class="text-base font-normal text-amber-400">(/ql)</span>
+        </h1>
+        <p class="mt-1.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+          Giao diện đối chiếu 1 chạm cho nhân sự tại <strong class="font-medium text-ink">80 Bà Triệu</strong> — tìm nhanh 4 số cuối SĐT &amp; xác nhận trao quà 230K.
+        </p>
+      </div>
+
+      <form id="ql-login-form" class="mt-6 space-y-4">
+        <div>
+          <label for="ql-pw-input" class="mb-1.5 block text-xs font-medium text-ink">
+            Mật khẩu nhân sự quầy (/ql)
+          </label>
+          <div class="relative">
+            <input
+              id="ql-pw-input"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="Nhập mật khẩu quầy..."
+              class="w-full rounded-xl border border-rule bg-paper px-4 py-2.5 pr-14 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
+            />
+            <button
+              id="ql-pw-eye"
+              type="button"
+              class="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-xs font-medium text-muted hover:text-amber-400"
+            >
+              Hiện
+            </button>
+          </div>
+          <p class="mt-1.5 text-[11px] text-emerald-300/90">
+            🔒 Tự động lưu đăng nhập dài hạn trên máy này — không phải hỏi lại hàng ngày!
+          </p>
+        </div>
+
+        <p
+          id="ql-login-error"
+          class="hidden rounded-xl border border-red-500/40 bg-red-500/12 px-3.5 py-2.5 text-xs leading-relaxed text-red-400"
+        ></p>
+
+        <button
+          id="ql-login-btn"
+          type="submit"
+          class="w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 text-sm font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          🔓 Mở khóa giao diện Quầy 1 chạm
+        </button>
+      </form>
+
+      <div class="mt-5 rounded-xl border border-rule/80 bg-paper/80 p-3 text-[11.5px] leading-relaxed text-muted">
+        <strong class="text-ink">💡 Quên hoặc đổi mật khẩu quầy?</strong>
+        Mở Google Sheet gốc <code class="rounded bg-paper-2 px-1 text-accent">Data-Boc-Tham-ITSME</code> → tab <strong class="text-ink">05. Admin &amp; PC Sync</strong> → ô <strong class="text-amber-400">B7</strong>.
+      </div>
+
+      <div class="mt-4 flex items-center justify-center gap-3 text-xs text-muted">
+        <a href={withBase(BASE_URL)} class="hover:text-accent">← Về trang chủ Web</a>
+        <span class="opacity-40">•</span>
+        <a href={withBase(BASE_URL, 'admin')} class="hover:text-accent">⚙️ Trang /admin</a>
+      </div>
+    </section>
+
+    <!-- ==================== 2. UNLOCKED COUNTER WORKSPACE ==================== -->
+    <section id="ql-workspace" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rule bg-paper-2/85 px-4 py-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-lg">🏪</span>
+          <strong class="font-display text-base font-semibold text-ink sm:text-lg">ITSME 80 Bà Triệu — Quầy Đối Chiếu 1 Chạm (/ql)</strong>
+          <span class="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+            🔒 Đã lưu đăng nhập dài hạn
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a
+            href={withBase(BASE_URL)}
+            class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-accent hover:text-accent"
+          >
+            🌐 Xem Web
+          </a>
+          <button
+            id="ql-logout-btn"
+            type="button"
+            class="cursor-pointer rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-400 hover:bg-red-500/20"
+          >
+            🔒 Khóa máy
+          </button>
+        </div>
+      </div>
+
+      <SurveyManagerSection mode="ql" />
+    </section>
+  </div>
+</Layout>
+
+<script>
+  const QL_TOKEN_KEY = 'itsme-ql-token-v1';
+  const QL_ROLE_KEY = 'itsme-ql-role-v1';
+  const QL_CACHE_KEY = 'itsme-ql-workspace-cache-v1';
+  const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+
+  function setupQlPortal() {
+    const app = document.getElementById('ql-app');
+    if (!app || app.dataset.bound === 'true') return;
+    app.dataset.bound = 'true';
+
+    const webhook = app.dataset.webhook || '';
+    const loginScreen = document.getElementById('ql-login-screen')!;
+    const workspaceSec = document.getElementById('ql-workspace')!;
+    const loginForm = document.getElementById('ql-login-form') as HTMLFormElement;
+    const pwInput = document.getElementById('ql-pw-input') as HTMLInputElement;
+    const pwEye = document.getElementById('ql-pw-eye')!;
+    const loginErr = document.getElementById('ql-login-error')!;
+    const loginBtn = document.getElementById('ql-login-btn') as HTMLButtonElement;
+    const logoutBtn = document.getElementById('ql-logout-btn')!;
+
+    let token = localStorage.getItem(QL_TOKEN_KEY) || localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    let role = localStorage.getItem(QL_ROLE_KEY) || (token.startsWith('v2.') ? 'admin' : 'ql');
+
+    function toast(msg: string) {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+    }
+
+    function saveCachedWorkspace(ws: any) {
+      try {
+        localStorage.setItem(QL_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), ws }));
+      } catch {}
+    }
+
+    function showLocked(clearToken = false) {
+      if (clearToken) {
+        token = '';
+        localStorage.removeItem(QL_TOKEN_KEY);
+        localStorage.removeItem(QL_ROLE_KEY);
+        localStorage.removeItem(QL_CACHE_KEY);
+      }
+      workspaceSec.classList.add('hidden');
+      loginScreen.classList.remove('hidden');
+      pwInput.value = '';
+    }
+
+    function showUnlocked(ws: any, refreshSilent = false) {
+      loginScreen.classList.add('hidden');
+      workspaceSec.classList.remove('hidden');
+      const opts = {
+        getAuth: () => ({ token, role }),
+        onAuthFail: () => {
+          showLocked(true);
+          toast('🔐 Phiên đăng nhập /ql đã hết hạn hoặc mật khẩu đã đổi — vui lòng nhập lại!');
+        },
+        onWorkspaceUpdated: (nextWs: any) => saveCachedWorkspace(nextWs),
+      };
+      const mgr = (window as any).__ITSME_SURVEY_MGR__;
+      if (mgr) {
+        mgr.configure(opts);
+        if (ws) mgr.setWorkspace(ws);
+        if (refreshSilent) mgr.refreshFromServer(true);
+        window.setTimeout(() => mgr.focusSearch?.(), 80);
+      } else {
+        (window as any).__ITSME_SURVEY_MGR_PENDING__ = {
+          opts,
+          ws,
+          refreshSilent,
+          focusSearch: true,
+        };
+      }
+    }
+
+    pwEye.addEventListener('click', () => {
+      const showing = pwInput.type === 'text';
+      pwInput.type = showing ? 'password' : 'text';
+      pwEye.textContent = showing ? 'Hiện' : 'Ẩn';
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      showLocked(true);
+      toast('🔒 Đã khóa giao diện quầy /ql trên máy này');
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = pwInput.value.trim();
+      if (!pw) return;
+      loginErr.classList.add('hidden');
+      loginBtn.disabled = true;
+
+      try {
+        const res = await fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'qlLogin', password: pw }),
+        });
+        const data = await res.json();
+        if (!data?.ok || !data.token) {
+          throw new Error(data?.error || 'Sai mật khẩu trang /ql.');
+        }
+        token = data.token;
+        role = data.role || 'ql';
+        // Lưu dài hạn trong localStorage (token hiệu lực 365 ngày!) — không bao giờ hỏi lại hàng ngày!
+        localStorage.setItem(QL_TOKEN_KEY, token);
+        localStorage.setItem(QL_ROLE_KEY, role);
+        if (data.workspace) saveCachedWorkspace(data.workspace);
+        showUnlocked(data.workspace);
+        toast('✅ Đã mở khóa Quầy /ql & lưu đăng nhập dài hạn trên máy này!');
+      } catch (err: any) {
+        loginErr.textContent = err?.message || 'Không kết nối được Google Sheet.';
+        loginErr.classList.remove('hidden');
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    // Auto-unlock instantly if long-lived token exists!
+    if (token) {
+      let cachedWs: any = null;
+      try {
+        const raw = localStorage.getItem(QL_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.ws) cachedWs = parsed.ws;
+        }
+      } catch {}
+
+      if (cachedWs) {
+        showUnlocked(cachedWs, true);
+      } else {
+        // First time after admin token reuse: fetch fresh state
+        fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'surveyGetAll', token }),
+        })
+          .then((r) => r.json())
+          .then((ws) => {
+            if (ws?.ok) {
+              saveCachedWorkspace(ws);
+              showUnlocked(ws);
+            } else {
+              showLocked(true);
+            }
+          })
+          .catch(() => showLocked(false));
+      }
+    }
+  }
+
+  setupQlPortal();
+  document.addEventListener('astro:page-load', setupQlPortal);
+</script>
