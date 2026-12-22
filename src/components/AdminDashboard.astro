@@ -3144,6 +3144,7 @@ const catalogItems = sortGalleryNewestFirst(
 <script>
   import { DEFAULT_STORAGE_CONFIG } from '../config/site';
   import { findStyleMeta } from '../data/styles';
+  import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
     isPrivateR2S3Endpoint,
     PROVIDER_LABELS,
@@ -5021,6 +5022,8 @@ const catalogItems = sortGalleryNewestFirst(
           ? `${state.survey.config.offerLabel} (${state.survey.config.offerRule || 'Áp dụng cho mỗi đơn hàng riêng biệt'})`
           : 'Giảm 20% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)',
         discountPercent: String(state?.survey?.config?.discountPercent ?? 20),
+        voucherValidUntil: computeVoucherValidity(state?.survey?.config).validUntilDisplay,
+        voucherValidityText: computeVoucherValidity(state?.survey?.config).summaryVi,
         replyMessage: 'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k. Hãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
         validUntil: '22/12/2027',
         validYears,
@@ -6118,13 +6121,13 @@ const catalogItems = sortGalleryNewestFirst(
                               data-sheet="${esc(cp.sheetName || '')}"
                               data-want="${cp.claimed ? 'false' : 'true'}"
                               data-cname="${esc(cp.campaignName)}"
-                              title="${esc(cp.offerLabel || `Giảm ${cp.discountPercent ?? 20}%`)} — Bấm để ${cp.claimed ? 'hoàn tác' : 'xác nhận trao quà chiến dịch này'}"
+                              title="${esc(cp.offerLabel || `Giảm ${cp.discountPercent ?? 20}%`)}${cp.voucherValidUntil ? ` • Hạn quy đổi voucher: ${esc(cp.voucherValidUntil)}` : ''} — Bấm để ${cp.claimed ? 'hoàn tác' : 'xác nhận trao quà chiến dịch này'}"
                               class="cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
                                 cp.claimed
                                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                                   : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
                               }"
-                            >${cp.claimed ? '✅' : '🎁'} ${esc(cp.campaignName)} (${cp.discountPercent ?? 20}%)</button>`,
+                            >${cp.claimed ? '✅' : '🎁'} ${esc(cp.campaignName)} (${cp.discountPercent ?? 20}%${cp.voucherValidUntil ? ` • đến ${esc(cp.voucherValidUntil)}` : ''})</button>`,
                        )
                        .join('')}
                    </div>

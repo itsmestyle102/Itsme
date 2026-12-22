@@ -37,6 +37,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         >
           🟢 Form đang BẬT trên Web
         </span>
+        {isAdmin && (
+          <button
+            id="svm-resume-campaign-btn"
+            type="button"
+            class="hidden cursor-pointer items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-200 transition-colors hover:bg-emerald-400/35"
+          >
+            ▶️ Bật hiển thị lại (Tiếp nối chiến dịch)
+          </button>
+        )}
         <span
           id="svm-cross-status-pill"
           class="inline-flex items-center gap-1 rounded-full border border-accent/45 bg-accent/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-accent"
@@ -438,6 +447,143 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </p>
       </div>
 
+      <!-- Campaign Schedule (Start / End Date, 24h Daily Countdown, Auto-Hide & Resume Continuation) + Flexible Voucher Validity Period -->
+      <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+        <!-- 1. Lịch chạy chiến dịch & Đếm ngược 24h -->
+        <div class="rounded-2xl border border-sky-400/45 bg-sky-500/8 p-3.5 sm:p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-bold uppercase tracking-wider text-sky-300">
+              📅 Lịch triển khai chiến dịch &amp; Tự ẩn hết hạn
+            </p>
+            <span
+              id="svcfg-schedule-badge"
+              class="rounded-full border border-sky-400/50 bg-paper px-2.5 py-0.5 text-[10.5px] font-semibold text-sky-300"
+            >
+              Đang chạy mở
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label for="svcfg-start-date" class="mb-1 block text-[11px] font-semibold text-ink">
+                📆 Ngày bắt đầu chiến dịch
+              </label>
+              <input
+                id="svcfg-start-date"
+                type="date"
+                class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs font-semibold text-ink focus:border-sky-400 focus:outline-none sm:text-sm"
+              />
+            </div>
+            <div>
+              <div class="mb-1 flex items-center justify-between gap-1">
+                <label for="svcfg-end-date" class="block text-[11px] font-semibold text-ink">
+                  ⌛ Ngày hết hạn (tự ẩn sau 24h)
+                </label>
+                {isAdmin && (
+                  <button
+                    id="svcfg-clear-end-date"
+                    type="button"
+                    class="cursor-pointer text-[10.5px] font-medium text-sky-300 underline hover:text-sky-200"
+                  >
+                    Xóa hạn
+                  </button>
+                )}
+              </div>
+              <input
+                id="svcfg-end-date"
+                type="date"
+                class="w-full rounded-xl border border-rule bg-paper px-3 py-2 text-xs font-semibold text-ink focus:border-sky-400 focus:outline-none sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-rule bg-paper p-2.5 text-xs font-semibold text-ink">
+            <input id="svcfg-daily-countdown" type="checkbox" class="mt-0.5 h-4 w-4 accent-sky-400" checked />
+            <span>
+              ⏱️ Hiển thị đồng hồ đếm ngược 24h mỗi ngày trên thanh khảo sát
+              <span class="mt-0.5 block text-[10.5px] font-normal text-muted">
+                Đếm ngược theo từng ngày 24h (giờ Việt Nam) &amp; kèm số ngày còn lại nếu đặt ngày hết hạn
+              </span>
+            </span>
+          </label>
+
+          <div
+            id="svcfg-schedule-preview"
+            class="rounded-xl border border-sky-400/35 bg-paper px-3 py-2 text-[11.5px] leading-relaxed text-muted"
+          >
+            ⏱️ Đang tính trạng thái lịch chạy...
+          </div>
+
+          <p class="text-[11px] leading-relaxed text-muted">
+            💡 Hết ngày hết hạn (23:59:59), thanh khảo sát <strong>tự động ẩn</strong> khỏi web. Khi Admin <strong>bật hiển thị lại</strong>, hệ thống tính là <strong>tiếp nối chiến dịch này</strong> (giữ nguyên dữ liệu &amp; Mã KH)!
+          </p>
+        </div>
+
+        <!-- 2. Thời hạn quy đổi Voucher của chiến dịch (mặc định 1 năm kể từ ngày bắt đầu) -->
+        <div class="rounded-2xl border border-emerald-400/45 bg-emerald-500/8 p-3.5 sm:p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+              🎟️ Thời hạn quy đổi Voucher của chiến dịch
+            </p>
+            <span class="rounded-full border border-emerald-400/50 bg-paper px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+              Mặc định: 1 năm từ ngày bắt đầu
+            </span>
+          </div>
+
+          <div class="grid grid-cols-12 gap-2.5">
+            <div class="col-span-5">
+              <label for="svcfg-voucher-val" class="mb-1 block text-[11px] font-semibold text-ink">
+                Số thời gian hiệu lực
+              </label>
+              <input
+                id="svcfg-voucher-val"
+                type="number"
+                min="1"
+                max="3650"
+                step="1"
+                value="1"
+                class="w-full rounded-xl border border-emerald-400/60 bg-paper px-3 py-2 text-center font-mono text-sm font-extrabold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
+            <div class="col-span-7">
+              <label for="svcfg-voucher-unit" class="mb-1 block text-[11px] font-semibold text-ink">
+                Đơn vị tính (Ngày / Tháng / Năm)
+              </label>
+              <select
+                id="svcfg-voucher-unit"
+                class="w-full rounded-xl border border-emerald-400/60 bg-paper px-3 py-2 text-xs font-bold text-ink focus:border-emerald-400 focus:outline-none sm:text-sm"
+              >
+                <option value="days">Ngày</option>
+                <option value="months">Tháng</option>
+                <option value="years" selected>Năm (mặc định)</option>
+              </select>
+            </div>
+          </div>
+
+          {isAdmin && (
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-medium text-muted">Chọn nhanh:</span>
+              <button type="button" data-voucher-preset="30:days" class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-emerald-400 hover:text-emerald-300">30 ngày</button>
+              <button type="button" data-voucher-preset="3:months" class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-emerald-400 hover:text-emerald-300">3 tháng</button>
+              <button type="button" data-voucher-preset="6:months" class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-emerald-400 hover:text-emerald-300">6 tháng</button>
+              <button type="button" data-voucher-preset="1:years" class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25">1 năm</button>
+              <button type="button" data-voucher-preset="2:years" class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-emerald-400 hover:text-emerald-300">2 năm</button>
+            </div>
+          )}
+
+          <div
+            id="svcfg-voucher-preview"
+            class="rounded-xl border border-emerald-400/45 bg-paper px-3 py-2.5 text-xs font-semibold leading-relaxed text-emerald-300"
+          >
+            🎟️ Hạn quy đổi voucher: đang tính theo ngày bắt đầu chiến dịch...
+          </div>
+
+          <p class="text-[11px] leading-relaxed text-muted">
+            💡 Tính tự động từ <strong>Ngày bắt đầu chiến dịch</strong>. Hạn quy đổi sẽ tự hiển thị trên bảng Khảo sát, Email gửi khách và màn hình đối chiếu quầy <code>/ql</code>!
+          </p>
+        </div>
+      </div>
+
       <!-- Cross-Program Auto-Enrollment Card (Point 7 — Default ON, synced 2-way with Lucky Draw tab!) -->
       <div class="rounded-2xl border-2 border-emerald-500/45 bg-emerald-500/10 p-3.5 sm:p-4">
         <label class="flex cursor-pointer items-start gap-3">
@@ -642,7 +788,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           </div>
         </div>
         <p class="text-[10.5px] text-muted">
-          💡 Biến hỗ trợ: <code class="text-accent">&#123;name&#125;</code> <code class="text-accent">&#123;code&#125;</code> <code class="text-accent">&#123;campaignName&#125;</code> <code class="text-accent">&#123;offerText&#125;</code> <code class="text-accent">&#123;discountPercent&#125;</code> <code class="text-accent">&#123;replyMessage&#125;</code> <code class="text-accent">&#123;storeAddress&#125;</code> <code class="text-accent">&#123;zalo&#125;</code> <code class="text-accent">&#123;companyEmail&#125;</code>
+          💡 Biến hỗ trợ: <code class="text-accent">&#123;name&#125;</code> <code class="text-accent">&#123;code&#125;</code> <code class="text-accent">&#123;campaignName&#125;</code> <code class="text-accent">&#123;offerText&#125;</code> <code class="text-accent">&#123;discountPercent&#125;</code> <code class="text-accent">&#123;voucherValidityText&#125;</code> <code class="text-accent">&#123;voucherValidUntil&#125;</code> <code class="text-accent">&#123;replyMessage&#125;</code> <code class="text-accent">&#123;storeAddress&#125;</code> <code class="text-accent">&#123;zalo&#125;</code> <code class="text-accent">&#123;companyEmail&#125;</code>
         </p>
       </div>
 
@@ -739,8 +885,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       <div class="lg:col-span-5 rounded-2xl border border-amber-400/40 bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
         <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">📱 Tạo Link &amp; Mã QR gắn nguồn tùy chỉnh</h3>
-          <p class="mt-0.5 text-xs text-muted">Đặt tên nguồn bất kỳ (vd: <code>fb_11h</code>, <code>qr_cuahang</code>, <code>kol_hue</code>).</p>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">📱 Tạo Link &amp; Mã QR In Ấn Siêu Nét (Standee / Banner / Backdrop)</h3>
+          <p class="mt-0.5 text-xs text-muted">Đặt tên nguồn bất kỳ (vd: <code>qr_cuahang</code>, <code>standee_80x180</code>, <code>backdrop_1x2m</code>).</p>
         </div>
 
         <div class="space-y-2">
@@ -749,7 +895,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             id="svm-custom-src-input"
             type="text"
             value="qr_cuahang"
-            placeholder="vd: qr_cuahang, fb_11h, fb_19h..."
+            placeholder="vd: qr_cuahang, standee_80x180, fb_11h..."
             class="w-full rounded-xl border border-rule bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
           />
           <div class="rounded-xl border border-rule bg-paper p-2.5 font-mono text-[11px] break-all text-accent" id="svm-custom-url-preview">
@@ -757,22 +903,53 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           </div>
         </div>
 
+        <div class="space-y-1.5">
+          <label for="svm-qr-size-select" class="block text-xs font-medium text-muted">🖨️ Chất lượng ảnh PNG xuất cho nhà in (nhúng chuẩn 300 DPI)</label>
+          <select
+            id="svm-qr-size-select"
+            class="w-full rounded-xl border border-amber-400/50 bg-paper px-3 py-2 text-xs font-semibold text-ink focus:border-amber-400 focus:outline-none"
+          >
+            <option value="4096" selected>⭐ 4096 × 4096 px (300 DPI) — Chuẩn in Standee 80×180cm &amp; Banner</option>
+            <option value="6000">🏆 6000 × 6000 px (300 DPI) — Cực nét in Backdrop 1m×2m / 2m×4m</option>
+            <option value="2048">📄 2048 × 2048 px (300 DPI) — In biển bàn / Poster A4–A3</option>
+          </select>
+        </div>
+
         <div class="flex flex-col items-center rounded-2xl border border-rule bg-white p-4 text-center">
           <img
             id="svm-qr-img"
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(`${SITE_CONFIG.siteUrl}/?survey=open&src=qr_cuahang`)}`}
-            alt="Mã QR khảo sát ITSME"
+            src=""
+            alt="Mã QR khảo sát ITSME chất lượng in ấn"
             width="220"
             height="220"
-            class="h-48 w-48 rounded-lg object-contain"
-            loading="lazy"
+            class="h-48 w-48 rounded-lg object-contain [image-rendering:pixelated]"
           />
           <p class="mt-2 text-[11px] font-semibold text-stone-800">
             Quét mã QR → Tự bật Form Khảo sát mới nhất
           </p>
+          <p id="svm-qr-print-spec" class="mt-0.5 text-[10.5px] font-medium text-emerald-700">
+            Chuẩn sửa lỗi cao nhất Level H (30%) • Không vỡ nét khi in 80×180cm &amp; 1×2m
+          </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="svm-download-qr-png-btn"
+            type="button"
+            class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-2.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60"
+          >
+            ⬇️ Tải PNG 300 DPI
+          </button>
+          <button
+            id="svm-download-qr-svg-btn"
+            type="button"
+            class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-emerald-400/60 bg-emerald-500/15 px-3 py-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
+          >
+            📐 Tải Vector SVG
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
           <button
             id="svm-copy-custom-link"
             type="button"
@@ -787,19 +964,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             rel="noopener noreferrer"
             class="inline-flex items-center justify-center rounded-xl border border-rule bg-paper px-2.5 py-2 text-xs font-semibold text-ink hover:border-accent"
           >
-            🌐 Mở thử
-          </a>
-          <a
-            id="svm-download-qr-btn"
-            href={`https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&data=${encodeURIComponent(`${SITE_CONFIG.siteUrl}/?survey=open&src=qr_cuahang`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            download="ITSME-QR-KhaoSat.png"
-            class="inline-flex items-center justify-center rounded-xl border border-amber-400/50 bg-amber-400/15 px-2.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/25"
-          >
-            ⬇️ Ảnh QR
+            🌐 Mở thử link
           </a>
         </div>
+
+        <p class="text-[10.5px] leading-relaxed text-muted">
+          💡 <strong>Mẹo gửi nhà in Standee 80×180cm / Backdrop 1×2m:</strong> Bạn có thể gửi <strong>file Vector SVG</strong> (phóng to vô hạn cho CorelDRAW / Illustrator / Canva) hoặc <strong>file PNG 4096–6000px (300 DPI)</strong> đều cực kỳ sắc nét, quét nhạy cả từ xa!
+        </p>
       </div>
     </div>
   </div>
@@ -819,6 +990,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 </style>
 
 <script>
+  import {
+    downloadPrintQrPng,
+    downloadPrintQrSvg,
+    renderQrPreviewSvgDataUrl,
+    type PrintQrPresetSize,
+  } from '../utils/qr-print';
+  import {
+    computeVoucherValidity,
+    evaluateSurveyCampaignSchedule,
+    formatIsoToVnDate,
+    getVnNowParts,
+    normalizeVoucherUnit,
+    parseFlexibleIsoDate,
+  } from '../utils/survey-schedule';
+
   function setupSurveyManagerSection() {
     const root = document.getElementById('sv-mgr-root');
     if (!root || root.dataset.bound === 'true') return;
@@ -881,9 +1067,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const customSrcInput = document.getElementById('svm-custom-src-input') as HTMLInputElement;
     const customUrlPreview = document.getElementById('svm-custom-url-preview')!;
     const qrImg = document.getElementById('svm-qr-img') as HTMLImageElement;
+    const qrSizeSelect = document.getElementById('svm-qr-size-select') as HTMLSelectElement | null;
     const copyCustomBtn = document.getElementById('svm-copy-custom-link')!;
     const testCustomLink = document.getElementById('svm-test-custom-link') as HTMLAnchorElement;
-    const downloadQrBtn = document.getElementById('svm-download-qr-btn') as HTMLAnchorElement;
+    const downloadQrPngBtn = document.getElementById('svm-download-qr-png-btn') as HTMLButtonElement | null;
+    const downloadQrSvgBtn = document.getElementById('svm-download-qr-svg-btn') as HTMLButtonElement | null;
+    const resumeCampaignBtn = document.getElementById('svm-resume-campaign-btn') as HTMLButtonElement | null;
+    let scheduleTickTimer: number | null = null;
 
     function toast(msg: string) {
       if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
@@ -1233,6 +1423,33 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const campOfferTxt = snap.offerLabel
             ? `${snap.offerLabel}${snap.offerRule ? ` (${snap.offerRule})` : ''}`
             : `Giảm ${campPct}% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)`;
+          const campVoucher = computeVoucherValidity(
+            {
+              startDate: snap.startDate || c.startedAt,
+              campaignStartedAt: c.startedAt,
+              voucherValidityValue: snap.voucherValidityValue ?? 1,
+              voucherValidityUnit: snap.voucherValidityUnit || 'years',
+            },
+            parseFlexibleIsoDate(c.startedAt),
+          );
+          const campSched = isAct
+            ? evaluateSurveyCampaignSchedule({
+                enabled: snap.enabled !== false,
+                startDate: snap.startDate,
+                endDate: snap.endDate,
+                resumedAfterExpiry: snap.resumedAfterExpiry === true,
+                dailyCountdownEnabled: snap.dailyCountdownEnabled !== false,
+              })
+            : null;
+          const campScheduleTag = campSched
+            ? campSched.adminStatus === 'expired_hidden'
+              ? `<span class="rounded-full border border-amber-500/50 bg-amber-500/15 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-300">⌛ Hết hạn (${esc(campSched.endDisplay)}) • Tự ẩn</span>`
+              : campSched.adminStatus === 'resumed'
+                ? `<span class="rounded-full border border-sky-400/50 bg-sky-500/15 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-300">▶️ Đang tiếp nối chiến dịch</span>`
+                : campSched.endDisplay
+                  ? `<span class="rounded-full border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-sky-300">⏳ Hết hạn: ${esc(campSched.endDisplay)}</span>`
+                  : ''
+            : '';
 
           return `
             <div class="rounded-2xl border ${isAct ? 'border-emerald-500/45 bg-emerald-500/6' : 'border-rule bg-paper'} p-3.5 sm:p-4 space-y-2.5">
@@ -1242,20 +1459,32 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                     <span class="rounded bg-paper-2 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">${esc(c.id)}</span>
                     <strong class="text-sm font-bold text-ink sm:text-base">${esc(c.name)}</strong>
                     ${statusBadge}
+                    ${campScheduleTag}
                   </div>
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                    <span>📅 Bắt đầu: <strong class="text-ink">${esc(c.startedAt || '--')}</strong></span>
-                    <span>🏁 Kết thúc: ${endText}</span>
+                    <span>📅 Bắt đầu: <strong class="text-ink">${esc(snap.startDate ? formatIsoToVnDate(snap.startDate) : (c.startedAt || '--'))}</strong></span>
+                    <span>🏁 Kết thúc: ${endText}${snap.endDate ? ` <span class="text-sky-300">(hạn lịch: ${esc(formatIsoToVnDate(snap.endDate))})</span>` : ''}</span>
                     <span>👥 Đã tham gia: <strong class="text-accent">${c.totalResponses || 0}</strong> khách</span>
                   </div>
-                  <div class="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                    🏷️ Ưu đãi ghi dấu: ${esc(campOfferTxt)}
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                      🏷️ Ưu đãi ghi dấu: ${esc(campOfferTxt)}
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-full border ${campVoucher.isExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2.5 py-0.5 text-[11px] font-semibold">
+                      🎟️ ${esc(campVoucher.shortBadgeVi)}
+                    </span>
                   </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" data-camp-view="${esc(c.id)}" class="cursor-pointer rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-paper hover:opacity-90">
                     👁️ Xem danh sách
+                  </button>
+                  <button type="button" data-camp-qr-png="${esc(c.shareUrl)}" data-camp-qr-name="${esc(`${c.id}-${c.name}`)}" class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25" title="Tải ảnh QR siêu nét 4096px (300 DPI) in Standee/Banner/Backdrop">
+                    🖨️ QR 4K PNG
+                  </button>
+                  <button type="button" data-camp-qr-svg="${esc(c.shareUrl)}" data-camp-qr-name="${esc(`${c.id}-${c.name}`)}" class="cursor-pointer rounded-full border border-emerald-400/55 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25" title="Tải file Vector SVG phóng to vô hạn cho nhà in">
+                    📐 QR Vector
                   </button>
                   ${
                     canEdit && c.configSnapshot
@@ -1318,6 +1547,38 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           }
         });
       });
+
+      histWrap.querySelectorAll<HTMLButtonElement>('[data-camp-qr-png]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const url = btn.dataset.campQrPng || `${getSiteBase()}/?survey=open`;
+          const name = btn.dataset.campQrName || 'ITSME-QR-KhaoSat';
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = '⏳ Đang xuất 4K...';
+          try {
+            const res = await downloadPrintQrPng(url, `ITSME-QR-${name}`, 4096);
+            toast(`🖨️ Đã tải ảnh QR siêu nét ${res.actualWidth}×${res.actualHeight}px (300 DPI) cho chiến dịch!`);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Không xuất được ảnh QR'}`);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = orig;
+          }
+        });
+      });
+
+      histWrap.querySelectorAll<HTMLButtonElement>('[data-camp-qr-svg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const url = btn.dataset.campQrSvg || `${getSiteBase()}/?survey=open`;
+          const name = btn.dataset.campQrName || 'ITSME-QR-KhaoSat';
+          try {
+            downloadPrintQrSvg(url, `ITSME-QR-${name}`);
+            toast('📐 Đã tải file Vector SVG (phóng to vô hạn cho Standee/Backdrop)!');
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Không xuất được file SVG'}`);
+          }
+        });
+      });
     }
 
     function renderKpis() {
@@ -1346,13 +1607,22 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       );
 
       const cfg = workspace?.config || defaultCfg;
+      const sched = evaluateSurveyCampaignSchedule(cfg);
       const pill = document.getElementById('svm-live-status-pill');
       if (pill) {
-        const on = cfg.enabled !== false;
-        pill.textContent = on ? '🟢 Form đang BẬT trên Web' : '⏸️ Form đang TẮT trên Web';
-        pill.className = on
-          ? 'inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300'
-          : 'inline-flex items-center gap-1 rounded-full border border-red-500/50 bg-red-500/12 px-2.5 py-0.5 text-[11px] font-bold text-red-300';
+        pill.textContent = sched.adminStatusPillText;
+        if (sched.adminStatus === 'active' || sched.adminStatus === 'resumed') {
+          pill.className = 'inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300';
+        } else if (sched.adminStatus === 'expired_hidden' || sched.adminStatus === 'scheduled') {
+          pill.className = 'inline-flex items-center gap-1 rounded-full border border-amber-400/55 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300';
+        } else {
+          pill.className = 'inline-flex items-center gap-1 rounded-full border border-red-500/50 bg-red-500/12 px-2.5 py-0.5 text-[11px] font-bold text-red-300';
+        }
+      }
+      if (resumeCampaignBtn) {
+        const showResume = canEditSurvey() && (sched.adminStatus === 'expired_hidden' || sched.adminStatus === 'disabled');
+        resumeCampaignBtn.classList.toggle('hidden', !showResume);
+        resumeCampaignBtn.classList.toggle('inline-flex', showResume);
       }
 
       const crossPill = document.getElementById('svm-cross-status-pill');
@@ -1522,8 +1792,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const campRowsHtml =
             camps.length > 0
               ? camps
-                  .map(
-                    (c, cIdx) => `
+                  .map((c, cIdx) => {
+                    const vDateRaw = String(c.voucherValidUntil || '').trim();
+                    const vIso = parseFlexibleIsoDate(vDateRaw);
+                    const vExpired = Boolean(vIso && getVnNowParts().isoDate > vIso);
+                    const vBadge = vDateRaw
+                      ? `<span class="rounded-full border ${vExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2 py-0.5 text-[10px] font-semibold">${vExpired ? '⛔ Quá hạn voucher' : '🎟️ Hạn voucher'}: ${esc(vDateRaw)}</span>`
+                      : '';
+                    return `
                     <div class="flex flex-col gap-2 rounded-xl border ${c.claimed ? 'border-emerald-500/35 bg-emerald-500/8' : 'border-rule bg-paper/90'} px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                       <div class="min-w-0 flex-1 space-y-0.5">
                         <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1535,6 +1811,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                           <span class="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-semibold text-amber-300">
                             🏷️ ${esc(c.offerLabel || `Giảm ${c.discountPercent ?? 20}% trên tổng hóa đơn`)}
                           </span>
+                          ${vBadge}
                           <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent">📡 ${esc(c.source || 'direct')}</span>
                         </div>
                       </div>
@@ -1548,8 +1825,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                         ${canDelete ? `<button type="button" data-camp-del="${cIdx}" class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300" title="Xóa dòng này">🗑️</button>` : ''}
                       </div>
                     </div>
-                  `,
-                  )
+                  `;
+                  })
                   .join('')
               : `<p class="rounded-xl border border-rule/70 bg-paper/70 px-3 py-2 text-xs text-muted">Khách chưa tham gia chiến dịch Khảo sát (có hồ sơ từ chương trình Bốc thăm).</p>`;
 
@@ -1726,6 +2003,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           ? `<span class="rounded-full border border-amber-400/45 bg-amber-400/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-300">🏷️ ${esc(item.offerLabel)}</span>`
           : '';
 
+        const itemVoucherDate = String(item.voucherValidUntil || '').trim();
+        const itemVoucherIso = parseFlexibleIsoDate(itemVoucherDate);
+        const itemVoucherExpired = Boolean(itemVoucherIso && getVnNowParts().isoDate > itemVoucherIso);
+        const voucherBadgeHtml = itemVoucherDate
+          ? `<span class="rounded-full border ${itemVoucherExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2 py-0.5 text-[10.5px] font-semibold">${itemVoucherExpired ? '⛔ Quá hạn voucher' : '🎟️ Hạn voucher'}: ${esc(itemVoucherDate)}</span>`
+          : '';
+
         const fbHref = buildSocialHref(item.facebook, 'fb');
         const ttHref = buildSocialHref(item.tiktok, 'tt');
         const socialHtml =
@@ -1795,6 +2079,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                 ${ansHtml}
                 ${offerBadgeHtml}
+                ${voucherBadgeHtml}
                 <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-accent">
                   📡 ${esc(item.source || 'direct')}
                 </span>
@@ -1994,14 +2279,31 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       });
     }
 
-    function updateCustomQrPreview() {
+    function getCurrentCustomQrContext() {
       const base = getSiteBase();
       const raw = (customSrcInput.value || '').trim().replace(/[^a-zA-Z0-9._-]/g, '_');
       const url = raw ? `${base}/?survey=open&src=${encodeURIComponent(raw)}` : `${base}/?survey=open`;
+      const campId = workspace?.config?.campaignId || 'ITSME';
+      const fileBase = raw ? `ITSME-QR-${campId}-${raw}` : `ITSME-QR-${campId}-KhaoSat`;
+      return { url, raw, fileBase };
+    }
+
+    function updateCustomQrPreview() {
+      const { url } = getCurrentCustomQrContext();
       customUrlPreview.textContent = url;
-      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(url)}`;
+      try {
+        qrImg.src = renderQrPreviewSvgDataUrl(url);
+      } catch {
+        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=12&ecc=H&data=${encodeURIComponent(url)}`;
+      }
       testCustomLink.href = url;
-      downloadQrBtn.href = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&data=${encodeURIComponent(url)}`;
+      const specEl = document.getElementById('svm-qr-print-spec');
+      if (specEl) {
+        const px = Number(qrSizeSelect?.value || 4096);
+        const cm300 = Math.round((px / 300) * 2.54);
+        const cm150 = Math.round((px / 150) * 2.54);
+        specEl.textContent = `Chuẩn sửa lỗi cao nhất Level H (30%) • ${px}×${px}px (300 DPI ≈ ${cm300}cm nét in ấn / ${cm150}cm Standee & Backdrop)`;
+      }
     }
 
     function renderPresetLinks() {
@@ -2019,9 +2321,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             <div class="rounded-xl border border-rule bg-paper p-3 space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <strong class="text-xs font-semibold text-ink">${esc(p.label)}</strong>
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" data-copy-url="${esc(url)}" class="cursor-pointer rounded-lg bg-accent px-2.5 py-1 text-[11px] font-bold text-paper hover:opacity-90">📋 Chép</button>
-                  <button type="button" data-preview-src="${esc(p.key)}" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/25">📱 Mã QR</button>
+                  <button type="button" data-preview-src="${esc(p.key)}" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/25">📱 Xem QR</button>
+                  <button type="button" data-quick-qr-png="${esc(url)}" data-quick-qr-src="${esc(p.key || 'goc')}" class="cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25" title="Tải ngay ảnh QR 4096×4096px (300 DPI) in Standee/Backdrop">🖨️ Tải QR 4K</button>
                 </div>
               </div>
               <p class="font-mono text-[11px] break-all text-accent">${esc(url)}</p>
@@ -2045,7 +2348,27 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         b.addEventListener('click', () => {
           customSrcInput.value = b.dataset.previewSrc || '';
           updateCustomQrPreview();
-          toast('📱 Đã cập nhật mã QR bên phải!');
+          toast('📱 Đã cập nhật mã QR in ấn bên phải!');
+        });
+      });
+
+      wrap.querySelectorAll<HTMLButtonElement>('[data-quick-qr-png]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const u = b.dataset.quickQrPng || '';
+          const srcTag = b.dataset.quickQrSrc || 'goc';
+          const campId = workspace?.config?.campaignId || 'ITSME';
+          b.disabled = true;
+          const orig = b.textContent;
+          b.textContent = '⏳...';
+          try {
+            const res = await downloadPrintQrPng(u, `ITSME-QR-${campId}-${srcTag}`, 4096);
+            toast(`🖨️ Đã tải QR siêu nét ${res.actualWidth}×${res.actualHeight}px (300 DPI) cho nguồn "${srcTag}"!`);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Không xuất được ảnh QR'}`);
+          } finally {
+            b.disabled = false;
+            b.textContent = orig;
+          }
         });
       });
 
@@ -2226,6 +2549,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       setVal('svcfg-offer-rule', cfg.offerRule || defaultCfg.offerRule || 'Áp dụng cho mỗi đơn hàng riêng biệt');
       updateOfferPreviewPill();
 
+      // Lịch triển khai chiến dịch (Ngày bắt đầu / Ngày hết hạn / Đếm ngược 24h) & Thời hạn quy đổi Voucher
+      const resolvedStartIso =
+        parseFlexibleIsoDate(cfg.startDate) ||
+        parseFlexibleIsoDate(cfg.campaignStartedAt) ||
+        getVnNowParts().isoDate;
+      const resolvedEndIso = parseFlexibleIsoDate(cfg.endDate);
+      setVal('svcfg-start-date', resolvedStartIso);
+      setVal('svcfg-end-date', resolvedEndIso);
+      setChk('svcfg-daily-countdown', cfg.dailyCountdownEnabled !== false);
+      setVal('svcfg-voucher-val', Math.max(1, Number(cfg.voucherValidityValue) || 1));
+      const vUnitEl = document.getElementById('svcfg-voucher-unit') as HTMLSelectElement | null;
+      if (vUnitEl) {
+        vUnitEl.value = normalizeVoucherUnit(cfg.voucherValidityUnit || 'years');
+        vUnitEl.disabled = !canEdit;
+      }
+      updateScheduleAndVoucherPreviews();
+
       const svEm = workspace?.surveyEmailTemplate || defaultSurveyEmail || {};
       setVal('svcfg-em-subject', svEm.subject || defaultSurveyEmail.subject || '');
       setVal('svcfg-em-intro', svEm.intro || defaultSurveyEmail.intro || '');
@@ -2311,6 +2651,94 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     document.getElementById('svcfg-offer-label')?.addEventListener('input', updateOfferPreviewPill);
     document.getElementById('svcfg-offer-rule')?.addEventListener('input', updateOfferPreviewPill);
 
+    function updateScheduleAndVoucherPreviews() {
+      const startIso = (document.getElementById('svcfg-start-date') as HTMLInputElement | null)?.value || '';
+      const endIso = (document.getElementById('svcfg-end-date') as HTMLInputElement | null)?.value || '';
+      const enabled = (document.getElementById('svcfg-enabled') as HTMLInputElement | null)?.checked !== false;
+      const dailyCd = (document.getElementById('svcfg-daily-countdown') as HTMLInputElement | null)?.checked !== false;
+      const vVal = Math.max(1, Number((document.getElementById('svcfg-voucher-val') as HTMLInputElement | null)?.value) || 1);
+      const vUnit = normalizeVoucherUnit((document.getElementById('svcfg-voucher-unit') as HTMLSelectElement | null)?.value || 'years');
+
+      const curCfg = workspace?.config || defaultCfg;
+      const resumedFlag = Boolean(curCfg.resumedAfterExpiry === true && endIso === parseFlexibleIsoDate(curCfg.endDate));
+
+      const sched = evaluateSurveyCampaignSchedule({
+        enabled,
+        startDate: startIso,
+        endDate: endIso,
+        dailyCountdownEnabled: dailyCd,
+        resumedAfterExpiry: resumedFlag,
+      });
+
+      const badgeEl = document.getElementById('svcfg-schedule-badge');
+      const prevEl = document.getElementById('svcfg-schedule-preview');
+      if (badgeEl) {
+        badgeEl.textContent = sched.adminStatusPillText;
+      }
+      if (prevEl) {
+        if (sched.adminStatus === 'disabled') {
+          prevEl.innerHTML = `⏸️ Form đang <strong>TẮT</strong>. Khi bạn tích bật lại và bấm Lưu, chiến dịch này sẽ được <strong>tiếp nối</strong> ngay lập tức.`;
+        } else if (sched.adminStatus === 'scheduled') {
+          prevEl.innerHTML = `⏳ Thanh khảo sát sẽ <strong>tự động bật</strong> vào 00:00 ngày <strong>${esc(sched.startDisplay)}</strong>.`;
+        } else if (sched.adminStatus === 'expired_hidden') {
+          prevEl.innerHTML = `⌛ Đã qua ngày hết hạn <strong>${esc(sched.endDisplay)}</strong> — thanh khảo sát đang <strong>tự ẩn</strong> trên web. Bấm <strong>Lưu cập nhật</strong> khi đang bật (hoặc đổi ngày hết hạn mới / Xóa hạn) để <strong>tiếp nối chiến dịch này</strong>!`;
+        } else if (sched.adminStatus === 'resumed') {
+          prevEl.innerHTML = `▶️ Đang chạy chế độ <strong>Tiếp nối chiến dịch</strong> • ${esc(sched.modalCountdownText || 'Đang hiển thị trên Web')}`;
+        } else {
+          prevEl.innerHTML = `${esc(sched.modalCountdownText || '🟢 Chiến dịch đang chạy mở trên Web')} ${sched.endDisplay ? `(tự ẩn sau 23:59:59 ngày ${esc(sched.endDisplay)})` : '(không giới hạn ngày kết thúc)'}`;
+        }
+      }
+
+      const vComp = computeVoucherValidity(
+        {
+          startDate: startIso,
+          campaignStartedAt: curCfg.campaignStartedAt,
+          voucherValidityValue: vVal,
+          voucherValidityUnit: vUnit,
+        },
+        getVnNowParts().isoDate,
+      );
+      const vPrevEl = document.getElementById('svcfg-voucher-preview');
+      if (vPrevEl) {
+        vPrevEl.innerHTML = `🎟️ Hạn quy đổi voucher: <span class="underline">${esc(vComp.validUntilDisplay)}</span> <span class="font-normal text-ink">(${esc(vComp.durationLabelVi)} kể từ ngày bắt đầu ${esc(vComp.anchorDisplay)})</span>`;
+      }
+    }
+
+    ['svcfg-start-date', 'svcfg-end-date', 'svcfg-enabled', 'svcfg-daily-countdown', 'svcfg-voucher-val', 'svcfg-voucher-unit'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', updateScheduleAndVoucherPreviews);
+      document.getElementById(id)?.addEventListener('change', updateScheduleAndVoucherPreviews);
+    });
+
+    document.getElementById('svcfg-clear-end-date')?.addEventListener('click', () => {
+      const endEl = document.getElementById('svcfg-end-date') as HTMLInputElement | null;
+      if (endEl && !endEl.disabled) {
+        endEl.value = '';
+        updateScheduleAndVoucherPreviews();
+      }
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-voucher-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [v, u] = String(btn.dataset.voucherPreset || '1:years').split(':');
+        const valEl = document.getElementById('svcfg-voucher-val') as HTMLInputElement | null;
+        const unitEl = document.getElementById('svcfg-voucher-unit') as HTMLSelectElement | null;
+        if (valEl && !valEl.disabled) valEl.value = v || '1';
+        if (unitEl && !unitEl.disabled) unitEl.value = u || 'years';
+        updateScheduleAndVoucherPreviews();
+      });
+    });
+
+    scheduleTickTimer = window.setInterval(() => {
+      if (!document.hidden && workspace?.config) {
+        updateScheduleAndVoucherPreviews();
+        const sched = evaluateSurveyCampaignSchedule(workspace.config);
+        const pill = document.getElementById('svm-live-status-pill');
+        if (pill && pill.textContent !== sched.adminStatusPillText) {
+          pill.textContent = sched.adminStatusPillText;
+        }
+      }
+    }, 1000);
+
     document.getElementById('svcfg-test-email-btn')?.addEventListener('click', async () => {
       const btn = document.getElementById('svcfg-test-email-btn') as HTMLButtonElement;
       const to = workspace?.companyEmail || companyEmailDefault;
@@ -2345,10 +2773,26 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const chk = (id: string) => Boolean((document.getElementById(id) as HTMLInputElement)?.checked);
       const q0 = workingQuestions[0];
       const dPct = Math.max(0, Math.min(100, Number(val('svcfg-discount-pct')) || 0));
+      const vnToday = getVnNowParts().isoDate;
+      const startDate = parseFlexibleIsoDate(val('svcfg-start-date')) || vnToday;
+      const endDate = parseFlexibleIsoDate(val('svcfg-end-date'));
+      const isEnabled = startNewCampaign ? true : chk('svcfg-enabled');
+      // Nếu Admin bật hiển thị lại trong khi ngày hết hạn đã qua -> tự đánh dấu "Tiếp nối chiến dịch" (resumedAfterExpiry = true)!
+      // Nếu đặt ngày hết hạn mới ở tương lai hoặc xóa hạn -> tắt cờ resumedAfterExpiry để tự ẩn đúng hẹn mới!
+      const isContinuingPastEnd = Boolean(!startNewCampaign && isEnabled && endDate && vnToday > endDate);
+      const voucherVal = Math.max(1, Math.min(3650, Math.floor(Number(val('svcfg-voucher-val')) || 1)));
+      const voucherUnit = normalizeVoucherUnit(val('svcfg-voucher-unit') || 'years');
+
       return {
         startNewCampaign,
         campaignName: val('svcfg-campname').trim() || defaultCfg.campaignName,
         campaignTag: val('svcfg-camptag').trim() || defaultCfg.campaignTag,
+        startDate,
+        endDate,
+        dailyCountdownEnabled: chk('svcfg-daily-countdown'),
+        resumedAfterExpiry: isContinuingPastEnd,
+        voucherValidityValue: voucherVal,
+        voucherValidityUnit: voucherUnit,
         discountPercent: dPct,
         offerLabel: val('svcfg-offer-label').trim() || `Giảm ${dPct}% trên tổng hóa đơn`,
         offerRule: val('svcfg-offer-rule').trim() || 'Áp dụng cho mỗi đơn hàng riêng biệt',
@@ -2359,7 +2803,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           footer: val('svcfg-em-footer').trim(),
         },
         maxRowsPerFile: Math.max(100, Number(val('svcfg-maxrows')) || 10000),
-        enabled: startNewCampaign ? true : chk('svcfg-enabled'),
+        enabled: isEnabled,
         crossEnrollLuckyDraw: chk('svcfg-crossenroll'),
         autoOpenByLink: chk('svcfg-autoopen'),
         preventDuplicatePhone: chk('svcfg-dedupe'),
@@ -2510,7 +2954,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const headers = [
         'STT', 'Chiến dịch', 'Mã KH (CRM)', 'Thời gian đăng ký', 'Họ và tên', 'Số điện thoại', '4 số cuối',
         'Email', 'Ngày sinh', 'Tháng sinh', 'Facebook', 'TikTok',
-        'Câu trả lời chính', 'Nguồn Tracking', 'Ưu đãi ghi nhận', 'Mức giảm (%)', 'Trạng thái quà', 'Thời gian trao quà', 'Người trao / Ghi chú', 'Chi tiết câu trả lời',
+        'Câu trả lời chính', 'Nguồn Tracking', 'Ưu đãi ghi nhận', 'Mức giảm (%)', 'Hạn quy đổi Voucher', 'Trạng thái quà', 'Thời gian trao quà', 'Người trao / Ghi chú', 'Chi tiết câu trả lời',
       ];
       const csvCell = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const lines = [
@@ -2519,7 +2963,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           [
             r.stt, r.campaignName, r.customerCode, r.registeredAt, r.name, `="${r.phone}"`, `="${r.phoneLast4}"`,
             r.email, r.dob, r.birthMonth, r.facebook, r.tiktok,
-            r.answer, r.source, r.offerLabel || '', r.discountPercent ?? 20, r.giftStatus, r.claimedAt, r.staffNote, r.answersJson,
+            r.answer, r.source, r.offerLabel || '', r.discountPercent ?? 20, r.voucherValidUntil || '', r.giftStatus, r.claimedAt, r.staffNote, r.answersJson,
           ]
             .map(csvCell)
             .join(','),
@@ -2538,12 +2982,73 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     customSrcInput.addEventListener('input', updateCustomQrPreview);
+    qrSizeSelect?.addEventListener('change', updateCustomQrPreview);
+
+    downloadQrPngBtn?.addEventListener('click', async () => {
+      const { url, fileBase } = getCurrentCustomQrContext();
+      const targetPx = (Number(qrSizeSelect?.value || 4096) || 4096) as PrintQrPresetSize;
+      downloadQrPngBtn.disabled = true;
+      const orig = downloadQrPngBtn.textContent;
+      downloadQrPngBtn.textContent = '⏳ Đang tạo ảnh 300 DPI...';
+      try {
+        const res = await downloadPrintQrPng(url, fileBase, targetPx);
+        toast(
+          `🖨️ Đã tải ảnh QR siêu nét ${res.actualWidth}×${res.actualHeight}px (300 DPI) — sẵn sàng in Standee/Banner/Backdrop!`,
+        );
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa xuất được ảnh QR PNG'}`);
+      } finally {
+        downloadQrPngBtn.disabled = false;
+        downloadQrPngBtn.textContent = orig;
+      }
+    });
+
+    downloadQrSvgBtn?.addEventListener('click', () => {
+      const { url, fileBase } = getCurrentCustomQrContext();
+      try {
+        downloadPrintQrSvg(url, fileBase);
+        toast('📐 Đã tải file Vector SVG (phóng to vô hạn cho CorelDRAW / AI / Canva in Standee & Backdrop)!');
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa xuất được file Vector SVG'}`);
+      }
+    });
+
     copyCustomBtn.addEventListener('click', async () => {
       const u = customUrlPreview.textContent || '';
       try {
         await navigator.clipboard.writeText(u);
         toast(`✓ Đã sao chép link: ${u}`);
       } catch {}
+    });
+
+    // Quick 1-click "Bật hiển thị lại (Tiếp nối chiến dịch)" from top bar when expired or turned off
+    resumeCampaignBtn?.addEventListener('click', async () => {
+      const enabledEl = document.getElementById('svcfg-enabled') as HTMLInputElement | null;
+      if (enabledEl) enabledEl.checked = true;
+      resumeCampaignBtn.disabled = true;
+      const orig = resumeCampaignBtn.textContent;
+      resumeCampaignBtn.textContent = '⏳ Đang bật tiếp nối...';
+      try {
+        const payload = collectConfigPayload(false);
+        payload.enabled = true;
+        const vnToday = getVnNowParts().isoDate;
+        if (payload.endDate && vnToday > payload.endDate) {
+          payload.resumedAfterExpiry = true;
+        }
+        const res = await callApi('adminSaveSurveyConfig', { data: payload });
+        try { localStorage.removeItem(cacheKey); } catch {}
+        if (res.workspace) {
+          setWorkspace(res.workspace);
+          if (onConfigChangedCb) onConfigChangedCb(res.workspace);
+        }
+        window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: res.workspace }));
+        toast('▶️ Đã bật hiển thị lại — đang TIẾP NỐI chiến dịch hiện tại (giữ nguyên dữ liệu & Mã KH)!');
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa bật lại được chiến dịch'}`);
+      } finally {
+        resumeCampaignBtn.disabled = false;
+        resumeCampaignBtn.textContent = orig;
+      }
     });
 
     // Save Current Campaign Config
@@ -2564,9 +3069,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         toast(
           payload.enabled === false
             ? '⏸️ Đã tắt Form Khảo sát & tự ghi nhận ngày kết thúc chiến dịch!'
-            : res.edgePublished
-              ? '✅ Đã lưu nội dung Form lên Sheet 11 & đẩy Cloudflare Edge (<100ms)!'
-              : '✅ Đã lưu cấu hình Form lên Sheet 11 thành công!',
+            : payload.resumedAfterExpiry
+              ? '▶️ Đã bật hiển thị lại & TIẾP NỐI chiến dịch hiện tại trên Website!'
+              : res.edgePublished
+                ? '✅ Đã lưu nội dung & lịch chiến dịch lên Sheet 11 & đẩy Cloudflare Edge (<100ms)!'
+                : '✅ Đã lưu cấu hình chiến dịch lên Sheet 11 thành công!',
         );
       } catch (err: any) {
         toast(`❌ ${err?.message || 'Chưa lưu được cấu hình Form'}`);
@@ -2649,6 +3156,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       'astro:before-swap',
       () => {
         if (autoPollTimer !== null) window.clearInterval(autoPollTimer);
+        if (scheduleTickTimer !== null) window.clearInterval(scheduleTickTimer);
       },
       { once: true },
     );

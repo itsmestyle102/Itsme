@@ -149,6 +149,20 @@ const VN_PROTECTED_PHRASES: string[] = [
   'riêng biệt',
   'khuyến mãi',
   'nhân viên',
+  'hạn quy đổi',
+  'quy đổi',
+  'thời hạn quy đổi',
+  'giá trị quy đổi',
+  'ngày bắt đầu',
+  'ngày hết hạn',
+  'hết hạn',
+  'ngày cuối',
+  'đếm ngược',
+  'hôm nay',
+  'tiếp nối',
+  'cổ đại',
+  'giả tưởng',
+  'khám phá',
 ];
 
 function escapeRegex(s: string): string {

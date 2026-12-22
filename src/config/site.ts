@@ -193,6 +193,13 @@ export interface SurveyConfig {
   campaignName?: string;
   campaignTag?: string;
   campaignStartedAt?: string;
+  startDate?: string;
+  endDate?: string;
+  dailyCountdownEnabled?: boolean;
+  resumedAfterExpiry?: boolean;
+  resumedAt?: string;
+  voucherValidityValue?: number;
+  voucherValidityUnit?: 'days' | 'months' | 'years';
   discountPercent?: number;
   offerLabel?: string;
   offerRule?: string;
@@ -239,6 +246,12 @@ export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
   campaignId: 'CAMP-001',
   campaignName: 'Chiến dịch Khai trương 230K',
   campaignTag: 'CHIẾN DỊCH KHAI TRƯƠNG • 80 BÀ TRIỆU',
+  startDate: '',
+  endDate: '',
+  dailyCountdownEnabled: true,
+  resumedAfterExpiry: false,
+  voucherValidityValue: 1,
+  voucherValidityUnit: 'years',
   discountPercent: 20,
   offerLabel: 'Giảm 20% trên tổng hóa đơn',
   offerRule: 'Áp dụng cho mỗi đơn hàng riêng biệt',
@@ -317,7 +330,7 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     intro:
       'Cảm ơn bạn đã hoàn thành {campaignName} tại ITSME.\nMã {code} dưới đây vừa là mã nhận quà khảo sát, vừa là mã Bốc Thăm May Mắn và Mã Khách Hàng thân thiết được ITSME lưu giữ nhiều năm:',
     rulesOrGuide:
-      '{replyMessage}\nƯu đãi đi kèm chiến dịch: {offerText}.\nKhi ghé {storeAddress} nhận quà hoặc sử dụng ưu đãi, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code} (không bắt buộc 4 số cuối).\nMã {code} đồng thời được kích hoạt cho các kỳ ưu đãi & Bốc Thăm May Mắn tại {website}.',
+      '{replyMessage}\nƯu đãi đi kèm chiến dịch: {offerText}.\nThời hạn quy đổi voucher: {voucherValidityText}.\nKhi ghé {storeAddress} nhận quà hoặc sử dụng ưu đãi, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code} (không bắt buộc 4 số cuối).\nMã {code} đồng thời được kích hoạt cho các kỳ ưu đãi & Bốc Thăm May Mắn tại {website}.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
   },
 };
@@ -437,7 +450,10 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
     { triggers: ['ao doi', 'ao cap', 'nguoi yeu', 'tinh yeu', 'ny', 'couple'], expandsTo: 'áo đôi couple' },
     { triggers: ['ao lop', 'dong phuc', 'clb', 'cau lac bo', 'team building', 'cong ty', 'nhom'], expandsTo: 'áo lớp nhóm team class' },
     { triggers: ['in anh', 'anh that', 'anh ca nhan', 'in hinh nguoi yeu', 'custom'], expandsTo: 'in ảnh cá nhân custom photo bootleg' },
-    { triggers: ['anime', 'manga', 'otaku', 'one piece', 'luffy', 'naruto', 'goku', 'jujutsu', 'fan art'], expandsTo: 'anime manga' },
+    { triggers: ['anime', 'manga', 'otaku', 'one piece', 'luffy', 'naruto', 'goku', 'jujutsu'], expandsTo: 'anime manga' },
+    { triggers: ['fan art', 'fanart', 'phac hoa', 'hoat hinh tq', 'hoat hinh trung quoc', 'nhan vat noi tieng'], expandsTo: 'fan art fanart hoạt hình trung quốc donghua' },
+    { triggers: ['co dai', 'trung co', 'di tich', 'lich su', 'hoa van co', 'ky tu co', 'ai cap', 'hy lap', 'la ma', 'viking', 'dong son'], expandsTo: 'cổ đại ancient historical trung cổ di tích lịch sử' },
+    { triggers: ['kham pha', 'gia tuong', 'vu tru', 'tri tuong tuong', 'hy vong', 'nhiem mau', 'ky ao', 'thien ha', 'hanh tinh', 'fantasy', 'cosmos'], expandsTo: 'khám phá giả tưởng exploration fantasy vũ trụ' },
     { triggers: ['kpop', 'idol', 'blackpink', 'bts', 'son tung', 'concert', 'fanclub', 'vpop'], expandsTo: 'idol k-pop fandom' },
     { triggers: ['meme', 'hai', 'bua', 'lay', 'ca khia', 'troll', 'cheems', 'doc la'], expandsTo: 'hài hước meme funny' },
     { triggers: ['de thuong', 'cute', 'kawaii', 'dang yeu', 'chibi', 'xinh'], expandsTo: 'chibi cute pastel' },
