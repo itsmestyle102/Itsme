@@ -333,6 +333,17 @@ function normalizeSearchStr(input: string): string {
                   ⭐ <span class="lang-vi">Nổi bật</span><span class="lang-en">Top</span>
                 </span>
 
+                <!-- Admin-Only Silent Demote-to-Bottom Toggle (100% hidden for normal customers!) -->
+                <button
+                  type="button"
+                  data-demote-toggle={image.title}
+                  aria-label={`Lùi mẫu ${image.title} về nhóm sau cùng`}
+                  title="Admin: Đẩy mẫu này lùi về nhóm sau cùng (âm thầm, không gắn sao)"
+                  class="demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"
+                >
+                  <span data-demote-icon>⬇</span>
+                </button>
+
                 <!-- Wishlist / Admin Heart-Pin Quick Toggle -->
                 <button
                   type="button"
@@ -475,6 +486,12 @@ function normalizeSearchStr(input: string): string {
     box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
   }
 
+  .demote-btn.is-admin-demoted {
+    background-color: #475569;
+    border-color: #cbd5e1;
+    color: #f8fafc;
+  }
+
   .page-size-btn {
     color: var(--color-muted);
   }
@@ -580,25 +597,42 @@ function normalizeSearchStr(input: string): string {
       applyMultiCdnToContainer(root, storage || null);
     }
 
-    function applyPinnedOrder(pinnedCodes: string[]) {
-      const rankMap = new Map<string, number>();
-      (pinnedCodes || []).forEach((raw, idx) => {
+    let activePinnedCodes: string[] = [];
+    let activeDemotedCodes: string[] = [];
+
+    function applyDisplayOrder(pinnedCodes?: string[], demotedCodes?: string[]) {
+      if (Array.isArray(pinnedCodes)) activePinnedCodes = pinnedCodes;
+      if (Array.isArray(demotedCodes)) activeDemotedCodes = demotedCodes;
+
+      const pinRankMap = new Map<string, number>();
+      activePinnedCodes.forEach((raw, idx) => {
         const norm = normalizeDesignCode(raw);
-        if (norm && !rankMap.has(norm)) rankMap.set(norm, idx);
+        if (norm && !pinRankMap.has(norm)) pinRankMap.set(norm, idx);
       });
 
+      const demoteRankMap = new Map<string, number>();
+      activeDemotedCodes.forEach((raw, idx) => {
+        const norm = normalizeDesignCode(raw);
+        if (norm && !pinRankMap.has(norm) && !demoteRankMap.has(norm)) {
+          demoteRankMap.set(norm, idx);
+        }
+      });
+
+      // 3 tầng hiển thị: [0] Ghim đầu trang ⭐ -> [1] Mẫu thường (mới nhất trước) -> [2] Nhóm lùi sau cùng (ÂM THẦM, KHÔNG GẮN SAO!)
       orderedItems = [...baseItems].sort((a, b) => {
         const codeA = normalizeDesignCode(a.dataset.title || '');
         const codeB = normalizeDesignCode(b.dataset.title || '');
-        const rA = rankMap.has(codeA) ? rankMap.get(codeA)! : Number.MAX_SAFE_INTEGER;
-        const rB = rankMap.has(codeB) ? rankMap.get(codeB)! : Number.MAX_SAFE_INTEGER;
-        if (rA !== rB) return rA - rB;
+        const tierA = pinRankMap.has(codeA) ? 0 : demoteRankMap.has(codeA) ? 2 : 1;
+        const tierB = pinRankMap.has(codeB) ? 0 : demoteRankMap.has(codeB) ? 2 : 1;
+        if (tierA !== tierB) return tierA - tierB;
+        if (tierA === 0) return pinRankMap.get(codeA)! - pinRankMap.get(codeB)!;
+        if (tierA === 2) return demoteRankMap.get(codeA)! - demoteRankMap.get(codeB)!;
         return Number(a.dataset.baseOrder || 0) - Number(b.dataset.baseOrder || 0);
       });
 
       orderedItems.forEach((card) => {
         const code = normalizeDesignCode(card.dataset.title || '');
-        const isPinned = rankMap.has(code);
+        const isPinned = pinRankMap.has(code);
         const badge = card.querySelector<HTMLElement>('[data-pin-badge]');
         if (badge) {
           badge.classList.toggle('hidden', !isPinned);
@@ -707,7 +741,7 @@ function normalizeSearchStr(input: string): string {
       'click',
       (ev) => {
         const target = ev.target as HTMLElement | null;
-        if (!target || target.closest('[data-fav-toggle]')) return;
+        if (!target || target.closest('[data-fav-toggle]') || target.closest('[data-demote-toggle]')) return;
         const link = target.closest('a');
         const card = target.closest<HTMLElement>('[data-gallery-item]');
         if (link && card) {
@@ -1125,6 +1159,15 @@ function normalizeSearchStr(input: string): string {
           <span class="pointer-events-none absolute top-2 left-2 z-[5] rounded-full border border-emerald-400/50 bg-emerald-500/85 px-2 py-0.5 text-[9px] font-bold text-stone-950">✨ Mới</span>
           <button
             type="button"
+            data-demote-toggle="${escAttr(code)}"
+            aria-label="Lùi mẫu ${escAttr(code)} về nhóm sau cùng"
+            title="Admin: Đẩy mẫu này lùi về nhóm sau cùng (âm thầm, không gắn sao)"
+            class="demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"
+          >
+            <span data-demote-icon>⬇</span>
+          </button>
+          <button
+            type="button"
             data-fav-toggle="${escAttr(code)}"
             data-fav-id="${escAttr(d.id || code.toLowerCase())}"
             data-fav-src="${escAttr(firstSrc)}"
@@ -1198,8 +1241,14 @@ function normalizeSearchStr(input: string): string {
       }
       if (cfg.categoryOverrides) applyCategoryOverrides(cfg.categoryOverrides);
       if (cfg.marketing) applyMarketingToGallery(cfg.marketing);
-      if (Array.isArray(cfg.pinnedDesigns)) applyPinnedOrder(cfg.pinnedDesigns);
-      else runSearch(false);
+      if (Array.isArray(cfg.pinnedDesigns) || Array.isArray(cfg.demotedDesigns)) {
+        applyDisplayOrder(
+          Array.isArray(cfg.pinnedDesigns) ? cfg.pinnedDesigns : undefined,
+          Array.isArray(cfg.demotedDesigns) ? cfg.demotedDesigns : undefined,
+        );
+      } else {
+        runSearch(false);
+      }
       if (cfg.storage) applyMultiCdnToImages(cfg.storage);
       // If returning from a detail page and live pins/uploads just rearranged the grid, keep the user locked onto their exact shirt!
       if (activeRestoreState && Date.now() - restoreAppliedAt < 2500) {
@@ -1209,18 +1258,23 @@ function normalizeSearchStr(input: string): string {
 
     const onConfigUpdated = (ev: any) => applyFullLiveConfig(ev?.detail);
     const onPinnedUpdated = (ev: any) => {
-      if (Array.isArray(ev?.detail)) applyPinnedOrder(ev.detail);
+      if (Array.isArray(ev?.detail)) applyDisplayOrder(ev.detail, undefined);
+    };
+    const onDemotedUpdated = (ev: any) => {
+      if (Array.isArray(ev?.detail)) applyDisplayOrder(undefined, ev.detail);
     };
     const onLangChange = () => syncPlaceholder();
 
     window.addEventListener('itsme:config-updated', onConfigUpdated);
     window.addEventListener('itsme:pinned-updated', onPinnedUpdated);
+    window.addEventListener('itsme:demoted-updated', onDemotedUpdated);
     window.addEventListener('itsme:lang-change', onLangChange);
     document.addEventListener(
       'astro:before-swap',
       () => {
         window.removeEventListener('itsme:config-updated', onConfigUpdated);
         window.removeEventListener('itsme:pinned-updated', onPinnedUpdated);
+        window.removeEventListener('itsme:demoted-updated', onDemotedUpdated);
         window.removeEventListener('itsme:lang-change', onLangChange);
       },
       { once: true },

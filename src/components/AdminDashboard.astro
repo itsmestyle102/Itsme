@@ -389,8 +389,8 @@ const catalogItems = sortGalleryNewestFirst(
         <span class="hidden h-5 w-px bg-rule/80 mx-0.5 sm:inline-block" aria-hidden="true"></span>
 
         <!-- Group 2: Kho ảnh & Sản phẩm -->
-        <button type="button" data-adm-tab="pinned" title="Sắp xếp mẫu áo muốn ưu tiên đẩy lên vị trí #1, #2, #3 đầu trang (không giới hạn số lượng)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          📌 <span class="lang-vi">Ghim đầu trang</span><span class="lang-en">Pinned Top</span>
+        <button type="button" data-adm-tab="pinned" title="Sắp xếp mẫu áo ưu tiên lên đầu trang (⭐ Nổi bật) hoặc đẩy âm thầm lùi về nhóm sau cùng (không gắn sao)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          📌 <span class="lang-vi">Ghim &amp; Lùi cuối</span><span class="lang-en">Pin &amp; Bottom</span>
           <span id="adm-tab-pin-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
         <button type="button" data-adm-tab="quickupload" title="Tải nhanh 1 ảnh hoặc nguyên thư mục mới (chọn nhiều phong cách, tự chặn ảnh trùng tên)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
@@ -767,6 +767,97 @@ const catalogItems = sortGalleryNewestFirst(
               class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90"
             >
               💾 <span class="lang-vi">Lưu thứ tự ưu tiên lên Website &amp; Sheet</span><span class="lang-en">Save Pinned Order Live</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- SECTION 2: SILENT DEMOTE TO BOTTOM GROUP (NO STARS / NO BADGES ON PUBLIC WEBSITE!) -->
+        <div class="rounded-2xl border border-slate-500/45 bg-paper-2/85 p-5 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-200">
+                ⬇️ <span class="lang-vi">Nhóm "Lùi về sau cùng" (Âm thầm — KHÔNG gắn sao hay nhãn trên Web khách)</span>
+                <span class="lang-en">Silent "Push to Bottom Group" (Zero Stars / Hidden Priority)</span>
+                <AdminTooltip
+                  vi="Dùng cho những mẫu đang nằm ở giữa nhưng kém hấp dẫn hơn các mẫu còn lại: bấm 1 chạm để đẩy âm thầm về nhóm cuối cùng sau tất cả mẫu thường. Trên giao diện khách hàng tuyệt đối KHÔNG hiển thị sao hay bất kỳ ký hiệu xấu nào!"
+                  en="Silently pushes less attractive designs to the very end of the gallery after all normal designs — with zero stars or badges shown to shoppers."
+                />
+              </h2>
+              <p class="mt-1 text-xs text-muted">
+                <span class="lang-vi">Đồng bộ 3 nơi: <code>/admin</code> ↔ <code>/admin1</code> ↔ Sheet <code>05. Admin &amp; PC Sync</code> (ô <strong>B34</strong>) + tự đẩy Cloudflare Edge. Ngoài ra, khi đang đăng nhập Admin xem Web, bạn cũng có thể bấm nút <strong>⬇</strong> ngay trên góc ảnh!</span>
+                <span class="lang-en">Synced across /admin, /admin1, Sheet 05 (B34), and Cloudflare Edge.</span>
+              </p>
+            </div>
+            <span class="rounded-full border border-slate-400/40 bg-slate-500/15 px-3 py-1 text-xs font-semibold text-slate-200">
+              Đang lùi cuối: <strong id="demote-count-badge" class="text-accent">0</strong> mẫu
+            </span>
+          </div>
+
+          <!-- Quick Add Codes + Clear -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="demote-quick-input"
+              type="text"
+              placeholder="Nhập nhanh mã cần lùi về sau cùng (vd: 019, 042, ITSME-077)..."
+              class="adm-input flex-1 min-w-[240px] text-xs"
+            />
+            <button
+              id="demote-quick-add-btn"
+              type="button"
+              class="cursor-pointer rounded-xl border border-slate-400/60 bg-slate-600/35 px-4 py-2 text-xs font-bold text-ink hover:border-accent"
+            >
+              ⬇️ <span class="lang-vi">Đẩy về sau cùng</span><span class="lang-en">Push to Bottom</span>
+            </button>
+            <button
+              id="demote-clear-all-btn"
+              type="button"
+              class="cursor-pointer rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-400 hover:bg-red-500/20"
+            >
+              Xóa hết nhóm sau cùng
+            </button>
+          </div>
+
+          <!-- Active Demoted List -->
+          <div class="space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted">
+              <span class="lang-vi">Danh sách mẫu đang âm thầm nằm ở nhóm sau cùng:</span>
+              <span class="lang-en">Currently Demoted (Bottom Group):</span>
+            </h3>
+            <div id="demote-cards-list" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- 1-Click Visual Browser of ALL Designs to Push to Bottom Instantly -->
+          <div class="space-y-3 border-t border-rule/60 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-accent">
+                🖼️ <span class="lang-vi">Bấm trực tiếp trên kho ảnh để chọn mẫu lùi về nhóm sau cùng (Tự lưu ngay!)</span>
+                <span class="lang-en">1-Click Visual Catalog Picker (Auto-Saves Live)</span>
+              </h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="demote-browser-search"
+                  type="text"
+                  placeholder="🔍 Tìm mã áo (vd: 088, anime)..."
+                  class="adm-input w-48 py-1.5 text-xs"
+                />
+                <select id="demote-browser-filter" class="adm-input w-auto py-1.5 text-xs">
+                  <option value="middle">Đang nằm ở giữa (Chưa ghim / Chưa lùi)</option>
+                  <option value="all">Tất cả mẫu áo</option>
+                  <option value="demoted">Chỉ xem nhóm đang lùi sau cùng</option>
+                  <option value="pinned">Chỉ xem nhóm đang ghim ⭐</option>
+                </select>
+              </div>
+            </div>
+            <div id="demote-browser-grid" class="grid max-h-[420px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"></div>
+          </div>
+
+          <div class="flex justify-end border-t border-rule/60 pt-4">
+            <button
+              id="demote-save-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-accent px-6 py-2 text-xs font-semibold text-paper shadow hover:opacity-90 sm:text-sm"
+            >
+              💾 <span class="lang-vi">Lưu nhóm lùi về sau cùng lên Website &amp; Sheet</span><span class="lang-en">Save Bottom Group Live</span>
             </button>
           </div>
         </div>
@@ -2385,7 +2476,7 @@ const catalogItems = sortGalleryNewestFirst(
           <strong class="text-ink">💡 Tab Thống kê &amp; AI dùng để làm gì?</strong> Xem số lượt khách vào Web, mẫu áo nào đang HOT được hỏi Zalo nhiều nhất, từ khóa nào khách tìm mà shop chưa có mẫu (ý tưởng làm mẫu mới!), và công cụ tạo link UTM đo hiệu quả đăng bài TikTok/Facebook. Đồng bộ với <strong>Sheet 08. Analytics</strong>.
         </div>
         <!-- Real-Time KPIs -->
-        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
             <p class="text-xs text-muted">
               <span class="lang-vi">Lượt ghé Web (7 ngày)</span><span class="lang-en">Visits (7 days)</span>
@@ -2397,6 +2488,17 @@ const catalogItems = sortGalleryNewestFirst(
             <p id="an-views-7d" class="mt-1.5 font-display text-3xl font-semibold text-ink">0</p>
             <p id="an-views-30d" class="mt-1 text-[11px] text-muted">30 ngày: 0</p>
           </div>
+          <div class="rounded-2xl border border-rose-400/35 bg-rose-500/8 p-4">
+            <p class="text-xs text-rose-300">
+              <span class="lang-vi">❤️ Lượt Lưu / Like mẫu</span><span class="lang-en">❤️ Total Likes / Saves</span>
+              <AdminTooltip
+                vi="Tổng số lần khách bấm nút Trái tim (♡ Lưu) lưu lại các mẫu áo yêu thích — thước đo trực tiếp độ hấp dẫn của thiết kế!"
+                en="Total times shoppers saved/liked designs via the Heart button."
+              />
+            </p>
+            <p id="an-total-likes" class="mt-1.5 font-display text-3xl font-semibold text-rose-300">0</p>
+            <p id="an-liked-designs-cnt" class="mt-1 text-[11px] text-muted">0 mẫu có lượt lưu</p>
+          </div>
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
             <p class="text-xs text-muted">
               <span class="lang-vi">Click Đặt in Zalo</span><span class="lang-en">Zalo Order Clicks</span>
@@ -2407,6 +2509,17 @@ const catalogItems = sortGalleryNewestFirst(
             </p>
             <p id="an-zalo-clicks" class="mt-1.5 font-display text-3xl font-semibold text-accent">0</p>
             <p id="an-conv-rate" class="mt-1 text-[11px] text-emerald-400">Tỷ lệ quan tâm: 0%</p>
+          </div>
+          <div class="rounded-2xl border border-cyan-400/35 bg-cyan-500/8 p-4">
+            <p class="text-xs text-cyan-300">
+              <span class="lang-vi">🧭 Click Menu phong cách</span><span class="lang-en">🧭 Style Menu Clicks</span>
+              <AdminTooltip
+                vi="Tổng lượt khách bấm vào Menu chính và Menu phụ phong cách — xem chi tiết bảng đo lường ngay phía dưới!"
+                en="Total clicks on Main and Sub style navigation menus."
+              />
+            </p>
+            <p id="an-menu-clicks" class="mt-1.5 font-display text-3xl font-semibold text-cyan-300">0</p>
+            <p id="an-menu-split" class="mt-1 text-[11px] text-muted">Chính: 0 • Phụ: 0</p>
           </div>
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
             <p class="text-xs text-muted">
@@ -2429,6 +2542,107 @@ const catalogItems = sortGalleryNewestFirst(
             </p>
             <p id="an-missed-count" class="mt-1.5 font-display text-3xl font-semibold text-rose-400">0</p>
             <p class="mt-1 text-[11px] text-muted"><span class="lang-vi">Gợi ý mẫu mới nên làm!</span><span class="lang-en">Product demand ideas!</span></p>
+          </div>
+        </div>
+
+        <!-- TOP 20+ MOST VIEWED DESIGNS (SCROLLABLE) & TOP MOST LIKED / SAVED DESIGNS (SCROLLABLE) -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div class="rounded-2xl border border-amber-400/40 bg-paper-2/85 p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">
+                🔥 <span class="lang-vi">Top mẫu áo được XEM nhiều nhất (Cuộn xem 20+ mẫu)</span>
+                <span class="lang-en">Top Most Viewed Designs (Scroll for 20+)</span>
+                <AdminTooltip
+                  vi="Xếp hạng các mẫu áo có lượt khách click vào xem chi tiết nhiều nhất (hỗ trợ thanh trượt cuộn xem từ Top 1 đến Top 50 mẫu)!"
+                  en="Ranks top 20–50 most-clicked/most-viewed designs with vertical scrollbar."
+                />
+              </h3>
+              <span id="an-top-viewed-badge" class="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">0 mẫu</span>
+            </div>
+            <div id="an-top-designs" class="max-h-[440px] space-y-2 overflow-y-auto pr-1.5 text-xs"></div>
+          </div>
+
+          <div class="rounded-2xl border border-rose-400/40 bg-paper-2/85 p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-rose-300">
+                ❤️ <span class="lang-vi">Danh sách mẫu áo được LƯU / LIKE nhiều nhất</span>
+                <span class="lang-en">Most Liked / Saved Designs</span>
+                <AdminTooltip
+                  vi="Thống kê chính xác số lượt khách bấm biểu tượng Trái tim (♡ Lưu) trên từng mẫu áo — giúp bạn biết mẫu nào khách thích nhất để đẩy mạnh quảng cáo!"
+                  en="Tracks exact customer Heart/Save counts per design so you know which designs shoppers love most!"
+                />
+              </h3>
+              <span id="an-top-liked-badge" class="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">0 lượt lưu</span>
+            </div>
+            <div id="an-top-liked" class="max-h-[440px] space-y-2 overflow-y-auto pr-1.5 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- STYLE MENU CLICK ANALYTICS TABLE (MAIN MENUS & SUB MENUS) -->
+        <div class="rounded-2xl border border-cyan-400/40 bg-paper-2/85 p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-accent">
+                🧭 <span class="lang-vi">Bảng Thống Kê Lượt Click Menu Phong Cách (Menu Chính &amp; Menu Phụ)</span>
+                <span class="lang-en">Style Navigation Click Analytics (Main Menus &amp; Sub-Menus)</span>
+                <AdminTooltip
+                  vi="Đo lường chính xác khách bấm vào Menu chính (4 nhóm phong cách lớn) và Menu phụ (từng phong cách chi tiết) nào nhiều nhất để tập trung ra mẫu đúng gu khách hàng!"
+                  en="Measures clicks across Main Style Groups and Individual Sub-Style menus to see what styles shoppers explore most."
+                />
+              </h2>
+              <p class="mt-0.5 text-xs text-muted">
+                <span class="lang-vi">Tự động ghi nhận mỗi khi khách bấm chọn Menu trên thanh đầu trang, Menu di động hoặc dải "Có sẵn" — lưu tích lũy lâu dài vào Sheet <code>14. Stats Counters</code>!</span>
+                <span class="lang-en">Tracks clicks from desktop header nav, mobile accordion, and in-stock quick filters.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <!-- Main Menus Table -->
+            <div class="lg:col-span-5 rounded-xl border border-rule bg-paper/80 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">📂 Menu Chính (Nhóm lớn)</h3>
+                <span id="an-main-menu-total" class="text-[11px] font-semibold text-muted">0 lượt click</span>
+              </div>
+              <div class="max-h-[360px] overflow-y-auto rounded-lg border border-rule/70">
+                <table class="w-full border-collapse text-left text-xs">
+                  <thead class="sticky top-0 bg-paper-2 text-[10px] uppercase tracking-wider text-muted">
+                    <tr>
+                      <th class="px-2.5 py-2 w-10">#</th>
+                      <th class="px-2.5 py-2">Menu Chính</th>
+                      <th class="px-2.5 py-2 text-right">Click</th>
+                      <th class="px-2.5 py-2 text-right w-16">Tỷ lệ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="an-main-menus-body" class="divide-y divide-rule/50"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Sub Menus Table -->
+            <div class="lg:col-span-7 rounded-xl border border-rule bg-paper/80 p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">🏷️ Menu Phụ (Phong cách chi tiết)</h3>
+                <div class="flex items-center gap-2">
+                  <input id="an-sub-menu-search" type="text" placeholder="Lọc menu phụ..." class="adm-input w-40 py-1 text-[11px]" />
+                  <span id="an-sub-menu-total" class="text-[11px] font-semibold text-muted">0 lượt click</span>
+                </div>
+              </div>
+              <div class="max-h-[360px] overflow-y-auto rounded-lg border border-rule/70">
+                <table class="w-full border-collapse text-left text-xs">
+                  <thead class="sticky top-0 bg-paper-2 text-[10px] uppercase tracking-wider text-muted">
+                    <tr>
+                      <th class="px-2.5 py-2 w-10">#</th>
+                      <th class="px-2.5 py-2">Menu Phụ (Phong cách)</th>
+                      <th class="px-2.5 py-2">Thuộc Menu Chính</th>
+                      <th class="px-2.5 py-2 text-right">Click</th>
+                      <th class="px-2.5 py-2 text-right w-16">Tỷ lệ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="an-sub-menus-body" class="divide-y divide-rule/50"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2460,19 +2674,8 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
-        <!-- Top Hot Designs + Unmet Demand Searches + Traffic Sources -->
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              🔥 <span class="lang-vi">Top mẫu áo HOT nhất</span><span class="lang-en">Hottest Designs</span>
-              <AdminTooltip
-                vi="Xếp hạng các mẫu áo có nhiều khách bấm xem chi tiết và bấm hỏi đặt in Zalo nhất — nên ưu tiên ghim lên đầu trang hoặc quay video TikTok!"
-                en="Most viewed designs with highest Zalo order clicks — prioritize pinning or promoting them!"
-              />
-            </h3>
-            <div id="an-top-designs" class="space-y-2 text-xs"></div>
-          </div>
-
+        <!-- Unmet Demand Searches + Traffic Sources -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-3">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-rose-400">
               💎 <span class="lang-vi">Khách tìm nhưng chưa có mẫu</span><span class="lang-en">Zero-Result Searches</span>
@@ -2485,7 +2688,7 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="lang-vi">Thiết kế thêm hoặc thêm từ đồng nghĩa cho các từ này để chốt thêm đơn!</span>
               <span class="lang-en">Add designs or search synonyms for these terms to capture demand!</span>
             </p>
-            <div id="an-missed-list" class="space-y-1.5 text-xs"></div>
+            <div id="an-missed-list" class="max-h-[300px] space-y-1.5 overflow-y-auto pr-1 text-xs"></div>
           </div>
 
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-3">
@@ -2496,7 +2699,7 @@ const catalogItems = sortGalleryNewestFirst(
                 en="Breakdown of where visitors come from (TikTok, Facebook, Zalo, KOL, Google) via UTM links."
               />
             </h3>
-            <div id="an-sources-list" class="space-y-2 text-xs"></div>
+            <div id="an-sources-list" class="max-h-[300px] space-y-2 overflow-y-auto pr-1 text-xs"></div>
           </div>
         </div>
 
@@ -2795,8 +2998,14 @@ const catalogItems = sortGalleryNewestFirst(
             </span>
           </div>
 
-          <div class="rounded-xl border border-amber-400/40 bg-amber-400/8 px-3.5 py-2 text-[11px] text-muted">
-            <strong class="text-amber-300">ℹ️ Lưu ý:</strong> Thay ảnh trực tiếp trên Web tự nén <code>.webp</code> cực nhanh và <strong>KHÔNG chạy tách nền AI</strong>. Nếu ảnh mới còn phông nền cần AI tách nền trong suốt, hãy dùng <strong>Mục 3 (App PC <code>ITSME-Manager.exe</code>)</strong> phía dưới!
+          <div class="rounded-xl border border-emerald-400/40 bg-emerald-500/8 px-3.5 py-2.5 text-[11px] text-muted space-y-2">
+            <label class="flex cursor-pointer items-start gap-2 text-xs font-semibold text-emerald-300">
+              <input id="rep-preserve-canva-chk" type="checkbox" checked class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-400" />
+              <span>🛡️ Giữ nguyên 100% ảnh gốc đã tách nền ở Canva (KHÔNG chạy tách nền lại — giữ nét &amp; độ trong suốt nguyên bản, tự tạo tên file phiên bản mới để phá cache Cloudflare R2 tức thì!)</span>
+            </label>
+            <p class="text-[11px] text-muted">
+              <strong class="text-amber-300">ℹ️ Lưu ý:</strong> Thay ảnh trên Web <strong>TUYỆT ĐỐI KHÔNG tách nền AI</strong> (an toàn cho các ảnh bạn đã tự tách nền ở Canva). Nếu ảnh mới còn nền cần AI tách, hãy dùng <strong>Mục 3 (App PC)</strong> bên dưới!
+            </p>
           </div>
 
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -3012,13 +3221,17 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </div>
               <ul class="list-disc pl-4 text-[11px] leading-relaxed text-muted space-y-0.5">
-                <li><strong class="text-ink">Khi nào bấm:</strong> Muốn thay ảnh cũ bằng ảnh mới <strong>cần AI tách nền</strong> (thả vào folder <code>Change-pic</code> trên PC).</li>
-                <li><strong class="text-ink">Kết quả:</strong> Giữ nguyên 100% từ khóa SEO &amp; phong cách cũ, đẩy lên cả 3 kho CDN.</li>
+                <li><strong class="text-ink">Khi nào bấm:</strong> Muốn thay ảnh cũ bằng ảnh mới trong folder <code>Change-pic</code> trên PC.</li>
+                <li><strong class="text-ink">Kết quả:</strong> Giữ nguyên 100% từ khóa SEO &amp; phong cách cũ, tự tạo khóa phiên bản mới trên R2 (phá sạch cache cũ!).</li>
               </ul>
+              <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-400/45 bg-amber-400/10 p-2 text-[11px] font-semibold text-amber-200">
+                <input id="pc-skip-bg-chk" type="checkbox" class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-amber-400" />
+                <span>🛡️ Ảnh đã tách nền sẵn ở Canva — Bỏ qua AI tách nền (giữ nguyên 100% ảnh gốc)</span>
+              </label>
               <button
                 type="button"
                 data-trigger-pc="change_pic"
-                title="Gửi lệnh cho App PC chạy AI tách nền & thay thế các ảnh trùng tên trong thư mục Change-pic"
+                title="Gửi lệnh cho App PC thay thế các ảnh trùng tên trong thư mục Change-pic (tự tôn trọng tùy chọn Bỏ qua AI tách nền ở trên)"
                 class="mt-auto cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-paper shadow transition-opacity hover:opacity-90"
               >
                 ▶ Chạy Change Pic trên PC
@@ -3535,6 +3748,7 @@ const catalogItems = sortGalleryNewestFirst(
     let inMemoryEdgeKey = '';
     let state: any = null;
     let workingPinnedCodes: string[] = [];
+    let workingDemotedCodes: string[] = [];
     let workingSeoTiers: { tier1: string[]; tier2: string[]; tier3: string[] } = {
       tier1: [],
       tier2: [],
@@ -3582,7 +3796,8 @@ const catalogItems = sortGalleryNewestFirst(
       for (const [k, v] of Object.entries(fullMap)) {
         if (!v || typeof v !== 'object') continue;
         const item = v as any;
-        if (item.o || item.p) {
+        const expectedR2 = `designs/${k.toLowerCase()}.webp`;
+        if (item.o || item.p || (item.r && item.r !== expectedR2)) {
           overrideMap[k] = {
             ...(item.d ? { d: item.d } : {}),
             ...(item.r ? { r: item.r } : {}),
@@ -3617,6 +3832,7 @@ const catalogItems = sortGalleryNewestFirst(
         },
         promoLinks: (Array.isArray(state.promoLinks) ? state.promoLinks : []).filter((p: any) => p && p.enabled),
         pinnedDesigns: Array.isArray(state.pinned?.codes) ? state.pinned.codes : [],
+        demotedDesigns: Array.isArray(state.pinned?.demotedCodes) ? state.pinned.demotedCodes : [],
         adminHeartEmail: state.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com',
         liveDesigns: publishedQu,
         categoryOverrides: state.categoryOverrides || state.storage?.categoryOverrides || {},
@@ -4230,13 +4446,26 @@ const catalogItems = sortGalleryNewestFirst(
       box.classList.remove('hidden');
     }
 
-    async function compressImageToWebpBase64(file: File): Promise<{ base64: string; mimeType: string; kb: number }> {
+    async function compressImageToWebpBase64(file: File, preserveCanva = false): Promise<{ base64: string; mimeType: string; kb: number }> {
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
         reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
         reader.readAsDataURL(file);
       });
+
+      // Nếu chủ shop bật chế độ Giữ nguyên ảnh Canva & file đã là PNG/WebP gọn (< 1.5MB) -> giữ nguyên 100% file gốc không nén lại!
+      if (
+        preserveCanva &&
+        file.size <= 1_500_000 &&
+        (file.type === 'image/webp' || file.type === 'image/png' || /\.(webp|png)$/i.test(file.name))
+      ) {
+        const b64Raw = dataUrl.split(',')[1] || '';
+        const mimeRaw = file.type || (/\.png$/i.test(file.name) ? 'image/png' : 'image/webp');
+        if (b64Raw) {
+          return { base64: b64Raw, mimeType: mimeRaw, kb: Math.max(1, Math.round(file.size / 1024)) };
+        }
+      }
 
       try {
         const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -4255,9 +4484,10 @@ const catalogItems = sortGalleryNewestFirst(
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d')!;
+        ctx.clearRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
 
-        let outUrl = canvas.toDataURL('image/webp', 0.88);
+        let outUrl = canvas.toDataURL('image/webp', preserveCanva ? 0.94 : 0.88);
         let mimeType = 'image/webp';
         if (!outUrl.startsWith('data:image/webp')) {
           outUrl = canvas.toDataURL('image/png');
@@ -4475,7 +4705,9 @@ const catalogItems = sortGalleryNewestFirst(
             });
             state.quickUploads = res.quickUploads;
             clearPublicSiteCaches();
+            saveAdminStateCache(state);
             renderQuickUploadsPanel();
+            if (!res.edgePublished) await publishEdgeConfig(true);
             toast(
               op === 'publish'
                 ? `🚀 Đã bật hiển thị ${code} trên giao diện Web người dùng!`
@@ -4726,9 +4958,132 @@ const catalogItems = sortGalleryNewestFirst(
       applyMultiCdnToContainer(wrap, state?.storage || null);
     }
 
+    function renderDemotedSection() {
+      const badge = document.getElementById('demote-count-badge');
+      if (badge) badge.textContent = String(workingDemotedCodes.length);
+
+      const listEl = document.getElementById('demote-cards-list');
+      if (listEl) {
+        if (workingDemotedCodes.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-muted">Chưa có mẫu nào bị đẩy lùi về nhóm sau cùng. Bấm trực tiếp nút <strong>⬇ Lùi về cuối</strong> ở lưới ảnh phía dưới để chọn nhanh!</p>`;
+        } else {
+          listEl.innerHTML = workingDemotedCodes
+            .map(
+              (code) => `
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-500/50 bg-paper px-2.5 py-1 font-mono text-xs text-ink">
+                <span>⬇️ ${esc(code)}</span>
+                <button type="button" data-demote-rem="${esc(code)}" title="Đưa lại về vị trí bình thường" class="cursor-pointer rounded-full bg-paper-2 px-1.5 text-[10px] text-muted hover:text-amber-300">↩️</button>
+              </span>
+            `,
+            )
+            .join('');
+          listEl.querySelectorAll<HTMLButtonElement>('[data-demote-rem]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const c = b.dataset.demoteRem || '';
+              workingDemotedCodes = workingDemotedCodes.filter((x) => x !== c);
+              renderDemotedSection();
+            });
+          });
+        }
+      }
+
+      const gridEl = document.getElementById('demote-browser-grid');
+      if (!gridEl) return;
+      const q = ((document.getElementById('demote-browser-search') as HTMLInputElement)?.value || '').trim().toLowerCase();
+      const filterMode = ((document.getElementById('demote-browser-filter') as HTMLSelectElement)?.value || 'middle');
+      const pinSet = new Set(workingPinnedCodes.map((x) => x.toUpperCase()));
+      const demSet = new Set(workingDemotedCodes.map((x) => x.toUpperCase()));
+
+      const allItems = getAllKnownDesigns();
+      const visible = allItems.filter((d) => {
+        const up = d.code.toUpperCase();
+        const isPin = pinSet.has(up);
+        const isDem = demSet.has(up);
+        if (filterMode === 'middle' && (isPin || isDem)) return false;
+        if (filterMode === 'demoted' && !isDem) return false;
+        if (filterMode === 'pinned' && !isPin) return false;
+        if (q) {
+          const hay = `${d.code} ${(d.categories || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (visible.length === 0) {
+        gridEl.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-rule bg-paper/50 p-4 text-center text-xs text-muted">Không có mẫu nào khớp bộ lọc hiện tại.</div>`;
+        return;
+      }
+
+      gridEl.innerHTML = visible
+        .map((d) => {
+          const up = d.code.toUpperCase();
+          const isPin = pinSet.has(up);
+          const isDem = demSet.has(up);
+          const item = catalogMap.get(up);
+          const imgHtml = d.thumb
+            ? `<img src="${esc(d.thumb)}" alt="${esc(d.code)}" data-multi-cdn-img data-cdn-provider="${esc(item?.provider || 'r2')}" data-code="${esc(d.code)}" data-cld-src="${esc(item?.cldSrc || '')}" data-drive-id="${esc(item?.driveId || '')}" data-r2-key="${esc(item?.r2Key || '')}" data-width="220" class="h-20 w-full object-contain" loading="lazy" />`
+            : `<div class="flex h-20 items-center justify-center text-[10px] text-muted">${esc(d.code)}</div>`;
+
+          const statusBadge = isPin
+            ? '<span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">⭐ Đang ghim</span>'
+            : isDem
+              ? '<span class="rounded bg-slate-500/30 px-1.5 py-0.5 text-[9px] font-semibold text-slate-300">⬇️ Nhóm cuối</span>'
+              : '<span class="rounded bg-paper-2 px-1.5 py-0.5 text-[9px] text-muted">Nhóm giữa</span>';
+
+          const btnCls = isDem
+            ? 'w-full cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2 py-1 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/25'
+            : 'w-full cursor-pointer rounded-lg border border-slate-400/50 bg-slate-600/30 px-2 py-1 text-[10px] font-semibold text-ink hover:border-amber-400 hover:text-amber-300';
+
+          return `
+            <div class="flex flex-col justify-between gap-1.5 rounded-xl border ${isDem ? 'border-slate-500/70 bg-slate-800/45' : 'border-rule bg-paper'} p-2">
+              <div class="overflow-hidden rounded-lg bg-paper-2/60 p-1">${imgHtml}</div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="truncate font-mono text-[11px] font-bold text-ink">${esc(d.code)}</span>
+                ${statusBadge}
+              </div>
+              <button type="button" data-demote-quick-toggle="${esc(d.code)}" class="${btnCls}">
+                ${isDem ? '↩️ Đưa lại giữa' : '⬇️ Lùi về sau cùng'}
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+
+      gridEl.querySelectorAll<HTMLButtonElement>('[data-demote-quick-toggle]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const code = normalizeCode(btn.dataset.demoteQuickToggle || '');
+          if (!code) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({ action: 'adminToggleDemoteDesign', code });
+            state.pinned = res.pinned || state.pinned;
+            workingPinnedCodes = Array.isArray(res.pinned?.codes) ? [...res.pinned.codes] : workingPinnedCodes.filter((x) => x !== code);
+            workingDemotedCodes = Array.isArray(res.pinned?.demotedCodes) ? [...res.pinned.demotedCodes] : workingDemotedCodes;
+            clearPublicSiteCaches();
+            saveAdminStateCache(state);
+            renderPinnedCards();
+            renderDemotedSection();
+            if (!res.edgePublished) await publishEdgeConfig(true);
+            toast(
+              res.demoted
+                ? `⬇️ Đã đẩy âm thầm ${code} lùi về nhóm sau cùng (không gắn sao)!`
+                : `↩️ Đã đưa ${code} trở lại nhóm bình thường!`,
+            );
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Lỗi cập nhật nhóm lùi cuối'}`);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
+      applyMultiCdnToContainer(gridEl, state?.storage || null);
+    }
+
     function renderPinnedPanel() {
       const pin = state.pinned || {};
       workingPinnedCodes = Array.isArray(pin.codes) ? [...pin.codes] : [];
+      workingDemotedCodes = Array.isArray(pin.demotedCodes) ? [...pin.demotedCodes] : [];
       const emailEl = document.getElementById('pin-heart-email') as HTMLInputElement | null;
       if (emailEl) emailEl.value = pin.adminHeartEmail || 'itsmestyle102@gmail.com';
 
@@ -4739,7 +5094,59 @@ const catalogItems = sortGalleryNewestFirst(
           .join('');
       }
       renderPinnedCards();
+      renderDemotedSection();
     }
+
+    function addCodesToDemoted(rawStr: string) {
+      const parts = rawStr.split(/[,;\s\n]+/).map(normalizeCode).filter(Boolean);
+      if (parts.length === 0) return;
+      for (const c of parts) {
+        if (!workingDemotedCodes.includes(c)) workingDemotedCodes.push(c);
+        workingPinnedCodes = workingPinnedCodes.filter((x) => x !== c);
+      }
+      renderPinnedCards();
+      renderDemotedSection();
+    }
+
+    document.getElementById('demote-quick-add-btn')?.addEventListener('click', () => {
+      const inp = document.getElementById('demote-quick-input') as HTMLInputElement;
+      addCodesToDemoted(inp.value);
+      inp.value = '';
+    });
+    document.getElementById('demote-quick-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const inp = e.currentTarget as HTMLInputElement;
+        addCodesToDemoted(inp.value);
+        inp.value = '';
+      }
+    });
+    document.getElementById('demote-clear-all-btn')?.addEventListener('click', () => {
+      workingDemotedCodes = [];
+      renderDemotedSection();
+    });
+    document.getElementById('demote-browser-search')?.addEventListener('input', () => renderDemotedSection());
+    document.getElementById('demote-browser-filter')?.addEventListener('change', () => renderDemotedSection());
+    document.getElementById('demote-save-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('demote-save-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await apiPost({
+          action: 'adminSaveDemoted',
+          data: { codes: workingDemotedCodes },
+        });
+        state.pinned = res.pinned;
+        clearPublicSiteCaches();
+        saveAdminStateCache(state);
+        renderPinnedPanel();
+        const edgePushed = res.edgePublished || (await publishEdgeConfig(true));
+        toast(`⬇️ Đã lưu ${workingDemotedCodes.length} mẫu lùi về nhóm sau cùng (âm thầm, không gắn sao)!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     function addCodesToPinned(rawStr: string) {
       const parts = rawStr.split(/[,;\s\n]+/).map(normalizeCode).filter(Boolean);
@@ -5031,7 +5438,9 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminScanDriveProducts' });
         state.storage = res.storage;
         clearPublicSiteCaches();
+        saveAdminStateCache(state);
         renderStorageAndStudioPanel();
+        if (!res.edgePublished) await publishEdgeConfig(true);
         toast(`☁️ Đã quét Drive: ${res.scan?.productsMapped || 0} ảnh SP + ${res.scan?.printsMapped || 0} hình in PNG!`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
@@ -6568,8 +6977,12 @@ const catalogItems = sortGalleryNewestFirst(
 
       setText('an-views-7d', String(an.totalViews7d ?? 0));
       setText('an-views-30d', `30 ngày: ${an.totalViews30d ?? 0}`);
+      setText('an-total-likes', String(an.totalLikes ?? 0));
+      setText('an-liked-designs-cnt', `${(an.topLikedDesigns || []).length} mẫu có lượt lưu`);
       setText('an-zalo-clicks', String(an.totalZaloClicks ?? 0));
       setText('an-conv-rate', `Tỷ lệ bấm Zalo / Xem mẫu: ${an.conversionRate ?? 0}%`);
+      setText('an-menu-clicks', String(an.totalMenuClicks ?? 0));
+      setText('an-menu-split', `Chính: ${an.totalMainMenuClicks ?? 0} • Phụ: ${an.totalSubMenuClicks ?? 0}`);
       setText('an-promo-clicks', String(an.totalPromoClicks ?? 0));
       setText('an-missed-count', String((an.missedSearches || []).length));
 
@@ -6594,23 +7007,145 @@ const catalogItems = sortGalleryNewestFirst(
           .join('');
       }
 
-      // Top hot designs
+      const renderDesignStatRow = (d: any, idx: number, primaryKey: 'views' | 'likes', maxVal: number) => {
+        const normCode = normalizeCode(d.code || '');
+        const meta = catalogMap.get(normCode.toUpperCase());
+        const href = meta?.id ? `/image/${meta.id}` : `/xem?code=${encodeURIComponent(normCode)}`;
+        const val = primaryKey === 'likes' ? (d.likes || 0) : (d.views || 0);
+        const pct = Math.max(4, Math.round((val / Math.max(1, maxVal)) * 100));
+        const barColor = primaryKey === 'likes' ? 'bg-rose-400/80' : 'bg-amber-400/80';
+        const badgeCls =
+          idx === 0
+            ? 'bg-amber-400 text-stone-950'
+            : idx === 1
+              ? 'bg-slate-300 text-stone-950'
+              : idx === 2
+                ? 'bg-amber-700 text-white'
+                : 'bg-paper-2 text-muted';
+        const thumbHtml = meta?.thumb
+          ? `<img src="${esc(meta.thumb)}" alt="${esc(normCode)}" data-multi-cdn-img data-cdn-provider="${esc(meta.provider || 'r2')}" data-code="${esc(normCode)}" data-cld-src="${esc(meta.cldSrc || '')}" data-drive-id="${esc(meta.driveId || '')}" data-r2-key="${esc(meta.r2Key || '')}" data-width="140" class="h-10 w-10 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-0.5" loading="lazy" />`
+          : `<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-rule bg-paper-2 text-[10px] font-bold text-accent">#${idx + 1}</div>`;
+        return `
+          <div class="flex items-center gap-2.5 rounded-xl border border-rule/70 bg-paper px-2.5 py-2">
+            <span class="flex h-6 w-7 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-bold ${badgeCls}">#${idx + 1}</span>
+            <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="shrink-0">${thumbHtml}</a>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="truncate font-mono font-bold text-ink hover:text-accent">${esc(normCode || d.code)} ↗</a>
+                <span class="shrink-0 text-[11px] font-semibold ${primaryKey === 'likes' ? 'text-rose-300' : 'text-amber-300'}">
+                  ${primaryKey === 'likes' ? `❤️ ${d.likes || 0} lưu` : `👁 ${d.views || 0} xem`}
+                </span>
+              </div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-paper-2">
+                <div class="h-full rounded-full ${barColor}" style="width:${pct}%"></div>
+              </div>
+              <div class="flex items-center gap-3 text-[10px] text-muted">
+                <span>👁 ${d.views || 0} xem</span>
+                <span>❤️ ${d.likes || 0} lưu</span>
+                <span>💬 ${d.zaloClicks || 0} Zalo</span>
+              </div>
+            </div>
+          </div>
+        `;
+      };
+
+      // Top 20+ Most Viewed Designs (Scrollable)
       const topWrap = document.getElementById('an-top-designs');
+      const viewedList: any[] = Array.isArray(an.topViewedDesigns) && an.topViewedDesigns.length > 0
+        ? an.topViewedDesigns
+        : (an.topDesigns || []);
+      setText('an-top-viewed-badge', `${viewedList.length} mẫu (tối đa Top 50)`);
       if (topWrap) {
-        const list: any[] = an.topDesigns || [];
+        const maxViews = Math.max(1, ...viewedList.map((d) => d.views || 0));
         topWrap.innerHTML =
-          list.length === 0
-            ? '<p class="text-muted">Chưa có dữ liệu xem mẫu — tự động ghi nhận khi khách duyệt web!</p>'
-            : list
-                .map(
-                  (d, idx) => `
-                  <div class="flex items-center justify-between rounded-lg border border-rule/70 bg-paper px-3 py-2">
-                    <span class="font-semibold text-ink">#${idx + 1} ${esc(d.code)}</span>
-                    <span class="text-[11px] text-muted">👁 ${d.views} • 💬 ${d.zaloClicks} Zalo</span>
+          viewedList.length === 0
+            ? '<p class="text-muted">Chưa có dữ liệu xem mẫu — tự động ghi nhận khi khách bấm xem từng mẫu áo!</p>'
+            : viewedList.map((d, idx) => renderDesignStatRow(d, idx, 'views', maxViews)).join('');
+        applyMultiCdnToContainer(topWrap, state?.storage || null);
+      }
+
+      // Top Most Liked / Saved Designs (Scrollable)
+      const likedWrap = document.getElementById('an-top-liked');
+      const likedList: any[] = Array.isArray(an.topLikedDesigns) ? an.topLikedDesigns : [];
+      setText('an-top-liked-badge', `${an.totalLikes ?? 0} lượt lưu • ${likedList.length} mẫu`);
+      if (likedWrap) {
+        const maxLikes = Math.max(1, ...likedList.map((d) => d.likes || 0));
+        likedWrap.innerHTML =
+          likedList.length === 0
+            ? '<p class="text-muted">Chưa có lượt bấm Lưu (♡) nào từ khách — hệ thống sẽ tự đếm ngay khi khách lưu mẫu yêu thích!</p>'
+            : likedList.map((d, idx) => renderDesignStatRow(d, idx, 'likes', maxLikes)).join('');
+        applyMultiCdnToContainer(likedWrap, state?.storage || null);
+      }
+
+      // Style Menu Clicks Tables (Main Menus & Sub Menus)
+      const mainMenus: any[] = Array.isArray(an.topMainMenus) ? an.topMainMenus : [];
+      setText('an-main-menu-total', `${an.totalMainMenuClicks ?? 0} lượt click`);
+      const mainBody = document.getElementById('an-main-menus-body');
+      if (mainBody) {
+        if (mainMenus.length === 0) {
+          mainBody.innerHTML = `<tr><td colspan="4" class="px-3 py-4 text-center text-muted">Chưa có lượt click Menu chính — tự động thống kê khi khách bấm chọn nhóm phong cách!</td></tr>`;
+        } else {
+          const maxMain = Math.max(1, ...mainMenus.map((m) => m.clicks || 0));
+          mainBody.innerHTML = mainMenus
+            .map((m, idx) => {
+              const wPct = Math.max(5, Math.round(((m.clicks || 0) / maxMain) * 100));
+              return `
+                <tr class="hover:bg-paper-2/50">
+                  <td class="px-2.5 py-2 font-mono font-bold text-amber-300">#${idx + 1}</td>
+                  <td class="px-2.5 py-2">
+                    <div class="font-semibold text-ink">${esc(m.label || m.id)}</div>
+                    <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-paper-2">
+                      <div class="h-full rounded-full bg-amber-400/80" style="width:${wPct}%"></div>
+                    </div>
+                  </td>
+                  <td class="px-2.5 py-2 text-right font-mono font-bold text-ink">${m.clicks || 0}</td>
+                  <td class="px-2.5 py-2 text-right font-mono text-[11px] text-amber-300">${m.pct ?? 0}%</td>
+                </tr>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      const renderSubMenusTable = () => {
+        const subMenusAll: any[] = Array.isArray(an.topSubMenus) ? an.topSubMenus : [];
+        const sq = ((document.getElementById('an-sub-menu-search') as HTMLInputElement)?.value || '').trim().toLowerCase();
+        const subMenus = sq
+          ? subMenusAll.filter((s) => `${s.label || ''} ${s.groupName || ''} ${s.slug || ''}`.toLowerCase().includes(sq))
+          : subMenusAll;
+        setText('an-sub-menu-total', `${an.totalSubMenuClicks ?? 0} lượt click (${subMenusAll.length} mục)`);
+        const subBody = document.getElementById('an-sub-menus-body');
+        if (!subBody) return;
+        if (subMenus.length === 0) {
+          subBody.innerHTML = `<tr><td colspan="5" class="px-3 py-4 text-center text-muted">Chưa có lượt click Menu phụ nào khớp — tự động thống kê khi khách bấm chọn từng phong cách!</td></tr>`;
+          return;
+        }
+        const maxSub = Math.max(1, ...subMenusAll.map((s) => s.clicks || 0));
+        subBody.innerHTML = subMenus
+          .map((s, idx) => {
+            const wPct = Math.max(5, Math.round(((s.clicks || 0) / maxSub) * 100));
+            return `
+              <tr class="hover:bg-paper-2/50">
+                <td class="px-2.5 py-2 font-mono font-bold text-cyan-300">#${idx + 1}</td>
+                <td class="px-2.5 py-2">
+                  <div class="font-semibold text-ink">${esc(s.label || s.slug)}</div>
+                  <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-paper-2">
+                    <div class="h-full rounded-full bg-cyan-400/80" style="width:${wPct}%"></div>
                   </div>
-                `,
-                )
-                .join('');
+                </td>
+                <td class="px-2.5 py-2 text-[11px] text-muted">${esc(s.groupName || '—')}</td>
+                <td class="px-2.5 py-2 text-right font-mono font-bold text-ink">${s.clicks || 0}</td>
+                <td class="px-2.5 py-2 text-right font-mono text-[11px] text-cyan-300">${s.pct ?? 0}%</td>
+              </tr>
+            `;
+          })
+          .join('');
+      };
+      renderSubMenusTable();
+      const subSearchEl = document.getElementById('an-sub-menu-search') as HTMLInputElement | null;
+      if (subSearchEl && subSearchEl.dataset.bound !== 'true') {
+        subSearchEl.dataset.bound = 'true';
+        subSearchEl.addEventListener('input', () => renderAnalyticsAndHealth());
       }
 
       // Missed search keywords
@@ -6788,7 +7323,10 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminScanDrivePromos' });
         state.promoLinks = res.promoLinks;
         if (res.scan?.folderUrl) state.promoDriveFolderUrl = res.scan.folderUrl;
+        clearPublicSiteCaches();
+        saveAdminStateCache(state);
         renderPromoLinks();
+        if (!res.edgePublished) await publishEdgeConfig(true);
         toast(
           `☁️ Đã quét Drive Add-Link-pic-video: +${res.scan?.added || 0} file mới (${res.scan?.skipped || 0} đã có)!`,
         );
@@ -6810,13 +7348,14 @@ const catalogItems = sortGalleryNewestFirst(
         clearPublicSiteCaches();
         saveAdminStateCache(state);
         renderPromoLinks();
+        const edgePushed = res.edgePublished || (await publishEdgeConfig(true));
         if (incompleteEnabled.length > 0) {
           toast(
             `⚠️ Đã lưu nhưng có ${incompleteEnabled.length} mục đang BẬT bị thiếu Ảnh/Video hoặc Link bán hàng đích — hãy điền đủ để hiện trên Web!`,
           );
         } else {
           toast(
-            res.edgePublished
+            edgePushed
               ? '✅ Đã lưu toàn bộ Link KOL / Shopee & đẩy trực tiếp lên Cloudflare Edge (<100ms)!'
               : '✅ Đã lưu toàn bộ Link Quảng Bá & KOL lên Website & Sheet 07!',
           );
@@ -7486,10 +8025,12 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminSaveDrawCycle', data: { startDate, endDate } });
         if (res.state) {
           state = res.state;
+          clearPublicSiteCaches();
           saveAdminStateCache(state);
           renderAll();
         }
-        toast('✅ Đã lưu mốc chu kỳ năm quay 1 năm lên Google Sheet!');
+        if (!res.edgePublished) await publishEdgeConfig(true);
+        toast('✅ Đã lưu mốc chu kỳ năm quay 1 năm lên Google Sheet & Cloudflare Edge!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -7511,9 +8052,11 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminSaveDrawCycle', data: { startNewCycle: true } });
         if (res.state) {
           state = res.state;
+          clearPublicSiteCaches();
           saveAdminStateCache(state);
           renderAll();
         }
+        if (!res.edgePublished) await publishEdgeConfig(true);
         toast('🔄 Đã kích hoạt Năm Quay Mới — các mã năm cũ giữ nguyên Mã KH nhưng đã hết hạn lượt quay cũ!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
@@ -7745,8 +8288,11 @@ const catalogItems = sortGalleryNewestFirst(
         const urlVal = (document.getElementById('pc-site-url') as HTMLInputElement).value;
         const res = await apiPost({ action: 'adminUpdateSiteMeta', data: { websiteUrl: urlVal } });
         state.pcSync = res.pcSync;
+        clearPublicSiteCaches();
+        saveAdminStateCache(state);
         renderPcSync();
-        toast('✅ Đã cập nhật địa chỉ Website!');
+        if (!res.edgePublished) await publishEdgeConfig(true);
+        toast('✅ Đã cập nhật địa chỉ Website & đồng bộ Cloudflare Edge!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       }
@@ -7801,7 +8347,10 @@ const catalogItems = sortGalleryNewestFirst(
 
     app.querySelectorAll<HTMLButtonElement>('[data-trigger-pc]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const cmd = btn.dataset.triggerPc || 'change_pic';
+        let cmd = btn.dataset.triggerPc || 'change_pic';
+        const skipBgOn = Boolean((document.getElementById('pc-skip-bg-chk') as HTMLInputElement | null)?.checked);
+        if (skipBgOn && cmd === 'change_pic') cmd = 'change_pic_skip_bg';
+        else if (skipBgOn && cmd === 'upload_all') cmd = 'upload_all_skip_bg';
         btn.disabled = true;
         try {
           const res = await apiPost({ action: 'adminTriggerPcCommand', command: cmd });
@@ -7811,7 +8360,9 @@ const catalogItems = sortGalleryNewestFirst(
           switchTab('pcsync');
           toast(
             res.queued?.pcOnline
-              ? '🖼️ Đã gửi lệnh tới App PC (đang Online) — tự xử lý trong ~10–15 giây!'
+              ? cmd === 'change_pic_skip_bg'
+                ? '🛡️ Đã gửi lệnh Change Pic GIỮ NGUYÊN ẢNH CANVA (không tách nền) tới App PC!'
+                : '🖼️ Đã gửi lệnh tới App PC (đang Online) — tự xử lý trong ~10–15 giây!'
               : '⏳ Đã xếp hàng lệnh! Mở ITSME-Manager.exe trên PC (bật Tự động nghe lệnh) để chạy ngay.',
           );
           startPcAutoPoll();
@@ -7886,9 +8437,10 @@ const catalogItems = sortGalleryNewestFirst(
 
     document.getElementById('ov-touch-btn')?.addEventListener('click', async () => {
       try {
-        await apiPost({ action: 'adminTouchUpdated' });
+        const res = await apiPost({ action: 'adminTouchUpdated' });
         clearPublicSiteCaches();
-        toast('✅ Đã ghi dấu cập nhật mới nhất cho Website!');
+        const edgePushed = res?.edgePublished || (await publishEdgeConfig(true));
+        toast(`✅ Đã ép Website tải dữ liệu mới nhất!${edgePushed ? ' (⚡ + Đã làm mới Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       }
@@ -8142,19 +8694,23 @@ const catalogItems = sortGalleryNewestFirst(
         if (barEl) barEl.style.width = `${Math.round((i / ready.length) * 100)}%`;
 
         try {
-          const compressed = await compressImageToWebpBase64(item.file);
+          const preserveCanva = Boolean(
+            (document.getElementById('rep-preserve-canva-chk') as HTMLInputElement | null)?.checked,
+          );
+          const compressed = await compressImageToWebpBase64(item.file, preserveCanva);
           const res = await apiPost({
             action: 'adminReplaceImage',
             targetCode: item.targetCode,
             fileName: item.fileName,
             mimeType: compressed.mimeType,
             base64: compressed.base64,
+            preserveCanva,
           });
           if (res.storage) state.storage = res.storage;
           if (res.quickUploads) state.quickUploads = res.quickUploads;
           item.status = 'done';
           item.oldThumb = res.overrideUrl || item.newPreviewUrl;
-          item.note = `✅ Đã thay ${item.targetCode} (${compressed.kb} KB)${res.r2Updated ? ' lên R2 + Drive' : ' lên Drive'} — giữ nguyên 100% Keyword & Phong cách!`;
+          item.note = `✅ Đã thay ${item.targetCode} (${compressed.kb} KB${preserveCanva ? ' • Giữ nguyên Canva' : ''})${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên 100% Keyword & Phong cách!`;
           okCount++;
         } catch (err: any) {
           item.status = 'error';

@@ -36,8 +36,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       <span class="text-left leading-tight">
         <span class="lang-vi block">Đổi màu vải&nbsp;áo (10+&nbsp;màu)</span>
         <span class="lang-en block">Change Shirt Color (10+)</span>
-        <span class="lang-vi block text-[10px] font-normal text-accent">Chạy ngay trên&nbsp;Web • Giữ 100% hình&nbsp;in DTG</span>
-        <span class="lang-en block text-[10px] font-normal text-accent">Runs right in browser • 100% print protected</span>
+        <span class="lang-vi block text-[10px] font-normal text-accent">Giữ 100% hình&nbsp;in DTG • Xem trước tức&nbsp;thì</span>
+        <span class="lang-en block text-[10px] font-normal text-accent">100% print protected • Instant live preview</span>
       </span>
     </button>
 
@@ -50,8 +50,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       <span class="text-left leading-tight">
         <span class="lang-vi block">Người mẫu 3D &amp; Thử áo&nbsp;AR</span>
         <span class="lang-en block">3D Catwalk &amp; Camera AR</span>
-        <span class="lang-vi block text-[10px] font-normal text-purple-300">Chạy trực tiếp trên&nbsp;Web (không cần cài&nbsp;App)</span>
-        <span class="lang-en block text-[10px] font-normal text-purple-300">Runs directly in browser (no app needed)</span>
+        <span class="lang-vi block text-[10px] font-normal text-purple-300">Xoay 360° &amp; bật Camera thử&nbsp;áo trực&nbsp;tiếp</span>
+        <span class="lang-en block text-[10px] font-normal text-purple-300">360° view &amp; live Camera try-on</span>
       </span>
     </button>
   </div>
@@ -146,7 +146,105 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       <span id="studio-color-status" class="text-[11px] font-medium text-accent"></span>
     </div>
 
-    <!-- ==================== ADMIN-ONLY: PERMANENT SHIRT RECOLOR + BRUSH/BLUR RETOUCH BAR ==================== -->
+    <!-- ==================== CUSTOMER & ADMIN: RETOUCH BRUSH & BLUR STUDIO ==================== -->
+    <div class="rounded-xl border border-cyan-400/40 bg-paper/85 p-2.5 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          id="studio-brush-toggle-btn"
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-300 transition-all hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          🖌️ <span id="studio-brush-toggle-label">Cọ Blur &amp; Bút tẩy màu&nbsp;cũ (Chỉnh chi&nbsp;tiết)</span>
+        </button>
+
+        <span id="studio-brush-hint" class="copy-readable text-[11px] text-muted">
+          <span class="lang-vi">Chọn 1 màu vải áo ở trên trước khi bật Cọ Blur &amp; Bút chỉnh&nbsp;tay</span>
+          <span class="lang-en">Pick a shirt color above first to unlock Blur &amp; Retouch Brush</span>
+        </span>
+      </div>
+
+      <div id="studio-brush-panel" class="hidden space-y-2.5 border-t border-rule/60 pt-2.5">
+        <!-- 3 Brush Modes -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-brush-mode="blur-old"
+            class="studio-brush-mode-btn cursor-pointer rounded-full border border-amber-400/50 bg-paper-2 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-all hover:border-amber-400"
+            title="Tô mờ & khử ám màu sắc cũ tại các viền chuyển tiếp để màu áo mới mịn đẹp tự nhiên"
+          >
+            🌫️ <span class="lang-vi">Cọ Blur (Làm mờ &amp; khử màu&nbsp;cũ)</span><span class="lang-en">Blur Brush (Soften old tint)</span>
+          </button>
+          <button
+            type="button"
+            data-brush-mode="erase-old"
+            class="studio-brush-mode-btn is-active cursor-pointer rounded-full border border-cyan-400/60 bg-cyan-500/20 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition-all"
+            title="Tô trực tiếp lên những vùng vải còn dính màu áo cũ để chuyển sạch sang màu áo mới"
+          >
+            🧹 <span class="lang-vi">Tẩy màu&nbsp;cũ (Đổi sang màu&nbsp;mới)</span><span class="lang-en">Erase Old Color</span>
+          </button>
+          <button
+            type="button"
+            data-brush-mode="protect-print"
+            class="studio-brush-mode-btn cursor-pointer rounded-full border border-pink-400/50 bg-paper-2 px-3 py-1.5 text-xs font-semibold text-pink-200 transition-all hover:border-pink-400"
+            title="Tô lại những chi tiết thuộc hình in DTG nếu lỡ tô nhầm vào hoa văn"
+          >
+            🛡️ <span class="lang-vi">Giữ nguyên hình&nbsp;in</span><span class="lang-en">Protect Artwork</span>
+          </button>
+        </div>
+
+        <!-- Brush Size, Strength & Helpers -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted">
+          <label class="inline-flex items-center gap-2">
+            <span class="shrink-0 font-medium text-ink"><span class="lang-vi">Cỡ cọ:</span><span class="lang-en">Size:</span></span>
+            <input id="studio-brush-size" type="range" min="8" max="90" value="28" class="w-24 accent-cyan-400 cursor-pointer" />
+            <span id="studio-brush-size-val" class="w-8 font-mono text-ink">28px</span>
+          </label>
+          <label class="inline-flex items-center gap-2">
+            <span class="shrink-0 font-medium text-ink"><span class="lang-vi">Độ mạnh:</span><span class="lang-en">Strength:</span></span>
+            <input id="studio-brush-strength" type="range" min="25" max="100" value="85" class="w-20 accent-amber-400 cursor-pointer" />
+            <span id="studio-brush-strength-val" class="w-8 font-mono text-ink">85%</span>
+          </label>
+
+          <label class="inline-flex cursor-pointer items-center gap-1.5 text-ink">
+            <input id="studio-brush-zoom-chk" type="checkbox" class="h-3.5 w-3.5 accent-cyan-400" />
+            <span>🔍 <span class="lang-vi">Phóng to để tô nét&nbsp;nhỏ</span><span class="lang-en">Zoom in</span></span>
+          </label>
+          <label class="inline-flex cursor-pointer items-center gap-1.5 text-ink">
+            <input id="studio-brush-overlay-chk" type="checkbox" class="h-3.5 w-3.5 accent-pink-400" />
+            <span>👁️ <span class="lang-vi">Hiện vùng&nbsp;cọ</span><span class="lang-en">Show mask</span></span>
+          </label>
+
+          <div class="ml-auto flex items-center gap-1.5">
+            <button
+              id="studio-brush-undo-btn"
+              type="button"
+              disabled
+              class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              ↩️ <span class="lang-vi">Hoàn tác</span><span class="lang-en">Undo</span> (<span id="studio-brush-undo-count">0</span>)
+            </button>
+            <button
+              id="studio-brush-reset-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-rose-400/50 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20"
+            >
+              🗑️ <span class="lang-vi">Xóa nét&nbsp;tô</span><span class="lang-en">Reset strokes</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="copy-readable rounded-lg bg-cyan-500/8 px-2.5 py-1.5 text-[11px] leading-relaxed text-cyan-200/90">
+          <span class="lang-vi">
+            💡 <strong>Mẹo chỉnh&nbsp;đẹp:</strong> Dùng <strong>🧹 Tẩy màu&nbsp;cũ</strong> quét qua vùng vải còn sót màu&nbsp;gốc, sau đó dùng <strong>🌫️ Cọ&nbsp;Blur</strong> tô nhẹ các viền sát hình&nbsp;in để làm mờ &amp; khử sạch ám màu&nbsp;cũ. Xong có thể bấm <strong>📸 Tải ảnh phối&nbsp;màu</strong> để lưu về&nbsp;máy!
+          </span>
+          <span class="lang-en">
+            💡 <strong>Pro tip:</strong> Use <strong>🧹 Erase Old Color</strong> on leftover fabric spots and <strong>🌫️ Blur Brush</strong> along print edges for a seamless finish, then tap <strong>📸 Save Preview</strong>!
+          </span>
+        </p>
+      </div>
+    </div>
+
+    <!-- ==================== ADMIN-ONLY: PERMANENT SHIRT RECOLOR SAVE/RESTORE BAR ==================== -->
     <div
       id="studio-admin-bar"
       class="hidden rounded-xl border border-amber-400/55 bg-gradient-to-r from-amber-500/12 via-orange-500/8 to-emerald-500/10 p-3 space-y-3"
@@ -155,8 +253,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         <div class="space-y-0.5">
           <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-300">
             <span>👑</span>
-            <span class="lang-vi">Chế độ Admin: Chỉnh tay Bút/Blur &amp; Lưu đổi màu&nbsp;áo lâu&nbsp;dài lên&nbsp;Web</span>
-            <span class="lang-en">Admin Mode: Brush/Blur Retouch &amp; Save Permanent Color</span>
+            <span class="lang-vi">Chế độ Admin: Lưu đổi màu&nbsp;áo lâu&nbsp;dài lên&nbsp;Web</span>
+            <span class="lang-en">Admin Mode: Save Permanent Shirt Color</span>
             <span
               id="studio-admin-override-badge"
               class="hidden rounded-full border border-emerald-400/60 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
@@ -166,10 +264,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           </p>
           <p class="text-[11px] leading-relaxed text-muted">
             <span class="lang-vi">
-              Chọn 1 màu ở trên — nếu còn sót vết màu cũ, bật <strong>🖌️ Bút tô bỏ màu cũ &amp; Blur</strong> để tô trực tiếp lên ảnh rồi bấm Lưu lâu&nbsp;dài (vẫn giữ ảnh gốc để khôi phục 1&nbsp;chạm &amp; lưu vào bảng thống&nbsp;kê <code>/admin</code>!).
+              Chọn màu &amp; chỉnh Cọ Blur phía trên xong bấm Lưu lâu&nbsp;dài — hệ thống giữ nguyên 100% ảnh gốc để khôi phục 1&nbsp;chạm &amp; ghi lịch sử vào <code>/admin</code>!
             </span>
             <span class="lang-en">
-              Pick a shade above, touch up any leftover spots with the Brush/Blur studio, then save permanently across the entire storefront (with 1-click restore &amp; full audit history in /admin).
+              Pick a shade &amp; retouch above, then save permanently across the entire storefront (with 1-click restore &amp; full audit history in /admin).
             </span>
           </p>
         </div>
@@ -192,98 +290,6 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           >
             📊 Bảng thống kê đổi màu ↗
           </a>
-        </div>
-      </div>
-
-      <!-- Admin Retouch Brush & Old-Color Blur Toolbar -->
-      <div class="rounded-xl border border-cyan-400/40 bg-paper/85 p-2.5 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <button
-            id="studio-brush-toggle-btn"
-            type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-300 transition-all hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            🖌️ <span id="studio-brush-toggle-label">Bật Bút tô bỏ màu cũ &amp; Cọ Blur (Chỉnh tay)</span>
-          </button>
-
-          <span id="studio-brush-hint" class="text-[11px] text-muted">
-            Chọn 1 màu áo ở trên trước khi mở Bút chỉnh tay
-          </span>
-        </div>
-
-        <div id="studio-brush-panel" class="hidden space-y-2.5 border-t border-rule/60 pt-2.5">
-          <!-- 3 Brush Modes -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              data-brush-mode="erase-old"
-              class="studio-brush-mode-btn is-active cursor-pointer rounded-full border border-cyan-400/60 bg-cyan-500/20 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition-all"
-              title="Tô trực tiếp lên những vùng vải còn dính màu áo cũ để chuyển sạch sang màu áo mới"
-            >
-              🧹 Tô bỏ màu cũ (Ép thành vải mới)
-            </button>
-            <button
-              type="button"
-              data-brush-mode="blur-old"
-              class="studio-brush-mode-btn cursor-pointer rounded-full border border-amber-400/50 bg-paper-2 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-all hover:border-amber-400"
-              title="Tô mờ & khử ám màu sắc cũ tại các viền chuyển tiếp để không làm lẫn/ảnh hưởng mã màu áo mới"
-            >
-              🌫️ Cọ Blur (Tô mờ &amp; khử ám màu cũ)
-            </button>
-            <button
-              type="button"
-              data-brush-mode="protect-print"
-              class="studio-brush-mode-btn cursor-pointer rounded-full border border-pink-400/50 bg-paper-2 px-3 py-1.5 text-xs font-semibold text-pink-200 transition-all hover:border-pink-400"
-              title="Tô lại những chi tiết thuộc hình in DTG nếu lỡ tô nhầm vào hoa văn"
-            >
-              🛡️ Giữ nguyên hình in
-            </button>
-          </div>
-
-          <!-- Brush Size, Strength & Helpers -->
-          <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted">
-            <label class="inline-flex items-center gap-2">
-              <span class="shrink-0 font-medium text-ink">Cỡ bút:</span>
-              <input id="studio-brush-size" type="range" min="8" max="90" value="28" class="w-24 accent-cyan-400 cursor-pointer" />
-              <span id="studio-brush-size-val" class="w-8 font-mono text-ink">28px</span>
-            </label>
-            <label class="inline-flex items-center gap-2">
-              <span class="shrink-0 font-medium text-ink">Độ mạnh:</span>
-              <input id="studio-brush-strength" type="range" min="25" max="100" value="85" class="w-20 accent-amber-400 cursor-pointer" />
-              <span id="studio-brush-strength-val" class="w-8 font-mono text-ink">85%</span>
-            </label>
-
-            <label class="inline-flex cursor-pointer items-center gap-1.5 text-ink">
-              <input id="studio-brush-zoom-chk" type="checkbox" class="h-3.5 w-3.5 accent-cyan-400" />
-              <span>🔍 Phóng to ảnh để tô nét nhỏ</span>
-            </label>
-            <label class="inline-flex cursor-pointer items-center gap-1.5 text-ink">
-              <input id="studio-brush-overlay-chk" type="checkbox" class="h-3.5 w-3.5 accent-pink-400" />
-              <span>👁️ Hiện lớp vùng bảo vệ / Blur</span>
-            </label>
-
-            <div class="ml-auto flex items-center gap-1.5">
-              <button
-                id="studio-brush-undo-btn"
-                type="button"
-                disabled
-                class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                ↩️ Hoàn tác (<span id="studio-brush-undo-count">0</span>)
-              </button>
-              <button
-                id="studio-brush-reset-btn"
-                type="button"
-                class="cursor-pointer rounded-full border border-rose-400/50 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20"
-              >
-                🗑️ Xóa nét vẽ tay
-              </button>
-            </div>
-          </div>
-
-          <p class="rounded-lg bg-cyan-500/8 px-2.5 py-1.5 text-[11px] leading-relaxed text-cyan-200/90">
-            💡 <strong>Mẹo tô đẹp như Photoshop:</strong> Dùng <strong>🧹 Tô bỏ màu cũ</strong> quét qua những vết đỏ/đen còn sót trên vải áo. Với viền bóng/viền mờ sát hình in mà tô bỏ chưa hết, chuyển sang <strong>🌫️ Cọ Blur</strong> tô nhẹ để làm mờ &amp; khử sạch ám màu cũ! Mọi nét tô sẽ được giữ nguyên 100% khi bấm <strong>💾 Lưu lâu dài</strong>.
-          </p>
         </div>
       </div>
 
@@ -355,8 +361,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
             <span class="lang-en">3D Runway &amp; Live AR Try-On — {code}</span>
           </h2>
           <p class="text-[11px] text-muted">
-            <span class="lang-vi">100% chạy trực tiếp trên thiết bị của bạn • Không lưu ảnh khách lên máy chủ</span>
-            <span class="lang-en">Runs 100% privately on your device • Zero photos uploaded</span>
+            <span class="lang-vi">Riêng tư 100% • Không lưu ảnh của bạn lên máy&nbsp;chủ</span>
+            <span class="lang-en">100% private • Zero photos uploaded to any server</span>
           </p>
         </div>
       </div>
@@ -757,24 +763,31 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     }
 
     function syncBrushUIState() {
-      const canBrush = Boolean(getAdminToken() && selectedColor && sourceAnalysis);
+      const canBrush = Boolean(selectedColor && sourceAnalysis);
       if (brushToggleBtn) brushToggleBtn.disabled = !canBrush;
       if (!canBrush && brushActive) {
         setBrushModeActive(false);
       }
       if (brushHintEl) {
         if (!selectedColor) {
-          brushHintEl.textContent = 'Chọn 1 màu áo ở trên trước khi bật Bút chỉnh tay';
+          brushHintEl.textContent = isEn()
+            ? 'Pick a shirt color above first to unlock Blur & Retouch Brush'
+            : 'Chọn 1 màu vải áo ở trên trước khi bật Cọ Blur & Bút chỉnh tay';
         } else if (retouchLayer && (retouchLayer.hasOverride || retouchLayer.hasBlur)) {
           const tags = [
-            retouchLayer.hasOverride ? 'Bút tô màu' : '',
-            retouchLayer.hasBlur ? 'Cọ Blur khử ám' : '',
+            retouchLayer.hasOverride ? (isEn() ? 'Erase Brush' : 'Tẩy màu cũ') : '',
+            retouchLayer.hasBlur ? (isEn() ? 'Blur Brush' : 'Cọ Blur') : '',
           ].filter(Boolean).join(' + ');
-          brushHintEl.textContent = `✨ Đã chỉnh tay (${totalBrushStrokes} nét • ${tags}) — sẽ giữ nguyên khi Lưu lâu dài!`;
+          const tail = getAdminToken()
+            ? ' — sẽ giữ nguyên khi Lưu lâu dài!'
+            : isEn()
+              ? ' — tap Save Preview to download!'
+              : ' — bấm 📸 Tải ảnh phối màu để lưu về máy!';
+          brushHintEl.textContent = `✨ Đã chỉnh tay (${totalBrushStrokes} nét • ${tags})${tail}`;
         } else {
           brushHintEl.textContent = brushActive
-            ? '🖌️ Kéo trực tiếp chuột/tay lên ảnh áo phía trên để tô!'
-            : 'Có thể bật Bút chỉnh tay nếu còn sót vết màu cũ hoặc cần Blur viền';
+            ? (isEn() ? '🖌️ Drag directly over the shirt above to retouch!' : '🖌️ Kéo trực tiếp chuột hoặc tay lên ảnh áo phía trên để tô!')
+            : (isEn() ? 'Use Blur / Erase brush to refine leftover edges' : 'Bật Cọ Blur & Bút tẩy nếu muốn làm mịn viền hoặc tẩy màu cũ');
         }
       }
       if (brushUndoBtn) brushUndoBtn.disabled = retouchUndoStack.length === 0;
@@ -785,7 +798,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       const isAdmin = Boolean(getAdminToken());
       adminBar?.classList.toggle('hidden', !isAdmin);
       if (!isAdmin) {
-        if (brushActive) setBrushModeActive(false);
+        syncBrushUIState();
         return;
       }
       const hasOv = hasPermanentOverride();
@@ -1001,8 +1014,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           colorStatusEl.textContent = usedStudioOverlay
             ? isEn() ? '✓ Studio Mockup HD' : '✓ Phôi áo thật HD'
             : hasManualRetouch
-              ? isEn() ? '✓ Print protected + Admin retouch' : '✓ Đã bảo vệ hình in + Nét chỉnh tay Admin'
-              : isEn() ? '✓ 100% print protected (Lab AI)' : '✓ Đã tách nền bảo vệ hình in chuẩn Studio';
+              ? isEn() ? '✓ Print protected + Brush/Blur retouch' : '✓ Đã bảo vệ hình in + Nét chỉnh Cọ/Blur'
+              : isEn() ? '✓ 100% print protected' : '✓ Đã tách nền bảo vệ hình in sắc nét';
         }
         update3DShirtTexture();
       } catch {
@@ -1237,13 +1250,13 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     }
 
     function setBrushModeActive(active: boolean) {
-      brushActive = Boolean(active && getAdminToken() && selectedColor && sourceAnalysis);
+      brushActive = Boolean(active && selectedColor && sourceAnalysis);
       document.body.dataset.itsmeBrushActive = brushActive ? 'true' : 'false';
       brushPanel?.classList.toggle('hidden', !brushActive);
       if (brushToggleLabel) {
         brushToggleLabel.textContent = brushActive
-          ? 'Đang mở Bút tô & Cọ Blur (Bấm để đóng)'
-          : 'Bật Bút tô bỏ màu cũ & Cọ Blur (Chỉnh tay)';
+          ? (isEn() ? 'Blur & Retouch Brush Active (Tap to close)' : 'Đang mở Cọ Blur & Bút tẩy (Bấm để đóng)')
+          : (isEn() ? 'Blur & Erase Old-Color Brush' : 'Cọ Blur & Bút tẩy màu cũ (Chỉnh chi tiết)');
       }
       brushToggleBtn?.classList.toggle('bg-cyan-400', brushActive);
       brushToggleBtn?.classList.toggle('text-stone-950', brushActive);
@@ -1369,6 +1382,9 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         lastBrushPt = null;
         try { recolorCanvas.releasePointerCapture(ev.pointerId); } catch {}
         rerenderLiveBrushPreview();
+        if (zoomImg && recolorCanvas) {
+          try { zoomImg.src = recolorCanvas.toDataURL('image/webp', 0.9); } catch {}
+        }
         update3DShirtTexture();
       };
       recolorCanvas.addEventListener('pointerup', endBrushStroke);

@@ -44,7 +44,15 @@ interface ReadyItem {
   slug: string;
   vi: string;
   en: string;
+  groupVi: string;
   count: number;
+}
+
+const slugToGroupVi = new Map<string, string>();
+for (const grp of STYLE_GROUPS) {
+  for (const it of grp.items) {
+    slugToGroupVi.set(it.slug, grp.vi);
+  }
 }
 
 const readyItems: ReadyItem[] = [
@@ -52,6 +60,7 @@ const readyItems: ReadyItem[] = [
     slug: s.slug,
     vi: s.vi,
     en: s.en,
+    groupVi: slugToGroupVi.get(s.slug) || 'Khác',
     count: categoryCounts[s.slug] || 0,
   })),
   ...extraCategories
@@ -62,6 +71,7 @@ const readyItems: ReadyItem[] = [
         slug: extra.slug,
         vi: meta?.vi ?? extra.label,
         en: meta?.en ?? extra.label,
+        groupVi: slugToGroupVi.get(extra.slug) || 'Khác',
         count: categoryCounts[extra.slug] || 0,
       };
     }),
@@ -85,6 +95,8 @@ const chipBase =
   <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible lg:hidden">
     <a
       href={withBase(BASE_URL)}
+      data-menu-main-id="all"
+      data-menu-main-label="Tất cả mẫu"
       class:list={[chipBase, 'py-1.5 px-3.5 font-medium', { 'is-active': active === 'all' }]}
       aria-current={active === 'all' ? 'page' : undefined}
     >
@@ -104,6 +116,8 @@ const chipBase =
           <button
             type="button"
             data-group-trigger={group.id}
+            data-menu-main-id={group.id}
+            data-menu-main-label={group.vi}
             aria-expanded={isGroupActive ? 'true' : 'false'}
             class:list={[
               'group-trigger shrink-0 inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2 px-3 py-1.5 text-xs font-medium text-ink transition-all duration-200 hover:border-accent sm:text-[13px]',
@@ -161,6 +175,9 @@ const chipBase =
             href={withBase(BASE_URL, 'category', item.slug)}
             data-ready-chip
             data-ready-count={item.count}
+            data-menu-sub-slug={item.slug}
+            data-menu-sub-label={item.vi}
+            data-menu-sub-group={item.groupVi}
             class:list={[
               chipBase,
               'ready-chip text-[11px] py-0.5 px-2 sm:text-xs sm:px-2.5',
@@ -229,6 +246,9 @@ const chipBase =
                 return (
                   <a
                     href={withBase(BASE_URL, 'category', item.slug)}
+                    data-menu-sub-slug={item.slug}
+                    data-menu-sub-label={item.vi}
+                    data-menu-sub-group={group.vi}
                     class:list={[
                       chipBase,
                       'bg-paper text-xs',
@@ -326,14 +346,51 @@ const chipBase =
           panel.classList.remove('hidden');
           btn.classList.add('is-open');
           btn.setAttribute('aria-expanded', 'true');
+          if (typeof (window as any).__ITSME_TRACK__ === 'function') {
+            (window as any).__ITSME_TRACK__('menu_main_click', {
+              targetId: btn.dataset.menuMainId || id || '',
+              label: btn.dataset.menuMainLabel || id || '',
+            });
+          }
         }
         syncExpandAllLabel();
+      });
+    });
+
+    nav.querySelectorAll<HTMLAnchorElement>('a[data-menu-main-id]').forEach((a) => {
+      a.addEventListener('click', () => {
+        if (typeof (window as any).__ITSME_TRACK__ === 'function') {
+          (window as any).__ITSME_TRACK__('menu_main_click', {
+            targetId: a.dataset.menuMainId || 'all',
+            label: a.dataset.menuMainLabel || 'Tất cả mẫu',
+          });
+        }
+      });
+    });
+
+    nav.querySelectorAll<HTMLAnchorElement>('a[data-menu-sub-slug]').forEach((a) => {
+      a.addEventListener('click', () => {
+        if (typeof (window as any).__ITSME_TRACK__ === 'function') {
+          const slug = a.dataset.menuSubSlug || '';
+          const lbl = a.dataset.menuSubLabel || slug;
+          const grp = a.dataset.menuSubGroup || '';
+          (window as any).__ITSME_TRACK__('menu_sub_click', {
+            targetId: slug,
+            label: grp ? `${lbl} || ${grp}` : lbl,
+          });
+        }
       });
     });
 
     expandAllBtn?.addEventListener('click', () => {
       const allOpen = panels.every((p) => !p.classList.contains('hidden'));
       const shouldOpen = !allOpen;
+      if (shouldOpen && typeof (window as any).__ITSME_TRACK__ === 'function') {
+        (window as any).__ITSME_TRACK__('menu_main_click', {
+          targetId: 'expand-all',
+          label: 'Xem tất cả phong cách',
+        });
+      }
       panels.forEach((p) => p.classList.toggle('hidden', !shouldOpen));
       triggers.forEach((btn) => {
         btn.classList.toggle('is-open', shouldOpen);

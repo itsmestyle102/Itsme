@@ -327,6 +327,13 @@ const { BASE_URL } = import.meta.env;
 
     applyMultiCdnToContainer(document, cfg?.storage || null);
 
+    if (typeof (window as any).__ITSME_TRACK__ === 'function' && design.title) {
+      (window as any).__ITSME_TRACK__('design_view', {
+        targetId: design.title,
+        label: design.title,
+      });
+    }
+
     const toast = (m: string) => {
       if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
         (window as any).__ITSME_SHOW_TOAST__(m);
@@ -334,6 +341,12 @@ const { BASE_URL } = import.meta.env;
     };
 
     document.getElementById('ld-order-zalo')?.addEventListener('click', async () => {
+      if (typeof (window as any).__ITSME_TRACK__ === 'function' && design.title) {
+        (window as any).__ITSME_TRACK__('zalo_click', {
+          targetId: design.title,
+          label: design.title,
+        });
+      }
       const link = window.location.href;
       const picked = (window as any).__ITSME_SELECTED_COLOR__;
       const colorNote = picked?.nameVi ? ` — Màu áo: ${picked.nameVi}` : '';

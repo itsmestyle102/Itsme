@@ -1078,6 +1078,9 @@ const siteGraphSchema = {
       let pinDebounceTimer: number | null = null;
       let pinSyncInFlight = false;
       let pinSyncDirty = false;
+      let demoteDebounceTimer: number | null = null;
+      let demoteSyncInFlight = false;
+      let demoteSyncDirty = false;
 
       function getCatalogLookup(): Record<string, CatalogMeta> {
         if (!catalogLookupCache) {
@@ -1141,6 +1144,108 @@ const siteGraphSchema = {
           }
         }
         return out;
+      }
+
+      function getLiveDemotedList(): string[] {
+        const arr = (window as any).__ITSME_LIVE_CONFIG__?.demotedDesigns;
+        if (!Array.isArray(arr)) return [];
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const raw of arr) {
+          const norm = normalizeCodeSimple(String(raw || ''));
+          if (norm && !seen.has(norm)) {
+            seen.add(norm);
+            out.push(norm);
+          }
+        }
+        return out;
+      }
+
+      function updateLocalDemotedCache(nextDemoted: string[], nextPinned?: string[]) {
+        const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
+        liveCfg.demotedDesigns = nextDemoted;
+        if (Array.isArray(nextPinned)) liveCfg.pinnedDesigns = nextPinned;
+        (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v6';
+        try {
+          const rawCache = localStorage.getItem(cacheKey);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            parsed.demotedDesigns = nextDemoted;
+            if (Array.isArray(nextPinned)) parsed.pinnedDesigns = nextPinned;
+            localStorage.setItem(cacheKey, JSON.stringify(parsed));
+          }
+        } catch {}
+        window.dispatchEvent(new CustomEvent('itsme:demoted-updated', { detail: nextDemoted }));
+        if (Array.isArray(nextPinned)) {
+          window.dispatchEvent(new CustomEvent('itsme:pinned-updated', { detail: nextPinned }));
+        }
+        syncWishlistUI();
+      }
+
+      async function flushAdminDemotedBatch() {
+        const adminSess = getAdminHeartSession();
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const webhook = wlModalEl?.dataset.webhook || '';
+        if (!adminSess.active || !webhook) {
+          (window as any).__ITSME_DEMOTE_SYNC_LOCK__ = false;
+          return;
+        }
+        if (demoteSyncInFlight) {
+          demoteSyncDirty = true;
+          return;
+        }
+        demoteSyncInFlight = true;
+        demoteSyncDirty = false;
+        const snapshot = getLiveDemotedList();
+        try {
+          const res = await fetch(webhook, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'adminSaveDemoted',
+              token: adminSess.token,
+              data: { codes: snapshot },
+            }),
+          });
+          const data = await res.json();
+          if (data?.authError) {
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            (window as any).__ITSME_DEMOTE_SYNC_LOCK__ = false;
+            showToast('🔐 Phiên Admin hết hạn — vui lòng đăng nhập lại trong /admin!');
+            syncWishlistUI();
+            return;
+          }
+          if (!data?.ok) {
+            showToast(`❌ ${data?.error || 'Chưa lưu được danh sách lùi về sau cùng'}`);
+          }
+        } catch {
+          showToast('❌ Lỗi kết nối khi đồng bộ nhóm lùi về sau cùng');
+        } finally {
+          demoteSyncInFlight = false;
+          if (demoteSyncDirty) {
+            flushAdminDemotedBatch();
+          } else {
+            window.setTimeout(() => {
+              if (!demoteSyncInFlight && !demoteSyncDirty) {
+                (window as any).__ITSME_DEMOTE_SYNC_LOCK__ = false;
+              }
+            }, 4000);
+          }
+        }
+      }
+
+      function commitAdminDemotedList(nextDemoted: string[], nextPinned?: string[], toastMsg?: string) {
+        (window as any).__ITSME_DEMOTE_SYNC_LOCK__ = true;
+        updateLocalDemotedCache(nextDemoted, nextPinned);
+        if (toastMsg) showToast(toastMsg);
+        if (demoteDebounceTimer !== null) window.clearTimeout(demoteDebounceTimer);
+        demoteDebounceTimer = window.setTimeout(() => {
+          demoteDebounceTimer = null;
+          flushAdminDemotedBatch();
+        }, 650);
       }
 
       function getLivePinnedSet(): Set<string> {
@@ -1443,6 +1548,7 @@ const siteGraphSchema = {
         const adminSess = getAdminHeartSession();
         const pinnedList = getLivePinnedList();
         const pinnedSet = new Set(pinnedList);
+        const demotedSet = new Set(getLiveDemotedList());
         const catalogMap = getCatalogLookup();
 
         const badge = document.getElementById('wishlist-count-badge');
@@ -1474,6 +1580,21 @@ const siteGraphSchema = {
             : 'Lưu mẫu yêu thích';
           const icon = btn.querySelector('[data-fav-icon]');
           if (icon) icon.textContent = isPinned ? '★' : isSaved ? '♥' : '♡';
+        });
+
+        // Admin-only discreet silent Demote-to-Bottom toggle button (100% hidden for normal customers!)
+        document.querySelectorAll<HTMLElement>('[data-demote-toggle]').forEach((btn) => {
+          btn.classList.toggle('hidden', !adminSess.active);
+          btn.classList.toggle('inline-flex', adminSess.active);
+          if (!adminSess.active) return;
+          const code = normalizeCodeSimple(btn.dataset.demoteToggle || '');
+          const isDemoted = demotedSet.has(code);
+          btn.classList.toggle('is-admin-demoted', isDemoted);
+          btn.title = isDemoted
+            ? `Admin: ${code} đang ở nhóm sau cùng (âm thầm) — bấm để đưa lại nhóm bình thường`
+            : `Admin: Bấm để đẩy ${code} lùi về nhóm sau cùng (âm thầm, không gắn sao)`;
+          const icon = btn.querySelector('[data-demote-icon]');
+          if (icon) icon.textContent = isDemoted ? '↩' : '⬇';
         });
 
         const titleEl = document.getElementById('wishlist-title');
@@ -1945,6 +2066,22 @@ const siteGraphSchema = {
                 ];
             saveWishlist(next);
             syncWishlistUI();
+            // Track customer Save/Like count (session-deduplicated so 1 visitor toggling doesn't inflate stats!)
+            if (!exists && typeof (window as any).__ITSME_TRACK__ === 'function') {
+              try {
+                const normCode = normalizeCodeSimple(code);
+                const rawTracked = sessionStorage.getItem('itsme-liked-tracked-v1') || '[]';
+                const trackedArr: string[] = JSON.parse(rawTracked);
+                if (!trackedArr.includes(normCode)) {
+                  trackedArr.push(normCode);
+                  sessionStorage.setItem('itsme-liked-tracked-v1', JSON.stringify(trackedArr.slice(-200)));
+                  (window as any).__ITSME_TRACK__('design_like', {
+                    targetId: normCode,
+                    label: normCode,
+                  });
+                }
+              } catch {}
+            }
             const isEn = document.documentElement.dataset.lang === 'en';
             showToast(
               exists
@@ -1954,6 +2091,36 @@ const siteGraphSchema = {
                 : isEn
                   ? `♥ Saved ${code} to your list`
                   : `♥ Đã lưu mẫu ${code} vào danh sách yêu thích`,
+            );
+          });
+        });
+
+        // Admin-Only Silent Demote-to-Bottom Quick Toggle on Storefront Cards
+        document.querySelectorAll<HTMLElement>('[data-demote-toggle]').forEach((btn) => {
+          if (btn.dataset.demoteBound === 'true') return;
+          btn.dataset.demoteBound = 'true';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const adminSess = getAdminHeartSession();
+            if (!adminSess.active) return;
+            const normCode = normalizeCodeSimple(btn.dataset.demoteToggle || '');
+            if (!normCode) return;
+            const curDem = getLiveDemotedList();
+            const exists = curDem.includes(normCode);
+            const nextDem = exists
+              ? curDem.filter((x) => x !== normCode)
+              : [...curDem, normCode];
+            const curPin = getLivePinnedList();
+            const nextPin = !exists && curPin.includes(normCode)
+              ? curPin.filter((x) => x !== normCode)
+              : undefined;
+            commitAdminDemotedList(
+              nextDem,
+              nextPin,
+              exists
+                ? `↩️ Đã đưa ${normCode} trở lại vị trí bình thường`
+                : `⬇️ Đã đẩy âm thầm ${normCode} lùi về nhóm sau cùng (tổng ${nextDem.length} mẫu, không gắn sao!)`,
             );
           });
         });
@@ -2123,6 +2290,9 @@ const siteGraphSchema = {
         syncWishlistUI();
       });
       window.addEventListener('itsme:pinned-updated', () => {
+        syncWishlistUI();
+      });
+      window.addEventListener('itsme:demoted-updated', () => {
         syncWishlistUI();
       });
       window.addEventListener('itsme:dynamic-cards-added', () => {

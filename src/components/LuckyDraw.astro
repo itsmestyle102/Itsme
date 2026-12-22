@@ -631,6 +631,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     marketing?: any;
     promoLinks?: any[];
     pinnedDesigns?: string[];
+    demotedDesigns?: string[];
     adminHeartEmail?: string;
     liveDesigns?: any[];
     categoryOverrides?: Record<string, string[]>;
@@ -936,6 +937,11 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
           ? (window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns || (Array.isArray(data.pinnedDesigns) ? data.pinnedDesigns : [])
           : Array.isArray(data.pinnedDesigns)
             ? data.pinnedDesigns
+            : [],
+        demotedDesigns: (window as any).__ITSME_DEMOTE_SYNC_LOCK__
+          ? (window as any).__ITSME_LIVE_CONFIG__?.demotedDesigns || (Array.isArray(data.demotedDesigns) ? data.demotedDesigns : [])
+          : Array.isArray(data.demotedDesigns)
+            ? data.demotedDesigns
             : [],
         adminHeartEmail: data.adminHeartEmail || 'itsmestyle102@gmail.com',
         liveDesigns: Array.isArray(data.liveDesigns) ? data.liveDesigns : [],
