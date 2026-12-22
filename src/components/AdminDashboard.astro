@@ -8196,7 +8196,7 @@ const catalogItems = sortGalleryNewestFirst(
         saveAdminStateCache(state);
         renderOverview();
         renderLuckyForm();
-        const edgePushed = await publishEdgeConfig(true);
+        const edgePushed = res.edgePublished || (await publishEdgeConfig(true));
         toast(`✅ Đã lưu cài đặt Bốc thăm, Liên thông Khảo sát & 4 mẫu Email lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);

@@ -600,6 +600,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 <script>
   interface LuckyConfig {
     updatedAt?: string;
+    publishedAt?: string;
     fetchedAt?: number;
     prizes: {
       first: { vi: string; en: string };
@@ -853,7 +854,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       modal.querySelectorAll('[data-valid-years], [data-valid-years-en]').forEach((el) => {
         el.textContent = String(validYears);
       });
-      modal.querySelectorAll('[data-store-address]').forEach((el) => {
+      modal.querySelectorAll('[data-store-address], [data-store-address-en]').forEach((el) => {
         el.textContent = storeAddress;
       });
 
@@ -895,6 +896,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       if (!data || !data.prizes) return null;
       return {
         updatedAt: data.updatedAt || new Date().toISOString(),
+        publishedAt: data.publishedAt || '',
         fetchedAt: Date.now(),
         prizes: {
           first: {
@@ -1145,7 +1147,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     function showSavedTicketIfExists() {
       try {
         const saved = JSON.parse(localStorage.getItem(TICKET_KEY) || 'null');
-        if (saved?.code && saved?.email) {
+        if (saved?.code && (saved?.email || saved?.crossFromSurvey)) {
           showTicketResult(saved);
           return;
         }
@@ -1240,9 +1242,17 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       }
     });
 
+    function normalizeLuckyCheckCode(raw: string): string {
+      const cleaned = String(raw || '').trim().toUpperCase().replace(/^#/, '');
+      if (!cleaned) return '';
+      const m = cleaned.match(/^(?:ITSME[-_\s]*)?(\d{5,8})$/i);
+      if (m) return `ITSME-${m[1]}`;
+      return cleaned.replace(/\s+/g, '-');
+    }
+
     function runCodeCheck() {
       if (!checkInput || !checkResultEl) return;
-      const code = checkInput.value.trim().toUpperCase();
+      const code = normalizeLuckyCheckCode(checkInput.value);
       if (!code) {
         checkResultEl.classList.add('hidden');
         return;
@@ -1315,6 +1325,16 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       const phone = String(formData.get('phone') || '').trim();
       const note = String(formData.get('note') || '').trim();
       if (!name || !email || !phone) return;
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (formError) {
+          formError.textContent = isEn()
+            ? 'Please enter a valid Email address (e.g. name@gmail.com).'
+            : 'Vui lòng nhập đúng định dạng Email (vd: ten@gmail.com).';
+          formError.classList.remove('hidden');
+        }
+        return;
+      }
 
       if (phone.replace(/\D/g, '').length < 9) {
         if (formError) {
