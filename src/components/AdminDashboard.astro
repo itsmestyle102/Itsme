@@ -628,6 +628,25 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
+        <!-- Quick Recolor Stats & Restore Banner -->
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/40 bg-gradient-to-r from-cyan-500/10 via-purple-500/8 to-transparent p-4">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wider text-accent">
+              🎨 Thống Kê Đổi Màu Áo Lâu Dài &amp; Lưu Dấu Khôi Phục (Sheet 13)
+            </p>
+            <p id="ov-recolor-summary" class="mt-1 text-xs text-muted">
+              Đang kiểm tra danh sách mẫu áo đã đổi màu...
+            </p>
+          </div>
+          <button
+            id="ov-open-recolor-tab-btn"
+            type="button"
+            class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-3.5 py-1.5 text-xs font-bold text-accent hover:bg-accent hover:text-paper"
+          >
+            📊 Mở bảng thống kê &amp; Khôi phục →
+          </button>
+        </div>
+
         <!-- Security Notice Banner -->
         <div class="rounded-2xl border border-accent/30 bg-accent/8 px-4 py-3 text-xs leading-relaxed text-muted">
           <strong class="text-ink">🔐 <span class="lang-vi">Nguyên tắc đồng bộ &amp; bảo mật:</span><span class="lang-en">Sync &amp; Security Principle:</span></strong>
@@ -1073,6 +1092,114 @@ const catalogItems = sortGalleryNewestFirst(
             <button id="stu-save-btn" type="button" class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90">
               💾 <span class="lang-vi">Lưu Bảng Màu Áo, 3D/AR &amp; Bộ Sưu Tập SEO</span><span class="lang-en">Save Color, 3D/AR &amp; SEO Settings</span>
             </button>
+          </div>
+        </div>
+
+        <!-- 3. RECOLOR HISTORY, STATS & 1-CLICK RESTORE TABLE (SYNCED WITH SHEET 13 & SHEET 09!) -->
+        <div id="recolor-stats" class="rounded-2xl border border-cyan-400/45 bg-paper-2/85 p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-accent">
+                🎨📊 <span class="lang-vi">3. Bảng Thống Kê &amp; Lịch Sử Đổi Màu Áo (Lưu dấu • Khôi phục 1 chạm • Chỉnh tay Bút/Blur)</span>
+                <span class="lang-en">3. Shirt Recolor Statistics, History &amp; 1-Click Restore</span>
+                <AdminTooltip
+                  vi="Ghi lại toàn bộ các mẫu áo Admin đã đổi màu lâu dài (kèm mã màu HEX, ảnh trước/sau, thông số tách nền & Bút/Blur) đồng bộ 2 chiều với Sheet 13 & Sheet 09. Bạn có thể bấm Khôi phục gốc 1 chạm, Áp dụng lại bản màu cũ, hoặc mở thẳng Bút chỉnh tay!"
+                  en="Tracks every permanent shirt color change with HEX codes, before/after thumbnails, brush/blur tags, and 1-click restore synced with Sheet 13 & Sheet 09."
+                />
+              </h2>
+              <p class="mt-1 text-xs text-muted">
+                <span class="lang-vi">Đồng bộ 3 nơi: <code>/admin</code> ↔ <code>/admin1</code> ↔ Google Sheet <code>13. Recolor History</code> (chỉ lưu dữ liệu siêu nhẹ, toàn bộ ảnh &amp; công cụ Bút/Blur nằm trên Cloudflare!).</span>
+                <span class="lang-en">3-way synced across /admin, /admin1, and Google Sheet 13 (lightweight metadata only).</span>
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="rc-refresh-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-accent hover:text-accent"
+              >
+                🔄 Tải lại danh sách
+              </button>
+              <a
+                id="rc-open-sheet-link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+              >
+                📑 Mở Sheet 13 ↗
+              </a>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div class="rounded-xl border border-rule bg-paper p-3">
+              <p class="text-[11px] text-muted">✨ Mẫu đang dùng màu mới</p>
+              <p id="rc-kpi-active" class="mt-1 font-display text-2xl font-bold text-emerald-300">0</p>
+              <p class="mt-0.5 text-[10px] text-muted">Đang hiển thị trên Web</p>
+            </div>
+            <div class="rounded-xl border border-rule bg-paper p-3">
+              <p class="text-[11px] text-muted">🎨 Tổng lượt đổi màu đã lưu</p>
+              <p id="rc-kpi-saves" class="mt-1 font-display text-2xl font-bold text-accent">0</p>
+              <p id="rc-kpi-brush" class="mt-0.5 text-[10px] text-muted">Trong đó dùng Bút/Blur: 0</p>
+            </div>
+            <div class="rounded-xl border border-rule bg-paper p-3">
+              <p class="text-[11px] text-muted">↺ Tổng lượt khôi phục gốc</p>
+              <p id="rc-kpi-restores" class="mt-1 font-display text-2xl font-bold text-amber-300">0</p>
+              <p class="mt-0.5 text-[10px] text-muted">An toàn giữ 100% ảnh gốc</p>
+            </div>
+            <div class="rounded-xl border border-rule bg-paper p-3">
+              <p class="text-[11px] text-muted">🏆 Màu hay dùng nhất</p>
+              <p id="rc-kpi-top-color" class="mt-1 flex items-center gap-1.5 text-sm font-bold text-ink">
+                <span id="rc-kpi-top-dot" class="hidden h-3.5 w-3.5 shrink-0 rounded-full border border-white/30"></span>
+                <span id="rc-kpi-top-name" class="truncate">Chưa có</span>
+              </p>
+              <p id="rc-kpi-top-count" class="mt-0.5 text-[10px] text-muted">--</p>
+            </div>
+          </div>
+
+          <!-- Filter & Search Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="rc-search-input"
+              type="text"
+              placeholder="🔍 Tìm theo mã mẫu (vd: 140, ITSME-123), tên màu hoặc mã HEX..."
+              class="adm-input min-w-[220px] flex-1 text-xs"
+            />
+            <div class="inline-flex rounded-full border border-rule bg-paper p-0.5 text-[11px]">
+              <button type="button" data-rc-filter="all" class="rc-filter-btn is-active cursor-pointer rounded-full bg-accent px-3 py-1 font-semibold text-paper">
+                Tất cả
+              </button>
+              <button type="button" data-rc-filter="active" class="rc-filter-btn cursor-pointer rounded-full px-3 py-1 font-medium text-muted hover:text-ink">
+                ✨ Đang áp dụng
+              </button>
+              <button type="button" data-rc-filter="archived" class="rc-filter-btn cursor-pointer rounded-full px-3 py-1 font-medium text-muted hover:text-ink">
+                ↺ Bản cũ / Đã khôi phục
+              </button>
+            </div>
+          </div>
+
+          <!-- Recolor History Table -->
+          <div class="overflow-x-auto rounded-xl border border-rule bg-paper">
+            <table class="w-full min-w-[820px] border-collapse text-left text-xs">
+              <thead>
+                <tr class="border-b border-rule bg-paper-2/90 text-[11px] uppercase tracking-wider text-muted">
+                  <th class="px-3 py-2.5">Ảnh Gốc ➜ Sau Đổi Màu</th>
+                  <th class="px-3 py-2.5">Mã Mẫu &amp; Thời Gian</th>
+                  <th class="px-3 py-2.5">Màu Đã Lưu (HEX)</th>
+                  <th class="px-3 py-2.5">Trạng Thái &amp; Kỹ Thuật</th>
+                  <th class="px-3 py-2.5 text-right">Khôi Phục &amp; Xử Lý Chi Tiết</th>
+                </tr>
+              </thead>
+              <tbody id="rc-history-tbody" class="divide-y divide-rule/60">
+                <tr>
+                  <td colspan="5" class="px-4 py-8 text-center text-muted">
+                    Đang tải dữ liệu thống kê đổi màu áo...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -3345,7 +3472,9 @@ const catalogItems = sortGalleryNewestFirst(
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
     isPrivateR2S3Endpoint,
+    normalizeDesignCode,
     PROVIDER_LABELS,
+    withBase,
     type StorageProvider,
   } from '../utils/url';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
@@ -3768,6 +3897,12 @@ const catalogItems = sortGalleryNewestFirst(
         if (syncEl) syncEl.textContent = '⚡ Mở tức thì từ bộ nhớ đệm • đang đồng bộ mới nhất...';
       }
       checkEdgeConfigHealth();
+      if (window.location.hash === '#recolor-stats') {
+        switchTab('storage3d');
+        window.setTimeout(() => {
+          document.getElementById('recolor-stats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
     }
 
     function handleLogout(notify = true) {
@@ -3859,6 +3994,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderSurveyAdminTab();
       renderPinnedPanel();
       renderStorageAndStudioPanel();
+      renderRecolorHistoryPanel();
       renderQuickUploadsPanel();
       renderLuckyForm();
       renderMarketingForm();
@@ -4974,14 +5110,30 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('stu-save-btn')?.addEventListener('click', async () => {
       const btn = document.getElementById('stu-save-btn') as HTMLButtonElement;
       btn.disabled = true;
+      const slugifyColorId = (raw: string, idx: number) => {
+        const clean = String(raw || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[đĐ]/g, 'd')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        return clean || `color-${idx + 1}`;
+      };
+      const normalizeHex = (raw: string) => {
+        const s = String(raw || '').trim().replace(/^#/, '');
+        if (/^[0-9a-f]{3}$/i.test(s)) return '#' + s.split('').map((c) => c + c).join('').toUpperCase();
+        if (/^[0-9a-f]{6}$/i.test(s)) return '#' + s.toUpperCase();
+        return '#18191D';
+      };
       try {
         const colors: any[] = [];
         document.querySelectorAll<HTMLElement>('#stu-colors-list .stu-color-row').forEach((row, i) => {
-          const hex = (row.querySelector('[data-col-hex]') as HTMLInputElement)?.value || '#18191d';
+          const hex = normalizeHex((row.querySelector('[data-col-hex]') as HTMLInputElement)?.value || '#18191d');
           const nameVi = (row.querySelector('[data-col-vi]') as HTMLInputElement)?.value?.trim() || '';
           const nameEn = (row.querySelector('[data-col-en]') as HTMLInputElement)?.value?.trim() || nameVi;
           if (nameVi) {
-            const id = nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `color-${i + 1}`;
+            const id = slugifyColorId(nameEn || nameVi, i);
             colors.push({ id, nameVi, nameEn, hex });
           }
         });
@@ -4991,7 +5143,7 @@ const catalogItems = sortGalleryNewestFirst(
           const titleVi = (row.querySelector('[data-sc-title-vi]') as HTMLInputElement)?.value?.trim() || '';
           if (!titleVi) return;
           const titleEn = (row.querySelector('[data-sc-title-en]') as HTMLInputElement)?.value?.trim() || titleVi;
-          const slug = titleEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `bo-suu-tap-${i + 1}`;
+          const slug = slugifyColorId(titleEn || titleVi, i);
           seoCollections.push({
             slug,
             titleVi,
@@ -5016,11 +5168,360 @@ const catalogItems = sortGalleryNewestFirst(
         state.studio = res.studio;
         clearPublicSiteCaches();
         renderStorageAndStudioPanel();
+        if (!res.edgePublished) publishEdgeConfig(true);
         toast('✅ Đã lưu Bảng Màu Áo, 3D/AR & Bộ Sưu Tập SEO lên Website!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
         btn.disabled = false;
+      }
+    });
+
+    // ==================== RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL ====================
+    let rcFilterMode: 'all' | 'active' | 'archived' = 'all';
+
+    function getEffectiveRecolorItems(): any[] {
+      if (Array.isArray(state?.recolorHistory) && state.recolorHistory.length > 0) {
+        return state.recolorHistory;
+      }
+      // Fallback: extract active overrideUrl entries from storage.compactMap / overrideMap even before Code.gs update!
+      const map = state?.storage?.compactMap || state?.storage?.overrideMap || {};
+      const r2Base = (state?.storage?.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl).replace(/\/+$/, '');
+      const fallbackItems: any[] = [];
+      for (const [code, entry] of Object.entries<any>(map)) {
+        if (!entry || !entry.o) continue;
+        const slug = code.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+        fallbackItems.push({
+          rowIndex: -1,
+          id: `S09-${code}`,
+          timestamp: '',
+          code,
+          action: 'Đổi màu lâu dài',
+          colorName: 'Đã đổi màu (Sheet 09)',
+          colorHex: '',
+          status: 'Đang áp dụng',
+          overrideUrl: entry.o,
+          originalUrl: entry.r ? `${r2Base}/${String(entry.r).replace(/^\/+/, '')}` : `${r2Base}/designs/${slug}.webp`,
+          meta: { source: 'Sheet 09' },
+          note: 'Nhận diện tự động từ Sheet 09 Media Map',
+          fromLegacyMediaMap: true,
+        });
+      }
+      return fallbackItems;
+    }
+
+    function computeLocalRecolorStats(items: any[]) {
+      if (state?.recolorStats && typeof state.recolorStats.activeRecoloredCount === 'number') {
+        return state.recolorStats;
+      }
+      const activeSet = new Set<string>();
+      let totalSaves = 0;
+      let totalRestores = 0;
+      let brushUsedCount = 0;
+      const colorMap = new Map<string, { name: string; hex: string; count: number }>();
+      for (const it of items) {
+        if (it.status === 'Đang áp dụng' && it.overrideUrl) activeSet.add(it.code);
+        if (String(it.action || '').includes('Khôi phục')) totalRestores++;
+        else {
+          totalSaves++;
+          if (it.meta?.usedBrush || it.meta?.usedBlur) brushUsedCount++;
+          const key = `${it.colorName || 'Khác'}|${it.colorHex || ''}`;
+          const prev = colorMap.get(key) || { name: it.colorName || 'Khác', hex: it.colorHex || '', count: 0 };
+          prev.count++;
+          colorMap.set(key, prev);
+        }
+      }
+      let top = { name: 'Chưa có', hex: '', count: 0 };
+      for (const v of colorMap.values()) {
+        if (v.count > top.count) top = v;
+      }
+      return {
+        activeRecoloredCount: activeSet.size,
+        totalSaves,
+        totalRestores,
+        brushUsedCount,
+        topColorName: top.name,
+        topColorHex: top.hex,
+        topColorCount: top.count,
+      };
+    }
+
+    function syncAdminLocalOverrideHint(code: string, overrideUrl: string | null) {
+      try {
+        const key = 'itsme-admin-media-overrides-v1';
+        const raw = localStorage.getItem(key);
+        const obj = raw ? JSON.parse(raw) : {};
+        obj[normalizeDesignCode(code)] = { o: overrideUrl || null, savedAt: Date.now() };
+        localStorage.setItem(key, JSON.stringify(obj));
+        sessionStorage.removeItem('itsme-last-gas-sync-at');
+      } catch {}
+    }
+
+    function resolveDesignDetailHref(code: string, extraQuery = ''): string {
+      const norm = normalizeDesignCode(code);
+      const found = catalog.find((c) => normalizeDesignCode(c.title) === norm);
+      const baseHref = found ? withBase('/', 'image', found.id) : `${withBase('/', 'xem')}?code=${encodeURIComponent(norm)}`;
+      if (!extraQuery) return baseHref;
+      return baseHref.includes('?') ? `${baseHref}&${extraQuery}` : `${baseHref}?${extraQuery}`;
+    }
+
+    const escRecHtml = (s: any) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    function renderRecolorHistoryPanel() {
+      const items = getEffectiveRecolorItems();
+      const st = computeLocalRecolorStats(items);
+
+      const setTxt = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('rc-kpi-active', String(st.activeRecoloredCount || 0));
+      setTxt('rc-kpi-saves', String(st.totalSaves || 0));
+      setTxt('rc-kpi-brush', `Trong đó dùng Bút/Blur: ${st.brushUsedCount || 0}`);
+      setTxt('rc-kpi-restores', String(st.totalRestores || 0));
+      setTxt('rc-kpi-top-name', st.topColorName || 'Chưa có');
+      setTxt('rc-kpi-top-count', st.topColorCount > 0 ? `${st.topColorCount} lượt đổi màu${st.topColorHex ? ` (${st.topColorHex})` : ''}` : 'Chưa có lượt đổi màu');
+
+      const topDot = document.getElementById('rc-kpi-top-dot');
+      if (topDot) {
+        if (st.topColorHex) {
+          topDot.style.background = st.topColorHex;
+          topDot.classList.remove('hidden');
+        } else {
+          topDot.classList.add('hidden');
+        }
+      }
+
+      const ovSummary = document.getElementById('ov-recolor-summary');
+      if (ovSummary) {
+        ovSummary.textContent =
+          st.activeRecoloredCount > 0 || st.totalSaves > 0
+            ? `✨ Đang áp dụng màu mới cho ${st.activeRecoloredCount} mẫu áo • Tổng ${st.totalSaves} lượt lưu màu • ${st.totalRestores} lượt khôi phục gốc.`
+            : 'Chưa có mẫu nào đổi màu lâu dài — mở bất kỳ trang chi tiết mẫu áo nào khi đang đăng nhập Admin để đổi màu, tô Bút/Blur và lưu!';
+      }
+
+      const sheetLink = document.getElementById('rc-open-sheet-link') as HTMLAnchorElement | null;
+      if (sheetLink && state?.spreadsheetUrl) sheetLink.href = state.spreadsheetUrl;
+
+      const tbody = document.getElementById('rc-history-tbody');
+      if (!tbody) return;
+
+      const q = ((document.getElementById('rc-search-input') as HTMLInputElement)?.value || '').trim().toLowerCase();
+      const filtered = items.filter((it) => {
+        const isActive = it.status === 'Đang áp dụng' && Boolean(it.overrideUrl);
+        if (rcFilterMode === 'active' && !isActive) return false;
+        if (rcFilterMode === 'archived' && isActive) return false;
+        if (q) {
+          const hay = `${it.code} ${it.colorName} ${it.colorHex} ${it.action} ${it.status} ${it.note}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-muted">Không tìm thấy dòng lịch sử đổi màu nào khớp bộ lọc.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((it) => {
+          const isActive = it.status === 'Đang áp dụng' && Boolean(it.overrideUrl);
+          const isRestoreRow = String(it.action || '').includes('Khôi phục');
+          const detailUrl = resolveDesignDetailHref(it.code);
+          const editUrl = resolveDesignDetailHref(it.code, 'adminEdit=1');
+          const dotHtml = it.colorHex
+            ? `<span class="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-white/30 shadow-inner" style="background:${escRecHtml(it.colorHex)}"></span>`
+            : `<span class="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-rule bg-paper-2"></span>`;
+          const statusBadge = isActive
+            ? `<span class="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">✨ Đang áp dụng</span>`
+            : isRestoreRow
+              ? `<span class="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-300">↺ Đã khôi phục gốc</span>`
+              : `<span class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10px] text-muted">${escRecHtml(it.status || 'Bản cũ')}</span>`;
+
+          const techBadges: string[] = [];
+          if (it.meta?.usedBrush) techBadges.push('<span class="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] text-cyan-300">🧹 Có tô bút</span>');
+          if (it.meta?.usedBlur) techBadges.push('<span class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">🌫️ Có Blur</span>');
+          if (it.meta?.storage) techBadges.push(`<span class="rounded bg-paper-2 px-1.5 py-0.5 text-[10px] text-muted">${escRecHtml(it.meta.storage)}</span>`);
+          if (it.meta?.sensitivity) techBadges.push(`<span class="rounded bg-paper-2 px-1.5 py-0.5 text-[10px] text-muted">Guard ${escRecHtml(String(it.meta.sensitivity))}</span>`);
+
+          return `
+            <tr class="hover:bg-paper-2/40 transition-colors">
+              <td class="px-3 py-2.5">
+                <div class="flex items-center gap-2">
+                  <a href="${escRecHtml(it.originalUrl)}" target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc ban đầu" class="block h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule bg-paper-2 p-0.5">
+                    <img src="${escRecHtml(it.originalUrl)}" alt="Gốc ${escRecHtml(it.code)}" loading="lazy" class="h-full w-full object-contain" />
+                  </a>
+                  <span class="text-muted">➜</span>
+                  ${
+                    it.overrideUrl
+                      ? `<a href="${escRecHtml(it.overrideUrl)}" target="_blank" rel="noopener noreferrer" title="Xem ảnh sau đổi màu" class="block h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-accent/60 bg-paper-2 p-0.5"><img src="${escRecHtml(it.overrideUrl)}" alt="Mới ${escRecHtml(it.code)}" loading="lazy" class="h-full w-full object-contain" /></a>`
+                      : `<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-rule text-[10px] text-muted">Gốc</span>`
+                  }
+                </div>
+              </td>
+              <td class="px-3 py-2.5">
+                <a href="${escRecHtml(detailUrl)}" target="_blank" rel="noopener noreferrer" class="font-mono text-xs font-bold text-ink hover:text-accent">${escRecHtml(it.code)} ↗</a>
+                <p class="mt-0.5 text-[11px] text-muted">${escRecHtml(it.timestamp || 'Ghi nhận từ Sheet 09')}</p>
+                <p class="text-[10px] text-muted/80">${escRecHtml(it.action || '')}</p>
+              </td>
+              <td class="px-3 py-2.5">
+                <div class="flex items-center gap-1.5 font-semibold text-ink">
+                  ${dotHtml}
+                  <span>${escRecHtml(it.colorName || '--')}</span>
+                </div>
+                ${it.colorHex ? `<p class="mt-0.5 font-mono text-[11px] text-accent">${escRecHtml(it.colorHex)}</p>` : ''}
+              </td>
+              <td class="px-3 py-2.5 space-y-1">
+                <div>${statusBadge}</div>
+                <div class="flex flex-wrap gap-1">${techBadges.join('')}</div>
+              </td>
+              <td class="px-3 py-2.5 text-right">
+                <div class="flex flex-wrap items-center justify-end gap-1.5">
+                  <a href="${escRecHtml(editUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/12 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25">
+                    🖌️ Sửa / Tô bút
+                  </a>
+                  ${
+                    isActive
+                      ? `<button type="button" data-rc-restore="${escRecHtml(it.code)}" class="cursor-pointer rounded-full border border-rose-400/55 bg-rose-500/12 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25">↺ Khôi phục gốc</button>`
+                      : it.overrideUrl
+                        ? `<button type="button" data-rc-reapply="${escRecHtml(it.code)}" data-rc-url="${escRecHtml(it.overrideUrl)}" data-rc-orig="${escRecHtml(it.originalUrl)}" data-rc-name="${escRecHtml(it.colorName)}" data-rc-hex="${escRecHtml(it.colorHex)}" class="cursor-pointer rounded-full border border-emerald-400/55 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">↩️ Áp dụng lại</button>`
+                        : ''
+                  }
+                  ${
+                    !isActive && it.rowIndex > 1
+                      ? `<button type="button" data-rc-del="${it.rowIndex}" title="Xóa dòng lịch sử cũ này" class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2 py-1 text-[11px] text-muted hover:border-red-400 hover:text-red-400">🗑️</button>`
+                      : ''
+                  }
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    document.getElementById('ov-open-recolor-tab-btn')?.addEventListener('click', () => {
+      switchTab('storage3d');
+      window.setTimeout(() => {
+        document.getElementById('recolor-stats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    });
+
+    document.getElementById('rc-search-input')?.addEventListener('input', () => renderRecolorHistoryPanel());
+
+    document.querySelectorAll<HTMLButtonElement>('[data-rc-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = (btn.dataset.rcFilter || 'all') as 'all' | 'active' | 'archived';
+        rcFilterMode = mode;
+        document.querySelectorAll<HTMLButtonElement>('[data-rc-filter]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.classList.toggle('bg-accent', active);
+          b.classList.toggle('text-paper', active);
+          b.classList.toggle('font-semibold', active);
+          b.classList.toggle('text-muted', !active);
+        });
+        renderRecolorHistoryPanel();
+      });
+    });
+
+    document.getElementById('rc-refresh-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('rc-refresh-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await apiPost({ action: 'adminGetAll' });
+        state = res;
+        saveAdminStateCache(res);
+        renderAll();
+        toast('✅ Đã làm mới Bảng Thống Kê & Lịch Sử Đổi Màu Áo!');
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('rc-history-tbody')?.addEventListener('click', async (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+
+      const restoreBtn = target.closest<HTMLButtonElement>('[data-rc-restore]');
+      if (restoreBtn) {
+        const code = restoreBtn.dataset.rcRestore || '';
+        if (!code || !window.confirm(`Khôi phục mẫu ${code} về lại màu áo gốc ban đầu trên toàn bộ Website?`)) return;
+        restoreBtn.disabled = true;
+        try {
+          const res = await apiPost({ action: 'adminRestoreOriginalImage', targetCode: code });
+          if (res.storage) state.storage = res.storage;
+          if (res.recolorHistory) state.recolorHistory = res.recolorHistory;
+          if (res.recolorStats) state.recolorStats = res.recolorStats;
+          syncAdminLocalOverrideHint(code, null);
+          clearPublicSiteCaches();
+          saveAdminStateCache(state);
+          renderStorageAndStudioPanel();
+          renderRecolorHistoryPanel();
+          if (!res.edgePublished) publishEdgeConfig(true);
+          toast(`✅ Đã khôi phục mẫu ${code} về màu áo gốc ban đầu!`);
+        } catch (err: any) {
+          toast(`❌ ${err.message}`);
+          restoreBtn.disabled = false;
+        }
+        return;
+      }
+
+      const reapplyBtn = target.closest<HTMLButtonElement>('[data-rc-reapply]');
+      if (reapplyBtn) {
+        const code = reapplyBtn.dataset.rcReapply || '';
+        const overrideUrl = reapplyBtn.dataset.rcUrl || '';
+        const originalUrl = reapplyBtn.dataset.rcOrig || '';
+        const colorName = reapplyBtn.dataset.rcName || '';
+        const colorHex = reapplyBtn.dataset.rcHex || '';
+        if (!code || !overrideUrl || !window.confirm(`Áp dụng lại bản màu "${colorName}" cho mẫu ${code} lên toàn bộ Website?`)) return;
+        reapplyBtn.disabled = true;
+        try {
+          const res = await apiPost({
+            action: 'adminApplyRecolorHistory',
+            targetCode: code,
+            overrideUrl,
+            originalUrl,
+            colorName,
+            colorHex,
+          });
+          if (res.storage) state.storage = res.storage;
+          if (res.recolorHistory) state.recolorHistory = res.recolorHistory;
+          if (res.recolorStats) state.recolorStats = res.recolorStats;
+          syncAdminLocalOverrideHint(code, overrideUrl);
+          clearPublicSiteCaches();
+          saveAdminStateCache(state);
+          renderStorageAndStudioPanel();
+          renderRecolorHistoryPanel();
+          if (!res.edgePublished) publishEdgeConfig(true);
+          toast(`✅ Đã áp dụng lại bản màu "${colorName}" cho mẫu ${code}!`);
+        } catch (err: any) {
+          toast(`❌ ${err.message}`);
+          reapplyBtn.disabled = false;
+        }
+        return;
+      }
+
+      const delBtn = target.closest<HTMLButtonElement>('[data-rc-del]');
+      if (delBtn) {
+        const rowIndex = Number(delBtn.dataset.rcDel || 0);
+        if (!rowIndex || !window.confirm('Xóa dòng lịch sử cũ này khỏi Sheet 13?')) return;
+        delBtn.disabled = true;
+        try {
+          const res = await apiPost({ action: 'adminDeleteRecolorLog', rowIndex });
+          if (res.recolorHistory) state.recolorHistory = res.recolorHistory;
+          if (res.recolorStats) state.recolorStats = res.recolorStats;
+          saveAdminStateCache(state);
+          renderRecolorHistoryPanel();
+          toast('🗑️ Đã xóa dòng lịch sử cũ khỏi Sheet 13.');
+        } catch (err: any) {
+          toast(`❌ ${err.message}`);
+          delBtn.disabled = false;
+        }
       }
     });
 

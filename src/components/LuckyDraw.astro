@@ -770,14 +770,57 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       return c;
     }
 
+    const ADMIN_MEDIA_OVERRIDES_KEY = 'itsme-admin-media-overrides-v1';
+
+    function mergeAdminLocalMediaOverrides(cfg: LuckyConfig): LuckyConfig {
+      try {
+        const raw = localStorage.getItem(ADMIN_MEDIA_OVERRIDES_KEY);
+        if (!raw) return cfg;
+        const map = JSON.parse(raw);
+        if (!map || typeof map !== 'object') return cfg;
+        const cfgAt = Date.parse(cfg.updatedAt || '') || 0;
+        const now = Date.now();
+        let mutated = false;
+        const nextStorage = cfg.storage ? { ...cfg.storage, mediaMap: { ...(cfg.storage.mediaMap || {}) } } : { mediaMap: {} as Record<string, any> };
+        const cleaned: Record<string, any> = {};
+
+        for (const [code, rec] of Object.entries<any>(map)) {
+          const savedAt = Number(rec?.savedAt || 0);
+          // Expire local override hints after 45 minutes or once server config is strictly newer
+          if (!savedAt || now - savedAt > 45 * 60 * 1000) continue;
+          cleaned[code] = rec;
+          if (savedAt >= cfgAt) {
+            mutated = true;
+            if (rec.o) {
+              nextStorage.mediaMap[code] = { ...(nextStorage.mediaMap[code] || {}), o: rec.o };
+            } else if (nextStorage.mediaMap[code]) {
+              const { o: _removed, ...rest } = nextStorage.mediaMap[code];
+              nextStorage.mediaMap[code] = rest;
+            }
+          }
+        }
+
+        if (Object.keys(cleaned).length === 0) {
+          localStorage.removeItem(ADMIN_MEDIA_OVERRIDES_KEY);
+        } else {
+          localStorage.setItem(ADMIN_MEDIA_OVERRIDES_KEY, JSON.stringify(cleaned));
+        }
+        return mutated ? { ...cfg, storage: nextStorage } : cfg;
+      } catch {
+        return cfg;
+      }
+    }
+
     function broadcastConfig(cfg: LuckyConfig) {
-      (window as any).__ITSME_LIVE_CONFIG__ = cfg;
-      window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: cfg }));
+      const merged = mergeAdminLocalMediaOverrides(cfg);
+      liveConfig = merged;
+      (window as any).__ITSME_LIVE_CONFIG__ = merged;
+      window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: merged }));
     }
 
     function applyConfigToUI(cfg: LuckyConfig) {
-      liveConfig = cfg;
       broadcastConfig(cfg);
+      cfg = liveConfig;
 
       const cleanSpaces = (s: string) => String(s || '').replace(/\s{2,}/g, ' ').trim();
       modal.querySelectorAll('[data-prize-first-vi]').forEach((el) => {
@@ -934,28 +977,50 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       }
 
       try {
-        // 1. Ưu tiên Cloudflare R2 Edge Config (< 100ms, chịu tải bài Facebook/TikTok hàng nghìn người bấm cùng lúc mà KHÔNG gọi Apps Script!)
+        // 1. Ưu tiên Cloudflare R2 Edge Config (< 100ms, chịu tải bài Facebook/TikTok hàng nghìn người bấm cùng lúc!)
         let edgeAppliedAt = 0;
+        let edgePublishedAt = 0;
         let edgeSucceeded = false;
         if (edgeConfigUrl && !manual) {
           const edgeCfg = await fetchEdgeFastConfig();
           if (edgeCfg) {
             edgeSucceeded = true;
             edgeAppliedAt = Date.parse(edgeCfg.updatedAt || '') || 0;
+            edgePublishedAt = Date.parse((edgeCfg as any).publishedAt || edgeCfg.updatedAt || '') || 0;
             const curAt = Date.parse(liveConfig.updatedAt || '') || 0;
-            if (edgeAppliedAt >= curAt || !liveConfig.fetchedAt) {
-              localStorage.setItem(cacheKey, JSON.stringify(edgeCfg));
-              applyConfigToUI(edgeCfg);
+            if (edgeAppliedAt > curAt || !liveConfig.fetchedAt) {
+              const mergedEdge = mergeAdminLocalMediaOverrides(edgeCfg);
+              localStorage.setItem(cacheKey, JSON.stringify(mergedEdge));
+              applyConfigToUI(mergedEdge);
             }
           }
         }
 
-        // 2. Chỉ gọi Google Apps Script khi: người dùng bấm "Cập nhật" thủ công, HOẶC Edge chưa có dữ liệu survey/bị lỗi,
-        // giúp tránh nghẽn Google Sheet khi bài Facebook khai trương nhiều người bấm cùng lúc!
+        // 2. Đồng bộ ngầm Google Sheet khi:
+        //    - Người dùng bấm "Cập nhật" thủ công, HOẶC
+        //    - Edge lỗi / thiếu survey, HOẶC
+        //    - Đang đăng nhập phiên Admin (để Admin thấy ngay ảnh vừa đổi màu/khôi phục trên mọi trang!), HOẶC
+        //    - Bản Edge đã cũ hơn 10 phút (tối đa 1 lượt kiểm tra mỗi 3 phút/phiên khách — vẫn an toàn 100% quota GAS!)
+        const isAdminBrowser = Boolean(localStorage.getItem('itsme-admin-token-v1'));
+        let lastGasSyncAt = 0;
+        try {
+          lastGasSyncAt = Number(sessionStorage.getItem('itsme-last-gas-sync-at') || 0);
+        } catch {}
+        const gasCooldownMs = isAdminBrowser ? 15_000 : 180_000;
+        const canPollGas = Date.now() - lastGasSyncAt >= gasCooldownMs;
+        const edgeLooksStale = !edgePublishedAt || Date.now() - edgePublishedAt > 10 * 60 * 1000;
+
         const shouldHitGas = Boolean(
-          webhook && (manual || !edgeSucceeded || !liveConfig?.survey),
+          webhook &&
+            (manual ||
+              !edgeSucceeded ||
+              !liveConfig?.survey ||
+              (canPollGas && (isAdminBrowser || edgeLooksStale))),
         );
         if (shouldHitGas) {
+          try {
+            sessionStorage.setItem('itsme-last-gas-sync-at', String(Date.now()));
+          } catch {}
           const url = `${webhook}?action=getConfig&_t=${Date.now()}`;
           const res = await fetch(url, { method: 'GET', redirect: 'follow' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -965,8 +1030,9 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
           if (normalized) {
             const gasAt = Date.parse(normalized.updatedAt || '') || 0;
             if (manual || gasAt >= edgeAppliedAt) {
-              localStorage.setItem(cacheKey, JSON.stringify(normalized));
-              applyConfigToUI(normalized);
+              const mergedGas = mergeAdminLocalMediaOverrides(normalized);
+              localStorage.setItem(cacheKey, JSON.stringify(mergedGas));
+              applyConfigToUI(mergedGas);
             }
             if (syncStatusEl) {
               const timeStr = new Date().toLocaleTimeString('vi-VN', {

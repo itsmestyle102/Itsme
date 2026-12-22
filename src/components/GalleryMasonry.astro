@@ -486,6 +486,27 @@ function normalizeSearchStr(input: string): string {
     color: var(--color-paper);
     font-weight: 600;
   }
+
+  @keyframes galleryReturnPulse {
+    0% {
+      box-shadow: 0 0 0 0 oklch(78% 0.16 210 / 0.85), 0 0 24px oklch(78% 0.16 210 / 0.45);
+      transform: translateY(-2px);
+    }
+    55% {
+      box-shadow: 0 0 0 4px oklch(78% 0.16 210 / 0.45), 0 0 18px oklch(78% 0.16 210 / 0.25);
+      transform: translateY(-1px);
+    }
+    100% {
+      box-shadow: 0 0 0 0 oklch(78% 0.16 210 / 0);
+      transform: translateY(0);
+    }
+  }
+
+  :global(.gallery-card-return-focus) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    animation: galleryReturnPulse 2.1s ease-out forwards;
+  }
 </style>
 
 <script>
@@ -498,7 +519,20 @@ function normalizeSearchStr(input: string): string {
     expandsTo: string;
   }
 
+  interface GalleryReturnState {
+    returnUrl: string;
+    pathname: string;
+    scrollY: number;
+    page: number;
+    pageSizeMode: '50' | '100' | 'all';
+    searchQuery: string;
+    clickedCode: string;
+    savedAt: number;
+  }
+
   const PAGE_SIZE_STORAGE_KEY = 'itsme-gallery-page-size-v1';
+  const GALLERY_RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
+  const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
 
   function normalizeText(str: string): string {
     return String(str || '')
@@ -625,6 +659,113 @@ function normalizeSearchStr(input: string): string {
 
     let currentPage = 1;
     let filtered = orderedItems;
+    let activeRestoreState: GalleryReturnState | null = null;
+    let restoreAppliedAt = 0;
+
+    // Remember the active gallery URL so detail pages return to the exact homepage or category!
+    try {
+      sessionStorage.setItem(LAST_GALLERY_URL_KEY, window.location.pathname + window.location.search);
+    } catch {}
+
+    // Load pending scroll & position return state if returning from a product detail page
+    try {
+      const rawReturn = sessionStorage.getItem(GALLERY_RETURN_STATE_KEY);
+      if (rawReturn) {
+        const parsed = JSON.parse(rawReturn) as GalleryReturnState;
+        const fresh = Date.now() - Number(parsed?.savedAt || 0) < 45 * 60 * 1000;
+        if (fresh && parsed?.pathname === window.location.pathname) {
+          activeRestoreState = parsed;
+          if (parsed.pageSizeMode === '50' || parsed.pageSizeMode === '100' || parsed.pageSizeMode === 'all') {
+            pageSizeMode = parsed.pageSizeMode;
+          }
+          if (parsed.page && parsed.page >= 1) {
+            currentPage = parsed.page;
+          }
+        }
+      }
+    } catch {}
+
+    function saveReturnStateForCard(card: HTMLElement) {
+      try {
+        const payload: GalleryReturnState = {
+          returnUrl: window.location.pathname + window.location.search,
+          pathname: window.location.pathname,
+          scrollY: Math.round(window.scrollY || document.documentElement.scrollTop || 0),
+          page: currentPage,
+          pageSizeMode,
+          searchQuery: searchInput?.value || '',
+          clickedCode: normalizeDesignCode(card.dataset.title || ''),
+          savedAt: Date.now(),
+        };
+        sessionStorage.setItem(GALLERY_RETURN_STATE_KEY, JSON.stringify(payload));
+        sessionStorage.setItem(LAST_GALLERY_URL_KEY, payload.returnUrl);
+      } catch {}
+    }
+
+    // Save exact card + page + scroll whenever customer clicks any design card (SSR or live Quick Upload!)
+    gridEl?.addEventListener(
+      'click',
+      (ev) => {
+        const target = ev.target as HTMLElement | null;
+        if (!target || target.closest('[data-fav-toggle]')) return;
+        const link = target.closest('a');
+        const card = target.closest<HTMLElement>('[data-gallery-item]');
+        if (link && card) {
+          saveReturnStateForCard(card);
+        }
+      },
+      { capture: true },
+    );
+
+    function restoreGalleryPosition(consume = false) {
+      if (!activeRestoreState) return;
+      const st = activeRestoreState;
+      const targetCode = normalizeDesignCode(st.clickedCode || '');
+
+      // Ensure the exact clicked card is on the currently displayed page (even if pinned/live items shifted order!)
+      let targetCard: HTMLElement | null = null;
+      if (targetCode) {
+        const idx = filtered.findIndex(
+          (el) => normalizeDesignCode(el.dataset.title || '') === targetCode,
+        );
+        if (idx >= 0) {
+          targetCard = filtered[idx];
+          const effSize = getEffectivePageSize();
+          const neededPage = pageSizeMode === 'all' ? 1 : Math.floor(idx / effSize) + 1;
+          if (neededPage !== currentPage) {
+            currentPage = neededPage;
+            render(false);
+          }
+        }
+      }
+
+      const performScroll = () => {
+        if (targetCard && !targetCard.classList.contains('hidden')) {
+          targetCard.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center' });
+          const stageLink = targetCard.querySelector<HTMLElement>('.product-card-stage');
+          if (stageLink) {
+            stageLink.classList.remove('gallery-card-return-focus');
+            void stageLink.offsetWidth;
+            stageLink.classList.add('gallery-card-return-focus');
+            window.setTimeout(() => stageLink.classList.remove('gallery-card-return-focus'), 2400);
+          }
+        } else if (st.scrollY > 0) {
+          window.scrollTo({ top: st.scrollY, behavior: 'instant' as ScrollBehavior });
+        }
+      };
+
+      requestAnimationFrame(() => {
+        performScroll();
+        window.setTimeout(performScroll, 110);
+      });
+
+      restoreAppliedAt = Date.now();
+      if (consume) {
+        try {
+          sessionStorage.removeItem(GALLERY_RETURN_STATE_KEY);
+        } catch {}
+      }
+    }
 
     function syncPageSizeButtons() {
       pageSizeBtns.forEach((btn) => {
@@ -1060,6 +1201,10 @@ function normalizeSearchStr(input: string): string {
       if (Array.isArray(cfg.pinnedDesigns)) applyPinnedOrder(cfg.pinnedDesigns);
       else runSearch(false);
       if (cfg.storage) applyMultiCdnToImages(cfg.storage);
+      // If returning from a detail page and live pins/uploads just rearranged the grid, keep the user locked onto their exact shirt!
+      if (activeRestoreState && Date.now() - restoreAppliedAt < 2500) {
+        restoreGalleryPosition(false);
+      }
     }
 
     const onConfigUpdated = (ev: any) => applyFullLiveConfig(ev?.detail);
@@ -1092,11 +1237,20 @@ function normalizeSearchStr(input: string): string {
     syncPlaceholder();
 
     // Hỗ trợ lọc trực tiếp từ đường dẫn URL /?q=... (khớp Google SearchAction & chia sẻ link theo chủ đề lên TikTok/FB/Zalo!)
+    // Hoặc khôi phục đúng vị trí trang, tìm kiếm & mẫu áo khách vừa thoát ra từ màn hình xem chi tiết!
     try {
       const urlQuery = new URLSearchParams(window.location.search).get('q');
       if (urlQuery && searchInput && !searchInput.value) {
         searchInput.value = urlQuery.trim();
         runSearch(true);
+      } else if (activeRestoreState) {
+        if (activeRestoreState.searchQuery && searchInput) {
+          searchInput.value = activeRestoreState.searchQuery;
+          runSearch(false);
+        } else {
+          render(false);
+        }
+        restoreGalleryPosition(true);
       } else {
         render(false);
       }

@@ -146,17 +146,17 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       <span id="studio-color-status" class="text-[11px] font-medium text-accent"></span>
     </div>
 
-    <!-- ==================== ADMIN-ONLY: PERMANENT SHIRT RECOLOR BAR (HIDDEN FROM CUSTOMERS!) ==================== -->
+    <!-- ==================== ADMIN-ONLY: PERMANENT SHIRT RECOLOR + BRUSH/BLUR RETOUCH BAR ==================== -->
     <div
       id="studio-admin-bar"
-      class="hidden rounded-xl border border-amber-400/55 bg-gradient-to-r from-amber-500/12 via-orange-500/8 to-emerald-500/10 p-3 space-y-2.5"
+      class="hidden rounded-xl border border-amber-400/55 bg-gradient-to-r from-amber-500/12 via-orange-500/8 to-emerald-500/10 p-3 space-y-3"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="space-y-0.5">
           <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-300">
             <span>👑</span>
-            <span class="lang-vi">Chế độ Admin: Lưu đổi màu áo này lâu dài lên Web</span>
-            <span class="lang-en">Admin Mode: Save Permanent Shirt Color Live</span>
+            <span class="lang-vi">Chế độ Admin: Chỉnh tay Bút/Blur &amp; Lưu đổi màu&nbsp;áo lâu&nbsp;dài lên&nbsp;Web</span>
+            <span class="lang-en">Admin Mode: Brush/Blur Retouch &amp; Save Permanent Color</span>
             <span
               id="studio-admin-override-badge"
               class="hidden rounded-full border border-emerald-400/60 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
@@ -166,22 +166,125 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           </p>
           <p class="text-[11px] leading-relaxed text-muted">
             <span class="lang-vi">
-              Chọn 1 màu đẹp ở trên rồi bấm lưu — ảnh mới sẽ tự cập nhật lên toàn bộ Website (Trang chủ, Danh mục &amp; Chi tiết) và vẫn giữ ảnh gốc để khôi phục 1 chạm bất cứ lúc nào!
+              Chọn 1 màu ở trên — nếu còn sót vết màu cũ, bật <strong>🖌️ Bút tô bỏ màu cũ &amp; Blur</strong> để tô trực tiếp lên ảnh rồi bấm Lưu lâu&nbsp;dài (vẫn giữ ảnh gốc để khôi phục 1&nbsp;chạm &amp; lưu vào bảng thống&nbsp;kê <code>/admin</code>!).
             </span>
             <span class="lang-en">
-              Pick a clean shade above and save permanently across the entire storefront (with 1-click restore to original).
+              Pick a shade above, touch up any leftover spots with the Brush/Blur studio, then save permanently across the entire storefront (with 1-click restore &amp; full audit history in /admin).
             </span>
           </p>
         </div>
 
-        <label
-          id="studio-admin-base-orig-wrap"
-          class="hidden cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:border-amber-400 hover:text-ink"
-          title="Khi đổi sang màu lâu dài khác, tự lấy ảnh gốc ban đầu làm nền để hình in sắc nét 100% không bị giảm chất lượng"
-        >
-          <input id="studio-admin-use-orig-chk" type="checkbox" checked class="h-3.5 w-3.5 accent-amber-400" />
-          <span>🎨 Phối từ ảnh gốc ban đầu</span>
-        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <label
+            id="studio-admin-base-orig-wrap"
+            class="hidden cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:border-amber-400 hover:text-ink"
+            title="Khi đổi sang màu lâu dài khác, tự lấy ảnh gốc ban đầu làm nền để hình in sắc nét 100% không bị giảm chất lượng"
+          >
+            <input id="studio-admin-use-orig-chk" type="checkbox" checked class="h-3.5 w-3.5 accent-amber-400" />
+            <span>🎨 Phối từ ảnh gốc ban đầu</span>
+          </label>
+          <a
+            href="/admin#recolor-stats"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20"
+            title="Mở bảng thống kê, lịch sử đổi màu & khôi phục trong /admin"
+          >
+            📊 Bảng thống kê đổi màu ↗
+          </a>
+        </div>
+      </div>
+
+      <!-- Admin Retouch Brush & Old-Color Blur Toolbar -->
+      <div class="rounded-xl border border-cyan-400/40 bg-paper/85 p-2.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button
+            id="studio-brush-toggle-btn"
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-cyan-400/60 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-300 transition-all hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            🖌️ <span id="studio-brush-toggle-label">Bật Bút tô bỏ màu cũ &amp; Cọ Blur (Chỉnh tay)</span>
+          </button>
+
+          <span id="studio-brush-hint" class="text-[11px] text-muted">
+            Chọn 1 màu áo ở trên trước khi mở Bút chỉnh tay
+          </span>
+        </div>
+
+        <div id="studio-brush-panel" class="hidden space-y-2.5 border-t border-rule/60 pt-2.5">
+          <!-- 3 Brush Modes -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-brush-mode="erase-old"
+              class="studio-brush-mode-btn is-active cursor-pointer rounded-full border border-cyan-400/60 bg-cyan-500/20 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition-all"
+              title="Tô trực tiếp lên những vùng vải còn dính màu áo cũ để chuyển sạch sang màu áo mới"
+            >
+              🧹 Tô bỏ màu cũ (Ép thành vải mới)
+            </button>
+            <button
+              type="button"
+              data-brush-mode="blur-old"
+              class="studio-brush-mode-btn cursor-pointer rounded-full border border-amber-400/50 bg-paper-2 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-all hover:border-amber-400"
+              title="Tô mờ & khử ám màu sắc cũ tại các viền chuyển tiếp để không làm lẫn/ảnh hưởng mã màu áo mới"
+            >
+              🌫️ Cọ Blur (Tô mờ &amp; khử ám màu cũ)
+            </button>
+            <button
+              type="button"
+              data-brush-mode="protect-print"
+              class="studio-brush-mode-btn cursor-pointer rounded-full border border-pink-400/50 bg-paper-2 px-3 py-1.5 text-xs font-semibold text-pink-200 transition-all hover:border-pink-400"
+              title="Tô lại những chi tiết thuộc hình in DTG nếu lỡ tô nhầm vào hoa văn"
+            >
+              🛡️ Giữ nguyên hình in
+            </button>
+          </div>
+
+          <!-- Brush Size, Strength & Helpers -->
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted">
+            <label class="inline-flex items-center gap-2">
+              <span class="shrink-0 font-medium text-ink">Cỡ bút:</span>
+              <input id="studio-brush-size" type="range" min="8" max="90" value="28" class="w-24 accent-cyan-400 cursor-pointer" />
+              <span id="studio-brush-size-val" class="w-8 font-mono text-ink">28px</span>
+            </label>
+            <label class="inline-flex items-center gap-2">
+              <span class="shrink-0 font-medium text-ink">Độ mạnh:</span>
+              <input id="studio-brush-strength" type="range" min="25" max="100" value="85" class="w-20 accent-amber-400 cursor-pointer" />
+              <span id="studio-brush-strength-val" class="w-8 font-mono text-ink">85%</span>
+            </label>
+
+            <label class="inline-flex cursor-pointer items-center gap-1.5 text-ink">
+              <input id="studio-brush-zoom-chk" type="checkbox" class="h-3.5 w-3.5 accent-cyan-400" />
+              <span>🔍 Phóng to ảnh để tô nét nhỏ</span>
+            </label>
+            <label class="inline-flex cursor-pointer items-center gap-1.5 text-ink">
+              <input id="studio-brush-overlay-chk" type="checkbox" class="h-3.5 w-3.5 accent-pink-400" />
+              <span>👁️ Hiện lớp vùng bảo vệ / Blur</span>
+            </label>
+
+            <div class="ml-auto flex items-center gap-1.5">
+              <button
+                id="studio-brush-undo-btn"
+                type="button"
+                disabled
+                class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                ↩️ Hoàn tác (<span id="studio-brush-undo-count">0</span>)
+              </button>
+              <button
+                id="studio-brush-reset-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-rose-400/50 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20"
+              >
+                🗑️ Xóa nét vẽ tay
+              </button>
+            </div>
+          </div>
+
+          <p class="rounded-lg bg-cyan-500/8 px-2.5 py-1.5 text-[11px] leading-relaxed text-cyan-200/90">
+            💡 <strong>Mẹo tô đẹp như Photoshop:</strong> Dùng <strong>🧹 Tô bỏ màu cũ</strong> quét qua những vết đỏ/đen còn sót trên vải áo. Với viền bóng/viền mờ sát hình in mà tô bỏ chưa hết, chuyển sang <strong>🌫️ Cọ Blur</strong> tô nhẹ để làm mờ &amp; khử sạch ám màu cũ! Mọi nét tô sẽ được giữ nguyên 100% khi bấm <strong>💾 Lưu lâu dài</strong>.
+          </p>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -290,7 +393,27 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     <div class="relative flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
       <!-- PANEL 1: 3D RUNWAY WALKING MODEL -->
       <div id="studio-panel-3d" class="space-y-3">
-        <div class="relative h-[54vh] min-h-[340px] w-full overflow-hidden rounded-2xl border border-rule bg-gradient-to-b from-[#0d1424] via-[#121a2d] to-[#0a0f1c]">
+        <!-- Bold Playful Comedy Disclaimer Banner (Customer Smiles Guaranteed!) -->
+        <div class="rounded-2xl border-2 border-amber-400/75 bg-gradient-to-r from-amber-500/20 via-fuchsia-500/15 to-cyan-500/20 px-4 py-3 text-center shadow-lg">
+          <p class="copy-balance font-display text-base font-extrabold tracking-wide text-amber-200 sm:text-xl">
+            <span class="lang-vi">
+              😂 ĐÂY CHỈ LÀ TÍNH&nbsp;NĂNG GÂY&nbsp;HÀI — XIN VUI&nbsp;LÒNG ĐỪNG NÉM GẠCH&nbsp;ĐÁ AHIHI!&nbsp;🧱🤣
+            </span>
+            <span class="lang-en">
+              😂 JUST A FUN COMEDY DEMO — PLEASE DON&apos;T THROW BRICKS AT US AHIHI!&nbsp;🧱🤣
+            </span>
+          </p>
+          <p class="copy-readable mt-1 text-[11px] text-ink/85 sm:text-xs">
+            <span class="lang-vi">
+              Hoa&nbsp;văn đã tự tách&nbsp;nền in lên áo người&nbsp;mẫu 3D đang di&nbsp;chuyển • Muốn thử chuẩn form thật, bấm tab <strong>📷 Camera thử&nbsp;áo AR</strong> hoặc xem ảnh chụp thật&nbsp;nhé!
+            </span>
+            <span class="lang-en">
+              Auto-cutout artwork printed live on our walking 3D model • Try <strong>📷 Camera AR</strong> or real photos for true fit!
+            </span>
+          </p>
+        </div>
+
+        <div class="relative h-[50vh] min-h-[330px] w-full overflow-hidden rounded-2xl border border-rule bg-gradient-to-b from-[#0d1424] via-[#121a2d] to-[#0a0f1c]">
           <div id="studio-three-mount" class="h-full w-full"></div>
           <div
             id="studio-3d-loader"
@@ -298,8 +421,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           >
             <div class="mb-2 text-3xl animate-bounce">🕺</div>
             <p class="text-xs font-semibold text-accent">
-              <span class="lang-vi">Đang khởi tạo sàn diễn Người mẫu 3D...</span>
-              <span class="lang-en">Loading 3D Runway Studio...</span>
+              <span class="lang-vi">Đang tách&nbsp;nền hoa&nbsp;văn &amp; khởi&nbsp;tạo sàn diễn Người&nbsp;mẫu 3D...</span>
+              <span class="lang-en">Extracting artwork &amp; loading 3D Runway Studio...</span>
             </p>
           </div>
           <div class="pointer-events-none absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] text-white/85 backdrop-blur-sm">
@@ -426,6 +549,47 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     transform: scale(1.06);
   }
 
+  .studio-brush-mode-btn.is-active {
+    box-shadow: 0 0 0 2px var(--color-accent);
+    transform: scale(1.02);
+  }
+
+  :global(#detail-recolor-canvas.itsme-brush-active) {
+    cursor: crosshair !important;
+    touch-action: none;
+  }
+
+  :global(.product-card-stage.itsme-brush-stage-active) {
+    outline: 2px dashed rgba(56, 189, 248, 0.8);
+    outline-offset: -3px;
+    position: relative;
+  }
+
+  :global(.product-card-stage.itsme-brush-zoomed) {
+    overflow: auto !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+  }
+
+  :global(.product-card-stage.itsme-brush-zoomed #detail-recolor-canvas) {
+    max-height: none !important;
+    max-width: none !important;
+    width: 155% !important;
+    height: auto !important;
+  }
+
+  :global(#itsme-brush-cursor-ring) {
+    position: fixed;
+    pointer-events: none;
+    z-index: 80;
+    border-radius: 9999px;
+    border: 2px solid #38bdf8;
+    background: rgba(56, 189, 248, 0.14);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
+    display: none;
+  }
+
   .studio-glow-btn::after {
     content: '';
     position: absolute;
@@ -448,11 +612,19 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
   import {
     analyzeShirtImage,
     buildFabricMask,
+    cloneRetouchLayer,
+    createRetouchLayer,
+    extractArtworkCanvas,
+    paintRetouchStroke,
     renderRecoloredShirt,
+    resampleRetouchLayer,
+    type RetouchBrushMode,
+    type ShirtRetouchLayer,
     type ShirtSourceAnalysis,
   } from '../utils/shirt-recolor-engine';
 
   const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+  const ADMIN_MEDIA_OVERRIDES_KEY = 'itsme-admin-media-overrides-v1';
 
   interface ShirtColor {
     id: string;
@@ -493,7 +665,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     const resetColorBtn = document.getElementById('studio-reset-color-btn');
     const downloadColorBtn = document.getElementById('studio-download-color-btn');
 
-    // Admin Permanent Recolor UI refs
+    // Admin Permanent Recolor + Brush/Blur Studio UI refs
     const adminBar = document.getElementById('studio-admin-bar');
     const adminOverrideBadge = document.getElementById('studio-admin-override-badge');
     const adminBaseOrigWrap = document.getElementById('studio-admin-base-orig-wrap');
@@ -505,6 +677,22 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     const adminReauthPw = document.getElementById('studio-admin-reauth-pw') as HTMLInputElement | null;
     const adminReauthBtn = document.getElementById('studio-admin-reauth-btn') as HTMLButtonElement | null;
     const adminReauthCancel = document.getElementById('studio-admin-reauth-cancel');
+
+    const brushToggleBtn = document.getElementById('studio-brush-toggle-btn') as HTMLButtonElement | null;
+    const brushToggleLabel = document.getElementById('studio-brush-toggle-label');
+    const brushHintEl = document.getElementById('studio-brush-hint');
+    const brushPanel = document.getElementById('studio-brush-panel');
+    const brushSizeInput = document.getElementById('studio-brush-size') as HTMLInputElement | null;
+    const brushSizeVal = document.getElementById('studio-brush-size-val');
+    const brushStrengthInput = document.getElementById('studio-brush-strength') as HTMLInputElement | null;
+    const brushStrengthVal = document.getElementById('studio-brush-strength-val');
+    const brushZoomChk = document.getElementById('studio-brush-zoom-chk') as HTMLInputElement | null;
+    const brushOverlayChk = document.getElementById('studio-brush-overlay-chk') as HTMLInputElement | null;
+    const brushUndoBtn = document.getElementById('studio-brush-undo-btn') as HTMLButtonElement | null;
+    const brushUndoCount = document.getElementById('studio-brush-undo-count');
+    const brushResetBtn = document.getElementById('studio-brush-reset-btn') as HTMLButtonElement | null;
+    const zoomTriggerBtn = recolorCanvas?.closest<HTMLButtonElement>('.zoom-trigger') || null;
+    const stageCardEl = recolorCanvas?.closest<HTMLElement>('.product-card-stage') || null;
 
     let palette: ShirtColor[] = [];
     try { palette = JSON.parse(root.dataset.defaultColors || '[]'); } catch {}
@@ -519,6 +707,29 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     let customModel3dUrl = '';
     let customColorRaf = 0;
     let pendingAdminRetryAction: (() => Promise<void>) | null = null;
+
+    // Admin Brush & Old-Color Blur State
+    let brushActive = false;
+    let brushMode: RetouchBrushMode = 'erase-old';
+    let retouchLayer: ShirtRetouchLayer | null = null;
+    let retouchUndoStack: ShirtRetouchLayer[] = [];
+    let totalBrushStrokes = 0;
+    let brushPointerDown = false;
+    let lastBrushPt: { x: number; y: number } | null = null;
+    let brushRenderRaf = 0;
+    let brushCursorEl: HTMLDivElement | null = null;
+    let stageBannerEl: HTMLDivElement | null = null;
+
+    function normalizeHexColor(raw: string): string {
+      const s = String(raw || '').trim().replace(/^#/, '');
+      if (/^[0-9a-f]{3}$/i.test(s)) {
+        return '#' + s.split('').map((c) => c + c).join('').toUpperCase();
+      }
+      if (/^[0-9a-f]{6}$/i.test(s)) {
+        return '#' + s.toUpperCase();
+      }
+      return '#18191D';
+    }
 
     function getAdminToken(): string {
       try {
@@ -535,10 +746,48 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       return Boolean(entry && typeof entry.o === 'string' && entry.o.trim());
     }
 
+    function resolveTrueOriginalUrl(): string {
+      const r2Key = (root.dataset.r2Key || mainImg?.dataset.r2Key || '').trim().replace(/^\/+/, '');
+      if (r2Key) return `https://img.itsme.style/${r2Key}`;
+      const cld = (mainImg?.dataset.cldSrc || '').trim();
+      if (cld) return cld;
+      const dId = (root.dataset.driveId || mainImg?.dataset.driveId || '').trim();
+      if (dId) return `https://lh3.googleusercontent.com/d/${encodeURIComponent(dId)}=w1200`;
+      return root.dataset.imageSrc || '';
+    }
+
+    function syncBrushUIState() {
+      const canBrush = Boolean(getAdminToken() && selectedColor && sourceAnalysis);
+      if (brushToggleBtn) brushToggleBtn.disabled = !canBrush;
+      if (!canBrush && brushActive) {
+        setBrushModeActive(false);
+      }
+      if (brushHintEl) {
+        if (!selectedColor) {
+          brushHintEl.textContent = 'Chọn 1 màu áo ở trên trước khi bật Bút chỉnh tay';
+        } else if (retouchLayer && (retouchLayer.hasOverride || retouchLayer.hasBlur)) {
+          const tags = [
+            retouchLayer.hasOverride ? 'Bút tô màu' : '',
+            retouchLayer.hasBlur ? 'Cọ Blur khử ám' : '',
+          ].filter(Boolean).join(' + ');
+          brushHintEl.textContent = `✨ Đã chỉnh tay (${totalBrushStrokes} nét • ${tags}) — sẽ giữ nguyên khi Lưu lâu dài!`;
+        } else {
+          brushHintEl.textContent = brushActive
+            ? '🖌️ Kéo trực tiếp chuột/tay lên ảnh áo phía trên để tô!'
+            : 'Có thể bật Bút chỉnh tay nếu còn sót vết màu cũ hoặc cần Blur viền';
+        }
+      }
+      if (brushUndoBtn) brushUndoBtn.disabled = retouchUndoStack.length === 0;
+      if (brushUndoCount) brushUndoCount.textContent = String(retouchUndoStack.length);
+    }
+
     function syncAdminBarUI() {
       const isAdmin = Boolean(getAdminToken());
       adminBar?.classList.toggle('hidden', !isAdmin);
-      if (!isAdmin) return;
+      if (!isAdmin) {
+        if (brushActive) setBrushModeActive(false);
+        return;
+      }
       const hasOv = hasPermanentOverride();
       adminOverrideBadge?.classList.toggle('hidden', !hasOv);
       adminRestoreBtn?.classList.toggle('hidden', !hasOv);
@@ -547,9 +796,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       if (adminSavePermBtn) {
         adminSavePermBtn.disabled = !selectedColor;
         adminSavePermBtn.title = selectedColor
-          ? `Lưu màu "${selectedColor.nameVi}" làm màu hiển thị lâu dài cho mẫu ${getCode()} trên toàn bộ Website`
+          ? `Lưu màu "${selectedColor.nameVi}" (${normalizeHexColor(selectedColor.hex)}) làm màu hiển thị lâu dài cho mẫu ${getCode()} trên toàn bộ Website`
           : 'Hãy chạm chọn 1 màu vải áo ở phía trên trước khi bấm Lưu lâu dài!';
       }
+      syncBrushUIState();
     }
 
     function isEn() {
@@ -571,6 +821,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       cachedMask = null;
       cachedMaskKey = '';
       liveShirtCanvas = null;
+      retouchLayer = null;
+      retouchUndoStack = [];
+      totalBrushStrokes = 0;
+      if (brushActive) setBrushModeActive(false);
     }
 
     function buildStorageWithoutOverride() {
@@ -687,6 +941,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       syncAdminBarUI();
 
       if (!color) {
+        if (brushActive) setBrushModeActive(false);
         if (recolorCanvas) recolorCanvas.classList.add('hidden');
         if (mainImg) mainImg.classList.remove('hidden');
         if (zoomImg && mainImg) zoomImg.src = mainImg.src;
@@ -699,11 +954,12 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       if (colorStatusEl) colorStatusEl.textContent = isEn() ? 'Applying fabric dye...' : 'Đang đổi màu vải...';
 
       try {
-        // Priority 1: Studio Mode (Real Print PNG over Real Color Mockup if available)
-        let outCanvas = await tryStudioOverlayComposite(color);
+        // Priority 1: Studio Mode (Real Print PNG over Real Color Mockup if available — skip if Admin has manual retouch strokes)
+        const hasManualRetouch = Boolean(retouchLayer && (retouchLayer.hasOverride || retouchLayer.hasBlur));
+        let outCanvas = hasManualRetouch ? null : await tryStudioOverlayComposite(color);
         let usedStudioOverlay = Boolean(outCanvas);
 
-        // Priority 2: 2-Pass Flood-Fill & Chromaticity Engine (cached mask -> <15ms!)
+        // Priority 2: Studio-Grade CIELAB + Flood-Fill + Admin Retouch/Blur Engine (<20ms cached!)
         if (!outCanvas) {
           await ensureSourceCanvas();
           const an = sourceAnalysis!;
@@ -714,7 +970,13 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
             cachedMask = buildFabricMask(an, sensitivity, fillGaps);
             cachedMaskKey = nextMaskKey;
           }
-          outCanvas = renderRecoloredShirt(an, cachedMask, color.hex);
+          if (!retouchLayer || retouchLayer.width !== an.width || retouchLayer.height !== an.height) {
+            retouchLayer = createRetouchLayer(an.width, an.height);
+            retouchUndoStack = [];
+            totalBrushStrokes = 0;
+          }
+          const showMask = Boolean(brushActive && brushOverlayChk?.checked);
+          outCanvas = renderRecoloredShirt(an, cachedMask, normalizeHexColor(color.hex), undefined, retouchLayer, showMask);
         }
 
         liveShirtCanvas = outCanvas;
@@ -728,14 +990,19 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           mainImg.classList.add('hidden');
           recolorCanvas.classList.remove('hidden');
           if (zoomImg) {
-            try { zoomImg.src = outCanvas.toDataURL('image/png'); } catch {}
+            try { zoomImg.src = outCanvas.toDataURL('image/webp', 0.9); } catch {
+              try { zoomImg.src = outCanvas.toDataURL('image/png'); } catch {}
+            }
           }
         }
 
+        syncBrushUIState();
         if (colorStatusEl) {
           colorStatusEl.textContent = usedStudioOverlay
             ? isEn() ? '✓ Studio Mockup HD' : '✓ Phôi áo thật HD'
-            : isEn() ? '✓ 100% print protected' : '✓ Đã bảo vệ 100% hình in';
+            : hasManualRetouch
+              ? isEn() ? '✓ Print protected + Admin retouch' : '✓ Đã bảo vệ hình in + Nét chỉnh tay Admin'
+              : isEn() ? '✓ 100% print protected (Lab AI)' : '✓ Đã tách nền bảo vệ hình in chuẩn Studio';
         }
         update3DShirtTexture();
       } catch {
@@ -745,6 +1012,21 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
             : '⚠️ Đang thử tải lại nguồn ảnh...';
         }
       }
+    }
+
+    function rerenderLiveBrushPreview() {
+      if (!selectedColor || !sourceAnalysis || !cachedMask || !recolorCanvas) return;
+      const showMask = Boolean(brushActive && brushOverlayChk?.checked);
+      const outCanvas = renderRecoloredShirt(
+        sourceAnalysis,
+        cachedMask,
+        normalizeHexColor(selectedColor.hex),
+        recolorCanvas,
+        retouchLayer,
+        showMask,
+      );
+      liveShirtCanvas = outCanvas;
+      syncBrushUIState();
     }
 
     // Hold-to-Compare Original vs Recolored
@@ -819,7 +1101,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       syncSwatchHighlights();
     }
 
-    // Export Watermarked Studio Card (Viral Traffic Engine: itsme.style!)
+    // Export Watermarked Studio Card (Blob-based download -> never fails silently on large HD canvases!)
     function downloadCanvasWithWatermark(sourceCanvas: HTMLCanvasElement, suffix: string) {
       const curCode = getCode();
       const pad = 44;
@@ -848,18 +1130,37 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
-      const colorNote = selectedColor ? ` • Màu vải: ${selectedColor.nameVi}` : '';
+      const colorNote = selectedColor ? ` • Màu vải: ${selectedColor.nameVi} (${normalizeHexColor(selectedColor.hex)})` : '';
       ctx.fillText(`ITSME DTG STUDIO — Mẫu ${curCode}${colorNote}`, 28, outH - 40);
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '15px system-ui, -apple-system, sans-serif';
       ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${getZaloPhone()}`, 28, outH - 14);
 
-      const a = document.createElement('a');
-      a.download = `${curCode.toLowerCase()}-${suffix}-itsme-style.png`;
-      a.href = exp.toDataURL('image/png');
-      a.click();
-      toast('✅ Đã tải ảnh kèm thông tin itsme.style — chia sẻ ngay cho bạn bè nhé!');
+      const fileName = `${curCode.toLowerCase()}-${suffix}-itsme-style.png`;
+      const triggerHref = (href: string, revoke?: () => void) => {
+        const a = document.createElement('a');
+        a.download = fileName;
+        a.href = href;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) window.setTimeout(revoke, 4000);
+        toast('✅ Đã tải ảnh kèm thông tin itsme.style — chia sẻ ngay cho bạn bè nhé!');
+      };
+
+      if (exp.toBlob) {
+        exp.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            triggerHref(url, () => URL.revokeObjectURL(url));
+          } else {
+            triggerHref(exp.toDataURL('image/png'));
+          }
+        }, 'image/png');
+      } else {
+        triggerHref(exp.toDataURL('image/png'));
+      }
     }
 
     openColorBtn?.addEventListener('click', () => {
@@ -887,34 +1188,334 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       }
     });
 
+    // ==================== ADMIN INTERACTIVE BRUSH & BLUR STUDIO ====================
+    function ensureBrushCursor(): HTMLDivElement {
+      if (!brushCursorEl) {
+        let existing = document.getElementById('itsme-brush-cursor-ring') as HTMLDivElement | null;
+        if (!existing) {
+          existing = document.createElement('div');
+          existing.id = 'itsme-brush-cursor-ring';
+          document.body.appendChild(existing);
+        }
+        brushCursorEl = existing;
+      }
+      return brushCursorEl;
+    }
+
+    function updateStageBrushBanner() {
+      if (!stageCardEl) return;
+      if (!brushActive) {
+        stageBannerEl?.remove();
+        stageBannerEl = null;
+        return;
+      }
+      if (!stageBannerEl) {
+        stageBannerEl = document.createElement('div');
+        stageBannerEl.className =
+          'absolute top-2.5 inset-x-2.5 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/60 bg-paper/92 px-3 py-1.5 text-[11px] text-ink shadow-lg backdrop-blur-md';
+        stageBannerEl.innerHTML = `
+          <span class="font-semibold text-cyan-300" data-stage-brush-label>🧹 Đang bật Bút tô bỏ màu cũ — kéo trực tiếp lên áo!</span>
+          <button type="button" data-stage-brush-off class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-[10px] font-semibold text-ink hover:border-amber-400">✕ Tắt bút</button>
+        `;
+        stageBannerEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+        stageBannerEl.querySelector('[data-stage-brush-off]')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setBrushModeActive(false);
+        });
+        stageCardEl.appendChild(stageBannerEl);
+      }
+      const lbl = stageBannerEl.querySelector('[data-stage-brush-label]');
+      if (lbl) {
+        lbl.textContent =
+          brushMode === 'erase-old'
+            ? '🧹 Đang bật Bút tô bỏ màu cũ — kéo lên vết màu cũ để chuyển sạch sang màu mới!'
+            : brushMode === 'blur-old'
+              ? '🌫️ Đang bật Cọ Blur — kéo nhẹ lên viền/vết ám màu cũ để làm mờ & khử sạch!'
+              : '🛡️ Đang bật Bút giữ hình in — kéo lên chi tiết hoa văn muốn bảo vệ!';
+      }
+    }
+
+    function setBrushModeActive(active: boolean) {
+      brushActive = Boolean(active && getAdminToken() && selectedColor && sourceAnalysis);
+      document.body.dataset.itsmeBrushActive = brushActive ? 'true' : 'false';
+      brushPanel?.classList.toggle('hidden', !brushActive);
+      if (brushToggleLabel) {
+        brushToggleLabel.textContent = brushActive
+          ? 'Đang mở Bút tô & Cọ Blur (Bấm để đóng)'
+          : 'Bật Bút tô bỏ màu cũ & Cọ Blur (Chỉnh tay)';
+      }
+      brushToggleBtn?.classList.toggle('bg-cyan-400', brushActive);
+      brushToggleBtn?.classList.toggle('text-stone-950', brushActive);
+      brushToggleBtn?.classList.toggle('bg-cyan-500/15', !brushActive);
+      brushToggleBtn?.classList.toggle('text-cyan-300', !brushActive);
+
+      recolorCanvas?.classList.toggle('itsme-brush-active', brushActive);
+      stageCardEl?.classList.toggle('itsme-brush-stage-active', brushActive);
+      if (!brushActive) {
+        stageCardEl?.classList.remove('itsme-brush-zoomed');
+        if (brushZoomChk) brushZoomChk.checked = false;
+        if (brushCursorEl) brushCursorEl.style.display = 'none';
+      }
+
+      if (zoomTriggerBtn) {
+        if (brushActive) {
+          zoomTriggerBtn.removeAttribute('popovertarget');
+        } else {
+          zoomTriggerBtn.setAttribute('popovertarget', 'image-zoom');
+        }
+      }
+
+      updateStageBrushBanner();
+      syncBrushUIState();
+      if (selectedColor && sourceAnalysis && cachedMask) {
+        rerenderLiveBrushPreview();
+      }
+    }
+
+    function mapPointerToCanvasXY(ev: PointerEvent): { x: number; y: number; scaleToCss: number } | null {
+      if (!recolorCanvas || !sourceAnalysis) return null;
+      const rect = recolorCanvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const x = ((ev.clientX - rect.left) / rect.width) * sourceAnalysis.width;
+      const y = ((ev.clientY - rect.top) / rect.height) * sourceAnalysis.height;
+      return { x, y, scaleToCss: rect.width / Math.max(1, sourceAnalysis.width) };
+    }
+
+    function updateBrushCursorRing(ev: PointerEvent) {
+      if (!brushActive || !recolorCanvas || !sourceAnalysis) {
+        if (brushCursorEl) brushCursorEl.style.display = 'none';
+        return;
+      }
+      const mapped = mapPointerToCanvasXY(ev);
+      if (!mapped) return;
+      const cur = ensureBrushCursor();
+      const radiusPx = Number(brushSizeInput?.value || 28);
+      const diamCss = Math.max(10, Math.round(radiusPx * 2 * mapped.scaleToCss));
+      cur.style.display = 'block';
+      cur.style.width = `${diamCss}px`;
+      cur.style.height = `${diamCss}px`;
+      cur.style.left = `${ev.clientX}px`;
+      cur.style.top = `${ev.clientY}px`;
+      if (brushMode === 'erase-old') {
+        cur.style.borderColor = '#38bdf8';
+        cur.style.background = 'rgba(56, 189, 248, 0.16)';
+      } else if (brushMode === 'blur-old') {
+        cur.style.borderColor = '#fbbf24';
+        cur.style.background = 'rgba(251, 191, 36, 0.20)';
+      } else {
+        cur.style.borderColor = '#f472b6';
+        cur.style.background = 'rgba(244, 114, 182, 0.18)';
+      }
+    }
+
+    if (recolorCanvas) {
+      recolorCanvas.addEventListener('click', (ev) => {
+        if (brushActive) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      });
+
+      recolorCanvas.addEventListener('pointerdown', (ev: PointerEvent) => {
+        if (!brushActive || !sourceAnalysis || !selectedColor) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const pt = mapPointerToCanvasXY(ev);
+        if (!pt) return;
+
+        if (!retouchLayer || retouchLayer.width !== sourceAnalysis.width || retouchLayer.height !== sourceAnalysis.height) {
+          retouchLayer = createRetouchLayer(sourceAnalysis.width, sourceAnalysis.height);
+        }
+        // Snapshot for Undo (keep max 20 strokes)
+        retouchUndoStack.push(cloneRetouchLayer(retouchLayer));
+        if (retouchUndoStack.length > 20) retouchUndoStack.shift();
+
+        brushPointerDown = true;
+        lastBrushPt = { x: pt.x, y: pt.y };
+        totalBrushStrokes++;
+        try { recolorCanvas.setPointerCapture(ev.pointerId); } catch {}
+
+        const rad = Number(brushSizeInput?.value || 28);
+        const str = Number(brushStrengthInput?.value || 85) / 100;
+        paintRetouchStroke(retouchLayer, pt.x, pt.y, pt.x, pt.y, rad, brushMode, str);
+        rerenderLiveBrushPreview();
+        updateBrushCursorRing(ev);
+      });
+
+      recolorCanvas.addEventListener('pointermove', (ev: PointerEvent) => {
+        if (!brushActive) return;
+        updateBrushCursorRing(ev);
+        if (!brushPointerDown || !lastBrushPt || !retouchLayer) return;
+        ev.preventDefault();
+        const pt = mapPointerToCanvasXY(ev);
+        if (!pt) return;
+        const rad = Number(brushSizeInput?.value || 28);
+        const str = Number(brushStrengthInput?.value || 85) / 100;
+        paintRetouchStroke(retouchLayer, lastBrushPt.x, lastBrushPt.y, pt.x, pt.y, rad, brushMode, str);
+        lastBrushPt = { x: pt.x, y: pt.y };
+
+        if (!brushRenderRaf) {
+          brushRenderRaf = requestAnimationFrame(() => {
+            brushRenderRaf = 0;
+            rerenderLiveBrushPreview();
+          });
+        }
+      });
+
+      const endBrushStroke = (ev: PointerEvent) => {
+        if (!brushPointerDown) return;
+        brushPointerDown = false;
+        lastBrushPt = null;
+        try { recolorCanvas.releasePointerCapture(ev.pointerId); } catch {}
+        rerenderLiveBrushPreview();
+        update3DShirtTexture();
+      };
+      recolorCanvas.addEventListener('pointerup', endBrushStroke);
+      recolorCanvas.addEventListener('pointercancel', endBrushStroke);
+      recolorCanvas.addEventListener('pointerleave', () => {
+        if (brushCursorEl) brushCursorEl.style.display = 'none';
+      });
+    }
+
+    brushToggleBtn?.addEventListener('click', () => {
+      if (!selectedColor) {
+        toast('🎨 Hãy chạm chọn 1 màu vải áo ở trên trước khi bật Bút chỉnh tay nhé!');
+        return;
+      }
+      setBrushModeActive(!brushActive);
+      if (brushActive) {
+        stageCardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-brush-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = (btn.dataset.brushMode || 'erase-old') as RetouchBrushMode;
+        brushMode = m;
+        document.querySelectorAll<HTMLButtonElement>('[data-brush-mode]').forEach((b) => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        updateStageBrushBanner();
+      });
+    });
+
+    brushSizeInput?.addEventListener('input', () => {
+      if (brushSizeVal) brushSizeVal.textContent = `${brushSizeInput.value}px`;
+    });
+    brushStrengthInput?.addEventListener('input', () => {
+      if (brushStrengthVal) brushStrengthVal.textContent = `${brushStrengthInput.value}%`;
+    });
+    brushZoomChk?.addEventListener('change', () => {
+      stageCardEl?.classList.toggle('itsme-brush-zoomed', Boolean(brushZoomChk.checked && brushActive));
+    });
+    brushOverlayChk?.addEventListener('change', () => {
+      rerenderLiveBrushPreview();
+    });
+    brushUndoBtn?.addEventListener('click', () => {
+      if (retouchUndoStack.length === 0) return;
+      retouchLayer = retouchUndoStack.pop()!;
+      totalBrushStrokes = Math.max(0, totalBrushStrokes - 1);
+      rerenderLiveBrushPreview();
+      update3DShirtTexture();
+    });
+    brushResetBtn?.addEventListener('click', () => {
+      if (!sourceAnalysis) return;
+      retouchLayer = createRetouchLayer(sourceAnalysis.width, sourceAnalysis.height);
+      retouchUndoStack = [];
+      totalBrushStrokes = 0;
+      rerenderLiveBrushPreview();
+      update3DShirtTexture();
+      toast('🗑️ Đã xóa sạch các nét tô tay — quay lại kết quả tách nền tự động!');
+    });
+
     // ==================== ADMIN PERMANENT RECOLOR & RESTORE HANDLERS ====================
-    function clearLocalSiteConfigCaches() {
+    function persistLocalOverrideInBrowserCache(
+      code: string,
+      overrideUrl: string | null,
+      serverStorage?: any,
+      serverUpdatedAt?: string,
+    ) {
+      const norm = normalizeDesignCode(code);
+      const nowIso = serverUpdatedAt || new Date().toISOString();
+      const nowMs = Date.now();
+
+      // 1. Persist durable short-lived Admin media override map so stale R2 Edge can NEVER overwrite fresh Admin saves!
       try {
+        const rawOv = localStorage.getItem(ADMIN_MEDIA_OVERRIDES_KEY);
+        const ovMap = rawOv ? JSON.parse(rawOv) : {};
+        ovMap[norm] = { o: overrideUrl || null, savedAt: nowMs };
+        localStorage.setItem(ADMIN_MEDIA_OVERRIDES_KEY, JSON.stringify(ovMap));
+      } catch {}
+
+      // 2. Update in-memory AND localStorage site config directly (instead of wiping it and triggering stale Edge load!)
+      const cfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
+      const nextStorage = serverStorage
+        ? { ...serverStorage, mediaMap: { ...(cfg.storage?.mediaMap || {}), ...(serverStorage.overrideMap || serverStorage.mediaMap || {}) } }
+        : { ...(cfg.storage || {}), mediaMap: { ...(cfg.storage?.mediaMap || {}) } };
+
+      if (overrideUrl) {
+        nextStorage.mediaMap[norm] = { ...(nextStorage.mediaMap[norm] || {}), o: overrideUrl };
+      } else if (nextStorage.mediaMap[norm]) {
+        const { o: _removed, ...rest } = nextStorage.mediaMap[norm];
+        nextStorage.mediaMap[norm] = rest;
+      }
+
+      cfg.storage = nextStorage;
+      cfg.updatedAt = nowIso;
+      cfg.fetchedAt = nowMs;
+      (window as any).__ITSME_LIVE_CONFIG__ = cfg;
+
+      try {
+        localStorage.setItem(siteCacheKey, JSON.stringify(cfg));
         localStorage.removeItem('itsme-site-config-v3');
         localStorage.removeItem('itsme-site-config-v4');
         localStorage.removeItem('itsme-site-config-v5');
-        localStorage.removeItem(siteCacheKey);
+        // Force LuckyDraw to allow immediate fresh GAS sync on next navigation
+        sessionStorage.removeItem('itsme-last-gas-sync-at');
       } catch {}
+
+      window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: cfg }));
     }
 
-    function encodeCanvasForPermanentUpload(canvas: HTMLCanvasElement): { base64: string; mimeType: string } {
-      let dataUrl = '';
-      try {
-        dataUrl = canvas.toDataURL('image/webp', 0.92);
-      } catch {}
-      if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
-        dataUrl = canvas.toDataURL('image/png');
-      }
-      const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-      return {
-        mimeType: m ? m[1] : 'image/webp',
-        base64: m ? m[2] : '',
+    function encodeCanvasForPermanentUpload(canvas: HTMLCanvasElement): { base64: string; mimeType: string; bytes: number } {
+      // Adaptive quality encoding so output is always sharp WebP AND guaranteed under GAS safe POST limit (<1.6MB)
+      const tryEncode = (target: HTMLCanvasElement, mime: string, q?: number) => {
+        try {
+          const dataUrl = q !== undefined ? target.toDataURL(mime, q) : target.toDataURL(mime);
+          const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+          if (!m || !m[2]) return null;
+          return { mimeType: m[1], base64: m[2], bytes: Math.floor((m[2].length * 3) / 4) };
+        } catch {
+          return null;
+        }
       };
+
+      for (const q of [0.90, 0.84, 0.76]) {
+        const res = tryEncode(canvas, 'image/webp', q);
+        if (res && res.mimeType === 'image/webp' && res.bytes <= 1_650_000) {
+          return res;
+        }
+      }
+
+      // Fallback for older browsers without WebP canvas encoder -> crisp PNG (auto-downscale if >1.8MB)
+      const pngFull = tryEncode(canvas, 'image/png');
+      if (pngFull && pngFull.bytes <= 1_850_000) return pngFull;
+
+      const scaled = document.createElement('canvas');
+      const factor = Math.min(1, 900 / Math.max(canvas.width, canvas.height));
+      scaled.width = Math.max(1, Math.round(canvas.width * factor));
+      scaled.height = Math.max(1, Math.round(canvas.height * factor));
+      scaled.getContext('2d')!.drawImage(canvas, 0, 0, scaled.width, scaled.height);
+      return tryEncode(scaled, 'image/webp', 0.86) || tryEncode(scaled, 'image/png') || { mimeType: 'image/png', base64: '', bytes: 0 };
     }
 
     async function renderHighResPermanentCanvas(color: ShirtColor): Promise<HTMLCanvasElement> {
-      const studioOv = await tryStudioOverlayComposite(color);
-      if (studioOv) return studioOv;
+      const hasManualRetouch = Boolean(retouchLayer && (retouchLayer.hasOverride || retouchLayer.hasBlur));
+      if (!hasManualRetouch) {
+        const studioOv = await tryStudioOverlayComposite(color);
+        if (studioOv) return studioOv;
+      }
 
       const wantOrigBase = Boolean(hasPermanentOverride() && adminUseOrigChk?.checked);
       const storageToUse = wantOrigBase
@@ -935,7 +1536,9 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       const sensitivity = Number(protectSlider?.value || 40);
       const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
       const hiMask = buildFabricMask(hiAn, sensitivity, fillGaps);
-      return renderRecoloredShirt(hiAn, hiMask, color.hex);
+      // Upscale Admin's custom Brush & Blur retouch layer seamlessly onto 1200px output!
+      const hiRetouch = resampleRetouchLayer(retouchLayer, hiAn.width, hiAn.height);
+      return renderRecoloredShirt(hiAn, hiMask, normalizeHexColor(color.hex), undefined, hiRetouch, false);
     }
 
     async function callAdminEndpoint(payload: Record<string, any>): Promise<any> {
@@ -947,22 +1550,12 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ ...payload, token }),
       });
-      return await res.json();
-    }
-
-    function applyPermanentOverrideToLocalConfig(code: string, overrideUrl: string | null) {
-      const norm = normalizeDesignCode(code);
-      const cfg = (window as any).__ITSME_LIVE_CONFIG__;
-      if (cfg) {
-        cfg.storage = cfg.storage || {};
-        cfg.storage.mediaMap = cfg.storage.mediaMap || {};
-        if (overrideUrl) {
-          cfg.storage.mediaMap[norm] = { ...(cfg.storage.mediaMap[norm] || {}), o: overrideUrl };
-        } else if (cfg.storage.mediaMap[norm]) {
-          delete cfg.storage.mediaMap[norm].o;
-        }
+      const txt = await res.text();
+      try {
+        return JSON.parse(txt);
+      } catch {
+        throw new Error(`Máy chủ Google Apps Script trả về dữ liệu không hợp lệ (${res.status}). Hãy kiểm tra đã Deploy bản Code.gs mới nhất chưa!`);
       }
-      clearLocalSiteConfigCaches();
     }
 
     async function runAdminSavePermanentColor() {
@@ -970,39 +1563,57 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         toast('🎨 Hãy chạm chọn 1 màu vải áo ở phía trên trước khi lưu lâu dài nhé!');
         return;
       }
-      const curColor = selectedColor;
+      const curColor = {
+        ...selectedColor,
+        hex: normalizeHexColor(selectedColor.hex),
+      };
       const curCode = getCode();
+      const usedBrush = Boolean(retouchLayer?.hasOverride);
+      const usedBlur = Boolean(retouchLayer?.hasBlur);
+      const retouchSummary =
+        usedBrush || usedBlur
+          ? `\n• Có kèm chỉnh tay Admin: ${[usedBrush ? 'Bút tô màu cũ' : '', usedBlur ? 'Cọ Blur khử ám' : ''].filter(Boolean).join(' + ')} (${totalBrushStrokes} nét).`
+          : '';
       const confirmed = window.confirm(
-        `Lưu màu "${curColor.nameVi}" (${curColor.hex}) làm màu hiển thị LÂU DÀI cho mẫu ${curCode} trên toàn bộ Website?\n\n• Ảnh mới sẽ hiện trên Trang chủ, Danh mục & Trang chi tiết.\n• Ảnh gốc ban đầu vẫn được giữ an toàn để bạn khôi phục bất cứ lúc nào!`,
+        `Lưu màu "${curColor.nameVi}" (${curColor.hex}) làm màu hiển thị LÂU DÀI cho mẫu ${curCode} trên toàn bộ Website?${retouchSummary}\n\n• Ảnh mới sẽ hiện trên Trang chủ, Danh mục & Trang chi tiết.\n• Hệ thống tự lưu dấu vào Bảng Thống Kê Đổi Màu (/admin & Sheet 12) và giữ 100% ảnh gốc để khôi phục 1 chạm bất cứ lúc nào!`,
       );
       if (!confirmed) return;
 
+      if (brushActive) setBrushModeActive(false);
       if (adminSavePermBtn) adminSavePermBtn.disabled = true;
       if (adminRestoreBtn) adminRestoreBtn.disabled = true;
       if (adminStatusEl) {
         adminStatusEl.className = 'text-[11px] font-medium text-amber-300';
-        adminStatusEl.textContent = '⏳ Đang xuất ảnh WebP sắc nét & đẩy lên Cloudflare R2...';
+        adminStatusEl.textContent = '⏳ Đang xuất ảnh 1200px sắc nét (kèm nét Bút/Blur) & đồng bộ lưu trữ...';
       }
 
       try {
         const hiCanvas = await renderHighResPermanentCanvas(curColor);
-        const { base64, mimeType } = encodeCanvasForPermanentUpload(hiCanvas);
-        if (!base64) throw new Error('Không xuất được dữ liệu ảnh phối màu.');
+        const { base64, mimeType, bytes } = encodeCanvasForPermanentUpload(hiCanvas);
+        if (!base64 || bytes < 1200) {
+          throw new Error('Dữ liệu ảnh xuất ra bị trống — vui lòng tải lại trang và thử lại!');
+        }
 
         const sensitivity = Number(protectSlider?.value || 40);
         const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
+        const originalUrl = resolveTrueOriginalUrl();
 
-        let data = await callAdminEndpoint({
+        const data = await callAdminEndpoint({
           action: 'adminPermanentRecolor',
           targetCode: curCode,
           fileName: `${curCode.toLowerCase()}.webp`,
           base64,
           mimeType,
+          colorId: curColor.id,
           colorHex: curColor.hex,
           colorNameVi: curColor.nameVi,
           colorNameEn: curColor.nameEn,
+          originalUrl,
           sensitivity,
           fillGaps,
+          usedBrush,
+          usedBlur,
+          brushStrokes: totalBrushStrokes,
         });
 
         if (data?.authError) {
@@ -1014,51 +1625,39 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           return;
         }
 
-        // Graceful zero-downtime fallback if owner hasn't pasted latest Code.gs yet
-        let usedLegacyReplace = false;
-        if (!data?.ok && /unknown action|không hỗ trợ/i.test(String(data?.error || ''))) {
-          usedLegacyReplace = true;
-          data = await callAdminEndpoint({
-            action: 'adminReplaceImage',
-            targetCode: curCode,
-            fileName: `${curCode.toLowerCase()}.webp`,
-            base64,
-            mimeType,
-          });
+        if (!data?.ok) {
+          if (/unknown action|không hỗ trợ/i.test(String(data?.error || ''))) {
+            throw new Error(
+              'Bản Google Apps Script (Code.gs) đang chạy chưa được cập nhật lên phiên bản mới nhất! Hãy dán Code.gs mới và bấm Deploy → New version để lưu màu & giữ ảnh gốc an toàn.',
+            );
+          }
+          throw new Error(data?.error || 'Lưu màu áo lâu dài thất bại');
         }
-
-        if (data?.authError) {
-          pendingAdminRetryAction = runAdminSavePermanentColor;
-          adminReauthWrap?.classList.remove('hidden');
-          adminReauthWrap?.classList.add('flex');
-          adminReauthPw?.focus();
-          return;
-        }
-        if (!data?.ok) throw new Error(data?.error || 'Lưu màu áo lâu dài thất bại');
 
         const newUrl = String(data.overrideUrl || '').trim();
-        applyPermanentOverrideToLocalConfig(curCode, newUrl || null);
+        if (!newUrl) throw new Error('Không nhận được đường dẫn ảnh sau khi lưu!');
 
-        if (mainImg && newUrl) {
+        persistLocalOverrideInBrowserCache(curCode, newUrl, data.storage, data.updatedAt);
+
+        if (mainImg) {
           mainImg.src = newUrl;
           mainImg.removeAttribute('srcset');
           if (zoomImg) zoomImg.src = newUrl;
         }
-        root.dataset.imageSrc = newUrl || root.dataset.imageSrc;
+        root.dataset.imageSrc = newUrl;
         invalidateSourceCache();
         await applyShirtColor(null, true);
         syncAdminBarUI();
 
+        const storageNote = data.r2Updated ? 'Cloudflare R2 + Google Drive' : 'Google Drive + Sheet 09/13';
         if (adminStatusEl) {
           adminStatusEl.className = 'text-[11px] font-semibold text-emerald-300';
           adminStatusEl.textContent = data.edgePublished
-            ? `✅ Đã lưu màu "${curColor.nameVi}" lâu dài lên toàn bộ Website (Cloudflare R2 Edge)!`
-            : `✅ Đã lưu màu "${curColor.nameVi}" lâu dài vào hệ thống (Sheet 09 + Drive/R2)!`;
+            ? `✅ Đã lưu "${curColor.nameVi}" (${curColor.hex}) lên ${storageNote} & đẩy Cloudflare Edge thành công!`
+            : `✅ Đã lưu "${curColor.nameVi}" (${curColor.hex}) vào ${storageNote} & Bảng thống kê! (Đang dùng đồng bộ tự động qua Sheet)`;
         }
         toast(
-          usedLegacyReplace
-            ? `✅ Đã lưu màu "${curColor.nameVi}" cho mẫu ${curCode} lên toàn bộ Web!`
-            : `✅ Đã lưu màu "${curColor.nameVi}" lâu dài cho ${curCode} (giữ nguyên ảnh gốc để khôi phục 1 chạm)!`,
+          `✅ Đã lưu màu "${curColor.nameVi}" (${curColor.hex}) lâu dài cho ${curCode} & ghi vào Bảng thống kê /admin!`,
         );
       } catch (err: any) {
         if (adminStatusEl) {
@@ -1079,11 +1678,12 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       );
       if (!confirmed) return;
 
+      if (brushActive) setBrushModeActive(false);
       if (adminRestoreBtn) adminRestoreBtn.disabled = true;
       if (adminSavePermBtn) adminSavePermBtn.disabled = true;
       if (adminStatusEl) {
         adminStatusEl.className = 'text-[11px] font-medium text-amber-300';
-        adminStatusEl.textContent = '⏳ Đang khôi phục ảnh gốc ban đầu & đồng bộ Cloudflare Edge...';
+        adminStatusEl.textContent = '⏳ Đang khôi phục ảnh gốc ban đầu & ghi nhận vào Bảng thống kê...';
       }
 
       try {
@@ -1106,14 +1706,13 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           );
         }
 
-        applyPermanentOverrideToLocalConfig(curCode, null);
-        const restoredUrl =
-          String(data.originalUrl || '').trim() ||
-          (root.dataset.r2Key ? `https://img.itsme.style/${root.dataset.r2Key.replace(/^\/+/, '')}` : mainImg?.dataset.cldSrc || '');
+        persistLocalOverrideInBrowserCache(curCode, null, data.storage, data.updatedAt);
+        const restoredUrl = String(data.originalUrl || '').trim() || resolveTrueOriginalUrl();
         if (mainImg && restoredUrl) {
           mainImg.src = restoredUrl;
           if (zoomImg) zoomImg.src = restoredUrl;
         }
+        root.dataset.imageSrc = restoredUrl || root.dataset.imageSrc;
         invalidateSourceCache();
         await applyShirtColor(null, true);
         syncAdminBarUI();
@@ -1223,27 +1822,55 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
     function createShirtTextureCanvas(): HTMLCanvasElement {
       const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 512;
+      c.width = 1024;
+      c.height = 1024;
       const ctx = c.getContext('2d')!;
 
       const bgHex = selectedColor
-        ? selectedColor.hex
+        ? normalizeHexColor(selectedColor.hex)
         : sourceAnalysis
           ? `rgb(${Math.round(sourceAnalysis.baseR)},${Math.round(sourceAnalysis.baseG)},${Math.round(sourceAnalysis.baseB)})`
           : '#1c1e26';
-      ctx.fillStyle = bgHex;
-      ctx.fillRect(0, 0, 512, 512);
 
-      const src = liveShirtCanvas || sourceBitmapCanvas;
-      if (src) {
-        // Crop central chest torso graphic onto the front UV area of the 3D tee!
-        const an = sourceAnalysis;
-        const sx = an ? an.minX + (an.maxX - an.minX) * 0.19 : src.width * 0.19;
-        const sy = an ? an.minY + (an.maxY - an.minY) * 0.12 : src.height * 0.12;
-        const sw = an ? (an.maxX - an.minX) * 0.62 : src.width * 0.62;
-        const sh = an ? (an.maxY - an.minY) * 0.72 : src.height * 0.72;
-        ctx.drawImage(src, sx, sy, sw, sh, 72, 46, 368, 410);
+      // 1. Base cotton fabric color + subtle realistic cotton twill weave & chest drape gradient
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      const shadeGrad = ctx.createLinearGradient(0, 0, 1024, 0);
+      shadeGrad.addColorStop(0, 'rgba(0,0,0,0.22)');
+      shadeGrad.addColorStop(0.22, 'rgba(255,255,255,0.04)');
+      shadeGrad.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+      shadeGrad.addColorStop(0.78, 'rgba(255,255,255,0.03)');
+      shadeGrad.addColorStop(1, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = shadeGrad;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      const vShade = ctx.createLinearGradient(0, 0, 0, 1024);
+      vShade.addColorStop(0, 'rgba(0,0,0,0.16)');
+      vShade.addColorStop(0.18, 'rgba(255,255,255,0.04)');
+      vShade.addColorStop(0.84, 'rgba(0,0,0,0.04)');
+      vShade.addColorStop(1, 'rgba(0,0,0,0.20)');
+      ctx.fillStyle = vShade;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Subtle cotton micro-weave texture lines
+      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      for (let y = 0; y < 1024; y += 6) {
+        ctx.fillRect(0, y, 1024, 1);
+      }
+
+      // 2. Print ONLY the transparent extracted artwork (hoa văn đã tách nền 100% — ZERO ugly square box!)
+      if (sourceAnalysis) {
+        const sensitivity = Number(protectSlider?.value || 40);
+        const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
+        const maskKey = `${sensitivity}|${fillGaps ? 1 : 0}`;
+        if (!cachedMask || cachedMaskKey !== maskKey) {
+          cachedMask = buildFabricMask(sourceAnalysis, sensitivity, fillGaps);
+          cachedMaskKey = maskKey;
+        }
+        const cutoutArt = extractArtworkCanvas(sourceAnalysis, cachedMask, retouchLayer, 620);
+        // Position cleanly on upper-center front chest of the 3D tee!
+        ctx.drawImage(cutoutArt, 202, 165, 620, 620);
       }
       return c;
     }
@@ -1401,101 +2028,163 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         }
 
         if (!loadedCustomGlb) {
-          // Stylized Sculpted Runway Mannequin wearing the customer's live ITSME Tee!
+          // Upgraded Articulated Streetwear Runway Model wearing a Contoured Oversized Cotton Tee
+          // with 100% auto-cutout transparent artwork printed cleanly across the chest!
           const rootGroup = new THREE.Group();
-          const skinMat = new THREE.MeshStandardMaterial({ color: 0xe8c4a6, roughness: 0.55 });
-          const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e2028, roughness: 0.65 });
-          const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-          const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+          const skinMat = new THREE.MeshStandardMaterial({ color: 0xebc6a8, roughness: 0.48, metalness: 0.02 });
+          const hairMat = new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.55 });
+          const glassesMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.15, metalness: 0.8 });
+          const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1b2435, roughness: 0.82 });
+          const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+          const soleMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
 
           const bodyPivot = new THREE.Group();
           bodyPivot.position.y = 0.96;
           rootGroup.add(bodyPivot);
 
-          // Sculpted Oversized T-Shirt Torso
-          const torsoGeo = new THREE.CylinderGeometry(0.245, 0.235, 0.64, 32);
-          torsoGeo.scale(1.16, 1, 0.68);
+          // Anatomically contoured Oversized T-Shirt Torso (Lathe profile: hem -> natural waist -> fuller chest -> sloped shoulders!)
+          const teeProfile = [
+            new THREE.Vector2(0.228, 0.00),
+            new THREE.Vector2(0.236, 0.04),
+            new THREE.Vector2(0.224, 0.16),
+            new THREE.Vector2(0.234, 0.34),
+            new THREE.Vector2(0.254, 0.50),
+            new THREE.Vector2(0.264, 0.60),
+            new THREE.Vector2(0.238, 0.65),
+            new THREE.Vector2(0.112, 0.675),
+          ];
+          const torsoGeo = new THREE.LatheGeometry(teeProfile, 40);
+          torsoGeo.scale(1.14, 1, 0.68);
           const torsoMesh = new THREE.Mesh(torsoGeo, fabricMat);
-          torsoMesh.position.y = 0.34;
+          torsoMesh.position.y = 0.01;
           torsoMesh.castShadow = true;
           bodyPivot.add(torsoMesh);
 
-          // Curved Front DTG Print Surface seamlessly hugged onto chest
-          const frontGeo = new THREE.CylinderGeometry(0.249, 0.239, 0.54, 28, 1, true, -Math.PI * 0.34, Math.PI * 0.68);
-          frontGeo.scale(1.16, 1, 0.69);
+          // Seamless curved front chest DTG print surface (hugging Lathe chest contour, ZERO square background!)
+          const frontGeo = new THREE.CylinderGeometry(0.258, 0.232, 0.56, 36, 12, true, -Math.PI * 0.36, Math.PI * 0.72);
+          frontGeo.scale(1.145, 1, 0.692);
           const frontMesh = new THREE.Mesh(frontGeo, frontPrintMat);
-          frontMesh.position.y = 0.34;
+          frontMesh.position.y = 0.345;
           bodyPivot.add(frontMesh);
 
-          // Crew Collar Ring
-          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 12, 28), fabricMat);
+          // Ribbed Crew Neck Collar + Bottom Hem Rib
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.102, 0.017, 14, 32), fabricMat);
           collar.rotation.x = Math.PI / 2;
-          collar.position.y = 0.66;
+          collar.scale.set(1.06, 0.88, 1);
+          collar.position.set(0, 0.678, 0.006);
           bodyPivot.add(collar);
 
-          // Neck & Head
-          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.12, 16), skinMat);
-          neck.position.y = 0.72;
+          // Rounded Shoulder Caps (eliminates boxy cylinder shoulder corners!)
+          for (const side of [-1, 1]) {
+            const shCap = new THREE.Mesh(new THREE.SphereGeometry(0.104, 20, 16), fabricMat);
+            shCap.scale.set(1.08, 0.92, 0.85);
+            shCap.position.set(side * 0.255, 0.585, 0);
+            shCap.castShadow = true;
+            bodyPivot.add(shCap);
+          }
+
+          // Neck, Sculpted Head, Hair & Streetwear Sunglasses
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.13, 18), skinMat);
+          neck.position.y = 0.735;
           bodyPivot.add(neck);
 
-          const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 24), skinMat);
-          head.scale.set(0.92, 1.08, 0.96);
-          head.position.y = 0.86;
+          const headGroup = new THREE.Group();
+          headGroup.position.y = 0.875;
+          bodyPivot.add(headGroup);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.114, 28, 24), skinMat);
+          head.scale.set(0.90, 1.12, 0.95);
           head.castShadow = true;
-          bodyPivot.add(head);
+          headGroup.add(head);
 
-          const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.119, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-          hairCap.scale.set(0.95, 1.06, 0.98);
-          hairCap.position.set(0, 0.875, -0.01);
-          bodyPivot.add(hairCap);
+          // Stylish layered hair + bangs
+          const hairCap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.120, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.62),
+            hairMat,
+          );
+          hairCap.scale.set(0.95, 1.08, 1.0);
+          hairCap.position.set(0, 0.018, -0.012);
+          headGroup.add(hairCap);
 
-          // Left & Right Arms (with matching T-shirt sleeves!)
+          const sunglasses = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.036, 0.025), glassesMat);
+          sunglasses.position.set(0, 0.016, 0.102);
+          headGroup.add(sunglasses);
+
+          // Articulated Left & Right Arms (Oversized Sleeve + Upper Arm + Elbow Pivot + Forearm + Hand)
           const makeArm = (side: number) => {
-            const pivot = new THREE.Group();
-            pivot.position.set(side * 0.31, 0.60, 0);
-            const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.25, 20), fabricMat);
-            sleeve.position.set(side * 0.03, -0.10, 0);
+            const shoulderPivot = new THREE.Group();
+            shoulderPivot.position.set(side * 0.305, 0.59, 0);
+
+            const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.092, 0.26, 22), fabricMat);
+            sleeve.position.set(side * 0.032, -0.105, 0);
             sleeve.rotation.z = side * 0.22;
-            pivot.add(sleeve);
+            sleeve.castShadow = true;
+            shoulderPivot.add(sleeve);
 
-            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.42, 16), skinMat);
-            arm.position.set(side * 0.05, -0.36, 0);
-            pivot.add(arm);
+            const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.040, 0.22, 16), skinMat);
+            upperArm.position.set(side * 0.055, -0.24, 0);
+            shoulderPivot.add(upperArm);
 
-            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 14), skinMat);
-            hand.position.set(side * 0.05, -0.58, 0);
-            pivot.add(hand);
-            bodyPivot.add(pivot);
-            return pivot;
+            const elbowPivot = new THREE.Group();
+            elbowPivot.position.set(side * 0.058, -0.34, 0);
+            shoulderPivot.add(elbowPivot);
+
+            const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.031, 0.23, 16), skinMat);
+            forearm.position.y = -0.115;
+            elbowPivot.add(forearm);
+
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 14), skinMat);
+            hand.scale.set(0.85, 1.15, 0.7);
+            hand.position.y = -0.245;
+            elbowPivot.add(hand);
+
+            bodyPivot.add(shoulderPivot);
+            return { shoulderPivot, elbowPivot };
           };
           const leftArm = makeArm(-1);
           const rightArm = makeArm(1);
 
-          // Pelvis + Left & Right Legs + Sneakers
-          const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.14, 24), pantsMat);
+          // Tailored Relaxed Streetwear Pants + Articulated Knees + Chunky Sneakers
+          const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.195, 0.15, 28), pantsMat);
           pelvis.scale.set(1.08, 1, 0.72);
-          pelvis.position.y = 0.95;
+          pelvis.position.y = 0.945;
           rootGroup.add(pelvis);
 
           const makeLeg = (side: number) => {
-            const pivot = new THREE.Group();
-            pivot.position.set(side * 0.12, 0.90, 0);
-            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.068, 0.80, 20), pantsMat);
-            leg.position.y = -0.40;
-            leg.castShadow = true;
-            pivot.add(leg);
+            const hipPivot = new THREE.Group();
+            hipPivot.position.set(side * 0.115, 0.90, 0);
 
-            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.23), shoeMat);
-            shoe.position.set(0, -0.84, 0.04);
-            pivot.add(shoe);
-            rootGroup.add(pivot);
-            return pivot;
+            const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.076, 0.42, 22), pantsMat);
+            thigh.position.y = -0.21;
+            thigh.castShadow = true;
+            hipPivot.add(thigh);
+
+            const kneePivot = new THREE.Group();
+            kneePivot.position.y = -0.42;
+            hipPivot.add(kneePivot);
+
+            const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.064, 0.40, 22), pantsMat);
+            calf.position.y = -0.20;
+            calf.castShadow = true;
+            kneePivot.add(calf);
+
+            const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.074, 0.24), shoeMat);
+            shoeUpper.position.set(0, -0.435, 0.042);
+            shoeUpper.castShadow = true;
+            kneePivot.add(shoeUpper);
+
+            const shoeSole = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.024, 0.252), soleMat);
+            shoeSole.position.set(0, -0.478, 0.042);
+            kneePivot.add(shoeSole);
+
+            rootGroup.add(hipPivot);
+            return { hipPivot, kneePivot };
           };
           const leftLeg = makeLeg(-1);
           const rightLeg = makeLeg(1);
 
           scene.add(rootGroup);
-          rig = { rootGroup, bodyPivot, leftArm, rightArm, leftLeg, rightLeg };
+          rig = { rootGroup, bodyPivot, headGroup, leftArm, rightArm, leftLeg, rightLeg };
         }
 
         threeRenderer = renderer;
@@ -1512,15 +2201,25 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
           if (gltfMixer && isWalking) gltfMixer.update(dt);
 
           if (rig && isWalking) {
-            const phase = t * 4.4;
+            const phase = t * 4.2;
             const swing = Math.sin(phase);
-            rig.leftLeg.rotation.x = swing * 0.42;
-            rig.rightLeg.rotation.x = -swing * 0.42;
-            rig.leftArm.rotation.x = -swing * 0.32;
-            rig.rightArm.rotation.x = swing * 0.32;
-            rig.rootGroup.position.y = Math.abs(Math.cos(phase)) * 0.045;
-            rig.bodyPivot.rotation.y = Math.sin(phase) * 0.08;
-            rig.bodyPivot.rotation.z = Math.cos(phase) * 0.025;
+            // Articulated runway gait with natural knee bend, elbow flex & hip sway!
+            rig.leftLeg.hipPivot.rotation.x = swing * 0.44;
+            rig.rightLeg.hipPivot.rotation.x = -swing * 0.44;
+            rig.leftLeg.kneePivot.rotation.x = Math.max(0, -Math.cos(phase)) * 0.48;
+            rig.rightLeg.kneePivot.rotation.x = Math.max(0, Math.cos(phase)) * 0.48;
+
+            rig.leftArm.shoulderPivot.rotation.x = -swing * 0.34;
+            rig.rightArm.shoulderPivot.rotation.x = swing * 0.34;
+            rig.leftArm.elbowPivot.rotation.x = -0.18 - Math.max(0, -swing) * 0.26;
+            rig.rightArm.elbowPivot.rotation.x = -0.18 - Math.max(0, swing) * 0.26;
+
+            rig.rootGroup.position.y = Math.abs(Math.cos(phase)) * 0.042;
+            rig.bodyPivot.rotation.y = Math.sin(phase) * 0.095;
+            rig.bodyPivot.rotation.z = Math.cos(phase) * 0.028;
+            if (rig.headGroup) {
+              rig.headGroup.rotation.y = -Math.sin(phase) * 0.05;
+            }
 
             for (const st of runwayStrips) {
               st.position.z += dt * 2.4;
@@ -1808,6 +2507,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:admin-session-changed', onAdminSessionChanged);
         window.removeEventListener('storage', onAdminSessionChanged);
+        if (brushActive) setBrushModeActive(false);
+        brushCursorEl?.remove();
         stopArCamera();
         if (threeAnimId) cancelAnimationFrame(threeAnimId);
       },
@@ -1829,15 +2530,31 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       window.setTimeout(prewarm, 600);
     }
 
-    // Auto-apply ?color=... from shared link!
+    // Auto-apply ?color=... from shared link OR ?adminEdit=1 from /admin Recolor Stats table!
     try {
-      const urlColor = new URLSearchParams(window.location.search).get('color');
+      const sp = new URLSearchParams(window.location.search);
+      const urlColor = sp.get('color');
+      const wantAdminEdit = sp.get('adminEdit') === '1';
       if (urlColor) {
         const match = palette.find((c) => c.id.toLowerCase() === urlColor.toLowerCase());
         if (match) {
           colorDock?.classList.remove('hidden');
-          applyShirtColor(match, false);
+          applyShirtColor(match, false).then(() => {
+            if (wantAdminEdit && getAdminToken()) setBrushModeActive(true);
+          });
+        } else if (/^#?[0-9a-f]{6}$/i.test(urlColor.replace(/^custom-/i, ''))) {
+          const hex = normalizeHexColor(urlColor.replace(/^custom-/i, ''));
+          colorDock?.classList.remove('hidden');
+          applyShirtColor(
+            { id: `custom-${hex.slice(1).toLowerCase()}`, nameVi: `Tự chọn (${hex})`, nameEn: `Custom (${hex})`, hex },
+            false,
+          ).then(() => {
+            if (wantAdminEdit && getAdminToken()) setBrushModeActive(true);
+          });
         }
+      } else if (wantAdminEdit && getAdminToken()) {
+        colorDock?.classList.remove('hidden');
+        colorDock?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     } catch {}
   }

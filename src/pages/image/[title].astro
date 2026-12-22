@@ -164,30 +164,38 @@ const productSchema = {
   canonicalPath={`/image/${image.id}`}
   jsonLd={productSchema}
 >
-  <div class="container mx-auto px-4 py-8 sm:px-6 sm:py-12">
-    <a
-      href={withBase(BASE_URL)}
-      class="mb-6 inline-flex items-center font-light text-muted transition-colors duration-300 hover:text-accent sm:mb-8"
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        class="mr-1 h-5 w-5"
-        viewBox="0 0 20 20"
-        fill="currentColor"
+  <div id="detail-page-shell" data-default-home={withBase(BASE_URL)} class="detail-backdrop-zone container mx-auto px-4 py-8 sm:px-6 sm:py-12">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-2 sm:mb-8">
+      <a
+        id="detail-back-link"
+        href={withBase(BASE_URL)}
+        class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2/90 px-3.5 py-1.5 text-xs font-medium text-ink shadow-sm transition-colors duration-200 hover:border-accent hover:text-accent sm:text-sm"
       >
-        <path
-          fill-rule="evenodd"
-          d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-          clip-rule="evenodd"
-        />
-      </svg>
-      <span class="lang-vi">Quay lại kho mẫu ITSME</span>
-      <span class="lang-en">Back to ITSME Gallery</span>
-    </a>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-4 w-4 shrink-0"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span class="lang-vi">Quay lại kho&nbsp;mẫu ITSME</span>
+        <span class="lang-en">Back to ITSME Gallery</span>
+      </a>
+      <span class="pointer-events-none text-[11px] text-muted/85">
+        <span class="lang-vi">💡 Mẹo: Chạm khoảng&nbsp;trống bên ngoài (hoặc phím&nbsp;ESC) để quay&nbsp;về đúng vị&nbsp;trí cũ</span>
+        <span class="lang-en">💡 Tip: Click any empty space outside (or press ESC) to return to your spot</span>
+      </span>
+    </div>
 
     <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
       <div class="lg:col-span-2">
         <div
+          data-detail-keep-open
           class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6"
           transition:name={`image-${image.id}`}
         >
@@ -222,16 +230,18 @@ const productSchema = {
           </button>
         </div>
 
-        <ShirtInteractiveStudio
-          code={image.title}
-          imageSrc={detailSrc}
-          printPngUrl={image.printPngUrl || ''}
-          driveId={image.driveId || ''}
-          r2Key={image.r2Key || ''}
-        />
+        <div data-detail-keep-open>
+          <ShirtInteractiveStudio
+            code={image.title}
+            imageSrc={detailSrc}
+            printPngUrl={image.printPngUrl || ''}
+            driveId={image.driveId || ''}
+            r2Key={image.r2Key || ''}
+          />
+        </div>
       </div>
 
-      <div class="py-1 lg:sticky lg:top-20 lg:col-span-1">
+      <div data-detail-keep-open class="py-1 lg:sticky lg:top-20 lg:col-span-1">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h1 class="font-display text-3xl font-semibold tracking-wide text-ink">
             {image.title}
@@ -387,7 +397,7 @@ const productSchema = {
 
     {
       related.length > 0 && (
-        <div class="mt-14">
+        <div data-detail-keep-open class="mt-14">
           <h2 class="font-display mb-6 text-2xl font-medium tracking-wide text-ink">
             <span class="lang-vi">Các mẫu tương tự</span>
             <span class="lang-en">Related Designs</span>
@@ -562,6 +572,16 @@ const productSchema = {
     border-color: #fda4af;
     color: #ffffff;
   }
+
+  .detail-backdrop-zone {
+    cursor: pointer;
+  }
+
+  .detail-backdrop-zone [data-detail-keep-open],
+  .detail-backdrop-zone a,
+  .detail-backdrop-zone button {
+    cursor: auto;
+  }
 </style>
 
 <script>
@@ -575,6 +595,83 @@ const productSchema = {
         (window as any).__ITSME_SHOW_TOAST__(msg);
       }
     };
+
+    // Remembered Gallery Return URL + Click Empty Space / ESC to return directly to previous scroll position!
+    const detailShell = document.getElementById('detail-page-shell');
+    const backLink = document.getElementById('detail-back-link') as HTMLAnchorElement | null;
+    if (detailShell && backLink && detailShell.dataset.exitBound !== 'true') {
+      detailShell.dataset.exitBound = 'true';
+      const defaultHome = detailShell.dataset.defaultHome || '/';
+
+      const resolveReturnUrl = (): string => {
+        try {
+          const rawState = sessionStorage.getItem('itsme-gallery-return-state-v1');
+          if (rawState) {
+            const parsed = JSON.parse(rawState);
+            if (typeof parsed?.returnUrl === 'string' && parsed.returnUrl.startsWith('/')) {
+              return parsed.returnUrl;
+            }
+          }
+          const lastUrl = sessionStorage.getItem('itsme-last-gallery-url-v1');
+          if (lastUrl && lastUrl.startsWith('/')) return lastUrl;
+        } catch {}
+        return defaultHome;
+      };
+
+      const targetReturn = resolveReturnUrl();
+      backLink.href = targetReturn;
+
+      const isAnyOverlayOpen = (): boolean => {
+        if (document.body.dataset.itsmeBrushActive === 'true') return true;
+        if (document.querySelector('#image-zoom:popover-open')) return true;
+        const modalIds = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal'];
+        return modalIds.some((id) => {
+          const el = document.getElementById(id);
+          return Boolean(el && !el.classList.contains('hidden'));
+        });
+      };
+
+      const exitToGallery = () => {
+        if (isAnyOverlayOpen()) return;
+        const sel = String(window.getSelection?.() || '').trim();
+        if (sel.length > 0) return;
+        backLink.href = resolveReturnUrl();
+        backLink.click();
+      };
+
+      const mainEl = document.querySelector('main');
+      const onBackdropClick = (ev: MouseEvent) => {
+        if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+        const t = ev.target as HTMLElement | null;
+        if (!t) return;
+        if (
+          t.closest(
+            '[data-detail-keep-open], header, footer, nav, a, button, input, select, textarea, label, canvas, video, [role="dialog"], [popover], #itsme-promo-toast, #itsme-promo-toast-tab, #itsme-survey-dock, #itsme-promo-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #lucky-dock, #lucky-fab',
+          )
+        ) {
+          return;
+        }
+        exitToGallery();
+      };
+
+      const onKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key !== 'Escape') return;
+        const activeTag = (document.activeElement?.tagName || '').toLowerCase();
+        if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+        exitToGallery();
+      };
+
+      (mainEl || detailShell).addEventListener('click', onBackdropClick);
+      window.addEventListener('keydown', onKeyDown);
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          (mainEl || detailShell).removeEventListener('click', onBackdropClick);
+          window.removeEventListener('keydown', onKeyDown);
+        },
+        { once: true },
+      );
+    }
 
     const applyDetailCategoryOverride = (overrides: any) => {
       const wrap = document.getElementById('detail-cats-wrap');

@@ -18,21 +18,28 @@ const { BASE_URL } = import.meta.env;
     data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
     data-home-url={withBase(BASE_URL)}
     data-zalo-url={SITE_CONFIG.zaloUrl}
-    class="container mx-auto px-4 py-8 sm:px-6 sm:py-12"
+    class="container mx-auto cursor-pointer px-4 py-8 sm:px-6 sm:py-12"
   >
-    <a
-      href={withBase(BASE_URL)}
-      class="mb-6 inline-flex items-center font-light text-muted transition-colors duration-300 hover:text-accent sm:mb-8"
-    >
-      ← <span class="lang-vi ml-1">Quay lại kho mẫu ITSME</span><span class="lang-en ml-1">Back to ITSME Gallery</span>
-    </a>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-2 sm:mb-8">
+      <a
+        id="ld-back-link"
+        href={withBase(BASE_URL)}
+        class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2/90 px-3.5 py-1.5 text-xs font-medium text-ink shadow-sm transition-colors duration-200 hover:border-accent hover:text-accent sm:text-sm"
+      >
+        ← <span class="lang-vi ml-0.5">Quay lại kho&nbsp;mẫu ITSME</span><span class="lang-en ml-0.5">Back to ITSME Gallery</span>
+      </a>
+      <span class="pointer-events-none text-[11px] text-muted/85">
+        <span class="lang-vi">💡 Mẹo: Chạm khoảng&nbsp;trống bên ngoài (hoặc phím&nbsp;ESC) để quay&nbsp;về đúng vị&nbsp;trí cũ</span>
+        <span class="lang-en">💡 Tip: Click any empty space outside (or press ESC) to return</span>
+      </span>
+    </div>
 
-    <div id="live-detail-loading" class="rounded-2xl border border-rule bg-paper-2/70 p-10 text-center text-sm text-muted">
+    <div id="live-detail-loading" data-detail-keep-open class="cursor-auto rounded-2xl border border-rule bg-paper-2/70 p-10 text-center text-sm text-muted">
       ⏳ <span class="lang-vi">Đang tải thông tin mẫu áo mới từ hệ thống ITSME...</span>
       <span class="lang-en">Loading latest design from ITSME...</span>
     </div>
 
-    <div id="live-detail-notfound" class="hidden rounded-2xl border border-rule bg-paper-2/70 p-10 text-center space-y-4">
+    <div id="live-detail-notfound" data-detail-keep-open class="hidden cursor-auto rounded-2xl border border-rule bg-paper-2/70 p-10 text-center space-y-4">
       <p class="font-display text-2xl text-ink">Không tìm thấy mẫu áo này</p>
       <p class="text-xs text-muted">Mẫu có thể đã được ẩn hoặc chưa bật hiển thị trên giao diện Web.</p>
       <a href={withBase(BASE_URL)} class="inline-flex rounded-full bg-accent px-5 py-2 text-xs font-semibold text-paper">
@@ -42,7 +49,7 @@ const { BASE_URL } = import.meta.env;
 
     <div id="live-detail-content" class="hidden grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
       <div class="lg:col-span-2">
-        <div class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6">
+        <div data-detail-keep-open class="product-card-stage cursor-auto flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6">
           <button
             type="button"
             class="zoom-trigger cursor-zoom-in"
@@ -67,10 +74,12 @@ const { BASE_URL } = import.meta.env;
           </button>
         </div>
 
-        <ShirtInteractiveStudio code="ITSME" imageSrc="" />
+        <div data-detail-keep-open class="cursor-auto">
+          <ShirtInteractiveStudio code="ITSME" imageSrc="" />
+        </div>
       </div>
 
-      <div class="py-1 lg:sticky lg:top-20 lg:col-span-1">
+      <div data-detail-keep-open class="cursor-auto py-1 lg:sticky lg:top-20 lg:col-span-1">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h1 id="ld-title" class="font-display text-3xl font-semibold tracking-wide text-ink">ITSME</h1>
           <button
@@ -158,6 +167,59 @@ const { BASE_URL } = import.meta.env;
     const root = document.getElementById('live-detail-root');
     if (!root || root.dataset.bound === 'true') return;
     root.dataset.bound = 'true';
+
+    // Click empty space / ESC to return to exact gallery position
+    const ldBackLink = document.getElementById('ld-back-link') as HTMLAnchorElement | null;
+    if (ldBackLink) {
+      const resolveReturnUrl = (): string => {
+        try {
+          const rawSt = sessionStorage.getItem('itsme-gallery-return-state-v1');
+          if (rawSt) {
+            const p = JSON.parse(rawSt);
+            if (typeof p?.returnUrl === 'string' && p.returnUrl.startsWith('/')) return p.returnUrl;
+          }
+          const last = sessionStorage.getItem('itsme-last-gallery-url-v1');
+          if (last && last.startsWith('/')) return last;
+        } catch {}
+        return root.dataset.homeUrl || '/';
+      };
+      ldBackLink.href = resolveReturnUrl();
+
+      const isAnyOverlayOpen = (): boolean => {
+        if (document.body.dataset.itsmeBrushActive === 'true') return true;
+        if (document.querySelector('#image-zoom:popover-open')) return true;
+        return ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal'].some((id) => {
+          const el = document.getElementById(id);
+          return Boolean(el && !el.classList.contains('hidden'));
+        });
+      };
+      const exitBack = () => {
+        if (isAnyOverlayOpen()) return;
+        if (String(window.getSelection?.() || '').trim().length > 0) return;
+        ldBackLink.href = resolveReturnUrl();
+        ldBackLink.click();
+      };
+      const mainEl = document.querySelector('main');
+      const onBgClick = (ev: MouseEvent) => {
+        if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+        const t = ev.target as HTMLElement | null;
+        if (!t) return;
+        if (t.closest('[data-detail-keep-open], header, footer, nav, a, button, input, select, textarea, label, canvas, video, [role="dialog"], [popover], #itsme-promo-toast, #itsme-promo-toast-tab, #itsme-survey-dock, #itsme-promo-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #lucky-dock, #lucky-fab')) return;
+        exitBack();
+      };
+      const onEsc = (ev: KeyboardEvent) => {
+        if (ev.key !== 'Escape') return;
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        exitBack();
+      };
+      (mainEl || root).addEventListener('click', onBgClick);
+      window.addEventListener('keydown', onEsc);
+      document.addEventListener('astro:before-swap', () => {
+        (mainEl || root).removeEventListener('click', onBgClick);
+        window.removeEventListener('keydown', onEsc);
+      }, { once: true });
+    }
 
     const params = new URLSearchParams(window.location.search);
     const targetCode = normalizeDesignCode(params.get('code') || '');
