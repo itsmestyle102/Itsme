@@ -235,8 +235,72 @@ const siteGraphSchema = {
         const lang = storedLang === 'en' ? 'en' : 'vi';
         root.dataset.lang = lang;
         root.lang = lang;
+
+        // Self-healing stylesheet watchdog: if a stale browser/SW cache ever drops or poisons CSS,
+        // automatically purge old SW caches & hot-reload stylesheets cleanly without user intervention!
+        if (!window.__ITSME_CSS_GUARD_BOUND__) {
+          window.__ITSME_CSS_GUARD_BOUND__ = true;
+          var healMissingCss = function () {
+            try {
+              var ready = getComputedStyle(document.documentElement)
+                .getPropertyValue('--itsme-css-ready')
+                .trim();
+              if (ready === '1') return;
+              var lastFix = Number(sessionStorage.getItem('itsme-css-autofix-ts') || 0);
+              if (Date.now() - lastFix < 20000) return;
+              sessionStorage.setItem('itsme-css-autofix-ts', String(Date.now()));
+
+              // 1. Purge any stale PWA caches & trigger SW update
+              if ('caches' in window) {
+                caches.keys().then(function (keys) {
+                  keys.forEach(function (k) { caches.delete(k); });
+                }).catch(function () {});
+              }
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  regs.forEach(function (r) { r.update().catch(function () {}); });
+                }).catch(function () {});
+              }
+
+              // 2. Immediately reload every local /_astro/*.css with a fresh cache-buster
+              var links = document.querySelectorAll('link[rel="stylesheet"][href*="/_astro/"]');
+              var reloadedAny = false;
+              links.forEach(function (lnk) {
+                var href = lnk.getAttribute('href') || '';
+                if (!href) return;
+                var cleanHref = href.split('?')[0];
+                var fresh = document.createElement('link');
+                fresh.rel = 'stylesheet';
+                fresh.href = cleanHref + '?_cssfix=' + Date.now();
+                lnk.parentNode && lnk.parentNode.insertBefore(fresh, lnk.nextSibling);
+                reloadedAny = true;
+              });
+
+              // 3. Final safety fallback: if stylesheet hash itself changed (very old cached HTML), hard reload once
+              window.setTimeout(function () {
+                var okNow = getComputedStyle(document.documentElement)
+                  .getPropertyValue('--itsme-css-ready')
+                  .trim();
+                if (okNow !== '1' && reloadedAny) {
+                  window.location.reload();
+                }
+              }, 1600);
+            } catch (e) {}
+          };
+          if (document.readyState === 'complete') {
+            window.setTimeout(healMissingCss, 350);
+          } else {
+            window.addEventListener('load', function () {
+              window.setTimeout(healMissingCss, 350);
+            }, { once: true });
+          }
+        }
       })();
     </script>
+    <style is:inline>
+      html[data-lang='vi'] .lang-en { display: none !important; }
+      html[data-lang='en'] .lang-vi { display: none !important; }
+    </style>
     <style is:global>
       :root {
         --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
@@ -2180,10 +2244,13 @@ const siteGraphSchema = {
           });
         }
 
-        // PWA Service Worker + Install Prompt
+        // PWA Service Worker + Install Prompt (always check for latest sw.js on load!)
         if ('serviceWorker' in navigator && !(window as any).__ITSME_SW_REG__) {
           (window as any).__ITSME_SW_REG__ = true;
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+          navigator.serviceWorker
+            .register('/sw.js', { updateViaCache: 'none' })
+            .then((reg) => reg.update().catch(() => {}))
+            .catch(() => {});
         }
         const pwaBtn = document.getElementById('pwa-install-btn');
         if (pwaBtn && pwaBtn.dataset.bound !== 'true') {
