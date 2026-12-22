@@ -450,6 +450,45 @@ export function applyMultiCdnToContainer(
  * (R2 -> Cloudinary -> Google Drive), trying each provider at most once with a 12s safety timeout.
  * Used by Canvas Fabric Color Changer & 3D/AR Studio so CORS matches Cloudflare R2 & never breaks!
  */
+function withCorsCacheIsolation(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl, window.location.origin);
+    // Isolate CORS cache entry from non-CORS gallery <img> cache entries so Chrome never raises false CORS errors!
+    if (!u.searchParams.has('_cors')) {
+      u.searchParams.set('_cors', '1');
+    }
+    return u.toString();
+  } catch {
+    return rawUrl.includes('?') ? `${rawUrl}&_cors=1` : `${rawUrl}?_cors=1`;
+  }
+}
+
+async function loadImageViaFetchBlob(url: string): Promise<HTMLImageElement> {
+  const ctrl = new AbortController();
+  const tid = window.setTimeout(() => ctrl.abort(), CDN_STALL_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        if (img.naturalWidth > 0) resolve(img);
+        else reject(new Error('Empty blob image'));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('Failed to decode blob image'));
+      };
+      img.src = objUrl;
+    });
+  } finally {
+    window.clearTimeout(tid);
+  }
+}
+
 export async function loadImageWithCorsFailover(opts: {
   code?: string;
   cloudinaryUrl?: string;
@@ -470,7 +509,8 @@ export async function loadImageWithCorsFailover(opts: {
 
   // If the visible detail image already resolved to a fallback URL, try that exact working candidate first
   if (opts.preferredUrl) {
-    const idx = candidates.findIndex((c) => c.url === opts.preferredUrl);
+    const cleanPref = opts.preferredUrl.replace(/[?&]_cors=1\b/, '');
+    const idx = candidates.findIndex((c) => c.url === cleanPref || c.url === opts.preferredUrl);
     if (idx > 0) {
       const [found] = candidates.splice(idx, 1);
       candidates.unshift(found);
@@ -484,6 +524,7 @@ export async function loadImageWithCorsFailover(opts: {
     if (tried.has(cand.provider)) continue;
     tried.add(cand.provider);
 
+    const corsUrl = withCorsCacheIsolation(cand.url);
     try {
       const loaded = await new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
@@ -503,11 +544,17 @@ export async function loadImageWithCorsFailover(opts: {
           window.clearTimeout(timer);
           reject(new Error(`Failed to load ${cand.provider}`));
         };
-        img.src = cand.url;
+        img.src = corsUrl;
       });
       return { img: loaded, provider: cand.provider, url: cand.url };
     } catch (err: any) {
-      lastError = err instanceof Error ? err : new Error(String(err));
+      // Fallback: CORS fetch -> Blob URL (bypasses stubborn browser image-cache CORS mismatches!)
+      try {
+        const blobImg = await loadImageViaFetchBlob(corsUrl);
+        return { img: blobImg, provider: cand.provider, url: cand.url };
+      } catch (blobErr: any) {
+        lastError = blobErr instanceof Error ? blobErr : err instanceof Error ? err : new Error(String(err));
+      }
     }
   }
 

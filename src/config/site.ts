@@ -30,6 +30,7 @@ export interface SiteMarketingConfig {
   contact: {
     zaloPhone: string;
     zaloUrl: string;
+    companyEmail?: string;
     messengerUrl: string;
     mapsUrl: string;
     openHours: string;
@@ -131,13 +132,53 @@ export const DEFAULT_SEO_COLLECTIONS: SeoCollectionItem[] = [
   },
 ];
 
+export interface CustomerEmailTemplateItem {
+  subject: string;
+  intro: string;
+  rulesOrGuide: string;
+  footer: string;
+}
+
+export interface CustomerEmailTemplatesConfig {
+  regVi: CustomerEmailTemplateItem;
+  regEn: CustomerEmailTemplateItem;
+  winVi: CustomerEmailTemplateItem;
+}
+
+export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
+  regVi: {
+    subject: '[ITSME] Mã dự thưởng Bốc Thăm Trúng Quà của bạn: {code}',
+    intro:
+      'Cảm ơn bạn đã đăng ký tham gia chương trình Bốc Thăm Trúng Quà Hàng Tuần tại ITSME.\nDưới đây là mã số dự thưởng chính thức của bạn:',
+    rulesOrGuide:
+      'ITSME quay số tự động vào Thứ 6 hàng tuần. Hãy ghé website {website} mỗi tuần để đối chiếu kết quả.\nNếu mã số của bạn trúng thưởng trong kỳ quay đã công bố, ITSME sẽ gửi Email thông báo chính thức.\nThời hạn nhận giải là {claimMonths} tháng kể từ ngày nhận Email tại {storeAddress}.',
+    footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
+  },
+  regEn: {
+    subject: '[ITSME] Your Official Lucky Draw Code: {code}',
+    intro:
+      'Thank you for joining the ITSME Weekly Lucky Draw.\nHere is your official lucky ticket code:',
+    rulesOrGuide:
+      'Automatic weekly draws run every Friday. Visit {website} each week to check the latest results.\nOfficial winners receive a confirmation email directly from ITSME.\nPrizes can be claimed within {claimMonths} months at {storeAddress}.',
+    footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
+  },
+  winVi: {
+    subject: '🎉 CHÚC MỪNG BẠN ĐÃ TRÚNG {rank} TẠI ITSME! (Mã: {code})',
+    intro:
+      'Xin chúc mừng {name}!\nMã số dự thưởng của bạn đã chính thức trúng giải trong kỳ quay thưởng ngày {drawDate} tại ITSME:',
+    rulesOrGuide:
+      'Thời hạn nhận giải: Trong vòng {claimMonths} tháng kể từ ngày nhận Email này (hạn chót: {deadline}).\nĐịa điểm nhận giải: Mang theo Email này cùng mã số đến trực tiếp {storeAddress}.\nCần hỗ trợ nhanh, hãy nhắn Zalo / Hotline: {zalo} hoặc Email: {companyEmail}.',
+    footer: 'Cảm ơn bạn đã đồng hành cùng ITSME — Nuông chiều mọi cá tính!',
+  },
+};
+
 export const SITE_CONFIG = {
   brand: 'ITSME',
   siteUrl: 'https://itsme.style',
   defaultOgImage: 'https://itsme.style/og-itsme.jpg?v=2',
   defaultOgImageWidth: 1200,
   defaultOgImageHeight: 675,
-  email: 'Itsmestyle102@gmail.com',
+  email: 'itsmeStyle101@gmail.com',
   adminHeartEmail: 'itsmestyle102@gmail.com',
   zaloPhone: '039 235 0929',
   zaloUrl: 'https://zalo.me/0392350929',
@@ -148,7 +189,7 @@ export const SITE_CONFIG = {
   edgeConfigUrl: 'https://img.itsme.style/config/site-config.json',
   googleSheetWebhookUrl:
     'https://script.google.com/macros/s/AKfycbxu0AMSvr1fcV2hPxk9NoFP62vqo1O4bzJuUp_cawTwyAyuabs8jhuVkNWCEW1HOWY/exec',
-  cacheKey: 'itsme-site-config-v5',
+  cacheKey: 'itsme-site-config-v6',
 };
 
 export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
@@ -226,6 +267,7 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
   contact: {
     zaloPhone: SITE_CONFIG.zaloPhone,
     zaloUrl: SITE_CONFIG.zaloUrl,
+    companyEmail: SITE_CONFIG.email,
     messengerUrl: '',
     mapsUrl: SITE_CONFIG.mapsUrl,
     openHours: SITE_CONFIG.openHours,
@@ -234,8 +276,8 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
   },
   promoToast: {
     enabled: false,
-    vi: '🎁 Giảm 10% khi in từ 2 áo trở lên — Nhắn Zalo 039 235 0929 để nhận ưu đãi ngay!',
-    en: '🎁 10% OFF on 2+ custom tees — Message Zalo 039 235 0929 to claim!',
+    vi: '🎁 Giảm 10% khi in từ 2 áo trở lên.\nNhắn Zalo 039 235 0929 để nhận ưu đãi ngay!',
+    en: '🎁 10% OFF on 2+ custom tees.\nMessage Zalo 039 235 0929 to claim now!',
   },
   synonyms: [
     { triggers: ['hue', 'co do', 'dai noi', 'song huong', 'trang tien', 'bun bo', 'luu niem'], expandsTo: 'huế việt nam local pride hue vietnam' },

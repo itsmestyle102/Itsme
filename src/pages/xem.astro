@@ -152,6 +152,7 @@ const { BASE_URL } = import.meta.env;
   import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
+  import { formatReadableCopyHtml } from '../utils/readable-copy';
 
   async function initLiveDesignPage() {
     const root = document.getElementById('live-detail-root');
@@ -231,12 +232,13 @@ const { BASE_URL } = import.meta.env;
       studioRoot.dataset.imageSrc = bestSrc;
       studioRoot.dataset.driveId = design.driveId || '';
       studioRoot.dataset.r2Key = design.r2Key || '';
+      window.dispatchEvent(new CustomEvent('itsme:studio-source-updated', { detail: { code: design.title, src: bestSrc } }));
     }
 
     const titleEl = document.getElementById('ld-title');
     if (titleEl) titleEl.textContent = design.title;
     const descEl = document.getElementById('ld-desc');
-    if (descEl) descEl.textContent = design.description || '';
+    if (descEl) descEl.innerHTML = formatReadableCopyHtml(design.description || '');
     const dateEl = document.getElementById('ld-date');
     if (dateEl) dateEl.textContent = design.date || '';
 

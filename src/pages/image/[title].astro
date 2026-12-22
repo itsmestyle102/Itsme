@@ -9,6 +9,7 @@ import {
   withBase,
   resolveInitialImage,
 } from '../../utils/url';
+import { formatReadableCopyHtml } from '../../utils/readable-copy';
 
 export async function getStaticPaths() {
   const RELATED_LIMIT = 8;
@@ -274,9 +275,7 @@ const productSchema = {
         </div>
 
         <div class="mb-6">
-          <p class="font-light leading-relaxed text-ink">
-            {image.description}
-          </p>
+          <div class="copy-readable space-y-1 font-light leading-relaxed text-ink" set:html={formatReadableCopyHtml(image.description || '')} />
         </div>
 
         <!-- Smart Order, Copy Code & Share Buttons -->

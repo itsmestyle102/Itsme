@@ -5,6 +5,7 @@ import { SITE_CONFIG, DEFAULT_SEO_COLLECTIONS } from '../config/site';
 import { sortGalleryNewestFirst } from '../utils/sort';
 import { withBase, resolveInitialImage } from '../utils/url';
 import { categoriesOf } from '../utils/categories';
+import { formatReadableCopyHtml } from '../utils/readable-copy';
 
 const { BASE_URL } = import.meta.env;
 const collection = await getCollection('gallery');
@@ -86,12 +87,16 @@ const seoPageJsonLd = {
         <span class="lang-vi">Bộ Sưu Tập &amp; Gợi Ý In Áo DTG Tại Huế</span>
         <span class="lang-en">Curated Custom DTG Collections in Hue</span>
       </h1>
-      <p class="mt-2 max-w-3xl text-xs font-light leading-relaxed text-muted sm:text-sm">
+      <p class="copy-readable mt-2.5 max-w-3xl space-y-1 text-xs font-light leading-relaxed text-muted sm:text-sm">
         <span class="lang-vi">
-          Tổng hợp những chủ đề được khách hàng đặt in nhiều nhất tại <strong>ITSME — 80 Bà Triệu, TP. Huế</strong>. Miễn phí thiết kế theo ý tưởng riêng, in sắc nét từ 1 chiếc, hỗ trợ đổi màu vải áo &amp; thử áo 3D/AR ngay trên website!
+          <span class="block">Tổng hợp những chủ đề được khách hàng đặt in nhiều nhất tại <strong class="font-medium text-ink">ITSME — 80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế</strong>.</span>
+          <span class="block">Miễn phí thiết kế theo ý tưởng riêng, in DTG sắc nét từ&nbsp;1&nbsp;chiếc.</span>
+          <span class="block">Hỗ trợ đổi màu vải áo &amp; trải nghiệm 3D/AR ngay trên website!</span>
         </span>
         <span class="lang-en">
-          Explore our most popular custom DTG T-shirt collections at <strong>ITSME — 80 Ba Trieu, Hue City</strong>. 100% free custom design, crisp printing from 1 tee, plus live color changer &amp; 3D/AR preview!
+          <span class="block">Explore our most popular custom DTG T-shirt collections at <strong class="font-medium text-ink">ITSME — 80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City</strong>.</span>
+          <span class="block">100% free custom design and crisp printing starting from&nbsp;1&nbsp;tee.</span>
+          <span class="block">Try live shirt color changing &amp; 3D/AR preview right on the website!</span>
         </span>
       </p>
     </div>
@@ -114,9 +119,9 @@ const seoPageJsonLd = {
                     <span class="lang-en">{col.titleEn}</span>
                   </h2>
                 </div>
-                <p class="mt-1.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
-                  <span class="lang-vi">{col.descVi}</span>
-                  <span class="lang-en">{col.descEn}</span>
+                <p class="copy-readable mt-1.5 space-y-0.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+                  <span class="lang-vi" set:html={formatReadableCopyHtml(col.descVi)} />
+                  <span class="lang-en" set:html={formatReadableCopyHtml(col.descEn)} />
                 </p>
               </div>
               <a
@@ -173,6 +178,7 @@ const seoPageJsonLd = {
 
 <script>
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { formatReadableCopyHtml } from '../utils/readable-copy';
 
   function setupLiveSeoCollections() {
     const root = document.getElementById('seo-collections-root');
@@ -228,9 +234,9 @@ const seoPageJsonLd = {
                       <span class="lang-en">${esc(col.titleEn || col.titleVi)}</span>
                     </h2>
                   </div>
-                  <p class="mt-1.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
-                    <span class="lang-vi">${esc(col.descVi)}</span>
-                    <span class="lang-en">${esc(col.descEn || col.descVi)}</span>
+                  <p class="copy-readable mt-1.5 space-y-0.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+                    <span class="lang-vi">${formatReadableCopyHtml(col.descVi)}</span>
+                    <span class="lang-en">${formatReadableCopyHtml(col.descEn || col.descVi)}</span>
                   </p>
                 </div>
                 <a href="${esc(zaloUrl)}" data-zalo-link target="_blank" rel="noopener noreferrer" class="shrink-0 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-paper hover:opacity-90">

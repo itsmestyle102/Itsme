@@ -1,0 +1,2 @@
+# ITSME Website Repo — GitHub Copilot Instructions
+Follow `AGENTS.md` strictly: auto-deploy verified changes to GitHub + Cloudflare; keep `/admin`, `/admin1` (`AdminDashboard.astro`), and `../Google-Apps-Script/Code.gs` synced; keep heavy Color/3D/AR code only on GitHub + Cloudflare; save tokens by avoiding full scans of build/image folders and large files; keep `itsmeStyle101@gmail.com` visible in footer; clean sentence line breaks; strict Lucky Draw win-publish lock + editable customer email templates.
