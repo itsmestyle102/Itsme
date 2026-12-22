@@ -48,6 +48,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 <div
   id="lucky-modal"
   data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  data-edge-config={SITE_CONFIG.edgeConfigUrl}
   data-cache-key={SITE_CONFIG.cacheKey}
   data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
   class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
@@ -696,7 +697,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     modal.dataset.bound = 'true';
 
     const webhook = modal.dataset.webhook || '';
-    const cacheKey = modal.dataset.cacheKey || 'itsme-site-config-v3';
+    const edgeConfigUrl = modal.dataset.edgeConfig || '';
+    const cacheKey = modal.dataset.cacheKey || 'itsme-site-config-v5';
     let defaultMarketing: any = null;
     try {
       defaultMarketing = JSON.parse(modal.dataset.defaultMarketing || 'null');
@@ -815,81 +817,122 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       }
     }
 
+    function normalizeIncomingConfig(data: any): LuckyConfig | null {
+      if (!data || !data.prizes) return null;
+      return {
+        updatedAt: data.updatedAt || new Date().toISOString(),
+        fetchedAt: Date.now(),
+        prizes: {
+          first: {
+            vi: data.prizes.first?.vi || DEFAULT_CONFIG.prizes.first.vi,
+            en: data.prizes.first?.en || data.prizes.first?.vi || DEFAULT_CONFIG.prizes.first.en,
+          },
+          second: {
+            vi: data.prizes.second?.vi || DEFAULT_CONFIG.prizes.second.vi,
+            en: data.prizes.second?.en || data.prizes.second?.vi || DEFAULT_CONFIG.prizes.second.en,
+          },
+          third: {
+            vi: data.prizes.third?.vi || DEFAULT_CONFIG.prizes.third.vi,
+            en: data.prizes.third?.en || data.prizes.third?.vi || DEFAULT_CONFIG.prizes.third.en,
+          },
+        },
+        rules: {
+          claimMonths: Number(data.rules?.claimMonths) || 3,
+          validYears: Number(data.rules?.validYears) || 1,
+          storeAddress: data.rules?.storeAddress || DEFAULT_CONFIG.rules!.storeAddress,
+        },
+        weeklyDraw: {
+          drawLabel: data.weeklyDraw?.drawLabel || DEFAULT_CONFIG.weeklyDraw.drawLabel,
+          drawDate: data.weeklyDraw?.drawDate || '',
+          firstCode: data.weeklyDraw?.firstCode || 'Chưa công bố',
+          secondCode: data.weeklyDraw?.secondCode || 'Chưa công bố',
+          thirdCode: data.weeklyDraw?.thirdCode || 'Chưa công bố',
+          status: data.weeklyDraw?.status || 'Thứ 6',
+        },
+        recentDraws: Array.isArray(data.recentDraws) ? data.recentDraws : [],
+        marketing: data.marketing || defaultMarketing,
+        promoLinks: Array.isArray(data.promoLinks) ? data.promoLinks : [],
+        pinnedDesigns: (window as any).__ITSME_PIN_SYNC_LOCK__
+          ? (window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns || (Array.isArray(data.pinnedDesigns) ? data.pinnedDesigns : [])
+          : Array.isArray(data.pinnedDesigns)
+            ? data.pinnedDesigns
+            : [],
+        adminHeartEmail: data.adminHeartEmail || 'itsmestyle102@gmail.com',
+        liveDesigns: Array.isArray(data.liveDesigns) ? data.liveDesigns : [],
+        storage: data.storage || null,
+        studio: data.studio || null,
+      };
+    }
+
+    async function fetchEdgeFastConfig(): Promise<LuckyConfig | null> {
+      if (!edgeConfigUrl) return null;
+      try {
+        const ctrl = new AbortController();
+        const tid = window.setTimeout(() => ctrl.abort(), 3500);
+        const res = await fetch(`${edgeConfigUrl}?_t=${Math.floor(Date.now() / 60000)}`, {
+          method: 'GET',
+          signal: ctrl.signal,
+        });
+        window.clearTimeout(tid);
+        if (!res.ok) return null;
+        const raw = await res.json();
+        return normalizeIncomingConfig(raw);
+      } catch {
+        return null;
+      }
+    }
+
     async function fetchLiveConfig(manual = false) {
-      if (!webhook) return;
+      if (!webhook && !edgeConfigUrl) return;
       if (refreshBtn) refreshBtn.disabled = true;
       refreshIcon?.classList.add('animate-spin');
       if (manual && syncStatusEl) {
-        syncStatusEl.textContent = isEn() ? 'Updating from Google Sheet...' : 'Đang cập nhật từ hệ thống ITSME...';
+        syncStatusEl.textContent = isEn() ? 'Updating from ITSME Edge & Sheet...' : 'Đang cập nhật từ Cloudflare Edge & hệ thống ITSME...';
       }
 
       try {
-        const url = `${webhook}?action=getConfig&_t=${Date.now()}`;
-        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-
-        if (data && data.ok && data.prizes) {
-          const normalized: LuckyConfig = {
-            updatedAt: data.updatedAt || new Date().toISOString(),
-            fetchedAt: Date.now(),
-            prizes: {
-              first: {
-                vi: data.prizes.first?.vi || DEFAULT_CONFIG.prizes.first.vi,
-                en: data.prizes.first?.en || data.prizes.first?.vi || DEFAULT_CONFIG.prizes.first.en,
-              },
-              second: {
-                vi: data.prizes.second?.vi || DEFAULT_CONFIG.prizes.second.vi,
-                en: data.prizes.second?.en || data.prizes.second?.vi || DEFAULT_CONFIG.prizes.second.en,
-              },
-              third: {
-                vi: data.prizes.third?.vi || DEFAULT_CONFIG.prizes.third.vi,
-                en: data.prizes.third?.en || data.prizes.third?.vi || DEFAULT_CONFIG.prizes.third.en,
-              },
-            },
-            rules: {
-              claimMonths: Number(data.rules?.claimMonths) || 3,
-              validYears: Number(data.rules?.validYears) || 1,
-              storeAddress: data.rules?.storeAddress || DEFAULT_CONFIG.rules!.storeAddress,
-            },
-            weeklyDraw: {
-              drawLabel: data.weeklyDraw?.drawLabel || DEFAULT_CONFIG.weeklyDraw.drawLabel,
-              drawDate: data.weeklyDraw?.drawDate || '',
-              firstCode: data.weeklyDraw?.firstCode || 'Chưa công bố',
-              secondCode: data.weeklyDraw?.secondCode || 'Chưa công bố',
-              thirdCode: data.weeklyDraw?.thirdCode || 'Chưa công bố',
-              status: data.weeklyDraw?.status || 'Thứ 6',
-            },
-            recentDraws: Array.isArray(data.recentDraws) ? data.recentDraws : [],
-            marketing: data.marketing || defaultMarketing,
-            promoLinks: Array.isArray(data.promoLinks) ? data.promoLinks : [],
-            pinnedDesigns: (window as any).__ITSME_PIN_SYNC_LOCK__
-              ? (window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns || (Array.isArray(data.pinnedDesigns) ? data.pinnedDesigns : [])
-              : Array.isArray(data.pinnedDesigns)
-                ? data.pinnedDesigns
-                : [],
-            adminHeartEmail: data.adminHeartEmail || 'itsmestyle102@gmail.com',
-            liveDesigns: Array.isArray(data.liveDesigns) ? data.liveDesigns : [],
-            storage: data.storage || null,
-            studio: data.studio || null,
-          };
-
-          localStorage.setItem(cacheKey, JSON.stringify(normalized));
-          applyConfigToUI(normalized);
-
-          if (syncStatusEl) {
-            const timeStr = new Date().toLocaleTimeString('vi-VN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-            syncStatusEl.textContent = isEn()
-              ? `✓ Updated at ${timeStr}`
-              : `✓ Đã cập nhật lúc ${timeStr}`;
+        // 1. Ưu tiên Cloudflare R2 Edge Config (< 100ms, chịu tải TikTok không giới hạn!)
+        let edgeAppliedAt = 0;
+        if (edgeConfigUrl && !manual) {
+          const edgeCfg = await fetchEdgeFastConfig();
+          if (edgeCfg) {
+            edgeAppliedAt = Date.parse(edgeCfg.updatedAt || '') || 0;
+            const curAt = Date.parse(liveConfig.updatedAt || '') || 0;
+            if (edgeAppliedAt >= curAt || !liveConfig.fetchedAt) {
+              localStorage.setItem(cacheKey, JSON.stringify(edgeCfg));
+              applyConfigToUI(edgeCfg);
+            }
           }
-        } else if (manual && syncStatusEl) {
-          syncStatusEl.textContent = isEn()
-            ? 'Showing latest cached draw info'
-            : 'Đang hiển thị thông tin giải thưởng mới nhất';
+        }
+
+        // 2. Đồng bộ tiếp Google Apps Script (bản có CacheService) chỉ để kiểm tra nếu có cập nhật mới hơn từ Sheet!
+        if (webhook) {
+          const url = `${webhook}?action=getConfig&_t=${Date.now()}`;
+          const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const normalized = data?.ok ? normalizeIncomingConfig(data) : null;
+
+          if (normalized) {
+            const gasAt = Date.parse(normalized.updatedAt || '') || 0;
+            if (manual || gasAt >= edgeAppliedAt) {
+              localStorage.setItem(cacheKey, JSON.stringify(normalized));
+              applyConfigToUI(normalized);
+            }
+            if (syncStatusEl) {
+              const timeStr = new Date().toLocaleTimeString('vi-VN', {
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+              syncStatusEl.textContent = isEn()
+                ? `✓ Updated at ${timeStr}`
+                : `✓ Đã cập nhật lúc ${timeStr}`;
+            }
+          } else if (manual && syncStatusEl) {
+            syncStatusEl.textContent = isEn()
+              ? 'Showing latest cached draw info'
+              : 'Đang hiển thị thông tin giải thưởng mới nhất';
+          }
         }
       } catch {
         if (manual && syncStatusEl) {

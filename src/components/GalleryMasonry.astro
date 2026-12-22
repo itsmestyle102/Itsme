@@ -1011,7 +1011,19 @@ function normalizeSearchStr(input: string): string {
 
     syncPageSizeButtons();
     syncPlaceholder();
-    render(false);
+
+    // Hỗ trợ lọc trực tiếp từ đường dẫn URL /?q=... (khớp Google SearchAction & chia sẻ link theo chủ đề lên TikTok/FB/Zalo!)
+    try {
+      const urlQuery = new URLSearchParams(window.location.search).get('q');
+      if (urlQuery && searchInput && !searchInput.value) {
+        searchInput.value = urlQuery.trim();
+        runSearch(true);
+      } else {
+        render(false);
+      }
+    } catch {
+      render(false);
+    }
   }
 
   setupGalleryControls();

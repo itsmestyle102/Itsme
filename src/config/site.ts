@@ -133,8 +133,8 @@ export const DEFAULT_SEO_COLLECTIONS: SeoCollectionItem[] = [
 
 export const SITE_CONFIG = {
   brand: 'ITSME',
-  siteUrl: 'https://itsme102.pages.dev',
-  defaultOgImage: 'https://itsme102.pages.dev/og-itsme.jpg?v=2',
+  siteUrl: 'https://itsme.style',
+  defaultOgImage: 'https://itsme.style/og-itsme.jpg?v=2',
   defaultOgImageWidth: 1200,
   defaultOgImageHeight: 675,
   email: 'Itsmestyle102@gmail.com',
@@ -145,9 +145,10 @@ export const SITE_CONFIG = {
   addressEn: '80 Ba Trieu, Hue City',
   mapsUrl: 'https://maps.google.com/?q=80+Ba+Trieu+Hue+Vietnam',
   openHours: '08:30 – 21:30 hàng ngày',
+  edgeConfigUrl: 'https://img.itsme.style/config/site-config.json',
   googleSheetWebhookUrl:
     'https://script.google.com/macros/s/AKfycbxu0AMSvr1fcV2hPxk9NoFP62vqo1O4bzJuUp_cawTwyAyuabs8jhuVkNWCEW1HOWY/exec',
-  cacheKey: 'itsme-site-config-v4',
+  cacheKey: 'itsme-site-config-v5',
 };
 
 export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {

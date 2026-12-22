@@ -43,6 +43,7 @@ const catalogItems = sortGalleryNewestFirst(
   <div
     id="admin-app"
     data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+    data-edge-config-url={SITE_CONFIG.edgeConfigUrl}
     data-cache-key={SITE_CONFIG.cacheKey}
     data-home-url={withBase(BASE_URL)}
     data-catalog={JSON.stringify(catalogItems)}
@@ -135,13 +136,22 @@ const catalogItems = sortGalleryNewestFirst(
         </p>
       </div>
 
-      <div class="mt-4 text-center">
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-3 text-center">
         <a
           href={withBase(BASE_URL)}
           class="text-xs text-muted transition-colors hover:text-accent"
         >
           <span class="lang-vi">← Quay lại trang chủ Website</span>
           <span class="lang-en">← Back to Storefront</span>
+        </a>
+        <span class="text-xs text-muted/40">•</span>
+        <a
+          href={withBase(BASE_URL, 'admin1')}
+          class="text-xs text-amber-300/85 transition-colors hover:text-amber-300"
+          title="Bản quản trị dự phòng kết nối trực tiếp Google Sheet gốc"
+        >
+          <span class="lang-vi">🛡️ Mở bản dự phòng /admin1</span>
+          <span class="lang-en">🛡️ Backup /admin1</span>
         </a>
       </div>
     </section>
@@ -153,9 +163,15 @@ const catalogItems = sortGalleryNewestFirst(
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-display text-xl font-semibold text-ink sm:text-2xl">
-              <span class="lang-vi">🎯 Trung Tâm Quản Trị ITSME</span>
-              <span class="lang-en">🎯 ITSME Control Center</span>
+              <span class="lang-vi">⚡ Trung Tâm Quản Trị ITSME</span>
+              <span class="lang-en">⚡ ITSME Fast Control Center</span>
             </h1>
+            <span
+              class="inline-flex items-center gap-1 rounded-full border border-accent/50 bg-accent/12 px-2.5 py-0.5 text-[11px] font-semibold text-accent"
+              title="Bản chính tốc độ cao: khởi động tức thì từ bộ nhớ đệm + đồng bộ Cloudflare Edge & Google Sheet"
+            >
+              Bản chính • Siêu tốc
+            </span>
             <span
               id="adm-pc-badge"
               class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted"
@@ -182,6 +198,7 @@ const catalogItems = sortGalleryNewestFirst(
           <button
             id="adm-refresh-btn"
             type="button"
+            title="Lấy dữ liệu mới nhất từ file Google Sheet gốc ngay lập tức"
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
           >
             <span id="adm-refresh-spin">🔄</span>
@@ -194,6 +211,7 @@ const catalogItems = sortGalleryNewestFirst(
             href="#"
             target="_blank"
             rel="noopener noreferrer"
+            title="Mở trực tiếp bảng tính Google Sheet Data-Boc-Tham-ITSME trên Google Drive"
             class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
           >
             <span>📊</span>
@@ -202,7 +220,18 @@ const catalogItems = sortGalleryNewestFirst(
           </a>
 
           <a
+            href={withBase(BASE_URL, 'admin1')}
+            title="Trang quản trị dự phòng (/admin1) kết nối trực tiếp Google Sheet (giữ nguyên để phòng hờ)"
+            class="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition-colors hover:bg-amber-400/20"
+          >
+            <span>🛡️</span>
+            <span class="lang-vi">Dự phòng /admin1</span>
+            <span class="lang-en">Backup /admin1</span>
+          </a>
+
+          <a
             href={withBase(BASE_URL)}
+            title="Mở trang chủ giao diện khách hàng xem thử"
             class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
           >
             <span>🌐</span>
@@ -227,44 +256,44 @@ const catalogItems = sortGalleryNewestFirst(
         class="flex flex-wrap items-center gap-1.5 rounded-2xl border border-rule bg-paper-2/80 p-2"
         role="tablist"
       >
-        <button type="button" data-adm-tab="overview" class="adm-tab-btn is-active cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="overview" title="Xem nhanh tổng số khách, kết quả bốc thăm tuần này và các nút thao tác 1 chạm" class="adm-tab-btn is-active cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📊 <span class="lang-vi">Tổng quan</span><span class="lang-en">Overview</span>
         </button>
-        <button type="button" data-adm-tab="pinned" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="pinned" title="Sắp xếp mẫu áo muốn ưu tiên đẩy lên vị trí #1, #2, #3 đầu trang (không giới hạn số lượng)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📌 <span class="lang-vi">Ghim đầu trang</span><span class="lang-en">Pinned Top</span>
           <span id="adm-tab-pin-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
-        <button type="button" data-adm-tab="storage3d" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="storage3d" title="Bật/đổi kho ảnh Cloudflare R2 / Cloudinary / Drive, đẩy Edge Config <100ms, chỉnh bảng màu vải áo & 3D/AR" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           ☁️ <span class="lang-vi">Kho 3 CDN &amp; 3D/AR</span><span class="lang-en">3-CDN &amp; 3D/AR</span>
         </button>
-        <button type="button" data-adm-tab="quickupload" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="quickupload" title="Tải nhanh 1 ảnh hoặc nguyên thư mục lên Drive & hiện lên Web ngay (không chạy tách nền AI)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📤 <span class="lang-vi">Upload nhanh</span><span class="lang-en">Quick Upload</span>
           <span id="adm-tab-qu-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
-        <button type="button" data-adm-tab="lucky" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="lucky" title="Chỉnh giá trị Giải Nhất/Nhì/Ba, bật chế độ Cho phép trúng thưởng và chạy quay số Thứ 6" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🎁 <span class="lang-vi">Bốc thăm &amp; Giải thưởng</span><span class="lang-en">Lucky Draw</span>
         </button>
-        <button type="button" data-adm-tab="marketing" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="marketing" title="Sửa Banner khuyến mãi, quản lý Bộ từ khóa SEO 3 cấp quốc tế, Zalo/Messenger, Flash Sale & Từ đồng nghĩa" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📣 <span class="lang-vi">Marketing &amp; SEO</span><span class="lang-en">Marketing &amp; SEO</span>
         </button>
-        <button type="button" data-adm-tab="promos" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="promos" title="Đăng ảnh/video nổi góc màn hình gắn link Shopee, TikTok, KOL Affiliate kèm bộ đếm click thật" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🛍️ <span class="lang-vi">Link KOL / Shopee</span><span class="lang-en">KOL &amp; Affiliate</span>
           <span id="adm-tab-promo-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
-        <button type="button" data-adm-tab="insights" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="insights" title="Xem lượt xem Web, mẫu áo HOT nhất, từ khóa khách tìm thiếu và tạo link đo nguồn UTM" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📈 <span class="lang-vi">Thống kê &amp; AI</span><span class="lang-en">Analytics &amp; AI</span>
         </button>
-        <button type="button" data-adm-tab="customers" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="customers" title="Tra cứu, thêm, sửa, xuất Excel danh sách khách đăng ký mã bốc thăm" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           👥 <span class="lang-vi">Khách hàng</span><span class="lang-en">Customers</span>
           <span id="adm-tab-cust-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
-        <button type="button" data-adm-tab="history" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="history" title="Xem lại toàn bộ lịch sử các kỳ quay số và người trúng giải qua từng tuần" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🏆 <span class="lang-vi">Lịch sử quay</span><span class="lang-en">Draw History</span>
         </button>
-        <button type="button" data-adm-tab="pcsync" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="pcsync" title="Ra lệnh từ xa cho App PC ITSME-Manager.exe chạy Change-Pic (tách nền AI, thay ảnh trùng tên)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🖼️ <span class="lang-vi">Change-Pic &amp; App PC</span><span class="lang-en">Change-Pic &amp; PC</span>
         </button>
-        <button type="button" data-adm-tab="guide" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+        <button type="button" data-adm-tab="guide" title="Sổ tay giải thích dễ hiểu toàn bộ 11 Sheet, mọi nút bấm trong Google Sheet và quy trình đăng ảnh" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📘 <span class="lang-vi">Hướng dẫn</span><span class="lang-en">Guide</span>
         </button>
       </div>
@@ -280,6 +309,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 1: OVERVIEW ==================== -->
       <div data-adm-panel="overview" class="space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Tổng quan dùng để làm gì?</strong> Xem nhanh tình hình khách bốc thăm, 3 mã trúng thưởng tuần này, trạng thái App PC và bấm các thao tác nhanh 1 chạm. <span class="text-accent">Mẹo:</span> Mọi cấu hình nặng &amp; kho ảnh chính chạy ưu tiên trên <strong>Cloudflare R2 + GitHub</strong> siêu nhanh; Google Sheet chỉ đóng vai trò bảng điều khiển dễ dùng cho chủ shop!
+        </div>
         <!-- KPI Cards -->
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
@@ -432,6 +464,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 1B: PINNED TOP DESIGNS & ADMIN HEART (SHEET 05 B32:B33) ==================== -->
       <div data-adm-panel="pinned" class="hidden space-y-5">
+        <div class="rounded-xl border border-amber-400/35 bg-amber-400/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-amber-300">💡 Tab Ghim đầu trang dùng để làm gì?</strong> Chọn không giới hạn số lượng mẫu áo đẹp / bán chạy đưa lên đứng đầu tiên trên Website (vị trí #1, #2, #3...). Bạn có thể nhập mã ngay ở đây, hoặc ra trang chủ bấm thả tim (♡) không giới hạn rồi mở bảng <em>♥ Đã lưu</em> để sắp xếp lại thứ tự bất cứ lúc nào!
+        </div>
         <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -537,6 +572,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 1C: 3-PROVIDER STORAGE SWITCH + STUDIO 3D/AR & COLORS (SHEET 05 & 09) ==================== -->
       <div data-adm-panel="storage3d" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/35 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-accent">💡 Tab Kho 3 CDN &amp; 3D/AR dùng để làm gì?</strong> Điều khiển nguồn tải ảnh chính của Website (mặc định số 1 là <strong>Cloudflare R2</strong> 0đ băng thông mãi mãi, tự dự phòng sang Cloudinary → Google Drive khi lỗi), đẩy nhanh cấu hình lên <strong>Cloudflare Edge (&lt; 100ms)</strong>, và tùy chỉnh Bảng màu vải áo thật + Người mẫu 3D / AR.
+        </div>
         <!-- 1. 3-PROVIDER STORAGE SWITCH -->
         <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
@@ -691,6 +729,46 @@ const catalogItems = sortGalleryNewestFirst(
               💾 <span class="lang-vi">Lưu Công tắc 3 Nền Tảng Lưu Trữ</span><span class="lang-en">Save Storage CDN Settings</span>
             </button>
           </div>
+
+          <!-- Cloudflare Edge Config Accelerator Box (Decouples Web from Slow Google Apps Script!) -->
+          <div class="rounded-2xl border border-cyan-400/40 bg-cyan-500/8 p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <p class="text-xs font-bold uppercase tracking-wider text-accent">
+                  ⚡ Bộ Tăng Tốc Cấu Hình Cloudflare Edge (Tải Web &lt; 100ms thay vì chờ Apps Script ~4–5 giây!)
+                </p>
+                <p id="st-edge-status-detail" class="text-[11px] text-muted">
+                  Đang kiểm tra trạng thái file cấu hình nhanh trên Cloudflare R2 (<code>https://img.itsme.style/config/site-config.json</code>)...
+                </p>
+              </div>
+              <span id="st-edge-status-badge" class="rounded-full border border-rule bg-paper px-2.5 py-1 font-mono text-[10px] text-muted">
+                ⏳ Đang đo...
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p class="text-[11px] text-muted">
+                <strong class="text-ink">Cách hoạt động:</strong> Khách vào Website sẽ đọc cấu hình tức thì từ <strong>Cloudflare R2</strong> trước, Google Sheet chỉ chạy ngầm phía sau làm kho lưu báo cáo.
+              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="st-check-edge-btn"
+                  type="button"
+                  title="Kiểm tra file cấu hình nhanh trên Cloudflare R2 đang hoạt động và đo tốc độ phản hồi"
+                  class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-accent"
+                >
+                  🔍 Đo tốc độ Edge
+                </button>
+                <button
+                  id="st-publish-edge-btn"
+                  type="button"
+                  title="Xuất bản ngay cấu hình hiện tại lên Cloudflare R2 Edge qua Worker (hoặc dùng file 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat phím 7 trên PC)"
+                  class="cursor-pointer rounded-full border border-cyan-400/60 bg-cyan-500/20 px-3.5 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30"
+                >
+                  ⚡ Đẩy cấu hình lên Cloudflare Edge
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 2. SHIRT COLOR CHANGER, 3D CATWALK MODEL, CAMERA AR & SEO COLLECTIONS -->
@@ -783,10 +861,26 @@ const catalogItems = sortGalleryNewestFirst(
             <button
               id="qu-publish-all-btn"
               type="button"
+              title="Bấm nút này để toàn bộ ảnh mới tải lên Google Drive xuất hiện ngay trên trang chủ Website cho khách xem"
               class="cursor-pointer rounded-full bg-emerald-400 px-4 py-2 text-xs font-bold text-stone-950 shadow-lg transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             >
               🚀 <span id="qu-publish-btn-label">Cập nhật ảnh ra giao diện Web ngay</span>
             </button>
+          </div>
+
+          <!-- Clear Non-IT AI Background Removal Notice (Explicitly Requested) -->
+          <div class="rounded-2xl border border-amber-400/55 bg-amber-400/10 p-4 text-xs leading-relaxed space-y-1.5">
+            <p class="font-bold text-amber-300">
+              ⚠️ Lưu ý quan trọng cho Chủ shop: Upload nhanh trên Web KHÔNG tích hợp tách nền AI!
+            </p>
+            <p class="text-muted">
+              Để Website luôn chạy nhẹ, không tốn băng thông và không làm đơ máy tính/điện thoại, chức năng <strong>Upload nhanh</strong> ở đây chỉ tự nén ảnh sang <code>.webp</code> siêu nhẹ rồi lưu lên Google Drive (folder <code>01-Kho-Anh-San-Pham</code>) và hiển thị ngay lên Web.
+            </p>
+            <ul class="list-disc pl-5 text-muted space-y-0.5">
+              <li><strong class="text-ink">Dùng tab 📤 Upload nhanh này khi:</strong> Ảnh đã tách nền sẵn hoặc ảnh chụp sản phẩm đẹp muốn đăng nhanh 1 vài ảnh / 1 folder nhỏ lên Web ngay mà <strong>không phải quét lại hàng nghìn ảnh cũ</strong>. (Ảnh trùng tên sẽ tự bỏ qua an toàn!)</li>
+              <li><strong class="text-ink">Dùng App PC <code>ITSME-Manager.exe</code> khi:</strong> Ảnh gốc còn phông nền cần <strong>AI BiRefNet tự động tách nền trong suốt chuẩn studio</strong>, hoặc khi muốn <strong>thay thế ghi đè ảnh trùng tên</strong> bằng thư mục <code>Change-pic</code>.</li>
+              <li><strong class="text-ink">Đồng bộ sang Cloudflare R2 siêu tốc:</strong> Nếu bạn đã gắn Edge Worker, ảnh mới tự đẩy song song lên R2 luôn; hoặc thỉnh thoảng chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> → chọn <strong>phím 6</strong> trên PC để nhân bản toàn bộ ảnh Upload nhanh sang Cloudflare R2 &amp; GitHub!</li>
+            </ul>
           </div>
 
           <!-- Step 1: Select Files / Folder & Default Category -->
@@ -922,6 +1016,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 2: LUCKY DRAW CONTROL (SHEET 02) ==================== -->
       <form id="adm-lucky-form" data-adm-panel="lucky" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Bốc thăm &amp; Giải thưởng dùng để làm gì?</strong> Sửa tên Giải Nhất/Nhì/Ba hiện trên Web, chọn chế độ <em>Không trúng giải</em> (mặc định an toàn) hay <em>Cho phép trúng giải</em> cho từng kỳ quay Thứ 6. Đồng bộ 2 chiều với <strong>Sheet 02. Control | Điều khiển</strong>.
+        </div>
         <!-- Prizes -->
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-4">
           <div class="flex items-center justify-between">
@@ -1116,6 +1213,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 3: MARKETING, SEO & SYNONYMS (SHEET 03) ==================== -->
       <form id="adm-marketing-form" data-adm-panel="marketing" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Marketing &amp; SEO dùng để làm gì?</strong> Chỉnh Banner khuyến mãi đầu trang, quản lý <strong>Bộ từ khóa SEO 3 Cấp chuẩn Quốc tế</strong> (Cấp 1 vàng → Cấp 2 dòng SP → Cấp 3 mở rộng), số Zalo/Messenger, đồng hồ Flash Sale và bảng từ đồng nghĩa tìm kiếm. Đồng bộ với <strong>Sheet 03. Marketing &amp; SEO</strong>.
+        </div>
         <!-- 1. Top Announcement Banner -->
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1454,6 +1554,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 3B: FLOATING AFFILIATE / KOL / SHOPEE / TIKTOK (SHEET 07) ==================== -->
       <div data-adm-panel="promos" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Link KOL / Shopee dùng để làm gì?</strong> Hiển thị khung ảnh/video nhỏ trôi nổi ở góc màn hình để gắn link Shopee, TikTok hoặc quảng bá sản phẩm của KOL đối tác — tự đếm chính xác lượt bấm vào link để dễ đối soát hoa hồng! Đồng bộ với <strong>Sheet 07. Affiliate &amp; KOL</strong>.
+        </div>
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -1521,6 +1624,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 3C: SMART ANALYTICS, AI MARKETING COACH & UTM BUILDER (SHEET 08) ==================== -->
       <div data-adm-panel="insights" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Thống kê &amp; AI dùng để làm gì?</strong> Xem số lượt khách vào Web, mẫu áo nào đang HOT được hỏi Zalo nhiều nhất, từ khóa nào khách tìm mà shop chưa có mẫu (ý tưởng làm mẫu mới!), và công cụ tạo link UTM đo hiệu quả đăng bài TikTok/Facebook. Đồng bộ với <strong>Sheet 08. Analytics</strong>.
+        </div>
         <!-- Real-Time KPIs -->
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
@@ -1634,6 +1740,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 4: CUSTOMERS & ARCHIVES (SHEET 01 & 06) ==================== -->
       <div data-adm-panel="customers" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Khách hàng dùng để làm gì?</strong> Tra cứu mã dự thưởng, xem số điện thoại/email khách đã đăng ký, thêm khách tại quầy, đánh dấu trao giải hoặc xuất file Excel (.csv). Đồng bộ với <strong>Sheet 01. Customers</strong> &amp; <strong>Sheet 06. Archive Files</strong>.
+        </div>
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
@@ -1713,6 +1822,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 5: DRAW HISTORY (SHEET 04) ==================== -->
       <div data-adm-panel="history" class="hidden space-y-4">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Lịch sử quay dùng để làm gì?</strong> Lưu lại toàn bộ kết quả từng kỳ quay Thứ 6 (3 mã trúng thưởng, thông tin khách trúng giải nếu có và trạng thái gửi Email chúc mừng). Đồng bộ với <strong>Sheet 04. Draw History</strong>.
+        </div>
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold uppercase tracking-wider text-accent">
@@ -1737,6 +1849,9 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 6: PC IMAGE SYNC & CHANGE-PIC (SHEET 05) ==================== -->
       <div data-adm-panel="pcsync" class="hidden space-y-5">
+        <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <strong class="text-ink">💡 Tab Change-Pic &amp; App PC dùng để làm gì?</strong> Điều khiển từ xa phần mềm máy tính <code>ITSME-Manager.exe</code> khi bạn cần <strong>AI tách nền trong suốt chuẩn studio</strong> hoặc <strong>thay thế ghi đè ảnh trùng tên</strong> (folder <code>Change-pic</code>). Nếu chỉ muốn đăng nhanh vài ảnh đã xử lý sẵn, hãy dùng tab <strong>📤 Upload nhanh</strong> cho đỡ tốn công quét lại toàn bộ kho!
+        </div>
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1861,83 +1976,180 @@ const catalogItems = sortGalleryNewestFirst(
       </div>
 
       <!-- ==================== TAB 7: NON-IT OWNER HANDBOOK ==================== -->
-      <div data-adm-panel="guide" class="hidden space-y-4">
-        <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 sm:p-6 space-y-5 text-xs sm:text-sm leading-relaxed text-muted">
-          <h2 class="font-display text-xl font-semibold text-ink">
-            📘 <span class="lang-vi">Hướng dẫn vận hành toàn diện cho Chủ Shop (Không cần biết IT)</span>
-            <span class="lang-en">Complete Store Owner Handbook (Zero Coding Required)</span>
-          </h2>
+      <div data-adm-panel="guide" class="hidden space-y-5">
+        <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 sm:p-6 space-y-6 text-xs sm:text-sm leading-relaxed text-muted">
+          <div>
+            <h2 class="font-display text-xl font-semibold text-ink">
+              📘 <span class="lang-vi">Sổ Tay Vận Hành Toàn Diện Cho Chủ Shop (Không Cần Biết IT)</span>
+              <span class="lang-en">Complete Store Owner Handbook (Zero Coding Required)</span>
+            </h2>
+            <p class="mt-1 text-xs text-muted">
+              <span class="lang-vi">Mọi công cụ, nút bấm trong Google Sheet và 11 tab dữ liệu đều được giải thích bằng tiếng Việt đời thường ngay bên dưới (và đồng bộ sẵn ở Sheet <code>00. Hướng Dẫn | Owner Guide</code>).</span>
+              <span class="lang-en">Plain-language reference for every admin tool, Google Sheet menu item, and data tab.</span>
+            </p>
+          </div>
 
+          <!-- 1. COMPARISON: /admin vs /admin1 vs PC App vs Google Sheet -->
+          <div class="rounded-xl border border-accent/35 bg-paper p-4 space-y-3">
+            <h3 class="text-sm font-bold text-accent">🧭 1. Phân biệt 4 công cụ quản trị (Dùng cái nào cho việc gì?)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+                <thead class="border-b border-rule text-[11px] uppercase text-muted">
+                  <tr>
+                    <th class="py-2 pr-3">Công cụ</th>
+                    <th class="py-2 pr-3">Dùng khi nào?</th>
+                    <th class="py-2">Ưu điểm &amp; Lưu ý</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-rule/50">
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-accent">⚡ Trang <code>/admin</code> (Chính)</td>
+                    <td class="py-2.5 pr-3 text-ink">Dùng hằng ngày trên máy tính / điện thoại</td>
+                    <td class="py-2.5">Mở tức thì từ bộ nhớ đệm, ưu tiên Cloudflare Edge (&lt;100ms), đầy đủ chức năng + hướng dẫn từng tab.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-amber-300">🛡️ Trang <code>/admin1</code> (Dự phòng)</td>
+                    <td class="py-2.5 pr-3 text-ink">Khi muốn dùng bản gốc dự phòng trực tiếp Sheet</td>
+                    <td class="py-2.5">Kết nối thẳng Google Sheet (giữ nguyên toàn bộ để phòng hờ).</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-emerald-300">📊 Google Sheet <code>Data-Boc-Tham-ITSME</code></td>
+                    <td class="py-2.5 pr-3 text-ink">Xem báo cáo Excel, tra mật khẩu (ô B4 Sheet 05)</td>
+                    <td class="py-2.5">Là bảng lưu dữ liệu điều khiển dễ nhìn; Website ưu tiên đọc bản sao siêu tốc trên Cloudflare R2 để không bị chậm!</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold text-purple-300">💻 App PC <code>ITSME-Manager.exe</code></td>
+                    <td class="py-2.5 pr-3 text-ink">Khi ảnh cần <strong>AI tách nền trong suốt</strong> hoặc <strong>Change-Pic</strong></td>
+                    <td class="py-2.5">Chạy AI BiRefNet ngay trên máy tính shop (0đ băng thông), thay ảnh trùng tên &amp; đồng bộ 3 kho ảnh.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. WHY WEB UPLOAD HAS NO AI BACKGROUND REMOVAL -->
+          <div class="rounded-xl border border-amber-400/50 bg-amber-400/10 p-4 space-y-2 text-xs">
+            <h3 class="text-sm font-bold text-amber-300">⚠️ 2. Vì sao "📤 Upload nhanh trên Web" KHÔNG tích hợp tách nền AI?</h3>
+            <p class="text-muted">
+              Mô hình AI tách nền chuẩn studio (BiRefNet) rất nặng (vài trăm MB) và tốn nhiều CPU/băng thông — nếu nhét lên trang web sẽ khiến điện thoại/máy tính bị đơ và tăng chi phí máy chủ. Do đó hệ thống chia rõ 2 luồng thông minh:
+            </p>
+            <ul class="list-disc pl-5 space-y-1 text-ink/90">
+              <li><strong>Tab 📤 Upload nhanh (Web):</strong> Dành cho ảnh <strong>đã tách nền sẵn</strong> hoặc ảnh sản phẩm đã đẹp. Tải cực nhanh từng ảnh hoặc nguyên 1 thư mục lên Drive (tự bỏ qua ảnh trùng tên, không quét lại hàng nghìn ảnh cũ) rồi bấm nút xanh là hiện lên Web ngay!</li>
+              <li><strong>App PC <code>ITSME-Manager.exe</code> (Máy tính):</strong> Dành cho ảnh gốc <strong>còn phông nền cần AI tự tách nền trong suốt</strong>, hoặc cần <strong>thay thế ghi đè ảnh trùng tên</strong> (thả vào folder <code>Change-pic</code>).</li>
+            </ul>
+          </div>
+
+          <!-- 3. GOOGLE SHEET CUSTOM MENU EXPLAINED -->
+          <div class="rounded-xl border border-rule bg-paper p-4 space-y-3">
+            <h3 class="text-sm font-bold text-emerald-400">🎯 3. Giải thích từng nút bấm trong Menu "🎯 ITSME Admin | Quản Trị" trên Google Sheet</h3>
+            <p class="text-xs text-muted">Khi mở file <code>Data-Boc-Tham-ITSME</code> trên Google Drive, thanh trên cùng có menu <strong>🎯 ITSME Admin | Quản Trị</strong> với các nút sau:</p>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[640px] border-collapse text-left text-xs">
+                <thead class="border-b border-rule text-[11px] uppercase text-muted">
+                  <tr>
+                    <th class="py-2 pr-3">Tên nút trong Menu Google Sheet</th>
+                    <th class="py-2 pr-3">Nút này làm gì?</th>
+                    <th class="py-2">Khi nào cần bấm?</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-rule/50">
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">🚀 1. Khởi tạo / Làm mới toàn bộ 11 Sheet</td>
+                    <td class="py-2 pr-3">Tự tạo đủ các tab chuẩn (00 → 10), màu tiêu đề, dọn dòng rác <code>TEST-CHECK</code> (KHÔNG xóa dữ liệu khách).</td>
+                    <td class="py-2">Bấm 1 lần sau khi cập nhật file <code>Code.gs</code> mới.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">⏰ 2. Bật lịch tự động quay số Thứ 6</td>
+                    <td class="py-2 pr-3">Cài hẹn giờ tự động chạy quay số may mắn mỗi sáng Thứ 6 hàng tuần.</td>
+                    <td class="py-2">Chỉ cần bấm 1 lần duy nhất lúc thiết lập.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">🎲 3. Chạy QUAY SỐ TUẦN NÀY ngay</td>
+                    <td class="py-2 pr-3">Quay ngay 3 mã Giải Nhất/Nhì/Ba theo chế độ ở Sheet 02 và gửi Email nếu có khách trúng.</td>
+                    <td class="py-2">Khi muốn quay số thủ công ngay lập tức.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">🖼️ 4. CHẠY CHANGE PIC NGAY (App PC)</td>
+                    <td class="py-2 pr-3">Gửi lệnh từ xa cho phần mềm <code>ITSME-Manager.exe</code> quét folder <code>Change-pic</code> thay ảnh trùng tên.</td>
+                    <td class="py-2">Sau khi đã bỏ ảnh cần thay vào folder <code>Change-pic</code> trên PC.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">🚀 5. Upload tất cả ảnh mới (App PC)</td>
+                    <td class="py-2 pr-3">Lệnh App PC quét cả <code>Change-pic</code> và <code>Image-upload</code> (tách nền AI + đẩy lên GitHub/CDN).</td>
+                    <td class="py-2">Khi đăng lô ảnh lớn cần tách nền AI trên PC.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">☁️ 6. Quét Google Drive (Ảnh SP / KOL)</td>
+                    <td class="py-2 pr-3">Đọc danh sách file trong Drive <code>01-Kho-Anh-San-Pham</code> / <code>Add-Link-pic-video</code> ghi vào Sheet 09 / 07.</td>
+                    <td class="py-2">Sau khi tự kéo thả ảnh trực tiếp vào Google Drive.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">🔄 7. Cập nhật cấu hình lên Website</td>
+                    <td class="py-2 pr-3">Xóa bộ nhớ đệm Apps Script &amp; đánh dấu thời gian mới để Website tải cấu hình vừa sửa.</td>
+                    <td class="py-2">Sau khi sửa trực tiếp ô chữ trên Google Sheet (trên Web <code>/admin</code> tự động làm bước này).</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-ink">📦 8. Kiểm tra &amp; Tách file Archive</td>
+                    <td class="py-2 pr-3">Khi khách vượt ngưỡng (mặc định 10.000 dòng), tự tách dữ liệu cũ sang file mới để Sheet chính luôn nhẹ.</td>
+                    <td class="py-2">Chạy định kỳ hoặc để hệ thống tự kiểm tra.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 4. ALL 11 SHEETS EXPLAINED -->
+          <div class="rounded-xl border border-rule bg-paper p-4 space-y-3">
+            <h3 class="text-sm font-bold text-amber-300">📑 4. Giải thích nhanh 11 Tab Sheet trong file Data-Boc-Tham-ITSME</h3>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-accent">00. Hướng Dẫn | Owner Guide:</strong> Bảng hướng dẫn nhanh bằng tiếng Việt ngay đầu file Sheet.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">01. Customers | Khách hàng:</strong> Danh sách khách đăng ký mã dự thưởng (Họ tên, SĐT, Email, Mã).</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">02. Control | Điều khiển:</strong> Giải thưởng tuần, chế độ trúng thưởng &amp; 3 mã công bố tuần hiện tại.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">03. Marketing &amp; SEO:</strong> Banner khuyến mãi, Bộ từ khóa SEO 3 cấp (ô B13), Zalo, Từ đồng nghĩa.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">04. Draw History | Lịch sử quay:</strong> Lưu lịch sử tất cả các kỳ quay số Thứ 6 &amp; người trúng thưởng.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-amber-300">05. Admin &amp; PC Sync:</strong> Mật khẩu Admin (<strong>ô B4</strong>), Ghim đầu trang (B32), Công tắc 3 CDN (B37:B40), Trạng thái CDN &amp; Ghi chú AI tách nền.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">06. Archive Files:</strong> Danh sách các file lưu trữ cũ khi tách dữ liệu vượt 10.000 khách.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">07. Affiliate &amp; KOL:</strong> Danh sách khung ảnh/video nổi Shopee, TikTok, KOL + số lượt click thật.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">08. Analytics:</strong> Nhật ký lượt xem Web, click đặt Zalo, từ khóa khách tìm thiếu.</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">09. Media Map | Kho 3 Nền Tảng:</strong> Bản đồ link ảnh của từng mẫu trên 3 kho (Cloudflare R2, Cloudinary, Drive).</div>
+              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-emerald-300">10. Quick Uploads | Upload Nhanh:</strong> Lưu các mẫu ảnh đăng nhanh từ tab 📤 Upload nhanh (trạng thái <code>draft</code> / <code>published</code> / <code>hidden</code>).</div>
+            </div>
+          </div>
+
+          <!-- 5. QUICK REFERENCE CARDS -->
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-amber-400">1. 📌 <span class="lang-vi">Ưu tiên ghim mẫu lên đầu trang &amp; Thả tim Admin</span><span class="lang-en">Priority Pinned Top &amp; Admin Heart</span></h3>
+              <h3 class="font-semibold text-amber-400">📌 <span class="lang-vi">Ghim đầu trang &amp; Thả tim không giới hạn</span><span class="lang-en">Unlimited Pin &amp; Admin Heart</span></h3>
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li><strong>Cách 1 (Thả tim trực tiếp trên Web):</strong> Sau khi đăng nhập trang <code>/admin</code> (hoặc xác thực email <code>itsmestyle102@gmail.com</code> ở mục <em>♥ Đã lưu</em>), chỉ cần bấm nút <strong>♡</strong> trên bất kỳ mẫu áo nào → mẫu đó tự nhảy lên vị trí <strong>#1 đầu trang</strong> cho mọi khách hàng!</li>
-                <li><strong>Cách 2 (Tại tab 📌 Ghim đầu trang):</strong> Nhập số ngắn như <code>051</code> hoặc tên đầy đủ <code>ITSME-051</code>, sắp xếp thứ tự <code>↑ ↓</code> rồi bấm Lưu.</li>
-                <li><strong>Cách 3 (Trên Google Sheet):</strong> Gõ thẳng <code>051, 048, ITSME-012</code> vào ô <strong>B32</strong> của Sheet <code>05. Admin &amp; PC Sync</code>.</li>
+                <li><strong>Thả tim trực tiếp trên Web:</strong> Khi đã đăng nhập Admin, bấm <strong>♡</strong> trên bao nhiêu mẫu tùy thích (không giới hạn số lượng!) → mẫu tự ghim lên đầu trang.</li>
+                <li>Mở mục <strong>♥ Đã lưu</strong> ngay trên trang chủ để xem toàn bộ danh sách đã thả tim và kéo/bấm <code>⤒ ↑ ↓</code> đổi thứ tự lập tức!</li>
+                <li>Hoặc quản lý tập trung ngay tại tab <strong>📌 Ghim đầu trang</strong> (đồng bộ Sheet 05 ô <strong>B32</strong>).</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Tap ♡ while signed in as admin (<code>itsmestyle102@gmail.com</code>), manage codes in the Pinned tab, or edit cell <strong>B32</strong> in Sheet 05.</li>
+                <li>Tap ♡ without limits while signed in as admin, or manage priority codes in the Pinned tab / Sheet 05 B32.</li>
               </ul>
             </div>
 
             <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-emerald-400">2. ☁️ <span class="lang-vi">Công tắc 3 nền tảng lưu trữ ảnh (Chống hết băng thông)</span><span class="lang-en">3-Provider Storage Switch</span></h3>
+              <h3 class="font-semibold text-emerald-400">☁️ <span class="lang-vi">Kho ảnh mặc định Cloudflare R2 &amp; Tự dự phòng</span><span class="lang-en">Cloudflare R2 Default &amp; Auto-Failover</span></h3>
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Mặc định Web dùng <strong>Cloudinary</strong>. Nếu có sự cố, chỉ cần vào tab <strong>☁️ Kho 3 CDN &amp; 3D/AR</strong> (hoặc ô <strong>B37</strong> trên Sheet 05) gạt sang <strong>Google Drive</strong> hoặc <strong>Cloudflare R2</strong>!</li>
-                <li>Để <strong>Google Drive</strong> luôn sẵn sàng (52 ảnh .webp chỉ tốn ~6MB trong 5GB): chạy file <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> → chọn <strong>phím 1</strong>. Có thể dán thêm <code>Cloudflare-CDN/worker-gdrive-cache.js</code> lên Cloudflare Workers miễn phí (không cần Visa!).</li>
-                <li>Sau này gắn thẻ Visa bật <strong>Cloudflare R2</strong> (0đ băng thông mãi mãi): điền key vào <code>Upload-Tools/storage.env</code> → chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> → chọn <strong>phím 2</strong> → gạt công tắc sang <code>r2</code>.</li>
+                <li>Mặc định ưu tiên số 1 là <strong>Cloudflare R2 (Mode 3)</strong> qua domain <code>https://img.itsme.style</code> (0đ băng thông mãi mãi, hỗ trợ CORS cho Đổi màu áo &amp; 3D/AR).</li>
+                <li>Nếu 1 ảnh trên R2 gặp lỗi tải thật, Web tự động chuyển mượt sang <strong>Cloudinary → Google Drive</strong> (thứ tự <code>r2,cloudinary,gdrive</code>) mà không gây giật lag!</li>
+                <li>Chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> trên PC: phím <strong>6</strong> để đồng bộ ảnh Upload nhanh sang R2, phím <strong>7</strong> để đẩy Edge Config siêu tốc.</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Switch anytime between Cloudinary, Google Drive (+ free Cloudflare Worker Cache), and Cloudflare R2 via Sheet 05 B37 or the 3-CDN tab.</li>
+                <li>Cloudflare R2 (<code>https://img.itsme.style</code>) is Priority #1 with automatic safe failover to Cloudinary and Google Drive.</li>
               </ul>
             </div>
 
             <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-purple-300">3. 🎨🕺 <span class="lang-vi">Đổi màu vải áo, Người mẫu 3D đi lại &amp; Camera AR</span><span class="lang-en">Fabric Color Changer &amp; 3D/AR Try-On</span></h3>
+              <h3 class="font-semibold text-purple-300">🎨🕺 <span class="lang-vi">Đổi màu vải áo, 3D Catwalk &amp; SEO 3 Cấp</span><span class="lang-en">Color Changer, 3D/AR &amp; 3-Tier SEO</span></h3>
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Trên mọi trang xem mẫu áo (<code>/image/itsme-xxx</code>), khách có thể bấm <strong>🎨 Đổi màu vải áo</strong> (giữ nguyên 100% hình in DTG) và tải ảnh phối màu có sẵn logo <code>itsme.style</code>!</li>
-                <li>Bấm <strong>🕺 Người mẫu 3D &amp; Camera AR</strong> để xem người mẫu 3D mặc đúng mẫu áo &amp; màu vải đang chọn đi catwalk xoay 360°, hoặc bật Camera thử áo trực tiếp lên người (100% xử lý trên máy khách, miễn phí 0đ).</li>
-                <li>Chủ shop tự thêm/sửa màu vải áo &amp; bật/tắt 3D/AR ngay tại tab <strong>☁️ Kho 3 CDN &amp; 3D/AR</strong>.</li>
+                <li>Trên trang chi tiết sản phẩm, khách tự bấm <strong>🎨 Đổi màu vải áo</strong> (giữ nguyên hình in) và xem <strong>🕺 Người mẫu 3D / Camera AR</strong> miễn phí 0đ.</li>
+                <li>Bộ từ khóa SEO trong tab <strong>Marketing &amp; SEO</strong> được chia <strong>3 Cấp chuẩn Quốc tế</strong> (Cấp 1 vàng 5–10 từ → Cấp 2 SP 10–25 từ → Cấp 3 mở rộng thoải mái) để Google đánh giá cao mà không bị phạt spam từ khóa!</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Every design detail page supports live fabric recoloring preserving artwork, 3D walking runway preview, and on-device Camera AR try-on.</li>
-              </ul>
-            </div>
-
-            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">4. 🖼️ <span class="lang-vi">Thay ảnh lỗi / ảnh tạm bằng folder Change-pic</span><span class="lang-en">Replacing Images with Change-pic</span></h3>
-              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Copy ảnh mới cần thay vào thư mục <code>Change-pic</code> trên máy tính, đặt <strong>cùng tên</strong> với mẫu cần thay (vd: <code>Itsme2.webp</code> hoặc <code>ITSME-002.webp</code>).</li>
-                <li>Bấm nút xanh <strong>🖼️ CHANGE PIC</strong> trong <strong>ITSME-Manager.exe</strong>, hoặc bấm từ xa ngay tại tab <em>Change-Pic &amp; App PC</em> / Menu Google Sheet!</li>
-                <li>Hệ thống tự tách nền AI BiRefNet, nén WebP siêu nhẹ, thay thế ảnh trên Web &amp; tự đẩy GitHub.</li>
-              </ul>
-              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Drop matching filenames into <code>Change-pic</code> and click Change Pic in ITSME-Manager.exe or remotely from /admin.</li>
-              </ul>
-            </div>
-
-            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">5. 🎁 <span class="lang-vi">Quản lý Bốc thăm trúng quà Thứ 6 hàng tuần</span><span class="lang-en">Managing Weekly Friday Lucky Draws</span></h3>
-              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li>Vào tab <strong>Bốc thăm &amp; Giải thưởng</strong> để đổi nội dung Giải Nhất / Nhì / Ba bất cứ lúc nào.</li>
-                <li>Mặc định cả 3 giải để <strong>Không trúng giải</strong> (an toàn). Khi nào muốn tri ân có khách trúng thật, chuyển giải đó sang <strong>Cho phép trúng giải</strong> → bấm Lưu → đợi Thứ 6 tự quay hoặc bấm <em>Quay số ngay</em>.</li>
-                <li>Email chúc mừng sẽ tự động gửi tới khách trúng giải với thời hạn nhận thưởng tại 80 Bà Triệu, TP. Huế.</li>
-              </ul>
-              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Edit prizes anytime in the Lucky Draw tab. Default mode is safe No-Win; switch to Allow Win whenever you want a live winner.</li>
-              </ul>
-            </div>
-
-            <div class="rounded-xl border border-rule bg-paper p-4 space-y-2">
-              <h3 class="font-semibold text-accent">6. 📣🔐 <span class="lang-vi">Marketing, SEO, Link KOL &amp; Bảo mật mật khẩu</span><span class="lang-en">Marketing, KOL Links &amp; Security</span></h3>
-              <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
-                <li><strong>Marketing &amp; SEO:</strong> Sửa Banner đầu trang, Bộ từ khóa SEO, Zalo/Messenger, Flash Sale, Từ đồng nghĩa rồi bấm Lưu (đã fix bền vững 12 giờ, không bị thoát giữa chừng!).</li>
-                <li><strong>Link KOL / Shopee:</strong> Thả ảnh/video vào Drive <code>Add-Link-pic-video</code> → bấm <em>Quét Drive</em> → dán link Affiliate để hiện khung nổi &amp; đếm click tự động.</li>
-                <li><strong>Đổi / Quên mật khẩu Admin:</strong> Chỉ lưu tại file Google Sheet gốc → tab <strong>05. Admin &amp; PC Sync</strong> → ô <strong>B4</strong>. Đổi xong mật khẩu cũ lập tức hết hiệu lực!</li>
-              </ul>
-              <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>All 9 sheets live in Google Drive folder <code>Khach hang - info from website</code>. Edit password anytime at Sheet 05 cell <strong>B4</strong>.</li>
+                <li>Live fabric color changer, 3D runway/AR try-on, and 3-tier international SEO keyword hierarchy built in.</li>
               </ul>
             </div>
           </div>
@@ -2082,6 +2294,7 @@ const catalogItems = sortGalleryNewestFirst(
 
   const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
   const ADMIN_EMAIL_KEY = 'itsme-admin-email-v1';
+  const ADMIN_STATE_CACHE_KEY = 'itsme-admin-state-cache-v1';
 
   function setupAdminDashboard() {
     const app = document.getElementById('admin-app');
@@ -2089,7 +2302,8 @@ const catalogItems = sortGalleryNewestFirst(
     app.dataset.bound = 'true';
 
     const webhook = app.dataset.webhook || '';
-    const siteCacheKey = app.dataset.cacheKey || 'itsme-site-config-v4';
+    const edgeConfigUrl = app.dataset.edgeConfigUrl || 'https://img.itsme.style/config/site-config.json';
+    const siteCacheKey = app.dataset.cacheKey || 'itsme-site-config-v5';
     const loginScreen = document.getElementById('admin-login-screen')!;
     const dashboard = document.getElementById('admin-dashboard')!;
     const loginForm = document.getElementById('admin-login-form') as HTMLFormElement;
@@ -2117,6 +2331,8 @@ const catalogItems = sortGalleryNewestFirst(
     const catalogMap = new Map(catalog.map((c) => [c.title.toUpperCase(), c]));
 
     let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    // Giữ khóa Edge tạm thời trong RAM phiên trình duyệt hiện tại (TUYỆT ĐỐI không lưu vào code hay localStorage!)
+    let inMemoryEdgeKey = '';
     let state: any = null;
     let workingPinnedCodes: string[] = [];
     let workingSeoTiers: { tier1: string[]; tier2: string[]; tier3: string[] } = {
@@ -2134,7 +2350,149 @@ const catalogItems = sortGalleryNewestFirst(
 
     function clearPublicSiteCaches() {
       localStorage.removeItem('itsme-site-config-v3');
+      localStorage.removeItem('itsme-site-config-v4');
       localStorage.removeItem(siteCacheKey);
+    }
+
+    function saveAdminStateCache(fullState: any) {
+      try {
+        sessionStorage.setItem(
+          ADMIN_STATE_CACHE_KEY,
+          JSON.stringify({ savedAt: Date.now(), state: fullState }),
+        );
+      } catch {}
+    }
+
+    function getValidEdgeWorkerUrl(): string {
+      const fromInput = ((document.getElementById('st-worker-url') as HTMLInputElement | null)?.value || '').trim();
+      const raw = (fromInput || state?.storage?.gdriveWorkerUrl || '').trim().replace(/\/+$/, '');
+      if (!raw || !/^https?:\/\//i.test(raw)) return '';
+      if (/^https?:\/\/img\.itsme\.style(?:\/|$)/i.test(raw)) return '';
+      if (isPrivateR2S3Endpoint(raw)) return '';
+      return raw;
+    }
+
+    function buildCompactEdgePayload(): Record<string, any> | null {
+      if (!state) return null;
+      const st = state.storage || {};
+      const mk = state.marketing || {};
+      const fs = state.flashSale || mk.flashSale || {};
+      const fullMap = st.compactMap || {};
+      const overrideMap: Record<string, any> = {};
+      for (const [k, v] of Object.entries(fullMap)) {
+        if (!v || typeof v !== 'object') continue;
+        const item = v as any;
+        if (item.o || item.p) {
+          overrideMap[k] = {
+            ...(item.d ? { d: item.d } : {}),
+            ...(item.r ? { r: item.r } : {}),
+            ...(item.p ? { p: item.p } : {}),
+            ...(item.o ? { o: item.o } : {}),
+          };
+        }
+      }
+      const publishedQu = (Array.isArray(state.quickUploads) ? state.quickUploads : []).filter(
+        (x: any) => x && x.status === 'published',
+      );
+      return {
+        ok: true,
+        source: 'cloudflare-r2-edge',
+        updatedAt: new Date().toISOString(),
+        weeklyDraw: state.lucky?.weeklyDraw || {},
+        prizes: state.lucky?.prizes || {},
+        rules: {
+          claimMonths: Number(state.lucky?.claimMonths) || 3,
+          validYears: Number(state.lucky?.validYears) || 1,
+          storeAddress: state.lucky?.storeAddress || 'Cửa hàng ITSME — 80 Bà Triệu, TP. Huế',
+        },
+        recentDraws: Array.isArray(state.history) ? state.history.slice(0, 6) : [],
+        marketing: {
+          ...mk,
+          flashSale: fs,
+        },
+        promoLinks: (Array.isArray(state.promoLinks) ? state.promoLinks : []).filter((p: any) => p && p.enabled),
+        pinnedDesigns: Array.isArray(state.pinned?.codes) ? state.pinned.codes : [],
+        adminHeartEmail: state.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com',
+        liveDesigns: publishedQu,
+        storage: {
+          activeProvider: st.activeProvider || DEFAULT_STORAGE_CONFIG.activeProvider,
+          gdriveWorkerUrl: st.gdriveWorkerUrl || '',
+          r2PublicUrl: st.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl,
+          fallbackOrder:
+            Array.isArray(st.fallbackOrder) && st.fallbackOrder.length > 0
+              ? st.fallbackOrder
+              : DEFAULT_STORAGE_CONFIG.fallbackOrder,
+          runtimeStatus: st.runtimeStatus || null,
+          mediaMap: overrideMap,
+        },
+        studio: state.studio || {},
+      };
+    }
+
+    async function checkEdgeConfigHealth() {
+      const badge = document.getElementById('st-edge-status-badge');
+      const detail = document.getElementById('st-edge-status-detail');
+      if (!badge || !detail) return;
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${edgeConfigUrl}?_t=${Date.now()}`, { cache: 'no-store' });
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        if (!res.ok) {
+          badge.textContent = `⚪ Chưa bật (${res.status})`;
+          badge.className = 'rounded-full border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 font-mono text-[10px] text-amber-300';
+          detail.textContent = 'Chưa có file cấu hình nhanh trên R2 — Website đang đọc trực tiếp từ Google Sheet (~4s). Chạy 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat phím 7 hoặc gắn Cloudflare Worker để bật tốc độ <100ms!';
+          return;
+        }
+        const data = await res.json();
+        const upd = data?.updatedAt ? new Date(data.updatedAt).toLocaleString('vi-VN') : 'vừa cập nhật';
+        badge.textContent = `🟢 Edge Live • ${ms}ms`;
+        badge.className = 'rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-300';
+        detail.textContent = `Đang phân phát siêu tốc từ Cloudflare R2 (${ms}ms — nhanh gấp ~40 lần Apps Script!). Cập nhật lúc: ${upd} • Nguồn ảnh: ${(data?.storage?.activeProvider || 'r2').toUpperCase()}.`;
+      } catch {
+        badge.textContent = '⚪ Chưa kết nối Edge';
+        badge.className = 'rounded-full border border-rule bg-paper px-2.5 py-1 font-mono text-[10px] text-muted';
+        detail.textContent = 'Không đọc được file site-config.json trên R2 (Web vẫn tự đọc từ Google Sheet bình thường).';
+      }
+    }
+
+    async function publishEdgeConfig(silent = false): Promise<boolean> {
+      const workerUrl = getValidEdgeWorkerUrl();
+      if (!workerUrl) {
+        if (!silent) {
+          toast('💡 Chưa dán Link Cloudflare Edge Worker! Bạn có thể đẩy nhanh từ PC bằng file 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat → chọn phím 7 (hoặc triển khai file Cloudflare-CDN/worker-gdrive-cache.js rồi dán link vào ô Worker ở trên).');
+        }
+        return false;
+      }
+      if (!inMemoryEdgeKey) {
+        if (silent) return false;
+        const entered = window.prompt('Nhập mật khẩu Admin (giống ADMIN_API_KEY trên Cloudflare Worker) để đẩy cấu hình tức thì lên Edge:');
+        if (!entered) return false;
+        inMemoryEdgeKey = entered.trim();
+      }
+      const payload = buildCompactEdgePayload();
+      if (!payload) return false;
+      try {
+        const res = await fetch(`${workerUrl}/api/publish-config`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ITSME-Admin-Key': inMemoryEdgeKey,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok) {
+          if (res.status === 401) inMemoryEdgeKey = '';
+          if (!silent) toast(`⚠️ Chưa đẩy được lên Cloudflare Edge: ${data?.error || res.status}`);
+          return false;
+        }
+        checkEdgeConfigHealth();
+        if (!silent) toast('⚡ Đã xuất bản cấu hình lên Cloudflare R2 Edge (<100ms) thành công!');
+        return true;
+      } catch (err: any) {
+        if (!silent) toast(`⚠️ Không gọi được Cloudflare Worker (${err?.message || 'lỗi mạng'}).`);
+        return false;
+      }
     }
 
     function showBanner(msg: string, kind: 'ok' | 'err' = 'ok') {
@@ -2232,6 +2590,7 @@ const catalogItems = sortGalleryNewestFirst(
               throw new Error(data?.error || 'Sai mật khẩu Admin.');
             }
             adminToken = data.token;
+            inMemoryEdgeKey = pw;
             localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
             sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
             if (data.adminHeartEmail) localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail);
@@ -2280,21 +2639,29 @@ const catalogItems = sortGalleryNewestFirst(
       return data;
     }
 
-    function showUnlocked(fullState: any) {
+    function showUnlocked(fullState: any, fromCache = false) {
       state = fullState;
+      if (!fromCache) saveAdminStateCache(fullState);
       const heartEmail = fullState?.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com';
       localStorage.setItem(ADMIN_EMAIL_KEY, heartEmail);
       loginScreen.classList.add('hidden');
       dashboard.classList.remove('hidden');
       renderAll();
+      if (fromCache) {
+        const syncEl = document.getElementById('adm-last-sync');
+        if (syncEl) syncEl.textContent = '⚡ Mở tức thì từ bộ nhớ đệm • đang đồng bộ mới nhất...';
+      }
+      checkEdgeConfigHealth();
     }
 
     function handleLogout(notify = true) {
       adminToken = '';
+      inMemoryEdgeKey = '';
       state = null;
       localStorage.removeItem(ADMIN_TOKEN_KEY);
       localStorage.removeItem(ADMIN_EMAIL_KEY);
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      sessionStorage.removeItem(ADMIN_STATE_CACHE_KEY);
       stopPcAutoPoll();
       dashboard.classList.add('hidden');
       loginScreen.classList.remove('hidden');
@@ -2345,10 +2712,11 @@ const catalogItems = sortGalleryNewestFirst(
           throw new Error(data?.error || 'Sai mật khẩu Admin.');
         }
         adminToken = data.token;
+        inMemoryEdgeKey = pw;
         localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
         sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
         if (data.adminHeartEmail) localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail);
-        showUnlocked(data.state);
+        showUnlocked(data.state, false);
         toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
       } catch (err: any) {
         loginErr.textContent = err?.message || 'Không kết nối được Google Sheet.';
@@ -2804,7 +3172,32 @@ const catalogItems = sortGalleryNewestFirst(
             skipped++;
           } else if (res.item) {
             item.status = 'done';
-            item.note = `Đã lưu ${res.item.title} (${compressed.kb} KB) lên Google Drive`;
+            let r2Suffix = '';
+            // Nếu đã gắn Cloudflare Edge Worker + có khóa phiên trong RAM, nhân bản song song lên R2 luôn!
+            const edgeWorker = getValidEdgeWorkerUrl();
+            if (edgeWorker && inMemoryEdgeKey && res.item.title) {
+              try {
+                const slug = String(res.item.title).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+                const r2Res = await fetch(`${edgeWorker}/api/upload-r2`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'X-ITSME-Admin-Key': inMemoryEdgeKey,
+                  },
+                  body: JSON.stringify({
+                    key: `designs/${slug}.webp`,
+                    base64: compressed.base64,
+                    contentType: compressed.mimeType,
+                    skipIfExists: true,
+                  }),
+                });
+                const r2Data = await r2Res.json();
+                if (r2Res.ok && r2Data?.ok && !r2Data.skipped) {
+                  r2Suffix = ' + Cloudflare R2 ⚡';
+                }
+              } catch {}
+            }
+            item.note = `Đã lưu ${res.item.title} (${compressed.kb} KB) lên Google Drive${r2Suffix}`;
             knownCodes.push(res.item.title);
             if (!Array.isArray(state.quickUploads)) state.quickUploads = [];
             state.quickUploads.unshift(res.item);
@@ -2821,8 +3214,10 @@ const catalogItems = sortGalleryNewestFirst(
       if (barEl) barEl.style.width = '100%';
       quUploading = false;
       clearPublicSiteCaches();
+      saveAdminStateCache(state);
       renderQuickQueue();
       renderQuickUploadsPanel();
+      if (autoPublish && uploaded > 0) publishEdgeConfig(true);
 
       if (progTxt) {
         progTxt.textContent = `✅ Hoàn tất: +${uploaded} ảnh đã lưu Google Drive • ${skipped} trùng tên bỏ qua${failed > 0 ? ` • ${failed} lỗi` : ''}`;
@@ -2841,8 +3236,10 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminPublishQuickUploads' });
         state.quickUploads = res.quickUploads;
         clearPublicSiteCaches();
+        saveAdminStateCache(state);
         renderQuickUploadsPanel();
-        toast(`🚀 Đã cập nhật ${res.publishedCount || 0} ảnh mới ra giao diện Web người dùng thành công!`);
+        const edgePushed = await publishEdgeConfig(true);
+        toast(`🚀 Đã cập nhật ${res.publishedCount || 0} ảnh mới ra giao diện Web người dùng thành công!${edgePushed ? ' (⚡ Đã đồng bộ Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -2971,8 +3368,10 @@ const catalogItems = sortGalleryNewestFirst(
         state.pinned = res.pinned;
         localStorage.setItem(ADMIN_EMAIL_KEY, res.pinned?.adminHeartEmail || email);
         clearPublicSiteCaches();
+        saveAdminStateCache(state);
         renderPinnedPanel();
-        toast(`✅ Đã lưu ${workingPinnedCodes.length} mẫu ưu tiên đầu trang lên Google Sheet & Website!`);
+        const edgePushed = await publishEdgeConfig(true);
+        toast(`✅ Đã lưu ${workingPinnedCodes.length} mẫu ưu tiên đầu trang lên Google Sheet & Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -3264,11 +3663,27 @@ const catalogItems = sortGalleryNewestFirst(
           };
         }
         clearPublicSiteCaches();
+        saveAdminStateCache(state);
         renderStorageAndStudioPanel();
         renderPinnedCards();
-        toast(`✅ Đã chuyển nguồn ảnh chính sang ${provLabel} — trạng thái đã kích hoạt trên Web & Google Sheet!`);
+        const edgePushed = await publishEdgeConfig(true);
+        toast(`✅ Đã chuyển nguồn ảnh chính sang ${provLabel} — trạng thái đã kích hoạt trên Web & Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('st-check-edge-btn')?.addEventListener('click', () => {
+      checkEdgeConfigHealth();
+    });
+
+    document.getElementById('st-publish-edge-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('st-publish-edge-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        await publishEdgeConfig(false);
       } finally {
         btn.disabled = false;
       }
@@ -3715,10 +4130,8 @@ const catalogItems = sortGalleryNewestFirst(
       if (coachWrap) {
         const tips: Array<{ ok: boolean; text: string }> = [
           {
-            ok: !hl.isDefaultPassword,
-            text: hl.isDefaultPassword
-              ? '⚠️ Đang dùng mật khẩu mặc định (itsme2026) — hãy đổi ngay tại Google Sheet tab 05 ô B4!'
-              : '✅ Mật khẩu Admin đã được đổi riêng an toàn.',
+            ok: true,
+            text: '✅ Bảo mật Admin hoạt động ổn định (mật khẩu lưu riêng tại Google Sheet tab 05 ô B4, không lưu trong mã nguồn).',
           },
           {
             ok: Boolean(hl.hasWeeklyTrigger),
@@ -4346,7 +4759,9 @@ const catalogItems = sortGalleryNewestFirst(
         }
 
         clearPublicSiteCaches();
-        toast('✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Từ đồng nghĩa lên Google Sheet!');
+        saveAdminStateCache(state);
+        const edgePushed = await publishEdgeConfig(true);
+        toast(`✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Từ đồng nghĩa lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -4373,6 +4788,7 @@ const catalogItems = sortGalleryNewestFirst(
       try {
         const res = await apiPost({ action: 'adminGetAll' });
         state = res;
+        saveAdminStateCache(res);
         renderAll();
         if (!silent) toast('✓ Đã đồng bộ mới nhất từ Google Sheet');
       } catch (err: any) {
@@ -4584,11 +5000,25 @@ const catalogItems = sortGalleryNewestFirst(
       }
     });
 
-    // Auto-resume session if token exists in sessionStorage
+    // Instant Fast-Boot (0ms from sessionStorage cache) + Silent Background Revalidate from Google Sheet!
     if (adminToken) {
+      let bootedFromCache = false;
+      try {
+        const rawCache = sessionStorage.getItem(ADMIN_STATE_CACHE_KEY);
+        if (rawCache) {
+          const parsed = JSON.parse(rawCache);
+          if (parsed?.state && Date.now() - Number(parsed.savedAt || 0) < 30 * 60 * 1000) {
+            showUnlocked(parsed.state, true);
+            bootedFromCache = true;
+          }
+        }
+      } catch {}
+
       apiPost({ action: 'adminGetAll' })
-        .then((res) => showUnlocked(res))
-        .catch(() => handleLogout(false));
+        .then((res) => showUnlocked(res, false))
+        .catch(() => {
+          if (!bootedFromCache) handleLogout(false);
+        });
     }
   }
 

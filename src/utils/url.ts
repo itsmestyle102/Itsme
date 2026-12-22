@@ -181,7 +181,9 @@ export function buildStorageCandidates(opts: {
     : DEFAULT_STORAGE_CONFIG.activeProvider;
 
   const normCode = normalizeDesignCode(opts.code);
-  const mapped = normCode && st.mediaMap ? st.mediaMap[normCode] : undefined;
+  const mapped = normCode
+    ? st.mediaMap?.[normCode] || (st as any).overrideMap?.[normCode]
+    : undefined;
 
   const cld = opts.cloudinaryUrl || mapped?.c || '';
   const dId = opts.driveId || mapped?.d || '';
