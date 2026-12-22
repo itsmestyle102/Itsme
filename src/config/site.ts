@@ -193,6 +193,9 @@ export interface SurveyConfig {
   campaignName?: string;
   campaignTag?: string;
   campaignStartedAt?: string;
+  discountPercent?: number;
+  offerLabel?: string;
+  offerRule?: string;
   autoOpenByLink: boolean;
   preventDuplicatePhone: boolean;
   requirePhone: boolean;
@@ -236,6 +239,9 @@ export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
   campaignId: 'CAMP-001',
   campaignName: 'Chiến dịch Khai trương 230K',
   campaignTag: 'CHIẾN DỊCH KHAI TRƯƠNG • 80 BÀ TRIỆU',
+  discountPercent: 20,
+  offerLabel: 'Giảm 20% trên tổng hóa đơn',
+  offerRule: 'Áp dụng cho mỗi đơn hàng riêng biệt',
   autoOpenByLink: true,
   preventDuplicatePhone: true,
   requirePhone: true,
@@ -283,35 +289,35 @@ export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
 
 export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
   regVi: {
-    subject: '[ITSME] Mã dự thưởng Bốc Thăm Trúng Quà của bạn: {code}',
+    subject: 'ITSME — Mã khách hàng & dự thưởng của bạn: {code}',
     intro:
-      'Cảm ơn bạn đã đăng ký tham gia chương trình Bốc Thăm Trúng Quà Hàng Tuần tại ITSME.\nDưới đây là mã số dự thưởng chính thức của bạn:',
+      'Cảm ơn bạn đã đăng ký tham gia chương trình Bốc Thăm May Mắn Hàng Tuần tại ITSME.\nMã số dưới đây là Mã Khách Hàng duy nhất của bạn (dùng chung cho bốc thăm, khảo sát và tích lũy ưu đãi nhiều năm):',
     rulesOrGuide:
-      'ITSME quay số tự động vào Thứ 6 hàng tuần. Hãy ghé website {website} mỗi tuần để đối chiếu kết quả.\nNếu mã số của bạn trúng thưởng trong kỳ quay đã công bố, ITSME sẽ gửi Email thông báo chính thức.\nThời hạn nhận giải là {claimMonths} tháng kể từ ngày nhận Email tại {storeAddress}.',
+      'ITSME quay số tự động vào Thứ 6 hàng tuần. Hãy ghé website {website} mỗi tuần để đối chiếu kết quả.\nNếu mã số của bạn trúng thưởng trong kỳ quay đã công bố, ITSME sẽ gửi Email thông báo chính thức.\nThời hạn nhận giải là {claimMonths} tháng kể từ ngày nhận Email tại {storeAddress}.\nKhi ghé cửa hàng, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã KH {code} là nhân viên hỗ trợ ngay.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
   },
   regEn: {
-    subject: '[ITSME] Your Official Lucky Draw Code: {code}',
+    subject: 'ITSME — Your Official Customer & Lucky Draw Code: {code}',
     intro:
-      'Thank you for joining the ITSME Weekly Lucky Draw.\nHere is your official lucky ticket code:',
+      'Thank you for joining the ITSME Weekly Lucky Draw.\nHere is your official lifelong customer & lucky ticket code:',
     rulesOrGuide:
       'Automatic weekly draws run every Friday. Visit {website} each week to check the latest results.\nOfficial winners receive a confirmation email directly from ITSME.\nPrizes can be claimed within {claimMonths} months at {storeAddress}.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
   },
   winVi: {
-    subject: '🎉 CHÚC MỪNG BẠN ĐÃ TRÚNG {rank} TẠI ITSME! (Mã: {code})',
+    subject: 'Thông báo trúng giải {rank} tại ITSME (Mã KH: {code})',
     intro:
       'Xin chúc mừng {name}!\nMã số dự thưởng của bạn đã chính thức trúng giải trong kỳ quay thưởng ngày {drawDate} tại ITSME:',
     rulesOrGuide:
-      'Thời hạn nhận giải: Trong vòng {claimMonths} tháng kể từ ngày nhận Email này (hạn chót: {deadline}).\nĐịa điểm nhận giải: Mang theo Email này cùng mã số đến trực tiếp {storeAddress}.\nCần hỗ trợ nhanh, hãy nhắn Zalo / Hotline: {zalo} hoặc Email: {companyEmail}.',
+      'Thời hạn nhận giải: Trong vòng {claimMonths} tháng kể từ ngày nhận Email này (hạn chót: {deadline}).\nĐịa điểm nhận giải: Mang theo Email này, Số điện thoại hoặc Mã KH {code} đến trực tiếp {storeAddress}.\nCần hỗ trợ nhanh, hãy nhắn Zalo / Hotline: {zalo} hoặc Email: {companyEmail}.',
     footer: 'Cảm ơn bạn đã đồng hành cùng ITSME — Nuông chiều mọi cá tính!',
   },
   surveyVi: {
-    subject: '[ITSME] Mã khách hàng thân thiết của bạn: {code} ({campaignName})',
+    subject: 'ITSME — Xác nhận {campaignName} & Mã khách hàng của bạn: {code}',
     intro:
-      'Cảm ơn bạn đã tham gia {campaignName} tại ITSME.\nITSME luôn lưu giữ duy nhất 1 Mã Khách Hàng cho riêng bạn để chăm sóc ưu đãi sinh nhật & quà tặng nhiều năm:',
+      'Cảm ơn bạn đã hoàn thành {campaignName} tại ITSME.\nMã {code} dưới đây vừa là mã nhận quà khảo sát, vừa là mã Bốc Thăm May Mắn và Mã Khách Hàng thân thiết được ITSME lưu giữ nhiều năm:',
     rulesOrGuide:
-      '{replyMessage}\nKhi ghé {storeAddress}, bạn chỉ cần đọc Mã Khách Hàng {code} hoặc 4 số cuối SĐT ({phoneLast4}).\nMã {code} đồng thời được duy trì cho các kỳ ưu đãi & Bốc Thăm May Mắn tại {website}.',
+      '{replyMessage}\nƯu đãi đi kèm chiến dịch: {offerText}.\nKhi ghé {storeAddress} nhận quà hoặc sử dụng ưu đãi, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code} (không bắt buộc 4 số cuối).\nMã {code} đồng thời được kích hoạt cho các kỳ ưu đãi & Bốc Thăm May Mắn tại {website}.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
   },
 };
@@ -322,7 +328,7 @@ export const SITE_CONFIG = {
   defaultOgImage: 'https://itsme.style/og-itsme.jpg?v=2',
   defaultOgImageWidth: 1200,
   defaultOgImageHeight: 675,
-  email: 'itsmeStyle101@gmail.com',
+  email: 'itsmestyle102@gmail.com',
   adminHeartEmail: 'itsmestyle102@gmail.com',
   zaloPhone: '039 235 0929',
   zaloUrl: 'https://zalo.me/0392350929',

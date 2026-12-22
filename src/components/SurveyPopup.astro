@@ -375,15 +375,21 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           </div>
 
           <div class="rounded-xl border border-dashed border-amber-400/60 bg-paper px-3 py-2.5">
-            <p class="text-[10.5px] text-muted">Đối chiếu nhanh tại 80&nbsp;Bà&nbsp;Triệu:</p>
+            <p class="text-[10.5px] text-muted">Đối&nbsp;chiếu nhanh tại 80&nbsp;Bà&nbsp;Triệu:</p>
             <p
               id="sv-pass-last4"
-              class="mt-1 font-mono text-xl font-extrabold tracking-[0.2em] text-amber-400"
+              class="mt-1 font-mono text-sm font-bold text-amber-400 sm:text-base"
             >
-              ----
+              SĐT / Họ&nbsp;tên / Mã&nbsp;KH
             </p>
           </div>
         </div>
+
+        <!-- Saved Campaign Offer / Discount Strip -->
+        <div
+          id="sv-offer-saved-box"
+          class="copy-readable mt-2.5 hidden rounded-xl border border-amber-400/45 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-200"
+        ></div>
 
         <p class="mt-2.5 text-[11px] text-muted">
           Khách hàng: <strong id="sv-pass-name" class="text-ink">--</strong> • Đã kích&nbsp;hoạt ưu&nbsp;đãi tháng&nbsp;sinh&nbsp;nhật 🎂
@@ -650,6 +656,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     const passCodeEl = document.getElementById('sv-pass-code')!;
     const copyCodeBtn = document.getElementById('sv-copy-code-btn');
     const passLast4El = document.getElementById('sv-pass-last4')!;
+    const offerSavedBox = document.getElementById('sv-offer-saved-box');
     const passNameEl = document.getElementById('sv-pass-name')!;
     const emailStatusEl = document.getElementById('sv-email-status-note')!;
     const crossLuckyBox = document.getElementById('sv-cross-lucky-box')!;
@@ -824,6 +831,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       name: string;
       phoneLast4: string;
       customerCode?: string;
+      offerText?: string;
       replyMessage: string;
       duplicate?: boolean;
       returningCustomer?: boolean;
@@ -848,7 +856,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         if (info.duplicate) {
           const statusMsg = ex.claimed
             ? `Bạn đã nhận quà chiến dịch này lúc ${ex.claimedAt || 'trước đó'}.`
-            : 'Bạn chỉ cần ghé 80 Bà Triệu đọc Mã Khách Hàng hoặc 4 số cuối SĐT để nhận quà nhé!';
+            : 'Khi ghé 80 Bà Triệu, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng để nhận quà nhé!';
           returningPillEl.innerHTML = formatReadableCopyHtml(
             `ITSME nhận diện SĐT/Email của bạn và duy trì nguyên Mã Khách Hàng ${info.customerCode || '--'} để chăm sóc lâu dài.\n${statusMsg}`,
             'block',
@@ -865,8 +873,23 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 
       branchReplyEl.innerHTML = formatReadableCopyHtml(info.replyMessage || cfg.replyYes || '', 'block');
       passCodeEl.textContent = info.customerCode || 'ITSME-KH';
-      passLast4El.textContent = info.phoneLast4 || '----';
+      passLast4El.textContent = info.phoneLast4 && info.phoneLast4 !== '----'
+        ? `Báo SĐT (...${info.phoneLast4}) hoặc Mã KH`
+        : 'Báo SĐT / Họ tên / Mã KH';
       passNameEl.textContent = info.name || '--';
+
+      if (offerSavedBox) {
+        const offerTxt =
+          info.offerText ||
+          (cfg.offerLabel
+            ? `${cfg.offerLabel}${cfg.offerRule ? ` (${cfg.offerRule})` : ''}`
+            : 'Giảm 20% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)');
+        offerSavedBox.classList.remove('hidden');
+        offerSavedBox.innerHTML = formatReadableCopyHtml(
+          `🏷️ Ưu đãi đã lưu dấu theo Mã KH của bạn: ${offerTxt}`,
+          'block',
+        );
+      }
 
       if (info.targetEmailMasked) {
         emailStatusEl.classList.remove('hidden');
@@ -1126,6 +1149,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           name: data.name || name,
           phoneLast4: data.phoneLast4 || (digits.length >= 4 ? digits.slice(-4) : '----'),
           customerCode: data.customerCode || '',
+          offerText: data.offerText || '',
           answer: data.answer || primaryAnswer,
           source: data.source || source,
           replyMessage: data.replyMessage || (primaryAnswer === 'Không' ? cfg.replyNo : cfg.replyYes),

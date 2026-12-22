@@ -142,6 +142,13 @@ const VN_PROTECTED_PHRASES: string[] = [
   'giây lát',
   'đội ngũ',
   'con người bạn',
+  'tổng hóa đơn',
+  'hóa đơn',
+  'đơn hàng riêng biệt',
+  'đơn hàng',
+  'riêng biệt',
+  'khuyến mãi',
+  'nhân viên',
 ];
 
 function escapeRegex(s: string): string {
@@ -201,9 +208,11 @@ export function splitReadableSentences(raw: string): string[] {
  */
 export function preventOrphansHtml(escapedLine: string): string {
   let out = escapedLine
-    // Keep phone numbers, prices, and numeric-unit pairs intact
+    // Keep phone numbers intact AND guarantee a clean space if a word immediately follows a phone number
     .replace(/(\d{3})\s+(\d{3})\s+(\d{4})/g, '$1&nbsp;$2&nbsp;$3')
-    .replace(/(\d+(?:[.,]\d+)?)\s*(k|K|đ|₫|VND|%)/g, '$1$2')
+    .replace(/(\d{3}&nbsp;\d{3}&nbsp;\d{4})([\p{L}])/gu, '$1 $2')
+    // Only join standalone price/unit tokens (e.g. "230 k", "20 %", "230.000 đ") — NEVER eat the space before Vietnamese words like "để", "đến", "khách"!
+    .replace(/(\d+(?:[.,]\d+)?)\s*(k|K|đ|₫|VND|%)(?![\p{L}\p{N}])/gu, '$1$2')
     .replace(/(100%|1|2|3|4|30)\s+([\p{L}]+)/gu, '$1&nbsp;$2')
     .replace(/từ\s+(\d+)\s+(áo|chiếc|cái)/giu, 'từ&nbsp;$1&nbsp;$2')
     .replace(/(\d+)\s+(tháng|năm|giây|phút|món|số|chạm|months?|years?)/giu, '$1&nbsp;$2');

@@ -1663,11 +1663,14 @@ const siteGraphSchema = {
           if (hoursEl && marketing.contact.openHours) {
             hoursEl.textContent = marketing.contact.openHours;
           }
-          const companyEmail = String(
+          const rawCompanyEmail = String(
             marketing.contact.companyEmail ||
               (window as any).__ITSME_LIVE_CONFIG__?.rules?.companyEmail ||
               '',
           ).trim();
+          const companyEmail = /^itsmestyle101@gmail\.com$/i.test(rawCompanyEmail)
+            ? 'itsmestyle102@gmail.com'
+            : rawCompanyEmail;
           if (companyEmail && companyEmail.includes('@')) {
             document.querySelectorAll('[data-company-email]').forEach((el) => {
               el.textContent = companyEmail;

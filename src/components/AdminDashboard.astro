@@ -361,35 +361,52 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </div>
 
-      <!-- Navigation Tabs (Responsive Wrap — Never Cropped on Any Screen!) -->
+      <!-- Navigation Tabs — Organized Cleanly by Feature Group (Khảo sát + Bốc thăm + Lịch sử quay + Khách hàng right next to each other!) -->
       <div
-        class="flex flex-wrap items-center gap-1.5 rounded-2xl border border-rule bg-paper-2/80 p-2"
+        class="flex flex-wrap items-center gap-1.5 rounded-2xl border border-rule bg-paper-2/85 p-2"
         role="tablist"
       >
+        <!-- Group 1: Tổng quan & Chương trình Khách hàng (Khảo sát • Bốc thăm • Lịch sử quay • Khách hàng) -->
         <button type="button" data-adm-tab="overview" title="Xem nhanh tổng số khách, kết quả bốc thăm tuần này và các nút thao tác 1 chạm" class="adm-tab-btn is-active cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📊 <span class="lang-vi">Tổng quan</span><span class="lang-en">Overview</span>
         </button>
-        <button type="button" data-adm-tab="survey" title="Đối chiếu 1 chạm theo 4 số cuối SĐT, quản lý quà 230K, lọc tháng sinh nhật/Có-Không/Nguồn Tracking, bật tắt & sửa nội dung Form Khảo sát" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          🎁 <span class="lang-vi">Khảo sát 230K</span><span class="lang-en">Survey 230K</span>
+        <button type="button" data-adm-tab="survey" title="Tra cứu linh hoạt SĐT/Tên/Mã KH, trao quà đa chiến dịch, chỉnh % giảm giá, câu hỏi & Email khảo sát, kiểm tra trúng Bốc thăm" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          📋 <span class="lang-vi">Khảo sát &amp; Quà</span><span class="lang-en">Survey &amp; Gifts</span>
           <span id="adm-tab-survey-count" class="ml-1 rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">0</span>
         </button>
+        <button type="button" data-adm-tab="lucky" title="Chỉnh giá trị Giải Nhất/Nhì/Ba, bật Publish cho phép trúng, quản lý 4 mẫu Email & Chống Spam Cloudflare" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          🎰 <span class="lang-vi">Bốc thăm &amp; Email</span><span class="lang-en">Lucky Draw &amp; Email</span>
+        </button>
+        <button type="button" data-adm-tab="history" title="Chu kỳ quay 1 năm (bắt đầu/kết thúc sang năm mới), danh sách khách trúng giải, đếm ngược 3 tháng nhận quà & toàn bộ lịch sử kỳ quay" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          🏆 <span class="lang-vi">Lịch sử quay</span><span class="lang-en">Draw History</span>
+          <span id="adm-tab-winners-badge" class="hidden ml-1 rounded-full bg-yellow-400/25 px-1.5 py-0.2 text-[10px] font-bold text-yellow-300">0</span>
+        </button>
+        <button type="button" data-adm-tab="customers" title="Tra cứu linh hoạt đa hình thức, quản lý hồ sơ khách nhiều chiến dịch, ưu đãi còn lại & trạng thái mã bốc thăm" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          👥 <span class="lang-vi">Khách hàng (CRM)</span><span class="lang-en">Customers CRM</span>
+          <span id="adm-tab-cust-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
+        </button>
+
+        <span class="hidden h-5 w-px bg-rule/80 mx-0.5 sm:inline-block" aria-hidden="true"></span>
+
+        <!-- Group 2: Kho ảnh & Sản phẩm -->
         <button type="button" data-adm-tab="pinned" title="Sắp xếp mẫu áo muốn ưu tiên đẩy lên vị trí #1, #2, #3 đầu trang (không giới hạn số lượng)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📌 <span class="lang-vi">Ghim đầu trang</span><span class="lang-en">Pinned Top</span>
           <span id="adm-tab-pin-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
-        </button>
-        <button type="button" data-adm-tab="storage3d" title="Bật/đổi kho ảnh Cloudflare R2 / Cloudinary / Drive, đẩy Edge Config <100ms, chỉnh bảng màu vải áo & 3D/AR" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          ☁️ <span class="lang-vi">Kho 3 CDN &amp; 3D/AR</span><span class="lang-en">3-CDN &amp; 3D/AR</span>
         </button>
         <button type="button" data-adm-tab="quickupload" title="Tải nhanh 1 ảnh hoặc nguyên thư mục mới (chọn nhiều phong cách, tự chặn ảnh trùng tên)" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📤 <span class="lang-vi">Upload nhanh</span><span class="lang-en">Quick Upload</span>
           <span id="adm-tab-qu-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
         <button type="button" data-adm-tab="pcsync" title="Thay thế ảnh cũ trực tiếp trên Web (giữ nguyên SEO & phong cách), sửa phân loại phong cách hàng loạt, hoặc chạy App PC có AI tách nền" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          🖼️ <span class="lang-vi">Change-Pic &amp; Thay ảnh</span><span class="lang-en">Change-Pic &amp; Replace</span>
+          🖼️ <span class="lang-vi">Thay ảnh &amp; App PC</span><span class="lang-en">Replace &amp; PC App</span>
         </button>
-        <button type="button" data-adm-tab="lucky" title="Chỉnh giá trị Giải Nhất/Nhì/Ba, bật chế độ Cho phép trúng thưởng và chạy quay số Thứ 6" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          🎁 <span class="lang-vi">Bốc thăm &amp; Giải thưởng</span><span class="lang-en">Lucky Draw</span>
+        <button type="button" data-adm-tab="storage3d" title="Bật/đổi kho ảnh Cloudflare R2 / Cloudinary / Drive, đẩy Edge Config <100ms, chỉnh bảng màu vải áo & 3D/AR" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          ☁️ <span class="lang-vi">Kho 3 CDN &amp; 3D/AR</span><span class="lang-en">3-CDN &amp; 3D/AR</span>
         </button>
+
+        <span class="hidden h-5 w-px bg-rule/80 mx-0.5 sm:inline-block" aria-hidden="true"></span>
+
+        <!-- Group 3: Marketing & Báo cáo -->
         <button type="button" data-adm-tab="marketing" title="Sửa Banner khuyến mãi, quản lý Bộ từ khóa SEO 3 cấp quốc tế, Zalo/Messenger, Flash Sale & Từ đồng nghĩa" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📣 <span class="lang-vi">Marketing &amp; SEO</span><span class="lang-en">Marketing &amp; SEO</span>
         </button>
@@ -400,14 +417,11 @@ const catalogItems = sortGalleryNewestFirst(
         <button type="button" data-adm-tab="insights" title="Xem lượt xem Web, mẫu áo HOT nhất, từ khóa khách tìm thiếu và tạo link đo nguồn UTM" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📈 <span class="lang-vi">Thống kê &amp; AI</span><span class="lang-en">Analytics &amp; AI</span>
         </button>
-        <button type="button" data-adm-tab="customers" title="Tra cứu, thêm, sửa, xuất Excel danh sách khách đăng ký mã bốc thăm" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          👥 <span class="lang-vi">Khách hàng</span><span class="lang-en">Customers</span>
-          <span id="adm-tab-cust-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
-        </button>
-        <button type="button" data-adm-tab="history" title="Xem lại toàn bộ lịch sử các kỳ quay số và người trúng giải qua từng tuần" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-          🏆 <span class="lang-vi">Lịch sử quay</span><span class="lang-en">Draw History</span>
-        </button>
-        <button type="button" data-adm-tab="guide" title="Sổ tay giải thích dễ hiểu toàn bộ 11 Sheet, mọi nút bấm trong Google Sheet và quy trình đăng ảnh" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+
+        <span class="hidden h-5 w-px bg-rule/80 mx-0.5 sm:inline-block" aria-hidden="true"></span>
+
+        <!-- Group 4: Sổ tay -->
+        <button type="button" data-adm-tab="guide" title="Sổ tay giải thích dễ hiểu toàn bộ 12 Sheet, mọi nút bấm trong Google Sheet và quy trình đăng ảnh" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📘 <span class="lang-vi">Hướng dẫn</span><span class="lang-en">Guide</span>
         </button>
       </div>
@@ -1404,7 +1418,7 @@ const catalogItems = sortGalleryNewestFirst(
               <label class="adm-label">
                 ✉️ <span class="lang-vi">Email công ty (Footer Web &amp; Reply-To Email khách)</span><span class="lang-en">Company Public Email</span>
               </label>
-              <input id="lk-company-email" type="email" class="adm-input font-mono text-xs" placeholder="itsmeStyle101@gmail.com" />
+              <input id="lk-company-email" type="email" class="adm-input font-mono text-xs" placeholder="itsmestyle102@gmail.com" />
             </div>
             <div>
               <label class="adm-label">
@@ -1456,7 +1470,7 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-0.5 text-xs text-muted">
-                Đồng bộ 2 chiều với <strong>Sheet 02 (dòng 45–57)</strong> • Mọi Email khách bấm Trả lời (Reply-To) sẽ tự gửi về <strong id="em-replyto-display" class="text-ink">itsmeStyle101@gmail.com</strong>.
+                Đồng bộ 2 chiều với <strong>Sheet 02 (dòng 45–64)</strong> • Mọi Email khách bấm Trả lời (Reply-To) sẽ tự gửi về <strong id="em-replyto-display" class="text-ink">itsmestyle102@gmail.com</strong>.
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1596,8 +1610,65 @@ const catalogItems = sortGalleryNewestFirst(
               <code class="mx-1 text-accent">&#123;zalo&#125;</code>
               <code class="mx-1 text-accent">&#123;website&#125;</code>
               <code class="mx-1 text-accent">&#123;companyEmail&#125;</code>
-              <span class="text-amber-300">(riêng Email Trúng giải có thêm: <code>&#123;rank&#125;</code> <code>&#123;prize&#125;</code> <code>&#123;drawDate&#125;</code> <code>&#123;deadline&#125;</code>)</span>
+              <span class="text-emerald-300">(Email Khảo sát có thêm: <code>&#123;campaignName&#125;</code> <code>&#123;offerText&#125;</code> <code>&#123;discountPercent&#125;</code> <code>&#123;replyMessage&#125;</code>)</span>
+              <span class="text-amber-300">(Email Trúng giải có thêm: <code>&#123;rank&#125;</code> <code>&#123;prize&#125;</code> <code>&#123;drawDate&#125;</code> <code>&#123;deadline&#125;</code>)</span>
             </div>
+          </div>
+
+          <!-- 4B. Anti-Spam Email Delivery (Cloudflare Domain + Resend Optional) -->
+          <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-4 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  🛡️ Chống rơi vào hộp thư Spam (Đã tối ưu tự động + Tùy chọn gửi bằng tên miền Cloudflare <code>itsme.style</code>)
+                </h3>
+                <p class="mt-1 text-[11.5px] leading-relaxed text-muted">
+                  <strong class="text-ink">Đã sửa sẵn 2 nguyên nhân gây Spam:</strong> (1) Đồng bộ đúng email <code>itsmestyle102@gmail.com</code> (hết lỗi lệch địa chỉ gửi/nhận 101 ↔ 102); (2) Chuyển sang mẫu Email nền sáng sạch sẽ, không viết HOA spam.
+                  <br />
+                  <strong class="text-emerald-300">Muốn tỷ lệ vào Hộp thư chính ~99% bằng tên miền Cloudflare <code>cskh@itsme.style</code>?</strong> (Hoàn toàn tùy chọn — nếu để trống 2 ô dưới, hệ thống vẫn chạy Gmail chuẩn miễn phí!)
+                </p>
+              </div>
+              <span id="em-delivery-badge" class="rounded-full border border-rule bg-paper px-2.5 py-1 text-[10.5px] font-semibold text-muted">
+                📮 Đang dùng: Gmail chuẩn (itsmestyle102@gmail.com)
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="adm-label">📮 Địa chỉ gửi tên miền riêng (tùy chọn)</label>
+                <input
+                  id="em-custom-from"
+                  type="text"
+                  class="adm-input font-mono text-xs"
+                  placeholder="ITSME DTG Studio <cskh@itsme.style>"
+                />
+              </div>
+              <div>
+                <label class="adm-label flex items-center justify-between">
+                  <span>🔑 Resend API Key (miễn phí 3.000 mail/tháng)</span>
+                  <button id="em-clear-resend-btn" type="button" class="hidden cursor-pointer text-[10.5px] text-red-400 underline hover:text-red-300">Xóa key</button>
+                </label>
+                <input
+                  id="em-resend-key"
+                  type="password"
+                  autocomplete="off"
+                  class="adm-input font-mono text-xs"
+                  placeholder="Để trống nếu dùng Gmail, hoặc dán re_... (tự lưu bảo mật ở Sheet 02 B67)"
+                />
+                <p id="em-resend-status" class="mt-1 text-[10.5px] text-muted"></p>
+              </div>
+            </div>
+
+            <details class="rounded-lg border border-rule/70 bg-paper/75 px-3 py-2 text-[11px] text-muted">
+              <summary class="cursor-pointer font-semibold text-ink hover:text-accent">
+                📘 Hướng dẫn 3 bước (3 phút) gắn tên miền Cloudflare <code>itsme.style</code> chống Spam 99% (không bắt buộc)
+              </summary>
+              <ol class="mt-2 list-decimal space-y-1 pl-4 leading-relaxed">
+                <li>Đăng ký miễn phí tại <strong>resend.com</strong> → mục <strong>Domains</strong> → bấm <strong>Add Domain</strong> → nhập <code>itsme.style</code> → bấm nút <strong>Sign in to Cloudflare</strong> (Cloudflare tự gắn SPF + DKIM + DMARC trong 1 chạm, không phải gõ tay!).</li>
+                <li>Vào mục <strong>API Keys</strong> trên Resend → tạo 1 Key (chọn quyền <em>Sending access</em>) → copy chuỗi <code>re_...</code> dán vào ô <strong>Resend API Key</strong> bên trên + điền ô Địa chỉ gửi là <code>ITSME DTG Studio &lt;cskh@itsme.style&gt;</code> → bấm <strong>💾 Lưu cài đặt Bốc thăm</strong>.</li>
+                <li>Trên Cloudflare Dashboard → <strong>Email → Email Routing</strong> → bật chuyển tiếp <code>cskh@itsme.style</code> về <code>itsmestyle102@gmail.com</code> (miễn phí) để nhận thư khách trả lời. (Nếu thấy rườm rà, bỏ qua bước này — Gmail đã sửa lỗi lệch 101/102 và mẫu sạch chống spam sẵn rồi!)</li>
+              </ol>
+            </details>
           </div>
         </div>
 
@@ -2159,22 +2230,23 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 4: CUSTOMERS & ARCHIVES (SHEET 01 & 06) ==================== -->
       <div data-adm-panel="customers" class="hidden space-y-5">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Khách hàng dùng để làm gì?</strong> Tra cứu mã dự thưởng, xem số điện thoại/email khách đã đăng ký, thêm khách tại quầy, đánh dấu trao giải hoặc xuất file Excel (.csv). Đồng bộ với <strong>Sheet 01. Customers</strong> &amp; <strong>Sheet 06. Archive Files</strong>.
+          <strong class="text-ink">💡 Tab Khách hàng (CRM) dùng để làm gì?</strong> Tìm linh hoạt theo <strong>SĐT đầy đủ, 4–5 số bất kỳ, Họ tên, Mã KH hoặc Email</strong>; xem 1 khách tham gia nhiều chiến dịch &amp; còn lại bao nhiêu ưu đãi chưa dùng (tích trao quà trực tiếp từng chiến dịch); kiểm tra hạn dự quay Bốc thăm năm nay &amp; xuất Excel. Đồng bộ với <strong>Sheet 01, 06, 11, 12</strong>.
         </div>
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
               <input
                 id="cust-search-input"
                 type="text"
-                placeholder="Tìm tên, email, SĐT hoặc mã ITSME-..."
-                class="w-full max-w-xs rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
+                placeholder="Tìm SĐT đầy đủ, 4–5 số, Họ tên (có/không dấu), Email hoặc Mã KH..."
+                class="w-full max-w-md rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
               />
               <select id="cust-filter-select" class="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none">
                 <option value="all">Tất cả | All</option>
-                <option value="active">Còn hiệu lực | Active</option>
-                <option value="expired">Đã hết hạn | Expired</option>
-                <option value="winner">Đã trúng giải | Winners</option>
+                <option value="active">Còn hạn quay năm nay | Active</option>
+                <option value="expired">Hết hạn năm cũ (cần ĐK lại) | Expired</option>
+                <option value="winner">🏆 Đã trúng giải | Winners</option>
+                <option value="has_perks">🎁 Còn ưu đãi chiến dịch chưa dùng</option>
               </select>
             </div>
 
@@ -2197,15 +2269,15 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
 
           <div class="overflow-x-auto rounded-xl border border-rule/80">
-            <table class="w-full min-w-[820px] border-collapse text-left text-xs">
+            <table class="w-full min-w-[960px] border-collapse text-left text-xs">
               <thead class="bg-paper text-[11px] uppercase tracking-wider text-muted">
                 <tr>
                   <th class="px-3 py-2.5">Mã KH | Code</th>
                   <th class="px-3 py-2.5">Khách hàng | Customer</th>
                   <th class="px-3 py-2.5">Email / SĐT</th>
-                  <th class="px-3 py-2.5">Ghi chú | Note</th>
-                  <th class="px-3 py-2.5">Hết hạn | Expiry</th>
-                  <th class="px-3 py-2.5">Trạng thái | Status</th>
+                  <th class="px-3 py-2.5">Đa chiến dịch &amp; Ưu đãi còn lại</th>
+                  <th class="px-3 py-2.5">Hạn Bốc thăm năm nay</th>
+                  <th class="px-3 py-2.5">Trạng thái &amp; Trúng giải</th>
                   <th class="px-3 py-2.5 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -2238,16 +2310,126 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </div>
 
-      <!-- ==================== TAB 5: DRAW HISTORY (SHEET 04) ==================== -->
-      <div data-adm-panel="history" class="hidden space-y-4">
+      <!-- ==================== TAB 5: DRAW HISTORY, 1-YEAR CYCLE & WINNERS CLAIM LIST (SHEET 04) ==================== -->
+      <div data-adm-panel="history" class="hidden space-y-5">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Lịch sử quay dùng để làm gì?</strong> Lưu lại toàn bộ kết quả từng kỳ quay Thứ 6 (3 mã trúng thưởng, thông tin khách trúng giải nếu có và trạng thái gửi Email chúc mừng). Đồng bộ với <strong>Sheet 04. Draw History</strong>.
+          <strong class="text-ink">💡 Tab Lịch sử quay &amp; Trúng giải dùng để làm gì?</strong> Theo dõi <strong>chu kỳ năm quay 1 năm</strong> (tự hết hạn lượt bốc thăm cũ khi sang năm mới trong khi giữ nguyên Mã KH &amp; SĐT), quản lý <strong>danh sách khách đã trúng giải + đếm ngược 3 tháng nhận quà</strong> (đồng bộ với <code>/ql</code>), và lưu toàn bộ các kỳ quay Thứ 6. Đồng bộ với <strong>Sheet 04. Draw History</strong> &amp; <strong>Sheet 02 (B69:B70)</strong>.
         </div>
+
+        <!-- 1. 1-YEAR LUCKY DRAW CYCLE MANAGER -->
+        <div class="rounded-2xl border border-amber-400/45 bg-paper-2/85 p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+                📅 1. Chu kỳ Bốc thăm hàng tuần (Tích lũy 1 năm từ kỳ quay đầu tiên)
+              </h2>
+              <p class="mt-1 text-xs leading-relaxed text-muted">
+                Khi sang năm quay mới (qua ngày kết thúc), toàn bộ <strong>Mã Khách Hàng &amp; SĐT vẫn giữ nguyên vĩnh viễn</strong> nhưng lượt bốc thăm năm cũ tự động hết hạn — khách cần điền lại thông tin đăng ký để tiếp tục tham gia quay số năm mới (ngăn 1 lần đăng ký hưởng lợi 10–20 năm!).
+              </p>
+            </div>
+            <span id="hist-cycle-status-pill" class="shrink-0 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
+              🟢 Đang trong năm quay hiện tại
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-xl border border-rule bg-paper p-3">
+              <p class="text-[11px] text-muted">📅 Ngày bắt đầu năm quay</p>
+              <p id="hist-cycle-start-disp" class="mt-1 font-mono text-lg font-bold text-ink">--/--/----</p>
+              <p id="hist-cycle-start-note" class="mt-0.5 text-[10.5px] text-muted">Tính từ kỳ quay đầu tiên</p>
+            </div>
+            <div class="rounded-xl border border-amber-400/40 bg-amber-400/8 p-3">
+              <p class="text-[11px] font-semibold text-amber-300">🏁 Ngày kết thúc (Sang năm mới)</p>
+              <p id="hist-cycle-end-disp" class="mt-1 font-mono text-lg font-bold text-amber-300">--/--/----</p>
+              <p id="hist-cycle-countdown" class="mt-0.5 text-[10.5px] text-amber-200/85">--</p>
+            </div>
+            <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-3">
+              <p class="text-[11px] font-semibold text-emerald-300">🎟️ Mã hợp lệ năm quay này</p>
+              <p id="hist-cycle-active-cnt" class="mt-1 font-display text-2xl font-bold text-emerald-300">0</p>
+              <p class="mt-0.5 text-[10.5px] text-muted">Đủ điều kiện quay Thứ 6</p>
+            </div>
+            <div class="rounded-xl border border-rule bg-paper p-3">
+              <p class="text-[11px] text-muted">⏳ Mã năm cũ (đã hết hạn quay)</p>
+              <p id="hist-cycle-expired-cnt" class="mt-1 font-display text-2xl font-bold text-muted">0</p>
+              <p class="mt-0.5 text-[10.5px] text-muted">Giữ Mã KH, chờ khách ĐK lại</p>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-[11px] text-muted">
+              <span>Tiến độ chu kỳ 1 năm</span>
+              <span id="hist-cycle-pct-label" class="font-mono font-semibold text-accent">0%</span>
+            </div>
+            <div class="h-2.5 w-full overflow-hidden rounded-full bg-paper">
+              <div id="hist-cycle-progress-bar" class="h-full rounded-full bg-gradient-to-r from-accent to-amber-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Edit Cycle Dates / Start New Draw Year Controls -->
+          <div class="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-rule/80 bg-paper p-3.5">
+            <div class="flex flex-wrap items-end gap-2.5">
+              <div>
+                <label for="hist-cycle-start-input" class="mb-1 block text-[11px] font-medium text-muted">Ngày bắt đầu chu kỳ</label>
+                <input id="hist-cycle-start-input" type="date" class="rounded-xl border border-rule bg-paper-2 px-3 py-1.5 font-mono text-xs text-ink" />
+              </div>
+              <div>
+                <label for="hist-cycle-end-input" class="mb-1 block text-[11px] font-medium text-muted">Ngày kết thúc (để trống = +1 năm)</label>
+                <input id="hist-cycle-end-input" type="date" class="rounded-xl border border-rule bg-paper-2 px-3 py-1.5 font-mono text-xs text-ink" />
+              </div>
+              <button
+                id="hist-cycle-save-btn"
+                type="button"
+                class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-paper hover:opacity-90"
+              >
+                💾 Lưu mốc năm quay
+              </button>
+            </div>
+            <button
+              id="hist-cycle-newyear-btn"
+              type="button"
+              class="cursor-pointer rounded-xl border border-amber-400/70 bg-amber-400/15 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/30"
+            >
+              🔄 Bắt đầu năm quay mới (từ hôm nay)
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. WINNERS LIST + CLAIM STATUS + 3-MONTH COUNTDOWN -->
+        <div class="rounded-2xl border border-yellow-400/45 bg-paper-2/85 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-yellow-300">
+                🏅 2. Danh sách Khách hàng Đã Trúng Giải &amp; Mốc đếm ngược 3 tháng
+              </h2>
+              <p class="mt-0.5 text-xs text-muted">
+                Tự động đồng bộ với <strong>Tab Khảo sát</strong> &amp; trang quầy <strong><code>/ql</code></strong> — nhân viên ở đâu bấm xác nhận trao giải cũng tự cập nhật đồng nhất!
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                id="hist-winners-search"
+                type="text"
+                placeholder="Tìm SĐT, tên, mã KH trúng giải..."
+                class="w-56 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-yellow-400 focus:outline-none"
+              />
+              <select id="hist-winners-filter" class="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-yellow-400 focus:outline-none">
+                <option value="all">Tất cả người trúng</option>
+                <option value="unclaimed">⏳ Chưa nhận quà</option>
+                <option value="claimed">✅ Đã nhận quà</option>
+                <option value="overdue">⛔ Quá hạn 3 tháng</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="adm-winners-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 3. FULL WEEKLY DRAW HISTORY LOG -->
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold uppercase tracking-wider text-accent">
-              🏆 <span class="lang-vi">Lịch sử toàn bộ các kỳ quay thưởng (Sheet 04)</span>
-              <span class="lang-en">Complete Weekly Draw History (Sheet 04)</span>
+              🏆 <span class="lang-vi">3. Nhật ký toàn bộ các kỳ quay thưởng Thứ 6 (Sheet 04)</span>
+              <span class="lang-en">3. Complete Weekly Draw History (Sheet 04)</span>
               <AdminTooltip
                 vi="Hiển thị đầy đủ ngày quay, chế độ từng giải, mã công bố, thông tin người trúng thưởng (nếu có) và log gửi Email."
                 en="Shows every draw date, mode, winning numbers, full winner info (private to admin), and email status."
@@ -2988,7 +3170,7 @@ const catalogItems = sortGalleryNewestFirst(
     const adminMode = app.dataset.adminMode === 'backup' ? 'backup' : 'primary';
     const edgeConfigUrl = app.dataset.edgeConfigUrl || 'https://img.itsme.style/config/site-config.json';
     const siteCacheKey = app.dataset.cacheKey || 'itsme-site-config-v6';
-    const defaultCompanyEmail = app.dataset.companyEmail || 'itsmeStyle101@gmail.com';
+    const defaultCompanyEmail = app.dataset.companyEmail || 'itsmestyle102@gmail.com';
     let defaultEmailTemplates: Record<string, { subject: string; intro: string; rulesOrGuide: string; footer: string }> = {};
     try {
       defaultEmailTemplates = JSON.parse(app.dataset.defaultEmailTemplates || '{}');
@@ -4832,8 +5014,13 @@ const catalogItems = sortGalleryNewestFirst(
       const vars: Record<string, string> = {
         name: kind === 'regEn' ? 'Alex Nguyen' : 'Nguyễn Minh Anh',
         code: 'ITSME-886699',
+        phone: '039 235 0929',
         phoneLast4: '0929',
         campaignName: state?.survey?.config?.campaignName || 'Chiến dịch Khai trương 230K',
+        offerText: state?.survey?.config?.offerLabel
+          ? `${state.survey.config.offerLabel} (${state.survey.config.offerRule || 'Áp dụng cho mỗi đơn hàng riêng biệt'})`
+          : 'Giảm 20% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)',
+        discountPercent: String(state?.survey?.config?.discountPercent ?? 20),
         replyMessage: 'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k. Hãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
         validUntil: '22/12/2027',
         validYears,
@@ -4862,14 +5049,14 @@ const catalogItems = sortGalleryNewestFirst(
           .split(/\n+/)
           .map((l) => l.trim())
           .filter(Boolean)
-          .map((l) => `<p style="font-size:14px;line-height:1.65;color:#cbd5e1;margin:0 0 8px;">${esc(l)}</p>`)
+          .map((l) => `<p style="font-size:14px;line-height:1.65;color:#334155;margin:0 0 8px;">${esc(l)}</p>`)
           .join('');
       const bullets = (txt: string) =>
         fill(txt)
           .split(/\n+/)
           .map((l) => l.trim().replace(/^[•\-*]\s*/, ''))
           .filter(Boolean)
-          .map((l) => `<div style="margin:0 0 6px;">• ${esc(l)}</div>`)
+          .map((l) => `<div style="margin:0 0 6px;color:#334155;">• ${esc(l)}</div>`)
           .join('');
 
       const renderedSubject = fill(tpl.subject);
@@ -4887,63 +5074,77 @@ const catalogItems = sortGalleryNewestFirst(
 
       if (kind === 'winVi') {
         bodyEl.innerHTML = `
-          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#0f172a;color:#f8fafc;padding:26px;border-radius:16px;border:1px solid #334155;">
-            <h2 style="margin:0 0 6px;color:#fbbf24;font-size:22px;">🎊 CHÚC MỪNG TRÚNG THƯỞNG!</h2>
-            <p style="margin:0 0 16px;color:#94a3b8;font-size:12px;">ITSME — Nuông chiều mọi cá tính • Kỳ quay ${esc(vars.drawDate)}</p>
-            ${paras(tpl.intro)}
-            <div style="margin:18px 0;padding:18px;text-align:center;background:#1e293b;border:2px solid #fbbf24;border-radius:12px;">
-              <div style="font-size:12px;color:#fbbf24;font-weight:bold;letter-spacing:1px;">${esc(vars.rank)}</div>
-              <div style="font-size:19px;font-weight:bold;color:#ffffff;margin-top:6px;">${esc(vars.prize)}</div>
-              <div style="margin-top:10px;display:inline-block;padding:8px 18px;background:#0f172a;border:1px dashed #38bdf8;border-radius:8px;font-family:monospace;font-size:20px;font-weight:bold;color:#38bdf8;">${esc(vars.code)}</div>
+          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
+            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #fde68a;border-radius:14px;padding:24px;">
+              <div style="border-bottom:2px solid #d97706;padding-bottom:12px;margin-bottom:14px;">
+                <div style="font-size:19px;font-weight:bold;color:#b45309;">Thông báo trúng thưởng — ITSME DTG Studio</div>
+                <div style="font-size:12px;color:#64748b;margin-top:3px;">ITSME — Nuông chiều mọi cá tính • Kỳ quay ${esc(vars.drawDate)}</div>
+              </div>
+              ${paras(tpl.intro)}
+              <div style="margin:16px 0;padding:18px;text-align:center;background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;">
+                <div style="font-size:12px;color:#b45309;font-weight:bold;letter-spacing:0.8px;">${esc(vars.rank)}</div>
+                <div style="font-size:18px;font-weight:bold;color:#0f172a;margin-top:6px;">${esc(vars.prize)}</div>
+                <div style="margin-top:10px;display:inline-block;padding:8px 18px;background:#ffffff;border:1.5px dashed #0284c7;border-radius:8px;font-family:monospace;font-size:20px;font-weight:bold;color:#0369a1;">${esc(vars.code)}</div>
+              </div>
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:14px 16px;border-radius:10px;font-size:13px;line-height:1.7;">
+                <div style="font-weight:bold;color:#0369a1;margin-bottom:6px;">Hướng dẫn nhận giải:</div>
+                ${bullets(tpl.rulesOrGuide)}
+              </div>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
+              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
             </div>
-            <div style="background:#1e293b;padding:14px 16px;border-radius:10px;font-size:13px;line-height:1.7;color:#e2e8f0;">
-              <div style="font-weight:bold;color:#38bdf8;margin-bottom:6px;">📍 Hướng dẫn nhận thưởng:</div>
-              ${bullets(tpl.rulesOrGuide)}
-            </div>
-            <hr style="border:none;border-top:1px solid #334155;margin:18px 0;"/>
-            <p style="font-size:12px;color:#94a3b8;margin:0;">${esc(fill(tpl.footer))}</p>
           </div>
         `;
       } else if (kind === 'surveyVi') {
         bodyEl.innerHTML = `
-          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#0f172a;color:#f8fafc;padding:26px;border-radius:16px;border:1px solid #334155;">
-            <h2 style="margin:0 0 6px;color:#fbbf24;font-size:22px;">ITSME — Nuông chiều mọi cá tính</h2>
-            <p style="margin:0 0 16px;color:#94a3b8;font-size:12px;">${esc(vars.campaignName)} • ${esc(storeAddress)}</p>
-            <p style="font-size:14px;margin:0 0 8px;">Chào <strong>${esc(vars.name)}</strong>,</p>
-            <div style="margin:0 0 12px;padding:10px 14px;background:#0f2942;border-left:4px solid #38bdf8;border-radius:8px;font-size:12.5px;color:#e0f2fe;">💎 <strong>Duy trì Mã Khách Hàng thân thiết nhiều năm:</strong> Hệ thống tự nhận diện SĐT/Email và giữ nguyên 1 mã duy nhất cho bạn.</div>
-            ${paras(tpl.intro)}
-            <div style="margin:18px 0;padding:16px;text-align:center;background:#1e293b;border:2px dashed #fbbf24;border-radius:12px;">
-              <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;">Mã khách hàng duy nhất của bạn tại ITSME</div>
-              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;color:#fbbf24;margin-top:4px;">${esc(vars.code)}</div>
-              <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">Đối chiếu nhanh tại quầy (4 số cuối SĐT): <strong style="color:#38bdf8;">${esc(vars.phoneLast4)}</strong></div>
+          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
+            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;">
+              <div style="border-bottom:2px solid #d97706;padding-bottom:12px;margin-bottom:14px;">
+                <div style="font-size:19px;font-weight:bold;color:#0f172a;">ITSME DTG Studio</div>
+                <div style="font-size:12px;color:#64748b;margin-top:3px;">${esc(vars.campaignName)} • ${esc(storeAddress)}</div>
+              </div>
+              <p style="font-size:14px;margin:0 0 8px;color:#0f172a;">Chào <strong>${esc(vars.name)}</strong>,</p>
+              ${paras(tpl.intro)}
+              <div style="margin:16px 0;padding:16px;text-align:center;background:#fffbeb;border:1.5px dashed #d97706;border-radius:12px;">
+                <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;">Mã khách hàng duy nhất (Khảo sát • Bốc thăm • Tích lũy nhiều năm)</div>
+                <div style="font-size:25px;font-weight:bold;letter-spacing:2.5px;color:#b45309;margin-top:4px;font-family:monospace;">${esc(vars.code)}</div>
+                <div style="font-size:12px;color:#475569;margin-top:6px;">Khi ghé cửa hàng, bạn chỉ cần báo <strong>Số điện thoại</strong>, <strong>Họ tên</strong> hoặc <strong>Mã KH ${esc(vars.code)}</strong>.</div>
+              </div>
+              <div style="margin:12px 0;padding:10px 14px;background:#fefce8;border:1px solid #fde047;border-radius:10px;font-size:12.5px;color:#713f12;">
+                <strong>Ưu đãi ghi nhận cho chiến dịch này:</strong> ${esc(vars.offerText)}
+              </div>
+              <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(tpl.rulesOrGuide)}</div>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
+              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
             </div>
-            <div style="margin-top:14px;background:#1e293b;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;color:#e2e8f0;">${bullets(tpl.rulesOrGuide)}</div>
-            <hr style="border:none;border-top:1px solid #334155;margin:18px 0;"/>
-            <p style="font-size:12px;color:#94a3b8;margin:0;">${esc(fill(tpl.footer))}</p>
           </div>
         `;
       } else {
         const isEnTpl = kind === 'regEn';
         bodyEl.innerHTML = `
-          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#0f172a;color:#f8fafc;padding:26px;border-radius:16px;border:1px solid #334155;">
-            <h2 style="margin:0 0 6px;color:#38bdf8;font-size:22px;">${isEnTpl ? 'ITSME — Pampering every personality' : 'ITSME — Nuông chiều mọi cá tính'}</h2>
-            <p style="margin:0 0 16px;color:#94a3b8;font-size:12px;">${isEnTpl ? 'Custom DTG T-Shirt Printing' : 'Shop in áo DTG chất lượng cao'} • ${esc(storeAddress)}</p>
-            <p style="font-size:14px;margin:0 0 8px;">${isEnTpl ? 'Hello' : 'Chào'} <strong>${esc(vars.name)}</strong>,</p>
-            ${paras(tpl.intro)}
-            <div style="margin:18px 0;padding:16px;text-align:center;background:#1e293b;border:2px dashed #38bdf8;border-radius:12px;">
-              <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;">${isEnTpl ? 'Customer Lucky Code' : 'Mã số dự thưởng của bạn'}</div>
-              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;color:#38bdf8;margin-top:4px;">${esc(vars.code)}</div>
-              <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">${isEnTpl ? `Valid until ${esc(vars.validUntil)} (${esc(validYears)} year)` : `Có hiệu lực đến ${esc(vars.validUntil)} (${esc(validYears)} năm)`}</div>
+          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
+            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;">
+              <div style="border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:14px;">
+                <div style="font-size:19px;font-weight:bold;color:#0f172a;">ITSME DTG Studio</div>
+                <div style="font-size:12px;color:#64748b;margin-top:3px;">${isEnTpl ? 'Pampering every personality' : 'Nuông chiều mọi cá tính'} • ${esc(storeAddress)}</div>
+              </div>
+              <p style="font-size:14px;margin:0 0 8px;color:#0f172a;">${isEnTpl ? 'Hello' : 'Chào'} <strong>${esc(vars.name)}</strong>,</p>
+              ${paras(tpl.intro)}
+              <div style="margin:16px 0;padding:16px;text-align:center;background:#f0f9ff;border:1.5px dashed #0284c7;border-radius:12px;">
+                <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.8px;">${isEnTpl ? 'Customer & Lucky Draw Code' : 'Mã khách hàng & dự thưởng của bạn'}</div>
+                <div style="font-size:25px;font-weight:bold;letter-spacing:2.5px;color:#0369a1;margin-top:4px;font-family:monospace;">${esc(vars.code)}</div>
+                <div style="font-size:12px;color:#475569;margin-top:4px;">${isEnTpl ? `Valid until ${esc(vars.validUntil)} (${esc(validYears)} year)` : `Hiệu lực quay số năm nay đến ${esc(vars.validUntil)}`}</div>
+              </div>
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;color:#1e293b;">
+                <div style="font-weight:bold;color:#b45309;margin-bottom:4px;">${isEnTpl ? 'Weekly Prizes:' : 'Cơ cấu giải thưởng hàng tuần:'}</div>
+                <div>• <strong>${isEnTpl ? '1st Prize:' : 'Giải Nhất:'}</strong> ${esc(p1)}</div>
+                <div>• <strong>${isEnTpl ? '2nd Prize:' : 'Giải Nhì:'}</strong> ${esc(p2)}</div>
+                <div>• <strong>${isEnTpl ? '3rd Prize:' : 'Giải Ba:'}</strong> ${esc(p3)}</div>
+              </div>
+              <div style="margin-top:14px;font-size:13px;line-height:1.65;">${bullets(tpl.rulesOrGuide)}</div>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
+              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
             </div>
-            <div style="background:#1e293b;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;color:#e2e8f0;">
-              <div style="font-weight:bold;color:#fbbf24;margin-bottom:4px;">${isEnTpl ? '🎁 Weekly Prizes:' : '🎁 Cơ cấu giải thưởng hàng tuần:'}</div>
-              <div>🥇 <strong>${isEnTpl ? '1st Prize:' : 'Giải Nhất:'}</strong> ${esc(p1)}</div>
-              <div>🥈 <strong>${isEnTpl ? '2nd Prize:' : 'Giải Nhì:'}</strong> ${esc(p2)}</div>
-              <div>🥉 <strong>${isEnTpl ? '3rd Prize:' : 'Giải Ba:'}</strong> ${esc(p3)}</div>
-            </div>
-            <div style="margin-top:16px;font-size:13px;line-height:1.65;color:#cbd5e1;">${bullets(tpl.rulesOrGuide)}</div>
-            <hr style="border:none;border-top:1px solid #334155;margin:18px 0;"/>
-            <p style="font-size:12px;color:#94a3b8;margin:0;">${esc(fill(tpl.footer))}</p>
           </div>
         `;
       }
@@ -5103,6 +5304,35 @@ const catalogItems = sortGalleryNewestFirst(
       setVal('lk-claim-months', lk.claimMonths || 3);
       setVal('lk-valid-years', lk.validYears || 1);
       setVal('lk-store-address', lk.storeAddress);
+
+      // Anti-Spam Cloudflare Domain / Resend Delivery state
+      const deliv = lk.emailDelivery || {};
+      setVal('em-custom-from', deliv.customFromEmail || '');
+      const resendInp = document.getElementById('em-resend-key') as HTMLInputElement | null;
+      if (resendInp) {
+        resendInp.value = '';
+        resendInp.dataset.clearRequested = '';
+        resendInp.placeholder = deliv.hasResendKey
+          ? `Đã lưu an toàn (${deliv.resendKeyMasked || 're_••••'}) — để trống nếu giữ nguyên`
+          : 'Để trống nếu dùng Gmail, hoặc dán re_... (lưu bảo mật ở Sheet 02 B67)';
+      }
+      const delivBadge = document.getElementById('em-delivery-badge');
+      if (delivBadge) {
+        if (deliv.hasResendKey && deliv.customFromEmail) {
+          delivBadge.textContent = `🛡️ Đang bật: Cloudflare Domain (${deliv.customFromEmail})`;
+          delivBadge.className = 'rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-1 text-[10.5px] font-bold text-emerald-300';
+        } else {
+          delivBadge.textContent = `📮 Đang dùng: Gmail chuẩn (${lk.companyEmail || defaultCompanyEmail})`;
+          delivBadge.className = 'rounded-full border border-rule bg-paper px-2.5 py-1 text-[10.5px] font-semibold text-muted';
+        }
+      }
+      const resendSt = document.getElementById('em-resend-status');
+      if (resendSt) {
+        resendSt.textContent = deliv.hasResendKey
+          ? `✅ Đã cấu hình Resend API Key (${deliv.resendKeyMasked || 'đã lưu'}). Tự động dự phòng Gmail nếu quá hạn mức!`
+          : '';
+      }
+      document.getElementById('em-clear-resend-btn')?.classList.toggle('hidden', !deliv.hasResendKey);
 
       const slots = Array.isArray(lk.weeklyDraw?.publishedWinSlots) ? lk.weeklyDraw.publishedWinSlots : [];
       const slotsEl = document.getElementById('lk-current-slots-note');
@@ -5756,17 +5986,86 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('mk-hot-kw')?.addEventListener('input', updateHotKwPreview);
     document.getElementById('mk-add-syn-btn')?.addEventListener('click', () => appendSynonymRow('', '', ''));
 
-    // ==================== CUSTOMERS TABLE ====================
+    document.getElementById('em-clear-resend-btn')?.addEventListener('click', () => {
+      const inp = document.getElementById('em-resend-key') as HTMLInputElement | null;
+      if (inp) {
+        inp.value = '';
+        inp.dataset.clearRequested = '1';
+        inp.placeholder = 'Sẽ xóa Resend Key & quay về Gmail chuẩn khi bấm Lưu!';
+      }
+      const st = document.getElementById('em-resend-status');
+      if (st) st.textContent = '⚠️ Đã chọn xóa Resend Key — bấm "💾 Lưu cài đặt Bốc thăm" để hoàn tất.';
+    });
+
+    // ==================== CUSTOMERS TABLE (FLEXIBLE MULTI-FORMAT SEARCH + MULTI-CAMPAIGN PERKS) ====================
+    function normVnAdmin(s: string): string {
+      return String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase()
+        .trim();
+    }
+
+    function normPhoneAdmin(raw: string): string {
+      let d = String(raw || '').replace(/\D/g, '');
+      if (d.startsWith('84') && d.length >= 10 && d.length <= 12) d = '0' + d.slice(2);
+      return d;
+    }
+
+    function buildAdminProfileMap(): Map<string, any> {
+      const map = new Map<string, any>();
+      const profs: any[] = Array.isArray(state?.survey?.customerProfiles) ? state.survey.customerProfiles : [];
+      for (const p of profs) {
+        if (p.customerCode) map.set(`code:${String(p.customerCode).toUpperCase()}`, p);
+        if (p.phoneNorm) map.set(`phone:${p.phoneNorm}`, p);
+        if (p.email) map.set(`email:${String(p.email).toLowerCase()}`, p);
+      }
+      return map;
+    }
+
+    function lookupAdminProfile(c: any, map: Map<string, any>): any | null {
+      const code = String(c.code || '').trim().toUpperCase();
+      const phone = normPhoneAdmin(c.phone || '');
+      const email = String(c.email || '').trim().toLowerCase();
+      return (code && map.get(`code:${code}`)) || (phone && map.get(`phone:${phone}`)) || (email && map.get(`email:${email}`)) || null;
+    }
+
     function getFilteredCustomers() {
       const all: any[] = state?.customers || [];
-      const q = ((document.getElementById('cust-search-input') as HTMLInputElement)?.value || '').trim().toLowerCase();
+      const qRaw = ((document.getElementById('cust-search-input') as HTMLInputElement)?.value || '').trim();
+      const qNorm = normVnAdmin(qRaw);
+      const qDigits = normPhoneAdmin(qRaw);
+      const qRawDigits = qRaw.replace(/\D/g, '');
       const filter = (document.getElementById('cust-filter-select') as HTMLSelectElement)?.value || 'all';
+      const profMap = buildAdminProfileMap();
+
       return all.filter((c) => {
+        const prof = lookupAdminProfile(c, profMap);
+        const hasWin = Boolean(c.winStatus || (prof?.luckyDraw?.winCount > 0));
         if (filter === 'active' && c.isExpired) return false;
         if (filter === 'expired' && !c.isExpired) return false;
-        if (filter === 'winner' && !c.winStatus) return false;
-        if (!q) return true;
-        return `${c.code} ${c.name} ${c.email} ${c.phone} ${c.note} ${c.winStatus}`.toLowerCase().includes(q);
+        if (filter === 'winner' && !hasWin) return false;
+        if (filter === 'has_perks' && !(prof && prof.remainingCampaigns > 0)) return false;
+        if (!qRaw) return true;
+
+        const pNorm = normPhoneAdmin(c.phone || '');
+        const pRaw = String(c.phone || '').replace(/\D/g, '');
+        const codeDigits = String(c.code || '').replace(/\D/g, '');
+        if (qRawDigits.length >= 2 && /^[\d\s.+()-]+$/.test(qRaw)) {
+          return (
+            (qDigits && (pNorm.includes(qDigits) || pRaw.includes(qDigits))) ||
+            pNorm.includes(qRawDigits) ||
+            pRaw.includes(qRawDigits) ||
+            codeDigits.includes(qRawDigits)
+          );
+        }
+        const campsText = (prof?.campaigns || []).map((x: any) => `${x.campaignName} ${x.offerLabel}`).join(' ');
+        const hay = normVnAdmin(`${c.code} ${c.name} ${c.email} ${c.phone} ${pNorm} ${c.note} ${c.winStatus} ${campsText}`);
+        if (hay.includes(qNorm)) return true;
+        const tokens = qNorm.split(/\s+/).filter(Boolean);
+        return tokens.length > 1 && tokens.every((tk) => hay.includes(tk));
       });
     }
 
@@ -5777,6 +6076,7 @@ const catalogItems = sortGalleryNewestFirst(
       const nextBtn = document.getElementById('cust-next-page') as HTMLButtonElement | null;
       if (!tbody) return;
 
+      const profMap = buildAdminProfileMap();
       const list = getFilteredCustomers();
       const totalPages = Math.max(1, Math.ceil(list.length / CUST_PER_PAGE));
       if (custPage > totalPages) custPage = totalPages;
@@ -5793,34 +6093,122 @@ const catalogItems = sortGalleryNewestFirst(
       }
 
       tbody.innerHTML = slice
-        .map(
-          (c) => `
-          <tr class="hover:bg-paper/50">
+        .map((c) => {
+          const prof = lookupAdminProfile(c, profMap);
+          const camps: any[] = prof?.campaigns || [];
+          const remainCount = prof ? Number(prof.remainingCampaigns || 0) : 0;
+          const totalCamps = camps.length;
+
+          const perksHtml =
+            totalCamps > 0
+              ? `<div class="space-y-1.5">
+                   <div class="text-[10.5px] font-bold ${remainCount > 0 ? 'text-amber-300' : 'text-emerald-300'}">
+                     ${remainCount > 0 ? `🎁 Còn ${remainCount}/${totalCamps} ưu đãi chưa dùng` : `✅ Đã nhận đủ ${totalCamps}/${totalCamps} chiến dịch`}
+                   </div>
+                   <div class="flex flex-wrap gap-1">
+                     ${camps
+                       .map(
+                         (cp) =>
+                           `<button
+                              type="button"
+                              data-cust-camp-claim
+                              data-row="${cp.rowIndex}"
+                              data-phone="${esc(prof.phoneNorm || c.phone)}"
+                              data-file="${esc(cp.fileId || '')}"
+                              data-sheet="${esc(cp.sheetName || '')}"
+                              data-want="${cp.claimed ? 'false' : 'true'}"
+                              data-cname="${esc(cp.campaignName)}"
+                              title="${esc(cp.offerLabel || `Giảm ${cp.discountPercent ?? 20}%`)} — Bấm để ${cp.claimed ? 'hoàn tác' : 'xác nhận trao quà chiến dịch này'}"
+                              class="cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                                cp.claimed
+                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                                  : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
+                              }"
+                            >${cp.claimed ? '✅' : '🎁'} ${esc(cp.campaignName)} (${cp.discountPercent ?? 20}%)</button>`,
+                       )
+                       .join('')}
+                   </div>
+                 </div>`
+              : `<span class="text-[11px] text-muted">${esc(c.note || 'Chưa tham gia chiến dịch khảo sát')}</span>`;
+
+          const luckyWins: any[] = prof?.luckyDraw?.wins || [];
+          const winBadges =
+            luckyWins.length > 0
+              ? luckyWins
+                  .map(
+                    (w) =>
+                      `<div class="inline-block rounded-full border ${w.claimed ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : 'border-yellow-400/60 bg-yellow-400/20 text-yellow-300'} px-2 py-0.5 text-[10px] font-bold">🏆 ${esc(w.rankLabel)} (${esc(w.drawDate)}) • ${w.claimed ? 'Đã trao' : (w.isOverdue ? 'Quá hạn' : `Còn ${w.daysLeft}ng`)}</div>`,
+                  )
+                  .join(' ')
+              : c.winStatus
+                ? `<div class="inline-block rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">🏆 ${esc(c.winStatus)}</div>`
+                : '';
+
+          return `
+          <tr class="hover:bg-paper/50 align-top">
             <td class="px-3 py-2.5">
               <div class="font-mono font-bold text-accent">${esc(c.code)}</div>
               <div class="text-[10px] text-muted">${esc(c.registeredAt)}</div>
             </td>
             <td class="px-3 py-2.5 font-medium text-ink">${esc(c.name)}</td>
             <td class="px-3 py-2.5">
-              <div class="text-ink">${esc(c.email)}</div>
-              <div class="text-muted">${esc(c.phone)}</div>
+              <div class="text-ink">${esc(c.email || '—')}</div>
+              <div class="font-mono text-amber-300/90">${esc(c.phone || '—')}</div>
             </td>
-            <td class="px-3 py-2.5 max-w-[180px] truncate text-muted" title="${esc(c.note)}">${esc(c.note || '—')}</td>
+            <td class="px-3 py-2.5 max-w-[290px]">${perksHtml}</td>
             <td class="px-3 py-2.5">
-              <span class="${c.isExpired ? 'text-red-400' : 'text-emerald-400'}">${esc(c.expiryDisplay || '—')}</span>
+              <div class="${c.isExpired ? 'font-semibold text-red-400' : 'font-semibold text-emerald-400'}">${esc(c.expiryDisplay || '—')}</div>
+              ${c.isExpired ? '<div class="text-[10px] text-red-300/80">Hết hạn năm cũ — cần ĐK lại</div>' : '<div class="text-[10px] text-emerald-300/80">Đang dự quay Thứ 6</div>'}
             </td>
             <td class="px-3 py-2.5 space-y-1">
               <div class="text-[11px] text-muted">${esc(c.emailStatus || '—')}</div>
-              ${c.winStatus ? `<div class="inline-block rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">🏆 ${esc(c.winStatus)}</div>` : ''}
+              ${winBadges}
             </td>
             <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
               <button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
               <button type="button" data-del-row="${c.rowIndex}" data-del-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20">Xóa</button>
             </td>
           </tr>
-        `,
-        )
+        `;
+        })
         .join('');
+
+      tbody.querySelectorAll<HTMLButtonElement>('[data-cust-camp-claim]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const want = btn.dataset.want === 'true';
+          const cname = btn.dataset.cname || 'chiến dịch';
+          if (!want && !confirm(`Hoàn tác trạng thái đã trao quà "${cname}" về Chưa nhận quà?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({
+              action: 'surveyClaimGift',
+              data: {
+                rowIndex: Number(btn.dataset.row),
+                phone: btn.dataset.phone || '',
+                fileId: btn.dataset.file || '',
+                sheetName: btn.dataset.sheet || '',
+                claimed: want,
+              },
+            });
+            if (state?.survey) {
+              if (res.stats) state.survey.stats = res.stats;
+              if (res.bySource) state.survey.bySource = res.bySource;
+              if (Array.isArray(res.customerProfiles)) state.survey.customerProfiles = res.customerProfiles;
+              if (Array.isArray(res.responses)) state.survey.responses = res.responses;
+              if (Array.isArray(res.winners)) {
+                state.survey.winners = res.winners;
+                state.winners = res.winners;
+              }
+            }
+            renderCustomers();
+            renderSurveyAdminTab();
+            toast(want ? `✅ Đã xác nhận trao ưu đãi "${cname}"!` : `↩ Đã hoàn tác "${cname}"`);
+          } catch (err: any) {
+            btn.disabled = false;
+            toast(`❌ ${err.message}`);
+          }
+        });
+      });
 
       tbody.querySelectorAll<HTMLButtonElement>('[data-edit-row]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -5902,7 +6290,226 @@ const catalogItems = sortGalleryNewestFirst(
         .join('');
     }
 
+    function renderDrawCycleAndWinners() {
+      const cyc = state?.drawCycle;
+      const st = state?.stats || {};
+      const setTxt = (id: string, v: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+
+      if (cyc) {
+        setTxt('hist-cycle-start-disp', cyc.startDisplay || '--/--/----');
+        setTxt('hist-cycle-end-disp', cyc.endDisplay || '--/--/----');
+        setTxt('hist-cycle-start-note', cyc.autoFromFirstDraw ? 'Tự lấy từ kỳ quay đầu tiên' : 'Theo mốc cài đặt');
+        setTxt(
+          'hist-cycle-countdown',
+          cyc.isCycleEnded
+            ? '🔔 Đã hết năm quay cũ — sẵn sàng sang năm quay mới!'
+            : `⏳ Còn ${cyc.daysRemaining} ngày nữa sang năm quay mới`,
+        );
+        setTxt('hist-cycle-pct-label', `${cyc.progressPct || 0}%`);
+        const bar = document.getElementById('hist-cycle-progress-bar');
+        if (bar) bar.style.width = `${cyc.progressPct || 0}%`;
+
+        const pill = document.getElementById('hist-cycle-status-pill');
+        if (pill) {
+          if (cyc.isCycleEnded) {
+            pill.textContent = '🔔 Đã kết thúc năm quay cũ — Cần sang năm mới';
+            pill.className = 'shrink-0 rounded-full border border-red-500/50 bg-red-500/15 px-3 py-1 text-xs font-bold text-red-300';
+          } else {
+            pill.textContent = `🟢 Đang trong năm quay (${cyc.startDisplay} → ${cyc.endDisplay})`;
+            pill.className = 'shrink-0 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300';
+          }
+        }
+
+        const startInp = document.getElementById('hist-cycle-start-input') as HTMLInputElement | null;
+        const endInp = document.getElementById('hist-cycle-end-input') as HTMLInputElement | null;
+        if (startInp && cyc.startIso) startInp.value = cyc.startIso;
+        if (endInp && cyc.endIso) endInp.value = cyc.endIso;
+      }
+
+      setTxt('hist-cycle-active-cnt', String(st.activeMasterCustomers ?? 0));
+      setTxt('hist-cycle-expired-cnt', String(st.expiredMasterCustomers ?? 0));
+
+      // Winners list + 3-month countdown
+      const winnersAll: any[] = Array.isArray(state?.winners) ? state.winners : [];
+      const unclaimedCnt = winnersAll.filter((w) => !w.claimed).length;
+      const tabBadge = document.getElementById('adm-tab-winners-badge');
+      if (tabBadge) {
+        tabBadge.textContent = String(unclaimedCnt);
+        tabBadge.classList.toggle('hidden', unclaimedCnt === 0);
+      }
+
+      const wWrap = document.getElementById('adm-winners-list');
+      if (!wWrap) return;
+
+      const wQ = ((document.getElementById('hist-winners-search') as HTMLInputElement)?.value || '').trim();
+      const wFilter = (document.getElementById('hist-winners-filter') as HTMLSelectElement)?.value || 'all';
+      const wQNorm = normVnAdmin(wQ);
+      const wQDigits = normPhoneAdmin(wQ) || wQ.replace(/\D/g, '');
+
+      const filteredWinners = winnersAll.filter((w) => {
+        if (wFilter === 'unclaimed' && w.claimed) return false;
+        if (wFilter === 'claimed' && !w.claimed) return false;
+        if (wFilter === 'overdue' && !w.isOverdue) return false;
+        if (!wQ) return true;
+        const pNorm = normPhoneAdmin(w.phone || '');
+        const codeDigits = String(w.code || '').replace(/\D/g, '');
+        if (wQDigits.length >= 2 && /^[\d\s.+()-]+$/.test(wQ)) {
+          return pNorm.includes(wQDigits) || codeDigits.includes(wQDigits);
+        }
+        return normVnAdmin(`${w.name} ${w.phone} ${w.email} ${w.code} ${w.rankLabel} ${w.prize} ${w.drawDate}`).includes(wQNorm);
+      });
+
+      if (filteredWinners.length === 0) {
+        wWrap.innerHTML = `<p class="rounded-xl border border-rule bg-paper p-5 text-center text-xs text-muted">${
+          winnersAll.length === 0
+            ? 'Chưa có khách hàng thật nào trúng giải trong lịch sử quay (mặc định hệ thống đang khóa an toàn khi chưa Publish).'
+            : 'Không tìm thấy khách trúng giải nào khớp điều kiện lọc.'
+        }</p>`;
+        return;
+      }
+
+      wWrap.innerHTML = filteredWinners
+        .map((w) => {
+          const countdownHtml = w.claimed
+            ? `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">✅ Đã trao giải • ${esc(w.claimedAt || '--')} ${w.staffNote ? `(${esc(w.staffNote)})` : ''}</span>`
+            : w.isOverdue
+              ? `<span class="rounded-full border border-red-500/50 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-bold text-red-300">⛔ Quá hạn ${w.claimMonths || 3} tháng (hạn ${esc(w.deadlineDisplay)} • quá ${Math.abs(w.daysLeft)} ngày)</span>`
+              : w.daysLeft <= 14
+                ? `<span class="rounded-full border border-amber-400/70 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🔥 Sắp hết hạn: còn ${w.daysLeft} ngày (hạn ${esc(w.deadlineDisplay)})</span>`
+                : `<span class="rounded-full border border-sky-400/50 bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">⏳ Đếm ngược ${w.claimMonths || 3} tháng: còn ${w.daysLeft} ngày (hạn ${esc(w.deadlineDisplay)})</span>`;
+
+          return `
+            <div class="flex flex-col gap-3 rounded-xl border ${w.claimed ? 'border-emerald-500/35 bg-emerald-500/6' : w.isOverdue ? 'border-red-500/45 bg-red-500/6' : 'border-yellow-400/55 bg-yellow-400/8'} p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="rounded-full bg-yellow-400/20 px-2 py-0.5 text-[11px] font-extrabold text-yellow-300">🏆 ${esc(w.rankLabel)}</span>
+                  <strong class="text-sm text-ink">${esc(w.name || '(Không tên)')}</strong>
+                  <span class="rounded-full border border-accent/50 bg-accent/12 px-2 py-0.5 font-mono text-[11px] font-bold text-accent">${esc(w.code)}</span>
+                  <span class="font-mono text-xs font-bold text-amber-300">${esc(w.phone || '—')}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                  <span>🎁 Giải: <strong class="text-ink">${esc(w.prize)}</strong></span>
+                  <span>📅 Kỳ quay: <strong class="text-ink">${esc(w.drawDate)}</strong></span>
+                  ${w.email ? `<span>✉️ ${esc(w.email)}</span>` : ''}
+                </div>
+                <div>${countdownHtml}</div>
+              </div>
+              <div class="shrink-0">
+                ${
+                  w.claimed
+                    ? `<button type="button" data-adm-win-claim data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="false" class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs text-muted hover:text-amber-300">↩ Hoàn tác chưa nhận</button>`
+                    : `<button type="button" data-adm-win-claim data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95">🎁 Xác nhận đã trao giải</button>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      wWrap.querySelectorAll<HTMLButtonElement>('[data-adm-win-claim]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const historyRowIndex = Number(btn.dataset.hrow);
+          const rank = Number(btn.dataset.rank);
+          const nextClaimed = btn.dataset.next === 'true';
+          if (!nextClaimed && !confirm('Hoàn tác trạng thái đã trao giải của khách này về "Chưa nhận quà"?')) return;
+          btn.disabled = true;
+          btn.textContent = '⏳ Đang lưu...';
+          try {
+            const res = await apiPost({
+              action: 'luckyClaimWinnerPrize',
+              data: { historyRowIndex, rank, claimed: nextClaimed },
+            });
+            if (Array.isArray(res.winners)) {
+              state.winners = res.winners;
+              if (state.survey) state.survey.winners = res.winners;
+            }
+            renderDrawCycleAndWinners();
+            renderHistory();
+            renderCustomers();
+            toast(nextClaimed ? '🏆 Đã xác nhận trao giải thưởng thành công!' : '↩ Đã hoàn tác trạng thái trao giải');
+          } catch (err: any) {
+            btn.disabled = false;
+            toast(`❌ ${err.message}`);
+          }
+        });
+      });
+    }
+
+    document.getElementById('hist-winners-search')?.addEventListener('input', renderDrawCycleAndWinners);
+    document.getElementById('hist-winners-filter')?.addEventListener('change', renderDrawCycleAndWinners);
+
+    document.getElementById('hist-cycle-save-btn')?.addEventListener('click', async () => {
+      const startDate = (document.getElementById('hist-cycle-start-input') as HTMLInputElement)?.value || '';
+      const endDate = (document.getElementById('hist-cycle-end-input') as HTMLInputElement)?.value || '';
+      if (!startDate) {
+        toast('⚠️ Vui lòng chọn Ngày bắt đầu năm quay!');
+        return;
+      }
+      const btn = document.getElementById('hist-cycle-save-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await apiPost({ action: 'adminSaveDrawCycle', data: { startDate, endDate } });
+        if (res.state) {
+          state = res.state;
+          saveAdminStateCache(state);
+          renderAll();
+        }
+        toast('✅ Đã lưu mốc chu kỳ năm quay 1 năm lên Google Sheet!');
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('hist-cycle-newyear-btn')?.addEventListener('click', async () => {
+      if (
+        !confirm(
+          'Bắt đầu NĂM QUAY MỚI tính từ hôm nay?\n\n• Toàn bộ Mã Khách Hàng (ITSME-XXXXXX) và SĐT cũ vẫn được GIỮ NGUYÊN vĩnh viễn.\n• Các lượt đăng ký bốc thăm của năm cũ sẽ chuyển sang trạng thái Hết hạn — khách phải điền lại thông tin để dự quay năm mới!',
+        )
+      ) {
+        return;
+      }
+      const btn = document.getElementById('hist-cycle-newyear-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await apiPost({ action: 'adminSaveDrawCycle', data: { startNewCycle: true } });
+        if (res.state) {
+          state = res.state;
+          saveAdminStateCache(state);
+          renderAll();
+        }
+        toast('🔄 Đã kích hoạt Năm Quay Mới — các mã năm cũ giữ nguyên Mã KH nhưng đã hết hạn lượt quay cũ!');
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    window.addEventListener('itsme:lucky-winners-updated', (ev: any) => {
+      if (state && Array.isArray(ev?.detail)) {
+        state.winners = ev.detail;
+        renderDrawCycleAndWinners();
+        renderCustomers();
+      }
+    });
+    window.addEventListener('itsme:survey-config-saved', (ev: any) => {
+      if (state && ev?.detail) {
+        state.survey = ev.detail;
+        if (ev.detail.surveyEmailTemplate && state.lucky?.emailTemplates) {
+          state.lucky.emailTemplates.surveyVi = ev.detail.surveyEmailTemplate;
+          workingEmailTemplates.surveyVi = { ...ev.detail.surveyEmailTemplate };
+          loadEmailTabIntoInputs(activeEmailTab);
+        }
+      }
+    });
+
     function renderHistory() {
+      renderDrawCycleAndWinners();
       const wrap = document.getElementById('adm-history-list');
       if (!wrap) return;
       const list: any[] = state.history || [];
@@ -5911,8 +6518,13 @@ const catalogItems = sortGalleryNewestFirst(
         return;
       }
       wrap.innerHTML = list
-        .map(
-          (h) => `
+        .map((h) => {
+          const cl = h.claims || {};
+          const claimTag = (slot: string) =>
+            cl[slot]?.claimed
+              ? `<span class="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300">✅ Đã trao</span>`
+              : '';
+          return `
           <div class="rounded-xl border border-rule bg-paper p-3.5 text-xs space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/60 pb-2">
               <span class="font-semibold text-ink">📅 Kỳ quay: ${esc(h.drawDate)}</span>
@@ -5920,21 +6532,21 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
             <div class="grid grid-cols-1 gap-2 md:grid-cols-3">
               <div class="rounded-lg border border-amber-400/30 bg-amber-400/8 p-2.5">
-                <div class="font-semibold text-amber-400">🥇 ${esc(h.firstCode)} <span class="font-normal opacity-80">(${esc(h.firstMode)})</span></div>
+                <div class="font-semibold text-amber-400">🥇 ${esc(h.firstCode)} <span class="font-normal opacity-80">(${esc(h.firstMode)})</span>${claimTag('1')}</div>
                 <div class="mt-1 text-[11px] text-muted">${esc(h.firstWinner)}</div>
               </div>
               <div class="rounded-lg border border-rule/80 bg-paper-2/60 p-2.5">
-                <div class="font-semibold text-accent">🥈 ${esc(h.secondCode)} <span class="font-normal opacity-80">(${esc(h.secondMode)})</span></div>
+                <div class="font-semibold text-accent">🥈 ${esc(h.secondCode)} <span class="font-normal opacity-80">(${esc(h.secondMode)})</span>${claimTag('2')}</div>
                 <div class="mt-1 text-[11px] text-muted">${esc(h.secondWinner)}</div>
               </div>
               <div class="rounded-lg border border-rule/80 bg-paper-2/60 p-2.5">
-                <div class="font-semibold text-ink">🥉 ${esc(h.thirdCode)} <span class="font-normal opacity-80">(${esc(h.thirdMode)})</span></div>
+                <div class="font-semibold text-ink">🥉 ${esc(h.thirdCode)} <span class="font-normal opacity-80">(${esc(h.thirdMode)})</span>${claimTag('3')}</div>
                 <div class="mt-1 text-[11px] text-muted">${esc(h.thirdWinner)}</div>
               </div>
             </div>
           </div>
-        `,
-        )
+        `;
+        })
         .join('');
     }
 
@@ -5991,9 +6603,15 @@ const catalogItems = sortGalleryNewestFirst(
           storeAddress: (document.getElementById('lk-store-address') as HTMLInputElement).value,
           companyEmail: ((document.getElementById('lk-company-email') as HTMLInputElement)?.value || defaultCompanyEmail).trim(),
           emailTemplates: workingEmailTemplates,
+          emailDelivery: {
+            customFromEmail: ((document.getElementById('em-custom-from') as HTMLInputElement)?.value || '').trim(),
+            resendApiKey: ((document.getElementById('em-resend-key') as HTMLInputElement)?.value || '').trim(),
+            clearResendKey: (document.getElementById('em-resend-key') as HTMLInputElement)?.dataset.clearRequested === '1',
+          },
         };
         const res = await apiPost({ action: 'adminSaveLuckyControl', data: payload });
         state.lucky = res.lucky;
+        if (res.drawCycle) state.drawCycle = res.drawCycle;
         window.dispatchEvent(
           new CustomEvent('itsme:cross-enroll-synced', {
             detail: { enabled: payload.crossEnrollEnabled },
