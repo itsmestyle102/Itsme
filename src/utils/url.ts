@@ -24,7 +24,7 @@ export interface StorageRuntimeConfig {
   gdriveWorkerUrl?: string;
   r2PublicUrl?: string;
   fallbackOrder?: string[];
-  mediaMap?: Record<string, { d?: string; r?: string; p?: string; c?: string }>;
+  mediaMap?: Record<string, { d?: string; r?: string; p?: string; c?: string; o?: string }>;
   runtimeStatus?: StorageRuntimeStatus;
 }
 
@@ -185,9 +185,10 @@ export function buildStorageCandidates(opts: {
     ? st.mediaMap?.[normCode] || (st as any).overrideMap?.[normCode]
     : undefined;
 
-  const cld = opts.cloudinaryUrl || mapped?.c || '';
-  const dId = opts.driveId || mapped?.d || '';
-  const rKey = opts.r2Key || mapped?.r || '';
+  const cld = mapped?.c || opts.cloudinaryUrl || '';
+  const dId = mapped?.d || opts.driveId || '';
+  const rKey = mapped?.r || opts.r2Key || '';
+  const ovUrl = typeof mapped?.o === 'string' ? mapped.o.trim() : '';
   const w = opts.width || 720;
 
   const r2Base = sanitizePublicR2Url(st.r2PublicUrl);
@@ -211,6 +212,18 @@ export function buildStorageCandidates(opts: {
   const order = normalizeFallbackOrder(st.fallbackOrder, active);
   const out: StorageCandidate[] = [];
   const seenUrls = new Set<string>();
+
+  // Nếu ảnh vừa được Thay thế trực tiếp (Web Change-Pic hoặc Sheet 09 cột H), ưu tiên hiển thị bản mới nhất #0 ngay lập tức!
+  if (ovUrl && /^https?:\/\//i.test(ovUrl) && !isPrivateR2S3Endpoint(ovUrl)) {
+    const ovProv: StorageProvider =
+      r2Base && ovUrl.toLowerCase().startsWith(r2Base.toLowerCase())
+        ? 'r2'
+        : ovUrl.includes('cloudinary.com')
+          ? 'cloudinary'
+          : 'gdrive';
+    seenUrls.add(ovUrl);
+    out.push({ provider: ovProv, url: ovUrl });
+  }
 
   for (const prov of order) {
     const u = urlFor(prov);

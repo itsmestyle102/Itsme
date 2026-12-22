@@ -972,11 +972,49 @@ function normalizeSearchStr(input: string): string {
       }
     }
 
+    function applyCategoryOverrides(overrides: Record<string, string[]>) {
+      if (!overrides || typeof overrides !== 'object') return;
+      const entries = Object.entries(overrides);
+      if (entries.length === 0) return;
+      const ovMap = new Map<string, string[]>();
+      for (const [k, cats] of entries) {
+        const nk = normalizeDesignCode(k);
+        if (nk && Array.isArray(cats) && cats.length > 0) ovMap.set(nk, cats);
+      }
+      if (ovMap.size === 0) return;
+
+      let changedAny = false;
+      for (const card of baseItems) {
+        const code = normalizeDesignCode(card.dataset.title || '');
+        const cats = ovMap.get(code);
+        if (!cats || cats.length === 0) continue;
+
+        const viStr = cats.map((c) => findStyleMeta(c)?.vi ?? c).join(' · ');
+        const enStr = cats.map((c) => findStyleMeta(c)?.en ?? c).join(' · ');
+        const subEl = card.querySelector('.gallery-caption-sub');
+        if (subEl) {
+          const viEl = subEl.querySelector('.lang-vi');
+          const enEl = subEl.querySelector('.lang-en');
+          if (viEl) viEl.textContent = viStr;
+          if (enEl) enEl.textContent = enStr;
+        }
+        const extraSearch = normalizeText([viStr, enStr, ...cats].join(' '));
+        const baseSearch = card.dataset.baseSearch || card.dataset.search || '';
+        if (!card.dataset.baseSearch) card.dataset.baseSearch = baseSearch;
+        card.dataset.search = `${baseSearch} ${extraSearch}`.trim();
+        changedAny = true;
+      }
+      if (changedAny) {
+        runSearch(false);
+      }
+    }
+
     function applyFullLiveConfig(cfg: any) {
       if (!cfg) return;
       if (Array.isArray(cfg.liveDesigns) && cfg.liveDesigns.length > 0) {
         injectLiveUploadedDesigns(cfg.liveDesigns, cfg.storage || null);
       }
+      if (cfg.categoryOverrides) applyCategoryOverrides(cfg.categoryOverrides);
       if (cfg.marketing) applyMarketingToGallery(cfg.marketing);
       if (Array.isArray(cfg.pinnedDesigns)) applyPinnedOrder(cfg.pinnedDesigns);
       else runSearch(false);

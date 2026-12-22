@@ -610,6 +610,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     pinnedDesigns?: string[];
     adminHeartEmail?: string;
     liveDesigns?: any[];
+    categoryOverrides?: Record<string, string[]>;
     storage?: any;
     studio?: any;
   }
@@ -859,6 +860,10 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
             : [],
         adminHeartEmail: data.adminHeartEmail || 'itsmestyle102@gmail.com',
         liveDesigns: Array.isArray(data.liveDesigns) ? data.liveDesigns : [],
+        categoryOverrides:
+          data.categoryOverrides && typeof data.categoryOverrides === 'object'
+            ? data.categoryOverrides
+            : {},
         storage: data.storage || null,
         studio: data.studio || null,
       };

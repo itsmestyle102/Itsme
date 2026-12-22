@@ -265,7 +265,6 @@ export function attachSafeCdnFailover(
   };
 
   const configuredProvider = effectiveStorage.activeProvider!;
-  const sig = getStorageSignature(effectiveStorage);
 
   const candidates = buildStorageCandidates({
     code: img.dataset.code || '',
@@ -277,6 +276,8 @@ export function attachSafeCdnFailover(
   });
 
   if (candidates.length === 0) return;
+
+  const sig = `${getStorageSignature(effectiveStorage)}|${candidates[0].url}`;
 
   const prevSig = img.dataset.cdnConfigSig || '';
   const currentProvRaw = img.dataset.cdnProvider || '';

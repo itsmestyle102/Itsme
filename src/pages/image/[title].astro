@@ -254,7 +254,12 @@ const productSchema = {
           </button>
         </div>
 
-        <div class="mb-5 flex flex-wrap gap-1.5">
+        <div
+          id="detail-cats-wrap"
+          data-code={image.title}
+          data-base-url={BASE_URL}
+          class="mb-5 flex flex-wrap gap-1.5"
+        >
           {
             imageCats.map((cat) => (
               <a
@@ -562,12 +567,35 @@ const productSchema = {
 
 <script>
   import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
+  import { findStyleMeta, getStyleSlug } from '../../data/styles';
+  import { normalizeDesignCode, withBase } from '../../utils/url';
 
   function setupDetailActions() {
     const toast = (msg: string) => {
       if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
         (window as any).__ITSME_SHOW_TOAST__(msg);
       }
+    };
+
+    const applyDetailCategoryOverride = (overrides: any) => {
+      const wrap = document.getElementById('detail-cats-wrap');
+      if (!wrap || !overrides || typeof overrides !== 'object') return;
+      const code = normalizeDesignCode(wrap.dataset.code || '');
+      const cats: string[] | undefined = overrides[code];
+      if (!Array.isArray(cats) || cats.length === 0) return;
+      const base = wrap.dataset.baseUrl || '/';
+      const escHtml = (s: string) =>
+        String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      wrap.innerHTML = cats
+        .map((c) => {
+          const meta = findStyleMeta(c);
+          const slug = getStyleSlug(c);
+          const vi = meta?.vi ?? c;
+          const en = meta?.en ?? c;
+          const href = withBase(base, 'category', slug);
+          return `<a href="${escHtml(href)}" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs text-muted transition-colors hover:border-accent hover:text-ink"><span class="lang-vi">${escHtml(vi)}</span><span class="lang-en">${escHtml(en)}</span></a>`;
+        })
+        .join('');
     };
 
     // Live 3-Provider CDN Switching & Safe Auto-Failover on Detail Page (main + zoom + related)
@@ -577,8 +605,10 @@ const productSchema = {
 
     const cachedCfg = (window as any).__ITSME_LIVE_CONFIG__;
     applyDetailMultiCdn(cachedCfg?.storage || null);
+    if (cachedCfg?.categoryOverrides) applyDetailCategoryOverride(cachedCfg.categoryOverrides);
     const onDetailCfg = (ev: any) => {
       if (ev?.detail?.storage) applyDetailMultiCdn(ev.detail.storage);
+      if (ev?.detail?.categoryOverrides) applyDetailCategoryOverride(ev.detail.categoryOverrides);
     };
     window.addEventListener('itsme:config-updated', onDetailCfg);
     document.addEventListener('astro:before-swap', () => {
