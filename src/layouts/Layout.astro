@@ -1635,7 +1635,10 @@ const siteGraphSchema = {
         if (marketing.contact) {
           if (marketing.contact.zaloPhone) {
             document.querySelectorAll('[data-zalo-phone]').forEach((el) => {
-              el.textContent = marketing.contact.zaloPhone;
+              // Chỉ cập nhật phần tử chữ đơn thuần — tuyệt đối không ghi đè container lớn như #shirt-studio-root!
+              if (el.children.length === 0 && el.id !== 'shirt-studio-root') {
+                el.textContent = marketing.contact.zaloPhone;
+              }
             });
           }
           if (marketing.contact.zaloUrl) {
@@ -1966,7 +1969,8 @@ const siteGraphSchema = {
             localStorage.removeItem(ADMIN_TOKEN_KEY);
             localStorage.removeItem(ADMIN_EMAIL_KEY);
             syncWishlistUI();
-            showToast('Đã tắt chế độ Admin Thả tim trên trình duyệt này');
+            window.dispatchEvent(new CustomEvent('itsme:admin-session-changed', { detail: { active: false } }));
+            showToast('Đã tắt chế độ Admin trên trình duyệt này');
           });
           wlAdmForm.addEventListener('submit', async (ev) => {
             ev.preventDefault();
@@ -1998,7 +2002,8 @@ const siteGraphSchema = {
               wlAdmForm.classList.add('hidden');
               (document.getElementById('wl-admin-pw') as HTMLInputElement).value = '';
               syncWishlistUI();
-              showToast(`👑 Đã bật Thả tim Ghim đầu trang cho ${data.adminHeartEmail || email}!`);
+              window.dispatchEvent(new CustomEvent('itsme:admin-session-changed', { detail: { active: true } }));
+              showToast(`👑 Đã bật chế độ Admin (Thả tim ghim & Lưu màu áo lâu dài) cho ${data.adminHeartEmail || email}!`);
             } catch (e: any) {
               errEl.textContent = e?.message || 'Xác thực thất bại';
               errEl.classList.remove('hidden');

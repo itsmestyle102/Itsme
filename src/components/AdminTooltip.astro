@@ -2,25 +2,106 @@
 interface Props {
   vi: string;
   en: string;
+  align?: 'center' | 'left' | 'right';
 }
 
-const { vi, en } = Astro.props;
+const { vi, en, align = 'center' } = Astro.props;
+const alignClass =
+  align === 'left'
+    ? 'left-0 sm:left-0'
+    : align === 'right'
+      ? 'right-0 sm:right-0'
+      : 'left-0 sm:left-1/2 sm:-translate-x-1/2';
 ---
 
-<span class="admin-tip group relative inline-flex items-center align-middle ml-1">
+<span class="admin-tip group relative inline-flex items-center align-middle ml-1" data-admin-tip>
   <button
     type="button"
     tabindex="0"
     aria-label="Hướng dẫn / Help"
-    class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-accent/50 bg-accent/10 text-[10px] font-bold text-accent transition-colors hover:bg-accent hover:text-paper focus:bg-accent focus:text-paper focus:outline-none"
+    aria-expanded="false"
+    data-admin-tip-btn
+    class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-accent/55 bg-accent/12 text-[10px] font-bold text-accent transition-colors hover:bg-accent hover:text-paper focus:bg-accent focus:text-paper focus:outline-none"
   >
     ?
   </button>
   <span
     role="tooltip"
-    class="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-2 w-60 max-w-[82vw] rounded-xl border border-accent/50 bg-paper px-3 py-2 text-[11px] font-normal normal-case tracking-normal leading-relaxed text-ink opacity-0 shadow-2xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 sm:left-1/2 sm:w-72 sm:-translate-x-1/2"
+    data-admin-tip-box
+    class={`admin-tip-box pointer-events-none invisible absolute bottom-full z-[70] mb-2 w-64 max-w-[84vw] rounded-xl border border-accent/55 bg-paper px-3 py-2 text-left text-[11px] font-normal normal-case tracking-normal leading-relaxed text-ink opacity-0 shadow-2xl transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 sm:w-72 ${alignClass}`}
   >
     <span class="lang-vi block">{vi}</span>
     <span class="lang-en block">{en}</span>
   </span>
 </span>
+
+<style>
+  .admin-tip.is-open .admin-tip-box {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+</style>
+
+<script>
+  function bindAdminTooltips() {
+    if ((window as any).__ITSME_ADM_TIPS_BOUND__) return;
+    (window as any).__ITSME_ADM_TIPS_BOUND__ = true;
+
+    const clampTooltipBox = (tip: Element) => {
+      const box = tip.querySelector<HTMLElement>('[data-admin-tip-box]');
+      if (!box) return;
+      box.style.transform = '';
+      box.style.bottom = '';
+      box.style.top = '';
+      const rect = box.getBoundingClientRect();
+      const vw = window.innerWidth;
+      let shiftX = 0;
+      if (rect.right > vw - 12) shiftX = vw - 12 - rect.right;
+      else if (rect.left < 12) shiftX = 12 - rect.left;
+      if (shiftX !== 0) {
+        const curT = window.getComputedStyle(box).transform;
+        box.style.transform = curT && curT !== 'none' ? `${curT} translateX(${Math.round(shiftX)}px)` : `translateX(${Math.round(shiftX)}px)`;
+      }
+      if (rect.top < 12) {
+        box.style.bottom = 'auto';
+        box.style.top = 'calc(100% + 8px)';
+      }
+    };
+
+    document.addEventListener('pointerenter', (e) => {
+      const tip = (e.target as Element | null)?.closest?.('[data-admin-tip]');
+      if (tip) clampTooltipBox(tip);
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const target = e.target as Element | null;
+      const btn = target?.closest?.('[data-admin-tip-btn]');
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const tip = btn.closest('[data-admin-tip]')!;
+        const wasOpen = tip.classList.contains('is-open');
+        document.querySelectorAll('[data-admin-tip].is-open').forEach((el) => {
+          el.classList.remove('is-open');
+          el.querySelector('[data-admin-tip-btn]')?.setAttribute('aria-expanded', 'false');
+        });
+        if (!wasOpen) {
+          tip.classList.add('is-open');
+          btn.setAttribute('aria-expanded', 'true');
+          clampTooltipBox(tip);
+        }
+        return;
+      }
+      if (!target?.closest?.('[data-admin-tip]')) {
+        document.querySelectorAll('[data-admin-tip].is-open').forEach((el) => {
+          el.classList.remove('is-open');
+          el.querySelector('[data-admin-tip-btn]')?.setAttribute('aria-expanded', 'false');
+        });
+      }
+    });
+  }
+
+  bindAdminTooltips();
+  document.addEventListener('astro:page-load', bindAdminTooltips);
+</script>

@@ -2,7 +2,7 @@
 import { SITE_CONFIG } from '../config/site';
 ---
 
-<!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (Bottom-Left, auto-stacks cleanly above Survey Dock) -->
+<!-- Floating Corner Affiliate / KOL / Shopee / TikTok Media Dock (auto-stacks cleanly above Survey Dock on Left or above Lucky Draw on Right) -->
 <div
   id="itsme-promo-dock"
   data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
@@ -60,6 +60,13 @@ import { SITE_CONFIG } from '../config/site';
           muted
           playsinline
         ></video>
+        <div
+          id="promo-dock-media-fallback"
+          class="hidden h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-slate-800 via-slate-900 to-cyan-950 p-3 text-center text-white/90"
+        >
+          <span class="text-3xl">🛍️</span>
+          <span class="text-[10px] font-medium opacity-85">Xem ưu đãi</span>
+        </div>
 
         <!-- Soft Bottom Gradient -->
         <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/80 via-black/35 to-transparent"></div>
@@ -76,8 +83,8 @@ import { SITE_CONFIG } from '../config/site';
         ></p>
         <div class="mt-1.5 flex items-center justify-between gap-1">
           <span class="inline-flex items-center gap-0.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-paper">
-            <span class="lang-vi">Xem ngay ↗</span>
-            <span class="lang-en">Shop now ↗</span>
+            <span class="lang-vi">Xem&nbsp;ngay ↗</span>
+            <span class="lang-en">Shop&nbsp;now ↗</span>
           </span>
           <span id="promo-dock-counter" class="hidden text-[10px] text-muted">1/1</span>
         </div>
@@ -115,11 +122,12 @@ import { SITE_CONFIG } from '../config/site';
     type="button"
     class="promo-bubble-pulse hidden cursor-pointer items-center gap-1.5 rounded-full border border-accent/60 bg-paper/95 px-2.5 py-1.5 text-xs font-semibold text-ink shadow-xl backdrop-blur-md transition-transform hover:scale-105"
   >
-    <span class="relative h-6 w-6 overflow-hidden rounded-full border border-accent/50 bg-paper-2">
-      <img id="promo-bubble-thumb" src="" alt="" class="h-full w-full object-cover" />
+    <span class="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-accent/50 bg-paper-2">
+      <img id="promo-bubble-thumb" src="" alt="" class="hidden h-full w-full object-cover" />
+      <span id="promo-bubble-fallback-ico" class="text-xs leading-none">🛍️</span>
     </span>
-    <span class="lang-vi text-[11px]">Ưu đãi (<span data-promo-count>1</span>)</span>
-    <span class="lang-en text-[11px]">Deals (<span data-promo-count-en>1</span>)</span>
+    <span class="lang-vi text-[11px] whitespace-nowrap">Ưu&nbsp;đãi (<span data-promo-count>1</span>)</span>
+    <span class="lang-en text-[11px] whitespace-nowrap">Deals (<span data-promo-count-en>1</span>)</span>
   </button>
 </div>
 
@@ -128,9 +136,16 @@ import { SITE_CONFIG } from '../config/site';
     bottom: var(--itsme-promo-dock-bottom, 0.75rem);
   }
 
+  .promo-dock-wrap.is-pos-right {
+    bottom: 10.5rem;
+  }
+
   @media (min-width: 640px) {
     .promo-dock-wrap {
       bottom: var(--itsme-promo-dock-bottom, 2.75rem);
+    }
+    .promo-dock-wrap.is-pos-right {
+      bottom: 4.5rem;
     }
   }
 
@@ -159,6 +174,8 @@ import { SITE_CONFIG } from '../config/site';
 </style>
 
 <script>
+  import { formatVietnameseInlineHtml } from '../utils/readable-copy';
+
   interface PromoLinkItem {
     id: string;
     enabled?: boolean;
@@ -173,10 +190,32 @@ import { SITE_CONFIG } from '../config/site';
   }
 
   const LEGACY_PROMO_MIN_KEY = 'itsme-promo-dock-minimized';
-  // Xóa trạng thái cũ từng lưu trong sessionStorage để F5 luôn khôi phục popup đúng cấu hình Admin/Sheet
   try {
     sessionStorage.removeItem(LEGACY_PROMO_MIN_KEY);
   } catch {}
+
+  function normalizeTargetUrl(raw: string): string {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    if (/^javascript:/i.test(clean)) return '';
+    if (/^https?:\/\//i.test(clean)) return clean;
+    if (/^\/\//.test(clean)) return `https:${clean}`;
+    return `https://${clean}`;
+  }
+
+  function normalizeMediaUrl(raw: string, mediaType: 'image' | 'video'): string {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    // Tự chuyển link chia sẻ Google Drive (drive.google.com/file/d/ID/view) sang link nhúng trực tiếp!
+    const m = clean.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]{15,})/i);
+    if (m && m[1]) {
+      return mediaType === 'video'
+        ? `https://drive.google.com/uc?export=download&id=${m[1]}`
+        : `https://lh3.googleusercontent.com/d/${m[1]}=w720`;
+    }
+    if (/^https?:\/\//i.test(clean)) return clean;
+    return clean;
+  }
 
   function badgeColorClass(badge: string): string {
     const b = String(badge || '').toLowerCase();
@@ -196,10 +235,12 @@ import { SITE_CONFIG } from '../config/site';
     const card = document.getElementById('promo-dock-card')!;
     const bubble = document.getElementById('promo-dock-bubble')!;
     const bubbleThumb = document.getElementById('promo-bubble-thumb') as HTMLImageElement;
+    const bubbleFallbackIco = document.getElementById('promo-bubble-fallback-ico')!;
     const minBtn = document.getElementById('promo-dock-minimize')!;
     const linkEl = document.getElementById('promo-dock-link') as HTMLAnchorElement;
     const imgEl = document.getElementById('promo-dock-img') as HTMLImageElement;
     const vidEl = document.getElementById('promo-dock-video') as HTMLVideoElement;
+    const mediaFallback = document.getElementById('promo-dock-media-fallback')!;
     const badgeEl = document.getElementById('promo-dock-badge')!;
     const partnerEl = document.getElementById('promo-dock-partner')!;
     const titleEl = document.getElementById('promo-dock-title')!;
@@ -213,11 +254,28 @@ import { SITE_CONFIG } from '../config/site';
     let currentIdx = 0;
     let paused = false;
     let rotateTimer: number | null = null;
-    // Chỉ lưu trạng thái thu gọn trong bộ nhớ tạm của trang hiện tại — F5 reset trang sẽ tự hiện lại đầy đủ!
-    let minimized = false;
+    // Trên điện thoại nhỏ (<640px), mặc định thu thành nút bong bóng gọn để không che nửa màn hình & footer!
+    let minimized = window.innerWidth < 640;
 
-    function isMinimized() {
-      return minimized;
+    function trackPromoClick(item?: PromoLinkItem) {
+      if (!item) return;
+      const tracker = (window as any).__ITSME_TRACK__;
+      if (typeof tracker === 'function') {
+        tracker('promo_click', {
+          targetId: item.id || '',
+          label: item.title || '',
+          source: item.partner || '',
+        });
+      }
+    }
+
+    function applyPosition(pos?: 'left' | 'right') {
+      const isRight = pos === 'right';
+      dock.classList.toggle('is-pos-right', isRight);
+      dock.classList.toggle('left-2.5', !isRight);
+      dock.classList.toggle('sm:left-4', !isRight);
+      dock.classList.toggle('right-2.5', isRight);
+      dock.classList.toggle('sm:right-4', isRight);
     }
 
     function applyVisibility() {
@@ -227,10 +285,31 @@ import { SITE_CONFIG } from '../config/site';
       }
       dock.classList.remove('hidden');
       const current = items[currentIdx % items.length];
-      const preferBubble = isMinimized() || current.displayMode === 'bubble';
+      applyPosition(current.position);
+      const preferBubble = minimized || current.displayMode === 'bubble';
       card.classList.toggle('hidden', preferBubble);
       bubble.classList.toggle('hidden', !preferBubble);
       bubble.classList.toggle('inline-flex', preferBubble);
+    }
+
+    function setBubbleThumbnail(url: string, isVideo: boolean) {
+      if (url && !isVideo) {
+        bubbleThumb.onload = () => {
+          bubbleThumb.classList.remove('hidden');
+          bubbleFallbackIco.classList.add('hidden');
+        };
+        bubbleThumb.onerror = () => {
+          bubbleThumb.classList.add('hidden');
+          bubbleFallbackIco.textContent = '🛍️';
+          bubbleFallbackIco.classList.remove('hidden');
+        };
+        bubbleThumb.src = url;
+      } else {
+        bubbleThumb.classList.add('hidden');
+        bubbleThumb.removeAttribute('src');
+        bubbleFallbackIco.textContent = isVideo ? '🎬' : '🛍️';
+        bubbleFallbackIco.classList.remove('hidden');
+      }
     }
 
     function renderSlide() {
@@ -240,12 +319,16 @@ import { SITE_CONFIG } from '../config/site';
       }
       const item = items[currentIdx % items.length];
       const badge = item.badge || 'HOT';
+      const safeTarget = normalizeTargetUrl(item.targetUrl);
+      const isVideo =
+        item.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(item.mediaUrl || '');
+      const safeMedia = normalizeMediaUrl(item.mediaUrl, isVideo ? 'video' : 'image');
 
       badgeEl.textContent = badge;
       badgeEl.className = `rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide shadow-sm ${badgeColorClass(badge)}`;
 
-      titleEl.textContent = item.title || 'Ưu đãi nổi bật';
-      linkEl.href = item.targetUrl || '#';
+      titleEl.innerHTML = formatVietnameseInlineHtml(item.title || 'Ưu đãi nổi bật');
+      linkEl.href = safeTarget || '#';
       linkEl.dataset.promoId = item.id || '';
       linkEl.dataset.promoTitle = item.title || '';
       linkEl.dataset.promoPartner = item.partner || '';
@@ -257,27 +340,37 @@ import { SITE_CONFIG } from '../config/site';
         partnerEl.classList.add('hidden');
       }
 
-      const isVideo =
-        item.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(item.mediaUrl || '');
+      mediaFallback.classList.add('hidden');
+      mediaFallback.classList.remove('flex');
 
       if (isVideo) {
         imgEl.classList.add('hidden');
         vidEl.classList.remove('hidden');
-        if (vidEl.src !== item.mediaUrl) {
-          vidEl.src = item.mediaUrl;
+        vidEl.onerror = () => {
+          vidEl.classList.add('hidden');
+          mediaFallback.classList.remove('hidden');
+          mediaFallback.classList.add('flex');
+        };
+        if (vidEl.src !== safeMedia) {
+          vidEl.src = safeMedia;
           vidEl.play().catch(() => {});
         }
-        bubbleThumb.src =
-          item.mediaUrl.includes('res.cloudinary.com')
-            ? item.mediaUrl.replace(/\.[^.]+$/, '.jpg')
-            : '';
+        const cldPoster = safeMedia.includes('res.cloudinary.com')
+          ? safeMedia.replace(/\.[^.]+$/, '.jpg')
+          : '';
+        setBubbleThumbnail(cldPoster, !cldPoster);
       } else {
         vidEl.pause();
         vidEl.classList.add('hidden');
         imgEl.classList.remove('hidden');
-        imgEl.src = item.mediaUrl;
+        imgEl.onerror = () => {
+          imgEl.classList.add('hidden');
+          mediaFallback.classList.remove('hidden');
+          mediaFallback.classList.add('flex');
+        };
+        imgEl.src = safeMedia;
         imgEl.alt = item.title || 'Featured Deal';
-        bubbleThumb.src = item.mediaUrl;
+        setBubbleThumbnail(safeMedia, false);
       }
 
       dock.querySelectorAll('[data-promo-count], [data-promo-count-en]').forEach((el) => {
@@ -311,7 +404,7 @@ import { SITE_CONFIG } from '../config/site';
       }
       if (items.length <= 1) return;
       rotateTimer = window.setInterval(() => {
-        if (paused || document.hidden || isMinimized()) return;
+        if (paused || document.hidden || minimized) return;
         currentIdx = (currentIdx + 1) % items.length;
         renderSlide();
       }, 7500);
@@ -324,7 +417,7 @@ import { SITE_CONFIG } from '../config/site';
           x &&
           x.enabled !== false &&
           String(x.mediaUrl || '').trim() &&
-          String(x.targetUrl || '').trim(),
+          normalizeTargetUrl(x.targetUrl || ''),
       );
       currentIdx = 0;
       renderSlide();
@@ -339,12 +432,13 @@ import { SITE_CONFIG } from '../config/site';
     });
 
     bubble.addEventListener('click', () => {
-      minimized = false;
-      if (items[currentIdx]?.displayMode === 'bubble') {
-        // Direct open if configured strictly as bubble mode
-        const url = items[currentIdx]?.targetUrl;
+      const current = items[currentIdx % Math.max(1, items.length)];
+      if (current?.displayMode === 'bubble') {
+        const url = normalizeTargetUrl(current.targetUrl);
+        trackPromoClick(current);
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
       } else {
+        minimized = false;
         applyVisibility();
       }
     });
@@ -367,14 +461,7 @@ import { SITE_CONFIG } from '../config/site';
     card.addEventListener('mouseleave', () => { paused = false; });
 
     linkEl.addEventListener('click', () => {
-      const tracker = (window as any).__ITSME_TRACK__;
-      if (typeof tracker === 'function') {
-        tracker('promo_click', {
-          targetId: linkEl.dataset.promoId || '',
-          label: linkEl.dataset.promoTitle || '',
-          source: linkEl.dataset.promoPartner || '',
-        });
-      }
+      trackPromoClick(items[currentIdx % Math.max(1, items.length)]);
     });
 
     const onConfigUpdated = (ev: any) => {

@@ -1,5 +1,6 @@
 ---
 import { DEFAULT_EMAIL_TEMPLATES, DEFAULT_SURVEY_CONFIG, SITE_CONFIG, SURVEY_PRESET_SOURCES } from '../config/site';
+import AdminTooltip from './AdminTooltip.astro';
 
 interface Props {
   mode: 'admin' | 'ql';
@@ -30,6 +31,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="font-display text-lg font-semibold text-ink sm:text-xl">
           🎁 Quản lý Khảo sát &amp; Đối chiếu Quầy
+          <AdminTooltip
+            vi="Quản lý toàn bộ chiến dịch khảo sát nhận quà, tra cứu 1 chạm khi khách ghé quầy (theo SĐT/Tên/Mã KH), sửa câu hỏi, chỉnh % giảm giá, tạo mã QR in Standee 300 DPI và kiểm tra khách trúng Bốc thăm!"
+            en="Manage survey campaigns, 1-tap counter check-in, edit questions & discounts, print 300 DPI QR codes, and cross-check Lucky Draw winners."
+          />
         </h2>
         <span
           id="svm-live-status-pill"
@@ -56,7 +61,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       <!-- Campaign Switcher (100% synced across /admin, /admin1, /ql, and Google Sheet!) -->
       <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <label for="svm-campaign-select" class="font-semibold text-ink">📂 Đang xem chiến dịch:</label>
+        <label for="svm-campaign-select" class="font-semibold text-ink">
+          📂 Đang xem chiến dịch:
+          <AdminTooltip
+            vi="Chuyển qua lại để xem danh sách khách hàng của chiến dịch hiện tại hoặc các chiến dịch cũ đã kết thúc — mỗi chiến dịch được lưu tách ở 1 Sheet tab riêng!"
+            en="Switch between the active campaign and past campaigns — each campaign is stored in its own dedicated Sheet tab."
+          />
+        </label>
         <select
           id="svm-campaign-select"
           class="max-w-full rounded-xl border border-amber-400/50 bg-paper px-2.5 py-1 text-xs font-semibold text-ink focus:border-amber-400 focus:outline-none sm:max-w-sm"
@@ -339,6 +350,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-accent/45 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
             <input id="svm-grouped-view-cb" type="checkbox" checked class="h-3.5 w-3.5 accent-cyan-400" />
             <span>👥 Gộp hồ sơ Đa chiến dịch + Kiểm tra Trúng Bốc thăm</span>
+            <AdminTooltip
+              vi="Gộp tất cả các chiến dịch mà 1 khách từng tham gia vào chung 1 thẻ hồ sơ để nhân viên quầy biết ngay khách còn bao nhiêu phần quà chưa nhận và có đang trúng giải Bốc thăm không!"
+              en="Groups all campaigns per customer into one unified card so staff immediately see remaining perks and Lucky Draw wins."
+            />
           </label>
         </div>
         <span class="text-[11px]">
@@ -361,6 +376,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         <div>
           <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
             ✏️ Trình Sửa Nội dung Câu hỏi, Trường Bắt buộc &amp; Quản lý Chiến dịch Khảo sát
+            <AdminTooltip
+              vi="Sửa câu hỏi, % ưu đãi, lịch chạy hoặc bấm 'Kết thúc chiến dịch cũ & Kích hoạt chiến dịch mới'. Đường link gửi khách & mã QR đã in luôn giữ nguyên cố định!"
+              en="Edit questions, discount %, schedule, or launch a new campaign while keeping your printed QR code & public survey URL permanently unchanged."
+            />
           </h3>
           <p class="mt-1 text-xs leading-relaxed text-muted">
             {isAdmin
@@ -403,6 +422,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs font-bold uppercase tracking-wider text-amber-300">
             🏷️ Mức giảm giá (%) &amp; Ưu đãi ghi dấu của chiến dịch (Cài trước khi Publish)
+            <AdminTooltip
+              vi="Mức % giảm giá và điều kiện áp dụng bạn đặt ở đây sẽ được lưu cố định vào hồ sơ của khách khi đăng ký — sau này đổi chiến dịch khác vẫn không làm sai ưu đãi của khách cũ."
+              en="Discount % and terms are permanently stamped onto each customer's registration so future campaign edits never alter past perks."
+            />
           </p>
           <span id="svcfg-offer-preview-pill" class="rounded-full border border-amber-400/60 bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
             Giảm 20% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)
@@ -454,6 +477,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs font-bold uppercase tracking-wider text-sky-300">
               📅 Lịch triển khai chiến dịch &amp; Tự ẩn hết hạn
+              <AdminTooltip
+                vi="Đặt ngày bắt đầu và ngày kết thúc chiến dịch (để trống ngày kết thúc = chạy mở không giới hạn). Hết 23:59:59 ngày hết hạn, thanh khảo sát tự ẩn; bật lại sẽ tính tiếp nối chiến dịch này."
+                en="Set optional start/end dates. Past the end date, the survey dock auto-hides; re-enabling resumes the same campaign."
+              />
             </p>
             <span
               id="svcfg-schedule-badge"
@@ -524,6 +551,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs font-bold uppercase tracking-wider text-emerald-300">
               🎟️ Thời hạn quy đổi Voucher của chiến dịch
+              <AdminTooltip
+                vi="Chọn số Ngày / Tháng / Năm hiệu lực voucher tính từ Ngày bắt đầu chiến dịch (mặc định 1 năm). Hạn này tự in trên Form, Email khách & trang đối chiếu quầy /ql."
+                en="Set voucher validity in Days, Months, or Years from the campaign start date (default 1 year)."
+              />
             </p>
             <span class="rounded-full border border-emerald-400/50 bg-paper px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
               Mặc định: 1 năm từ ngày bắt đầu
@@ -630,6 +661,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <div class="rounded-xl border border-accent/35 bg-paper p-3.5 space-y-2.5">
         <p class="text-xs font-bold uppercase tracking-wider text-accent">
           ✅ Tùy chọn trường Bắt buộc / Không bắt buộc trong Form khách điền
+          <AdminTooltip
+            vi="Tick vào ô nào thì khách BẮT BUỘC phải điền ô đó mới gửi được Form. Mặc định Email là không bắt buộc để tăng tỷ lệ khách điền nhanh tại quầy."
+            en="Checked fields are required before submitting. Email is optional by default for faster in-store signups."
+          />
         </p>
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-rule bg-paper-2/70 px-3 py-2 text-xs font-semibold text-ink">
@@ -665,6 +700,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <div>
             <p class="text-xs font-bold uppercase tracking-wider text-amber-400">
               ❓ Soạn nội dung các Câu hỏi Khảo sát
+              <AdminTooltip
+                vi="Bạn có thể sửa câu hỏi chính, thêm/sửa lựa chọn trả lời hoặc thêm nhiều câu hỏi trắc nghiệm / tự luận cho từng chiến dịch khác nhau."
+                en="Edit existing questions, add choices, or append multiple choice / text questions for any campaign."
+              />
             </p>
             <p class="mt-0.5 text-[11px] text-muted">
               Sửa trực tiếp câu hỏi, thêm/sửa các phương án chọn hoặc bấm <strong>+ Thêm câu hỏi</strong> cho từng chiến dịch mới!
@@ -753,6 +792,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <div>
             <p class="text-xs font-bold uppercase tracking-wider text-accent">
               📧 Nội dung Email gửi khách khi hoàn tất Khảo sát (Đồng bộ 2 chiều với Sheet 02 &amp; Bảng Email Admin)
+              <AdminTooltip
+                vi="Nội dung Email tự động gửi cho khách có nhập Email (đồng thời gửi lại Mã KH cũ nếu khách nhập trùng SĐT/Email). Mọi sửa đổi ở đây đồng bộ 2 chiều với tab Bốc thăm & Email."
+                en="Automated confirmation email for survey respondents with email (and duplicate ID recovery), two-way synced with Sheet 02."
+              />
             </p>
             <p class="mt-0.5 text-[11px] text-muted">
               Khi đổi tên chiến dịch hoặc ưu đãi, các biến <code>&#123;campaignName&#125;</code>, <code>&#123;offerText&#125;</code>, <code>&#123;code&#125;</code> tự động cập nhật — và bạn có thể chỉnh từng câu chữ ngay tại đây!
@@ -823,6 +866,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         <div>
           <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
             📅 Lịch sử tất cả các Chiến dịch Khảo sát đã từng làm
+            <AdminTooltip
+              vi="Lưu danh sách tất cả chiến dịch cũ và mới kèm ngày mở, ngày kết thúc, số khách tham gia, tab Google Sheet và nút Sao lưu tách Shard Cloudflare R2 chống tràn dung lượng."
+              en="Complete archive of all campaigns with dates, participant counts, dedicated Sheet tabs, and R2 shard backups."
+            />
           </h3>
           <p class="mt-1 text-xs leading-relaxed text-muted">
             Mỗi chiến dịch lưu ở <strong>Sheet tab riêng</strong> (và tự tạo <strong>file Google Sheet mới / shard Cloudflare R2 mới</strong> khi dữ liệu tràn đầy), nhưng <strong>Link gửi khách luôn cố định</strong> và tra cứu đồng bộ trên /admin, /admin1, /ql và Google Sheet!
@@ -850,7 +897,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
         <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">📡 Báo cáo hiệu quả theo Nguồn Tracking (?src=...)</h3>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+            📡 Báo cáo hiệu quả theo Nguồn Tracking (?src=...)
+            <AdminTooltip
+              vi="Đo chính xác bài đăng Facebook, video TikTok hay mã QR tại cửa hàng nào mang về nhiều khách khảo sát và tới quầy nhận quà nhất."
+              en="Measures which Facebook post, TikTok bio, or in-store QR code brings the most survey signups and redemptions."
+            />
+          </h3>
           <p class="mt-0.5 text-xs text-muted">
             Biết chính xác bài Facebook khung giờ nào hay mã QR tại shop kéo nhiều khách nhất. Bấm vào từng nguồn để lọc danh sách!
           </p>
@@ -860,7 +913,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
         <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-purple-300">🎂 Tệp CRM theo 12 Tháng Sinh Nhật</h3>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-purple-300">
+            🎂 Tệp CRM theo 12 Tháng Sinh Nhật
+            <AdminTooltip
+              vi="Phân nhóm toàn bộ khách hàng theo 12 tháng sinh nhật — bấm vào bất kỳ tháng nào để lọc ngay danh sách gửi lời chúc & ưu đãi tháng sinh nhật!"
+              en="Groups customers across all 12 birth months — click any month to filter customers for birthday promotions!"
+            />
+          </h3>
           <p class="mt-0.5 text-xs text-muted">
             Bấm vào bất kỳ tháng nào để lọc ngay danh sách khách chuẩn bị sinh nhật (gửi ưu đãi trước 3–5 ngày).
           </p>
@@ -875,7 +934,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
       <div class="lg:col-span-7 rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
         <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-accent">🔗 Link Khảo sát Cố định tự bật Form (kèm mã nguồn Tracking)</h3>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-accent">
+            🔗 Link Khảo sát Cố định tự bật Form (kèm mã nguồn Tracking)
+            <AdminTooltip
+              vi="Dán các đường link này vào bài viết Facebook, Bio TikTok hoặc tin nhắn Zalo — khách bấm vào sẽ tự bật ngay Form Khảo sát mới nhất và tự ghi nguồn kênh!"
+              en="Paste these links into Facebook posts, TikTok bio, or Zalo messages to auto-open the active survey and record the traffic source."
+            />
+          </h3>
           <p class="mt-1 text-xs text-muted leading-relaxed">
             Link và mã QR dưới đây <strong>dùng cố định cho mọi chiến dịch</strong> — khi bạn đổi câu hỏi hoặc mở chiến dịch mới, link cũ đã in trên standee/bio vẫn tự mở đúng chiến dịch mới nhất!
           </p>
@@ -885,7 +950,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       <div class="lg:col-span-5 rounded-2xl border border-amber-400/40 bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
         <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">📱 Tạo Link &amp; Mã QR In Ấn Siêu Nét (Standee / Banner / Backdrop)</h3>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+            📱 Tạo Link &amp; Mã QR In Ấn Siêu Nét (Standee / Banner / Backdrop)
+            <AdminTooltip
+              vi="Xuất mã QR độ phân giải 300 DPI (PNG 4096/6000px) hoặc Vector SVG chuẩn nhà in, mức sửa lỗi cao nhất Level H (30%) để in Standee 80x180cm hoặc Backdrop 1x2m cực nét không bao giờ vỡ!"
+              en="Generates print-grade 300 DPI PNG or infinite-resolution Vector SVG QR codes with Level H error correction for large banners & standees."
+            />
+          </h3>
           <p class="mt-0.5 text-xs text-muted">Đặt tên nguồn bất kỳ (vd: <code>qr_cuahang</code>, <code>standee_80x180</code>, <code>backdrop_1x2m</code>).</p>
         </div>
 

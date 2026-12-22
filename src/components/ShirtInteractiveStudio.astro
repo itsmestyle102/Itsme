@@ -20,7 +20,9 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
   data-drive-id={driveId}
   data-r2-key={r2Key}
   data-default-colors={JSON.stringify(DEFAULT_SHIRT_COLORS)}
-  data-zalo-phone={SITE_CONFIG.zaloPhone}
+  data-studio-zalo-phone={SITE_CONFIG.zaloPhone}
+  data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  data-cache-key={SITE_CONFIG.cacheKey}
   class="mt-4 space-y-3"
 >
   <!-- Prominent Action Buttons Right Below Product Image -->
@@ -32,10 +34,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     >
       <span class="text-lg leading-none">🎨</span>
       <span class="text-left leading-tight">
-        <span class="lang-vi block">Đổi màu vải áo (10+ màu)</span>
+        <span class="lang-vi block">Đổi màu vải&nbsp;áo (10+&nbsp;màu)</span>
         <span class="lang-en block">Change Shirt Color (10+)</span>
-        <span class="lang-vi block text-[10px] font-normal text-accent">Giữ nguyên 100% hình in DTG</span>
-        <span class="lang-en block text-[10px] font-normal text-accent">100% original print preserved</span>
+        <span class="lang-vi block text-[10px] font-normal text-accent">Chạy ngay trên&nbsp;Web • Giữ 100% hình&nbsp;in DTG</span>
+        <span class="lang-en block text-[10px] font-normal text-accent">Runs right in browser • 100% print protected</span>
       </span>
     </button>
 
@@ -46,10 +48,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     >
       <span class="text-lg leading-none">🕺</span>
       <span class="text-left leading-tight">
-        <span class="lang-vi block">Người mẫu 3D &amp; Thử áo AR</span>
+        <span class="lang-vi block">Người mẫu 3D &amp; Thử áo&nbsp;AR</span>
         <span class="lang-en block">3D Catwalk &amp; Camera AR</span>
-        <span class="lang-vi block text-[10px] font-normal text-purple-300">Đi bộ 360° hoặc thử qua Camera</span>
-        <span class="lang-en block text-[10px] font-normal text-purple-300">360° runway walk or live mirror</span>
+        <span class="lang-vi block text-[10px] font-normal text-purple-300">Chạy trực tiếp trên&nbsp;Web (không cần cài&nbsp;App)</span>
+        <span class="lang-en block text-[10px] font-normal text-purple-300">Runs directly in browser (no app needed)</span>
       </span>
     </button>
   </div>
@@ -142,6 +144,91 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         <span class="lang-en">Fill inner text gaps</span>
       </label>
       <span id="studio-color-status" class="text-[11px] font-medium text-accent"></span>
+    </div>
+
+    <!-- ==================== ADMIN-ONLY: PERMANENT SHIRT RECOLOR BAR (HIDDEN FROM CUSTOMERS!) ==================== -->
+    <div
+      id="studio-admin-bar"
+      class="hidden rounded-xl border border-amber-400/55 bg-gradient-to-r from-amber-500/12 via-orange-500/8 to-emerald-500/10 p-3 space-y-2.5"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="space-y-0.5">
+          <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-300">
+            <span>👑</span>
+            <span class="lang-vi">Chế độ Admin: Lưu đổi màu áo này lâu dài lên Web</span>
+            <span class="lang-en">Admin Mode: Save Permanent Shirt Color Live</span>
+            <span
+              id="studio-admin-override-badge"
+              class="hidden rounded-full border border-emerald-400/60 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+            >
+              ✨ Đã lưu màu lâu dài
+            </span>
+          </p>
+          <p class="text-[11px] leading-relaxed text-muted">
+            <span class="lang-vi">
+              Chọn 1 màu đẹp ở trên rồi bấm lưu — ảnh mới sẽ tự cập nhật lên toàn bộ Website (Trang chủ, Danh mục &amp; Chi tiết) và vẫn giữ ảnh gốc để khôi phục 1 chạm bất cứ lúc nào!
+            </span>
+            <span class="lang-en">
+              Pick a clean shade above and save permanently across the entire storefront (with 1-click restore to original).
+            </span>
+          </p>
+        </div>
+
+        <label
+          id="studio-admin-base-orig-wrap"
+          class="hidden cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:border-amber-400 hover:text-ink"
+          title="Khi đổi sang màu lâu dài khác, tự lấy ảnh gốc ban đầu làm nền để hình in sắc nét 100% không bị giảm chất lượng"
+        >
+          <input id="studio-admin-use-orig-chk" type="checkbox" checked class="h-3.5 w-3.5 accent-amber-400" />
+          <span>🎨 Phối từ ảnh gốc ban đầu</span>
+        </label>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="studio-admin-save-perm-btn"
+          type="button"
+          class="cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-all hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          💾 <span class="lang-vi">Lưu đổi màu áo này lâu dài lên Web</span><span class="lang-en">Save Color Permanently</span>
+        </button>
+
+        <button
+          id="studio-admin-restore-orig-btn"
+          type="button"
+          class="hidden cursor-pointer rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-rose-400 hover:text-rose-300 disabled:opacity-50"
+        >
+          ↺ <span class="lang-vi">Khôi phục màu áo gốc ban đầu</span><span class="lang-en">Restore Original Image</span>
+        </button>
+
+        <span id="studio-admin-status" class="text-[11px] font-medium text-emerald-300"></span>
+      </div>
+
+      <!-- Inline Re-auth Bar (only shown if Admin session token expired mid-save) -->
+      <div id="studio-admin-reauth-wrap" class="hidden flex-wrap items-center gap-2 rounded-lg border border-amber-400/50 bg-paper p-2.5 text-xs">
+        <span class="font-semibold text-amber-300">🔐 Phiên Admin hết hạn — nhập lại mật khẩu để lưu tiếp:</span>
+        <input
+          id="studio-admin-reauth-pw"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Mật khẩu /admin..."
+          class="w-44 rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink focus:border-amber-400 focus:outline-none"
+        />
+        <button
+          id="studio-admin-reauth-btn"
+          type="button"
+          class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1 text-xs font-bold text-stone-950 hover:opacity-90"
+        >
+          Xác nhận &amp; Lưu
+        </button>
+        <button
+          id="studio-admin-reauth-cancel"
+          type="button"
+          class="cursor-pointer text-[11px] text-muted hover:text-ink"
+        >
+          Hủy
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -357,12 +444,15 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
 <script>
   import { loadImageWithCorsFailover } from '../utils/cdn-failover';
+  import { normalizeDesignCode } from '../utils/url';
   import {
     analyzeShirtImage,
     buildFabricMask,
     renderRecoloredShirt,
     type ShirtSourceAnalysis,
   } from '../utils/shirt-recolor-engine';
+
+  const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
 
   interface ShirtColor {
     id: string;
@@ -378,7 +468,12 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     root.dataset.bound = 'true';
 
     const getCode = () => root.dataset.code || 'ITSME';
-    const zaloPhone = root.dataset.zaloPhone || '039 235 0929';
+    const getZaloPhone = () =>
+      (window as any).__ITSME_LIVE_CONFIG__?.marketing?.contact?.zaloPhone ||
+      root.dataset.studioZaloPhone ||
+      '039 235 0929';
+    const webhookUrl = root.dataset.webhook || '';
+    const siteCacheKey = root.dataset.cacheKey || 'itsme-site-config-v6';
     const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
     const recolorCanvas = document.getElementById('detail-recolor-canvas') as HTMLCanvasElement | null;
     const zoomImg = document.querySelector<HTMLImageElement>('#image-zoom img');
@@ -398,17 +493,64 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     const resetColorBtn = document.getElementById('studio-reset-color-btn');
     const downloadColorBtn = document.getElementById('studio-download-color-btn');
 
+    // Admin Permanent Recolor UI refs
+    const adminBar = document.getElementById('studio-admin-bar');
+    const adminOverrideBadge = document.getElementById('studio-admin-override-badge');
+    const adminBaseOrigWrap = document.getElementById('studio-admin-base-orig-wrap');
+    const adminUseOrigChk = document.getElementById('studio-admin-use-orig-chk') as HTMLInputElement | null;
+    const adminSavePermBtn = document.getElementById('studio-admin-save-perm-btn') as HTMLButtonElement | null;
+    const adminRestoreBtn = document.getElementById('studio-admin-restore-orig-btn') as HTMLButtonElement | null;
+    const adminStatusEl = document.getElementById('studio-admin-status');
+    const adminReauthWrap = document.getElementById('studio-admin-reauth-wrap');
+    const adminReauthPw = document.getElementById('studio-admin-reauth-pw') as HTMLInputElement | null;
+    const adminReauthBtn = document.getElementById('studio-admin-reauth-btn') as HTMLButtonElement | null;
+    const adminReauthCancel = document.getElementById('studio-admin-reauth-cancel');
+
     let palette: ShirtColor[] = [];
     try { palette = JSON.parse(root.dataset.defaultColors || '[]'); } catch {}
 
     let selectedColor: ShirtColor | null = null;
     let sourceBitmapCanvas: HTMLCanvasElement | null = null;
     let sourceAnalysis: ShirtSourceAnalysis | null = null;
+    let sourceUsedOriginalBase = false;
     let cachedMaskKey = '';
     let cachedMask: Float32Array | null = null;
     let liveShirtCanvas: HTMLCanvasElement | null = null; // Holds current transparent shirt (original or recolored) for 3D & AR!
     let customModel3dUrl = '';
     let customColorRaf = 0;
+    let pendingAdminRetryAction: (() => Promise<void>) | null = null;
+
+    function getAdminToken(): string {
+      try {
+        return localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+      } catch {
+        return '';
+      }
+    }
+
+    function hasPermanentOverride(): boolean {
+      const cfg = (window as any).__ITSME_LIVE_CONFIG__;
+      const norm = normalizeDesignCode(getCode());
+      const entry = cfg?.storage?.mediaMap?.[norm];
+      return Boolean(entry && typeof entry.o === 'string' && entry.o.trim());
+    }
+
+    function syncAdminBarUI() {
+      const isAdmin = Boolean(getAdminToken());
+      adminBar?.classList.toggle('hidden', !isAdmin);
+      if (!isAdmin) return;
+      const hasOv = hasPermanentOverride();
+      adminOverrideBadge?.classList.toggle('hidden', !hasOv);
+      adminRestoreBtn?.classList.toggle('hidden', !hasOv);
+      adminBaseOrigWrap?.classList.toggle('hidden', !hasOv);
+      adminBaseOrigWrap?.classList.toggle('inline-flex', hasOv);
+      if (adminSavePermBtn) {
+        adminSavePermBtn.disabled = !selectedColor;
+        adminSavePermBtn.title = selectedColor
+          ? `Lưu màu "${selectedColor.nameVi}" làm màu hiển thị lâu dài cho mẫu ${getCode()} trên toàn bộ Website`
+          : 'Hãy chạm chọn 1 màu vải áo ở phía trên trước khi bấm Lưu lâu dài!';
+      }
+    }
 
     function isEn() {
       return document.documentElement.dataset.lang === 'en';
@@ -431,8 +573,36 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       liveShirtCanvas = null;
     }
 
-    async function ensureSourceCanvas(): Promise<HTMLCanvasElement> {
-      if (sourceBitmapCanvas && sourceAnalysis) return sourceBitmapCanvas;
+    function buildStorageWithoutOverride() {
+      const liveSt = (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
+      if (!liveSt) return null;
+      const norm = normalizeDesignCode(getCode());
+      const clonedMap = liveSt.mediaMap ? { ...liveSt.mediaMap } : {};
+      if (clonedMap[norm]) {
+        const { o: _removed, ...rest } = clonedMap[norm];
+        clonedMap[norm] = rest;
+      }
+      return { ...liveSt, mediaMap: clonedMap };
+    }
+
+    async function ensureSourceCanvas(maxDim = 960, forceOriginalBase?: boolean): Promise<HTMLCanvasElement> {
+      const wantOrigBase =
+        forceOriginalBase !== undefined
+          ? forceOriginalBase
+          : Boolean(getAdminToken() && hasPermanentOverride() && adminUseOrigChk?.checked);
+
+      if (
+        sourceBitmapCanvas &&
+        sourceAnalysis &&
+        sourceUsedOriginalBase === wantOrigBase &&
+        maxDim <= 960
+      ) {
+        return sourceBitmapCanvas;
+      }
+
+      const storageToUse = wantOrigBase
+        ? buildStorageWithoutOverride()
+        : (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
 
       const { img } = await loadImageWithCorsFailover({
         code: getCode(),
@@ -440,16 +610,19 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
         r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
         width: 1200,
-        preferredUrl: getCurrentImgUrl(),
-        storage: (window as any).__ITSME_LIVE_CONFIG__?.storage || null,
+        preferredUrl: wantOrigBase ? undefined : getCurrentImgUrl(),
+        storage: storageToUse,
       });
 
-      const an = analyzeShirtImage(img, 960);
-      sourceAnalysis = an;
-      sourceBitmapCanvas = an.canvas;
-      cachedMask = null;
-      cachedMaskKey = '';
-      if (!liveShirtCanvas) liveShirtCanvas = an.canvas;
+      const an = analyzeShirtImage(img, maxDim);
+      if (maxDim <= 960) {
+        sourceAnalysis = an;
+        sourceBitmapCanvas = an.canvas;
+        sourceUsedOriginalBase = wantOrigBase;
+        cachedMask = null;
+        cachedMaskKey = '';
+        if (!liveShirtCanvas) liveShirtCanvas = an.canvas;
+      }
       return an.canvas;
     }
 
@@ -511,6 +684,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       }
 
       syncSwatchHighlights();
+      syncAdminBarUI();
 
       if (!color) {
         if (recolorCanvas) recolorCanvas.classList.add('hidden');
@@ -679,7 +853,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '15px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${zaloPhone}`, 28, outH - 14);
+      ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${getZaloPhone()}`, 28, outH - 14);
 
       const a = document.createElement('a');
       a.download = `${curCode.toLowerCase()}-${suffix}-itsme-style.png`;
@@ -713,6 +887,297 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       }
     });
 
+    // ==================== ADMIN PERMANENT RECOLOR & RESTORE HANDLERS ====================
+    function clearLocalSiteConfigCaches() {
+      try {
+        localStorage.removeItem('itsme-site-config-v3');
+        localStorage.removeItem('itsme-site-config-v4');
+        localStorage.removeItem('itsme-site-config-v5');
+        localStorage.removeItem(siteCacheKey);
+      } catch {}
+    }
+
+    function encodeCanvasForPermanentUpload(canvas: HTMLCanvasElement): { base64: string; mimeType: string } {
+      let dataUrl = '';
+      try {
+        dataUrl = canvas.toDataURL('image/webp', 0.92);
+      } catch {}
+      if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
+        dataUrl = canvas.toDataURL('image/png');
+      }
+      const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      return {
+        mimeType: m ? m[1] : 'image/webp',
+        base64: m ? m[2] : '',
+      };
+    }
+
+    async function renderHighResPermanentCanvas(color: ShirtColor): Promise<HTMLCanvasElement> {
+      const studioOv = await tryStudioOverlayComposite(color);
+      if (studioOv) return studioOv;
+
+      const wantOrigBase = Boolean(hasPermanentOverride() && adminUseOrigChk?.checked);
+      const storageToUse = wantOrigBase
+        ? buildStorageWithoutOverride()
+        : (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
+
+      const { img } = await loadImageWithCorsFailover({
+        code: getCode(),
+        cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
+        driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
+        r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
+        width: 1200,
+        preferredUrl: wantOrigBase ? undefined : getCurrentImgUrl(),
+        storage: storageToUse,
+      });
+
+      const hiAn = analyzeShirtImage(img, 1200);
+      const sensitivity = Number(protectSlider?.value || 40);
+      const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
+      const hiMask = buildFabricMask(hiAn, sensitivity, fillGaps);
+      return renderRecoloredShirt(hiAn, hiMask, color.hex);
+    }
+
+    async function callAdminEndpoint(payload: Record<string, any>): Promise<any> {
+      const token = getAdminToken();
+      if (!token || !webhookUrl) throw new Error('Chưa đăng nhập phiên Admin!');
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, token }),
+      });
+      return await res.json();
+    }
+
+    function applyPermanentOverrideToLocalConfig(code: string, overrideUrl: string | null) {
+      const norm = normalizeDesignCode(code);
+      const cfg = (window as any).__ITSME_LIVE_CONFIG__;
+      if (cfg) {
+        cfg.storage = cfg.storage || {};
+        cfg.storage.mediaMap = cfg.storage.mediaMap || {};
+        if (overrideUrl) {
+          cfg.storage.mediaMap[norm] = { ...(cfg.storage.mediaMap[norm] || {}), o: overrideUrl };
+        } else if (cfg.storage.mediaMap[norm]) {
+          delete cfg.storage.mediaMap[norm].o;
+        }
+      }
+      clearLocalSiteConfigCaches();
+    }
+
+    async function runAdminSavePermanentColor() {
+      if (!selectedColor) {
+        toast('🎨 Hãy chạm chọn 1 màu vải áo ở phía trên trước khi lưu lâu dài nhé!');
+        return;
+      }
+      const curColor = selectedColor;
+      const curCode = getCode();
+      const confirmed = window.confirm(
+        `Lưu màu "${curColor.nameVi}" (${curColor.hex}) làm màu hiển thị LÂU DÀI cho mẫu ${curCode} trên toàn bộ Website?\n\n• Ảnh mới sẽ hiện trên Trang chủ, Danh mục & Trang chi tiết.\n• Ảnh gốc ban đầu vẫn được giữ an toàn để bạn khôi phục bất cứ lúc nào!`,
+      );
+      if (!confirmed) return;
+
+      if (adminSavePermBtn) adminSavePermBtn.disabled = true;
+      if (adminRestoreBtn) adminRestoreBtn.disabled = true;
+      if (adminStatusEl) {
+        adminStatusEl.className = 'text-[11px] font-medium text-amber-300';
+        adminStatusEl.textContent = '⏳ Đang xuất ảnh WebP sắc nét & đẩy lên Cloudflare R2...';
+      }
+
+      try {
+        const hiCanvas = await renderHighResPermanentCanvas(curColor);
+        const { base64, mimeType } = encodeCanvasForPermanentUpload(hiCanvas);
+        if (!base64) throw new Error('Không xuất được dữ liệu ảnh phối màu.');
+
+        const sensitivity = Number(protectSlider?.value || 40);
+        const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
+
+        let data = await callAdminEndpoint({
+          action: 'adminPermanentRecolor',
+          targetCode: curCode,
+          fileName: `${curCode.toLowerCase()}.webp`,
+          base64,
+          mimeType,
+          colorHex: curColor.hex,
+          colorNameVi: curColor.nameVi,
+          colorNameEn: curColor.nameEn,
+          sensitivity,
+          fillGaps,
+        });
+
+        if (data?.authError) {
+          pendingAdminRetryAction = runAdminSavePermanentColor;
+          adminReauthWrap?.classList.remove('hidden');
+          adminReauthWrap?.classList.add('flex');
+          adminReauthPw?.focus();
+          if (adminStatusEl) adminStatusEl.textContent = '🔐 Vui lòng nhập lại mật khẩu Admin để tiếp tục lưu.';
+          return;
+        }
+
+        // Graceful zero-downtime fallback if owner hasn't pasted latest Code.gs yet
+        let usedLegacyReplace = false;
+        if (!data?.ok && /unknown action|không hỗ trợ/i.test(String(data?.error || ''))) {
+          usedLegacyReplace = true;
+          data = await callAdminEndpoint({
+            action: 'adminReplaceImage',
+            targetCode: curCode,
+            fileName: `${curCode.toLowerCase()}.webp`,
+            base64,
+            mimeType,
+          });
+        }
+
+        if (data?.authError) {
+          pendingAdminRetryAction = runAdminSavePermanentColor;
+          adminReauthWrap?.classList.remove('hidden');
+          adminReauthWrap?.classList.add('flex');
+          adminReauthPw?.focus();
+          return;
+        }
+        if (!data?.ok) throw new Error(data?.error || 'Lưu màu áo lâu dài thất bại');
+
+        const newUrl = String(data.overrideUrl || '').trim();
+        applyPermanentOverrideToLocalConfig(curCode, newUrl || null);
+
+        if (mainImg && newUrl) {
+          mainImg.src = newUrl;
+          mainImg.removeAttribute('srcset');
+          if (zoomImg) zoomImg.src = newUrl;
+        }
+        root.dataset.imageSrc = newUrl || root.dataset.imageSrc;
+        invalidateSourceCache();
+        await applyShirtColor(null, true);
+        syncAdminBarUI();
+
+        if (adminStatusEl) {
+          adminStatusEl.className = 'text-[11px] font-semibold text-emerald-300';
+          adminStatusEl.textContent = data.edgePublished
+            ? `✅ Đã lưu màu "${curColor.nameVi}" lâu dài lên toàn bộ Website (Cloudflare R2 Edge)!`
+            : `✅ Đã lưu màu "${curColor.nameVi}" lâu dài vào hệ thống (Sheet 09 + Drive/R2)!`;
+        }
+        toast(
+          usedLegacyReplace
+            ? `✅ Đã lưu màu "${curColor.nameVi}" cho mẫu ${curCode} lên toàn bộ Web!`
+            : `✅ Đã lưu màu "${curColor.nameVi}" lâu dài cho ${curCode} (giữ nguyên ảnh gốc để khôi phục 1 chạm)!`,
+        );
+      } catch (err: any) {
+        if (adminStatusEl) {
+          adminStatusEl.className = 'text-[11px] font-medium text-rose-400';
+          adminStatusEl.textContent = `❌ ${err?.message || 'Lỗi khi lưu màu áo'}`;
+        }
+        toast(`❌ ${err?.message || 'Lỗi khi lưu màu áo lâu dài'}`);
+      } finally {
+        if (adminSavePermBtn) adminSavePermBtn.disabled = !selectedColor;
+        if (adminRestoreBtn) adminRestoreBtn.disabled = false;
+      }
+    }
+
+    async function runAdminRestoreOriginal() {
+      const curCode = getCode();
+      const confirmed = window.confirm(
+        `Khôi phục mẫu ${curCode} về lại màu áo gốc ban đầu trên toàn bộ Website?`,
+      );
+      if (!confirmed) return;
+
+      if (adminRestoreBtn) adminRestoreBtn.disabled = true;
+      if (adminSavePermBtn) adminSavePermBtn.disabled = true;
+      if (adminStatusEl) {
+        adminStatusEl.className = 'text-[11px] font-medium text-amber-300';
+        adminStatusEl.textContent = '⏳ Đang khôi phục ảnh gốc ban đầu & đồng bộ Cloudflare Edge...';
+      }
+
+      try {
+        const data = await callAdminEndpoint({
+          action: 'adminRestoreOriginalImage',
+          targetCode: curCode,
+        });
+        if (data?.authError) {
+          pendingAdminRetryAction = runAdminRestoreOriginal;
+          adminReauthWrap?.classList.remove('hidden');
+          adminReauthWrap?.classList.add('flex');
+          adminReauthPw?.focus();
+          return;
+        }
+        if (!data?.ok) {
+          throw new Error(
+            /unknown action/i.test(String(data?.error || ''))
+              ? 'Hãy cập nhật bản Google Apps Script (Code.gs) mới nhất để dùng nút Khôi phục 1 chạm!'
+              : data?.error || 'Khôi phục ảnh gốc thất bại',
+          );
+        }
+
+        applyPermanentOverrideToLocalConfig(curCode, null);
+        const restoredUrl =
+          String(data.originalUrl || '').trim() ||
+          (root.dataset.r2Key ? `https://img.itsme.style/${root.dataset.r2Key.replace(/^\/+/, '')}` : mainImg?.dataset.cldSrc || '');
+        if (mainImg && restoredUrl) {
+          mainImg.src = restoredUrl;
+          if (zoomImg) zoomImg.src = restoredUrl;
+        }
+        invalidateSourceCache();
+        await applyShirtColor(null, true);
+        syncAdminBarUI();
+
+        if (adminStatusEl) {
+          adminStatusEl.className = 'text-[11px] font-semibold text-emerald-300';
+          adminStatusEl.textContent = '✅ Đã khôi phục mẫu về đúng màu áo gốc ban đầu trên toàn bộ Website!';
+        }
+        toast(`✅ Đã khôi phục màu áo gốc cho mẫu ${curCode}!`);
+      } catch (err: any) {
+        if (adminStatusEl) {
+          adminStatusEl.className = 'text-[11px] font-medium text-rose-400';
+          adminStatusEl.textContent = `❌ ${err?.message || 'Khôi phục thất bại'}`;
+        }
+        toast(`❌ ${err?.message || 'Khôi phục thất bại'}`);
+      } finally {
+        if (adminRestoreBtn) adminRestoreBtn.disabled = false;
+        if (adminSavePermBtn) adminSavePermBtn.disabled = !selectedColor;
+      }
+    }
+
+    adminSavePermBtn?.addEventListener('click', runAdminSavePermanentColor);
+    adminRestoreBtn?.addEventListener('click', runAdminRestoreOriginal);
+    adminUseOrigChk?.addEventListener('change', () => {
+      invalidateSourceCache();
+      if (selectedColor) applyShirtColor(selectedColor, false);
+    });
+    adminReauthCancel?.addEventListener('click', () => {
+      pendingAdminRetryAction = null;
+      adminReauthWrap?.classList.add('hidden');
+      adminReauthWrap?.classList.remove('flex');
+    });
+    adminReauthBtn?.addEventListener('click', async () => {
+      const pw = (adminReauthPw?.value || '').trim();
+      if (!pw || !webhookUrl) return;
+      adminReauthBtn.disabled = true;
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'adminLogin', password: pw, lightweight: true }),
+        });
+        const data = await res.json();
+        if (!data?.ok || !data.token) throw new Error(data?.error || 'Mật khẩu Admin chưa đúng!');
+        localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+        if (adminReauthPw) adminReauthPw.value = '';
+        adminReauthWrap?.classList.add('hidden');
+        adminReauthWrap?.classList.remove('flex');
+        const retry = pendingAdminRetryAction;
+        pendingAdminRetryAction = null;
+        if (retry) await retry();
+      } catch (e: any) {
+        toast(`❌ ${e?.message || 'Sai mật khẩu Admin'}`);
+      } finally {
+        adminReauthBtn.disabled = false;
+      }
+    });
+
+    const onAdminSessionChanged = () => syncAdminBarUI();
+    window.addEventListener('itsme:admin-session-changed', onAdminSessionChanged);
+    window.addEventListener('storage', onAdminSessionChanged);
+
     // Listen for dynamic design loads on /xem.astro (Quick Upload pages)
     const onSourceUpdated = () => {
       invalidateSourceCache();
@@ -721,6 +1186,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       const tEn = document.getElementById('studio-ar-code-en');
       if (tVi) tVi.textContent = c;
       if (tEn) tEn.textContent = c;
+      syncAdminBarUI();
       if (selectedColor) applyShirtColor(selectedColor, false);
     };
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
@@ -805,10 +1271,18 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
       try {
         await ensureSourceCanvas().catch(() => {});
-        const THREE: any = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js');
-        const { OrbitControls }: any = await import(
-          /* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js'
-        );
+        // Dùng esm.sh để OrbitControls & GLTFLoader tự resolve "three" chuẩn trong mọi trình duyệt (Chrome/Safari mobile & PC, 0 cần cài App!)
+        let THREE: any = null;
+        let OrbitControlsCtor: any = null;
+        try {
+          THREE = await import(/* @vite-ignore */ 'https://esm.sh/three@0.169.0');
+          const oc: any = await import(
+            /* @vite-ignore */ 'https://esm.sh/three@0.169.0/examples/jsm/controls/OrbitControls.js'
+          );
+          OrbitControlsCtor = oc?.OrbitControls || null;
+        } catch {
+          THREE = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js');
+        }
         THREE_MOD = THREE;
 
         const w = threeMount.clientWidth || 640;
@@ -826,12 +1300,32 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         threeMount.innerHTML = '';
         threeMount.appendChild(renderer.domElement);
 
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.target.set(0, 1.18, 0);
-        controls.enableDamping = true;
-        controls.minDistance = 1.9;
-        controls.maxDistance = 6.2;
-        controls.maxPolarAngle = Math.PI * 0.54;
+        let controls: any = null;
+        if (OrbitControlsCtor) {
+          controls = new OrbitControlsCtor(camera, renderer.domElement);
+          controls.target.set(0, 1.18, 0);
+          controls.enableDamping = true;
+          controls.minDistance = 1.9;
+          controls.maxDistance = 6.2;
+          controls.maxPolarAngle = Math.PI * 0.54;
+        } else {
+          // Lightweight built-in drag-to-orbit fallback if OrbitControls CDN is blocked
+          let dragging = false;
+          let prevX = 0;
+          let angleY = 0;
+          camera.lookAt(0, 1.18, 0);
+          renderer.domElement.addEventListener('pointerdown', (e: PointerEvent) => { dragging = true; prevX = e.clientX; });
+          window.addEventListener('pointerup', () => { dragging = false; });
+          window.addEventListener('pointermove', (e: PointerEvent) => {
+            if (!dragging) return;
+            angleY += (e.clientX - prevX) * 0.012;
+            prevX = e.clientX;
+            camera.position.x = Math.sin(angleY) * 3.65;
+            camera.position.z = Math.cos(angleY) * 3.65;
+            camera.lookAt(0, 1.18, 0);
+          });
+          controls = { update: () => {} };
+        }
 
         // Studio Runway Lighting
         scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
@@ -891,7 +1385,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         if (customModel3dUrl) {
           try {
             const { GLTFLoader }: any = await import(
-              /* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js'
+              /* @vite-ignore */ 'https://esm.sh/three@0.169.0/examples/jsm/loaders/GLTFLoader.js'
             );
             const loader = new GLTFLoader();
             const gltf = await loader.loadAsync(customModel3dUrl);
@@ -1291,6 +1785,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
     // Sync live Studio config from Google Sheet (colors, toggles, custom .glb URL)
     function applyStudioConfig(cfg: any) {
+      syncAdminBarUI();
       const stu = cfg?.studio;
       if (!stu) return;
       const colorOff = stu.colorChangerEnabled === false;
@@ -1311,6 +1806,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       () => {
         window.removeEventListener('itsme:config-updated', onCfg);
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
+        window.removeEventListener('itsme:admin-session-changed', onAdminSessionChanged);
+        window.removeEventListener('storage', onAdminSessionChanged);
         stopArCamera();
         if (threeAnimId) cancelAnimationFrame(threeAnimId);
       },
@@ -1318,6 +1815,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     );
 
     renderSwatches();
+    syncAdminBarUI();
     const cached = (window as any).__ITSME_LIVE_CONFIG__;
     if (cached) applyStudioConfig(cached);
 
