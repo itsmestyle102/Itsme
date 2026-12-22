@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import { ALL_STYLES, getStyleSlug } from '../data/styles';
 import { categoriesOf } from '../utils/categories';
 import { SITE_CONFIG } from '../config/site';
-import { optimizeCloudinaryUrl } from '../utils/url';
+import { resolveInitialImage } from '../utils/url';
 
 function xmlEscape(str: string): string {
   return String(str || '')
@@ -40,7 +40,12 @@ export const GET: APIRoute = async () => {
   }
 
   for (const img of images) {
-    const imgLoc = optimizeCloudinaryUrl(img.src, 1200);
+    const imgLoc = resolveInitialImage({
+      src: img.src,
+      r2Key: img.r2Key,
+      driveId: img.driveId,
+      width: 1200,
+    }).src;
     entries.push(
       `  <url>\n    <loc>${xmlEscape(`${base}/image/${img.id}`)}</loc>\n    <lastmod>${xmlEscape(img.date || today)}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n    <image:image>\n      <image:loc>${xmlEscape(imgLoc)}</image:loc>\n      <image:title>${xmlEscape(img.title)}</image:title>\n      <image:caption>${xmlEscape(img.alt || img.description)}</image:caption>\n    </image:image>\n  </url>`,
     );

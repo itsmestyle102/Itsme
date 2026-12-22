@@ -3,8 +3,7 @@ import { findStyleMeta, getStyleKeywords } from '../data/styles';
 import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
 import {
   withBase,
-  optimizeCloudinaryUrl,
-  buildCloudinarySrcSet,
+  resolveInitialImage,
 } from '../utils/url';
 
 interface ImageItem {
@@ -24,9 +23,10 @@ interface ImageItem {
 interface Props {
   images: ImageItem[];
   pageSize?: number;
+  activeCategorySlug?: string;
 }
 
-const { images, pageSize = 50 } = Astro.props;
+const { images, pageSize = 50, activeCategorySlug = 'all' } = Astro.props;
 const { BASE_URL } = import.meta.env;
 
 function formatLocalizedCategories(img: ImageItem) {
@@ -49,6 +49,8 @@ function normalizeSearchStr(input: string): string {
 <div
   id="gallery-root"
   data-page-size={pageSize}
+  data-active-category={activeCategorySlug}
+  data-base-url={BASE_URL}
   data-zalo-url={SITE_CONFIG.zaloUrl}
   data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
 >
@@ -253,8 +255,12 @@ function normalizeSearchStr(input: string): string {
             ].join(' ');
             const searchKey = normalizeSearchStr(rawSearch);
 
-            const thumbSrc = optimizeCloudinaryUrl(image.src, 720);
-            const thumbSrcSet = buildCloudinarySrcSet(image.src, [420, 720, 1080]);
+            const initialImg = resolveInitialImage({
+              src: image.src,
+              r2Key: image.r2Key,
+              driveId: image.driveId,
+              width: 720,
+            });
             const detailUrl = withBase(BASE_URL, 'image', image.id);
 
             return (
@@ -277,13 +283,14 @@ function normalizeSearchStr(input: string): string {
                 >
                   <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
                     <img
-                      src={thumbSrc}
-                      srcset={thumbSrcSet}
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
+                      src={initialImg.src}
+                      srcset={initialImg.srcset}
+                      sizes={initialImg.srcset ? '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw' : undefined}
                       alt={image.alt}
                       width="720"
                       height="720"
                       data-multi-cdn-img
+                      data-cdn-provider={initialImg.provider}
                       data-code={image.title}
                       data-cld-src={image.src}
                       data-drive-id={image.driveId || ''}
@@ -319,7 +326,10 @@ function normalizeSearchStr(input: string): string {
                   type="button"
                   data-fav-toggle={image.title}
                   data-fav-id={image.id}
-                  data-fav-src={thumbSrc}
+                  data-fav-src={initialImg.src}
+                  data-fav-cld-src={image.src}
+                  data-fav-drive-id={image.driveId || ''}
+                  data-fav-r2-key={image.r2Key || ''}
                   data-fav-url={detailUrl}
                   aria-label={`Lưu mẫu yêu thích ${image.title}`}
                   title="Lưu mẫu yêu thích"
@@ -460,7 +470,9 @@ function normalizeSearchStr(input: string): string {
 </style>
 
 <script>
-  import { buildStorageCandidateUrls, normalizeDesignCode } from '../utils/url';
+  import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { findStyleMeta, getStyleSlug } from '../data/styles';
 
   interface SynonymRule {
     triggers: string[];
@@ -489,6 +501,9 @@ function normalizeSearchStr(input: string): string {
 
     const baseItems = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
     let orderedItems = [...baseItems];
+    const activeCatSlug = root.dataset.activeCategory || 'all';
+    const baseUrlClean = (root.dataset.baseUrl || '/').replace(/\/+$/, '');
+    const injectedLiveCodes = new Set<string>();
     const hotKwBar = document.getElementById('hot-keywords-bar');
     const hotKwList = document.getElementById('hot-keywords-list');
 
@@ -504,38 +519,7 @@ function normalizeSearchStr(input: string): string {
       : [];
 
     function applyMultiCdnToImages(storage: any) {
-      if (!storage || !storage.activeProvider) return;
-      const imgs = root.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]');
-      imgs.forEach((img) => {
-        const candidates = buildStorageCandidateUrls({
-          code: img.dataset.code || '',
-          cloudinaryUrl: img.dataset.cldSrc || '',
-          driveId: img.dataset.driveId || '',
-          r2Key: img.dataset.r2Key || '',
-          width: Number(img.dataset.width || 720),
-          storage,
-        });
-        if (candidates.length === 0) return;
-
-        // Nếu đang dùng Cloudinary (mặc định) và URL khớp -> giữ nguyên srcset siêu tối ưu
-        if (storage.activeProvider === 'cloudinary' && candidates[0].includes('res.cloudinary.com')) {
-          return;
-        }
-
-        let idx = 0;
-        if (img.src !== candidates[0]) {
-          img.removeAttribute('srcset');
-          img.src = candidates[0];
-        }
-        img.onerror = () => {
-          idx++;
-          if (idx < candidates.length) {
-            img.src = candidates[idx];
-          } else {
-            img.onerror = null;
-          }
-        };
-      });
+      applyMultiCdnToContainer(root, storage || null);
     }
 
     function applyPinnedOrder(pinnedCodes: string[]) {
@@ -860,10 +844,142 @@ function normalizeSearchStr(input: string): string {
       }
     });
 
+    function injectLiveUploadedDesigns(liveDesigns: any[], storage: any) {
+      if (!Array.isArray(liveDesigns) || liveDesigns.length === 0 || !gridEl) return;
+
+      const existingCodes = new Set(
+        baseItems.map((el) => normalizeDesignCode(el.dataset.title || '')).filter(Boolean),
+      );
+
+      let addedCount = 0;
+      const escAttr = (s: any) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      for (let i = liveDesigns.length - 1; i >= 0; i--) {
+        const d = liveDesigns[i];
+        const code = normalizeDesignCode(d?.title || '');
+        if (!code || existingCodes.has(code) || injectedLiveCodes.has(code)) continue;
+
+        const cats: string[] = Array.isArray(d.categories) && d.categories.length > 0 ? d.categories : ['Unisex'];
+        if (activeCatSlug && activeCatSlug !== 'all') {
+          const matchesCat = cats.some((c) => getStyleSlug(c) === activeCatSlug);
+          if (!matchesCat) continue;
+        }
+
+        const cands = buildStorageCandidates({
+          code,
+          cloudinaryUrl: d.cloudinaryUrl || '',
+          driveId: d.driveId || '',
+          r2Key: d.r2Key || '',
+          width: 720,
+          storage: storage || null,
+        });
+        const firstSrc = cands[0]?.url || (d.driveId ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(d.driveId)}=w720` : '');
+        const firstProv = cands[0]?.provider || 'gdrive';
+        if (!firstSrc) continue;
+
+        const viCats = cats.map((c) => findStyleMeta(c)?.vi ?? c).join(' · ');
+        const enCats = cats.map((c) => findStyleMeta(c)?.en ?? c).join(' · ');
+        const numMatch = code.match(/(\d+)/);
+        const codeNum = numMatch ? String(Number.parseInt(numMatch[1], 10)) : '';
+        const codePadded = numMatch ? numMatch[1] : '';
+        const detailUrl = `${baseUrlClean}/xem?code=${encodeURIComponent(code)}`;
+        const searchKey = normalizeText(
+          [
+            code,
+            codeNum ? `itsme${codeNum} itsme ${codeNum} ${codeNum} ${codePadded}` : '',
+            d.alt || '',
+            d.description || '',
+            viCats,
+            enCats,
+            ...(Array.isArray(d.keywords) ? d.keywords : []),
+          ].join(' '),
+        );
+
+        const card = document.createElement('div');
+        card.className = 'gallery-card relative';
+        card.setAttribute('data-gallery-item', '');
+        card.dataset.title = code;
+        card.dataset.baseOrder = String(-1000 - i);
+        card.dataset.codeNum = codeNum;
+        card.dataset.codePadded = codePadded;
+        card.dataset.search = searchKey;
+
+        card.innerHTML = `
+          <a href="${escAttr(detailUrl)}" class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+            <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
+              <img
+                src="${escAttr(firstSrc)}"
+                alt="${escAttr(d.alt || code)}"
+                width="720"
+                height="720"
+                data-multi-cdn-img
+                data-cdn-provider="${escAttr(firstProv)}"
+                data-code="${escAttr(code)}"
+                data-cld-src="${escAttr(d.cloudinaryUrl || '')}"
+                data-drive-id="${escAttr(d.driveId || '')}"
+                data-r2-key="${escAttr(d.r2Key || '')}"
+                data-width="720"
+                class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
+                loading="eager"
+                decoding="async"
+              />
+              <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
+                <h3 class="gallery-caption-title text-xs font-semibold tracking-wide sm:text-sm">${escAttr(code)}</h3>
+                <p class="gallery-caption-sub mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide sm:text-xs">
+                  <span class="lang-vi">${escAttr(viCats)}</span>
+                  <span class="lang-en">${escAttr(enCats)}</span>
+                </p>
+              </div>
+            </div>
+          </a>
+          <span data-pin-badge class="pointer-events-none hidden absolute top-2 left-2 z-10 items-center gap-0.5 rounded-full border border-amber-300/60 bg-amber-400/90 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-sm">
+            ⭐ <span class="lang-vi">Nổi bật</span><span class="lang-en">Top</span>
+          </span>
+          <span class="pointer-events-none absolute top-2 left-2 z-[5] rounded-full border border-emerald-400/50 bg-emerald-500/85 px-2 py-0.5 text-[9px] font-bold text-stone-950">✨ Mới</span>
+          <button
+            type="button"
+            data-fav-toggle="${escAttr(code)}"
+            data-fav-id="${escAttr(d.id || code.toLowerCase())}"
+            data-fav-src="${escAttr(firstSrc)}"
+            data-fav-cld-src="${escAttr(d.cloudinaryUrl || '')}"
+            data-fav-drive-id="${escAttr(d.driveId || '')}"
+            data-fav-r2-key="${escAttr(d.r2Key || '')}"
+            data-fav-url="${escAttr(detailUrl)}"
+            aria-label="Lưu mẫu yêu thích ${escAttr(code)}"
+            title="Lưu mẫu yêu thích"
+            class="fav-btn absolute top-2 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"
+          >
+            <span data-fav-icon>♡</span>
+          </button>
+        `;
+
+        gridEl.prepend(card);
+        baseItems.unshift(card);
+        injectedLiveCodes.add(code);
+        existingCodes.add(code);
+        addedCount++;
+      }
+
+      if (addedCount > 0) {
+        orderedItems = [...baseItems];
+        applyMultiCdnToContainer(gridEl, storage || null);
+        window.dispatchEvent(new CustomEvent('itsme:dynamic-cards-added'));
+      }
+    }
+
     function applyFullLiveConfig(cfg: any) {
       if (!cfg) return;
+      if (Array.isArray(cfg.liveDesigns) && cfg.liveDesigns.length > 0) {
+        injectLiveUploadedDesigns(cfg.liveDesigns, cfg.storage || null);
+      }
       if (cfg.marketing) applyMarketingToGallery(cfg.marketing);
       if (Array.isArray(cfg.pinnedDesigns)) applyPinnedOrder(cfg.pinnedDesigns);
+      else runSearch(false);
       if (cfg.storage) applyMultiCdnToImages(cfg.storage);
     }
 
@@ -889,6 +1005,8 @@ function normalizeSearchStr(input: string): string {
     const cachedGlobal = (window as any).__ITSME_LIVE_CONFIG__;
     if (cachedGlobal) {
       applyFullLiveConfig(cachedGlobal);
+    } else {
+      applyMultiCdnToImages(null);
     }
 
     syncPageSizeButtons();

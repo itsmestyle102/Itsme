@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import { SITE_CONFIG, DEFAULT_SEO_COLLECTIONS } from '../config/site';
 import { sortGalleryNewestFirst } from '../utils/sort';
-import { withBase, optimizeCloudinaryUrl } from '../utils/url';
+import { withBase, resolveInitialImage } from '../utils/url';
 import { categoriesOf } from '../utils/categories';
 
 const { BASE_URL } = import.meta.env;
@@ -20,15 +20,27 @@ function norm(s: string) {
     .toLowerCase();
 }
 
-const catalogForClient = allImages.map((img) => ({
-  id: img.id,
-  title: img.title,
-  thumb: optimizeCloudinaryUrl(img.src, 520),
-  url: withBase(BASE_URL, 'image', img.id),
-  searchHay: norm(
-    [img.title, img.alt, img.description, ...categoriesOf(img), ...(img.keywords || [])].join(' '),
-  ),
-}));
+const catalogForClient = allImages.map((img) => {
+  const init = resolveInitialImage({
+    src: img.src,
+    r2Key: img.r2Key,
+    driveId: img.driveId,
+    width: 520,
+  });
+  return {
+    id: img.id,
+    title: img.title,
+    thumb: init.src,
+    provider: init.provider,
+    cldSrc: img.src,
+    driveId: img.driveId || '',
+    r2Key: img.r2Key || '',
+    url: withBase(BASE_URL, 'image', img.id),
+    searchHay: norm(
+      [img.title, img.alt, img.description, ...categoriesOf(img), ...(img.keywords || [])].join(' '),
+    ),
+  };
+});
 
 function matchImagesForCollection(keywordsStr: string) {
   const kws = keywordsStr.split(/[,;\n]+/).map(norm).filter(Boolean);
@@ -120,22 +132,37 @@ const seoPageJsonLd = {
             </div>
 
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
-              {items.map((img) => (
-                <a
-                  href={withBase(BASE_URL, 'image', img.id)}
-                  class="product-card-stage group block overflow-hidden rounded-xl p-2 transition-transform hover:-translate-y-1"
-                >
-                  <div class="aspect-square overflow-hidden">
-                    <img
-                      src={optimizeCloudinaryUrl(img.src, 420)}
-                      alt={img.alt}
-                      loading="lazy"
-                      class="product-cutout-img h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <p class="mt-1.5 text-center text-xs font-semibold text-ink">{img.title}</p>
-                </a>
-              ))}
+              {items.map((img) => {
+                const init = resolveInitialImage({
+                  src: img.src,
+                  r2Key: img.r2Key,
+                  driveId: img.driveId,
+                  width: 420,
+                });
+                return (
+                  <a
+                    href={withBase(BASE_URL, 'image', img.id)}
+                    class="product-card-stage group block overflow-hidden rounded-xl p-2 transition-transform hover:-translate-y-1"
+                  >
+                    <div class="relative aspect-square overflow-hidden">
+                      <img
+                        src={init.src}
+                        alt={img.alt}
+                        loading="lazy"
+                        data-multi-cdn-img
+                        data-cdn-provider={init.provider}
+                        data-code={img.title}
+                        data-cld-src={img.src}
+                        data-drive-id={img.driveId || ''}
+                        data-r2-key={img.r2Key || ''}
+                        data-width="420"
+                        class="product-cutout-img h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <p class="mt-1.5 text-center text-xs font-semibold text-ink">{img.title}</p>
+                  </a>
+                );
+              })}
             </div>
           </section>
         );
@@ -145,12 +172,24 @@ const seoPageJsonLd = {
 </Layout>
 
 <script>
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+
   function setupLiveSeoCollections() {
     const root = document.getElementById('seo-collections-root');
     const listWrap = document.getElementById('seo-collections-list');
     if (!root || !listWrap) return;
 
-    let catalog: Array<{ id: string; title: string; thumb: string; url: string; searchHay: string }> = [];
+    let catalog: Array<{
+      id: string;
+      title: string;
+      thumb: string;
+      provider: string;
+      cldSrc: string;
+      driveId: string;
+      r2Key: string;
+      url: string;
+      searchHay: string;
+    }> = [];
     try { catalog = JSON.parse(root.dataset.catalog || '[]'); } catch {}
     const defaultZalo = root.dataset.zaloUrl || 'https://zalo.me/0392350929';
 
@@ -204,8 +243,8 @@ const seoPageJsonLd = {
                   .map(
                     (img) => `
                   <a href="${esc(img.url)}" class="product-card-stage group block overflow-hidden rounded-xl p-2 transition-transform hover:-translate-y-1">
-                    <div class="aspect-square overflow-hidden">
-                      <img src="${esc(img.thumb)}" alt="${esc(img.title)}" loading="lazy" class="product-cutout-img h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" />
+                    <div class="relative aspect-square overflow-hidden">
+                      <img src="${esc(img.thumb)}" alt="${esc(img.title)}" loading="lazy" data-multi-cdn-img data-cdn-provider="${esc(img.provider)}" data-code="${esc(img.title)}" data-cld-src="${esc(img.cldSrc)}" data-drive-id="${esc(img.driveId)}" data-r2-key="${esc(img.r2Key)}" data-width="420" class="product-cutout-img h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" />
                     </div>
                     <p class="mt-1.5 text-center text-xs font-semibold text-ink">${esc(img.title)}</p>
                   </a>
@@ -223,10 +262,12 @@ const seoPageJsonLd = {
       if (Array.isArray(cfg?.studio?.seoCollections) && cfg.studio.seoCollections.length > 0) {
         renderCollections(cfg.studio.seoCollections, cfg?.marketing?.contact?.zaloUrl || defaultZalo);
       }
+      applyMultiCdnToContainer(root, cfg?.storage || null);
     };
 
     const cached = (window as any).__ITSME_LIVE_CONFIG__;
     if (cached) applyFromCfg(cached);
+    else applyMultiCdnToContainer(root, null);
     window.addEventListener('itsme:config-updated', (ev: any) => applyFromCfg(ev?.detail));
   }
 

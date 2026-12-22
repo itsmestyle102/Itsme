@@ -3,6 +3,12 @@ export interface SynonymRule {
   expandsTo: string;
 }
 
+export interface SeoKeywordTiers {
+  tier1: string[];
+  tier2: string[];
+  tier3: string[];
+}
+
 export interface SiteMarketingConfig {
   announcement: {
     enabled: boolean;
@@ -14,6 +20,7 @@ export interface SiteMarketingConfig {
   };
   hotKeywords: string[];
   seoKeywords: string[];
+  seoKeywordTiers?: SeoKeywordTiers;
   autoDescTemplate: string;
   trustBar: {
     enabled: boolean;
@@ -35,6 +42,27 @@ export interface SiteMarketingConfig {
   };
   synonyms: SynonymRule[];
 }
+
+export type StorageProviderId = 'r2' | 'cloudinary' | 'gdrive';
+
+export interface DefaultStorageConfig {
+  activeProvider: StorageProviderId;
+  r2PublicUrl: string;
+  gdriveWorkerUrl: string;
+  fallbackOrder: StorageProviderId[];
+}
+
+/**
+ * Frontend public CDN defaults (Mode 3: Cloudflare R2 primary).
+ * SECURITY: Frontend ONLY ever uses Public Custom Domain (https://img.itsme.style).
+ * NEVER put *.r2.cloudflarestorage.com, Access Keys, Secret Keys, or cfat_ tokens here.
+ */
+export const DEFAULT_STORAGE_CONFIG: DefaultStorageConfig = {
+  activeProvider: 'r2',
+  r2PublicUrl: 'https://img.itsme.style',
+  gdriveWorkerUrl: '', // Optional Cloudflare Worker for Drive Cache (e.g. https://cdn.itsme.style)
+  fallbackOrder: ['r2', 'cloudinary', 'gdrive'],
+};
 
 export interface ShirtColorOption {
   id: string;
@@ -149,7 +177,34 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
     'áo đôi Huế',
     'áo lớp Huế',
     'ITSME 80 Bà Triệu',
+    'custom DTG t-shirt printing Hue Vietnam',
   ],
+  seoKeywordTiers: {
+    tier1: [
+      'in áo DTG Huế',
+      'in áo theo yêu cầu Huế',
+      'thiết kế áo miễn phí',
+      'ITSME Huế',
+      'custom DTG t-shirt printing Hue Vietnam',
+      'in áo thun Huế',
+    ],
+    tier2: [
+      'in áo lẻ 1 cái',
+      'áo đôi Huế',
+      'in áo lớp Huế',
+      'áo đồng phục nhóm Huế',
+      'áo quà lưu niệm Huế',
+      'in ảnh cá nhân lên áo',
+      'áo thun cotton oversize',
+    ],
+    tier3: [
+      'ITSME 80 Bà Triệu',
+      'in áo lấy nhanh trong ngày Huế',
+      'itsme.style',
+      'Hue souvenir graphic tee',
+      'free custom tee design Hue',
+    ],
+  },
   autoDescTemplate:
     'Mẫu thiết kế in DTG sắc nét tại Itsme (80 Bà Triệu, TP. Huế). Miễn phí chỉnh sửa chữ & màu sắc theo yêu cầu.',
   trustBar: {

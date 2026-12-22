@@ -5,6 +5,7 @@ import https from 'https';
 import http from 'http';
 import { URL } from 'url';
 import { findStyleMeta } from '../src/data/styles';
+import { resolveInitialImage } from '../src/utils/url';
 
 interface GalleryImage {
   src: string;
@@ -16,6 +17,8 @@ interface GalleryImage {
   date: string;
   photographer: string;
   photographerLink?: string;
+  driveId?: string;
+  r2Key?: string;
 }
 
 interface ValidationResult {
@@ -67,15 +70,23 @@ function checkImageUrl(
   targetUrl?: string,
 ): Promise<ValidationResult> {
   return new Promise((resolve) => {
+    const primaryUrl =
+      targetUrl ||
+      resolveInitialImage({
+        src: imageData.src,
+        r2Key: imageData.r2Key,
+        driveId: imageData.driveId,
+        width: 720,
+      }).src;
     let url: URL;
     try {
-      url = new URL(targetUrl || imageData.src);
+      url = new URL(primaryUrl);
     } catch (err: any) {
       console.log(`❌ #${index + 1} ${imageData.title} - INVALID URL: ${err.message}`);
       resolve({
         index: index + 1,
         title: imageData.title,
-        url: imageData.src,
+        url: primaryUrl,
         status: 0,
         ok: false,
         error: 'Invalid URL',

@@ -608,6 +608,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     promoLinks?: any[];
     pinnedDesigns?: string[];
     adminHeartEmail?: string;
+    liveDesigns?: any[];
     storage?: any;
     studio?: any;
   }
@@ -862,8 +863,13 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
             recentDraws: Array.isArray(data.recentDraws) ? data.recentDraws : [],
             marketing: data.marketing || defaultMarketing,
             promoLinks: Array.isArray(data.promoLinks) ? data.promoLinks : [],
-            pinnedDesigns: Array.isArray(data.pinnedDesigns) ? data.pinnedDesigns : [],
+            pinnedDesigns: (window as any).__ITSME_PIN_SYNC_LOCK__
+              ? (window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns || (Array.isArray(data.pinnedDesigns) ? data.pinnedDesigns : [])
+              : Array.isArray(data.pinnedDesigns)
+                ? data.pinnedDesigns
+                : [],
             adminHeartEmail: data.adminHeartEmail || 'itsmestyle102@gmail.com',
+            liveDesigns: Array.isArray(data.liveDesigns) ? data.liveDesigns : [],
             storage: data.storage || null,
             studio: data.studio || null,
           };

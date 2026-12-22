@@ -1,0 +1,302 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ShirtInteractiveStudio from '../components/ShirtInteractiveStudio.astro';
+import { SITE_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+---
+
+<Layout
+  title="Xem Mẫu Áo DTG Mới — ITSME Huế"
+  description="Xem chi tiết mẫu in áo DTG mới cập nhật tại ITSME — 80 Bà Triệu, TP. Huế. Hỗ trợ đổi màu vải áo, người mẫu 3D & Camera thử áo AR."
+  canonicalPath="/xem"
+  noIndex={true}
+>
+  <div
+    id="live-detail-root"
+    data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+    data-home-url={withBase(BASE_URL)}
+    data-zalo-url={SITE_CONFIG.zaloUrl}
+    class="container mx-auto px-4 py-8 sm:px-6 sm:py-12"
+  >
+    <a
+      href={withBase(BASE_URL)}
+      class="mb-6 inline-flex items-center font-light text-muted transition-colors duration-300 hover:text-accent sm:mb-8"
+    >
+      ← <span class="lang-vi ml-1">Quay lại kho mẫu ITSME</span><span class="lang-en ml-1">Back to ITSME Gallery</span>
+    </a>
+
+    <div id="live-detail-loading" class="rounded-2xl border border-rule bg-paper-2/70 p-10 text-center text-sm text-muted">
+      ⏳ <span class="lang-vi">Đang tải thông tin mẫu áo mới từ hệ thống ITSME...</span>
+      <span class="lang-en">Loading latest design from ITSME...</span>
+    </div>
+
+    <div id="live-detail-notfound" class="hidden rounded-2xl border border-rule bg-paper-2/70 p-10 text-center space-y-4">
+      <p class="font-display text-2xl text-ink">Không tìm thấy mẫu áo này</p>
+      <p class="text-xs text-muted">Mẫu có thể đã được ẩn hoặc chưa bật hiển thị trên giao diện Web.</p>
+      <a href={withBase(BASE_URL)} class="inline-flex rounded-full bg-accent px-5 py-2 text-xs font-semibold text-paper">
+        ← Xem kho mẫu đang có
+      </a>
+    </div>
+
+    <div id="live-detail-content" class="hidden grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
+      <div class="lg:col-span-2">
+        <div class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6">
+          <button
+            type="button"
+            class="zoom-trigger cursor-zoom-in"
+            popovertarget="image-zoom"
+            aria-label="Phóng to mẫu áo"
+          >
+            <img
+              id="detail-main-img"
+              src=""
+              alt="Mẫu áo ITSME"
+              crossorigin="anonymous"
+              data-multi-cdn-img
+              data-width="1200"
+              class="product-cutout-img h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
+              loading="eager"
+              decoding="async"
+            />
+            <canvas
+              id="detail-recolor-canvas"
+              class="product-cutout-img hidden h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
+            ></canvas>
+          </button>
+        </div>
+
+        <ShirtInteractiveStudio code="ITSME" imageSrc="" />
+      </div>
+
+      <div class="py-1 lg:sticky lg:top-20 lg:col-span-1">
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <h1 id="ld-title" class="font-display text-3xl font-semibold tracking-wide text-ink">ITSME</h1>
+          <button
+            id="ld-fav-btn"
+            type="button"
+            data-fav-toggle=""
+            data-fav-id=""
+            data-fav-src=""
+            data-fav-url=""
+            class="fav-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
+          >
+            <span data-fav-icon>♡</span>
+            <span class="lang-vi">Lưu</span>
+            <span class="lang-en">Save</span>
+          </button>
+        </div>
+
+        <div id="ld-cats" class="mb-5 flex flex-wrap gap-1.5"></div>
+
+        <p id="ld-desc" class="mb-6 font-light leading-relaxed text-ink"></p>
+
+        <div class="mb-7 flex flex-col gap-2.5">
+          <button
+            type="button"
+            id="ld-order-zalo"
+            class="zalo-cta-btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-paper shadow-md transition-transform duration-200 hover:scale-[1.02]"
+          >
+            <span class="lang-vi relative z-10">Đặt in mẫu này qua Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span>
+            <span class="lang-en relative z-10">Order on Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="ld-copy-code"
+              class="inline-flex cursor-pointer items-center justify-center rounded-full border border-rule bg-paper-2 px-3.5 py-2 text-xs text-ink hover:border-accent sm:text-sm"
+            >
+              Sao chép mã
+            </button>
+            <button
+              type="button"
+              id="ld-share-link"
+              class="inline-flex cursor-pointer items-center justify-center rounded-full border border-rule bg-paper-2 px-3.5 py-2 text-xs text-ink hover:border-accent sm:text-sm"
+            >
+              Chia sẻ link
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2 border-t border-rule pt-4 text-sm text-muted">
+          <div><strong class="text-ink">Cập nhật:</strong> <span id="ld-date">--</span></div>
+          <div><strong class="text-ink">Cửa hàng:</strong> ITSME — {SITE_CONFIG.addressVi}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="image-zoom" popover class="fixed inset-0 m-0 h-full w-full max-w-none max-h-none border-0 bg-black/92 p-4">
+    <button
+      type="button"
+      popovertarget="image-zoom"
+      popovertargetaction="hide"
+      class="grid h-full w-full cursor-zoom-out place-items-center bg-transparent border-0"
+    >
+      <img
+        id="ld-zoom-img"
+        src=""
+        alt="Phóng to mẫu áo"
+        crossorigin="anonymous"
+        data-multi-cdn-img
+        data-width="1400"
+        class="max-h-[92vh] max-w-full object-contain"
+      />
+    </button>
+  </div>
+</Layout>
+
+<script>
+  import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { findStyleMeta, getStyleSlug } from '../data/styles';
+
+  async function initLiveDesignPage() {
+    const root = document.getElementById('live-detail-root');
+    if (!root || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const params = new URLSearchParams(window.location.search);
+    const targetCode = normalizeDesignCode(params.get('code') || '');
+    const loadingEl = document.getElementById('live-detail-loading')!;
+    const notFoundEl = document.getElementById('live-detail-notfound')!;
+    const contentEl = document.getElementById('live-detail-content')!;
+
+    if (!targetCode) {
+      loadingEl.classList.add('hidden');
+      notFoundEl.classList.remove('hidden');
+      return;
+    }
+
+    const findDesign = (cfg: any) => {
+      const list: any[] = Array.isArray(cfg?.liveDesigns) ? cfg.liveDesigns : [];
+      return list.find((d) => normalizeDesignCode(d?.title || '') === targetCode) || null;
+    };
+
+    let cfg = (window as any).__ITSME_LIVE_CONFIG__ || null;
+    let design = findDesign(cfg);
+
+    if (!design) {
+      const webhook = root.dataset.webhook || '';
+      if (webhook) {
+        try {
+          const res = await fetch(`${webhook}?action=getConfig&_t=${Date.now()}`, { redirect: 'follow' });
+          const data = await res.json();
+          if (data?.ok) {
+            cfg = data;
+            design = findDesign(cfg);
+          }
+        } catch {}
+      }
+    }
+
+    loadingEl.classList.add('hidden');
+    if (!design) {
+      notFoundEl.classList.remove('hidden');
+      return;
+    }
+
+    contentEl.classList.remove('hidden');
+    document.title = `${design.title} — ITSME DTG Huế`;
+
+    const cands = buildStorageCandidates({
+      code: design.title,
+      cloudinaryUrl: design.cloudinaryUrl || '',
+      driveId: design.driveId || '',
+      r2Key: design.r2Key || '',
+      width: 1200,
+      storage: cfg?.storage || null,
+    });
+    const bestSrc =
+      cands[0]?.url || (design.driveId ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(design.driveId)}=w1200` : '');
+    const bestProv = cands[0]?.provider || 'gdrive';
+
+    const mainImg = document.getElementById('detail-main-img') as HTMLImageElement;
+    const zoomImg = document.getElementById('ld-zoom-img') as HTMLImageElement;
+    [mainImg, zoomImg].forEach((imgEl) => {
+      imgEl.src = bestSrc;
+      imgEl.alt = design.alt || design.title;
+      imgEl.dataset.cdnProvider = bestProv;
+      imgEl.dataset.code = design.title;
+      imgEl.dataset.cldSrc = design.cloudinaryUrl || '';
+      imgEl.dataset.driveId = design.driveId || '';
+      imgEl.dataset.r2Key = design.r2Key || '';
+    });
+
+    const studioRoot = document.getElementById('shirt-studio-root');
+    if (studioRoot) {
+      studioRoot.dataset.code = design.title;
+      studioRoot.dataset.imageSrc = bestSrc;
+      studioRoot.dataset.driveId = design.driveId || '';
+      studioRoot.dataset.r2Key = design.r2Key || '';
+    }
+
+    const titleEl = document.getElementById('ld-title');
+    if (titleEl) titleEl.textContent = design.title;
+    const descEl = document.getElementById('ld-desc');
+    if (descEl) descEl.textContent = design.description || '';
+    const dateEl = document.getElementById('ld-date');
+    if (dateEl) dateEl.textContent = design.date || '';
+
+    const catsEl = document.getElementById('ld-cats');
+    if (catsEl) {
+      const cats: string[] = Array.isArray(design.categories) ? design.categories : ['Unisex'];
+      catsEl.innerHTML = cats
+        .map((c) => {
+          const meta = findStyleMeta(c);
+          const slug = getStyleSlug(c);
+          return `<a href="/category/${slug}" class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs text-muted hover:border-accent hover:text-ink">${meta?.vi || c}</a>`;
+        })
+        .join('');
+    }
+
+    const favBtn = document.getElementById('ld-fav-btn');
+    if (favBtn) {
+      favBtn.dataset.favToggle = design.title;
+      favBtn.dataset.favId = design.id || design.title.toLowerCase();
+      favBtn.dataset.favSrc = bestSrc;
+      favBtn.dataset.favUrl = window.location.href;
+      window.dispatchEvent(new CustomEvent('itsme:dynamic-cards-added'));
+    }
+
+    applyMultiCdnToContainer(document, cfg?.storage || null);
+
+    const toast = (m: string) => {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(m);
+      }
+    };
+
+    document.getElementById('ld-order-zalo')?.addEventListener('click', async () => {
+      const link = window.location.href;
+      const picked = (window as any).__ITSME_SELECTED_COLOR__;
+      const colorNote = picked?.nameVi ? ` — Màu áo: ${picked.nameVi}` : '';
+      const msg = `Chào ITSME! Mình muốn đặt in mẫu ${design.title} (${link})${colorNote} — tư vấn giúp mình size áo & giá nhé!`;
+      try {
+        await navigator.clipboard.writeText(msg);
+        toast(`✓ Đã chép sẵn mã ${design.title}${colorNote} — dán vào Zalo nhé!`);
+      } catch {}
+      const zaloUrl = cfg?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl || 'https://zalo.me/0392350929';
+      setTimeout(() => window.open(zaloUrl, '_blank', 'noopener,noreferrer'), 350);
+    });
+
+    document.getElementById('ld-copy-code')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(design.title);
+        toast(`✓ Đã sao chép mã ${design.title}`);
+      } catch {}
+    });
+
+    document.getElementById('ld-share-link')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        toast(`✓ Đã sao chép link mẫu ${design.title}`);
+      } catch {}
+    });
+  }
+
+  initLiveDesignPage();
+  document.addEventListener('astro:page-load', initLiveDesignPage);
+</script>

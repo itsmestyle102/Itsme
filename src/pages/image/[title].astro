@@ -7,8 +7,7 @@ import { findStyleMeta, getStyleSlug, getStyleKeywords } from '../../data/styles
 import { SITE_CONFIG } from '../../config/site';
 import {
   withBase,
-  optimizeCloudinaryUrl,
-  buildCloudinarySrcSet,
+  resolveInitialImage,
 } from '../../utils/url';
 
 export async function getStaticPaths() {
@@ -62,10 +61,27 @@ const itemKeywords = Array.from(
   ]),
 );
 
-const detailSrc = optimizeCloudinaryUrl(image.src, 1200);
-const detailSrcSet = buildCloudinarySrcSet(image.src, [600, 1000, 1400]);
-const largeSrc = optimizeCloudinaryUrl(image.src);
-const thumbSrc = optimizeCloudinaryUrl(image.src, 420);
+const detailImg = resolveInitialImage({
+  src: image.src,
+  r2Key: image.r2Key,
+  driveId: image.driveId,
+  width: 1200,
+});
+const zoomImg = resolveInitialImage({
+  src: image.src,
+  r2Key: image.r2Key,
+  driveId: image.driveId,
+});
+const thumbImg = resolveInitialImage({
+  src: image.src,
+  r2Key: image.r2Key,
+  driveId: image.driveId,
+  width: 420,
+});
+const detailSrc = detailImg.src;
+const detailSrcSet = detailImg.srcset;
+const largeSrc = zoomImg.src;
+const thumbSrc = thumbImg.src;
 const detailUrl = withBase(BASE_URL, 'image', image.id);
 const canonicalFullUrl = new URL(detailUrl, SITE_CONFIG.siteUrl).toString();
 
@@ -184,9 +200,11 @@ const productSchema = {
               id="detail-main-img"
               src={detailSrc}
               srcset={detailSrcSet}
-              sizes="(max-width: 1024px) 95vw, 65vw"
+              sizes={detailSrcSet ? '(max-width: 1024px) 95vw, 65vw' : undefined}
               alt={image.alt}
+              crossorigin="anonymous"
               data-multi-cdn-img
+              data-cdn-provider={detailImg.provider}
               data-code={image.title}
               data-cld-src={image.src}
               data-drive-id={image.driveId || ''}
@@ -223,6 +241,9 @@ const productSchema = {
             data-fav-toggle={image.title}
             data-fav-id={image.id}
             data-fav-src={thumbSrc}
+            data-fav-cld-src={image.src}
+            data-fav-drive-id={image.driveId || ''}
+            data-fav-r2-key={image.r2Key || ''}
             data-fav-url={detailUrl}
             aria-label={`Lưu mẫu yêu thích ${image.title}`}
             class="fav-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
@@ -370,6 +391,12 @@ const productSchema = {
           <div class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">
             {related.map((item, i) => {
               const relCats = categoriesOf(item).map((c) => findStyleMeta(c));
+              const relImg = resolveInitialImage({
+                src: item.src,
+                r2Key: item.r2Key,
+                driveId: item.driveId,
+                width: 520,
+              });
               return (
                 <div>
                   <a
@@ -379,12 +406,19 @@ const productSchema = {
                   >
                     <div class="relative aspect-square w-full overflow-hidden p-3">
                       <img
-                        src={optimizeCloudinaryUrl(item.src, 520)}
+                        src={relImg.src}
                         alt={item.alt}
                         loading={i < 5 ? 'eager' : 'lazy'}
                         decoding="async"
                         width="520"
                         height="520"
+                        data-multi-cdn-img
+                        data-cdn-provider={relImg.provider}
+                        data-code={item.title}
+                        data-cld-src={item.src}
+                        data-drive-id={item.driveId || ''}
+                        data-r2-key={item.r2Key || ''}
+                        data-width="520"
                         class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                       />
                       <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
@@ -420,7 +454,18 @@ const productSchema = {
     popovertargetaction="hide"
     aria-label="Đóng phóng to / Close larger image"
   >
-    <img src={largeSrc} alt={image.alt} />
+    <img
+      src={largeSrc}
+      alt={image.alt}
+      crossorigin="anonymous"
+      data-multi-cdn-img
+      data-cdn-provider={zoomImg.provider}
+      data-code={image.title}
+      data-cld-src={image.src}
+      data-drive-id={image.driveId || ''}
+      data-r2-key={image.r2Key || ''}
+      data-width="1400"
+    />
   </button>
 </div>
 
@@ -516,7 +561,7 @@ const productSchema = {
 </style>
 
 <script>
-  import { buildStorageCandidateUrls } from '../../utils/url';
+  import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
 
   function setupDetailActions() {
     const toast = (msg: string) => {
@@ -525,32 +570,13 @@ const productSchema = {
       }
     };
 
-    // Live 3-Provider CDN Switching on Detail Page
+    // Live 3-Provider CDN Switching & Safe Auto-Failover on Detail Page (main + zoom + related)
     const applyDetailMultiCdn = (storage: any) => {
-      if (!storage || !storage.activeProvider || storage.activeProvider === 'cloudinary') return;
-      document.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]').forEach((img) => {
-        const cands = buildStorageCandidateUrls({
-          code: img.dataset.code || '',
-          cloudinaryUrl: img.dataset.cldSrc || '',
-          driveId: img.dataset.driveId || '',
-          r2Key: img.dataset.r2Key || '',
-          width: Number(img.dataset.width || 1200),
-          storage,
-        });
-        if (cands.length === 0) return;
-        let idx = 0;
-        img.removeAttribute('srcset');
-        img.src = cands[0];
-        img.onerror = () => {
-          idx++;
-          if (idx < cands.length) img.src = cands[idx];
-          else img.onerror = null;
-        };
-      });
+      applyMultiCdnToContainer(document, storage || null);
     };
 
     const cachedCfg = (window as any).__ITSME_LIVE_CONFIG__;
-    if (cachedCfg?.storage) applyDetailMultiCdn(cachedCfg.storage);
+    applyDetailMultiCdn(cachedCfg?.storage || null);
     const onDetailCfg = (ev: any) => {
       if (ev?.detail?.storage) applyDetailMultiCdn(ev.detail.storage);
     };

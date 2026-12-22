@@ -316,6 +316,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 </style>
 
 <script>
+  import { loadImageWithCorsFailover } from '../utils/cdn-failover';
+
   interface ShirtColor {
     id: string;
     nameVi: string;
@@ -394,13 +396,14 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     async function ensureSourceCanvas(): Promise<HTMLCanvasElement> {
       if (sourceBitmapCanvas && sourceAnalysis) return sourceBitmapCanvas;
 
-      const url = getCurrentImgUrl();
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('CORS/Image load failed'));
-        img.src = url + (url.includes('?') ? '&' : '?') + '_cors=1';
+      const { img } = await loadImageWithCorsFailover({
+        code,
+        cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
+        driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
+        r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
+        width: 1200,
+        preferredUrl: getCurrentImgUrl(),
+        storage: (window as any).__ITSME_LIVE_CONFIG__?.storage || null,
       });
 
       const maxDim = 960;

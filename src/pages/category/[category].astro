@@ -11,7 +11,7 @@ import {
   findStyleMeta,
   getStyleKeywords,
 } from '../../data/styles';
-import { withBase, optimizeCloudinaryUrl } from '../../utils/url';
+import { withBase, resolveInitialImage } from '../../utils/url';
 import { SITE_CONFIG } from '../../config/site';
 import { sortGalleryNewestFirst } from '../../utils/sort';
 
@@ -92,7 +92,12 @@ const categoryJsonLd = {
         position: idx + 1,
         url: new URL(`/image/${img.id}`, SITE_CONFIG.siteUrl).toString(),
         name: img.title,
-        image: optimizeCloudinaryUrl(img.src, 720),
+        image: resolveInitialImage({
+          src: img.src,
+          r2Key: img.r2Key,
+          driveId: img.driveId,
+          width: 720,
+        }).src,
       })),
     },
   ],
@@ -145,6 +150,6 @@ const categoryJsonLd = {
       categoryCounts={categoryCounts}
       totalCount={totalCount}
     />
-    <GalleryMasonry images={images} pageSize={50} />
+    <GalleryMasonry images={images} pageSize={50} activeCategorySlug={slug} />
   </div>
 </Layout>

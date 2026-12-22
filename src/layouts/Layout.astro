@@ -8,7 +8,8 @@ import AmbientWaves from '../components/AmbientWaves.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { getCategoryCounts } from '../data/styles';
-import { withBase } from '../utils/url';
+import { withBase, resolveInitialImage } from '../utils/url';
+import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
 import '../styles/global.css';
 
 interface Props {
@@ -40,22 +41,41 @@ const {
 const { BASE_URL } = import.meta.env;
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.siteUrl).toString();
 const isDefaultOg = ogImage === SITE_CONFIG.defaultOgImage;
-const metaKeywords = Array.from(
-  new Set([
-    ...keywords,
-    ...DEFAULT_MARKETING_CONFIG.seoKeywords,
-    'custom DTG t-shirt printing Hue Vietnam',
-    'ITSME DTG Studio',
-  ]),
-).join(', ');
+const defaultSeoTiers = parseSeoKeywordTiers(
+  DEFAULT_MARKETING_CONFIG.seoKeywords,
+  DEFAULT_MARKETING_CONFIG.seoKeywordTiers || null,
+);
+const metaKeywords = buildMetaKeywordsValue(keywords, defaultSeoTiers, 15);
 
 let navCounts: Record<string, number> = {};
 let navTotal = 0;
+let navCatalogLookup: Record<
+  string,
+  { id: string; code: string; thumb: string; provider: string; cldSrc: string; driveId: string; r2Key: string; url: string }
+> = {};
 if (!hideCategoryNav) {
   const navCollection = await getCollection('gallery');
-  const navImages = navCollection.map((a) => a.data);
+  const navImages = navCollection.map((a) => ({ ...a.data, id: a.id }));
   navCounts = getCategoryCounts(navImages);
   navTotal = navImages.length;
+  for (const img of navImages) {
+    const init = resolveInitialImage({
+      src: img.src,
+      r2Key: img.r2Key,
+      driveId: img.driveId,
+      width: 240,
+    });
+    navCatalogLookup[img.title.toUpperCase()] = {
+      id: img.id,
+      code: img.title,
+      thumb: init.src,
+      provider: init.provider,
+      cldSrc: img.src,
+      driveId: img.driveId || '',
+      r2Key: img.r2Key || '',
+      url: withBase(BASE_URL, 'image', img.id),
+    };
+  }
 }
 
 const siteGraphSchema = {
@@ -74,6 +94,18 @@ const siteGraphSchema = {
       priceRange: '₫₫',
       openingHours: 'Mo-Su 08:30-21:30',
       areaServed: ['Huế', 'Thừa Thiên Huế', 'Vietnam'],
+      knowsAbout: defaultSeoTiers.tier1,
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: 'Dịch vụ In Áo DTG & Thiết Kế Áo Theo Yêu Cầu ITSME Huế',
+        itemListElement: defaultSeoTiers.tier2.slice(0, 12).map((term) => ({
+          '@type': 'Offer',
+          itemOffered: {
+            '@type': 'Service',
+            name: term,
+          },
+        })),
+      },
       address: {
         '@type': 'PostalAddress',
         streetAddress: '80 Bà Triệu',
@@ -90,6 +122,11 @@ const siteGraphSchema = {
       name: 'ITSME DTG Studio',
       inLanguage: ['vi-VN', 'en-US'],
       publisher: { '@id': `${SITE_CONFIG.siteUrl}/#store` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${SITE_CONFIG.siteUrl}/?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
     },
   ],
 };
@@ -158,6 +195,21 @@ const siteGraphSchema = {
     />
     <script is:inline>
       (function () {
+        // Capture early image load errors before module scripts hydrate so CDN failover never misses t=0 blocks!
+        if (!window.__ITSME_EARLY_IMG_ERRORS__) {
+          window.__ITSME_EARLY_IMG_ERRORS__ = new WeakSet();
+          window.addEventListener(
+            'error',
+            function (ev) {
+              var t = ev && ev.target;
+              if (t && t.tagName === 'IMG' && t.hasAttribute && t.hasAttribute('data-multi-cdn-img')) {
+                window.__ITSME_EARLY_IMG_ERRORS__.add(t);
+              }
+            },
+            true,
+          );
+        }
+
         const root = document.documentElement;
         const storedTheme =
           typeof localStorage !== 'undefined'
@@ -660,12 +712,13 @@ const siteGraphSchema = {
       data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
       data-cache-key={SITE_CONFIG.cacheKey}
       data-admin-email={SITE_CONFIG.adminHeartEmail}
+      data-catalog={JSON.stringify(navCatalogLookup)}
       class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wishlist-title"
     >
-      <div class="relative max-h-[88vh] w-full max-w-md overflow-y-auto rounded-2xl border border-rule bg-paper p-5 text-ink shadow-2xl">
+      <div class="relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-rule bg-paper p-5 text-ink shadow-2xl">
         <button
           id="wishlist-close-btn"
           type="button"
@@ -679,17 +732,19 @@ const siteGraphSchema = {
           <span class="lang-vi">♥ Mẫu áo bạn đã lưu</span>
           <span class="lang-en">♥ Saved Designs</span>
         </h2>
-        <p class="mt-1 text-xs font-light text-muted">
+        <p id="wishlist-subtitle" class="mt-1 text-xs font-light text-muted">
           <span class="lang-vi">Lưu các mẫu ưng ý rồi gửi cả danh sách qua Zalo để ITSME báo giá &amp; tư vấn nhanh nhất!</span>
           <span class="lang-en">Save your favorite designs and send all codes to Zalo at once!</span>
         </p>
+
+        <div id="wl-sync-status" class="mt-2 hidden rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-medium text-amber-300"></div>
 
         <div id="wishlist-empty" class="mt-5 rounded-xl border border-rule/70 bg-paper-2/60 p-6 text-center text-xs text-muted">
           <span class="lang-vi">Bạn chưa lưu mẫu nào. Bấm biểu tượng ♡ trên từng mẫu áo để lưu lại nhé!</span>
           <span class="lang-en">No saved designs yet. Tap ♡ on any design card to bookmark it!</span>
         </div>
 
-        <div id="wishlist-items" class="mt-4 space-y-2"></div>
+        <div id="wishlist-items" class="mt-4 max-h-[46vh] space-y-2 overflow-y-auto pr-1"></div>
 
         <div id="wishlist-actions" class="mt-4 hidden flex-col gap-2">
           <button
@@ -705,20 +760,49 @@ const siteGraphSchema = {
             type="button"
             class="w-full cursor-pointer rounded-full border border-rule bg-paper-2 py-2 text-xs text-muted transition-colors hover:border-accent hover:text-ink"
           >
-            <span class="lang-vi">Xóa danh sách đã lưu</span>
-            <span class="lang-en">Clear saved list</span>
+            <span id="wishlist-clear-label-vi" class="lang-vi">Xóa danh sách đã lưu</span>
+            <span id="wishlist-clear-label-en" class="lang-en">Clear saved list</span>
           </button>
+        </div>
+
+        <!-- Secondary Local Guest Saved List (shown only in Admin mode if local guest bookmarks also exist) -->
+        <div id="wl-guest-saved-box" class="mt-4 hidden rounded-xl border border-rule/70 bg-paper-2/50 p-3 text-xs space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="font-medium text-muted">
+              ♥ Mẫu bạn từng lưu trước đó ở chế độ khách (<span id="wl-guest-saved-count">0</span> mẫu):
+            </p>
+            <div class="flex items-center gap-1.5">
+              <button
+                id="wl-guest-pin-all-btn"
+                type="button"
+                class="cursor-pointer rounded-full bg-amber-400/20 border border-amber-400/50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-400/30"
+              >
+                📌 Ghim tất cả lên đầu trang
+              </button>
+              <button
+                id="wl-guest-clear-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-rule bg-paper px-2 py-0.5 text-[10px] text-muted hover:text-ink"
+              >
+                Xóa
+              </button>
+            </div>
+          </div>
+          <div id="wl-guest-saved-list" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Admin Heart-Pin Mode Box (for itsmestyle102@gmail.com) -->
         <div class="mt-5 border-t border-rule/60 pt-3.5 text-xs">
           <div id="wl-admin-active-box" class="hidden rounded-xl border border-amber-400/50 bg-amber-400/12 p-3 space-y-2">
             <p class="font-semibold text-amber-300">
-              👑 Đang bật chế độ Admin Thả tim Ghim đầu trang
+              👑 Đang bật chế độ Admin Thả tim Ghim đầu trang (Không giới hạn số lượng)
             </p>
             <p class="text-[11px] text-muted leading-relaxed">
-              Tài khoản <strong id="wl-admin-active-email" class="text-ink">itsmestyle102@gmail.com</strong>: mỗi lần bấm <strong>♡</strong> trên bất kỳ mẫu áo nào sẽ tự động <strong>ghim / bỏ ghim lên vị trí #1 đầu trang</strong> cho mọi khách xem!
+              Tài khoản <strong id="wl-admin-active-email" class="text-ink">itsmestyle102@gmail.com</strong>: bấm <strong>♡</strong> trên bao nhiêu mẫu áo tùy thích để <strong>ghim không giới hạn</strong> &amp; dùng mũi tên <strong>↑ ↓ ⤒</strong> ngay phía trên để sắp xếp thứ tự hiển thị đầu trang!
             </p>
+            <div id="wl-cdn-status-pill" class="rounded-lg border border-rule/70 bg-paper/80 px-2.5 py-1.5 text-[11px] text-emerald-300">
+              🚀 Nguồn ảnh đang chạy: Cloudflare R2 (Mode 3)
+            </div>
             <div class="flex flex-wrap gap-2 pt-1">
               <a href={withBase(BASE_URL, 'admin')} class="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-paper">⚙️ Mở /admin</a>
               <button id="wl-admin-logout-btn" type="button" class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1 text-[11px] text-muted hover:text-ink">Tắt chế độ Admin</button>
@@ -882,10 +966,28 @@ const siteGraphSchema = {
     </script>
 
     <script>
+      import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+      import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
+      import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
+
       interface SavedDesign {
         code: string;
         id: string;
         src: string;
+        cldSrc?: string;
+        driveId?: string;
+        r2Key?: string;
+        url: string;
+      }
+
+      interface CatalogMeta {
+        id: string;
+        code: string;
+        thumb: string;
+        provider: string;
+        cldSrc: string;
+        driveId: string;
+        r2Key: string;
         url: string;
       }
 
@@ -895,6 +997,43 @@ const siteGraphSchema = {
       const ANN_DISMISS_KEY = 'itsme-ann-dismissed';
       const PROMO_DISMISS_KEY = 'itsme-promo-dismissed';
       const TICKER_DISMISS_KEY = 'itsme-ticker-dismissed';
+
+      let catalogLookupCache: Record<string, CatalogMeta> | null = null;
+      let pinDebounceTimer: number | null = null;
+      let pinSyncInFlight = false;
+      let pinSyncDirty = false;
+
+      function getCatalogLookup(): Record<string, CatalogMeta> {
+        if (!catalogLookupCache) {
+          catalogLookupCache = {};
+          try {
+            const raw = document.getElementById('wishlist-modal')?.dataset.catalog || '{}';
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              catalogLookupCache = parsed;
+            }
+          } catch {}
+        }
+        const liveDesigns: any[] = (window as any).__ITSME_LIVE_CONFIG__?.liveDesigns || [];
+        for (const d of liveDesigns) {
+          const code = normalizeCodeSimple(d?.title || '');
+          if (!code || catalogLookupCache[code]) continue;
+          const thumb = d.driveId
+            ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(d.driveId)}=w240`
+            : d.cloudinaryUrl || '';
+          catalogLookupCache[code] = {
+            id: d.id || code.toLowerCase(),
+            code,
+            thumb,
+            provider: d.r2Key ? 'r2' : d.cloudinaryUrl ? 'cloudinary' : 'gdrive',
+            cldSrc: d.cloudinaryUrl || '',
+            driveId: d.driveId || '',
+            r2Key: d.r2Key || '',
+            url: `/xem?code=${encodeURIComponent(code)}`,
+          };
+        }
+        return catalogLookupCache;
+      }
 
       function normalizeCodeSimple(raw: string): string {
         const s = String(raw || '').trim().toUpperCase().replace(/^#/, '');
@@ -913,9 +1052,147 @@ const siteGraphSchema = {
         return { active, token, email: email || cfgEmail };
       }
 
-      function getLivePinnedSet(): Set<string> {
+      function getLivePinnedList(): string[] {
         const arr = (window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns;
-        return new Set(Array.isArray(arr) ? arr.map(normalizeCodeSimple) : []);
+        if (!Array.isArray(arr)) return [];
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const raw of arr) {
+          const norm = normalizeCodeSimple(String(raw || ''));
+          if (norm && !seen.has(norm)) {
+            seen.add(norm);
+            out.push(norm);
+          }
+        }
+        return out;
+      }
+
+      function getLivePinnedSet(): Set<string> {
+        return new Set(getLivePinnedList());
+      }
+
+      function setPinSyncBanner(msg: string, show: boolean) {
+        const el = document.getElementById('wl-sync-status');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.toggle('hidden', !show);
+      }
+
+      function updateLocalPinnedCache(nextList: string[]) {
+        const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
+        liveCfg.pinnedDesigns = nextList;
+        (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v4';
+        try {
+          const rawCache = localStorage.getItem(cacheKey);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            parsed.pinnedDesigns = nextList;
+            localStorage.setItem(cacheKey, JSON.stringify(parsed));
+          }
+        } catch {}
+        window.dispatchEvent(new CustomEvent('itsme:pinned-updated', { detail: nextList }));
+        syncWishlistUI();
+      }
+
+      async function flushAdminPinnedBatch() {
+        const adminSess = getAdminHeartSession();
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const webhook = wlModalEl?.dataset.webhook || '';
+        if (!adminSess.active || !webhook) {
+          (window as any).__ITSME_PIN_SYNC_LOCK__ = false;
+          setPinSyncBanner('', false);
+          return;
+        }
+        if (pinSyncInFlight) {
+          pinSyncDirty = true;
+          return;
+        }
+
+        pinSyncInFlight = true;
+        pinSyncDirty = false;
+        const snapshot = getLivePinnedList();
+        setPinSyncBanner(`⏳ Đang đồng bộ ${snapshot.length} mẫu ghim lên Google Sheet...`, true);
+
+        try {
+          const res = await fetch(webhook, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'adminSavePinned',
+              token: adminSess.token,
+              data: { codes: snapshot, adminHeartEmail: adminSess.email },
+            }),
+          });
+          const data = await res.json();
+          if (data?.authError) {
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            (window as any).__ITSME_PIN_SYNC_LOCK__ = false;
+            setPinSyncBanner('', false);
+            showToast('🔐 Phiên Admin hết hạn — vui lòng đăng nhập lại trong ♥ Đã lưu hoặc /admin!');
+            syncWishlistUI();
+            return;
+          }
+          if (data?.ok) {
+            setPinSyncBanner(`✅ Đã lưu đủ ${snapshot.length} mẫu ghim đầu trang lên Google Sheet!`, true);
+            window.setTimeout(() => {
+              if (!pinSyncInFlight && !pinSyncDirty) setPinSyncBanner('', false);
+            }, 3000);
+          } else {
+            showToast(`❌ ${data?.error || 'Chưa lưu được danh sách ghim lên Sheet'}`);
+            setPinSyncBanner(`⚠️ Lỗi đồng bộ Sheet: ${data?.error || 'thử lại sau'}`, true);
+          }
+        } catch {
+          showToast('❌ Lỗi kết nối Google Sheet khi đồng bộ danh sách ghim');
+          setPinSyncBanner('⚠️ Lỗi mạng khi đồng bộ danh sách ghim — thử bấm lại', true);
+        } finally {
+          pinSyncInFlight = false;
+          if (pinSyncDirty) {
+            flushAdminPinnedBatch();
+          } else {
+            window.setTimeout(() => {
+              if (!pinSyncInFlight && !pinSyncDirty) {
+                (window as any).__ITSME_PIN_SYNC_LOCK__ = false;
+              }
+            }, 4000);
+          }
+        }
+      }
+
+      function commitAdminPinnedList(nextList: string[], toastMsg?: string) {
+        (window as any).__ITSME_PIN_SYNC_LOCK__ = true;
+        updateLocalPinnedCache(nextList);
+        if (toastMsg) showToast(toastMsg);
+        setPinSyncBanner(`⏳ Đã chọn ${nextList.length} mẫu — đang tự động lưu về Google Sheet...`, true);
+        if (pinDebounceTimer !== null) window.clearTimeout(pinDebounceTimer);
+        pinDebounceTimer = window.setTimeout(() => {
+          pinDebounceTimer = null;
+          flushAdminPinnedBatch();
+        }, 650);
+      }
+
+      function updateAdminCdnPill() {
+        const pill = document.getElementById('wl-cdn-status-pill');
+        if (!pill) return;
+        const st = (window as any).__ITSME_CDN_STATUS__;
+        const liveStorage = (window as any).__ITSME_LIVE_CONFIG__?.storage;
+        const prov = (st?.activeProvider || liveStorage?.activeProvider || 'r2') as StorageProvider | 'placeholder';
+        if (prov === 'placeholder' || st?.mode === 'all-failed') {
+          pill.className = 'rounded-lg border border-red-500/50 bg-red-500/12 px-2.5 py-1.5 text-[11px] font-medium text-red-300';
+          pill.textContent = '❌ Cảnh báo: Cả 3 nguồn ảnh (R2, Cloudinary, Drive) đều gặp lỗi!';
+          return;
+        }
+        const label = PROVIDER_LABELS[prov]?.vi || String(prov).toUpperCase();
+        if (st?.mode === 'auto-failover') {
+          const orig = PROVIDER_LABELS[st.configuredProvider as StorageProvider]?.short || st.configuredProvider;
+          pill.className = 'rounded-lg border border-amber-400/50 bg-amber-400/12 px-2.5 py-1.5 text-[11px] font-medium text-amber-300';
+          pill.textContent = `⚠️ Tự động dự phòng: ${orig} lỗi → Đang tải từ ${label}`;
+        } else {
+          pill.className = 'rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-300';
+          pill.textContent = `🟢 Nguồn ảnh đang hoạt động: ${label}`;
+        }
       }
 
       let tickerItemsVi: string[] = [];
@@ -1030,11 +1307,13 @@ const siteGraphSchema = {
         const list = getWishlist();
         const savedCodes = new Set(list.map((x) => x.code));
         const adminSess = getAdminHeartSession();
-        const pinnedSet = getLivePinnedSet();
+        const pinnedList = getLivePinnedList();
+        const pinnedSet = new Set(pinnedList);
+        const catalogMap = getCatalogLookup();
 
         const badge = document.getElementById('wishlist-count-badge');
         if (badge) {
-          badge.textContent = adminSess.active ? `👑 ${pinnedSet.size}` : String(list.length);
+          badge.textContent = adminSess.active ? `👑 ${pinnedList.length}` : String(list.length);
         }
 
         const admBox = document.getElementById('wl-admin-active-box');
@@ -1045,6 +1324,7 @@ const siteGraphSchema = {
           admWrap.classList.toggle('hidden', adminSess.active);
           if (admEmailEl) admEmailEl.textContent = adminSess.email;
         }
+        updateAdminCdnPill();
 
         document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
           const code = btn.dataset.favToggle || '';
@@ -1056,39 +1336,144 @@ const siteGraphSchema = {
           btn.title = adminSess.active
             ? isPinned
               ? `Admin (${adminSess.email}): Đang ghim đầu trang — bấm để bỏ ghim`
-              : `Admin (${adminSess.email}): Bấm thả tim để ghim lên đầu trang!`
+              : `Admin (${adminSess.email}): Bấm thả tim để ghim lên đầu trang (không giới hạn)!`
             : 'Lưu mẫu yêu thích';
           const icon = btn.querySelector('[data-fav-icon]');
           if (icon) icon.textContent = isPinned ? '★' : isSaved ? '♥' : '♡';
         });
 
+        const titleEl = document.getElementById('wishlist-title');
+        const subtitleEl = document.getElementById('wishlist-subtitle');
         const emptyEl = document.getElementById('wishlist-empty');
         const listEl = document.getElementById('wishlist-items');
         const actionsEl = document.getElementById('wishlist-actions');
+        const clearLblVi = document.getElementById('wishlist-clear-label-vi');
+        const clearLblEn = document.getElementById('wishlist-clear-label-en');
+        const guestBox = document.getElementById('wl-guest-saved-box');
+        const guestCountEl = document.getElementById('wl-guest-saved-count');
+        const guestListEl = document.getElementById('wl-guest-saved-list');
         if (!listEl || !emptyEl || !actionsEl) return;
 
-        emptyEl.classList.toggle('hidden', list.length > 0);
-        actionsEl.classList.toggle('hidden', list.length === 0);
-        actionsEl.classList.toggle('flex', list.length > 0);
-
         listEl.innerHTML = '';
-        list.forEach((item) => {
-          const row = document.createElement('div');
-          row.className =
-            'flex items-center gap-3 rounded-xl border border-rule/80 bg-paper-2/70 p-2';
-          row.innerHTML = `
-            <a href="${item.url}" class="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60">
-              <img src="${item.src}" alt="${item.code}" class="h-full w-full object-cover" loading="lazy" />
-            </a>
-            <a href="${item.url}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${item.code}</a>
-            <button type="button" data-remove-code="${item.code}" class="cursor-pointer rounded-lg border border-rule px-2 py-1 text-xs text-muted hover:border-accent hover:text-ink">✕</button>
-          `;
-          row.querySelector('[data-remove-code]')?.addEventListener('click', () => {
-            saveWishlist(getWishlist().filter((x) => x.code !== item.code));
-            syncWishlistUI();
+
+        if (adminSess.active) {
+          // ADMIN MODE: Render ALL pinned designs (unlimited!) with live reordering controls!
+          if (titleEl) {
+            titleEl.innerHTML = `<span class="lang-vi">👑 Mẫu đã ghim đầu trang (${pinnedList.length})</span><span class="lang-en">👑 Pinned Top Designs (${pinnedList.length})</span>`;
+          }
+          if (subtitleEl) {
+            subtitleEl.innerHTML = `<span class="lang-vi">Chế độ Admin — <strong>không giới hạn số lượng</strong>! Bấm <strong>⤒ ↑ ↓</strong> để sắp xếp thứ tự hiển thị từ #1 lên đầu trang.</span><span class="lang-en">Admin mode — unlimited pins! Use <strong>⤒ ↑ ↓</strong> to arrange priority order.</span>`;
+          }
+          if (clearLblVi) clearLblVi.textContent = 'Bỏ ghim toàn bộ danh sách ưu tiên';
+          if (clearLblEn) clearLblEn.textContent = 'Unpin all designs';
+
+          emptyEl.innerHTML = `<span class="lang-vi">Chưa có mẫu nào được ghim đầu trang. Bấm ♡ trên bất kỳ mẫu áo nào để ghim ngay (không giới hạn)!</span><span class="lang-en">No pinned designs yet. Tap ♡ on any design to pin it!</span>`;
+          emptyEl.classList.toggle('hidden', pinnedList.length > 0);
+          actionsEl.classList.toggle('hidden', pinnedList.length === 0);
+          actionsEl.classList.toggle('flex', pinnedList.length > 0);
+
+          pinnedList.forEach((code, idx) => {
+            const meta = catalogMap[code.toUpperCase()];
+            const href = meta?.url || `/image/${code.toLowerCase()}`;
+            const thumbHtml = meta
+              ? `<img src="${meta.thumb}" alt="${code}" data-multi-cdn-img data-cdn-provider="${meta.provider}" data-code="${code}" data-cld-src="${meta.cldSrc}" data-drive-id="${meta.driveId}" data-r2-key="${meta.r2Key}" data-width="240" class="h-full w-full object-contain p-0.5" loading="lazy" />`
+              : `<div class="flex h-full w-full items-center justify-center text-[10px] font-bold text-amber-300">#${idx + 1}</div>`;
+
+            const row = document.createElement('div');
+            row.className =
+              'flex items-center gap-2.5 rounded-xl border border-amber-400/35 bg-paper-2/75 p-2';
+            row.innerHTML = `
+              <span class="w-7 shrink-0 text-center font-mono text-[11px] font-bold text-amber-300">#${idx + 1}</span>
+              <a href="${href}" class="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60 bg-paper">
+                ${thumbHtml}
+              </a>
+              <a href="${href}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${code}</a>
+              <div class="flex shrink-0 items-center gap-1">
+                <button type="button" data-wl-top="${idx}" title="Đưa lên vị trí #1" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-amber-300 hover:border-amber-400 disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>⤒</button>
+                <button type="button" data-wl-up="${idx}" title="Đẩy lên 1 bậc" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-ink hover:border-accent disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" data-wl-down="${idx}" title="Hạ xuống 1 bậc" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-ink hover:border-accent disabled:opacity-30" ${idx === pinnedList.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" data-wl-unpin="${code}" title="Bỏ ghim" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-1.5 py-1 text-[11px] text-red-400 hover:bg-red-500/20">✕</button>
+              </div>
+            `;
+
+            row.querySelector('[data-wl-top]')?.addEventListener('click', () => {
+              const cur = getLivePinnedList();
+              const target = cur[idx];
+              if (!target || idx === 0) return;
+              const next = [target, ...cur.filter((x) => x !== target)];
+              commitAdminPinnedList(next, `📌 Đã đưa ${target} lên vị trí #1!`);
+            });
+            row.querySelector('[data-wl-up]')?.addEventListener('click', () => {
+              const cur = getLivePinnedList();
+              if (idx <= 0 || idx >= cur.length) return;
+              [cur[idx - 1], cur[idx]] = [cur[idx], cur[idx - 1]];
+              commitAdminPinnedList(cur);
+            });
+            row.querySelector('[data-wl-down]')?.addEventListener('click', () => {
+              const cur = getLivePinnedList();
+              if (idx < 0 || idx >= cur.length - 1) return;
+              [cur[idx + 1], cur[idx]] = [cur[idx], cur[idx + 1]];
+              commitAdminPinnedList(cur);
+            });
+            row.querySelector('[data-wl-unpin]')?.addEventListener('click', () => {
+              const next = getLivePinnedList().filter((x) => x !== code);
+              commitAdminPinnedList(next, `Đã bỏ ghim ${code}`);
+            });
+
+            listEl.appendChild(row);
           });
-          listEl.appendChild(row);
-        });
+
+          // Show guest localStorage items neatly as an optional secondary box so nothing is hidden/confusing
+          if (guestBox && guestCountEl && guestListEl) {
+            const unpinnedGuest = list.filter((x) => !pinnedSet.has(normalizeCodeSimple(x.code)));
+            guestBox.classList.toggle('hidden', unpinnedGuest.length === 0);
+            guestCountEl.textContent = String(unpinnedGuest.length);
+            guestListEl.innerHTML = unpinnedGuest
+              .map(
+                (it) =>
+                  `<a href="${it.url}" class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-accent">${it.code}</a>`,
+              )
+              .join('');
+          }
+        } else {
+          // GUEST MODE: Show localStorage saved favorites
+          if (titleEl) {
+            titleEl.innerHTML = `<span class="lang-vi">♥ Mẫu áo bạn đã lưu</span><span class="lang-en">♥ Saved Designs</span>`;
+          }
+          if (subtitleEl) {
+            subtitleEl.innerHTML = `<span class="lang-vi">Lưu các mẫu ưng ý rồi gửi cả danh sách qua Zalo để ITSME báo giá &amp; tư vấn nhanh nhất!</span><span class="lang-en">Save your favorite designs and send all codes to Zalo at once!</span>`;
+          }
+          if (clearLblVi) clearLblVi.textContent = 'Xóa danh sách đã lưu';
+          if (clearLblEn) clearLblEn.textContent = 'Clear saved list';
+          guestBox?.classList.add('hidden');
+
+          emptyEl.innerHTML = `<span class="lang-vi">Bạn chưa lưu mẫu nào. Bấm biểu tượng ♡ trên từng mẫu áo để lưu lại nhé!</span><span class="lang-en">No saved designs yet. Tap ♡ on any design card to bookmark it!</span>`;
+          emptyEl.classList.toggle('hidden', list.length > 0);
+          actionsEl.classList.toggle('hidden', list.length === 0);
+          actionsEl.classList.toggle('flex', list.length > 0);
+
+          list.forEach((item) => {
+            const meta = catalogMap[normalizeCodeSimple(item.code)];
+            const thumbSrc = meta?.thumb || item.src;
+            const row = document.createElement('div');
+            row.className =
+              'flex items-center gap-3 rounded-xl border border-rule/80 bg-paper-2/70 p-2';
+            row.innerHTML = `
+              <a href="${item.url}" class="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60 bg-paper">
+                <img src="${thumbSrc}" alt="${item.code}" data-multi-cdn-img data-cdn-provider="${meta?.provider || 'r2'}" data-code="${item.code}" data-cld-src="${meta?.cldSrc || item.cldSrc || item.src}" data-drive-id="${meta?.driveId || item.driveId || ''}" data-r2-key="${meta?.r2Key || item.r2Key || ''}" data-width="240" class="h-full w-full object-contain p-0.5" loading="lazy" />
+              </a>
+              <a href="${item.url}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${item.code}</a>
+              <button type="button" data-remove-code="${item.code}" class="cursor-pointer rounded-lg border border-rule px-2 py-1 text-xs text-muted hover:border-accent hover:text-ink">✕</button>
+            `;
+            row.querySelector('[data-remove-code]')?.addEventListener('click', () => {
+              saveWishlist(getWishlist().filter((x) => x.code !== item.code));
+              syncWishlistUI();
+            });
+            listEl.appendChild(row);
+          });
+        }
+
+        applyMultiCdnToContainer(listEl, (window as any).__ITSME_LIVE_CONFIG__?.storage || null);
       }
 
       function applyMarketingToLayout(marketing: any) {
@@ -1208,6 +1593,18 @@ const siteGraphSchema = {
             cdEl.classList.remove('inline-flex');
           }
         }
+
+        // 6. Keep <meta name="keywords"> lean & international-standard (Tier 1 core only, never 90+ stuffed terms!)
+        if (marketing.seoKeywordTiers || Array.isArray(marketing.seoKeywords)) {
+          const tiers = parseSeoKeywordTiers(
+            marketing.seoKeywordsRaw || marketing.seoKeywords || [],
+            marketing.seoKeywordTiers || null,
+          );
+          const metaEl = document.querySelector<HTMLMetaElement>('meta[name="keywords"]');
+          if (metaEl && tiers.tier1.length > 0) {
+            metaEl.content = buildMetaKeywordsValue([], tiers, 15);
+          }
+        }
       }
 
       function setupLayoutControls() {
@@ -1302,11 +1699,11 @@ const siteGraphSchema = {
           });
         }
 
-        // Wishlist & Admin Heart-Pin Bindings
+        // Wishlist & Unlimited Admin Heart-Pin Bindings (Optimistic + Debounced Batch Sync — ZERO lock cap!)
         document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
           if (btn.dataset.favBound === 'true') return;
           btn.dataset.favBound = 'true';
-          btn.addEventListener('click', async (e) => {
+          btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
             const code = btn.dataset.favToggle || '';
@@ -1314,58 +1711,19 @@ const siteGraphSchema = {
 
             const adminSess = getAdminHeartSession();
             if (adminSess.active) {
-              const wlModalEl = document.getElementById('wishlist-modal');
-              const webhook = wlModalEl?.dataset.webhook || '';
-              const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v4';
-              if (webhook) {
-                btn.style.opacity = '0.6';
-                try {
-                  const res = await fetch(webhook, {
-                    method: 'POST',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                      action: 'adminTogglePinDesign',
-                      token: adminSess.token,
-                      code,
-                    }),
-                  });
-                  const data = await res.json();
-                  if (data?.authError) {
-                    localStorage.removeItem(ADMIN_TOKEN_KEY);
-                    showToast('🔐 Phiên Admin hết hạn — vui lòng xác thực lại trong mục ♥ Đã lưu hoặc /admin!');
-                    syncWishlistUI();
-                    return;
-                  }
-                  if (data?.ok && Array.isArray(data.pinnedDesigns)) {
-                    const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
-                    liveCfg.pinnedDesigns = data.pinnedDesigns;
-                    (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
-                    try {
-                      const rawCache = localStorage.getItem(cacheKey);
-                      if (rawCache) {
-                        const parsed = JSON.parse(rawCache);
-                        parsed.pinnedDesigns = data.pinnedDesigns;
-                        localStorage.setItem(cacheKey, JSON.stringify(parsed));
-                      }
-                    } catch {}
-                    window.dispatchEvent(new CustomEvent('itsme:pinned-updated', { detail: data.pinnedDesigns }));
-                    syncWishlistUI();
-                    showToast(
-                      data.pinned
-                        ? `📌 Đã ghim ${data.code} lên vị trí #1 đầu trang (Admin ${adminSess.email})!`
-                        : `Đã bỏ ghim ${data.code} khỏi danh sách ưu tiên đầu trang`,
-                    );
-                  } else {
-                    showToast(`❌ ${data?.error || 'Không cập nhật được ghim đầu trang'}`);
-                  }
-                } catch {
-                  showToast('❌ Lỗi kết nối Google Sheet khi ghim đầu trang');
-                } finally {
-                  btn.style.opacity = '';
-                }
-                return;
-              }
+              const normCode = normalizeCodeSimple(code);
+              const cur = getLivePinnedList();
+              const exists = cur.includes(normCode);
+              const next = exists
+                ? cur.filter((x) => x !== normCode)
+                : [normCode, ...cur];
+              commitAdminPinnedList(
+                next,
+                exists
+                  ? `Đã bỏ ghim ${normCode} (còn ${next.length} mẫu ghim)`
+                  : `👑 Đã ghim ${normCode} lên vị trí #1 (tổng ${next.length} mẫu — không giới hạn!)`,
+              );
+              return;
             }
 
             const list = getWishlist();
@@ -1378,6 +1736,9 @@ const siteGraphSchema = {
                     code,
                     id: btn.dataset.favId || '',
                     src: btn.dataset.favSrc || '',
+                    cldSrc: btn.dataset.favCldSrc || '',
+                    driveId: btn.dataset.favDriveId || '',
+                    r2Key: btn.dataset.favR2Key || '',
                     url: btn.dataset.favUrl || '',
                   },
                 ];
@@ -1504,13 +1865,31 @@ const siteGraphSchema = {
             if (e.target === wlModal) closeWl();
           });
           wlClear?.addEventListener('click', () => {
+            const adminSess = getAdminHeartSession();
+            if (adminSess.active) {
+              if (!confirm('Bỏ ghim toàn bộ các mẫu ưu tiên đầu trang trên Website & Google Sheet?')) return;
+              commitAdminPinnedList([], 'Đã xóa toàn bộ danh sách ghim ưu tiên đầu trang');
+            } else {
+              saveWishlist([]);
+              syncWishlistUI();
+            }
+          });
+          document.getElementById('wl-guest-pin-all-btn')?.addEventListener('click', () => {
+            const cur = getLivePinnedList();
+            const guestCodes = getWishlist().map((x) => normalizeCodeSimple(x.code)).filter(Boolean);
+            const merged = Array.from(new Set([...guestCodes, ...cur]));
+            saveWishlist([]);
+            commitAdminPinnedList(merged, `👑 Đã gộp & ghim tất cả ${merged.length} mẫu lên đầu trang!`);
+          });
+          document.getElementById('wl-guest-clear-btn')?.addEventListener('click', () => {
             saveWishlist([]);
             syncWishlistUI();
           });
           wlSendZalo?.addEventListener('click', async () => {
-            const list = getWishlist();
-            if (list.length === 0) return;
-            const codes = list.map((x) => x.code).join(', ');
+            const adminSess = getAdminHeartSession();
+            const codeList = adminSess.active ? getLivePinnedList() : getWishlist().map((x) => x.code);
+            if (codeList.length === 0) return;
+            const codes = codeList.join(', ');
             const msg = `Chào ITSME! Mình thích các mẫu: ${codes} — tư vấn giúp mình size áo & giá in DTG nhé!`;
             try {
               await navigator.clipboard.writeText(msg);
@@ -1542,6 +1921,13 @@ const siteGraphSchema = {
       });
       window.addEventListener('itsme:pinned-updated', () => {
         syncWishlistUI();
+      });
+      window.addEventListener('itsme:dynamic-cards-added', () => {
+        setupLayoutControls();
+        syncWishlistUI();
+      });
+      window.addEventListener('itsme:cdn-status-change', () => {
+        updateAdminCdnPill();
       });
 
       setupLayoutControls();

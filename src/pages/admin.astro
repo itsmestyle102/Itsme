@@ -3,20 +3,33 @@ import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import AdminTooltip from '../components/AdminTooltip.astro';
 import { SITE_CONFIG, DEFAULT_SHIRT_COLORS, DEFAULT_SEO_COLLECTIONS } from '../config/site';
+import { STYLE_GROUPS } from '../data/styles';
 import { sortGalleryNewestFirst } from '../utils/sort';
-import { withBase, optimizeCloudinaryUrl } from '../utils/url';
+import { withBase, resolveInitialImage } from '../utils/url';
 
 const { BASE_URL } = import.meta.env;
 const galleryCol = await getCollection('gallery');
 const catalogItems = sortGalleryNewestFirst(
   galleryCol.map((a) => ({ ...a.data, id: a.id })),
-).map((img) => ({
-  title: img.title,
-  id: img.id,
-  thumb: optimizeCloudinaryUrl(img.src, 220),
-  hasDrive: Boolean(img.driveId),
-  hasR2: Boolean(img.r2Key),
-}));
+).map((img) => {
+  const init = resolveInitialImage({
+    src: img.src,
+    r2Key: img.r2Key,
+    driveId: img.driveId,
+    width: 220,
+  });
+  return {
+    title: img.title,
+    id: img.id,
+    thumb: init.src,
+    provider: init.provider,
+    cldSrc: img.src,
+    driveId: img.driveId || '',
+    r2Key: img.r2Key || '',
+    hasDrive: Boolean(img.driveId),
+    hasR2: Boolean(img.r2Key),
+  };
+});
 ---
 
 <Layout
@@ -149,6 +162,12 @@ const catalogItems = sortGalleryNewestFirst(
             >
               ⚪ App PC Offline
             </span>
+            <span
+              id="adm-cdn-badge"
+              class="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300"
+            >
+              🚀 CDN: Cloudflare R2
+            </span>
           </div>
           <p class="mt-1 text-xs text-muted">
             <span class="lang-vi">Đồng bộ trực tiếp Google Sheet:</span>
@@ -217,6 +236,10 @@ const catalogItems = sortGalleryNewestFirst(
         </button>
         <button type="button" data-adm-tab="storage3d" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           ☁️ <span class="lang-vi">Kho 3 CDN &amp; 3D/AR</span><span class="lang-en">3-CDN &amp; 3D/AR</span>
+        </button>
+        <button type="button" data-adm-tab="quickupload" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          📤 <span class="lang-vi">Upload nhanh</span><span class="lang-en">Quick Upload</span>
+          <span id="adm-tab-qu-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
         </button>
         <button type="button" data-adm-tab="lucky" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🎁 <span class="lang-vi">Bốc thăm &amp; Giải thưởng</span><span class="lang-en">Lucky Draw</span>
@@ -540,18 +563,65 @@ const catalogItems = sortGalleryNewestFirst(
             </button>
           </div>
 
-          <!-- 3 Mode Radio Cards -->
+          <!-- Live CDN Status Notification Box (Manual Save & Auto-Failover Alert!) -->
+          <div
+            id="st-live-status-box"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs"
+          >
+            <div class="space-y-0.5">
+              <p id="st-live-status-title" class="font-semibold text-emerald-300">
+                🟢 Nguồn ảnh đang hoạt động: Cloudflare R2 (Mode 3)
+              </p>
+              <p id="st-live-status-detail" class="text-[11px] text-muted">
+                Thứ tự dự phòng tự động: r2 → cloudinary → gdrive (chỉ chuyển khi ảnh lỗi tải thực sự, chống lặp vô hạn).
+              </p>
+            </div>
+            <span id="st-live-status-time" class="rounded-full border border-rule bg-paper px-2.5 py-1 font-mono text-[10px] text-muted">
+              Đồng bộ Sheet 05 (B49:B50)
+            </span>
+          </div>
+
+          <!-- Domain Swap / Security Auto-Warning Box -->
+          <div
+            id="st-domain-warn-box"
+            class="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-amber-400/12 px-4 py-2.5 text-xs text-amber-200"
+          >
+            <span id="st-domain-warn-text"></span>
+            <button
+              id="st-fix-domain-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold text-stone-950 hover:opacity-90"
+            >
+              🔧 Sửa đúng tự động (R2 = https://img.itsme.style)
+            </button>
+          </div>
+
+          <!-- 3 Mode Radio Cards (Mode 3 R2 is Default #1!) -->
           <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <label class="st-provider-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-rule bg-paper p-4 transition-all hover:border-amber-400">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                  <input type="radio" name="st-provider" value="r2" class="h-4 w-4 accent-amber-400" checked />
+                  🚀 Mode 3: Cloudflare R2
+                </span>
+                <span class="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">Ưu tiên #1 • Mặc định</span>
+              </div>
+              <p class="text-xs leading-relaxed text-muted">
+                Nguồn tải ảnh mặc định số 1 của ITSME qua Public Custom Domain <code>https://img.itsme.style</code> (0đ băng thông mãi mãi, hỗ trợ CORS cho Đổi màu áo &amp; 3D/AR).
+              </p>
+              <p id="st-stat-r2" class="mt-auto text-[11px] font-mono text-amber-300">--</p>
+            </label>
+
             <label class="st-provider-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-rule bg-paper p-4 transition-all hover:border-accent">
               <div class="flex items-center justify-between gap-2">
                 <span class="inline-flex items-center gap-2 text-sm font-bold text-ink">
-                  <input type="radio" name="st-provider" value="cloudinary" class="h-4 w-4 accent-cyan-400" checked />
+                  <input type="radio" name="st-provider" value="cloudinary" class="h-4 w-4 accent-cyan-400" />
                   ⚡ Mode 1: Cloudinary
                 </span>
-                <span class="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">Mặc định</span>
+                <span class="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">Dự phòng #2</span>
               </div>
               <p class="text-xs leading-relaxed text-muted">
-                Đang chạy ổn định cho toàn bộ mẫu hiện tại, tự nén <code>f_auto,q_auto</code>. Nếu sau này lưu lượng TikTok/KOL tăng mạnh vượt 25GB/tháng, hãy gạt sang Mode 2 hoặc Mode 3!
+                Đứng ngay sau R2 trong chuỗi dự phòng tự động. Nếu R2 gặp sự cố, trình duyệt tự chuyển mượt sang Cloudinary (<code>f_auto,q_auto</code>) mà không bị vỡ ảnh!
               </p>
               <p id="st-stat-cld" class="mt-auto text-[11px] font-mono text-accent">--</p>
             </label>
@@ -562,56 +632,42 @@ const catalogItems = sortGalleryNewestFirst(
                   <input type="radio" name="st-provider" value="gdrive" class="h-4 w-4 accent-emerald-400" />
                   📁 Mode 2: Google Drive (+ CF Worker)
                 </span>
-                <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">0đ • Không cần Visa</span>
+                <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">Dự phòng #3 • 0đ</span>
               </div>
               <p class="text-xs leading-relaxed text-muted">
-                Dùng ảnh <code>.webp</code> siêu nhẹ trong folder Drive <code>01-Kho-Anh-San-Pham</code> (52 ảnh chỉ tốn ~6MB / 5GB!). Gắn thêm link Worker miễn phí từ <code>Cloudflare-CDN/worker-gdrive-cache.js</code> để cache vĩnh viễn tại Việt Nam!
+                Kho dự phòng lớp 3 chứa bản <code>.webp</code> trong folder Drive <code>01-Kho-Anh-San-Pham</code>. Tự chạy qua <code>lh3.googleusercontent.com</code> hoặc Cloudflare Worker Cache riêng (vd <code>https://cdn.itsme.style</code>).
               </p>
               <p id="st-stat-drv" class="mt-auto text-[11px] font-mono text-emerald-400">--</p>
             </label>
-
-            <label class="st-provider-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-rule bg-paper p-4 transition-all hover:border-amber-400">
-              <div class="flex items-center justify-between gap-2">
-                <span class="inline-flex items-center gap-2 text-sm font-bold text-ink">
-                  <input type="radio" name="st-provider" value="r2" class="h-4 w-4 accent-amber-400" />
-                  🚀 Mode 3: Cloudflare R2
-                </span>
-                <span class="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">0đ băng thông mãi mãi</span>
-              </div>
-              <p class="text-xs leading-relaxed text-muted">
-                Bộ khung đã làm sẵn! Khi nào bạn gắn thẻ Visa mở R2 (10GB miễn phí), chỉ cần điền key vào <code>Upload-Tools/storage.env</code>, chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> (phím 2) rồi gạt công tắc sang đây!
-              </p>
-              <p id="st-stat-r2" class="mt-auto text-[11px] font-mono text-amber-300">--</p>
-            </label>
           </div>
 
-          <!-- Endpoints & Fallback Config -->
+          <!-- Endpoints & Fallback Config (Strictly Separated — NEVER swap img.itsme.style & cdn.itsme.style!) -->
           <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div>
               <label class="adm-label">
-                ⚡ <span class="lang-vi">Link Cloudflare Worker Cache Google Drive (Tùy chọn)</span><span class="lang-en">Cloudflare Worker URL (Optional)</span>
+                🚀 <span class="lang-vi">Link Public Custom Domain Cloudflare R2 (Ô B39)</span><span class="lang-en">Cloudflare R2 Public Custom Domain</span>
                 <AdminTooltip
-                  vi="Sau khi dán file Cloudflare-CDN/worker-gdrive-cache.js lên Cloudflare Workers (miễn phí, không cần thẻ Visa), dán link vào đây vd: https://img.itsme.style — để trống thì Mode Google Drive vẫn chạy bình thường qua lh3.googleusercontent.com!"
-                  en="Optional Cloudflare Worker URL caching Drive images (free, no Visa required). Leave blank to use direct Google CDN."
+                  vi="CHỈ điền Public Custom Domain của Bucket R2 (vd: https://img.itsme.style). TUYỆT ĐỐI KHÔNG dán link *.r2.cloudflarestorage.com hay khóa bí mật vào đây!"
+                  en="ONLY enter your public R2 custom domain (e.g. https://img.itsme.style). NEVER paste *.r2.cloudflarestorage.com!"
                 />
               </label>
-              <input id="st-worker-url" type="url" class="adm-input text-xs font-mono" placeholder="https://img.itsme.style (để trống vẫn chạy)" />
+              <input id="st-r2-url" type="url" class="adm-input text-xs font-mono" placeholder="https://img.itsme.style" />
             </div>
             <div>
               <label class="adm-label">
-                🚀 <span class="lang-vi">Link Public Cloudflare R2 Bucket (Khi đã bật R2)</span><span class="lang-en">Cloudflare R2 Public URL</span>
+                ⚡ <span class="lang-vi">Link Cloudflare Worker Cache Google Drive (Ô B38 — Tùy chọn)</span><span class="lang-en">Google Drive Worker Cache URL (Optional)</span>
                 <AdminTooltip
-                  vi="Điền domain Public của R2 Bucket vd: https://cdn.itsme.style sau khi chạy migration bằng 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat."
-                  en="Public URL of your R2 bucket once enabled."
+                  vi="CHỈ dùng cho Cloudflare Worker cache Google Drive (vd: https://cdn.itsme.style hoặc https://itsme-img-cdn.<user>.workers.dev). KHÔNG điền nhầm https://img.itsme.style của R2 vào ô này! Để trống thì Google Drive vẫn tự chạy qua lh3.googleusercontent.com."
+                  en="Optional Cloudflare Worker URL for Drive cache (e.g. https://cdn.itsme.style). Leave blank to use direct Google Drive CDN."
                 />
               </label>
-              <input id="st-r2-url" type="url" class="adm-input text-xs font-mono" placeholder="https://cdn.itsme.style" />
+              <input id="st-worker-url" type="url" class="adm-input text-xs font-mono" placeholder="https://cdn.itsme.style (để trống vẫn chạy)" />
             </div>
             <div>
               <label class="adm-label">
-                🛡️ <span class="lang-vi">Thứ tự dự phòng tự động khi ảnh lỗi</span><span class="lang-en">Auto-Fallback Order</span>
+                🛡️ <span class="lang-vi">Thứ tự dự phòng tự động khi ảnh lỗi (Ô B40)</span><span class="lang-en">Auto-Fallback Order</span>
               </label>
-              <input id="st-fallback" type="text" class="adm-input text-xs font-mono" value="cloudinary,gdrive,r2" />
+              <input id="st-fallback" type="text" class="adm-input text-xs font-mono" value="r2,cloudinary,gdrive" />
             </div>
           </div>
 
@@ -702,6 +758,164 @@ const catalogItems = sortGalleryNewestFirst(
             <button id="stu-save-btn" type="button" class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90">
               💾 <span class="lang-vi">Lưu Bảng Màu Áo, 3D/AR &amp; Bộ Sưu Tập SEO</span><span class="lang-en">Save Color, 3D/AR &amp; SEO Settings</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1D: QUICK UPLOAD (FILES / FOLDER -> GOOGLE DRIVE -> LIVE WEB!) ==================== -->
+      <div data-adm-panel="quickupload" class="hidden space-y-5">
+        <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-emerald-300">
+                📤 <span class="lang-vi">Upload nhanh ảnh mới (1 file hoặc cả Folder → Lưu Google Drive → Bấm hiện lên Web ngay!)</span>
+                <span class="lang-en">Quick Batch Upload (Files / Folder → Google Drive → Publish Live!)</span>
+                <AdminTooltip
+                  vi="Chỉ tải đúng nhóm ảnh bạn chọn lên thư mục Google Drive '01-Kho-Anh-San-Pham' mà KHÔNG phải kiểm kê lại hàng nghìn ảnh cũ! Ảnh trùng tên hoặc trùng mã sẽ tự động bỏ qua an toàn (vì đã có Change-Pic riêng cho việc thay ảnh)."
+                  en="Uploads only selected files or folders straight to Google Drive without re-scanning thousands of existing files! Duplicate filenames/codes are automatically skipped."
+                />
+              </h2>
+              <p class="mt-1 text-xs text-muted">
+                <span class="lang-vi">Tự nén WebP siêu nhẹ ngay trên trình duyệt, tự bỏ qua ảnh trùng tên/mã đã có, lưu thẳng Google Drive &amp; đồng bộ Sheet <code>10. Quick Uploads</code> — bấm 1 nút là hiện lên Web cho khách xem ngay!</span>
+                <span class="lang-en">Auto-compresses to WebP in-browser, skips duplicates, saves to Google Drive, and publishes live in 1 click!</span>
+              </p>
+            </div>
+            <button
+              id="qu-publish-all-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-emerald-400 px-4 py-2 text-xs font-bold text-stone-950 shadow-lg transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              🚀 <span id="qu-publish-btn-label">Cập nhật ảnh ra giao diện Web ngay</span>
+            </button>
+          </div>
+
+          <!-- Step 1: Select Files / Folder & Default Category -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <!-- Dropzone + Pickers -->
+            <div
+              id="qu-dropzone"
+              class="lg:col-span-7 flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-accent/50 bg-paper/75 p-6 text-center transition-colors hover:border-accent"
+            >
+              <div class="text-3xl">🖼️📁</div>
+              <div class="space-y-1">
+                <p class="text-sm font-semibold text-ink">
+                  <span class="lang-vi">Kéo thả ảnh vào đây, hoặc chọn từng file / nguyên thư mục</span>
+                  <span class="lang-en">Drag &amp; drop images here, or pick files / an entire folder</span>
+                </p>
+                <p class="text-[11px] text-muted">
+                  <span class="lang-vi">Hỗ trợ PNG, JPG, WebP, AVIF. Ảnh <strong>trùng tên / trùng mã</strong> sẽ tự động <strong>bỏ qua</strong> (không ghi đè bản cũ).</span>
+                  <span class="lang-en">Supports PNG, JPG, WebP, AVIF. Duplicate filenames/codes are safely skipped.</span>
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button
+                  id="qu-pick-files-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full bg-accent px-4 py-2 text-xs font-semibold text-paper shadow hover:opacity-90"
+                >
+                  📄 Chọn 1 hoặc nhiều ảnh
+                </button>
+                <button
+                  id="qu-pick-folder-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  📁 Chọn cả thư mục (Folder)
+                </button>
+              </div>
+              <input id="qu-files-input" type="file" accept="image/*" multiple class="hidden" />
+              <input id="qu-folder-input" type="file" accept="image/*" multiple webkitdirectory directory class="hidden" />
+            </div>
+
+            <!-- Options Panel -->
+            <div class="lg:col-span-5 rounded-2xl border border-rule bg-paper/80 p-4 space-y-3">
+              <div>
+                <label for="qu-default-cat" class="adm-label">
+                  🏷️ <span class="lang-vi">Phong cách mặc định cho nhóm ảnh này (tự nhận diện theo tên thư mục con nếu có!)</span>
+                  <span class="lang-en">Default Category (auto-detected from subfolder names if present)</span>
+                </label>
+                <select id="qu-default-cat" class="adm-input text-xs">
+                  {STYLE_GROUPS.map((grp) => (
+                    <optgroup label={`${grp.vi} (${grp.en})`}>
+                      {grp.items.map((st) => (
+                        <option value={st.en} selected={st.slug === 'unisex'}>
+                          {st.vi} — {st.en}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label for="qu-batch-note" class="adm-label">
+                  🏷️ <span class="lang-vi">Tên đợt upload (tùy chọn — giúp dễ quản lý theo nhóm)</span>
+                  <span class="lang-en">Batch Label (optional)</span>
+                </label>
+                <input id="qu-batch-note" type="text" class="adm-input text-xs" placeholder="Vd: Đợt mẫu Huế tháng 12, Mẫu Anime mới..." />
+              </div>
+
+              <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-rule/80 bg-paper-2/70 p-2.5 text-xs">
+                <input id="qu-auto-publish" type="checkbox" class="mt-0.5 h-4 w-4 accent-emerald-400" />
+                <span class="leading-snug text-muted">
+                  <strong class="text-ink">Tự động hiện lên Web ngay khi tải xong</strong> (bỏ tick nếu bạn muốn lưu vào Google Drive trước rồi tự bấm nút <em>"Cập nhật ảnh ra giao diện Web"</em> sau khi kiểm tra!)
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Upload Queue Preview -->
+          <div id="qu-queue-wrap" class="hidden rounded-2xl border border-accent/40 bg-paper p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <p id="qu-queue-summary" class="text-xs font-semibold text-ink">--</p>
+                <p id="qu-progress-text" class="text-[11px] text-accent"></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="qu-clear-queue-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3 py-1.5 text-xs text-muted hover:text-ink"
+                >
+                  Xóa hàng chờ
+                </button>
+                <button
+                  id="qu-start-upload-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full bg-accent px-5 py-1.5 text-xs font-bold text-paper shadow hover:opacity-90 disabled:opacity-50"
+                >
+                  ⬆️ Tải ảnh mới lên Google Drive
+                </button>
+              </div>
+            </div>
+
+            <div id="qu-progress-bar-wrap" class="hidden h-2 w-full overflow-hidden rounded-full bg-paper-2">
+              <div id="qu-progress-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div id="qu-queue-list" class="grid max-h-[280px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+          </div>
+
+          <!-- Uploaded Items Management Grid (Sheet 10) -->
+          <div class="space-y-3 border-t border-rule/60 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-accent">
+                  📋 <span class="lang-vi">Danh sách ảnh đã Upload nhanh lên Google Drive (Sheet 10. Quick Uploads)</span>
+                  <span class="lang-en">Quick Uploaded Designs in Google Drive (Sheet 10)</span>
+                </h3>
+                <p id="qu-stats-line" class="mt-0.5 text-[11px] text-muted">--</p>
+              </div>
+              <a
+                href={withBase(BASE_URL)}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-accent"
+              >
+                🌐 Mở trang chủ kiểm tra ↗
+              </a>
+            </div>
+            <div id="qu-uploaded-list" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
           </div>
         </div>
       </div>
@@ -970,12 +1184,105 @@ const catalogItems = sortGalleryNewestFirst(
             <div id="mk-hot-kw-preview" class="mt-2 flex flex-wrap gap-1.5"></div>
           </div>
 
-          <div>
-            <label class="adm-label">
-              <span class="lang-vi">Bộ từ khóa SEO gốc toàn trang (Meta Keywords &amp; Auto-SEO)</span>
-              <span class="lang-en">Core Global SEO Keywords</span>
-            </label>
-            <textarea id="mk-seo-kw" rows="3" class="adm-input"></textarea>
+          <!-- Spacious 3-Tier International SEO Keyword Manager -->
+          <div class="rounded-2xl border border-rule bg-paper/75 p-4 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-2.5">
+              <div>
+                <label class="adm-label mb-0 text-sm font-semibold text-ink">
+                  🌍 <span class="lang-vi">Bộ từ khóa SEO gốc 3 Cấp chuẩn Quốc tế (Meta, Google Schema &amp; Auto-SEO)</span>
+                  <span class="lang-en">International 3-Tier Global SEO Keywords</span>
+                </label>
+                <p class="mt-1 text-[11px] leading-relaxed text-muted">
+                  <span class="lang-vi">Phân tầng rõ <strong>Cấp 1 → Cấp 2 → Cấp 3</strong> giúp Google &amp; AI Search hiểu trọng tâm dịch vụ mà <strong>không bị đánh lỗi nhồi nhét từ khóa (Keyword Stuffing)</strong>. Tổng đang quản lý: <strong id="seo-total-count" class="text-accent">0</strong> từ khóa.</span>
+                  <span class="lang-en">Structured into 3 priority tiers for international SEO best practices without meta keyword stuffing.</span>
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="seo-auto-classify-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/25"
+                >
+                  ✨ <span class="lang-vi">Tự động phân loại 3 cấp chuẩn SEO</span><span class="lang-en">Auto-Classify 3 Tiers</span>
+                </button>
+                <button
+                  id="seo-raw-toggle-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3 py-1 text-[11px] font-medium text-muted hover:border-accent hover:text-ink"
+                >
+                  📝 <span class="lang-vi">Mở ô nhập văn bản lớn</span><span class="lang-en">Bulk Text Editor</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Visual 3-Tier Cards -->
+            <div id="seo-tiers-visual" class="grid grid-cols-1 gap-3.5 xl:grid-cols-3">
+              <!-- TIER 1 -->
+              <div class="flex flex-col rounded-xl border border-amber-400/45 bg-amber-400/6 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-amber-300">🥇 Cấp 1 — Chủ lực &amp; Thương hiệu</span>
+                  <span id="seo-t1-badge" class="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">0/10</span>
+                </div>
+                <p class="text-[11px] leading-snug text-muted">
+                  Khuyên <strong>5–10 từ khóa vàng</strong>. Code ưu tiên gắn vào <code>&lt;meta keywords&gt;</code>, mô tả gốc &amp; Google Schema <code>knowsAbout</code>.
+                </p>
+                <div class="flex gap-1.5">
+                  <input id="seo-t1-input" type="text" class="adm-input py-1.5 text-xs" placeholder="Thêm từ Cấp 1 (cách dấu phẩy)..." />
+                  <button type="button" data-seo-add="tier1" class="shrink-0 cursor-pointer rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-stone-950 hover:opacity-90">+</button>
+                </div>
+                <div id="seo-t1-chips" class="flex min-h-[110px] max-h-[260px] flex-wrap content-start gap-1.5 overflow-y-auto rounded-lg border border-rule/60 bg-paper/90 p-2.5"></div>
+              </div>
+
+              <!-- TIER 2 -->
+              <div class="flex flex-col rounded-xl border border-cyan-400/45 bg-cyan-500/6 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-accent">🥈 Cấp 2 — Dòng SP &amp; Nhu cầu mua</span>
+                  <span id="seo-t2-badge" class="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold text-accent">0/25</span>
+                </div>
+                <p class="text-[11px] leading-snug text-muted">
+                  Khuyên <strong>10–25 từ khóa sản phẩm</strong> (áo đôi, áo lớp, in lẻ 1 cái, quà lưu niệm...). Đưa vào Google <code>OfferCatalog</code> &amp; Bộ sưu tập.
+                </p>
+                <div class="flex gap-1.5">
+                  <input id="seo-t2-input" type="text" class="adm-input py-1.5 text-xs" placeholder="Thêm từ Cấp 2 (cách dấu phẩy)..." />
+                  <button type="button" data-seo-add="tier2" class="shrink-0 cursor-pointer rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-paper hover:opacity-90">+</button>
+                </div>
+                <div id="seo-t2-chips" class="flex min-h-[110px] max-h-[260px] flex-wrap content-start gap-1.5 overflow-y-auto rounded-lg border border-rule/60 bg-paper/90 p-2.5"></div>
+              </div>
+
+              <!-- TIER 3 -->
+              <div class="flex flex-col rounded-xl border border-purple-400/45 bg-purple-500/6 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-purple-300">🥉 Cấp 3 — Đuôi dài, Ngách &amp; Mở rộng</span>
+                  <span id="seo-t3-badge" class="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-200">0 từ</span>
+                </div>
+                <p class="text-[11px] leading-snug text-muted">
+                  <strong>Thoải mái 30–200+ từ</strong> (không nhồi vào Meta chống spam). Phục vụ Tìm kiếm thông minh &amp; Auto-SEO chọn lọc cho từng mẫu áo!
+                </p>
+                <div class="flex gap-1.5">
+                  <input id="seo-t3-input" type="text" class="adm-input py-1.5 text-xs" placeholder="Thêm nhiều từ Cấp 3..." />
+                  <button type="button" data-seo-add="tier3" class="shrink-0 cursor-pointer rounded-xl bg-purple-400 px-3 py-1.5 text-xs font-bold text-stone-950 hover:opacity-90">+</button>
+                </div>
+                <input id="seo-t3-filter" type="text" class="adm-input py-1 text-[11px]" placeholder="🔍 Lọc nhanh trong danh sách Cấp 3..." />
+                <div id="seo-t3-chips" class="flex min-h-[110px] max-h-[260px] flex-wrap content-start gap-1.5 overflow-y-auto rounded-lg border border-rule/60 bg-paper/90 p-2.5"></div>
+              </div>
+            </div>
+
+            <!-- Spacious Resizable Bulk Textarea Mode (Synced with 3 tiers & Sheet 03 B13) -->
+            <div id="seo-raw-wrap" class="hidden space-y-2">
+              <p class="text-[11px] text-muted">
+                Chế độ văn bản đầy đủ (đồng bộ 100% với Sheet <code>03. Marketing &amp; SEO</code> ô <strong>B13</strong> — dùng nhãn <code>[CAP1]</code>, <code>[CAP2]</code>, <code>[CAP3]</code> và kéo góc dưới phải để mở rộng thêm):
+              </p>
+              <textarea id="mk-seo-kw" rows="9" class="adm-input min-h-[210px] resize-y font-mono text-xs leading-relaxed"></textarea>
+              <div class="flex justify-end">
+                <button
+                  id="seo-raw-apply-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-3.5 py-1 text-xs font-semibold text-accent hover:bg-accent hover:text-paper"
+                >
+                  ✓ Áp dụng danh sách văn bản vào 3 Cấp
+                </button>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -1758,6 +2065,21 @@ const catalogItems = sortGalleryNewestFirst(
 </style>
 
 <script>
+  import { DEFAULT_STORAGE_CONFIG } from '../config/site';
+  import { findStyleMeta } from '../data/styles';
+  import {
+    isPrivateR2S3Endpoint,
+    PROVIDER_LABELS,
+    type StorageProvider,
+  } from '../utils/url';
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import {
+    autoClassifySeoKeywords,
+    flattenSeoKeywordTiers,
+    parseSeoKeywordTiers,
+    serializeSeoKeywordTiers,
+  } from '../utils/seo-keywords';
+
   const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
   const ADMIN_EMAIL_KEY = 'itsme-admin-email-v1';
 
@@ -1776,7 +2098,17 @@ const catalogItems = sortGalleryNewestFirst(
     const loginErr = document.getElementById('admin-login-error')!;
     const loginBtn = document.getElementById('admin-login-btn') as HTMLButtonElement;
 
-    let catalog: Array<{ title: string; id: string; thumb: string; hasDrive?: boolean; hasR2?: boolean }> = [];
+    let catalog: Array<{
+      title: string;
+      id: string;
+      thumb: string;
+      provider?: string;
+      cldSrc?: string;
+      driveId?: string;
+      r2Key?: string;
+      hasDrive?: boolean;
+      hasR2?: boolean;
+    }> = [];
     let defaultColors: any[] = [];
     let defaultCollections: any[] = [];
     try { catalog = JSON.parse(app.dataset.catalog || '[]'); } catch {}
@@ -1787,6 +2119,11 @@ const catalogItems = sortGalleryNewestFirst(
     let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
     let state: any = null;
     let workingPinnedCodes: string[] = [];
+    let workingSeoTiers: { tier1: string[]; tier2: string[]; tier3: string[] } = {
+      tier1: [],
+      tier2: [],
+      tier3: [],
+    };
     let custPage = 1;
     const CUST_PER_PAGE = 25;
     let pcPollTimer: number | null = null;
@@ -2037,6 +2374,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderOverview();
       renderPinnedPanel();
       renderStorageAndStudioPanel();
+      renderQuickUploadsPanel();
       renderLuckyForm();
       renderMarketingForm();
       renderPromoLinks();
@@ -2047,6 +2385,470 @@ const catalogItems = sortGalleryNewestFirst(
       renderPcSync();
       updateUtmPreview();
     }
+
+    // ==================== QUICK UPLOAD PANEL (FILES / FOLDER -> GOOGLE DRIVE -> LIVE WEB) ====================
+    interface QuickQueueItem {
+      id: string;
+      file: File;
+      fileName: string;
+      relPath: string;
+      previewUrl: string;
+      category: string;
+      duplicateOf: string | null;
+      status: 'ready' | 'duplicate' | 'uploading' | 'done' | 'skipped' | 'error';
+      note?: string;
+    }
+
+    let quQueue: QuickQueueItem[] = [];
+    let quUploading = false;
+
+    function extractStemSimple(name: string): string {
+      return String(name || '').trim().replace(/\.[^.]+$/, '').toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function extractExplicitCodeFromName(name: string): string {
+      const stem = extractStemSimple(name);
+      if (!stem) return '';
+      const p = stem.match(/^0*(\d{1,5})$/);
+      if (p) {
+        const n = Number.parseInt(p[1], 10);
+        return n > 0 ? `ITSME-${String(n).padStart(3, '0')}` : '';
+      }
+      const m = stem.match(/^itsme[-_\s]*0*(\d{1,5})(?:_[a-f0-9]{6,})?$/i);
+      if (m) {
+        const n = Number.parseInt(m[1], 10);
+        return n > 0 ? `ITSME-${String(n).padStart(3, '0')}` : '';
+      }
+      return '';
+    }
+
+    function detectCategoryFromRelPath(relPath: string, fallbackCat: string): string {
+      const parts = String(relPath || '').split(/[\\/]+/).filter(Boolean);
+      // Inspect parent folder segments from innermost outward (skip filename itself)
+      for (let i = parts.length - 2; i >= 0; i--) {
+        const seg = parts[i].replace(/\[([^\]]+)\]/g, ' $1 ').trim();
+        const bracketMatch = parts[i].match(/\[([^\]]+)\]/);
+        if (bracketMatch) {
+          const bySlug = findStyleMeta(bracketMatch[1]);
+          if (bySlug) return bySlug.en;
+        }
+        const byName = findStyleMeta(seg);
+        if (byName) return byName.en;
+      }
+      return fallbackCat || 'Unisex';
+    }
+
+    function buildExistingDuplicateSets() {
+      const codes = new Set<string>();
+      const stems = new Set<string>();
+      let maxNum = 0;
+
+      const trackCode = (raw: string) => {
+        const norm = normalizeCode(raw);
+        if (!norm) return;
+        codes.add(norm);
+        const m = norm.match(/^ITSME-(\d+)$/i);
+        if (m) {
+          const n = Number.parseInt(m[1], 10);
+          if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+        }
+      };
+
+      for (const c of catalog) {
+        trackCode(c.title);
+        stems.add(extractStemSimple(c.title));
+      }
+      const uploaded: any[] = Array.isArray(state?.quickUploads) ? state.quickUploads : [];
+      for (const u of uploaded) {
+        trackCode(u.title);
+        if (u.originalFileName) stems.add(extractStemSimple(u.originalFileName));
+      }
+      const mediaMap = state?.storage?.compactMap || {};
+      for (const k of Object.keys(mediaMap)) {
+        trackCode(k);
+      }
+
+      return { codes, stems, maxNum };
+    }
+
+    async function compressImageToWebpBase64(file: File): Promise<{ base64: string; mimeType: string; kb: number }> {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
+        reader.readAsDataURL(file);
+      });
+
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('Ảnh không hợp lệ'));
+          im.src = dataUrl;
+        });
+
+        const maxDim = 1200;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || 800) * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img, 0, 0, w, h);
+
+        let outUrl = canvas.toDataURL('image/webp', 0.88);
+        let mimeType = 'image/webp';
+        if (!outUrl.startsWith('data:image/webp')) {
+          outUrl = canvas.toDataURL('image/png');
+          mimeType = 'image/png';
+        }
+        const b64 = outUrl.split(',')[1] || '';
+        return { base64: b64, mimeType, kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)) };
+      } catch {
+        const b64 = dataUrl.split(',')[1] || '';
+        return { base64: b64, mimeType: file.type || 'image/webp', kb: Math.max(1, Math.round(file.size / 1024)) };
+      }
+    }
+
+    function renderQuickQueue() {
+      const wrap = document.getElementById('qu-queue-wrap');
+      const listEl = document.getElementById('qu-queue-list');
+      const sumEl = document.getElementById('qu-queue-summary');
+      const startBtn = document.getElementById('qu-start-upload-btn') as HTMLButtonElement | null;
+      if (!wrap || !listEl || !sumEl) return;
+
+      wrap.classList.toggle('hidden', quQueue.length === 0);
+      if (quQueue.length === 0) return;
+
+      const readyCount = quQueue.filter((x) => x.status === 'ready').length;
+      const dupCount = quQueue.filter((x) => x.status === 'duplicate' || x.status === 'skipped').length;
+      const doneCount = quQueue.filter((x) => x.status === 'done').length;
+
+      sumEl.textContent = `Đã chọn ${quQueue.length} ảnh: ${readyCount} ảnh mới sẵn sàng tải • ${dupCount} ảnh trùng tên tự bỏ qua${doneCount > 0 ? ` • ${doneCount} đã tải lên Drive` : ''}`;
+      if (startBtn) {
+        startBtn.disabled = quUploading || readyCount === 0;
+        startBtn.textContent = quUploading
+          ? '⏳ Đang tải lên Google Drive...'
+          : `⬆️ Tải ${readyCount} ảnh mới lên Google Drive`;
+      }
+
+      listEl.innerHTML = quQueue
+        .map((q) => {
+          const badge =
+            q.status === 'duplicate' || q.status === 'skipped'
+              ? '<span class="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">⏭️ Bỏ qua (trùng)</span>'
+              : q.status === 'done'
+                ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">✅ Đã lưu Drive</span>'
+                : q.status === 'uploading'
+                  ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">⏳ Đang tải...</span>'
+                  : q.status === 'error'
+                    ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">❌ Lỗi</span>'
+                    : '<span class="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent">🆕 Sẵn sàng</span>';
+          return `
+            <div class="flex items-center gap-2 rounded-xl border ${q.status === 'duplicate' || q.status === 'skipped' ? 'border-amber-400/30 opacity-75' : 'border-rule'} bg-paper-2/70 p-2 text-xs">
+              <img src="${esc(q.previewUrl)}" alt="" class="h-11 w-11 shrink-0 rounded-lg border border-rule bg-paper object-contain p-0.5" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-ink" title="${esc(q.relPath)}">${esc(q.fileName)}</p>
+                <p class="truncate text-[10px] text-muted">${esc(q.note || q.category)}</p>
+                <div class="mt-0.5">${badge}</div>
+              </div>
+              ${!quUploading ? `<button type="button" data-qu-rem="${esc(q.id)}" class="cursor-pointer px-1 text-xs text-muted hover:text-red-400">✕</button>` : ''}
+            </div>
+          `;
+        })
+        .join('');
+
+      listEl.querySelectorAll<HTMLButtonElement>('[data-qu-rem]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.quRem;
+          const found = quQueue.find((x) => x.id === id);
+          if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl);
+          quQueue = quQueue.filter((x) => x.id !== id);
+          renderQuickQueue();
+        });
+      });
+    }
+
+    function addFilesToQuickQueue(fileList: FileList | File[]) {
+      const files = Array.from(fileList).filter(
+        (f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif|jfif)$/i.test(f.name),
+      );
+      if (files.length === 0) {
+        toast('⚠️ Không tìm thấy file ảnh hợp lệ (PNG/JPG/WebP/AVIF)!');
+        return;
+      }
+
+      const defaultCat = (document.getElementById('qu-default-cat') as HTMLSelectElement | null)?.value || 'Unisex';
+      const existing = buildExistingDuplicateSets();
+      const batchStems = new Set(quQueue.map((x) => extractStemSimple(x.fileName)));
+
+      for (const f of files) {
+        const stem = extractStemSimple(f.name);
+        if (batchStems.has(stem)) continue;
+        batchStems.add(stem);
+
+        const explicitCode = extractExplicitCodeFromName(f.name);
+        let duplicateOf: string | null = null;
+        if (existing.stems.has(stem)) duplicateOf = `tên file "${f.name}"`;
+        else if (explicitCode && existing.codes.has(explicitCode)) duplicateOf = `mã ${explicitCode}`;
+
+        const relPath = (f as any).webkitRelativePath || f.name;
+        const detectedCat = detectCategoryFromRelPath(relPath, defaultCat);
+
+        quQueue.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          file: f,
+          fileName: f.name,
+          relPath,
+          previewUrl: URL.createObjectURL(f),
+          category: detectedCat,
+          duplicateOf,
+          status: duplicateOf ? 'duplicate' : 'ready',
+          note: duplicateOf ? `Trùng ${duplicateOf} — bỏ qua (dùng Change-Pic để thay)` : `Danh mục: ${detectedCat}`,
+        });
+      }
+
+      renderQuickQueue();
+    }
+
+    function renderQuickUploadsPanel() {
+      const list: any[] = Array.isArray(state?.quickUploads) ? state.quickUploads : [];
+      const tabBadge = document.getElementById('adm-tab-qu-count');
+      if (tabBadge) tabBadge.textContent = String(list.length);
+
+      const drafts = list.filter((x) => x.status === 'draft');
+      const published = list.filter((x) => x.status === 'published');
+      const hidden = list.filter((x) => x.status === 'hidden');
+
+      const statsEl = document.getElementById('qu-stats-line');
+      if (statsEl) {
+        statsEl.textContent = `Tổng ${list.length} mẫu Upload nhanh: 🟢 ${published.length} đang hiện trên Web • 🟡 ${drafts.length} chờ đẩy ra Web • ⚪ ${hidden.length} đang ẩn`;
+      }
+
+      const pubBtn = document.getElementById('qu-publish-all-btn') as HTMLButtonElement | null;
+      const pubLbl = document.getElementById('qu-publish-btn-label');
+      if (pubBtn && pubLbl) {
+        pubBtn.disabled = drafts.length === 0;
+        pubLbl.textContent =
+          drafts.length > 0
+            ? `Cập nhật ${drafts.length} ảnh mới ra giao diện Web ngay`
+            : 'Tất cả ảnh đã hiện trên Web ✓';
+      }
+
+      const wrap = document.getElementById('qu-uploaded-list');
+      if (!wrap) return;
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-rule bg-paper/60 p-6 text-center text-xs text-muted">Chưa có mẫu nào được tải qua ô Upload nhanh. Hãy chọn 1 vài ảnh hoặc 1 folder mới ở phía trên — lưu thẳng vào Google Drive và bấm nút xanh để hiện lên Web ngay lập tức!</div>`;
+        return;
+      }
+
+      const homeBase = (app.dataset.homeUrl || '/').replace(/\/+$/, '');
+      wrap.innerHTML = list
+        .map((item) => {
+          const thumbSrc = item.driveId
+            ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(item.driveId)}=w320`
+            : '';
+          const statusPill =
+            item.status === 'published'
+              ? '<span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">🟢 Đang hiện Web</span>'
+              : item.status === 'hidden'
+                ? '<span class="rounded-full bg-slate-500/20 px-2 py-0.5 text-[10px] font-semibold text-muted">⚪ Đang ẩn</span>'
+                : '<span class="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">🟡 Đã lưu Drive (Chờ đẩy Web)</span>';
+          const toggleOp = item.status === 'published' ? 'hide' : 'publish';
+          const toggleLabel = item.status === 'published' ? 'Ẩn' : '🚀 Hiện Web';
+          return `
+            <div class="flex flex-col gap-2 rounded-xl border ${item.status === 'draft' ? 'border-amber-400/50' : 'border-rule'} bg-paper p-3 text-xs">
+              <div class="flex items-center gap-2.5">
+                <a href="${esc(homeBase)}/xem?code=${encodeURIComponent(item.title)}" target="_blank" rel="noopener noreferrer" class="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-rule bg-paper-2 p-1">
+                  <img src="${esc(thumbSrc)}" alt="${esc(item.title)}" class="h-full w-full object-contain" loading="lazy" />
+                </a>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-mono font-bold text-ink">${esc(item.title)}</span>
+                  </div>
+                  <p class="truncate text-[10px] text-muted" title="${esc(item.originalFileName)}">File: ${esc(item.originalFileName || '—')}</p>
+                  <p class="truncate text-[10px] text-accent">${esc((item.categories || []).join(', '))}</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 border-t border-rule/60 pt-2">
+                ${statusPill}
+                <div class="flex items-center gap-1">
+                  <a href="${esc(homeBase)}/xem?code=${encodeURIComponent(item.title)}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-rule bg-paper-2 px-2 py-1 text-[10px] text-ink hover:border-accent">Xem ↗</a>
+                  <button type="button" data-qu-op="${toggleOp}" data-qu-code="${esc(item.title)}" class="cursor-pointer rounded-lg border border-accent/50 bg-accent/12 px-2 py-1 text-[10px] font-semibold text-accent hover:bg-accent hover:text-paper">${toggleLabel}</button>
+                  <button type="button" data-qu-op="delete" data-qu-code="${esc(item.title)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10px] text-red-400 hover:bg-red-500/20">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      wrap.querySelectorAll<HTMLButtonElement>('[data-qu-op]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const code = btn.dataset.quCode || '';
+          const op = btn.dataset.quOp || '';
+          if (op === 'delete' && !confirm(`Xóa mẫu ${code} khỏi danh sách hiển thị Web (và đưa file Drive vào thùng rác)?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({
+              action: 'adminManageQuickUpload',
+              code,
+              operation: op,
+              trashDriveFile: op === 'delete',
+            });
+            state.quickUploads = res.quickUploads;
+            clearPublicSiteCaches();
+            renderQuickUploadsPanel();
+            toast(
+              op === 'publish'
+                ? `🚀 Đã bật hiển thị ${code} trên giao diện Web người dùng!`
+                : op === 'hide'
+                  ? `Đã tạm ẩn ${code} khỏi giao diện Web`
+                  : `Đã xóa mẫu ${code}`,
+            );
+          } catch (err: any) {
+            toast(`❌ ${err.message}`);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+
+    const quFilesInput = document.getElementById('qu-files-input') as HTMLInputElement | null;
+    const quFolderInput = document.getElementById('qu-folder-input') as HTMLInputElement | null;
+    const quDropzone = document.getElementById('qu-dropzone');
+
+    document.getElementById('qu-pick-files-btn')?.addEventListener('click', () => quFilesInput?.click());
+    document.getElementById('qu-pick-folder-btn')?.addEventListener('click', () => quFolderInput?.click());
+    quFilesInput?.addEventListener('change', () => {
+      if (quFilesInput.files) addFilesToQuickQueue(quFilesInput.files);
+      quFilesInput.value = '';
+    });
+    quFolderInput?.addEventListener('change', () => {
+      if (quFolderInput.files) addFilesToQuickQueue(quFolderInput.files);
+      quFolderInput.value = '';
+    });
+
+    if (quDropzone) {
+      quDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        quDropzone.classList.add('border-emerald-400', 'bg-emerald-500/10');
+      });
+      quDropzone.addEventListener('dragleave', () => {
+        quDropzone.classList.remove('border-emerald-400', 'bg-emerald-500/10');
+      });
+      quDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        quDropzone.classList.remove('border-emerald-400', 'bg-emerald-500/10');
+        if (e.dataTransfer?.files?.length) addFilesToQuickQueue(e.dataTransfer.files);
+      });
+    }
+
+    document.getElementById('qu-clear-queue-btn')?.addEventListener('click', () => {
+      if (quUploading) return;
+      quQueue.forEach((q) => { if (q.previewUrl) URL.revokeObjectURL(q.previewUrl); });
+      quQueue = [];
+      renderQuickQueue();
+    });
+
+    document.getElementById('qu-start-upload-btn')?.addEventListener('click', async () => {
+      const readyItems = quQueue.filter((x) => x.status === 'ready');
+      if (readyItems.length === 0 || quUploading) return;
+
+      quUploading = true;
+      const barWrap = document.getElementById('qu-progress-bar-wrap');
+      const barEl = document.getElementById('qu-progress-bar');
+      const progTxt = document.getElementById('qu-progress-text');
+      barWrap?.classList.remove('hidden');
+
+      const autoPublish = Boolean((document.getElementById('qu-auto-publish') as HTMLInputElement | null)?.checked);
+      const batchLabel = ((document.getElementById('qu-batch-note') as HTMLInputElement | null)?.value || '').trim();
+      const existing = buildExistingDuplicateSets();
+      const knownCodes = Array.from(existing.codes);
+      const tier1Kws = workingSeoTiers.tier1.slice(0, 4);
+      const autoDesc = state?.marketing?.autoDescTemplate || '';
+
+      let uploaded = 0;
+      let skipped = 0;
+      let failed = 0;
+
+      for (let i = 0; i < readyItems.length; i++) {
+        const item = readyItems[i];
+        item.status = 'uploading';
+        renderQuickQueue();
+        if (progTxt) progTxt.textContent = `⏳ Đang nén & lưu lên Google Drive (${i + 1}/${readyItems.length}): ${item.fileName}...`;
+        if (barEl) barEl.style.width = `${Math.round((i / readyItems.length) * 100)}%`;
+
+        try {
+          const compressed = await compressImageToWebpBase64(item.file);
+          const res = await apiPost({
+            action: 'adminQuickUploadToDrive',
+            fileName: item.fileName,
+            mimeType: compressed.mimeType,
+            base64: compressed.base64,
+            categories: [item.category],
+            keywords: [...tier1Kws, item.category],
+            description: autoDesc,
+            batchLabel,
+            autoPublish,
+            knownCodes,
+            minBaseCounter: existing.maxNum,
+          });
+
+          if (res.skipped) {
+            item.status = 'skipped';
+            item.note = res.message || 'Đã tồn tại — bỏ qua';
+            skipped++;
+          } else if (res.item) {
+            item.status = 'done';
+            item.note = `Đã lưu ${res.item.title} (${compressed.kb} KB) lên Google Drive`;
+            knownCodes.push(res.item.title);
+            if (!Array.isArray(state.quickUploads)) state.quickUploads = [];
+            state.quickUploads.unshift(res.item);
+            uploaded++;
+          }
+        } catch (err: any) {
+          item.status = 'error';
+          item.note = err?.message || 'Lỗi kết nối';
+          failed++;
+        }
+        renderQuickQueue();
+      }
+
+      if (barEl) barEl.style.width = '100%';
+      quUploading = false;
+      clearPublicSiteCaches();
+      renderQuickQueue();
+      renderQuickUploadsPanel();
+
+      if (progTxt) {
+        progTxt.textContent = `✅ Hoàn tất: +${uploaded} ảnh đã lưu Google Drive • ${skipped} trùng tên bỏ qua${failed > 0 ? ` • ${failed} lỗi` : ''}`;
+      }
+      toast(
+        autoPublish
+          ? `🚀 Đã tải ${uploaded} ảnh lên Google Drive và bật hiển thị ngay lên Web! (${skipped} trùng tên bỏ qua)`
+          : `✅ Đã lưu ${uploaded} ảnh mới vào Google Drive! Bấm nút xanh "Cập nhật ảnh ra giao diện Web" để hiện lên màn hình khách xem.`,
+      );
+    });
+
+    document.getElementById('qu-publish-all-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('qu-publish-all-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await apiPost({ action: 'adminPublishQuickUploads' });
+        state.quickUploads = res.quickUploads;
+        clearPublicSiteCaches();
+        renderQuickUploadsPanel();
+        toast(`🚀 Đã cập nhật ${res.publishedCount || 0} ảnh mới ra giao diện Web người dùng thành công!`);
+      } catch (err: any) {
+        toast(`❌ ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     // ==================== PINNED TOP DESIGNS PANEL ====================
     function renderPinnedCards() {
@@ -2062,7 +2864,7 @@ const catalogItems = sortGalleryNewestFirst(
         .map((code, idx) => {
           const item = catalogMap.get(code.toUpperCase());
           const thumbHtml = item?.thumb
-            ? `<img src="${esc(item.thumb)}" alt="${esc(code)}" class="h-12 w-12 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-1" />`
+            ? `<img src="${esc(item.thumb)}" alt="${esc(code)}" data-multi-cdn-img data-cdn-provider="${esc(item.provider || 'r2')}" data-code="${esc(code)}" data-cld-src="${esc(item.cldSrc || '')}" data-drive-id="${esc(item.driveId || '')}" data-r2-key="${esc(item.r2Key || '')}" data-width="220" class="h-12 w-12 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-1" />`
             : `<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-rule bg-paper-2 text-xs font-bold text-accent">#${idx + 1}</div>`;
           return `
             <div class="flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-paper p-2.5">
@@ -2108,6 +2910,7 @@ const catalogItems = sortGalleryNewestFirst(
           renderPinnedCards();
         });
       });
+      applyMultiCdnToContainer(wrap, state?.storage || null);
     }
 
     function renderPinnedPanel() {
@@ -2217,9 +3020,104 @@ const catalogItems = sortGalleryNewestFirst(
       wrap.appendChild(row);
     }
 
+    function checkStorageDomainWarnings() {
+      const r2Input = (document.getElementById('st-r2-url') as HTMLInputElement | null)?.value.trim() || '';
+      const wkInput = (document.getElementById('st-worker-url') as HTMLInputElement | null)?.value.trim() || '';
+      const warnBox = document.getElementById('st-domain-warn-box');
+      const warnText = document.getElementById('st-domain-warn-text');
+      if (!warnBox || !warnText) return;
+
+      const warnings: string[] = [];
+      if (isPrivateR2S3Endpoint(r2Input) || isPrivateR2S3Endpoint(wkInput)) {
+        warnings.push('🚫 Tuyệt đối KHÔNG dán link *.r2.cloudflarestorage.com vào Frontend! Chỉ dùng Public Custom Domain https://img.itsme.style.');
+      }
+      if (/^https?:\/\/cdn\.itsme\.style/i.test(r2Input)) {
+        warnings.push('⚠️ Phát hiện tráo nhầm domain: R2 Public Domain đang là cdn.itsme.style (chưa hoạt động) — domain R2 chuẩn đang chạy là https://img.itsme.style!');
+      }
+      if (/^https?:\/\/img\.itsme\.style/i.test(wkInput)) {
+        warnings.push('⚠️ Ô Cloudflare Worker Cache Google Drive đang điền nhầm https://img.itsme.style (đây là domain của R2). Hãy để trống hoặc dùng domain Worker riêng (vd: https://cdn.itsme.style)!');
+      }
+
+      if (warnings.length > 0) {
+        warnText.textContent = warnings.join(' ');
+        warnBox.classList.remove('hidden');
+        warnBox.classList.add('flex');
+      } else {
+        warnBox.classList.add('hidden');
+        warnBox.classList.remove('flex');
+      }
+    }
+
+    function updateStorageStatusIndicators(st: any) {
+      const configured: StorageProvider =
+        st?.activeProvider === 'cloudinary' || st?.activeProvider === 'gdrive' || st?.activeProvider === 'r2'
+          ? st.activeProvider
+          : DEFAULT_STORAGE_CONFIG.activeProvider;
+      const runtime = st?.runtimeStatus || {};
+      const browserCdn = (window as any).__ITSME_CDN_STATUS__ || null;
+
+      const isFailover =
+        runtime.mode === 'auto-failover' ||
+        runtime.mode === 'all-failed' ||
+        browserCdn?.mode === 'auto-failover' ||
+        browserCdn?.mode === 'all-failed';
+
+      const actualProv =
+        (isFailover ? runtime.activeProvider || browserCdn?.activeProvider : configured) || configured;
+      const provInfo =
+        actualProv === 'r2' || actualProv === 'cloudinary' || actualProv === 'gdrive'
+          ? PROVIDER_LABELS[actualProv as StorageProvider]
+          : { vi: 'Placeholder lỗi 3/3 nguồn', short: 'Lỗi 3/3 nguồn' };
+
+      const fbList = Array.isArray(st?.fallbackOrder) && st.fallbackOrder.length > 0
+        ? st.fallbackOrder.join(' → ')
+        : DEFAULT_STORAGE_CONFIG.fallbackOrder.join(' → ');
+
+      const topBadge = document.getElementById('adm-cdn-badge');
+      if (topBadge) {
+        if (isFailover) {
+          topBadge.textContent = `⚠️ Tự dự phòng: ${provInfo.short}`;
+          topBadge.className =
+            'inline-flex items-center gap-1 rounded-full border border-red-400/60 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-300';
+        } else {
+          const icon = configured === 'r2' ? '🚀' : configured === 'cloudinary' ? '⚡' : '📁';
+          topBadge.textContent = `${icon} CDN: ${provInfo.short}`;
+          topBadge.className =
+            'inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300';
+        }
+      }
+
+      const box = document.getElementById('st-live-status-box');
+      const titleEl = document.getElementById('st-live-status-title');
+      const detailEl = document.getElementById('st-live-status-detail');
+      const timeEl = document.getElementById('st-live-status-time');
+
+      if (box && titleEl && detailEl) {
+        if (isFailover) {
+          box.className =
+            'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/60 bg-amber-400/12 px-4 py-3 text-xs';
+          titleEl.className = 'font-semibold text-amber-300';
+          titleEl.textContent =
+            runtime.message ||
+            `⚠️ Tự động chuyển nguồn ảnh sang ${provInfo.vi} (do ${PROVIDER_LABELS[configured].short} tạm gặp sự cố!)`;
+          detailEl.textContent = `Cấu hình gốc: ${PROVIDER_LABELS[configured].short} • Chuỗi dự phòng: ${fbList}. Kiểm tra lại domain hoặc lưu lại cấu hình sau khi khắc phục.`;
+        } else {
+          box.className =
+            'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 text-xs';
+          titleEl.className = 'font-semibold text-emerald-300';
+          titleEl.textContent =
+            runtime.message || `🟢 Đang dùng nguồn ảnh: ${provInfo.vi} (Ổn định — Thủ công)`;
+          detailEl.textContent = `Domain R2 Public: ${st?.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl} • Chuỗi dự phòng an toàn: ${fbList}`;
+        }
+        if (timeEl) {
+          timeEl.textContent = runtime.updatedAt ? `Cập nhật: ${runtime.updatedAt}` : 'Sheet 05 (B49:B50)';
+        }
+      }
+    }
+
     function renderStorageAndStudioPanel() {
       const st = state.storage || {};
-      const activeProv = st.activeProvider || 'cloudinary';
+      const activeProv = st.activeProvider || DEFAULT_STORAGE_CONFIG.activeProvider;
       document.querySelectorAll<HTMLInputElement>('input[name="st-provider"]').forEach((r) => {
         r.checked = r.value === activeProv;
         r.closest('.st-provider-card')?.classList.toggle('border-accent', r.checked);
@@ -2231,8 +3129,15 @@ const catalogItems = sortGalleryNewestFirst(
         if (el) el.value = String(v ?? '');
       };
       setVal('st-worker-url', st.gdriveWorkerUrl || '');
-      setVal('st-r2-url', st.r2PublicUrl || '');
-      setVal('st-fallback', Array.isArray(st.fallbackOrder) ? st.fallbackOrder.join(',') : 'cloudinary,gdrive,r2');
+      setVal('st-r2-url', st.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl);
+      setVal(
+        'st-fallback',
+        Array.isArray(st.fallbackOrder) && st.fallbackOrder.length > 0
+          ? st.fallbackOrder.join(',')
+          : DEFAULT_STORAGE_CONFIG.fallbackOrder.join(','),
+      );
+      checkStorageDomainWarnings();
+      updateStorageStatusIndicators(st);
 
       const ms = st.mediaStats || {};
       const totalCatalog = catalog.length;
@@ -2241,7 +3146,7 @@ const catalogItems = sortGalleryNewestFirst(
       const setTxt = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       setTxt('st-stat-cld', `✅ Đang sẵn sàng: ${totalCatalog}/${totalCatalog} mẫu`);
       setTxt('st-stat-drv', driveTotal > 0 ? `✅ Đã ánh xạ Drive: ${driveTotal}/${totalCatalog} mẫu` : `ℹ️ Chưa đồng bộ (chạy 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat phím 1)`);
-      setTxt('st-stat-r2', r2Total > 0 ? `✅ Đã chuyển sang R2: ${r2Total}/${totalCatalog} mẫu` : `🧰 Khung sẵn sàng (chạy phím 2 khi đã bật R2)`);
+      setTxt('st-stat-r2', r2Total > 0 ? `✅ Đã đẩy lên R2: ${r2Total}/${totalCatalog} mẫu` : `🧰 Chưa đồng bộ R2 (chạy phím 2)`);
 
       const folders = state.driveFolders || {};
       const setHref = (id: string, url?: string) => {
@@ -2277,6 +3182,19 @@ const catalogItems = sortGalleryNewestFirst(
       }
     }
 
+    document.getElementById('st-r2-url')?.addEventListener('input', checkStorageDomainWarnings);
+    document.getElementById('st-worker-url')?.addEventListener('input', checkStorageDomainWarnings);
+    document.getElementById('st-fix-domain-btn')?.addEventListener('click', () => {
+      const r2El = document.getElementById('st-r2-url') as HTMLInputElement | null;
+      const wkEl = document.getElementById('st-worker-url') as HTMLInputElement | null;
+      if (r2El) r2El.value = DEFAULT_STORAGE_CONFIG.r2PublicUrl;
+      if (wkEl && (/^https?:\/\/img\.itsme\.style/i.test(wkEl.value.trim()) || isPrivateR2S3Endpoint(wkEl.value))) {
+        wkEl.value = '';
+      }
+      checkStorageDomainWarnings();
+      toast('✅ Đã chuẩn hóa R2 Public Domain = https://img.itsme.style — hãy bấm Lưu Công tắc 3 Nền Tảng!');
+    });
+
     document.querySelectorAll<HTMLInputElement>('input[name="st-provider"]').forEach((r) => {
       r.addEventListener('change', () => {
         document.querySelectorAll<HTMLInputElement>('input[name="st-provider"]').forEach((x) => {
@@ -2307,23 +3225,48 @@ const catalogItems = sortGalleryNewestFirst(
 
     document.getElementById('st-save-btn')?.addEventListener('click', async () => {
       const btn = document.getElementById('st-save-btn') as HTMLButtonElement;
+      const r2PublicUrl = ((document.getElementById('st-r2-url') as HTMLInputElement)?.value || '').trim();
+      const gdriveWorkerUrl = ((document.getElementById('st-worker-url') as HTMLInputElement)?.value || '').trim();
+      const fallbackOrder = ((document.getElementById('st-fallback') as HTMLInputElement)?.value || 'r2,cloudinary,gdrive').trim();
+
+      if (isPrivateR2S3Endpoint(r2PublicUrl) || isPrivateR2S3Endpoint(gdriveWorkerUrl)) {
+        toast('❌ Bảo mật: Không được nhập link *.r2.cloudflarestorage.com vào Frontend! Chỉ dùng https://img.itsme.style.');
+        return;
+      }
+      if (/cfat_/i.test(r2PublicUrl) || /cfat_/i.test(gdriveWorkerUrl)) {
+        toast('❌ Bảo mật: Không được nhập API Token (cfat_...) vào cấu hình công khai!');
+        return;
+      }
+
       btn.disabled = true;
       try {
         const activeProvider =
-          (document.querySelector('input[name="st-provider"]:checked') as HTMLInputElement)?.value || 'cloudinary';
+          ((document.querySelector('input[name="st-provider"]:checked') as HTMLInputElement)?.value as StorageProvider) ||
+          'r2';
         const res = await apiPost({
           action: 'adminSaveStorage',
           data: {
             activeProvider,
-            gdriveWorkerUrl: (document.getElementById('st-worker-url') as HTMLInputElement)?.value || '',
-            r2PublicUrl: (document.getElementById('st-r2-url') as HTMLInputElement)?.value || '',
-            fallbackOrder: (document.getElementById('st-fallback') as HTMLInputElement)?.value || 'cloudinary,gdrive,r2',
+            gdriveWorkerUrl,
+            r2PublicUrl: r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl,
+            fallbackOrder: fallbackOrder || 'r2,cloudinary,gdrive',
           },
         });
         state.storage = res.storage;
+        const provLabel = PROVIDER_LABELS[activeProvider]?.vi || activeProvider.toUpperCase();
+        if (!state.storage.runtimeStatus) {
+          state.storage.runtimeStatus = {
+            mode: 'manual',
+            configuredProvider: activeProvider,
+            activeProvider,
+            message: `🟢 Thủ công: Đang dùng ${provLabel} (lưu lúc ${new Date().toLocaleTimeString('vi-VN')})`,
+            updatedAt: new Date().toLocaleString('vi-VN'),
+          };
+        }
         clearPublicSiteCaches();
         renderStorageAndStudioPanel();
-        toast(`✅ Đã bật nguồn lưu trữ ảnh "${activeProvider.toUpperCase()}" trên Website & Google Sheet!`);
+        renderPinnedCards();
+        toast(`✅ Đã chuyển nguồn ảnh chính sang ${provLabel} — trạng thái đã kích hoạt trên Web & Google Sheet!`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -2517,7 +3460,13 @@ const catalogItems = sortGalleryNewestFirst(
       setVal('mk-ann-cta-url', mk.announcement?.ctaUrl);
 
       setVal('mk-hot-kw', (mk.hotKeywords || []).join(', '));
-      setVal('mk-seo-kw', (mk.seoKeywords || []).join(', '));
+      workingSeoTiers = parseSeoKeywordTiers(
+        typeof mk.seoKeywordsRaw === 'string' && mk.seoKeywordsRaw.trim()
+          ? mk.seoKeywordsRaw
+          : mk.seoKeywords || [],
+        mk.seoKeywordTiers || null,
+      );
+      renderSeoTierManager();
       setVal('mk-auto-desc', mk.autoDescTemplate);
 
       setChk('mk-trust-enabled', mk.trustBar?.enabled !== false);
@@ -2898,6 +3847,191 @@ const catalogItems = sortGalleryNewestFirst(
       }
     });
 
+    // ==================== 3-TIER INTERNATIONAL SEO KEYWORD MANAGER ====================
+    type SeoTierKey = 'tier1' | 'tier2' | 'tier3';
+
+    function dedupeSeoTiers() {
+      const seen = new Set<string>();
+      const clean = (arr: string[]) => {
+        const out: string[] = [];
+        for (const raw of arr) {
+          const k = String(raw || '').trim();
+          if (!k) continue;
+          const low = k.toLowerCase();
+          if (seen.has(low)) continue;
+          seen.add(low);
+          out.push(k);
+        }
+        return out;
+      };
+      workingSeoTiers = {
+        tier1: clean(workingSeoTiers.tier1),
+        tier2: clean(workingSeoTiers.tier2),
+        tier3: clean(workingSeoTiers.tier3),
+      };
+    }
+
+    function renderSeoTierManager() {
+      dedupeSeoTiers();
+      const rawArea = document.getElementById('mk-seo-kw') as HTMLTextAreaElement | null;
+      if (rawArea) rawArea.value = serializeSeoKeywordTiers(workingSeoTiers);
+
+      const total =
+        workingSeoTiers.tier1.length + workingSeoTiers.tier2.length + workingSeoTiers.tier3.length;
+      const totalEl = document.getElementById('seo-total-count');
+      if (totalEl) totalEl.textContent = String(total);
+
+      const t1Badge = document.getElementById('seo-t1-badge');
+      if (t1Badge) {
+        const n = workingSeoTiers.tier1.length;
+        t1Badge.textContent = n <= 10 ? `${n}/10 ✓ Chuẩn vàng` : `${n}/10 ⚠️ Hơi nhiều`;
+      }
+      const t2Badge = document.getElementById('seo-t2-badge');
+      if (t2Badge) {
+        const n = workingSeoTiers.tier2.length;
+        t2Badge.textContent = n <= 25 ? `${n}/25 ✓ Tối ưu` : `${n}/25 ⚠️ Nên giãn`;
+      }
+      const t3Badge = document.getElementById('seo-t3-badge');
+      if (t3Badge) t3Badge.textContent = `${workingSeoTiers.tier3.length} từ`;
+
+      const t3Filter = ((document.getElementById('seo-t3-filter') as HTMLInputElement | null)?.value || '')
+        .trim()
+        .toLowerCase();
+
+      const renderTierList = (tier: SeoTierKey, wrapId: string, pillClass: string) => {
+        const wrap = document.getElementById(wrapId);
+        if (!wrap) return;
+        const list = workingSeoTiers[tier];
+        const filtered =
+          tier === 'tier3' && t3Filter
+            ? list.filter((k) => k.toLowerCase().includes(t3Filter))
+            : list;
+
+        if (filtered.length === 0) {
+          wrap.innerHTML = `<span class="text-[11px] italic text-muted/70">${
+            tier === 'tier3' && t3Filter ? 'Không có từ khóa khớp bộ lọc.' : 'Chưa có từ khóa — nhập ở ô phía trên để thêm.'
+          }</span>`;
+          return;
+        }
+
+        const otherTiers: Array<{ key: SeoTierKey; lbl: string }> = (
+          [
+            { key: 'tier1', lbl: 'C1' },
+            { key: 'tier2', lbl: 'C2' },
+            { key: 'tier3', lbl: 'C3' },
+          ] as Array<{ key: SeoTierKey; lbl: string }>
+        ).filter((x) => x.key !== tier);
+
+        wrap.innerHTML = filtered
+          .map((kw) => {
+            const moveBtns = otherTiers
+              .map(
+                (o) =>
+                  `<button type="button" data-seo-move-from="${tier}" data-seo-move-to="${o.key}" data-seo-kw="${esc(kw)}" title="Chuyển sang ${o.lbl}" class="cursor-pointer rounded px-1 text-[9px] font-bold opacity-65 hover:bg-paper hover:opacity-100">${o.lbl}</button>`,
+              )
+              .join('');
+            return `
+              <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${pillClass}">
+                <span class="max-w-[200px] truncate" title="${esc(kw)}">${esc(kw)}</span>
+                ${moveBtns}
+                <button type="button" data-seo-del-tier="${tier}" data-seo-kw="${esc(kw)}" title="Xóa" class="cursor-pointer pl-0.5 text-[10px] opacity-70 hover:text-red-400 hover:opacity-100">✕</button>
+              </span>
+            `;
+          })
+          .join('');
+
+        wrap.querySelectorAll<HTMLButtonElement>('[data-seo-del-tier]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const t = b.dataset.seoDelTier as SeoTierKey;
+            const targetKw = b.dataset.seoKw || '';
+            workingSeoTiers[t] = workingSeoTiers[t].filter((x) => x !== targetKw);
+            renderSeoTierManager();
+          });
+        });
+
+        wrap.querySelectorAll<HTMLButtonElement>('[data-seo-move-from]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const from = b.dataset.seoMoveFrom as SeoTierKey;
+            const to = b.dataset.seoMoveTo as SeoTierKey;
+            const targetKw = b.dataset.seoKw || '';
+            workingSeoTiers[from] = workingSeoTiers[from].filter((x) => x !== targetKw);
+            if (!workingSeoTiers[to].some((x) => x.toLowerCase() === targetKw.toLowerCase())) {
+              workingSeoTiers[to].unshift(targetKw);
+            }
+            renderSeoTierManager();
+          });
+        });
+      };
+
+      renderTierList('tier1', 'seo-t1-chips', 'border-amber-400/50 bg-amber-400/12 text-amber-200');
+      renderTierList('tier2', 'seo-t2-chips', 'border-cyan-400/45 bg-cyan-500/12 text-cyan-200');
+      renderTierList('tier3', 'seo-t3-chips', 'border-purple-400/45 bg-purple-500/12 text-purple-200');
+    }
+
+    const addSeoKeywordsToTier = (tier: SeoTierKey, inputId: string) => {
+      const inp = document.getElementById(inputId) as HTMLInputElement | null;
+      if (!inp) return;
+      const items = inp.value
+        .split(/[,;\n\r|]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (items.length === 0) return;
+      workingSeoTiers[tier].push(...items);
+      inp.value = '';
+      renderSeoTierManager();
+    };
+
+    document.querySelectorAll<HTMLButtonElement>('[data-seo-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.seoAdd as SeoTierKey;
+        const inpId = t === 'tier1' ? 'seo-t1-input' : t === 'tier2' ? 'seo-t2-input' : 'seo-t3-input';
+        addSeoKeywordsToTier(t, inpId);
+      });
+    });
+
+    (['tier1', 'tier2', 'tier3'] as SeoTierKey[]).forEach((t) => {
+      const inpId = t === 'tier1' ? 'seo-t1-input' : t === 'tier2' ? 'seo-t2-input' : 'seo-t3-input';
+      document.getElementById(inpId)?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addSeoKeywordsToTier(t, inpId);
+        }
+      });
+    });
+
+    document.getElementById('seo-t3-filter')?.addEventListener('input', () => renderSeoTierManager());
+
+    document.getElementById('seo-auto-classify-btn')?.addEventListener('click', () => {
+      const all = flattenSeoKeywordTiers(workingSeoTiers);
+      if (all.length === 0) {
+        toast('Chưa có từ khóa nào để phân loại!');
+        return;
+      }
+      workingSeoTiers = autoClassifySeoKeywords(all);
+      renderSeoTierManager();
+      toast(
+        `✨ Đã phân loại ${all.length} từ khóa chuẩn Quốc tế: Cấp 1 (${workingSeoTiers.tier1.length}) • Cấp 2 (${workingSeoTiers.tier2.length}) • Cấp 3 (${workingSeoTiers.tier3.length})! Bấm Lưu để áp dụng.`,
+      );
+    });
+
+    document.getElementById('seo-raw-toggle-btn')?.addEventListener('click', () => {
+      const rawWrap = document.getElementById('seo-raw-wrap');
+      if (!rawWrap) return;
+      const nowHidden = rawWrap.classList.toggle('hidden');
+      if (!nowHidden) {
+        const rawArea = document.getElementById('mk-seo-kw') as HTMLTextAreaElement | null;
+        if (rawArea) rawArea.value = serializeSeoKeywordTiers(workingSeoTiers);
+      }
+    });
+
+    document.getElementById('seo-raw-apply-btn')?.addEventListener('click', () => {
+      const rawArea = document.getElementById('mk-seo-kw') as HTMLTextAreaElement | null;
+      if (!rawArea) return;
+      workingSeoTiers = parseSeoKeywordTiers(rawArea.value);
+      renderSeoTierManager();
+      toast('✅ Đã đồng bộ danh sách từ khóa vào 3 Cấp!');
+    });
+
     document.getElementById('mk-ann-vi')?.addEventListener('input', updateBannerPreview);
     document.getElementById('mk-ann-cta-vi')?.addEventListener('input', updateBannerPreview);
     document.getElementById('mk-hot-kw')?.addEventListener('input', updateHotKwPreview);
@@ -3168,7 +4302,8 @@ const catalogItems = sortGalleryNewestFirst(
             ctaUrl: (document.getElementById('mk-ann-cta-url') as HTMLInputElement).value,
           },
           hotKeywords: (document.getElementById('mk-hot-kw') as HTMLInputElement).value,
-          seoKeywords: (document.getElementById('mk-seo-kw') as HTMLTextAreaElement).value,
+          seoKeywords: serializeSeoKeywordTiers(workingSeoTiers),
+          seoKeywordTiers: workingSeoTiers,
           autoDescTemplate: (document.getElementById('mk-auto-desc') as HTMLTextAreaElement).value,
           trustBar: {
             enabled: (document.getElementById('mk-trust-enabled') as HTMLInputElement).checked,
