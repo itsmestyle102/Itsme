@@ -250,15 +250,18 @@ const siteGraphSchema = {
         display: none !important;
       }
 
-      /* Coordinate bottom-left floating popups so Promo Toast & Survey Dock never collide */
-      body[data-survey-dock-active='true'] #itsme-promo-toast,
-      body[data-survey-dock-active='true'] #itsme-promo-toast-tab {
-        bottom: 5.25rem;
+      /* Coordinate bottom-left floating stack:
+         Flash Sale Toast (#itsme-promo-toast, z-[38]) sits below;
+         Survey Dock (#itsme-survey-dock, z-[45]) ALWAYS stacks strictly ABOVE Flash Sale;
+         Affiliate/KOL Dock (#itsme-promo-dock, z-[37]) stacks cleanly above Survey Dock! */
+      #itsme-promo-toast,
+      #itsme-promo-toast-tab {
+        bottom: var(--itsme-flash-bottom, 3.6rem);
       }
       @media (min-width: 640px) {
-        body[data-survey-dock-active='true'] #itsme-promo-toast,
-        body[data-survey-dock-active='true'] #itsme-promo-toast-tab {
-          bottom: 5.75rem;
+        #itsme-promo-toast,
+        #itsme-promo-toast-tab {
+          bottom: var(--itsme-flash-bottom, 0.875rem);
         }
       }
 
@@ -595,9 +598,10 @@ const siteGraphSchema = {
       <slot />
     </main>
 
-    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (maximum room for designs) -->
+    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (generous mobile bottom clearance so floating docks NEVER cover footer or company email!) -->
     <footer
-      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-1.5 pb-12 backdrop-blur-sm sm:mt-5 sm:py-2"
+      id="itsme-site-footer"
+      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2.5 pb-24 backdrop-blur-sm sm:mt-5 sm:py-2.5 sm:pb-16 lg:pb-3"
       transition:name="footer"
     >
       <div class="mx-auto w-full px-3 text-center sm:px-6 lg:px-8">
@@ -727,7 +731,7 @@ const siteGraphSchema = {
       data-cache-key={SITE_CONFIG.cacheKey}
       data-admin-email={SITE_CONFIG.adminHeartEmail}
       data-catalog={JSON.stringify(navCatalogLookup)}
-      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
+      class="fixed inset-0 z-[55] hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wishlist-title"
@@ -853,10 +857,10 @@ const siteGraphSchema = {
       </div>
     </div>
 
-    <!-- Optional Live Promo Toast (Enabled when Shop Owner toggles "Bật" on Sheet/Admin; × tucks to left side, F5 restores!) -->
+    <!-- Optional Live Flash Sale Promo Toast (z-[38] strictly BELOW Survey Dock z-[45] & Modal z-[75]; auto-tucks on mobile when footer enters view!) -->
     <div
       id="itsme-promo-toast"
-      class="fixed left-3 bottom-14 z-40 hidden w-[min(calc(100vw-1.5rem),23rem)] rounded-2xl border border-accent/60 bg-paper/95 p-4 pr-9 text-xs text-ink shadow-2xl backdrop-blur-md transition-all duration-300 sm:left-4 sm:bottom-12"
+      class="fixed left-2.5 z-[38] hidden w-[min(calc(100vw-1.25rem),21.5rem)] rounded-2xl border border-accent/60 bg-paper/95 p-3 pr-8 text-xs text-ink shadow-2xl backdrop-blur-md transition-all duration-300 sm:left-4 sm:w-[min(calc(100vw-2rem),23rem)] sm:p-4 sm:pr-9"
       role="status"
     >
       <button
@@ -864,30 +868,30 @@ const siteGraphSchema = {
         type="button"
         title="Ẩn gọn sang bên trái / Minimize to left edge"
         aria-label="Ẩn gọn thông báo ưu đãi sang bên trái"
-        class="absolute top-2.5 right-2.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+        class="absolute top-2 right-2 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink sm:top-2.5 sm:right-2.5"
       >
         ✕
       </button>
-      <div data-promo-vi class="lang-vi copy-readable space-y-1 text-[12.5px] font-medium leading-relaxed text-ink"></div>
-      <div data-promo-en class="lang-en copy-readable space-y-1 text-[12.5px] font-medium leading-relaxed text-ink"></div>
+      <div data-promo-vi class="lang-vi copy-readable space-y-1 text-[12px] font-medium leading-relaxed text-ink sm:text-[12.5px]"></div>
+      <div data-promo-en class="lang-en copy-readable space-y-1 text-[12px] font-medium leading-relaxed text-ink sm:text-[12.5px]"></div>
       <a
         href={SITE_CONFIG.zaloUrl}
         data-zalo-link
         target="_blank"
         rel="noopener noreferrer"
-        class="mt-2.5 inline-flex items-center rounded-full bg-accent px-3.5 py-1.5 text-[11px] font-semibold text-paper transition-opacity hover:opacity-90"
+        class="mt-2 inline-flex items-center rounded-full bg-accent px-3 py-1.5 text-[11px] font-semibold text-paper transition-opacity hover:opacity-90 sm:mt-2.5 sm:px-3.5"
       >
-        <span class="lang-vi">Nhắn Zalo nhận ưu đãi →</span>
+        <span class="lang-vi">Nhắn Zalo nhận ưu&nbsp;đãi →</span>
         <span class="lang-en">Claim on Zalo →</span>
       </a>
     </div>
 
-    <!-- Tucked-to-Left Tab for Promo Toast (only shown while user clicked ✕; F5 resets to full toast!) -->
+    <!-- Tucked-to-Left Tab for Flash Sale Promo Toast -->
     <button
       id="itsme-promo-toast-tab"
       type="button"
       aria-label="Mở lại thông báo ưu đãi"
-      class="fixed left-0 bottom-14 z-40 hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-accent/60 bg-paper/95 py-1.5 pl-2 pr-2.5 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:translate-x-0.5 sm:bottom-12"
+      class="fixed left-0 z-[38] hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-accent/60 bg-paper/95 py-1.5 pl-2 pr-2.5 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:translate-x-0.5"
     >
       <span aria-hidden="true">🎁</span>
       <span class="lang-vi">Ưu đãi</span>
@@ -1064,8 +1068,11 @@ const siteGraphSchema = {
       // Trạng thái ẩn gọn qua 1 bên CHỈ lưu trong RAM phiên trang hiện tại — F5 là tự hiện lại 100%!
       let annDismissedInMemory = false;
       let promoTuckedInMemory = false;
+      let promoAutoTuckedForFooter = false;
       let promoToastEnabledLive = false;
       let tickerTuckedInMemory = false;
+      let footerObserver: IntersectionObserver | null = null;
+      let stackResizeObserver: ResizeObserver | null = null;
 
       let catalogLookupCache: Record<string, CatalogMeta> | null = null;
       let pinDebounceTimer: number | null = null;
@@ -1271,17 +1278,56 @@ const siteGraphSchema = {
       let tickerPaused = false;
       let tickerEnabled = true;
 
+      function syncFloatingBottomLeftStack() {
+        const rootStyle = document.documentElement.style;
+        const isMobile = window.innerWidth < 640;
+        const promoEl = document.getElementById('itsme-promo-toast');
+        const promoTab = document.getElementById('itsme-promo-toast-tab');
+        const surveyDock = document.getElementById('itsme-survey-dock');
+
+        // 1. Flash Sale base bottom offset (on mobile, sits cleanly above Lucky Draw row or tucks out of footer!)
+        const flashBottomPx = isMobile ? (promoAutoTuckedForFooter ? 52 : 58) : 14;
+        rootStyle.setProperty('--itsme-flash-bottom', `${flashBottomPx}px`);
+
+        let activeFlashTopPx = isMobile ? 10 : 14;
+        if (promoEl && !promoEl.classList.contains('hidden')) {
+          const rect = promoEl.getBoundingClientRect();
+          activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 108) + 12;
+        } else if (promoTab && !promoTab.classList.contains('hidden')) {
+          const rect = promoTab.getBoundingClientRect();
+          activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 34) + 10;
+        }
+
+        // 2. Survey Dock ALWAYS sits strictly ABOVE Flash Sale Toast!
+        // When mobile footer is visible & Flash Sale auto-tucked, keep Survey neatly at bottom-left safe corner so footer stays 100% visible!
+        const surveyBottomPx =
+          isMobile && promoAutoTuckedForFooter
+            ? 10
+            : Math.max(isMobile ? 10 : 14, activeFlashTopPx);
+        rootStyle.setProperty('--itsme-survey-bottom', `${surveyBottomPx}px`);
+
+        // 3. Affiliate / KOL Dock sits cleanly ABOVE Survey Dock!
+        let promoDockBottomPx = surveyBottomPx;
+        if (surveyDock && !surveyDock.classList.contains('hidden')) {
+          const sRect = surveyDock.getBoundingClientRect();
+          promoDockBottomPx = surveyBottomPx + Math.ceil(sRect.height || 54) + 12;
+        }
+        rootStyle.setProperty('--itsme-promo-dock-bottom', `${promoDockBottomPx}px`);
+      }
+
       function renderPromoToastVisibility() {
         const promoEl = document.getElementById('itsme-promo-toast');
         const promoTab = document.getElementById('itsme-promo-toast-tab');
         if (!promoEl) return;
-        const showFull = promoToastEnabledLive && !promoTuckedInMemory;
-        const showTab = promoToastEnabledLive && promoTuckedInMemory;
+        const isTucked = promoTuckedInMemory || promoAutoTuckedForFooter;
+        const showFull = promoToastEnabledLive && !isTucked;
+        const showTab = promoToastEnabledLive && isTucked;
         promoEl.classList.toggle('hidden', !showFull);
         if (promoTab) {
           promoTab.classList.toggle('hidden', !showTab);
           promoTab.classList.toggle('inline-flex', showTab);
         }
+        window.requestAnimationFrame(syncFloatingBottomLeftStack);
       }
 
       function renderTrustTicker(animate = true) {
@@ -1744,9 +1790,42 @@ const siteGraphSchema = {
           promoTab.dataset.bound = 'true';
           promoTab.addEventListener('click', () => {
             promoTuckedInMemory = false;
+            promoAutoTuckedForFooter = false;
             renderPromoToastVisibility();
           });
         }
+
+        // Auto-tuck Flash Sale Toast on Mobile when Footer enters viewport so Footer & company email are NEVER covered!
+        const siteFooter = document.getElementById('itsme-site-footer');
+        if (siteFooter && 'IntersectionObserver' in window) {
+          if (footerObserver) footerObserver.disconnect();
+          footerObserver = new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              const isMobileView = window.innerWidth < 768;
+              const shouldAutoTuck = Boolean(isMobileView && entry && entry.isIntersecting);
+              if (shouldAutoTuck !== promoAutoTuckedForFooter) {
+                promoAutoTuckedForFooter = shouldAutoTuck;
+                renderPromoToastVisibility();
+              }
+            },
+            { threshold: 0.05 },
+          );
+          footerObserver.observe(siteFooter);
+        }
+
+        // Keep bottom-left floating stack (Flash Sale < Survey < KOL Dock) dynamically balanced on resize/content change
+        if ('ResizeObserver' in window) {
+          if (stackResizeObserver) stackResizeObserver.disconnect();
+          stackResizeObserver = new ResizeObserver(() => syncFloatingBottomLeftStack());
+          const pEl = document.getElementById('itsme-promo-toast');
+          const sEl = document.getElementById('itsme-survey-dock');
+          if (pEl) stackResizeObserver.observe(pEl);
+          if (sEl) stackResizeObserver.observe(sEl);
+        }
+        window.addEventListener('resize', syncFloatingBottomLeftStack);
+        window.addEventListener('itsme:floating-layout-sync', syncFloatingBottomLeftStack);
+        window.requestAnimationFrame(syncFloatingBottomLeftStack);
 
         // Bottom-Right Rotating Trust Ticker setup (× tucks to right edge; F5 restores!)
         const tickerEl = document.getElementById('itsme-trust-ticker');

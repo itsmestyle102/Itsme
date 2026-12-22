@@ -1367,6 +1367,22 @@ const catalogItems = sortGalleryNewestFirst(
               <input id="lk-dup-email" type="checkbox" class="h-4 w-4 accent-cyan-400" />
             </label>
           </div>
+
+          <!-- Cross-Program Auto-Enrollment Switch (Synced 2-way with Survey Tab, Sheet 02 B59 & Sheet 11 B53 — Default ON!) -->
+          <div class="rounded-2xl border-2 border-emerald-500/45 bg-emerald-500/10 p-3.5">
+            <label class="flex cursor-pointer items-start justify-between gap-3 text-xs">
+              <span class="space-y-0.5">
+                <span class="block font-bold text-emerald-300">
+                  🔗 <span class="lang-vi">Tự động kích hoạt cả 2 chương trình: Bốc thăm ↔ Khảo sát (Mặc định BẬT)</span>
+                  <span class="lang-en">Auto-Enroll Both Programs: Lucky Draw ↔ Survey (Default ON)</span>
+                </span>
+                <span class="block text-[11px] leading-relaxed text-muted">
+                  Khách chỉ cần đăng ký 1 trong 2 bảng (Khảo sát hoặc Bốc thăm) sẽ tự động có quyền lợi cả 2 chương trình với chung 1 <strong>Mã Khách Hàng</strong> duy nhất. Nếu khách điền lại bảng kia vẫn báo bình thường, không xung đột!
+                </span>
+              </span>
+              <input id="lk-cross-enroll" type="checkbox" checked class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-400 cursor-pointer" />
+            </label>
+          </div>
         </div>
 
         <!-- System & File Split Rules -->
@@ -1515,6 +1531,20 @@ const catalogItems = sortGalleryNewestFirst(
                     <button type="button" data-em-test="winVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
                   </td>
                 </tr>
+                <tr>
+                  <td class="px-3.5 py-3 font-semibold text-emerald-300">
+                    4. 🎁 Khảo sát &amp; Duy trì Mã KH (Tiếng Việt)
+                  </td>
+                  <td class="px-3.5 py-3 text-muted">
+                    Gửi cho khách có Email khi điền Khảo sát mới hoặc điền trùng SĐT/Email (tự dò &amp; gửi lại Mã KH cũ!)
+                  </td>
+                  <td id="em-sum-surveyVi" class="px-3.5 py-3 font-mono text-[11px] text-emerald-300"></td>
+                  <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
+                    <button type="button" data-em-edit="surveyVi" class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:border-accent">✏️ Sửa</button>
+                    <button type="button" data-em-preview="surveyVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">👁️ Xem trước</button>
+                    <button type="button" data-em-test="surveyVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1526,6 +1556,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <button type="button" data-em-tab="regVi" class="adm-tab-btn is-active cursor-pointer rounded-lg px-3 py-1 font-semibold">1. Đăng ký (VI)</button>
                 <button type="button" data-em-tab="regEn" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">2. Đăng ký (EN)</button>
                 <button type="button" data-em-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">3. 🏆 Trúng giải (VI)</button>
+                <button type="button" data-em-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">4. 🎁 Khảo sát &amp; Mã KH (VI)</button>
               </div>
               <button
                 id="em-preview-active-btn"
@@ -4706,6 +4737,11 @@ const catalogItems = sortGalleryNewestFirst(
     window.addEventListener('itsme:survey-config-saved', (ev: any) => {
       if (state && ev?.detail) {
         state.survey = ev.detail;
+        if (state.lucky && ev.detail?.config?.crossEnrollLuckyDraw !== undefined) {
+          state.lucky.crossEnrollEnabled = ev.detail.config.crossEnrollLuckyDraw !== false;
+          const ceChk = document.getElementById('lk-cross-enroll') as HTMLInputElement | null;
+          if (ceChk) ceChk.checked = state.lucky.crossEnrollEnabled;
+        }
         saveAdminStateCache(state);
         clearPublicSiteCaches();
         renderOverview();
@@ -4718,11 +4754,12 @@ const catalogItems = sortGalleryNewestFirst(
       publishEdgeConfig(true);
     });
 
-    type EmailTplKey = 'regVi' | 'regEn' | 'winVi';
+    type EmailTplKey = 'regVi' | 'regEn' | 'winVi' | 'surveyVi';
     let workingEmailTemplates: Record<EmailTplKey, { subject: string; intro: string; rulesOrGuide: string; footer: string }> = {
       regVi: { ...(defaultEmailTemplates.regVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
       regEn: { ...(defaultEmailTemplates.regEn || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
       winVi: { ...(defaultEmailTemplates.winVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
+      surveyVi: { ...(defaultEmailTemplates.surveyVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
     };
     let activeEmailTab: EmailTplKey = 'regVi';
 
@@ -4742,7 +4779,7 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function renderEmailSummaryTable() {
-      (['regVi', 'regEn', 'winVi'] as EmailTplKey[]).forEach((k) => {
+      (['regVi', 'regEn', 'winVi', 'surveyVi'] as EmailTplKey[]).forEach((k) => {
         const td = document.getElementById(`em-sum-${k}`);
         if (td) td.textContent = workingEmailTemplates[k]?.subject || '--';
       });
@@ -4795,6 +4832,9 @@ const catalogItems = sortGalleryNewestFirst(
       const vars: Record<string, string> = {
         name: kind === 'regEn' ? 'Alex Nguyen' : 'Nguyễn Minh Anh',
         code: 'ITSME-886699',
+        phoneLast4: '0929',
+        campaignName: state?.survey?.config?.campaignName || 'Chiến dịch Khai trương 230K',
+        replyMessage: 'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k. Hãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
         validUntil: '22/12/2027',
         validYears,
         claimMonths,
@@ -4839,7 +4879,9 @@ const catalogItems = sortGalleryNewestFirst(
             ? '🏆 XEM TRƯỚC EMAIL THÔNG BÁO TRÚNG THƯỞNG (VI)'
             : kind === 'regEn'
               ? '📧 EMAIL PREVIEW — REGISTRATION CONFIRMATION (EN)'
-              : '📧 XEM TRƯỚC EMAIL XÁC NHẬN ĐĂNG KÝ MÃ (VI)';
+              : kind === 'surveyVi'
+                ? '🎁 XEM TRƯỚC EMAIL KHẢO SÁT & DUY TRÌ MÃ KHÁCH HÀNG (VI)'
+                : '📧 XEM TRƯỚC EMAIL XÁC NHẬN ĐĂNG KÝ MÃ (VI)';
       }
       if (subEl) subEl.textContent = `Tiêu đề: ${renderedSubject}  •  Reply-To: ${companyEmail}`;
 
@@ -4858,6 +4900,24 @@ const catalogItems = sortGalleryNewestFirst(
               <div style="font-weight:bold;color:#38bdf8;margin-bottom:6px;">📍 Hướng dẫn nhận thưởng:</div>
               ${bullets(tpl.rulesOrGuide)}
             </div>
+            <hr style="border:none;border-top:1px solid #334155;margin:18px 0;"/>
+            <p style="font-size:12px;color:#94a3b8;margin:0;">${esc(fill(tpl.footer))}</p>
+          </div>
+        `;
+      } else if (kind === 'surveyVi') {
+        bodyEl.innerHTML = `
+          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;background:#0f172a;color:#f8fafc;padding:26px;border-radius:16px;border:1px solid #334155;">
+            <h2 style="margin:0 0 6px;color:#fbbf24;font-size:22px;">ITSME — Nuông chiều mọi cá tính</h2>
+            <p style="margin:0 0 16px;color:#94a3b8;font-size:12px;">${esc(vars.campaignName)} • ${esc(storeAddress)}</p>
+            <p style="font-size:14px;margin:0 0 8px;">Chào <strong>${esc(vars.name)}</strong>,</p>
+            <div style="margin:0 0 12px;padding:10px 14px;background:#0f2942;border-left:4px solid #38bdf8;border-radius:8px;font-size:12.5px;color:#e0f2fe;">💎 <strong>Duy trì Mã Khách Hàng thân thiết nhiều năm:</strong> Hệ thống tự nhận diện SĐT/Email và giữ nguyên 1 mã duy nhất cho bạn.</div>
+            ${paras(tpl.intro)}
+            <div style="margin:18px 0;padding:16px;text-align:center;background:#1e293b;border:2px dashed #fbbf24;border-radius:12px;">
+              <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;">Mã khách hàng duy nhất của bạn tại ITSME</div>
+              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;color:#fbbf24;margin-top:4px;">${esc(vars.code)}</div>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">Đối chiếu nhanh tại quầy (4 số cuối SĐT): <strong style="color:#38bdf8;">${esc(vars.phoneLast4)}</strong></div>
+            </div>
+            <div style="margin-top:14px;background:#1e293b;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;color:#e2e8f0;">${bullets(tpl.rulesOrGuide)}</div>
             <hr style="border:none;border-top:1px solid #334155;margin:18px 0;"/>
             <p style="font-size:12px;color:#94a3b8;margin:0;">${esc(fill(tpl.footer))}</p>
           </div>
@@ -4956,11 +5016,12 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     document.getElementById('em-reset-defaults-btn')?.addEventListener('click', () => {
-      if (!confirm('Khôi phục toàn bộ 3 mẫu Email gửi khách về nội dung chuẩn ITSME? (Nhớ bấm Lưu để áp dụng!)')) return;
+      if (!confirm('Khôi phục toàn bộ 4 mẫu Email gửi khách về nội dung chuẩn ITSME? (Nhớ bấm Lưu để áp dụng!)')) return;
       workingEmailTemplates = {
         regVi: { ...(defaultEmailTemplates.regVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
         regEn: { ...(defaultEmailTemplates.regEn || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
         winVi: { ...(defaultEmailTemplates.winVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
+        surveyVi: { ...(defaultEmailTemplates.surveyVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
       };
       loadEmailTabIntoInputs(activeEmailTab);
       toast('↺ Đã nạp lại nội dung mẫu chuẩn — bấm "💾 Lưu cài đặt Bốc thăm" để lưu lên Sheet!');
@@ -5031,6 +5092,7 @@ const catalogItems = sortGalleryNewestFirst(
       setVal('lk-mode-3', lk.modes?.third || 'Không trúng giải');
       setChk('lk-auto-reset', lk.autoReset !== false);
       setChk('lk-dup-email', Boolean(lk.allowDupEmail));
+      setChk('lk-cross-enroll', lk.crossEnrollEnabled !== false);
 
       setVal('lk-company-email', lk.companyEmail || defaultCompanyEmail);
       const testToEl = document.getElementById('em-test-to') as HTMLInputElement | null;
@@ -5056,6 +5118,7 @@ const catalogItems = sortGalleryNewestFirst(
         regVi: { ...(defaultEmailTemplates.regVi || {}), ...(incomingTpl.regVi || {}) },
         regEn: { ...(defaultEmailTemplates.regEn || {}), ...(incomingTpl.regEn || {}) },
         winVi: { ...(defaultEmailTemplates.winVi || {}), ...(incomingTpl.winVi || {}) },
+        surveyVi: { ...(defaultEmailTemplates.surveyVi || {}), ...(incomingTpl.surveyVi || {}) },
       };
       loadEmailTabIntoInputs(activeEmailTab);
       updateWinWarning();
@@ -5920,6 +5983,7 @@ const catalogItems = sortGalleryNewestFirst(
           },
           autoReset: (document.getElementById('lk-auto-reset') as HTMLInputElement).checked,
           allowDupEmail: (document.getElementById('lk-dup-email') as HTMLInputElement).checked,
+          crossEnrollEnabled: Boolean((document.getElementById('lk-cross-enroll') as HTMLInputElement | null)?.checked ?? true),
           folderName: (document.getElementById('lk-folder-name') as HTMLInputElement).value,
           maxRows: Number((document.getElementById('lk-max-rows') as HTMLInputElement).value),
           claimMonths: Number((document.getElementById('lk-claim-months') as HTMLInputElement).value),
@@ -5930,12 +5994,17 @@ const catalogItems = sortGalleryNewestFirst(
         };
         const res = await apiPost({ action: 'adminSaveLuckyControl', data: payload });
         state.lucky = res.lucky;
+        window.dispatchEvent(
+          new CustomEvent('itsme:cross-enroll-synced', {
+            detail: { enabled: payload.crossEnrollEnabled },
+          }),
+        );
         clearPublicSiteCaches();
         saveAdminStateCache(state);
         renderOverview();
         renderLuckyForm();
         const edgePushed = await publishEdgeConfig(true);
-        toast(`✅ Đã lưu cài đặt Bốc thăm, Khóa Publish & 3 mẫu Email lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã lưu cài đặt Bốc thăm, Liên thông Khảo sát & 4 mẫu Email lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {

@@ -143,20 +143,73 @@ export interface CustomerEmailTemplatesConfig {
   regVi: CustomerEmailTemplateItem;
   regEn: CustomerEmailTemplateItem;
   winVi: CustomerEmailTemplateItem;
+  surveyVi?: CustomerEmailTemplateItem;
+}
+
+export interface SurveyQuestionItem {
+  id: string;
+  label?: string;
+  text: string;
+  type: 'choice' | 'text';
+  required?: boolean;
+  options?: Array<{ value: string; label: string }>;
+}
+
+export interface SurveyCampaignRecord {
+  id: string;
+  name: string;
+  shareUrl: string;
+  status: 'active' | 'ended';
+  startedAt: string;
+  endedAt: string;
+  sheetName: string;
+  fileId: string;
+  fileUrl: string;
+  fileName?: string;
+  overflowFiles?: Array<{
+    part: number;
+    fileId: string;
+    fileUrl: string;
+    fileName: string;
+    sheetName: string;
+    rows: number;
+    createdAt: string;
+  }>;
+  r2Shards?: Array<{
+    part: number;
+    key: string;
+    rows: number;
+    bytes?: number;
+    updatedAt?: string;
+  }>;
+  totalResponses?: number;
+  claimedCount?: number;
+  configSnapshot?: Partial<SurveyConfig> | null;
 }
 
 export interface SurveyConfig {
   enabled: boolean;
+  campaignId?: string;
+  campaignName?: string;
+  campaignTag?: string;
+  campaignStartedAt?: string;
   autoOpenByLink: boolean;
   preventDuplicatePhone: boolean;
+  requirePhone: boolean;
+  requireEmail: boolean;
+  requireBirthday: boolean;
+  crossEnrollLuckyDraw: boolean;
   badgeText: string;
   floatingTitle: string;
   floatingSub: string;
   title: string;
   subtitle: string;
+  giftHighlight?: string;
+  questionHeading?: string;
   question: string;
   yesLabel: string;
   noLabel: string;
+  questions?: SurveyQuestionItem[];
   replyYes: string;
   replyNo: string;
   submitBtnText: string;
@@ -165,6 +218,7 @@ export interface SurveyConfig {
   showFacebookField: boolean;
   showTiktokField: boolean;
   cacheMinutes: number;
+  maxRowsPerFile?: number;
   updatedAt?: string;
 }
 
@@ -179,18 +233,40 @@ export const SURVEY_PRESET_SOURCES = [
 
 export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
   enabled: true,
+  campaignId: 'CAMP-001',
+  campaignName: 'Chiến dịch Khai trương 230K',
+  campaignTag: 'CHIẾN DỊCH KHAI TRƯƠNG • 80 BÀ TRIỆU',
   autoOpenByLink: true,
   preventDuplicatePhone: true,
+  requirePhone: true,
+  requireEmail: false,
+  requireBirthday: true,
+  crossEnrollLuckyDraw: true,
   badgeText: 'Quà 230K',
   floatingTitle: 'Khảo sát 30s • Nhận quà 230K',
   floatingSub: '100% nhận quà bí mật tại 80 Bà Triệu',
   title: 'Khảo sát 30 giây – Rinh ngay bộ quà bí mật 230K',
   subtitle:
-    'Áp dụng trực tiếp cho 100% khách tham gia khi ghé trải nghiệm chất vải & mẫu in DTG tại ITSME 80 Bà Triệu.',
+    'Áp dụng trực tiếp cho 100% khách tham gia.\nGhé trải nghiệm chất vải & mẫu in DTG tại ITSME 80 Bà Triệu.',
+  giftHighlight:
+    '100% nhận Bộ 2 món quà bí mật 230.000đ\n+ đặc quyền ưu đãi tháng sinh nhật!',
+  questionHeading: 'CÂU HỎI KHẢO SÁT DUY NHẤT (1 CHẠM)',
   question:
     'Bạn có muốn áo quần mình mặc mang dấu ấn cá nhân, được hỗ trợ thiết kế miễn phí, giá cả vẫn như trên thị trường không?',
   yesLabel: 'Có, mình rất thích!',
   noLabel: 'Không, mình chưa có nhu cầu',
+  questions: [
+    {
+      id: 'q1',
+      text: 'Bạn có muốn áo quần mình mặc mang dấu ấn cá nhân, được hỗ trợ thiết kế miễn phí, giá cả vẫn như trên thị trường không?',
+      type: 'choice',
+      required: true,
+      options: [
+        { value: 'Có', label: 'Có, mình rất thích!' },
+        { value: 'Không', label: 'Không, mình chưa có nhu cầu' },
+      ],
+    },
+  ],
   replyYes:
     'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k.\nHãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
   replyNo:
@@ -202,6 +278,7 @@ export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
   showFacebookField: true,
   showTiktokField: true,
   cacheMinutes: 3,
+  maxRowsPerFile: 10000,
 };
 
 export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
@@ -228,6 +305,14 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     rulesOrGuide:
       'Thời hạn nhận giải: Trong vòng {claimMonths} tháng kể từ ngày nhận Email này (hạn chót: {deadline}).\nĐịa điểm nhận giải: Mang theo Email này cùng mã số đến trực tiếp {storeAddress}.\nCần hỗ trợ nhanh, hãy nhắn Zalo / Hotline: {zalo} hoặc Email: {companyEmail}.',
     footer: 'Cảm ơn bạn đã đồng hành cùng ITSME — Nuông chiều mọi cá tính!',
+  },
+  surveyVi: {
+    subject: '[ITSME] Mã khách hàng thân thiết của bạn: {code} ({campaignName})',
+    intro:
+      'Cảm ơn bạn đã tham gia {campaignName} tại ITSME.\nITSME luôn lưu giữ duy nhất 1 Mã Khách Hàng cho riêng bạn để chăm sóc ưu đãi sinh nhật & quà tặng nhiều năm:',
+    rulesOrGuide:
+      '{replyMessage}\nKhi ghé {storeAddress}, bạn chỉ cần đọc Mã Khách Hàng {code} hoặc 4 số cuối SĐT ({phoneLast4}).\nMã {code} đồng thời được duy trì cho các kỳ ưu đãi & Bốc Thăm May Mắn tại {website}.',
+    footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
   },
 };
 

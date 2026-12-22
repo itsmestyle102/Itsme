@@ -51,7 +51,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
   data-edge-config={SITE_CONFIG.edgeConfigUrl}
   data-cache-key={SITE_CONFIG.cacheKey}
   data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
-  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
+  class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
   role="dialog"
   aria-modal="true"
   aria-labelledby="lucky-title"
@@ -1019,8 +1019,13 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       email: string;
       validUntil?: string;
       alreadyRegistered?: boolean;
+      returningCustomer?: boolean;
       emailSent?: boolean;
       emailThrottled?: boolean;
+      crossEnrolledSurvey?: boolean;
+      surveyPhoneLast4?: string;
+      surveyCampaignName?: string;
+      crossFromSurvey?: boolean;
     }) {
       form?.classList.add('hidden');
       rolling?.classList.add('hidden');
@@ -1029,24 +1034,37 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       if (ticketCodeEl) ticketCodeEl.textContent = ticket.code;
       if (resultBadge) {
         resultBadge.innerHTML = ticket.alreadyRegistered
-          ? `<span class="lang-vi">✨ Email này đã có mã dự thưởng đang hiệu lực!</span><span class="lang-en">✨ Your active lucky code is ready!</span>`
-          : `<span class="lang-vi">🎊 Đăng ký tham gia bốc thăm thành công!</span><span class="lang-en">🎊 Registration Confirmed!</span>`;
+          ? `<span class="lang-vi">✨ Bạn đã có Mã Khách Hàng dự&nbsp;thưởng đang hiệu&nbsp;lực!</span><span class="lang-en">✨ Your active lucky code is ready!</span>`
+          : ticket.returningCustomer
+            ? `<span class="lang-vi">💎 Chào mừng khách thân thiết — giữ nguyên Mã Khách Hàng cũ!</span><span class="lang-en">💎 Welcome back — keeping your lifelong Customer Code!</span>`
+            : `<span class="lang-vi">🎊 Đăng ký tham gia bốc&nbsp;thăm thành&nbsp;công!</span><span class="lang-en">🎊 Registration Confirmed!</span>`;
       }
       if (resultMetaEl) {
-        const expText = ticket.validUntil ? ` (hiệu lực đến ${escapeHtml(ticket.validUntil)})` : '';
+        const expText = ticket.validUntil ? ` (hiệu&nbsp;lực đến ${escapeHtml(ticket.validUntil)})` : '';
         const safeEmail = escapeHtml(ticket.email);
-        if (ticket.emailThrottled) {
-          resultMetaEl.innerHTML = isEn()
-            ? `<span class="block">Your code was already sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Please check your inbox (or Spam folder) and keep this code safe!</span>`
-            : `<span class="block">Mã này đã được gửi về email <strong>${safeEmail}</strong>${expText} trước&nbsp;đó.</span><span class="block mt-0.5">Hãy kiểm tra hộp thư đến (hoặc mục Spam/Quảng cáo) và lưu mã lại&nbsp;nhé!</span>`;
+        const crossSurveyHtml = ticket.crossEnrolledSurvey
+          ? `<span class="mt-2 block rounded-xl border border-amber-400/45 bg-amber-400/12 px-3 py-2 text-[11.5px] font-medium text-amber-200">🎁 Quyền&nbsp;lợi cộng&nbsp;thêm: Bạn cũng đã được tự&nbsp;động kích&nbsp;hoạt suất quà <strong>${escapeHtml(ticket.surveyCampaignName || 'Khảo sát ITSME')}</strong> tại 80&nbsp;Bà&nbsp;Triệu${ticket.surveyPhoneLast4 ? ` (đọc 4&nbsp;số cuối: <strong>${escapeHtml(ticket.surveyPhoneLast4)}</strong>)` : ''}!</span>`
+          : '';
+        if (ticket.crossFromSurvey && !safeEmail) {
+          resultMetaEl.innerHTML = `<span class="block">Mã Khách Hàng <strong>${escapeHtml(ticket.code)}</strong> đã được tự&nbsp;động kích&nbsp;hoạt từ Khảo&nbsp;sát${expText}!</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả nhé!</span>`;
+        } else if (ticket.emailThrottled) {
+          resultMetaEl.innerHTML =
+            (isEn()
+              ? `<span class="block">Your code was already sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Please check your inbox (or Spam folder) and keep this code safe!</span>`
+              : `<span class="block">Mã này đã được gửi về email <strong>${safeEmail}</strong>${expText} trước&nbsp;đó.</span><span class="block mt-0.5">Hãy kiểm tra hộp thư đến (hoặc mục Spam/Quảng cáo) và lưu mã lại&nbsp;nhé!</span>`) +
+            crossSurveyHtml;
         } else if (ticket.emailSent === false) {
-          resultMetaEl.innerHTML = isEn()
-            ? `<span class="block">Code saved for <strong>${safeEmail}</strong> (email delivery delayed).</span><span class="block mt-0.5">Please copy or screenshot this code now to keep it&nbsp;safe!</span>`
-            : `<span class="block">Mã đã được lưu cho <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy sao chép hoặc chụp màn hình mã này để lưu lại (email tạm&nbsp;chậm).</span>`;
+          resultMetaEl.innerHTML =
+            (isEn()
+              ? `<span class="block">Code saved for <strong>${safeEmail}</strong> (email delivery delayed).</span><span class="block mt-0.5">Please copy or screenshot this code now to keep it&nbsp;safe!</span>`
+              : `<span class="block">Mã đã được lưu cho <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy sao chép hoặc chụp màn hình mã này để lưu lại (email tạm&nbsp;chậm).</span>`) +
+            crossSurveyHtml;
         } else {
-          resultMetaEl.innerHTML = isEn()
-            ? `<span class="block">Your lucky code has been sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Keep this code and revisit every Friday to check winning&nbsp;numbers!</span>`
-            : `<span class="block">Mã dự thưởng đã được gửi về email <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết quả&nbsp;nhé!</span>`;
+          resultMetaEl.innerHTML =
+            (isEn()
+              ? `<span class="block">Your lucky code has been sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Keep this code and revisit every Friday to check winning&nbsp;numbers!</span>`
+              : `<span class="block">Mã dự&nbsp;thưởng đã được gửi về email <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả&nbsp;nhé!</span>`) +
+            crossSurveyHtml;
         }
       }
       if (checkInput) checkInput.value = ticket.code;
@@ -1274,8 +1292,12 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
           name,
           validUntil: data.validUntil || '',
           alreadyRegistered: Boolean(data.alreadyRegistered),
+          returningCustomer: Boolean(data.returningCustomer),
           emailSent: data.emailSent !== false,
           emailThrottled: Boolean(data.emailThrottled),
+          crossEnrolledSurvey: Boolean(data.crossEnrolledSurvey),
+          surveyPhoneLast4: data.surveyPhoneLast4 || '',
+          surveyCampaignName: data.surveyCampaignName || '',
         };
 
         localStorage.setItem(TICKET_KEY, JSON.stringify(ticket));
