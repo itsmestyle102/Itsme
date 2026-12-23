@@ -1,4 +1,5 @@
 import {
+  CLOUDINARY_MIRROR,
   DEFAULT_STORAGE_CONFIG,
   type StorageProviderId,
 } from '../config/site';
@@ -8,6 +9,8 @@ export type StorageProvider = StorageProviderId;
 export interface StorageCandidate {
   provider: StorageProvider;
   url: string;
+  /** The recolored / replaced picture chosen by the admin (Sheet 09 column H). Where it is stored is a choice, never an outage. */
+  isOverride?: boolean;
 }
 
 export interface StorageRuntimeStatus {
@@ -162,10 +165,41 @@ export function normalizeFallbackOrder(
   return Array.from(new Set<StorageProvider>([active, ...baseOrder, ...ALL_STORAGE_PROVIDERS]));
 }
 
+/** Tells which of the 3 platforms serves a full image URL. */
+export function providerOfUrl(url: string, r2Base: string = DEFAULT_STORAGE_CONFIG.r2PublicUrl): StorageProvider {
+  const u = String(url || '').toLowerCase();
+  const isR2 =
+    [r2Base, DEFAULT_STORAGE_CONFIG.r2PublicUrl].some((b) => b && u.startsWith(`${b.toLowerCase()}/`)) ||
+    /^https?:\/\/[^/]+\.r2\.dev\//.test(u);
+  if (isR2) return 'r2';
+  return u.includes('res.cloudinary.com') ? 'cloudinary' : 'gdrive';
+}
+
+/**
+ * Cloudinary copy of a picture stored on R2 (see CLOUDINARY_MIRROR). Accepts an R2 key or a full R2 URL.
+ * Returns '' when the picture is not in the mirrored R2 folder.
+ */
+export function cloudinaryMirrorUrl(r2KeyOrUrl: string, r2Base?: string, width?: number): string {
+  let key = String(r2KeyOrUrl || '').trim();
+  if (/^https?:\/\//i.test(key)) {
+    if (providerOfUrl(key, r2Base) !== 'r2') return '';
+    key = key.replace(/^https?:\/\/[^/]+/i, '');
+  }
+  key = key.replace(/^\/+/, '').split(/[?#]/)[0];
+  if (!key.startsWith(CLOUDINARY_MIRROR.r2Prefix)) return '';
+  const path = key.slice(CLOUDINARY_MIRROR.r2Prefix.length);
+  if (!path) return '';
+  return optimizeCloudinaryUrl(
+    `https://res.cloudinary.com/${CLOUDINARY_MIRROR.cloudName}/image/upload/${CLOUDINARY_MIRROR.folder}/${path}`,
+    width,
+  );
+}
+
 /**
  * Builds an ordered list of `{ provider, url }` candidates across Cloudflare R2,
  * Cloudinary, and Google Drive (+ optional Cloudflare Worker Cache).
  * Default priority: r2 -> cloudinary -> gdrive.
+ * A recolored / replaced picture comes first, followed by its Cloudinary mirror, then the original picture.
  */
 export function buildStorageCandidates(opts: {
   code?: string;
@@ -198,8 +232,9 @@ export function buildStorageCandidates(opts: {
     if (prov === 'r2' && rKey && r2Base) {
       return `${r2Base}/${rKey.replace(/^\/+/, '')}`;
     }
-    if (prov === 'cloudinary' && cld) {
-      return optimizeCloudinaryUrl(cld, opts.width);
+    if (prov === 'cloudinary') {
+      // Designs uploaded straight from /admin have no Cloudinary URL of their own: use the mirror of their R2 file.
+      return cld ? optimizeCloudinaryUrl(cld, opts.width) : cloudinaryMirrorUrl(rKey, r2Base, opts.width);
     }
     if (prov === 'gdrive' && dId) {
       return workerBase
@@ -214,15 +249,16 @@ export function buildStorageCandidates(opts: {
   const seenUrls = new Set<string>();
 
   // Nếu ảnh vừa được Thay thế trực tiếp (Web Change-Pic hoặc Sheet 09 cột H), ưu tiên hiển thị bản mới nhất #0 ngay lập tức!
+  // Bản sao Cloudinary của chính ảnh đó đứng kế tiếp, để khi R2 lỗi khách vẫn thấy đúng màu áo đã đổi.
   if (ovUrl && /^https?:\/\//i.test(ovUrl) && !isPrivateR2S3Endpoint(ovUrl)) {
-    const ovProv: StorageProvider =
-      r2Base && ovUrl.toLowerCase().startsWith(r2Base.toLowerCase())
-        ? 'r2'
-        : ovUrl.includes('cloudinary.com')
-          ? 'cloudinary'
-          : 'gdrive';
-    seenUrls.add(ovUrl);
-    out.push({ provider: ovProv, url: ovUrl });
+    const variants: StorageCandidate[] = [{ provider: providerOfUrl(ovUrl, r2Base), url: ovUrl, isOverride: true }];
+    const mirror = cloudinaryMirrorUrl(ovUrl, r2Base, opts.width);
+    if (mirror) variants.push({ provider: 'cloudinary', url: mirror, isOverride: true });
+    variants.sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
+    for (const v of variants) {
+      seenUrls.add(v.url);
+      out.push(v);
+    }
   }
 
   for (const prov of order) {

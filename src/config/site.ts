@@ -65,6 +65,18 @@ export const DEFAULT_STORAGE_CONFIG: DefaultStorageConfig = {
   fallbackOrder: ['r2', 'cloudinary', 'gdrive'],
 };
 
+/**
+ * Cloudinary mirror of the R2 `designs/` folder (tier 2).
+ * An auto-upload mapping in the Cloudinary account (folder `itsme-r2` -> https://img.itsme.style/designs/)
+ * lets Cloudinary copy a file from R2 on its first request and keep it, so recolored / replaced / quick-uploaded
+ * pictures also exist on tier 2. Public names only: no API key is needed here.
+ */
+export const CLOUDINARY_MIRROR = {
+  cloudName: 'pot7fxry',
+  folder: 'itsme-r2',
+  r2Prefix: 'designs/',
+};
+
 export interface ShirtColorOption {
   id: string;
   nameVi: string;

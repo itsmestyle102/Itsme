@@ -1,35 +1,53 @@
 import { DEFAULT_STORAGE_CONFIG, SITE_CONFIG } from '../config/site';
+import { checkPlatform, isOwnConnectionAlive } from './cdn-health';
 import {
+  ALL_STORAGE_PROVIDERS,
   buildStorageCandidates,
   isValidProvider,
-  PROVIDER_LABELS,
+  normalizeFallbackOrder,
+  sanitizePublicR2Url,
   type StorageCandidate,
   type StorageProvider,
   type StorageRuntimeConfig,
 } from './url';
 
+/*
+ * How pictures survive an outage (Cloudflare R2 -> Cloudinary -> Google Drive):
+ * - Every picture has an ordered list of sources and tries each URL at most once.
+ * - A platform is declared "down" only after a real load failure AND a failed health check, while the visitor's own
+ *   connection works. One missing file, or a recolored picture stored elsewhere, is never an outage.
+ * - Once a platform is down, all pictures still waiting for it move to the next platform at once.
+ * - Customers never get a message. Only the admin's screen, /admin, /admin1 and the Google Sheet report the outage.
+ */
+
+/** After this silence we ask the platform whether it is alive (the picture keeps loading meanwhile). */
+const CDN_STALL_CHECK_MS = 2_500;
+
 /**
- * Safe slow-network stall timeout (12s).
- * NEVER use 2-3s because slow 4G connections can take 5-8s for a first load.
+ * Slow-network limit (12s) before one picture moves on although its platform is alive.
+ * NEVER use 2-3s: slow 4G connections can take 5-8s for a first load.
  */
 export const CDN_STALL_TIMEOUT_MS = 12_000;
 
-/**
- * Self-contained inline SVG placeholder shown ONLY when all 3 storage providers fail.
- * Uses data URI so it NEVER triggers an extra network request or infinite loop.
- */
+/** How long a dead platform is skipped before it is checked again. */
+const OUTAGE_MS = 120_000;
+const RECHECK_LEAD_MS = 10_000;
+/** Nothing is reported to the admin until a second check, after this pause, has failed too. */
+const REPORT_CONFIRM_MS = 3_000;
+const REPORT_THROTTLE_MS = 300_000;
+const HEALTH_CACHE_MS = 15_000;
+const RETRY_HEALTH_CACHE_MS = 5_000;
+const SILENT_RETRY_DELAYS_MS = [6_000, 15_000, 40_000, 90_000, 180_000, 300_000];
+
+const OUTAGE_KEY = 'itsme-cdn-outage-v1';
+const REPORT_KEY = 'itsme-cdn-failover-reported-v2';
+
+/** Neutral shirt outline shown when no source answers: no words and no warning sign, it reads as "still loading". */
 export const CDN_PLACEHOLDER_SVG =
   'data:image/svg+xml;charset=utf-8,' +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-      <rect width="400" height="400" rx="24" fill="#181b24"/>
-      <g fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M130 96l36-16c12 16 56 16 68 0l36 16 42 48-34 32-24-22v160H146V154l-24 22-34-32 42-48z"/>
-      </g>
-      <circle cx="200" cy="200" r="24" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-width="3"/>
-      <text x="200" y="209" text-anchor="middle" fill="#fbbf24" font-family="system-ui,sans-serif" font-size="26" font-weight="bold">!</text>
-      <text x="200" y="346" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="15" font-weight="600">Không tải được ảnh tạm thời</text>
-      <text x="200" y="368" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Image temporarily unavailable</text>
+      <path d="M130 96l36-16c12 16 56 16 68 0l36 16 42 48-34 32-24-22v160H146V154l-24 22-34-32 42-48z" fill="#94a3b8" fill-opacity="0.1" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`,
   );
 
@@ -41,107 +59,198 @@ export interface LiveCdnStatusSnapshot {
   updatedAt: string;
 }
 
-const FAILOVER_REPORT_KEY = 'itsme-cdn-failover-reported-v1';
-const timerByImg = new WeakMap<HTMLImageElement, number>();
-let viewportObserver: IntersectionObserver | null = null;
-const pendingStallCallbacks = new WeakMap<Element, () => void>();
+/**
+ * Platforms whose failure deserves an alarm. Google Drive is only the last resort and throttles busy visitors by itself,
+ * so it counts only when the shop depends on it.
+ */
+export function seriousOutages(status?: LiveCdnStatusSnapshot | null): StorageProvider[] {
+  if (!status) return [];
+  const needsDrive = status.configuredProvider === 'gdrive' || status.mode === 'all-failed';
+  return status.failedProviders.filter((p) => p !== 'gdrive' || needsDrive);
+}
 
-function clearImgTimer(img: HTMLImageElement) {
-  const id = timerByImg.get(img);
-  if (id !== undefined) {
-    window.clearTimeout(id);
-    timerByImg.delete(img);
+/* ============================== Platform health (one per browser tab) ============================== */
+
+interface PlatformHealth {
+  /** Later than now = the platform is skipped. 0 = no known outage. */
+  downUntil: number;
+  checkedAt: number;
+  lastUp: boolean;
+  checking: Promise<boolean> | null;
+}
+
+const freshHealth = (): PlatformHealth => ({ downUntil: 0, checkedAt: 0, lastUp: true, checking: null });
+const health: Record<StorageProvider, PlatformHealth> = {
+  r2: freshHealth(),
+  cloudinary: freshHealth(),
+  gdrive: freshHealth(),
+};
+const failedUrls = new Set<string>();
+const sampleUrls: Record<StorageProvider, string[]> = { r2: [], cloudinary: [], gdrive: [] };
+let currentStorage: StorageRuntimeConfig = DEFAULT_STORAGE_CONFIG;
+let recheckTimer = 0;
+
+function isDown(provider: StorageProvider): boolean {
+  return health[provider].downUntil > Date.now();
+}
+
+function rememberOutages() {
+  try {
+    const open = ALL_STORAGE_PROVIDERS.filter(isDown).map((p) => [p, health[p].downUntil]);
+    if (open.length > 0) sessionStorage.setItem(OUTAGE_KEY, JSON.stringify(Object.fromEntries(open)));
+    else sessionStorage.removeItem(OUTAGE_KEY);
+  } catch {
+    // storage may be blocked: the outage is simply detected again on the next page
   }
 }
 
-function getViewportObserver(): IntersectionObserver | null {
-  if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return null;
-  if (!viewportObserver) {
-    viewportObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const cb = pendingStallCallbacks.get(entry.target);
-            if (cb) {
-              pendingStallCallbacks.delete(entry.target);
-              viewportObserver?.unobserve(entry.target);
-              cb();
-            }
-          }
-        }
-      },
-      { rootMargin: '120px' },
-    );
-  }
-  return viewportObserver;
-}
-
-function parseTriedList(img: HTMLImageElement): StorageProvider[] {
-  return String(img.dataset.cdnTried || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(isValidProvider);
-}
-
-function addTriedProvider(img: HTMLImageElement, prov: StorageProvider): StorageProvider[] {
-  const list = parseTriedList(img);
-  if (!list.includes(prov)) {
-    list.push(prov);
-    img.dataset.cdnTried = list.join(',');
-  }
-  return list;
-}
-
-function getStorageSignature(storage?: StorageRuntimeConfig | null): string {
-  const st = storage || DEFAULT_STORAGE_CONFIG;
-  const prov = isValidProvider(st.activeProvider) ? st.activeProvider : DEFAULT_STORAGE_CONFIG.activeProvider;
-  const r2 = String(st.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl).trim();
-  const gd = String(st.gdriveWorkerUrl || '').trim();
-  const fb = Array.isArray(st.fallbackOrder) ? st.fallbackOrder.join(',') : DEFAULT_STORAGE_CONFIG.fallbackOrder.join(',');
-  return `${prov}|${r2}|${gd}|${fb}`;
-}
-
-function notifyUserToastOnce(key: string, message: string) {
-  if (typeof window === 'undefined') return;
-  const shownMap: Record<string, boolean> = ((window as any).__ITSME_CDN_TOASTS__ =
-    (window as any).__ITSME_CDN_TOASTS__ || {});
-  if (shownMap[key]) return;
-  shownMap[key] = true;
-  if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
-    (window as any).__ITSME_SHOW_TOAST__(message);
+/** The next page must not wait again for a platform that was found dead a moment ago. */
+function restoreOutages() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(OUTAGE_KEY) || '{}');
+    for (const p of ALL_STORAGE_PROVIDERS) {
+      const until = Number(saved[p] || 0);
+      if (until > Date.now()) health[p].downUntil = Math.min(until, Date.now() + OUTAGE_MS);
+    }
+  } catch {
+    // ignore unreadable data
   }
 }
 
-function reportFailoverToSheet(snapshot: LiveCdnStatusSnapshot) {
-  if (typeof window === 'undefined') return;
+function configuredProviderOf(storage: StorageRuntimeConfig): StorageProvider {
+  return isValidProvider(storage.activeProvider) ? storage.activeProvider : DEFAULT_STORAGE_CONFIG.activeProvider;
+}
+
+function publishStatus() {
+  const configuredProvider = configuredProviderOf(currentStorage);
+  const order = normalizeFallbackOrder(currentStorage.fallbackOrder, configuredProvider);
+  const activeProvider = order.find((p) => !isDown(p)) || 'placeholder';
+  const snapshot: LiveCdnStatusSnapshot = {
+    configuredProvider,
+    activeProvider,
+    mode:
+      activeProvider === 'placeholder'
+        ? 'all-failed'
+        : activeProvider === configuredProvider
+          ? 'manual'
+          : 'auto-failover',
+    failedProviders: order.filter(isDown),
+    updatedAt: new Date().toISOString(),
+  };
+  const keyOf = (s?: LiveCdnStatusSnapshot) =>
+    s ? `${s.configuredProvider}|${s.activeProvider}|${s.failedProviders.join(',')}` : '';
+  if (keyOf((window as any).__ITSME_CDN_STATUS__) === keyOf(snapshot)) return;
+  (window as any).__ITSME_CDN_STATUS__ = snapshot;
+  window.dispatchEvent(new CustomEvent('itsme:cdn-status-change', { detail: snapshot }));
+}
+
+async function askPlatform(provider: StorageProvider): Promise<boolean> {
+  const samples = sampleUrls[provider];
+  const res = await checkPlatform(provider, {
+    r2Base: sanitizePublicR2Url(currentStorage.r2PublicUrl),
+    sampleUrl: samples.find((u) => !failedUrls.has(u)) || samples[0],
+  });
+  return res.up;
+}
+
+/**
+ * Resolves to false only when the platform is really down for a visitor whose own connection works.
+ * All pictures share one check; a fresh answer (maxAgeMs) is reused.
+ */
+function verifyPlatform(provider: StorageProvider, maxAgeMs = HEALTH_CACHE_MS): Promise<boolean> {
+  const h = health[provider];
+  if (h.checking) return h.checking;
+  if (Date.now() - h.checkedAt < maxAgeMs) return Promise.resolve(h.lastUp);
+  h.checking = (async () => {
+    const [up, online] = await Promise.all([askPlatform(provider), isOwnConnectionAlive()]);
+    if (up) markUp(provider);
+    else if (online) markDown(provider);
+    h.lastUp = up || !online;
+    return h.lastUp;
+  })().finally(() => {
+    h.checkedAt = Date.now();
+    h.checking = null;
+  });
+  return h.checking;
+}
+
+function markUp(provider: StorageProvider) {
+  if (!health[provider].downUntil) return;
+  health[provider].downUntil = 0;
+  rememberOutages();
+  publishStatus();
+}
+
+function markDown(provider: StorageProvider) {
+  const wasDown = isDown(provider);
+  health[provider].downUntil = Date.now() + OUTAGE_MS;
+  rememberOutages();
+  publishStatus();
+  scheduleRecheck();
+  if (wasDown) return;
+  document.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]').forEach((img) => {
+    const state = states.get(img);
+    if (state?.current?.provider !== provider || isLoaded(img)) return;
+    if (pendingStallCallbacks.has(img)) {
+      // Off-screen picture that is not needed yet: point it to a living platform, nothing has failed for it so far.
+      const next = nextCandidate(state);
+      if (next && !isDown(next.provider)) load(img, state, next);
+      return;
+    }
+    state.failed.add(state.current.url);
+    advance(img, state);
+  });
+  window.setTimeout(() => void reportOutage(), REPORT_CONFIRM_MS);
+}
+
+/** Checks dead platforms again just before their pause ends, so the website returns to R2 by itself. */
+function scheduleRecheck() {
+  if (recheckTimer) return;
+  recheckTimer = window.setTimeout(async () => {
+    recheckTimer = 0;
+    const down = ALL_STORAGE_PROVIDERS.filter((p) => health[p].downUntil > 0);
+    if (document.visibilityState === 'visible') {
+      await Promise.all(down.map((p) => verifyPlatform(p, 0)));
+    }
+    if (ALL_STORAGE_PROVIDERS.some((p) => health[p].downUntil > 0)) scheduleRecheck();
+    publishStatus();
+  }, OUTAGE_MS - RECHECK_LEAD_MS);
+}
+
+/** Tells the Google Sheet about an outage that two checks in a row have confirmed. Never shown to the customer. */
+async function reportOutage() {
   if (window.location.pathname.startsWith('/admin')) return;
   const webhook = SITE_CONFIG.googleSheetWebhookUrl;
   if (!webhook) return;
 
-  const transitionKey = `${snapshot.configuredProvider}->${snapshot.activeProvider}`;
+  const suspects = ALL_STORAGE_PROVIDERS.filter(isDown);
+  const [online, ...answers] = await Promise.all([isOwnConnectionAlive(), ...suspects.map(askPlatform)]);
+  if (!online) return;
+  suspects.forEach((p, i) => {
+    if (answers[i]) markUp(p);
+  });
+  const status: LiveCdnStatusSnapshot = (window as any).__ITSME_CDN_STATUS__;
+  const failedProviders = seriousOutages(status);
+  if (failedProviders.length === 0) return;
+
+  const key = `${status.configuredProvider}|${failedProviders.join(',')}`;
   try {
-    const raw = sessionStorage.getItem(FAILOVER_REPORT_KEY);
-    if (raw) {
-      const prev = JSON.parse(raw);
-      // Throttle: at most 1 report per 5 minutes for the same transition per visitor
-      if (prev.key === transitionKey && Date.now() - (prev.at || 0) < 300_000) {
-        return;
-      }
-    }
-    sessionStorage.setItem(FAILOVER_REPORT_KEY, JSON.stringify({ key: transitionKey, at: Date.now() }));
+    const prev = JSON.parse(sessionStorage.getItem(REPORT_KEY) || 'null');
+    if (prev?.key === key && Date.now() - (prev.at || 0) < REPORT_THROTTLE_MS) return;
+    sessionStorage.setItem(REPORT_KEY, JSON.stringify({ key, at: Date.now() }));
   } catch {
     // continue even if sessionStorage is restricted
   }
 
   const payload = JSON.stringify({
     action: 'reportCdnFailover',
-    configuredProvider: snapshot.configuredProvider,
-    activeProvider: snapshot.activeProvider,
-    failedProviders: snapshot.failedProviders,
-    mode: snapshot.mode,
+    configuredProvider: status.configuredProvider,
+    activeProvider: status.activeProvider,
+    failedProviders,
+    mode: status.mode,
+    confirmed: true,
     path: window.location.pathname,
   });
-
   try {
     if (navigator.sendBeacon) {
       navigator.sendBeacon(webhook, new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
@@ -154,117 +263,219 @@ function reportFailoverToSheet(snapshot: LiveCdnStatusSnapshot) {
       }).catch(() => {});
     }
   } catch {
-    // silent
+    // reporting must never disturb the page
   }
 }
 
-function updateLiveCdnStatus(
-  configuredProvider: StorageProvider,
-  activeProvider: StorageProvider | 'placeholder',
-  failedProviders: StorageProvider[],
-) {
-  if (typeof window === 'undefined') return;
-  const prev: LiveCdnStatusSnapshot | undefined = (window as any).__ITSME_CDN_STATUS__;
-  const mode: LiveCdnStatusSnapshot['mode'] =
-    activeProvider === 'placeholder'
-      ? 'all-failed'
-      : activeProvider !== configuredProvider
-        ? 'auto-failover'
-        : 'manual';
+/* ============================== One state per <img> ============================== */
 
-  // Avoid downgrading an active failover alert back to 'manual' unless configuredProvider changed
-  if (
-    prev &&
-    prev.configuredProvider === configuredProvider &&
-    prev.mode === 'auto-failover' &&
-    mode === 'manual'
-  ) {
+interface ImgState {
+  signature: string;
+  candidates: StorageCandidate[];
+  /** URLs that did not work for this picture. */
+  failed: Set<string>;
+  /** Source being shown or loaded; null while the neutral placeholder is shown. */
+  current: StorageCandidate | null;
+  timer: number;
+  retries: number;
+}
+
+const states = new WeakMap<HTMLImageElement, ImgState>();
+const waitingImages = new Set<HTMLImageElement>();
+const pendingStallCallbacks = new WeakMap<Element, () => void>();
+let viewportObserver: IntersectionObserver | null = null;
+
+function isLoaded(img: HTMLImageElement): boolean {
+  return img.complete && img.naturalWidth > 0;
+}
+
+/** A broken picture stays invisible while its next source loads, so customers never see a broken-image icon. */
+function setPending(img: HTMLImageElement, pending: boolean) {
+  if (pending) img.setAttribute('data-cdn-pending', '');
+  else img.removeAttribute('data-cdn-pending');
+}
+
+function clearTimer(state: ImgState) {
+  window.clearTimeout(state.timer);
+  state.timer = 0;
+}
+
+function whenVisible(img: HTMLImageElement, run: () => void) {
+  if (img.loading !== 'lazy' || !('IntersectionObserver' in window)) {
+    run();
     return;
   }
-
-  const mergedFailed = Array.from(
-    new Set<StorageProvider>([
-      ...(prev && prev.configuredProvider === configuredProvider ? prev.failedProviders : []),
-      ...failedProviders,
-    ]),
+  // Never start a clock for off-screen lazy pictures that have not begun loading.
+  viewportObserver ||= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const callback = pendingStallCallbacks.get(entry.target);
+        pendingStallCallbacks.delete(entry.target);
+        viewportObserver?.unobserve(entry.target);
+        callback?.();
+      }
+    },
+    { rootMargin: '120px' },
   );
+  pendingStallCallbacks.set(img, run);
+  viewportObserver.observe(img);
+}
 
-  const changed =
-    !prev ||
-    prev.configuredProvider !== configuredProvider ||
-    prev.activeProvider !== activeProvider ||
-    prev.mode !== mode;
+function nextCandidate(state: ImgState): StorageCandidate | null {
+  const left = state.candidates.filter((c) => !state.failed.has(c.url));
+  return left.find((c) => !isDown(c.provider)) || left[0] || null;
+}
 
-  const snapshot: LiveCdnStatusSnapshot = {
-    configuredProvider,
-    activeProvider,
-    mode,
-    failedProviders: mergedFailed,
-    updatedAt: new Date().toISOString(),
+function noteFailure(cand: StorageCandidate) {
+  failedUrls.add(cand.url);
+  if (navigator.onLine !== false) void verifyPlatform(cand.provider);
+}
+
+/** Follows one source of one picture: success, failure, or a silence that is too long. */
+function watch(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
+  clearTimer(state);
+  state.current = cand;
+  img.dataset.cdnProvider = cand.provider;
+
+  const isCurrent = () => states.get(img) === state && state.current === cand;
+  img.onload = () => {
+    if (!isCurrent()) return;
+    clearTimer(state);
+    state.retries = 0;
+    setPending(img, false);
+    // A picture came through from a platform we believed dead: check whether the outage is over.
+    if (isDown(cand.provider)) void verifyPlatform(cand.provider);
   };
-  (window as any).__ITSME_CDN_STATUS__ = snapshot;
+  img.onerror = () => {
+    if (!isCurrent()) return;
+    state.failed.add(cand.url);
+    noteFailure(cand);
+    advance(img, state);
+  };
+  if (isLoaded(img)) return;
 
-  if (changed) {
-    window.dispatchEvent(new CustomEvent('itsme:cdn-status-change', { detail: snapshot }));
-    if (mode === 'auto-failover' && activeProvider !== 'placeholder') {
-      const fromLabel = PROVIDER_LABELS[configuredProvider].short;
-      const toLabel = PROVIDER_LABELS[activeProvider].short;
-      notifyUserToastOnce(
-        `failover:${configuredProvider}->${activeProvider}`,
-        `🛡️ ${fromLabel} tạm gián đoạn — hệ thống tự chuyển mượt sang ${toLabel}!`,
+  const stillWaiting = () => isCurrent() && !isLoaded(img);
+  whenVisible(img, () => {
+    if (!stillWaiting()) return;
+    const startedAt = Date.now();
+    clearTimer(state);
+    state.timer = window.setTimeout(async () => {
+      if (!stillWaiting()) return;
+      // A dead platform moves this picture on by itself (see markDown).
+      await verifyPlatform(cand.provider);
+      if (!stillWaiting()) return;
+      state.timer = window.setTimeout(
+        () => {
+          if (!stillWaiting()) return;
+          // Alive but very slow: try another copy. The last source is never interrupted.
+          if (state.candidates.some((c) => c !== cand && !state.failed.has(c.url))) {
+            state.failed.add(cand.url);
+            advance(img, state);
+          }
+        },
+        Math.max(0, CDN_STALL_TIMEOUT_MS - (Date.now() - startedAt)),
       );
-      reportFailoverToSheet(snapshot);
-    } else if (mode === 'all-failed') {
-      const isEn = document.documentElement.dataset.lang === 'en';
-      notifyUserToastOnce(
-        'all-failed',
-        isEn
-          ? '⚠️ Unable to load some images from all 3 servers. Please check your connection or reload.'
-          : '⚠️ Không tải được ảnh từ cả 3 nguồn (R2, Cloudinary, Drive). Vui lòng kiểm tra mạng hoặc tải lại trang!',
-      );
-      reportFailoverToSheet(snapshot);
+    }, CDN_STALL_CHECK_MS);
+  });
+}
+
+function load(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
+  // A leftover srcset would make the browser pick another picture than the one we ask for.
+  img.removeAttribute('srcset');
+  img.src = cand.url;
+  watch(img, state, cand);
+}
+
+function advance(img: HTMLImageElement, state: ImgState) {
+  clearTimer(state);
+  const next = navigator.onLine === false ? null : nextCandidate(state);
+  if (next) {
+    setPending(img, true);
+    load(img, state, next);
+  } else {
+    showPlaceholder(img, state);
+  }
+}
+
+function showPlaceholder(img: HTMLImageElement, state: ImgState) {
+  state.current = null;
+  img.dataset.cdnProvider = 'placeholder';
+  img.onerror = null;
+  img.onload = () => setPending(img, false);
+  img.removeAttribute('srcset');
+  img.src = CDN_PLACEHOLDER_SVG;
+  waitingImages.add(img);
+  scheduleSilentRetry(img, state);
+}
+
+function scheduleSilentRetry(img: HTMLImageElement, state: ImgState) {
+  clearTimer(state);
+  const delay = SILENT_RETRY_DELAYS_MS[state.retries];
+  if (delay === undefined) return;
+  state.retries += 1;
+  state.timer = window.setTimeout(() => void retryQuietly(img, state), delay);
+}
+
+function preload(url: string, crossOrigin: string | null): Promise<boolean> {
+  return new Promise((resolve) => {
+    const pic = new Image();
+    if (crossOrigin !== null) pic.crossOrigin = crossOrigin;
+    const timer = window.setTimeout(() => resolve(false), CDN_STALL_TIMEOUT_MS);
+    const done = (ok: boolean) => {
+      window.clearTimeout(timer);
+      resolve(ok);
+    };
+    pic.onload = () => done(pic.naturalWidth > 0);
+    pic.onerror = () => done(false);
+    pic.src = url;
+  });
+}
+
+/** Looks for a working source in the background; only a picture that has really loaded replaces the placeholder. */
+async function retryQuietly(img: HTMLImageElement, state: ImgState) {
+  clearTimer(state);
+  const stillWaiting = () => states.get(img) === state && !state.current && img.isConnected;
+  if (navigator.onLine !== false && stillWaiting()) {
+    // One shared check per dead platform instead of every waiting picture knocking on every door.
+    const dead = ALL_STORAGE_PROVIDERS.filter((p) => isDown(p) && state.candidates.some((c) => c.provider === p));
+    await Promise.all(dead.map((p) => verifyPlatform(p, RETRY_HEALTH_CACHE_MS)));
+    for (const cand of state.candidates.filter((c) => !isDown(c.provider))) {
+      if (!stillWaiting()) break;
+      if (!(await preload(cand.url, img.crossOrigin)) || !stillWaiting()) continue;
+      waitingImages.delete(img);
+      state.failed.clear();
+      load(img, state, cand);
+      return;
     }
   }
+  if (stillWaiting()) scheduleSilentRetry(img, state);
+  else waitingImages.delete(img);
 }
 
-function renderCardErrorBadge(img: HTMLImageElement, show: boolean) {
-  const host = img.parentElement;
-  if (!host) return;
-  let badge = host.querySelector<HTMLElement>('[data-cdn-error-notice]');
-  if (!show) {
-    badge?.remove();
-    return;
+function retryAllWaiting() {
+  for (const img of [...waitingImages]) {
+    const state = states.get(img);
+    if (!state) continue;
+    state.retries = 0;
+    void retryQuietly(img, state);
   }
-  if (!badge) {
-    badge = document.createElement('div');
-    badge.dataset.cdnErrorNotice = 'true';
-    badge.className =
-      'pointer-events-none absolute inset-x-2 top-2 z-20 rounded-lg border border-amber-400/50 bg-black/80 px-2 py-1 text-center text-[10px] font-medium text-amber-300 backdrop-blur-sm';
-    badge.innerHTML =
-      '<span class="lang-vi">⚠️ Lỗi tải ảnh (3/3 nguồn)</span><span class="lang-en">⚠️ Image load error</span>';
-    host.appendChild(badge);
-  }
+}
+
+if (typeof window !== 'undefined') {
+  restoreOutages();
+  if (ALL_STORAGE_PROVIDERS.some(isDown)) scheduleRecheck();
+  window.addEventListener('online', retryAllWaiting);
 }
 
 /**
- * Attaches safe, non-jittery, infinite-loop-proof CDN failover to a single <img>.
- * - Triggers ONLY on genuine `onerror` (404 / 5xx / network / blocked) OR after >=12s stall while visible.
- * - Tries each provider AT MOST ONCE per <img> element (tracked in `data-cdn-tried`).
- * - Falls back to inline SVG placeholder + error notice if all 3 providers fail.
+ * Attaches quiet failover to a single <img>. Safe to call again whenever the storage config changes:
+ * nothing happens while the picture already follows the same list of sources.
  */
-export function attachSafeCdnFailover(
-  img: HTMLImageElement,
-  storage?: StorageRuntimeConfig | null,
-) {
-  const effectiveStorage: StorageRuntimeConfig = {
-    ...DEFAULT_STORAGE_CONFIG,
-    ...(storage || {}),
-    activeProvider: isValidProvider(storage?.activeProvider)
-      ? storage!.activeProvider
-      : DEFAULT_STORAGE_CONFIG.activeProvider,
-  };
-
-  const configuredProvider = effectiveStorage.activeProvider!;
+export function attachSafeCdnFailover(img: HTMLImageElement, storage?: StorageRuntimeConfig | null) {
+  const effectiveStorage: StorageRuntimeConfig = { ...DEFAULT_STORAGE_CONFIG, ...(storage || {}) };
+  effectiveStorage.activeProvider = configuredProviderOf(effectiveStorage);
+  if (storage) currentStorage = effectiveStorage;
 
   const candidates = buildStorageCandidates({
     code: img.dataset.code || '',
@@ -274,168 +485,54 @@ export function attachSafeCdnFailover(
     width: Number(img.dataset.width || 720),
     storage: effectiveStorage,
   });
-
   if (candidates.length === 0) return;
+  for (const c of candidates) {
+    const known = sampleUrls[c.provider];
+    if (known.length < 6 && !known.includes(c.url)) known.push(c.url);
+  }
 
-  const sig = `${getStorageSignature(effectiveStorage)}|${candidates[0].url}`;
+  const src = img.getAttribute('src') || '';
+  const signature = candidates.map((c) => c.url).join('|');
+  const loaded = isLoaded(img);
+  const previous = states.get(img);
+  if (previous) {
+    // Same sources: keep what is shown (also a recolor preview drawn by the studio) or what is still loading.
+    if (previous.signature === signature && (loaded || src === previous.current?.url)) return;
+    clearTimer(previous);
+    waitingImages.delete(img);
+  }
 
-  const prevSig = img.dataset.cdnConfigSig || '';
-  const currentProvRaw = img.dataset.cdnProvider || '';
+  const state: ImgState = { signature, candidates, failed: new Set(), current: null, timer: 0, retries: 0 };
+  states.set(img, state);
+
   const earlyErrors: WeakSet<HTMLImageElement> | undefined = (window as any).__ITSME_EARLY_IMG_ERRORS__;
-  const failedEarly = Boolean(earlyErrors?.has(img));
+  // The early list covers the time before this script took over; later failures are tracked in the state of the picture.
+  const failedAlready = !loaded && Boolean(src) && (img.complete || (!previous && Boolean(earlyErrors?.has(img))));
+  earlyErrors?.delete(img);
 
-  // If config didn't change and this element is already bound & healthy or exhausted, skip!
-  if (prevSig === sig && img.dataset.cdnBound === 'true') {
-    if (img.dataset.cdnExhausted === 'true') return;
-    if (img.complete && img.naturalWidth > 0) return;
+  const shown = candidates.find((c) => c.url === src || c.url === img.currentSrc) || null;
+  if (shown && failedAlready) {
+    // The picture failed before this script ran (for example R2 blocked at the very first moment).
+    state.failed.add(shown.url);
+    noteFailure(shown);
   }
-
-  // If Storage config changed (e.g., Admin switched provider in Sheet), reset per-element state cleanly
-  if (prevSig && prevSig !== sig) {
-    clearImgTimer(img);
-    delete img.dataset.cdnTried;
-    delete img.dataset.cdnExhausted;
-    renderCardErrorBadge(img, false);
-  }
-
-  img.dataset.cdnConfigSig = sig;
-  img.dataset.cdnBound = 'true';
-
-  const armStallSafetyTimer = (activeCand: StorageCandidate) => {
-    clearImgTimer(img);
-    const startClock = () => {
-      if (img.dataset.cdnExhausted === 'true') return;
-      if (img.complete && img.naturalWidth > 0) return;
-      clearImgTimer(img);
-      const tId = window.setTimeout(() => {
-        if (img.dataset.cdnExhausted === 'true') return;
-        if (img.complete && img.naturalWidth > 0) return;
-        if (img.dataset.cdnProvider !== activeCand.provider) return;
-        advanceToNext(activeCand.provider);
-      }, CDN_STALL_TIMEOUT_MS);
-      timerByImg.set(img, tId);
-    };
-
-    // Never start a timeout for off-screen lazy images that haven't begun loading!
-    if (img.loading === 'lazy') {
-      const obs = getViewportObserver();
-      if (obs) {
-        pendingStallCallbacks.set(img, startClock);
-        obs.observe(img);
-        return;
-      }
-    }
-    startClock();
-  };
-
-  const applyCandidate = (cand: StorageCandidate) => {
-    clearImgTimer(img);
-    addTriedProvider(img, cand.provider);
-    img.dataset.cdnProvider = cand.provider;
-    img.dataset.cdnExhausted = 'false';
-    renderCardErrorBadge(img, false);
-
-    // Clear srcset whenever switching to avoid mixed-provider browser srcset picks
-    if (img.hasAttribute('srcset') && cand.provider !== 'cloudinary') {
-      img.removeAttribute('srcset');
-    }
-
-    img.onload = () => {
-      clearImgTimer(img);
-      renderCardErrorBadge(img, false);
-      const tried = parseTriedList(img);
-      const failed = tried.filter((p) => p !== cand.provider);
-      updateLiveCdnStatus(configuredProvider, cand.provider, failed);
-    };
-
-    img.onerror = () => {
-      clearImgTimer(img);
-      advanceToNext(cand.provider);
-    };
-
-    if (img.getAttribute('src') !== cand.url) {
-      img.src = cand.url;
-    }
-
-    if (img.complete && img.naturalWidth > 0) {
-      clearImgTimer(img);
-      const tried = parseTriedList(img);
-      const failed = tried.filter((p) => p !== cand.provider);
-      updateLiveCdnStatus(configuredProvider, cand.provider, failed);
-    } else {
-      armStallSafetyTimer(cand);
-    }
-  };
-
-  const advanceToNext = (failedProvider?: StorageProvider) => {
-    clearImgTimer(img);
-    if (img.dataset.cdnExhausted === 'true') return;
-    if (failedProvider) addTriedProvider(img, failedProvider);
-
-    const tried = parseTriedList(img);
-    const next = candidates.find((c) => !tried.includes(c.provider));
-
-    if (next) {
-      applyCandidate(next);
-      return;
-    }
-
-    // All 3 sources failed -> show safe inline SVG placeholder + error badge and STOP retrying
-    img.dataset.cdnExhausted = 'true';
-    img.dataset.cdnProvider = 'placeholder';
-    img.onerror = null;
-    img.onload = null;
-    img.removeAttribute('srcset');
-    img.src = CDN_PLACEHOLDER_SVG;
-    renderCardErrorBadge(img, true);
-    updateLiveCdnStatus(configuredProvider, 'placeholder', tried);
-  };
-
-  const primary = candidates[0];
-  const alreadyUsingPrimary =
-    currentProvRaw === primary.provider &&
-    (img.getAttribute('src') === primary.url || img.currentSrc === primary.url);
-
-  // Case 1: SSR image already loaded cleanly from the desired primary provider -> attach passive onerror only!
-  if (alreadyUsingPrimary && img.complete && img.naturalWidth > 0 && !failedEarly) {
-    addTriedProvider(img, primary.provider);
-    img.onerror = () => advanceToNext(primary.provider);
-    updateLiveCdnStatus(configuredProvider, primary.provider, []);
+  if (failedAlready) {
+    advance(img, state);
     return;
   }
 
-  // Case 2: SSR image ALREADY failed before JS ran (e.g. R2 blocked at t=0 in DevTools!) -> failover immediately!
-  if (
-    alreadyUsingPrimary &&
-    (failedEarly || (img.complete && img.naturalWidth === 0 && Boolean(img.getAttribute('src'))))
-  ) {
-    earlyErrors?.delete(img);
-    advanceToNext(primary.provider);
+  const wanted = nextCandidate(state)!;
+  if (shown && (shown === wanted || (loaded && candidates.indexOf(shown) < candidates.indexOf(wanted)))) {
+    // Right picture already there, or still loading from the right place: only listen, never restart the download.
+    if (loaded) setPending(img, false);
+    watch(img, state, shown);
     return;
   }
-
-  // Case 3: Still in-flight on primary URL -> attach handlers WITHOUT resetting img.src (zero abort/re-download!)
-  if (alreadyUsingPrimary && !img.complete) {
-    addTriedProvider(img, primary.provider);
-    img.onload = () => {
-      clearImgTimer(img);
-      renderCardErrorBadge(img, false);
-      updateLiveCdnStatus(configuredProvider, primary.provider, []);
-    };
-    img.onerror = () => {
-      clearImgTimer(img);
-      advanceToNext(primary.provider);
-    };
-    armStallSafetyTimer(primary);
-    return;
-  }
-
-  // Case 4: Storage config requires switching to another primary provider (e.g., Admin chose Cloudinary or Drive)
-  applyCandidate(primary);
+  load(img, state, wanted);
 }
 
 /**
- * Applies safe CDN failover across all `img[data-multi-cdn-img]` inside a container (or entire document).
+ * Applies quiet CDN failover across all `img[data-multi-cdn-img]` inside a container (or entire document).
  */
 export function applyMultiCdnToContainer(
   container: ParentNode = document,
@@ -443,13 +540,11 @@ export function applyMultiCdnToContainer(
 ) {
   const imgs = container.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]');
   imgs.forEach((img) => attachSafeCdnFailover(img, storage));
+  publishStatus();
 }
 
-/**
- * Loads an HTMLImageElement with `crossOrigin="anonymous"` across the full CDN failover chain
- * (R2 -> Cloudinary -> Google Drive), trying each provider at most once with a 12s safety timeout.
- * Used by Canvas Fabric Color Changer & 3D/AR Studio so CORS matches Cloudflare R2 & never breaks!
- */
+/* ============================== Canvas pictures (color changer, 3D, AR) ============================== */
+
 function withCorsCacheIsolation(rawUrl: string): string {
   try {
     const u = new URL(rawUrl, window.location.origin);
@@ -489,6 +584,33 @@ async function loadImageViaFetchBlob(url: string): Promise<HTMLImageElement> {
   }
 }
 
+function loadCorsImage(cand: StorageCandidate, corsUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const finish = (problem?: string) => {
+      window.clearTimeout(checkTimer);
+      window.clearTimeout(limitTimer);
+      img.onload = null;
+      img.onerror = null;
+      if (problem) reject(new Error(`${cand.provider}: ${problem}`));
+      else resolve(img);
+    };
+    const checkTimer = window.setTimeout(async () => {
+      if (!(await verifyPlatform(cand.provider))) finish('platform is down');
+    }, CDN_STALL_CHECK_MS);
+    const limitTimer = window.setTimeout(() => finish('timeout'), CDN_STALL_TIMEOUT_MS);
+    img.onload = () => finish(img.naturalWidth > 0 ? undefined : 'empty image');
+    img.onerror = () => finish('load error');
+    img.src = corsUrl;
+  });
+}
+
+/**
+ * Loads an HTMLImageElement with `crossOrigin="anonymous"` across the full failover chain
+ * (R2 -> Cloudinary -> Google Drive), trying each source at most once.
+ * Used by Canvas Fabric Color Changer & 3D/AR Studio so CORS matches Cloudflare R2 & never breaks!
+ */
 export async function loadImageWithCorsFailover(opts: {
   code?: string;
   cloudinaryUrl?: string;
@@ -508,55 +630,28 @@ export async function loadImageWithCorsFailover(opts: {
   });
 
   // If the visible detail image already resolved to a fallback URL, try that exact working candidate first
-  if (opts.preferredUrl) {
-    const cleanPref = opts.preferredUrl.replace(/[?&]_cors=1\b/, '');
-    const idx = candidates.findIndex((c) => c.url === cleanPref || c.url === opts.preferredUrl);
-    if (idx > 0) {
-      const [found] = candidates.splice(idx, 1);
-      candidates.unshift(found);
-    }
-  }
+  const preferred = String(opts.preferredUrl || '').replace(/[?&]_cors=1\b/, '');
+  const others = candidates.filter((c) => c.url !== preferred);
+  const ordered = [
+    ...candidates.filter((c) => c.url === preferred),
+    ...others.filter((c) => !isDown(c.provider)),
+    ...others.filter((c) => isDown(c.provider)),
+  ];
 
-  const tried = new Set<string>();
-  let lastError: Error | null = null;
-
-  for (const cand of candidates) {
-    if (tried.has(cand.provider)) continue;
-    tried.add(cand.provider);
-
+  for (const cand of ordered) {
     const corsUrl = withCorsCacheIsolation(cand.url);
     try {
-      const loaded = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        const timer = window.setTimeout(() => {
-          img.onload = null;
-          img.onerror = null;
-          reject(new Error(`Timeout loading ${cand.provider}`));
-        }, CDN_STALL_TIMEOUT_MS);
-
-        img.onload = () => {
-          window.clearTimeout(timer);
-          if (img.naturalWidth > 0) resolve(img);
-          else reject(new Error(`Empty image from ${cand.provider}`));
-        };
-        img.onerror = () => {
-          window.clearTimeout(timer);
-          reject(new Error(`Failed to load ${cand.provider}`));
-        };
-        img.src = corsUrl;
-      });
-      return { img: loaded, provider: cand.provider, url: cand.url };
-    } catch (err: any) {
-      // Fallback: CORS fetch -> Blob URL (bypasses stubborn browser image-cache CORS mismatches!)
-      try {
-        const blobImg = await loadImageViaFetchBlob(corsUrl);
-        return { img: blobImg, provider: cand.provider, url: cand.url };
-      } catch (blobErr: any) {
-        lastError = blobErr instanceof Error ? blobErr : err instanceof Error ? err : new Error(String(err));
-      }
+      return { img: await loadCorsImage(cand, corsUrl), provider: cand.provider, url: cand.url };
+    } catch {
+      if (isDown(cand.provider)) continue;
+    }
+    // CORS fetch -> Blob URL (bypasses stubborn browser image-cache CORS mismatches!)
+    try {
+      return { img: await loadImageViaFetchBlob(corsUrl), provider: cand.provider, url: cand.url };
+    } catch {
+      noteFailure(cand);
     }
   }
 
-  throw lastError || new Error('Không thể tải ảnh từ cả 3 nguồn lưu trữ (R2, Cloudinary, Drive).');
+  throw new Error('Ảnh mẫu áo đang tải hơi lâu, bạn thử lại sau ít phút nhé!');
 }

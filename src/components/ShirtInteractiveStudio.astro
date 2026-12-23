@@ -1021,8 +1021,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       } catch {
         if (colorStatusEl) {
           colorStatusEl.textContent = isEn()
-            ? '⚠️ Retrying image source...'
-            : '⚠️ Đang thử tải lại nguồn ảnh...';
+            ? 'Almost ready, please tap the color again in a moment'
+            : 'Màu áo sắp sẵn\u00a0sàng, bạn chạm lại sau giây\u00a0lát\u00a0nhé!';
         }
       }
     }
@@ -2273,7 +2273,9 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         threeLoader?.classList.add('hidden');
       } catch (e) {
         if (threeLoader) {
-          threeLoader.innerHTML = `<p class="px-4 text-xs text-red-400">Không tải được thư viện 3D (hãy kiểm tra kết nối mạng).</p>`;
+          threeLoader.innerHTML = isEn()
+            ? `<p class="px-4 text-xs text-muted">The 3D model is taking a little longer. Please reopen it in a moment.</p>`
+            : `<p class="px-4 text-xs text-muted">Người&nbsp;mẫu&nbsp;3D cần thêm chút thời&nbsp;gian, bạn mở lại sau giây&nbsp;lát&nbsp;nhé!</p>`;
         }
       }
     }

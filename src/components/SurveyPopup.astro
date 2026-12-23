@@ -569,6 +569,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 
 <script>
   import {
+    customerSafeMessage,
     formatReadableCopyHtml,
     formatVietnameseInlineHtml,
     formatVietnameseTitleHtml,
@@ -1232,7 +1233,10 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         if (!data?.ok) {
           loadingBox.classList.add('hidden');
           form.classList.remove('hidden');
-          errBox.textContent = `⚠️ ${data?.error || 'Chưa gửi được khảo sát, vui lòng thử lại!'}`;
+          errBox.textContent = customerSafeMessage(
+            data?.error,
+            'Phiếu chưa gửi\u00a0xong, bạn bấm gửi lại giúp ITSME\u00a0nhé!',
+          );
           errBox.classList.remove('hidden');
           return;
         }
@@ -1284,10 +1288,10 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
             source,
           });
         }
-      } catch (err: any) {
+      } catch {
         loadingBox.classList.add('hidden');
         form.classList.remove('hidden');
-        errBox.textContent = `⚠️ Lỗi kết nối (${err?.message || 'mạng chậm'}). Vui lòng bấm gửi lại nhé!`;
+        errBox.textContent = 'Phiếu chưa gửi\u00a0xong, bạn bấm gửi lại giúp ITSME\u00a0nhé!';
         errBox.classList.remove('hidden');
       } finally {
         submitBtn.disabled = false;

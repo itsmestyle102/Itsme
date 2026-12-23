@@ -75,6 +75,12 @@
   filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
 }
 
+/* A picture that failed stays invisible while its next source loads (R2 -> Cloudinary -> Drive),
+   so customers never see a broken-image icon. Set and cleared by Layout.astro and cdn-failover.ts. */
+img[data-cdn-pending] {
+  opacity: 0;
+}
+
 :root {
   color-scheme: dark light;
   --itsme-css-ready: 1;

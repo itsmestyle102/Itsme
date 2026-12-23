@@ -297,3 +297,12 @@ export function formatReadableCopyHtml(raw: string, lineClass = 'block'): string
     .map((line) => `<span class="${lineClass}">${preventOrphansHtml(escapeHtml(line))}</span>`)
     .join('');
 }
+
+/**
+ * Error text a customer may read. Form hints written for customers ("Vui lòng nhập...") are kept;
+ * technical reasons (network, HTTP codes, script errors) are replaced by the calm fallback.
+ */
+export function customerSafeMessage(raw: unknown, fallback: string): string {
+  const text = String(raw ?? '').trim();
+  return /^(Vui lòng|Địa chỉ Email|Số điện thoại)/i.test(text) ? text : fallback;
+}

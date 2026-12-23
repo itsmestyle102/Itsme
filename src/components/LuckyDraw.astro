@@ -598,6 +598,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 </style>
 
 <script>
+  import { customerSafeMessage } from '../utils/readable-copy';
+
   interface LuckyConfig {
     updatedAt?: string;
     publishedAt?: string;
@@ -1060,8 +1062,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       } catch {
         if (manual && syncStatusEl) {
           syncStatusEl.textContent = isEn()
-            ? 'Could not reach draw server right now'
-            : 'Tạm chưa kết nối được bảng kết quả — hiển thị dữ liệu gần nhất';
+            ? 'Showing the latest saved results'
+            : 'Đang hiển\u00a0thị kết\u00a0quả mới\u00a0nhất đã\u00a0lưu';
         }
       } finally {
         if (refreshBtn) refreshBtn.disabled = false;
@@ -1407,9 +1409,12 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
         rolling?.classList.add('hidden');
         form.classList.remove('hidden');
         if (formError) {
-          formError.textContent = isEn()
-            ? `Could not submit right now (${err?.message || 'network error'}). Please try again!`
-            : `Chưa gửi được đăng ký lúc này (${err?.message || 'lỗi kết nối'}). Vui lòng thử lại nhé!`;
+          formError.textContent = customerSafeMessage(
+            err?.message,
+            isEn()
+              ? 'Your registration has not been sent yet. Please tap submit again!'
+              : 'Đăng\u00a0ký chưa gửi\u00a0xong, bạn bấm gửi lại giúp ITSME\u00a0nhé!',
+          );
           formError.classList.remove('hidden');
         }
       } finally {
