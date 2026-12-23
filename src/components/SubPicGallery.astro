@@ -1,0 +1,250 @@
+---
+/**
+ * Sub-pictures ("ảnh phụ") of the picture shown on a detail page. Must be the last child of `.detail-grid`.
+ * Without sub-pictures nothing is rendered and the page keeps its normal layout; with them the grid gets
+ * `has-sub-pics`: info on the left, picture in the middle, sub-pictures on the right.
+ */
+---
+
+<section id="sub-pic-gallery" data-detail-keep-open class="sub-pic-gallery hidden" aria-labelledby="sub-pic-heading">
+  <h2 id="sub-pic-heading" class="mb-3 text-sm font-semibold text-ink">
+    <span class="lang-vi">Ảnh&nbsp;khác của&nbsp;mẫu&nbsp;này</span>
+    <span class="lang-en">More photos</span>
+  </h2>
+  <ul id="sub-pic-list" class="sub-pic-list"></ul>
+</section>
+
+<style is:global>
+  .detail-grid.has-sub-pics > .detail-stage-col {
+    display: contents;
+  }
+  .detail-grid.has-sub-pics .detail-stage {
+    order: 1;
+    min-width: 0;
+  }
+  .detail-grid.has-sub-pics > .sub-pic-gallery {
+    order: 2;
+    min-width: 0;
+  }
+  .detail-grid.has-sub-pics .detail-studio {
+    order: 3;
+    min-width: 0;
+  }
+  .detail-grid.has-sub-pics > .detail-info {
+    order: 4;
+  }
+
+  .sub-pic-list {
+    display: flex;
+    gap: 0.625rem;
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .sub-pic-list > li {
+    flex: 0 0 5.75rem;
+  }
+  .sub-pic-thumb {
+    display: block;
+    width: 100%;
+    cursor: pointer !important;
+    border-radius: 0.875rem;
+    outline: 2px solid transparent;
+    outline-offset: 1px;
+    text-align: center;
+    transition: outline-color 0.15s;
+  }
+  .sub-pic-thumb:hover,
+  .sub-pic-thumb:focus-visible {
+    outline-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+  .sub-pic-thumb[aria-pressed='true'] {
+    outline-color: var(--color-accent);
+  }
+  .sub-pic-thumb img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+  }
+
+  @media (min-width: 64rem) {
+    .container:has(> .detail-grid.has-sub-pics) {
+      --detail-width: min(96vw, 106rem);
+      max-width: var(--detail-width);
+      /* keeps the sub-pictures clear of the Lucky Draw buttons fixed at the right edge of the screen */
+      padding-right: max(1.5rem, calc(7rem - (100vw - var(--detail-width)) / 2));
+    }
+    .detail-grid.has-sub-pics {
+      grid-template: 'info stage subs' auto 'info studio subs' 1fr / minmax(16rem, 1fr) minmax(0, 2.2fr) minmax(8rem, 0.5fr);
+      gap: 0 2rem;
+    }
+    .detail-grid.has-sub-pics .detail-stage {
+      grid-area: stage;
+    }
+    .detail-grid.has-sub-pics .detail-studio {
+      grid-area: studio;
+    }
+    .detail-grid.has-sub-pics > .detail-info {
+      grid-area: info;
+    }
+    .detail-grid.has-sub-pics > .sub-pic-gallery {
+      grid-area: subs;
+      position: sticky;
+      top: 5rem;
+    }
+    .detail-grid.has-sub-pics .sub-pic-list {
+      flex-direction: column;
+      max-height: calc(100vh - 9rem);
+      overflow: hidden auto;
+    }
+    .detail-grid.has-sub-pics .sub-pic-list > li {
+      flex: none;
+    }
+  }
+</style>
+
+<script>
+  import { applyMultiCdnToContainer, attachSafeCdnFailover } from '../utils/cdn-failover';
+  import { buildStorageCandidates } from '../utils/url';
+  import { listSubPics } from '../utils/sub-pics.mjs';
+
+  interface Picture {
+    code: string;
+    /** 0 = the main picture */
+    index: number;
+    cldSrc: string;
+    driveId: string;
+    r2Key: string;
+    printPng: string;
+  }
+
+  function setupSubPicGallery() {
+    const root = document.getElementById('sub-pic-gallery');
+    const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
+    const grid = root?.closest<HTMLElement>('.detail-grid');
+    // On /xem the main picture is only known after the live config has loaded (see itsme:detail-main-ready).
+    if (!root || !grid || !mainImg?.dataset.code || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const list = document.getElementById('sub-pic-list')!;
+    const zoomImg = document.querySelector<HTMLImageElement>('#image-zoom img');
+    const studio = document.getElementById('shirt-studio-root');
+    const mainAlt = mainImg.alt;
+    const main: Picture = {
+      code: mainImg.dataset.code,
+      index: 0,
+      cldSrc: mainImg.dataset.cldSrc || '',
+      driveId: mainImg.dataset.driveId || '',
+      r2Key: mainImg.dataset.r2Key || '',
+      printPng: studio?.dataset.printPng || '',
+    };
+    let pictures: Picture[] = [main];
+    let selected = 0;
+    let signature = '';
+    // ?sub=2 opens the page on sub-picture 2; kept until the list has arrived.
+    let wanted = Number(new URLSearchParams(window.location.search).get('sub')) || 0;
+    const viewed = new Set<string>();
+
+    const storage = () => (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
+    const isEn = () => document.documentElement.dataset.lang === 'en';
+
+    const describe = (img: HTMLImageElement, pic: Picture) => {
+      img.dataset.code = pic.code;
+      img.dataset.cldSrc = pic.cldSrc;
+      img.dataset.driveId = pic.driveId;
+      img.dataset.r2Key = pic.r2Key;
+    };
+
+    const show = (index: number) => {
+      const pic = pictures.find((p) => p.index === index) || main;
+      selected = pic.index;
+      for (const img of [mainImg, zoomImg]) {
+        if (!img) continue;
+        describe(img, pic);
+        img.alt = pic.index ? `${mainAlt} (${isEn() ? 'photo' : 'ảnh phụ'} ${pic.index})` : mainAlt;
+        attachSafeCdnFailover(img, storage());
+      }
+      // The studio (recolor, brush, 3D, AR, admin save) works on whatever picture its dataset describes.
+      if (studio) {
+        const sources = buildStorageCandidates({ ...pic, cloudinaryUrl: pic.cldSrc, width: 1200, storage: storage() });
+        studio.dataset.code = pic.code;
+        studio.dataset.imageSrc = (sources.find((c) => c.provider === 'cloudinary') || sources[0])?.url || '';
+        studio.dataset.driveId = pic.driveId;
+        studio.dataset.r2Key = pic.r2Key;
+        studio.dataset.printPng = pic.printPng;
+        window.dispatchEvent(new CustomEvent('itsme:studio-source-updated', { detail: { code: pic.code } }));
+      }
+      list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+        b.setAttribute('aria-pressed', String(Number(b.dataset.index) === selected));
+      });
+    };
+
+    const choose = (index: number) => {
+      if (index === selected) return;
+      show(index);
+      const pic = pictures.find((p) => p.index === selected)!;
+      const url = new URL(window.location.href);
+      if (selected) url.searchParams.set('sub', String(selected));
+      else url.searchParams.delete('sub');
+      window.history.replaceState(window.history.state, '', url);
+      if (selected && !viewed.has(pic.code)) {
+        viewed.add(pic.code);
+        (window as any).__ITSME_TRACK__?.('design_view', { targetId: pic.code, label: pic.code });
+      }
+    };
+
+    const thumb = (pic: Picture) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sub-pic-thumb';
+      btn.dataset.index = String(pic.index);
+      btn.setAttribute('aria-pressed', String(pic.index === selected));
+      const img = document.createElement('img');
+      img.className = 'product-card-stage rounded-xl p-1';
+      img.alt = '';
+      img.decoding = 'async';
+      img.dataset.multiCdnImg = '';
+      img.dataset.width = '420';
+      describe(img, pic);
+      const caption = document.createElement('span');
+      caption.className = 'block py-1 text-xs text-muted';
+      caption.innerHTML = pic.index
+        ? `<span class="lang-vi">Ảnh&nbsp;phụ&nbsp;${pic.index}</span><span class="lang-en">Photo&nbsp;${pic.index}</span>`
+        : '<span class="lang-vi">Ảnh&nbsp;chính</span><span class="lang-en">Main&nbsp;photo</span>';
+      btn.append(img, caption);
+      btn.addEventListener('click', () => choose(pic.index));
+      li.append(btn);
+      return li;
+    };
+
+    const refresh = () => {
+      const subs = listSubPics(main.code, storage()?.mediaMap);
+      const next = JSON.stringify(subs);
+      if (next === signature) return;
+      signature = next;
+      pictures = [main, ...subs.map((s) => ({ ...s, cldSrc: '', printPng: '' }))];
+      root.classList.toggle('hidden', subs.length === 0);
+      grid.classList.toggle('has-sub-pics', subs.length > 0);
+      list.replaceChildren(...(subs.length > 0 ? pictures.map(thumb) : []));
+      applyMultiCdnToContainer(list, storage());
+
+      if (wanted && subs.some((s) => s.index === wanted)) {
+        choose(wanted);
+        wanted = 0;
+      } else if (selected && !subs.some((s) => s.index === selected)) {
+        choose(0); // the visible sub-picture has just been deleted
+      }
+    };
+
+    refresh();
+    window.addEventListener('itsme:config-updated', refresh);
+    document.addEventListener('astro:before-swap', () => window.removeEventListener('itsme:config-updated', refresh), {
+      once: true,
+    });
+  }
+
+  setupSubPicGallery();
+  document.addEventListener('astro:page-load', setupSubPicGallery);
+  window.addEventListener('itsme:detail-main-ready', setupSubPicGallery);
+</script>

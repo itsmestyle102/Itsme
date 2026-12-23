@@ -707,6 +707,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     let sourceBitmapCanvas: HTMLCanvasElement | null = null;
     let sourceAnalysis: ShirtSourceAnalysis | null = null;
     let sourceUsedOriginalBase = false;
+    let sourceVersion = 0; // changes whenever the studio moves to another picture (sub-picture, recolored version...)
     let cachedMaskKey = '';
     let cachedMask: Float32Array | null = null;
     let liveShirtCanvas: HTMLCanvasElement | null = null; // Holds current transparent shirt (original or recolored) for 3D & AR!
@@ -829,6 +830,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     }
 
     function invalidateSourceCache() {
+      sourceVersion += 1;
       sourceBitmapCanvas = null;
       sourceAnalysis = null;
       cachedMask = null;
@@ -871,7 +873,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         ? buildStorageWithoutOverride()
         : (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
 
-      const { img } = await loadImageWithCorsFailover({
+      const version = sourceVersion;
+      const loaded = await loadImageWithCorsFailover({
         code: getCode(),
         cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
         driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
@@ -879,7 +882,13 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         width: 1200,
         preferredUrl: wantOrigBase ? undefined : getCurrentImgUrl(),
         storage: storageToUse,
+      }).catch((err) => {
+        if (version === sourceVersion) throw err;
+        return null;
       });
+      // The visitor moved to another picture meanwhile: this one must not end up in the cache.
+      if (!loaded || version !== sourceVersion) return ensureSourceCanvas(maxDim, forceOriginalBase);
+      const { img } = loaded;
 
       const an = analyzeShirtImage(img, maxDim);
       if (maxDim <= 960) {
@@ -1803,7 +1812,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     window.addEventListener('itsme:admin-session-changed', onAdminSessionChanged);
     window.addEventListener('storage', onAdminSessionChanged);
 
-    // Listen for dynamic design loads on /xem.astro (Quick Upload pages)
+    // Another picture is shown: /xem.astro has loaded its design, or the visitor picked a sub-picture
     const onSourceUpdated = () => {
       invalidateSourceCache();
       const c = getCode();
@@ -1813,6 +1822,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       if (tEn) tEn.textContent = c;
       syncAdminBarUI();
       if (selectedColor) applyShirtColor(selectedColor, false);
+      else ensureSourceCanvas().then(update3DShirtTexture).catch(() => {});
     };
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
 

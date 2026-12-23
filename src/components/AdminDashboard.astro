@@ -3095,6 +3095,99 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
+        <!-- KHU 1B: SUB-PICTURES (codes <main>-P<n>, stored in Sheet 09) -->
+        <div id="sub-pic-admin" class="rounded-2xl border border-violet-400/45 bg-paper-2/85 p-5 space-y-4">
+          <div>
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-violet-300">
+              🧩 <span class="lang-vi">Ảnh phụ của ảnh chính</span><span class="lang-en">Sub-pictures</span>
+              <AdminTooltip
+                align="left"
+                vi="Ảnh phụ là các ảnh nhỏ (góc chụp khác, ảnh mặc thử...) của 1 mẫu áo. Khách bấm mở ảnh chính mới thấy, xếp ở góc phải màn hình. Ảnh phụ cũng đổi màu, tô bút, xem 3D và được thống kê lượt xem như ảnh chính."
+                en="Extra photos of one design. Visitors see them on the right once they open the main picture. Recolor, brush, 3D and statistics work on them too."
+              />
+            </h2>
+            <p class="mt-1 text-xs leading-relaxed text-muted">
+              <span class="lang-vi">Mỗi ảnh phụ có mã riêng: <code>ITSME-051-P1</code> là ảnh phụ số 1 của <code>ITSME-051</code>. Có 3 cách làm, bạn chọn <strong class="text-ink">1 cách</strong> tiện nhất.</span>
+              <span class="lang-en">Each one has its own code: <code>ITSME-051-P1</code> is sub-picture 1 of <code>ITSME-051</code>. Use whichever of the 3 ways suits you.</span>
+            </p>
+          </div>
+
+          <p id="sub-old-script" class="hidden rounded-xl border border-red-500/45 bg-red-500/10 px-3.5 py-2.5 text-xs font-semibold text-red-300">
+            Google Sheet đang chạy bản Code.gs cũ nên chưa dùng được phần này. Hãy dán bản Code.gs mới, bấm Triển khai phiên bản mới, rồi tải lại trang.
+          </p>
+
+          <!-- Way 1: right here -->
+          <div class="rounded-2xl border border-rule bg-paper/80 p-4 space-y-3">
+            <p class="text-xs font-semibold text-ink">
+              Cách 1: Làm ngay tại đây
+              <AdminTooltip
+                align="left"
+                vi="Bước 1: gõ mã ảnh chính. Bước 2: bấm Thêm ảnh phụ và chọn ảnh trong máy (chọn được nhiều ảnh). Muốn đổi hoặc xóa ảnh phụ đang có, bấm nút ngay dưới ảnh đó. Ảnh được giữ nguyên, không tách nền."
+                en="1: type the main code. 2: press Add and pick one or more photos. Use the buttons under a sub-picture to replace or delete it. Backgrounds are not removed here."
+              />
+            </p>
+            <div class="flex flex-wrap items-end gap-2.5">
+              <div class="w-full sm:w-56">
+                <label for="sub-main-input" class="adm-label">Bước 1: Mã ảnh chính</label>
+                <input id="sub-main-input" list="sub-main-options" type="text" placeholder="Vd: 51 hoặc ITSME-051" class="adm-input font-mono text-xs" autocomplete="off" />
+                <datalist id="sub-main-options"></datalist>
+              </div>
+              <button id="sub-add-btn" type="button" title="Chọn 1 hoặc nhiều ảnh trong máy để thêm làm ảnh phụ" class="cursor-pointer rounded-xl bg-violet-500 px-4 py-2 text-xs font-bold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+                Bước 2: + Thêm ảnh phụ
+              </button>
+              <input id="sub-add-input" type="file" accept="image/*" multiple class="hidden" />
+              <input id="sub-replace-input" type="file" accept="image/*" class="hidden" />
+            </div>
+            <p id="sub-main-status" class="text-xs text-muted"></p>
+            <div id="sub-list" class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6"></div>
+            <div id="sub-overview" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- Way 2: Google Drive -->
+            <div class="rounded-2xl border border-rule bg-paper/80 p-4 space-y-3">
+              <p class="text-xs font-semibold text-ink">
+                Cách 2: Từ folder trên Google Drive
+                <AdminTooltip
+                  align="left"
+                  vi="Bước 1: bấm Mở folder rồi thả ảnh vào, đặt tên như 51-1.jpg, 51-2.jpg (hoặc tạo folder con tên 51 rồi thả ảnh tên gì cũng được). Bước 2: quay lại đây bấm nút bên cạnh. Ảnh làm xong tự chuyển sang folder Da-Dua-Len-Web."
+                  en="1: open the folder and drop photos named 51-1.jpg, 51-2.jpg. 2: come back and press the button next to it. Finished photos move to Da-Dua-Len-Web."
+                />
+              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <a id="sub-drive-link-add" href="#" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-rule bg-paper-2 px-3 py-2 text-xs text-ink hover:border-accent">📂 1. Mở folder Sub-Pic</a>
+                <button type="button" data-sub-drive="add" title="Đưa mọi ảnh trong folder Sub-Pic trên Drive lên Web" class="cursor-pointer rounded-xl bg-violet-500 px-3 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50">🧩 2. Update ảnh phụ</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <a id="sub-drive-link-change" href="#" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-rule bg-paper-2 px-3 py-2 text-xs text-ink hover:border-accent">📂 1. Mở folder Sub-Pic-Change-pic</a>
+                <button type="button" data-sub-drive="change" title="Ảnh tên 51-2.jpg sẽ thay ảnh phụ số 2 của ITSME-051" class="cursor-pointer rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-stone-950 hover:opacity-90 disabled:opacity-50">🔄 2. Thay ảnh phụ</button>
+              </div>
+            </div>
+
+            <!-- Way 3: PC app -->
+            <div class="rounded-2xl border border-rule bg-paper/80 p-4 space-y-3">
+              <p class="text-xs font-semibold text-ink">
+                Cách 3: Từ folder trên máy tính (có AI tách nền)
+                <AdminTooltip
+                  align="left"
+                  vi="Bước 1: trên máy tính, thả ảnh vào folder Sub-Pic (thêm mới) hoặc Sub-Pic-Change-pic (thay ảnh cũ), đặt tên như 51-1.jpg. Bước 2: mở ITSME-Manager.exe và bật Tự động nghe lệnh. Bước 3: bấm nút dưới đây. Không dùng Web thì chạy file 2d_Anh-Phu-Sub-Pic.bat cũng được."
+                  en="1: on the PC, drop photos into Sub-Pic (new) or Sub-Pic-Change-pic (replace), named 51-1.jpg. 2: open ITSME-Manager.exe with listening on. 3: press a button below. Or run 2d_Anh-Phu-Sub-Pic.bat."
+                />
+              </p>
+              <label class="flex cursor-pointer items-start gap-2 text-[11px] text-muted">
+                <input id="sub-skip-bg-chk" type="checkbox" class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-violet-400" />
+                <span>Giữ nguyên ảnh, không tách nền (ảnh chụp người mẫu, ảnh đã tách nền ở Canva)</span>
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-trigger-pc="sub_pic" title="App PC đưa ảnh trong folder Sub-Pic trên máy tính lên Web" class="cursor-pointer rounded-xl bg-violet-500 px-3 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50">🧩 Update ảnh phụ từ PC</button>
+                <button type="button" data-trigger-pc="sub_pic_change" title="App PC thay ảnh phụ bằng ảnh trong folder Sub-Pic-Change-pic trên máy tính" class="cursor-pointer rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-stone-950 hover:opacity-90 disabled:opacity-50">🔄 Thay ảnh phụ từ PC</button>
+              </div>
+            </div>
+          </div>
+
+          <pre id="sub-log" class="hidden max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-rule bg-paper p-3 font-sans text-xs text-ink" aria-live="polite"></pre>
+        </div>
+
         <!-- KHU 2: BATCH STYLE / CATEGORY EDITOR (WEB + GOOGLE SHEET 09 DROPDOWNS!) -->
         <div class="rounded-2xl border border-cyan-400/45 bg-paper-2/85 p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
@@ -3697,6 +3790,7 @@ const catalogItems = sortGalleryNewestFirst(
 <script>
   import { DEFAULT_STORAGE_CONFIG } from '../config/site';
   import { findStyleMeta } from '../data/styles';
+  import { listSubPics, parseSubPicName, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
     ALL_STORAGE_PROVIDERS,
@@ -4247,6 +4341,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderHistory();
       renderPcSync();
       renderReplaceTargetSelect();
+      renderSubPics();
       renderCatSelectedCodesPreview();
       renderCatPickerGrid();
       updateUtmPreview();
@@ -5856,6 +5951,8 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function resolveDesignDetailHref(code: string, extraQuery = ''): string {
+      const sub = splitSubPicCode(code);
+      if (sub) return resolveDesignDetailHref(sub.main, [`sub=${sub.index}`, extraQuery].filter(Boolean).join('&'));
       const norm = normalizeDesignCode(code);
       const found = catalog.find((c) => normalizeDesignCode(c.title) === norm);
       const baseHref = found ? withBase('/', 'image', found.id) : `${withBase('/', 'xem')}?code=${encodeURIComponent(norm)}`;
@@ -7199,7 +7296,7 @@ const catalogItems = sortGalleryNewestFirst(
       const renderDesignStatRow = (d: any, idx: number, primaryKey: 'views' | 'likes', maxVal: number) => {
         const normCode = normalizeCode(d.code || '');
         const meta = catalogMap.get(normCode.toUpperCase());
-        const href = meta?.id ? `/image/${meta.id}` : `/xem?code=${encodeURIComponent(normCode)}`;
+        const href = resolveDesignDetailHref(normCode);
         const val = primaryKey === 'likes' ? (d.likes || 0) : (d.views || 0);
         const pct = Math.max(4, Math.round((val / Math.max(1, maxVal)) * 100));
         const barColor = primaryKey === 'likes' ? 'bg-rose-400/80' : 'bg-amber-400/80';
@@ -7211,7 +7308,9 @@ const catalogItems = sortGalleryNewestFirst(
               : idx === 2
                 ? 'bg-amber-700 text-white'
                 : 'bg-paper-2 text-muted';
-        const thumbHtml = meta?.thumb
+        const thumbHtml = splitSubPicCode(normCode)
+          ? subThumbHtml(normCode, 'h-10 w-10 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-0.5')
+          : meta?.thumb
           ? `<img src="${esc(meta.thumb)}" alt="${esc(normCode)}" data-multi-cdn-img data-cdn-provider="${esc(meta.provider || 'r2')}" data-code="${esc(normCode)}" data-cld-src="${esc(meta.cldSrc || '')}" data-drive-id="${esc(meta.driveId || '')}" data-r2-key="${esc(meta.r2Key || '')}" data-width="140" class="h-10 w-10 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-0.5" loading="lazy" />`
           : `<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-rule bg-paper-2 text-[10px] font-bold text-accent">#${idx + 1}</div>`;
         return `
@@ -8540,6 +8639,7 @@ const catalogItems = sortGalleryNewestFirst(
         const skipBgOn = Boolean((document.getElementById('pc-skip-bg-chk') as HTMLInputElement | null)?.checked);
         if (skipBgOn && cmd === 'change_pic') cmd = 'change_pic_skip_bg';
         else if (skipBgOn && cmd === 'upload_all') cmd = 'upload_all_skip_bg';
+        else if (cmd.startsWith('sub_pic') && (document.getElementById('sub-skip-bg-chk') as HTMLInputElement | null)?.checked) cmd += '_skip_bg';
         btn.disabled = true;
         try {
           const res = await apiPost({ action: 'adminTriggerPcCommand', command: cmd });
@@ -8800,6 +8900,13 @@ const catalogItems = sortGalleryNewestFirst(
         if (!matched) {
           const cleanName = sanitizeCleanCodeFromFilename(f.name);
           matched = byCode.get(cleanName.toUpperCase()) || byStem.get(extractStemSimple(f.name));
+          const named = parseSubPicName(f.name);
+          const subCode = `${named.main}-P${named.index}`;
+          const sub = !matched && named.index ? state?.storage?.compactMap?.[subCode] : null;
+          if (sub) {
+            const thumb = sub.o || (sub.r ? `${state.storage.r2PublicUrl || 'https://img.itsme.style'}/${sub.r}` : '');
+            matched = { code: subCode, thumb, categories: [], source: 'catalog' };
+          }
         }
 
         const code = matched?.code || (forcedTargetCode ? normalizeCode(forcedTargetCode) : '');
@@ -8818,7 +8925,9 @@ const catalogItems = sortGalleryNewestFirst(
           newPreviewUrl: URL.createObjectURL(f),
           status: matched ? 'matched' : 'unmatched',
           note: matched
-            ? `Khớp ${matched.code} • Giữ phong cách: ${matched.categories.join(', ')}`
+            ? matched.categories.length > 0
+              ? `Khớp ${matched.code} • Giữ phong cách: ${matched.categories.join(', ')}`
+              : `Thay ảnh phụ ${matched.code}`
             : `Không thấy mẫu cũ tên "${f.name}" — hãy chọn mã ở Cách B hoặc đăng mới ở tab Upload nhanh!`,
         });
       }
@@ -8923,6 +9032,194 @@ const catalogItems = sortGalleryNewestFirst(
         progTxt.textContent = `✅ Hoàn tất thay thế: ${okCount} ảnh thành công${errCount > 0 ? ` • ${errCount} lỗi` : ''} (giữ nguyên toàn bộ SEO & Phong cách cũ!).`;
       }
       toast(`🔄 Đã thay thế thành công ${okCount} ảnh cũ trên Website & Sheet 09 (giữ nguyên Keyword & Phong cách)!`);
+    });
+
+    // ==================== SUB-PICTURES ("ảnh phụ") ====================
+    const subMainInput = document.getElementById('sub-main-input') as HTMLInputElement | null;
+    const subAddInput = document.getElementById('sub-add-input') as HTMLInputElement | null;
+    const subReplaceInput = document.getElementById('sub-replace-input') as HTMLInputElement | null;
+    let subReplaceCode = '';
+    let subBusy = false;
+
+    const subPicMap = (): Record<string, any> => state?.storage?.compactMap || {};
+    const subThumbHtml = (code: string, cls: string) => {
+      const entry = subPicMap()[code] || {};
+      return `<img alt="${esc(code)}" data-multi-cdn-img data-code="${esc(code)}" data-r2-key="${esc(entry.r || '')}" data-drive-id="${esc(entry.d || '')}" data-width="240" class="${cls}" />`;
+    };
+
+    function subLog(lines: string[]) {
+      const el = document.getElementById('sub-log');
+      if (!el) return;
+      el.classList.toggle('hidden', lines.length === 0);
+      el.textContent = lines.join('\n');
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function selectedSubMain(): string {
+      const code = normalizeCode(subMainInput?.value || '');
+      return getAllKnownDesigns().some((d) => d.code === code) ? code : '';
+    }
+
+    function renderSubPics() {
+      const listEl = document.getElementById('sub-list');
+      const statusEl = document.getElementById('sub-main-status');
+      const overviewEl = document.getElementById('sub-overview');
+      if (!listEl || !statusEl || !overviewEl || !state) return;
+
+      const folders = state.driveFolders || {};
+      const ready = 'subPics' in folders;
+      document.getElementById('sub-old-script')?.classList.toggle('hidden', ready);
+      for (const [id, url] of [
+        ['sub-drive-link-add', folders.subPics],
+        ['sub-drive-link-change', folders.subPicsChange],
+      ]) {
+        const link = document.getElementById(id) as HTMLAnchorElement | null;
+        if (link && url) link.href = url;
+      }
+
+      const designs = getAllKnownDesigns();
+      const options = document.getElementById('sub-main-options');
+      if (options && options.childElementCount !== designs.length) {
+        options.innerHTML = designs.map((d) => `<option value="${esc(d.code)}"></option>`).join('');
+      }
+
+      const main = selectedSubMain();
+      const typed = Boolean(subMainInput?.value.trim());
+      const subs = main ? listSubPics(main, subPicMap()) : [];
+      statusEl.textContent = main
+        ? `${main} đang có ${subs.length} ảnh phụ.`
+        : typed
+          ? 'Chưa thấy ảnh chính nào có mã này.'
+          : '';
+      app.querySelectorAll<HTMLButtonElement>('#sub-pic-admin button:not([data-admin-tip-btn])').forEach((b) => {
+        b.disabled = subBusy || !ready || (b.id === 'sub-add-btn' && !main);
+      });
+
+      listEl.innerHTML = subs
+        .map(
+          (s) => `
+            <div class="rounded-xl border border-rule bg-paper-2/70 p-2 text-center text-[11px] space-y-1.5">
+              <a href="${esc(resolveDesignDetailHref(s.code))}" target="_blank" rel="noopener noreferrer" title="Xem trên Web">
+                ${subThumbHtml(s.code, 'aspect-square w-full rounded-lg bg-paper object-contain')}
+                <span class="mt-1 block font-mono font-bold text-ink">${esc(s.code)}</span>
+              </a>
+              <div class="flex justify-center gap-1.5">
+                <button type="button" data-sub-replace="${esc(s.code)}" title="Chọn 1 ảnh mới trong máy để thay đúng ảnh phụ này" class="cursor-pointer rounded-lg border border-amber-400/60 px-2 py-1 font-semibold text-amber-300 hover:bg-amber-400/20 disabled:opacity-50">Thay ảnh</button>
+                <button type="button" data-sub-delete="${esc(s.code)}" title="Gỡ ảnh phụ này khỏi Web" class="cursor-pointer rounded-lg border border-red-500/50 px-2 py-1 font-semibold text-red-300 hover:bg-red-500/20 disabled:opacity-50">Xóa</button>
+              </div>
+            </div>`,
+        )
+        .join('');
+      applyMultiCdnToContainer(listEl, state.storage || null);
+
+      const counts = new Map<string, number>();
+      for (const code of Object.keys(subPicMap())) {
+        const sub = splitSubPicCode(code);
+        if (sub) counts.set(sub.main, (counts.get(sub.main) || 0) + 1);
+      }
+      overviewEl.innerHTML =
+        counts.size === 0
+          ? ''
+          : '<span class="text-muted">Mẫu đang có ảnh phụ (bấm để mở):</span>' +
+            [...counts]
+              .sort((a, b) => a[0].localeCompare(b[0]))
+              .map(
+                ([code, n]) =>
+                  `<button type="button" data-sub-open="${esc(code)}" class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2 py-0.5 font-mono text-ink hover:border-accent">${esc(code)} (${n})</button>`,
+              )
+              .join('');
+    }
+
+    /** Runs one job at a time and always leaves the panel and the live site config up to date. */
+    async function runSubPicJob(job: (log: (line: string) => void) => Promise<void>) {
+      if (subBusy) return;
+      subBusy = true;
+      const lines: string[] = [];
+      const log = (line: string) => {
+        lines.push(line);
+        subLog(lines);
+      };
+      renderSubPics();
+      try {
+        await job(log);
+      } catch (err: any) {
+        log(`❌ ${err?.message || 'Có lỗi, bạn thử lại nhé.'}`);
+      } finally {
+        subBusy = false;
+        clearPublicSiteCaches();
+        saveAdminStateCache(state);
+        renderSubPics();
+        void publishEdgeConfig(true);
+      }
+    }
+
+    async function sendSubPic(file: File, payload: Record<string, any>, log: (line: string) => void) {
+      log(`⏳ Đang tải ${file.name}...`);
+      try {
+        const img = await compressImageToWebpBase64(file, true);
+        const res = await apiPost({ ...payload, fileName: file.name, mimeType: img.mimeType, base64: img.base64 });
+        if (res.storage) state.storage = res.storage;
+        if (res.r2Updated) mirrorToCloudinary([res.r2Key], state.storage?.r2PublicUrl);
+        log(`✅ ${file.name} → ${res.code}`);
+      } catch (err: any) {
+        log(`❌ ${file.name}: ${err?.message || 'chưa tải được'}`);
+      }
+    }
+
+    subMainInput?.addEventListener('input', renderSubPics);
+    document.getElementById('sub-add-btn')?.addEventListener('click', () => subAddInput?.click());
+    subAddInput?.addEventListener('change', () => {
+      const files = Array.from(subAddInput.files || []).sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true }),
+      );
+      subAddInput.value = '';
+      const mainCode = selectedSubMain();
+      if (!mainCode || files.length === 0) return;
+      void runSubPicJob(async (log) => {
+        for (const file of files) await sendSubPic(file, { action: 'adminUploadSubPic', mainCode }, log);
+      });
+    });
+    subReplaceInput?.addEventListener('change', () => {
+      const file = subReplaceInput.files?.[0];
+      subReplaceInput.value = '';
+      if (!file) return;
+      void runSubPicJob((log) => sendSubPic(file, { action: 'adminReplaceImage', targetCode: subReplaceCode }, log));
+    });
+
+    document.getElementById('sub-pic-admin')?.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!btn) return;
+      const { subOpen, subReplace, subDelete, subDrive } = btn.dataset;
+      if (subOpen && subMainInput) {
+        subMainInput.value = subOpen;
+        renderSubPics();
+      } else if (subReplace) {
+        subReplaceCode = subReplace;
+        subReplaceInput?.click();
+      } else if (subDelete) {
+        if (!window.confirm(`Gỡ ảnh phụ ${subDelete} khỏi Web? Ảnh chính không bị ảnh hưởng.`)) return;
+        void runSubPicJob(async (log) => {
+          const res = await apiPost({ action: 'adminDeleteSubPic', targetCode: subDelete });
+          state.storage = res.storage;
+          log(`✅ Đã gỡ ${subDelete}.`);
+        });
+      } else if (subDrive) {
+        void runSubPicJob(async (log) => {
+          log('⏳ Đang lấy ảnh từ Google Drive, bạn đợi chút nhé...');
+          let total = 0;
+          // Google answers after each short batch; keep asking while pictures are left and progress is made.
+          for (;;) {
+            const res = await apiPost({ action: 'adminProcessSubPics', mode: subDrive });
+            state.storage = res.storage;
+            total += res.done.length;
+            const finished = res.remaining === 0 || res.done.length === 0;
+            for (const line of res.messages as string[]) if (finished || !line.startsWith('⚠️')) log(line);
+            if (finished) break;
+            log(`⏳ Còn ${res.remaining} ảnh...`);
+          }
+          log(total > 0 ? `Xong: ${total} ảnh phụ đã lên Web.` : 'Chưa có ảnh nào được đưa lên. Hãy kiểm tra folder và tên file.');
+        });
+      }
     });
 
     // ==================== BATCH STYLE / CATEGORY EDITOR (WEB + SHEET 09 DROPDOWNS) ====================

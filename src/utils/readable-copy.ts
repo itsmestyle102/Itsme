@@ -111,6 +111,7 @@ const VN_PROTECTED_PHRASES: string[] = [
   'kỷ niệm',
   'yêu thích',
   'sắc nét',
+  'màu sắc',
   'mềm mịn',
   'bền màu',
   'lấy nhanh',

@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import ShirtInteractiveStudio from '../../components/ShirtInteractiveStudio.astro';
+import SubPicGallery from '../../components/SubPicGallery.astro';
 import { getCollection } from 'astro:content';
 import { categoriesOf } from '../../utils/categories';
 import { findStyleMeta, getStyleSlug, getStyleKeywords } from '../../data/styles';
@@ -192,11 +193,11 @@ const productSchema = {
       </span>
     </div>
 
-    <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
-      <div class="lg:col-span-2">
+    <div class="detail-grid grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
+      <div class="detail-stage-col lg:col-span-2">
         <div
           data-detail-keep-open
-          class="product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6"
+          class="detail-stage product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6"
           transition:name={`image-${image.id}`}
         >
           <button
@@ -230,7 +231,7 @@ const productSchema = {
           </button>
         </div>
 
-        <div data-detail-keep-open>
+        <div data-detail-keep-open class="detail-studio">
           <ShirtInteractiveStudio
             code={image.title}
             imageSrc={detailSrc}
@@ -241,7 +242,7 @@ const productSchema = {
         </div>
       </div>
 
-      <div data-detail-keep-open class="py-1 lg:sticky lg:top-20 lg:col-span-1">
+      <div data-detail-keep-open class="detail-info py-1 lg:sticky lg:top-20 lg:col-span-1">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h1 class="font-display text-3xl font-semibold tracking-wide text-ink">
             {image.title}
@@ -304,8 +305,8 @@ const productSchema = {
                 <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
               </svg>
             </span>
-            <span class="lang-vi relative z-10">Đặt in mẫu này qua Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span>
-            <span class="lang-en relative z-10">Order this design on Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span>
+            <span class="lang-vi relative z-10">Đặt in mẫu&nbsp;này <span class="whitespace-nowrap">qua Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
+            <span class="lang-en relative z-10">Order this design <span class="whitespace-nowrap">on Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
           </button>
 
           <div class="grid grid-cols-2 gap-2">
@@ -393,6 +394,8 @@ const productSchema = {
           }
         </div>
       </div>
+
+      <SubPicGallery />
     </div>
 
     {

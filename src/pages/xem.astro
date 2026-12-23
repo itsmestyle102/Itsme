@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import ShirtInteractiveStudio from '../components/ShirtInteractiveStudio.astro';
+import SubPicGallery from '../components/SubPicGallery.astro';
 import { SITE_CONFIG } from '../config/site';
 import { withBase } from '../utils/url';
 
@@ -47,9 +48,9 @@ const { BASE_URL } = import.meta.env;
       </a>
     </div>
 
-    <div id="live-detail-content" class="hidden grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
-      <div class="lg:col-span-2">
-        <div data-detail-keep-open class="product-card-stage cursor-auto flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6">
+    <div id="live-detail-content" class="detail-grid hidden grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
+      <div class="detail-stage-col lg:col-span-2">
+        <div data-detail-keep-open class="detail-stage product-card-stage cursor-auto flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6">
           <button
             type="button"
             class="zoom-trigger cursor-zoom-in"
@@ -74,12 +75,12 @@ const { BASE_URL } = import.meta.env;
           </button>
         </div>
 
-        <div data-detail-keep-open class="cursor-auto">
+        <div data-detail-keep-open class="detail-studio cursor-auto">
           <ShirtInteractiveStudio code="ITSME" imageSrc="" />
         </div>
       </div>
 
-      <div data-detail-keep-open class="cursor-auto py-1 lg:sticky lg:top-20 lg:col-span-1">
+      <div data-detail-keep-open class="detail-info cursor-auto py-1 lg:sticky lg:top-20 lg:col-span-1">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h1 id="ld-title" class="font-display text-3xl font-semibold tracking-wide text-ink">ITSME</h1>
           <button
@@ -107,7 +108,7 @@ const { BASE_URL } = import.meta.env;
             id="ld-order-zalo"
             class="zalo-cta-btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-paper shadow-md transition-transform duration-200 hover:scale-[1.02]"
           >
-            <span class="lang-vi relative z-10">Đặt in mẫu này qua Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span>
+            <span class="lang-vi relative z-10">Đặt in mẫu&nbsp;này <span class="whitespace-nowrap">qua Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span></span>
             <span class="lang-en relative z-10">Order on Zalo (<span data-zalo-phone>{SITE_CONFIG.zaloPhone}</span>)</span>
           </button>
 
@@ -134,6 +135,8 @@ const { BASE_URL } = import.meta.env;
           <div><strong class="text-ink">Cửa hàng:</strong> ITSME — {SITE_CONFIG.addressVi}</div>
         </div>
       </div>
+
+      <SubPicGallery />
     </div>
   </div>
 
@@ -326,6 +329,7 @@ const { BASE_URL } = import.meta.env;
     }
 
     applyMultiCdnToContainer(document, cfg?.storage || null);
+    window.dispatchEvent(new CustomEvent('itsme:detail-main-ready'));
 
     if (typeof (window as any).__ITSME_TRACK__ === 'function' && design.title) {
       (window as any).__ITSME_TRACK__('design_view', {
