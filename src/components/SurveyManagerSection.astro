@@ -1075,6 +1075,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     normalizeVoucherUnit,
     parseFlexibleIsoDate,
   } from '../utils/survey-schedule';
+  import { toPublicSiteUrl } from '../utils/url';
 
   function setupSurveyManagerSection() {
     const root = document.getElementById('sv-mgr-root');
@@ -1242,7 +1243,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     function getSiteBase(): string {
-      return String(workspace?.websiteUrl || defaultSiteUrl).replace(/\/+$/, '');
+      return toPublicSiteUrl(workspace?.websiteUrl || defaultSiteUrl).replace(/\/+$/, '');
     }
 
     function normalizePhoneDigits(raw: string): string {
@@ -1551,10 +1552,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                   <button type="button" data-camp-view="${esc(c.id)}" class="cursor-pointer rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-paper hover:opacity-90">
                     👁️ Xem danh sách
                   </button>
-                  <button type="button" data-camp-qr-png="${esc(c.shareUrl)}" data-camp-qr-name="${esc(`${c.id}-${c.name}`)}" class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25" title="Tải ảnh QR siêu nét 4096px (300 DPI) in Standee/Banner/Backdrop">
+                  <button type="button" data-camp-qr-png="${esc(toPublicSiteUrl(c.shareUrl))}" data-camp-qr-name="${esc(`${c.id}-${c.name}`)}" class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25" title="Tải ảnh QR siêu nét 4096px (300 DPI) in Standee/Banner/Backdrop">
                     🖨️ QR 4K PNG
                   </button>
-                  <button type="button" data-camp-qr-svg="${esc(c.shareUrl)}" data-camp-qr-name="${esc(`${c.id}-${c.name}`)}" class="cursor-pointer rounded-full border border-emerald-400/55 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25" title="Tải file Vector SVG phóng to vô hạn cho nhà in">
+                  <button type="button" data-camp-qr-svg="${esc(toPublicSiteUrl(c.shareUrl))}" data-camp-qr-name="${esc(`${c.id}-${c.name}`)}" class="cursor-pointer rounded-full border border-emerald-400/55 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25" title="Tải file Vector SVG phóng to vô hạn cho nhà in">
                     📐 QR Vector
                   </button>
                   ${
@@ -1567,8 +1568,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
               <div class="flex flex-wrap items-center gap-2 rounded-xl border border-rule/70 bg-paper-2/70 px-3 py-2 text-[11px]">
                 <span class="text-muted">🔗 Link gửi khách:</span>
-                <code class="font-mono text-accent break-all">${esc(c.shareUrl)}</code>
-                <button type="button" data-copy-camp-url="${esc(c.shareUrl)}" class="cursor-pointer rounded-md border border-rule bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-ink hover:border-accent">📋 Chép</button>
+                <code class="font-mono text-accent break-all">${esc(toPublicSiteUrl(c.shareUrl))}</code>
+                <button type="button" data-copy-camp-url="${esc(toPublicSiteUrl(c.shareUrl))}" class="cursor-pointer rounded-md border border-rule bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-ink hover:border-accent">📋 Chép</button>
               </div>
 
               <div class="flex flex-wrap items-center gap-2 text-[11px]">

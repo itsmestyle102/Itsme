@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import ShirtInteractiveStudio from '../../components/ShirtInteractiveStudio.astro';
 import SubPicGallery from '../../components/SubPicGallery.astro';
+import ImageZoom from '../../components/ImageZoom.astro';
 import { getCollection } from 'astro:content';
 import { categoriesOf } from '../../utils/categories';
 import { findStyleMeta, getStyleSlug, getStyleKeywords } from '../../data/styles';
@@ -463,28 +464,15 @@ const productSchema = {
   </div>
 </Layout>
 
-<div id="image-zoom" popover class="zoom-popover">
-  <button
-    type="button"
-    class="zoom-backdrop"
-    popovertarget="image-zoom"
-    popovertargetaction="hide"
-    aria-label="Đóng phóng to / Close larger image"
-  >
-    <img
-      src={largeSrc}
-      alt={image.alt}
-      crossorigin="anonymous"
-      data-multi-cdn-img
-      data-cdn-provider={zoomImg.provider}
-      data-code={image.title}
-      data-cld-src={image.src}
-      data-drive-id={image.driveId || ''}
-      data-r2-key={image.r2Key || ''}
-      data-width="1400"
-    />
-  </button>
-</div>
+<ImageZoom
+  src={largeSrc}
+  alt={image.alt}
+  provider={zoomImg.provider}
+  code={image.title}
+  cldSrc={image.src}
+  driveId={image.driveId || ''}
+  r2Key={image.r2Key || ''}
+/>
 
 <style>
   .zoom-trigger {
@@ -496,78 +484,6 @@ const productSchema = {
     background: transparent;
     cursor: zoom-in;
     max-width: 100%;
-  }
-
-  .zoom-popover {
-    box-sizing: border-box;
-    inset: 0;
-    width: auto;
-    height: auto;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    background: rgba(12, 10, 9, 0.94);
-    opacity: 0;
-    transform: scale(0.98);
-    transition:
-      opacity 280ms ease,
-      transform 280ms ease,
-      overlay 280ms allow-discrete,
-      display 280ms allow-discrete;
-  }
-
-  .zoom-popover:popover-open {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  @starting-style {
-    .zoom-popover:popover-open {
-      opacity: 0;
-      transform: scale(0.98);
-    }
-  }
-
-  .zoom-popover::backdrop {
-    background: rgb(12 10 9 / 0);
-    transition:
-      background 280ms ease,
-      overlay 280ms allow-discrete,
-      display 280ms allow-discrete;
-  }
-
-  .zoom-popover:popover-open::backdrop {
-    background: rgb(12 10 9 / 0.72);
-  }
-
-  @starting-style {
-    .zoom-popover:popover-open::backdrop {
-      background: rgb(12 10 9 / 0);
-    }
-  }
-
-  .zoom-backdrop {
-    box-sizing: border-box;
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    padding: clamp(1rem, 4vw, 2.5rem);
-    border: 0;
-    background: transparent;
-    cursor: zoom-out;
-  }
-
-  .zoom-backdrop img {
-    display: block;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: calc(100dvh - 2 * clamp(1rem, 4vw, 2.5rem));
-    object-fit: contain;
   }
 
   .fav-btn.is-saved {

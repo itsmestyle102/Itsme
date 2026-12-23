@@ -311,7 +311,7 @@ function normalizeSearchStr(input: string): string {
                       class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                       loading={index < 10 ? 'eager' : 'lazy'}
                       fetchpriority={index < 4 ? 'high' : undefined}
-                      decoding="async"
+                      decoding="sync"
                     />
                     <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
                       <h3 class="gallery-caption-title text-xs font-semibold tracking-wide sm:text-sm">
@@ -900,6 +900,22 @@ function normalizeSearchStr(input: string): string {
       });
     }
 
+    /** Once the page is calm, fetch the rest of the shown page so pictures are ready before the visitor scrolls there. */
+    let preloadTimer = 0;
+    function preloadShownPictures() {
+      const net = (navigator as any).connection;
+      if (net?.saveData || /2g|3g/.test(net?.effectiveType || '') || window.innerWidth < 768) return;
+      window.clearTimeout(preloadTimer);
+      const start = () => {
+        root
+          .querySelectorAll<HTMLImageElement>('.gallery-card:not(.hidden) img[loading="lazy"]')
+          .forEach((img) => (img.loading = 'eager'));
+      };
+      const schedule = () => (preloadTimer = window.setTimeout(start, 1200));
+      if (document.readyState === 'complete') schedule();
+      else window.addEventListener('load', schedule, { once: true });
+    }
+
     function render(shouldScroll = false) {
       if (orderedItems.length === 0) return;
       const effSize = getEffectivePageSize();
@@ -916,8 +932,14 @@ function normalizeSearchStr(input: string): string {
       });
 
       if (gridEl) {
-        pageItems.forEach((item) => gridEl.appendChild(item));
+        // Moving a card makes the browser drop and repaint its picture: touch the grid only when the order changes.
+        const shownNow = Array.from(gridEl.children).filter((el) => visibleSet.has(el as HTMLElement));
+        if (shownNow.length !== pageItems.length || shownNow.some((el, i) => el !== pageItems[i])) {
+          pageItems.forEach((item) => gridEl.appendChild(item));
+        }
       }
+
+      preloadShownPictures();
 
       const shown = visibleSet.size;
       if (shownCountVi) shownCountVi.textContent = String(shown);
@@ -1142,7 +1164,7 @@ function normalizeSearchStr(input: string): string {
                 data-width="720"
                 class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                 loading="eager"
-                decoding="async"
+                decoding="sync"
               />
               <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
                 <h3 class="gallery-caption-title text-xs font-semibold tracking-wide sm:text-sm">${escAttr(code)}</h3>

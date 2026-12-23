@@ -75,6 +75,11 @@
   filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
 }
 
+/* On dark cards the shadow cannot be seen, but one blur per picture overloads the graphics memory of a long gallery. */
+.dark .gallery-card .product-cutout-img {
+  filter: none;
+}
+
 /* A picture that failed stays invisible while its next source loads (R2 -> Cloudinary -> Drive),
    so customers never see a broken-image icon. Set and cleared by Layout.astro and cdn-failover.ts. */
 img[data-cdn-pending] {

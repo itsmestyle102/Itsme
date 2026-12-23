@@ -222,6 +222,14 @@ const siteGraphSchema = {
           );
         }
 
+        // One public address: visitors of the technical Cloudflare domain (old printed QR codes) or www move to
+        // itsme.style with the same path and query. "_redirects" cannot match a domain, so it is done here.
+        // Preview deployments (<hash>.itsme102.pages.dev) stay where they are.
+        if (location.hostname === 'itsme102.pages.dev' || location.hostname === 'www.itsme.style') {
+          location.replace('https://itsme.style' + location.pathname + location.search + location.hash);
+          return;
+        }
+
         const root = document.documentElement;
         const storedTheme =
           typeof localStorage !== 'undefined'

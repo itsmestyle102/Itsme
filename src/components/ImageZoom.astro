@@ -1,0 +1,347 @@
+---
+/**
+ * Full-screen picture viewer (#image-zoom), shared by /image/[title] and /xem.
+ * Mouse: click = zoom in / back, wheel = zoom at the cursor, drag = move.
+ * Touch: tap = zoom in / back, pinch = zoom, drag = move. Close: ✕, Esc, or the empty space around the picture.
+ */
+interface Props {
+  src?: string;
+  alt?: string;
+  imgId?: string;
+  provider?: string;
+  code?: string;
+  cldSrc?: string;
+  driveId?: string;
+  r2Key?: string;
+}
+const { src = '', alt = '', imgId, provider, code, cldSrc, driveId, r2Key } = Astro.props;
+---
+
+<div id="image-zoom" popover class="zoom-popover">
+  <div class="zoom-stage" data-zoom-stage>
+    <img
+      id={imgId}
+      src={src}
+      alt={alt}
+      crossorigin="anonymous"
+      draggable="false"
+      data-multi-cdn-img
+      data-cdn-provider={provider}
+      data-code={code}
+      data-cld-src={cldSrc}
+      data-drive-id={driveId}
+      data-r2-key={r2Key}
+      data-width="1400"
+    />
+  </div>
+  <div class="zoom-bar">
+    <button type="button" data-zoom-out aria-label="Thu nhỏ / Zoom out">−</button>
+    <button type="button" data-zoom-reset class="zoom-level" aria-label="Về kích thước ban đầu / Reset zoom">100%</button>
+    <button type="button" data-zoom-in aria-label="Phóng to / Zoom in">+</button>
+  </div>
+  <button
+    type="button"
+    class="zoom-close"
+    popovertarget="image-zoom"
+    popovertargetaction="hide"
+    aria-label="Đóng phóng to / Close larger image">✕</button
+  >
+  <p class="zoom-hint zoom-hint-mouse" aria-hidden="true">
+    <span class="lang-vi">Lăn chuột để phóng&nbsp;to · Kéo để di&nbsp;chuyển</span>
+    <span class="lang-en">Scroll to zoom · Drag to move</span>
+  </p>
+  <p class="zoom-hint zoom-hint-touch" aria-hidden="true">
+    <span class="lang-vi">Chụm 2&nbsp;ngón để phóng&nbsp;to · Kéo để di&nbsp;chuyển</span>
+    <span class="lang-en">Pinch to zoom · Drag to move</span>
+  </p>
+</div>
+
+<style>
+  .zoom-popover {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgba(12, 10, 9, 0.94);
+    opacity: 0;
+    transition:
+      opacity 280ms ease,
+      overlay 280ms allow-discrete,
+      display 280ms allow-discrete;
+  }
+
+  .zoom-popover:popover-open {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .zoom-popover:popover-open {
+      opacity: 0;
+    }
+  }
+
+  .zoom-stage {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: clamp(1rem, 4vw, 2.5rem);
+    cursor: zoom-out;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .zoom-stage img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 2 * clamp(1rem, 4vw, 2.5rem));
+    object-fit: contain;
+    cursor: zoom-in;
+    transition: transform 180ms ease-out;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  .zoom-stage.is-zoomed,
+  .zoom-stage.is-zoomed img {
+    cursor: grab;
+  }
+
+  .zoom-stage.is-moving,
+  .zoom-stage.is-moving img {
+    cursor: grabbing;
+    transition: none;
+  }
+
+  .zoom-bar {
+    position: absolute;
+    left: 50%;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 999px;
+    background: rgb(12 10 9 / 0.75);
+    transform: translateX(-50%);
+  }
+
+  .zoom-bar button,
+  .zoom-close {
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #fff;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+
+  .zoom-bar .zoom-level {
+    min-width: 4rem;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .zoom-close {
+    position: absolute;
+    top: max(1rem, env(safe-area-inset-top));
+    right: 1rem;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    background: rgb(12 10 9 / 0.75);
+  }
+
+  .zoom-bar button:hover,
+  .zoom-close:hover {
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  .zoom-hint {
+    position: absolute;
+    top: max(1.1rem, env(safe-area-inset-top));
+    left: 1rem;
+    margin: 0;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    background: rgb(12 10 9 / 0.7);
+    color: rgb(255 255 255 / 0.85);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .zoom-hint-touch {
+    display: none;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .zoom-hint-mouse {
+      display: none;
+    }
+    .zoom-hint-touch {
+      display: block;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .zoom-popover,
+    .zoom-stage img {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const MAX_SCALE = 5;
+  const CLICK_SCALE = 2.5;
+  const DRAG_THRESHOLD_PX = 6;
+
+  function setupImageZoom() {
+    const popover = document.getElementById('image-zoom');
+    const stage = popover?.querySelector<HTMLElement>('[data-zoom-stage]');
+    const img = stage?.querySelector('img');
+    if (!popover || !stage || !img || popover.dataset.bound === 'true') return;
+    popover.dataset.bound = 'true';
+    const level = popover.querySelector<HTMLElement>('[data-zoom-reset]');
+
+    let scale = 1;
+    let x = 0;
+    let y = 0;
+
+    const paint = () => {
+      // The picture never leaves the screen: it can only be moved as far as it overflows.
+      const maxX = Math.max(0, (img.offsetWidth * scale - stage.clientWidth) / 2);
+      const maxY = Math.max(0, (img.offsetHeight * scale - stage.clientHeight) / 2);
+      x = Math.min(maxX, Math.max(-maxX, x));
+      y = Math.min(maxY, Math.max(-maxY, y));
+      img.style.transform = scale === 1 ? '' : `translate(${x}px, ${y}px) scale(${scale})`;
+      stage.classList.toggle('is-zoomed', scale > 1);
+      if (level) level.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const reset = () => {
+      scale = 1;
+      x = 0;
+      y = 0;
+      paint();
+    };
+
+    /** Zooms while the point of the picture under (clientX, clientY) stays where it is. */
+    const zoomAt = (clientX: number, clientY: number, wanted: number) => {
+      const next = Math.min(MAX_SCALE, Math.max(1, wanted));
+      const box = stage.getBoundingClientRect();
+      const dx = clientX - (box.left + box.width / 2);
+      const dy = clientY - (box.top + box.height / 2);
+      x = dx - (dx - x) * (next / scale);
+      y = dy - (dy - y) * (next / scale);
+      scale = next;
+      paint();
+    };
+
+    const zoomCentre = (wanted: number) => {
+      const box = stage.getBoundingClientRect();
+      zoomAt(box.left + box.width / 2, box.top + box.height / 2, wanted);
+    };
+
+    popover.addEventListener(
+      'wheel',
+      (ev) => {
+        ev.preventDefault();
+        const unit = ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1;
+        // A pinch on a laptop touchpad arrives as ctrl + wheel with much smaller steps.
+        const speed = ev.ctrlKey ? 0.01 : 0.002;
+        zoomAt(ev.clientX, ev.clientY, scale * Math.exp(-ev.deltaY * unit * speed));
+      },
+      { passive: false },
+    );
+
+    const pointers = new Map<number, { x: number; y: number }>();
+    let startX = 0;
+    let startY = 0;
+    let startedOnImage = false;
+    let moved = false;
+
+    const centreAndSpread = () => {
+      const [a, b] = [...pointers.values()];
+      return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    };
+
+    stage.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      if (pointers.size >= 2) return;
+      if (pointers.size === 0) {
+        moved = false;
+        startedOnImage = ev.target === img;
+        startX = ev.clientX;
+        startY = ev.clientY;
+      } else {
+        moved = true;
+      }
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      stage.setPointerCapture(ev.pointerId);
+    });
+
+    stage.addEventListener('pointermove', (ev) => {
+      const last = pointers.get(ev.pointerId);
+      if (!last) return;
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD_PX) return;
+      moved = true;
+      stage.classList.add('is-moving');
+      if (pointers.size === 2) {
+        const before = centreAndSpread();
+        pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        const after = centreAndSpread();
+        x += after.cx - before.cx;
+        y += after.cy - before.cy;
+        zoomAt(after.cx, after.cy, scale * (after.spread / before.spread));
+        return;
+      }
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      x += ev.clientX - last.x;
+      y += ev.clientY - last.y;
+      paint();
+    });
+
+    const release = (ev: PointerEvent) => {
+      pointers.delete(ev.pointerId);
+      if (pointers.size === 0) stage.classList.remove('is-moving');
+    };
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+
+    stage.addEventListener('click', (ev) => {
+      if (moved) return;
+      if (!startedOnImage) popover.hidePopover();
+      else if (scale > 1) reset();
+      else zoomAt(ev.clientX, ev.clientY, CLICK_SCALE);
+    });
+
+    popover.querySelector('[data-zoom-in]')?.addEventListener('click', () => zoomCentre(scale * 1.5));
+    popover.querySelector('[data-zoom-out]')?.addEventListener('click', () => zoomCentre(scale / 1.5));
+    level?.addEventListener('click', reset);
+    popover.addEventListener('beforetoggle', () => {
+      pointers.clear();
+      stage.classList.remove('is-moving');
+      reset();
+    });
+  }
+
+  setupImageZoom();
+  document.addEventListener('astro:page-load', setupImageZoom);
+</script>

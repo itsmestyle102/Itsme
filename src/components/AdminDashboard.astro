@@ -3799,6 +3799,7 @@ const catalogItems = sortGalleryNewestFirst(
     normalizeDesignCode,
     PROVIDER_LABELS,
     sanitizePublicR2Url,
+    toPublicSiteUrl,
     withBase,
     type StorageProvider,
   } from '../utils/url';
@@ -7531,7 +7532,7 @@ const catalogItems = sortGalleryNewestFirst(
     function updateUtmPreview() {
       const out = document.getElementById('utm-output') as HTMLInputElement | null;
       if (!out) return;
-      const base = (state?.pcSync?.websiteUrl || window.location.origin).replace(/\/+$/, '');
+      const base = toPublicSiteUrl(state?.pcSync?.websiteUrl).replace(/\/+$/, '');
       const src = (document.getElementById('utm-source') as HTMLSelectElement)?.value || 'tiktok';
       const camp = ((document.getElementById('utm-campaign') as HTMLInputElement)?.value || '')
         .trim()
@@ -8425,7 +8426,7 @@ const catalogItems = sortGalleryNewestFirst(
       setText('pc-exec-status', pc.status || '--');
       setText('pc-last-log', pc.lastLog || 'Chưa có nhật ký chạy từ App PC.');
       const siteUrlInput = document.getElementById('pc-site-url') as HTMLInputElement | null;
-      if (siteUrlInput) siteUrlInput.value = pc.websiteUrl || '';
+      if (siteUrlInput) siteUrlInput.value = toPublicSiteUrl(pc.websiteUrl);
     }
 
     // ==================== SAVE HANDLERS & ACTIONS ====================

@@ -1,6 +1,7 @@
 import {
   CLOUDINARY_MIRROR,
   DEFAULT_STORAGE_CONFIG,
+  SITE_CONFIG,
   type StorageProviderId,
 } from '../config/site';
 
@@ -322,4 +323,13 @@ export function resolveInitialImage(opts: {
     srcset: opts.src ? buildCloudinarySrcSet(opts.src) : undefined,
     provider: 'cloudinary',
   };
+}
+
+/**
+ * Public links (QR codes, survey, UTM) must always carry the shop domain. An address saved earlier in the Google
+ * Sheet may still be the technical *.pages.dev (or www) one: only its host is replaced, path and query stay.
+ */
+export function toPublicSiteUrl(raw?: string): string {
+  const clean = String(raw || '').trim() || SITE_CONFIG.siteUrl;
+  return clean.replace(/^https?:\/\/(?:[a-z0-9-]+\.)*(?:pages\.dev|www\.itsme\.style)(?=[/?#]|$)/i, SITE_CONFIG.siteUrl);
 }
