@@ -1117,7 +1117,7 @@ const siteGraphSchema = {
     </script>
 
     <script>
-      import { applyMultiCdnToContainer, seriousOutages, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
+      import { applyMultiCdnToContainer, describeOutage, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
@@ -1451,16 +1451,8 @@ const siteGraphSchema = {
         const st: LiveCdnStatusSnapshot | undefined = (window as any).__ITSME_CDN_STATUS__;
         const liveStorage = (window as any).__ITSME_LIVE_CONFIG__?.storage;
         const configured = (st?.configuredProvider || liveStorage?.activeProvider || 'r2') as StorageProvider;
-        const failed = seriousOutages(st);
-        const names = failed.map((p) => PROVIDER_LABELS[p].short).join(' + ');
-        const text =
-          failed.length === 0
-            ? ''
-            : st?.mode === 'all-failed'
-              ? 'CẢ 3 KHO ẢNH ĐANG LỖI (Cloudflare R2, Cloudinary, Google Drive). Khách đang thấy khung áo trống.'
-              : st?.mode === 'auto-failover'
-                ? `KHO ẢNH ${names.toUpperCase()} ĐANG LỖI. Web đã tự chuyển sang ${PROVIDER_LABELS[st.activeProvider as StorageProvider].short}, khách vẫn xem ảnh bình thường.`
-                : `KHO ẢNH DỰ PHÒNG ${names.toUpperCase()} ĐANG LỖI. Web vẫn chạy tốt bằng ${PROVIDER_LABELS[configured].short}.`;
+        const outage = describeOutage(st);
+        const text = outage ? `${outage.title}. ${outage.detail}` : '';
 
         const pill = document.getElementById('wl-cdn-status-pill');
         if (pill) {
@@ -1472,7 +1464,10 @@ const siteGraphSchema = {
 
         const alertBar = document.getElementById('itsme-admin-cdn-alert');
         if (!alertBar) return;
-        const visible = Boolean(text) && text !== adminCdnAlertHiddenFor && getAdminHeartSession().active;
+        // /admin and /admin1 have their own, larger red report.
+        const onAdminPage = window.location.pathname.startsWith('/admin');
+        const visible =
+          Boolean(text) && text !== adminCdnAlertHiddenFor && !onAdminPage && getAdminHeartSession().active;
         alertBar.classList.toggle('hidden', !visible);
         alertBar.classList.toggle('flex', visible);
         const textEl = alertBar.querySelector('[data-cdn-alert-text]');

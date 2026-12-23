@@ -218,6 +218,25 @@ const catalogItems = sortGalleryNewestFirst(
 
     <!-- ==================== 2. UNLOCKED ADMIN DASHBOARD ==================== -->
     <section id="admin-dashboard" class="hidden space-y-5">
+      <!-- Big red report of a real picture-storage outage: on top of every tab, /admin and /admin1 -->
+      <div
+        id="adm-cdn-alarm"
+        role="alert"
+        class="hidden space-y-4 rounded-2xl border-4 border-red-950 bg-red-600 p-4 text-white shadow-2xl sm:p-6"
+      >
+        <div class="space-y-2">
+          <p id="adm-cdn-alarm-title" class="text-2xl font-extrabold leading-tight text-balance sm:text-4xl"></p>
+          <p id="adm-cdn-alarm-detail" class="text-base font-semibold leading-relaxed sm:text-lg"></p>
+        </div>
+        <div data-store-tiles="red" class="grid gap-2 sm:grid-cols-3"></div>
+        <p id="adm-cdn-alarm-todo" class="text-sm font-medium leading-relaxed"></p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-store-recheck class="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50 disabled:cursor-wait disabled:opacity-70">🔄 Kiểm tra lại ngay</button>
+          <a href="https://www.cloudflarestatus.com/" target="_blank" rel="noopener noreferrer" class="rounded-full border-2 border-white/80 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Xem tình trạng Cloudflare ↗</a>
+          <a href="https://status.cloudinary.com/" target="_blank" rel="noopener noreferrer" class="rounded-full border-2 border-white/80 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Xem tình trạng Cloudinary ↗</a>
+        </div>
+      </div>
+
       <!-- Top Control Header -->
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rule bg-paper-2/85 p-4 backdrop-blur-md">
         <div class="min-w-0">
@@ -257,9 +276,9 @@ const catalogItems = sortGalleryNewestFirst(
             </span>
             <span
               id="adm-cdn-badge"
-              class="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300"
+              class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted"
             >
-              🚀 CDN: Cloudflare R2
+              ⏳ Đang kiểm tra kho ảnh
             </span>
           </div>
           <p class="mt-1 text-xs text-muted">
@@ -894,22 +913,17 @@ const catalogItems = sortGalleryNewestFirst(
             </button>
           </div>
 
-          <!-- Live CDN Status Notification Box (Manual Save & Auto-Failover Alert!) -->
-          <div
-            id="st-live-status-box"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs"
-          >
-            <div class="space-y-0.5">
-              <p id="st-live-status-title" class="font-semibold text-emerald-300">
-                🟢 Nguồn ảnh đang hoạt động: Cloudflare R2 (Mode 3)
-              </p>
-              <p id="st-live-status-detail" class="text-[11px] text-muted">
-                Thứ tự dự phòng tự động: r2 → cloudinary → gdrive (chỉ chuyển khi ảnh lỗi tải thực sự, chống lặp vô hạn).
-              </p>
+          <!-- Live connection test of the 3 stores (green = works, red = real outage) -->
+          <div id="st-live-status-box" class="space-y-3 rounded-xl border border-rule bg-paper px-4 py-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <p id="st-live-status-title" class="text-sm font-bold text-ink">⏳ Đang kiểm tra kết nối 3 kho ảnh...</p>
+                <p id="st-live-status-detail" class="text-xs leading-relaxed text-muted"></p>
+              </div>
+              <button type="button" data-store-recheck class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-70">🔄 Kiểm tra lại ngay</button>
             </div>
-            <span id="st-live-status-time" class="rounded-full border border-rule bg-paper px-2.5 py-1 font-mono text-[10px] text-muted">
-              Đồng bộ Sheet 05 (B49:B50)
-            </span>
+            <div data-store-tiles="plain" class="grid gap-2 sm:grid-cols-3"></div>
+            <p id="st-live-status-time" class="text-[11px] leading-relaxed text-muted"></p>
           </div>
 
           <!-- Domain Swap / Security Auto-Warning Box -->
@@ -3511,6 +3525,7 @@ const catalogItems = sortGalleryNewestFirst(
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
                 <li>Mặc định ưu tiên số 1 là <strong>Cloudflare R2 (Mode 3)</strong> qua domain <code>https://img.itsme.style</code> (0đ băng thông mãi mãi, hỗ trợ CORS cho Đổi màu áo &amp; 3D/AR).</li>
                 <li>Nếu 1 ảnh trên R2 gặp lỗi tải thật, Web tự động chuyển mượt sang <strong>Cloudinary → Google Drive</strong> (thứ tự <code>r2,cloudinary,gdrive</code>) mà không gây giật lag!</li>
+                <li><strong>Khi kho ảnh lỗi thật:</strong> khách không thấy thông báo nào, chỉ trang quản trị và Google Sheet hiện <strong class="text-red-400">báo cáo đỏ to ở đầu trang</strong>. Hết lỗi thì báo cáo tự biến mất. Bấm <strong>🔄 Kiểm tra lại ngay</strong> ở tab Kho 3 CDN &amp; 3D/AR để thử kết nối bất cứ lúc nào.</li>
                 <li>Chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> trên PC: phím <strong>6</strong> để đồng bộ ảnh Upload nhanh sang R2, phím <strong>7</strong> để đẩy Edge Config siêu tốc.</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
@@ -3684,13 +3699,23 @@ const catalogItems = sortGalleryNewestFirst(
   import { findStyleMeta } from '../data/styles';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
+    ALL_STORAGE_PROVIDERS,
+    buildStorageCandidates,
     isPrivateR2S3Endpoint,
     normalizeDesignCode,
     PROVIDER_LABELS,
+    sanitizePublicR2Url,
     withBase,
     type StorageProvider,
   } from '../utils/url';
-  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import {
+    applyMultiCdnToContainer,
+    buildCdnStatus,
+    describeOutage,
+    seriousOutages,
+    tierLabel,
+  } from '../utils/cdn-failover';
+  import { checkPlatform, isOwnConnectionAlive, type PlatformCheck } from '../utils/cdn-health';
   import {
     autoClassifySeoKeywords,
     flattenSeoKeywordTiers,
@@ -3844,7 +3869,6 @@ const catalogItems = sortGalleryNewestFirst(
             Array.isArray(st.fallbackOrder) && st.fallbackOrder.length > 0
               ? st.fallbackOrder
               : DEFAULT_STORAGE_CONFIG.fallbackOrder,
-          runtimeStatus: st.runtimeStatus || null,
           mediaMap: overrideMap,
         },
         studio: state.studio || {},
@@ -4113,6 +4137,7 @@ const catalogItems = sortGalleryNewestFirst(
         if (syncEl) syncEl.textContent = '⚡ Mở tức thì từ bộ nhớ đệm • đang đồng bộ mới nhất...';
       }
       checkEdgeConfigHealth();
+      void refreshStorageReport();
       if (window.location.hash === '#recolor-stats') {
         switchTab('storage3d');
         window.setTimeout(() => {
@@ -5270,72 +5295,217 @@ const catalogItems = sortGalleryNewestFirst(
       }
     }
 
-    function updateStorageStatusIndicators(st: any) {
-      const configured: StorageProvider =
-        st?.activeProvider === 'cloudinary' || st?.activeProvider === 'gdrive' || st?.activeProvider === 'r2'
-          ? st.activeProvider
-          : DEFAULT_STORAGE_CONFIG.activeProvider;
-      const runtime = st?.runtimeStatus || {};
-      const browserCdn = (window as any).__ITSME_CDN_STATUS__ || null;
+    // ==================== KHO ẢNH: KIỂM TRA THẬT & BÁO CÁO ĐỎ ====================
+    // The stores are tested live from this computer, twice before any alarm. An old line in the Sheet never raises one.
+    const STORE_CHECK_EVERY_MS = 180_000;
+    const STORE_CHECK_FRESH_MS = 20_000;
+    const STORE_CONFIRM_MS = 3_000;
+    type StoreCheck = { at: number; online: boolean; checks: Record<StorageProvider, PlatformCheck> };
+    let storeCheck: StoreCheck | null = null;
+    let storeCheckRun: Promise<void> | null = null;
+    let outageSince = 0;
 
-      const isFailover =
-        runtime.mode === 'auto-failover' ||
-        runtime.mode === 'all-failed' ||
-        browserCdn?.mode === 'auto-failover' ||
-        browserCdn?.mode === 'all-failed';
+    function storeStatus(check = storeCheck) {
+      return buildCdnStatus(state?.storage || {}, (p) => Boolean(check?.online && !check.checks[p].up));
+    }
 
-      const actualProv =
-        (isFailover ? runtime.activeProvider || browserCdn?.activeProvider : configured) || configured;
-      const provInfo =
-        actualProv === 'r2' || actualProv === 'cloudinary' || actualProv === 'gdrive'
-          ? PROVIDER_LABELS[actualProv as StorageProvider]
-          : { vi: 'Placeholder lỗi 3/3 nguồn', short: 'Lỗi 3/3 nguồn' };
+    async function testStores(sampleIndex: number): Promise<StoreCheck> {
+      const st = state?.storage || {};
+      const item = catalog.filter((c) => c.r2Key && c.cldSrc && c.driveId)[sampleIndex];
+      const samples = item
+        ? buildStorageCandidates({
+            cloudinaryUrl: item.cldSrc,
+            driveId: item.driveId,
+            r2Key: item.r2Key,
+            width: 220,
+            storage: { ...st, mediaMap: {} },
+          })
+        : [];
+      const test = (p: StorageProvider) =>
+        checkPlatform(p, {
+          r2Base: sanitizePublicR2Url(st.r2PublicUrl),
+          sampleUrl: samples.find((c) => c.provider === p)?.url,
+          timeoutMs: 8_000,
+        });
+      const [online, r2, cloudinary, gdrive] = await Promise.all([
+        isOwnConnectionAlive(),
+        test('r2'),
+        test('cloudinary'),
+        test('gdrive'),
+      ]);
+      return { at: Date.now(), online, checks: { r2, cloudinary, gdrive } };
+    }
 
-      const fbList = Array.isArray(st?.fallbackOrder) && st.fallbackOrder.length > 0
-        ? st.fallbackOrder.join(' → ')
-        : DEFAULT_STORAGE_CONFIG.fallbackOrder.join(' → ');
-
-      const topBadge = document.getElementById('adm-cdn-badge');
-      if (topBadge) {
-        if (isFailover) {
-          topBadge.textContent = `⚠️ Tự dự phòng: ${provInfo.short}`;
-          topBadge.className =
-            'inline-flex items-center gap-1 rounded-full border border-red-400/60 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-300';
-        } else {
-          const icon = configured === 'r2' ? '🚀' : configured === 'cloudinary' ? '⚡' : '📁';
-          topBadge.textContent = `${icon} CDN: ${provInfo.short}`;
-          topBadge.className =
-            'inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300';
+    /** Asks the Google Sheet to test the stores by itself, so its red report appears or disappears too. */
+    async function askSheetToCheckStores() {
+      try {
+        const res = await fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'adminCheckStorageHealth', token: adminToken }),
+        });
+        const data = await res.json();
+        if (data?.ok && data.runtimeStatus && state?.storage) {
+          state.storage.runtimeStatus = data.runtimeStatus;
+          saveAdminStateCache(state);
         }
+      } catch {
+        // An older Code.gs does not know this command: the live test from this computer is enough.
+      }
+    }
+
+    async function refreshStorageReport(manual = false) {
+      const fresh = storeCheck && Date.now() - storeCheck.at < STORE_CHECK_FRESH_MS;
+      if (manual || !fresh) {
+        storeCheckRun ||= (async () => {
+          let result = await testStores(0);
+          if (describeOutage(storeStatus(result))) {
+            await new Promise((r) => setTimeout(r, STORE_CONFIRM_MS));
+            result = await testStores(1);
+          }
+          storeCheck = result;
+        })().finally(() => {
+          storeCheckRun = null;
+        });
+        await storeCheckRun;
+      }
+      renderStorageReport();
+      const sheetMode = state?.storage?.runtimeStatus?.mode;
+      if (manual || describeOutage(storeStatus()) || (sheetMode && sheetMode !== 'manual')) {
+        await askSheetToCheckStores();
+        renderStorageReport();
+      }
+    }
+
+    function storeVerdict(p: StorageProvider, isSerious: boolean): string {
+      if (!storeCheck) return '⏳ Đang kiểm tra...';
+      if (!storeCheck.online) return '⚪ Máy này đang mất mạng';
+      const c = storeCheck.checks[p];
+      if (c.corsBlocked) return '⚠️ Mở được ảnh, thiếu quyền đọc file (CORS)';
+      if (c.up) return `✅ Chạy tốt (${c.ms} ms)`;
+      return isSerious ? `❌ Không mở được${c.status ? ` (mã ${c.status})` : ''}` : '➖ Đang bận, không ảnh hưởng khách';
+    }
+
+    /** Draws the red report, the header badge and the storage tab from the last live test. */
+    function renderStorageReport() {
+      const status = storeStatus();
+      const outage = describeOutage(status);
+      const offline = Boolean(storeCheck && !storeCheck.online);
+      const main = tierLabel(status, status.configuredProvider);
+      const time = (ms: number) => new Date(ms).toLocaleString('vi-VN');
+      const setText = (id: string, text: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+
+      if (outage && !outageSince) {
+        outageSince = storeCheck!.at;
+        toast(`🔴 ${outage.title} — xem báo cáo đỏ ở đầu trang quản trị`);
+      } else if (!outage && storeCheck?.online && outageSince) {
+        outageSince = 0;
+        toast('✅ Kho ảnh đã chạy tốt trở lại');
+      }
+
+      const serious = seriousOutages(status);
+      document.querySelectorAll<HTMLElement>('[data-store-tiles]').forEach((box) => {
+        const tone =
+          box.dataset.storeTiles === 'red' ? 'border-white/60 bg-red-700 text-white' : 'border-rule bg-paper-2 text-ink';
+        box.innerHTML = status.order
+          .map(
+            (p, i) =>
+              `<div class="rounded-xl border px-3 py-2 ${tone}"><p class="text-xs font-semibold">Vòng ${i + 1} • ${PROVIDER_LABELS[p].short}</p><p class="mt-0.5 text-sm font-bold">${storeVerdict(p, serious.includes(p))}</p></div>`,
+          )
+          .join('');
+      });
+
+      document.getElementById('adm-cdn-alarm')?.classList.toggle('hidden', !outage);
+      if (outage) {
+        setText('adm-cdn-alarm-title', `🔴 ${outage.title}`);
+        setText('adm-cdn-alarm-detail', outage.detail);
+        const selfHeals =
+          status.mode === 'manual' ? 'trang này' : 'web tự quay lại kho chính khi kho chạy lại, và trang này';
+        const patience = status.mode === 'all-failed' ? '15 phút' : '1 giờ';
+        setText(
+          'adm-cdn-alarm-todo',
+          `Phát hiện lúc ${time(outageSince)}. Bạn chưa cần làm gì: ${selfHeals} tự kiểm tra lại mỗi 3 phút. ` +
+            `Nếu sau ${patience} vẫn còn đỏ, hãy mở 2 trang tình trạng bên dưới để xem hãng nào đang có sự cố.`,
+        );
+      }
+
+      const badge = document.getElementById('adm-cdn-badge');
+      if (badge) {
+        const tone = outage
+          ? 'border-red-900 bg-red-600 font-bold text-white'
+          : storeCheck && !offline
+            ? 'border-emerald-500/50 bg-emerald-500/15 font-semibold text-emerald-300'
+            : 'border-rule bg-paper font-medium text-muted';
+        badge.className = `inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] ${tone}`;
+        badge.textContent = outage
+          ? '🔴 Kho ảnh đang lỗi'
+          : offline
+            ? '⚪ Máy này đang mất mạng'
+            : storeCheck
+              ? `🟢 Kho ảnh: ${PROVIDER_LABELS[status.configuredProvider].short}`
+              : '⏳ Đang kiểm tra kho ảnh';
       }
 
       const box = document.getElementById('st-live-status-box');
-      const titleEl = document.getElementById('st-live-status-title');
-      const detailEl = document.getElementById('st-live-status-detail');
-      const timeEl = document.getElementById('st-live-status-time');
-
-      if (box && titleEl && detailEl) {
-        if (isFailover) {
-          box.className =
-            'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/60 bg-amber-400/12 px-4 py-3 text-xs';
-          titleEl.className = 'font-semibold text-amber-300';
-          titleEl.textContent =
-            runtime.message ||
-            `⚠️ Tự động chuyển nguồn ảnh sang ${provInfo.vi} (do ${PROVIDER_LABELS[configured].short} tạm gặp sự cố!)`;
-          detailEl.textContent = `Cấu hình gốc: ${PROVIDER_LABELS[configured].short} • Chuỗi dự phòng: ${fbList}. Kiểm tra lại domain hoặc lưu lại cấu hình sau khi khắc phục.`;
-        } else {
-          box.className =
-            'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 text-xs';
-          titleEl.className = 'font-semibold text-emerald-300';
-          titleEl.textContent =
-            runtime.message || `🟢 Đang dùng nguồn ảnh: ${provInfo.vi} (Ổn định — Thủ công)`;
-          detailEl.textContent = `Domain R2 Public: ${st?.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl} • Chuỗi dự phòng an toàn: ${fbList}`;
-        }
-        if (timeEl) {
-          timeEl.textContent = runtime.updatedAt ? `Cập nhật: ${runtime.updatedAt}` : 'Sheet 05 (B49:B50)';
-        }
+      if (box) {
+        const tone = outage
+          ? 'border-2 border-red-600 bg-red-600/15'
+          : storeCheck && !offline
+            ? 'border border-emerald-500/45 bg-emerald-500/10'
+            : 'border border-rule bg-paper';
+        box.className = `space-y-3 rounded-xl px-4 py-3 ${tone}`;
       }
+      setText(
+        'st-live-status-title',
+        outage
+          ? `🔴 ${outage.title}`
+          : offline
+            ? '⚪ Máy này đang mất mạng nên chưa kiểm tra được kho ảnh'
+            : storeCheck
+              ? `🟢 Kho ảnh chính đang chạy tốt: ${main}`
+              : '⏳ Đang kiểm tra kết nối 3 kho ảnh...',
+      );
+      const backups = status.order.slice(1).map((p) => tierLabel(status, p)).join(', rồi ');
+      setText(
+        'st-live-status-detail',
+        outage ? outage.detail : `Nếu ${main} lỗi, web tự chuyển sang ${backups}. Khách không thấy thông báo nào.`,
+      );
+
+      const sheet = state?.storage?.runtimeStatus;
+      const sheetNote = !sheet?.checkedAt
+        ? 'Google Sheet: chưa dán bản Code.gs mới nên chưa tự kiểm tra kho ảnh được.'
+        : `Google Sheet tự kiểm tra lúc ${sheet.checkedAt}: ${
+            sheet.failedProviders?.length
+              ? `${sheet.failedProviders.map((p: StorageProvider) => PROVIDER_LABELS[p]?.short || p).join(', ')} không mở được.`
+              : 'chạy tốt.'
+          }`;
+      setText('st-live-status-time', `${storeCheck ? `Máy này kiểm tra lúc ${time(storeCheck.at)}. ` : ''}${sheetNote}`);
     }
+
+    app.querySelectorAll<HTMLButtonElement>('[data-store-recheck]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const label = btn.textContent;
+        btn.textContent = '⏳ Đang kiểm tra...';
+        try {
+          await refreshStorageReport(true);
+          if (storeCheck && !storeCheck.online) toast('⚪ Máy này đang mất mạng, chưa kiểm tra được kho ảnh');
+          else if (!describeOutage(storeStatus())) toast('✅ Đã kiểm tra: kho ảnh đang chạy tốt');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      });
+    });
+
+    const storeCheckTimer = window.setInterval(() => {
+      if (!app.isConnected) window.clearInterval(storeCheckTimer);
+      else if (state && document.visibilityState === 'visible') void refreshStorageReport();
+    }, STORE_CHECK_EVERY_MS);
 
     function renderStorageAndStudioPanel() {
       const st = state.storage || {};
@@ -5361,7 +5531,7 @@ const catalogItems = sortGalleryNewestFirst(
       const r2ReadyPill = document.getElementById('st-edge-r2-ready-pill');
       if (r2ReadyPill) r2ReadyPill.classList.toggle('hidden', !Boolean(st.r2DirectReady));
       checkStorageDomainWarnings();
-      updateStorageStatusIndicators(st);
+      renderStorageReport();
 
       const ms = st.mediaStats || {};
       const totalCatalog = catalog.length;
@@ -5480,21 +5650,13 @@ const catalogItems = sortGalleryNewestFirst(
         });
         state.storage = res.storage;
         const provLabel = PROVIDER_LABELS[activeProvider]?.vi || activeProvider.toUpperCase();
-        if (!state.storage.runtimeStatus) {
-          state.storage.runtimeStatus = {
-            mode: 'manual',
-            configuredProvider: activeProvider,
-            activeProvider,
-            message: `🟢 Thủ công: Đang dùng ${provLabel} (lưu lúc ${new Date().toLocaleTimeString('vi-VN')})`,
-            updatedAt: new Date().toLocaleString('vi-VN'),
-          };
-        }
         clearPublicSiteCaches();
         saveAdminStateCache(state);
         renderStorageAndStudioPanel();
         renderPinnedCards();
         const edgePushed = await publishEdgeConfig(true);
         toast(`✅ Đã chuyển nguồn ảnh chính sang ${provLabel} — trạng thái đã kích hoạt trên Web & Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        void refreshStorageReport(true);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {

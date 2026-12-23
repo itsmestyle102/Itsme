@@ -5,6 +5,7 @@ import {
   buildStorageCandidates,
   isValidProvider,
   normalizeFallbackOrder,
+  PROVIDER_LABELS,
   sanitizePublicR2Url,
   type StorageCandidate,
   type StorageProvider,
@@ -56,7 +57,32 @@ export interface LiveCdnStatusSnapshot {
   activeProvider: StorageProvider | 'placeholder';
   mode: 'manual' | 'auto-failover' | 'all-failed';
   failedProviders: StorageProvider[];
+  /** Fallback order in use; the position is the tier number the shop owner knows ("vòng 1, 2, 3"). */
+  order: StorageProvider[];
   updatedAt: string;
+}
+
+/** Status of the 3 platforms, given which of them do not work right now. */
+export function buildCdnStatus(
+  storage: StorageRuntimeConfig,
+  isFailed: (provider: StorageProvider) => boolean,
+): LiveCdnStatusSnapshot {
+  const configuredProvider = configuredProviderOf(storage);
+  const order = normalizeFallbackOrder(storage.fallbackOrder, configuredProvider);
+  const activeProvider = order.find((p) => !isFailed(p)) || 'placeholder';
+  return {
+    configuredProvider,
+    activeProvider,
+    mode:
+      activeProvider === 'placeholder'
+        ? 'all-failed'
+        : activeProvider === configuredProvider
+          ? 'manual'
+          : 'auto-failover',
+    failedProviders: order.filter(isFailed),
+    order,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -67,6 +93,35 @@ export function seriousOutages(status?: LiveCdnStatusSnapshot | null): StoragePr
   if (!status) return [];
   const needsDrive = status.configuredProvider === 'gdrive' || status.mode === 'all-failed';
   return status.failedProviders.filter((p) => p !== 'gdrive' || needsDrive);
+}
+
+/** "Cloudflare R2 (vòng 1)": a platform with its tier number. */
+export function tierLabel(status: LiveCdnStatusSnapshot, provider: StorageProvider): string {
+  return `${PROVIDER_LABELS[provider].short} (vòng ${status.order.indexOf(provider) + 1})`;
+}
+
+/** Report of a real outage for the admin's screen, null when nothing serious is wrong. Never show it to customers. */
+export function describeOutage(status?: LiveCdnStatusSnapshot | null): { title: string; detail: string } | null {
+  const failed = seriousOutages(status);
+  if (!status || failed.length === 0) return null;
+  if (status.activeProvider === 'placeholder') {
+    return {
+      title: 'CẢ 3 KHO ẢNH ĐANG LỖI',
+      detail:
+        'Khách đang thấy khung áo trống, không có chữ báo lỗi nào. Web tự thử lại liên tục và tự hiện ảnh khi có kho chạy lại.',
+    };
+  }
+  const names = failed.map((p) => tierLabel(status, p)).join(' và ').toUpperCase();
+  const active = tierLabel(status, status.activeProvider);
+  return status.mode === 'auto-failover'
+    ? {
+        title: `KHO ẢNH ${names} ĐANG LỖI`,
+        detail: `Web đã tự chuyển sang ${active}. Khách vẫn xem ảnh bình thường và không thấy thông báo nào.`,
+      }
+    : {
+        title: `KHO ẢNH DỰ PHÒNG ${names} ĐANG LỖI`,
+        detail: `Web vẫn chạy tốt bằng ${active}, khách không bị ảnh hưởng.`,
+      };
 }
 
 /* ============================== Platform health (one per browser tab) ============================== */
@@ -122,21 +177,7 @@ function configuredProviderOf(storage: StorageRuntimeConfig): StorageProvider {
 }
 
 function publishStatus() {
-  const configuredProvider = configuredProviderOf(currentStorage);
-  const order = normalizeFallbackOrder(currentStorage.fallbackOrder, configuredProvider);
-  const activeProvider = order.find((p) => !isDown(p)) || 'placeholder';
-  const snapshot: LiveCdnStatusSnapshot = {
-    configuredProvider,
-    activeProvider,
-    mode:
-      activeProvider === 'placeholder'
-        ? 'all-failed'
-        : activeProvider === configuredProvider
-          ? 'manual'
-          : 'auto-failover',
-    failedProviders: order.filter(isDown),
-    updatedAt: new Date().toISOString(),
-  };
+  const snapshot = buildCdnStatus(currentStorage, isDown);
   const keyOf = (s?: LiveCdnStatusSnapshot) =>
     s ? `${s.configuredProvider}|${s.activeProvider}|${s.failedProviders.join(',')}` : '';
   if (keyOf((window as any).__ITSME_CDN_STATUS__) === keyOf(snapshot)) return;
