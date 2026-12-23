@@ -425,6 +425,8 @@ function watch(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
 function load(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
   // A leftover srcset would make the browser pick another picture than the one we ask for.
   img.removeAttribute('srcset');
+  // With decoding="async" the browser paints an empty frame between the visible picture and its replacement.
+  if (isLoaded(img)) img.decoding = 'sync';
   img.src = cand.url;
   watch(img, state, cand);
 }
