@@ -212,6 +212,7 @@ export interface CustomerEmailTemplateItem {
   intro: string;
   rulesOrGuide: string;
   footer: string;
+  imageUrl?: string;
 }
 
 export interface CustomerEmailTemplatesConfig {
@@ -219,6 +220,7 @@ export interface CustomerEmailTemplatesConfig {
   regEn: CustomerEmailTemplateItem;
   winVi: CustomerEmailTemplateItem;
   surveyVi?: CustomerEmailTemplateItem;
+  birthdayVi?: CustomerEmailTemplateItem;
 }
 
 export interface SurveyQuestionItem {
@@ -419,6 +421,7 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     rulesOrGuide:
       'ITSME quay số tự động vào Thứ 6 hàng tuần. Hãy ghé website {website} mỗi tuần để đối chiếu kết quả.\nNếu mã số của bạn trúng thưởng trong kỳ quay đã công bố, ITSME sẽ gửi Email thông báo chính thức.\nThời hạn nhận giải là {claimMonths} tháng kể từ ngày nhận Email tại {storeAddress}.\nKhi ghé cửa hàng, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã KH {code} là nhân viên hỗ trợ ngay.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
+    imageUrl: '',
   },
   regEn: {
     subject: 'ITSME — Your Official Customer & Lucky Draw Code: {code}',
@@ -427,6 +430,7 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     rulesOrGuide:
       'Automatic weekly draws run every Friday. Visit {website} each week to check the latest results.\nOfficial winners receive a confirmation email directly from ITSME.\nPrizes can be claimed within {claimMonths} months at {storeAddress}.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
+    imageUrl: '',
   },
   winVi: {
     subject: 'Thông báo trúng giải {rank} tại ITSME (Mã KH: {code})',
@@ -435,6 +439,7 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     rulesOrGuide:
       'Thời hạn nhận giải: Trong vòng {claimMonths} tháng kể từ ngày nhận Email này (hạn chót: {deadline}).\nĐịa điểm nhận giải: Mang theo Email này, Số điện thoại hoặc Mã KH {code} đến trực tiếp {storeAddress}.\nCần hỗ trợ nhanh, hãy nhắn Zalo / Hotline: {zalo} hoặc Email: {companyEmail}.',
     footer: 'Cảm ơn bạn đã đồng hành cùng ITSME — Nuông chiều mọi cá tính!',
+    imageUrl: '',
   },
   surveyVi: {
     subject: 'ITSME — Xác nhận {campaignName} & Mã khách hàng của bạn: {code}',
@@ -443,6 +448,16 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     rulesOrGuide:
       '{replyMessage}\nThời hạn sử dụng quà tặng: {giftValidityText}.\nKhi ghé {storeAddress} nhận quà tặng, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code}.\nMã {code} đồng thời được kích hoạt cho các chương trình quà tặng & Bốc Thăm May Mắn tại {website}.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
+    imageUrl: '',
+  },
+  birthdayVi: {
+    subject: 'Chúc mừng sinh nhật {name} — Quà tặng tháng sinh nhật từ ITSME!',
+    intro:
+      'Chúc mừng sinh nhật {name}!\nITSME chúc bạn một tuổi mới thật nhiều niềm vui, năng lượng rực rỡ và luôn tự tin thể hiện chất riêng.\nNhân dịp sinh nhật ({dob}), ITSME đã chuẩn bị riêng phần quà tặng sinh nhật đặc biệt dành cho bạn:',
+    rulesOrGuide:
+      'Ưu đãi & quà tặng tháng sinh nhật dành riêng cho khách hàng thân thiết ITSME trong suốt {birthMonth}.\nKhi ghé {storeAddress}, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code} để nhân viên trao quà ngay.\nHỗ trợ thiết kế hình in DTG miễn phí 100% — nhắn Zalo {zalo} hoặc ghé {website} để xem thêm mẫu mới nhé!',
+    footer: 'Thương mến từ ITSME DTG Studio • Zalo: {zalo} • Email: {companyEmail} • {storeAddress}',
+    imageUrl: '',
   },
 };
 

@@ -1137,22 +1137,31 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             <p class="text-xs font-bold uppercase tracking-wider text-accent">
               📧 Nội dung Email gửi khách khi hoàn tất Khảo sát (Đồng bộ 2 chiều với Sheet 02 &amp; Bảng Email Admin)
               <AdminTooltip
-                vi="Nội dung Email tự động gửi cho khách có nhập Email (đồng thời gửi lại Mã KH cũ nếu khách nhập trùng SĐT/Email). Mọi sửa đổi ở đây đồng bộ 2 chiều với tab Bốc thăm & Email."
-                en="Automated confirmation email for survey respondents with email (and duplicate ID recovery), two-way synced with Sheet 02."
+                vi="Nội dung Email tự động gửi cho khách có nhập Email (đồng thời gửi lại Mã KH cũ nếu khách nhập trùng SĐT/Email). Hỗ trợ gắn ảnh từ Cloudflare R2 / Google Drive / Cloudinary và đồng bộ 2 chiều với tab Bốc thăm & Email."
+                en="Automated confirmation email for survey respondents with email, supporting Cloudflare/Drive/Cloudinary image links and two-way sync with Sheet 02."
               />
             </p>
             <p class="mt-0.5 text-[11px] text-muted">
-              Khi đổi tên chiến dịch hoặc ưu đãi, các biến <code>&#123;campaignName&#125;</code>, <code>&#123;offerText&#125;</code>, <code>&#123;code&#125;</code> tự động cập nhật — và bạn có thể chỉnh từng câu chữ ngay tại đây!
+              Khi đổi tên chiến dịch hoặc thời hạn quà tặng, các biến <code>&#123;campaignName&#125;</code>, <code>&#123;giftValidityText&#125;</code>, <code>&#123;code&#125;</code> tự động cập nhật — có thể gắn link ảnh Cloudflare / Google Drive / Cloudinary ngay tại đây!
             </p>
           </div>
           {isAdmin && (
-            <button
-              id="svcfg-test-email-btn"
-              type="button"
-              class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
-            >
-              📧 Gửi thử Email về {SITE_CONFIG.email}
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                id="svcfg-open-email-modal-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper"
+              >
+                🖥️ Mở cửa&nbsp;sổ Sửa &amp; Gắn&nbsp;ảnh
+              </button>
+              <button
+                id="svcfg-test-email-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+              >
+                📧 Gửi thử Email về {SITE_CONFIG.email}
+              </button>
+            </div>
           )}
         </div>
 
@@ -1160,6 +1169,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <div>
             <label for="svcfg-em-subject" class="mb-1 block text-[11px] font-medium text-muted">Tiêu đề Email (Subject)</label>
             <input id="svcfg-em-subject" type="text" class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 text-xs font-medium text-ink" />
+          </div>
+          <div>
+            <label for="svcfg-em-images" class="mb-1 block text-[11px] font-medium text-muted">🖼️ Link ảnh đính kèm Email (Cloudflare R2 / Google Drive / Cloudinary — mỗi dòng 1 link)</label>
+            <textarea id="svcfg-em-images" rows="2" placeholder="Dán link ảnh từ img.itsme.style / drive.google.com/file/d/... / res.cloudinary.com/... (bấm 'Mở cửa sổ Sửa & Gắn ảnh' để chọn nhanh & xem trước!)" class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 font-mono text-[11.5px] leading-relaxed text-ink"></textarea>
+            <div id="svcfg-em-images-pills" class="mt-1 flex flex-wrap gap-1.5"></div>
           </div>
           <div>
             <label for="svcfg-em-intro" class="mb-1 block text-[11px] font-medium text-muted">Lời mở đầu (xuống dòng = đoạn riêng)</label>
@@ -1256,19 +1270,68 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       </div>
 
       <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-purple-300">
-            🎂 Tệp CRM theo 12 Tháng Sinh Nhật
-            <AdminTooltip
-              vi="Phân nhóm toàn bộ khách hàng theo 12 tháng sinh nhật — bấm vào bất kỳ tháng nào để lọc ngay danh sách gửi lời chúc & ưu đãi tháng sinh nhật!"
-              en="Groups customers across all 12 birth months — click any month to filter customers for birthday promotions!"
-            />
-          </h3>
-          <p class="mt-0.5 text-xs text-muted">
-            Bấm vào bất kỳ tháng nào để lọc ngay danh sách khách chuẩn bị sinh nhật (gửi ưu đãi trước 3–5 ngày).
-          </p>
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-purple-300">
+              🎂 Tệp CRM theo 12 Tháng Sinh Nhật
+              <AdminTooltip
+                vi="Phân nhóm toàn bộ khách hàng theo 12 tháng sinh nhật — bấm vào bất kỳ tháng nào để lọc ngay danh sách gửi lời chúc & ưu đãi tháng sinh nhật!"
+                en="Groups customers across all 12 birth months — click any month to filter customers for birthday promotions!"
+              />
+            </h3>
+            <p class="mt-0.5 text-xs text-muted">
+              Bấm vào bất kỳ tháng nào để lọc ngay danh sách khách chuẩn bị sinh nhật (gửi ưu đãi trước 3–5 ngày).
+            </p>
+          </div>
+          {isAdmin && (
+            <button
+              id="svm-open-bday-email-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-purple-400/60 bg-purple-500/15 px-3 py-1 text-[11px] font-semibold text-purple-200 hover:bg-purple-500/30"
+            >
+              ✏️ Sửa &amp; Gắn ảnh Email Sinh nhật
+            </button>
+          )}
         </div>
         <div id="svm-birthday-grid" class="grid grid-cols-3 gap-2 sm:grid-cols-4"></div>
+        {isAdmin && (
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/35 bg-purple-500/8 px-3 py-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                id="svm-send-bday-today-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-purple-400/60 bg-purple-500/20 px-3 py-1 text-[11px] font-semibold text-purple-100 hover:bg-purple-500/35"
+              >
+                🎂 Gửi Email SN hôm nay
+              </button>
+              <select
+                id="svm-bday-month-select"
+                class="rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] text-ink"
+              >
+                <option value="1">Tháng 01</option>
+                <option value="2">Tháng 02</option>
+                <option value="3">Tháng 03</option>
+                <option value="4">Tháng 04</option>
+                <option value="5">Tháng 05</option>
+                <option value="6">Tháng 06</option>
+                <option value="7">Tháng 07</option>
+                <option value="8">Tháng 08</option>
+                <option value="9">Tháng 09</option>
+                <option value="10">Tháng 10</option>
+                <option value="11">Tháng 11</option>
+                <option value="12">Tháng 12</option>
+              </select>
+              <button
+                id="svm-send-bday-month-btn"
+                type="button"
+                class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+              >
+                📧 Gửi theo tháng chọn
+              </button>
+            </div>
+            <span class="text-[10.5px] text-muted">Tự bỏ qua khách đã nhận năm nay</span>
+          </div>
+        )}
       </div>
     </div>
   </div>
@@ -1424,6 +1487,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     parseFlexibleIsoDate,
   } from '../utils/survey-schedule';
   import { toPublicSiteUrl } from '../utils/url';
+  import { parseEmailImageUrls } from '../utils/email-media';
 
   function setupSurveyManagerSection() {
     const root = document.getElementById('sv-mgr-root');
@@ -3846,9 +3910,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       const svEm = workspace?.surveyEmailTemplate || defaultSurveyEmail || {};
       setVal('svcfg-em-subject', svEm.subject || defaultSurveyEmail.subject || '');
+      setVal('svcfg-em-images', svEm.imageUrl || defaultSurveyEmail.imageUrl || '');
       setVal('svcfg-em-intro', svEm.intro || defaultSurveyEmail.intro || '');
       setVal('svcfg-em-rules', svEm.rulesOrGuide || defaultSurveyEmail.rulesOrGuide || '');
       setVal('svcfg-em-footer', svEm.footer || defaultSurveyEmail.footer || '');
+      renderSurveyEmailImagePills(svEm.imageUrl || '');
+      const bdayMonthSel = document.getElementById('svm-bday-month-select') as HTMLSelectElement | null;
+      if (bdayMonthSel) {
+        const curM = new Date().getMonth() + 1;
+        bdayMonthSel.value = String(curM);
+      }
 
       setChk('svcfg-enabled', cfg.enabled !== false);
       setChk('svcfg-crossenroll', cfg.crossEnrollLuckyDraw !== false);
@@ -4081,19 +4152,103 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
     }, 1000);
 
+    function renderSurveyEmailImagePills(rawImages: string) {
+      const wrap = document.getElementById('svcfg-em-images-pills');
+      if (!wrap) return;
+      const imgs = parseEmailImageUrls(rawImages);
+      if (!imgs.length) {
+        wrap.innerHTML = '<span class="text-[10.5px] text-muted">Chưa gắn ảnh — dán link Cloudflare R2 / Google Drive / Cloudinary nếu muốn đính kèm banner.</span>';
+        return;
+      }
+      wrap.innerHTML = imgs
+        .map((im, i) => `<span class="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">🖼️ Ảnh #${i + 1}: ${esc(im.providerLabel)}</span>`)
+        .join('');
+    }
+
+    document.getElementById('svcfg-em-images')?.addEventListener('input', (ev) => {
+      renderSurveyEmailImagePills((ev.target as HTMLTextAreaElement).value || '');
+    });
+
+    document.getElementById('svcfg-open-email-modal-btn')?.addEventListener('click', () => {
+      const val = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement)?.value || '';
+      window.dispatchEvent(
+        new CustomEvent('itsme:open-email-editor', {
+          detail: {
+            kind: 'surveyVi',
+            surveyEmailTemplate: {
+              subject: val('svcfg-em-subject').trim(),
+              imageUrl: val('svcfg-em-images').trim(),
+              intro: val('svcfg-em-intro').trim(),
+              rulesOrGuide: val('svcfg-em-rules').trim(),
+              footer: val('svcfg-em-footer').trim(),
+            },
+          },
+        }),
+      );
+    });
+
+    document.getElementById('svm-open-bday-email-btn')?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('itsme:open-email-editor', { detail: { kind: 'birthdayVi' } }));
+    });
+
+    window.addEventListener('itsme:email-templates-updated', (ev: any) => {
+      const svEm = ev?.detail?.emailTemplates?.surveyVi;
+      if (!svEm) return;
+      const setV = (id: string, v: string) => {
+        const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) el.value = v || '';
+      };
+      setV('svcfg-em-subject', svEm.subject || '');
+      setV('svcfg-em-images', svEm.imageUrl || '');
+      setV('svcfg-em-intro', svEm.intro || '');
+      setV('svcfg-em-rules', svEm.rulesOrGuide || '');
+      setV('svcfg-em-footer', svEm.footer || '');
+      renderSurveyEmailImagePills(svEm.imageUrl || '');
+    });
+
+    document.getElementById('svm-send-bday-today-btn')?.addEventListener('click', async () => {
+      if (!confirm('Gửi Email Chúc mừng Sinh nhật cho toàn bộ khách sinh nhật HÔM NAY (có Email)? Khách đã nhận năm nay sẽ tự động được bỏ qua!')) return;
+      const btn = document.getElementById('svm-send-bday-today-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await callApi('adminSendBirthdayEmails', { data: { scope: 'today' } });
+        toast(`🎂 Hôm nay: ${res.matched || 0} khách SN • Đã gửi: ${res.sent || 0} • Bỏ qua (đã gửi năm nay): ${res.skippedAlreadySent || 0}`);
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa gửi được Email Sinh nhật'}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('svm-send-bday-month-btn')?.addEventListener('click', async () => {
+      const monthVal = Number((document.getElementById('svm-bday-month-select') as HTMLSelectElement)?.value || new Date().getMonth() + 1);
+      if (!confirm(`Gửi Email Chúc mừng & Quà tặng Sinh nhật cho toàn bộ khách có sinh nhật Tháng ${monthVal < 10 ? '0' + monthVal : monthVal} (có Email)?\nKhách đã nhận năm nay sẽ tự động được bỏ qua!`)) return;
+      const btn = document.getElementById('svm-send-bday-month-btn') as HTMLButtonElement;
+      btn.disabled = true;
+      try {
+        const res = await callApi('adminSendBirthdayEmails', { data: { scope: 'month', month: monthVal } });
+        toast(`🎂 Tháng ${monthVal}: ${res.matched || 0} khách • Đã gửi: ${res.sent || 0} • Đã gửi trước đó: ${res.skippedAlreadySent || 0}`);
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa gửi được Email Sinh nhật theo tháng'}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     document.getElementById('svcfg-test-email-btn')?.addEventListener('click', async () => {
       const btn = document.getElementById('svcfg-test-email-btn') as HTMLButtonElement;
       const to = workspace?.companyEmail || companyEmailDefault;
       btn.disabled = true;
       try {
         const val = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement)?.value || '';
-        await callApi('adminSendTestEmail', {
+        const res = await callApi('adminSendTestEmail', {
           data: {
             kind: 'surveyVi',
             to,
             emailTemplates: {
               surveyVi: {
                 subject: val('svcfg-em-subject').trim(),
+                imageUrl: val('svcfg-em-images').trim(),
                 intro: val('svcfg-em-intro').trim(),
                 rulesOrGuide: val('svcfg-em-rules').trim(),
                 footer: val('svcfg-em-footer').trim(),
@@ -4101,7 +4256,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             },
           },
         });
-        toast(`✅ Đã gửi Email mẫu Khảo sát về ${to} — hãy kiểm tra hộp thư!`);
+        toast(`✅ Đã gửi Email mẫu Khảo sát về ${to} qua ${res?.detail || res?.provider || 'Gmail'}!`);
       } catch (err: any) {
         toast(`❌ ${err?.message || 'Chưa gửi được Email test'}`);
       } finally {
@@ -4160,6 +4315,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           })),
         surveyEmailTemplate: {
           subject: val('svcfg-em-subject').trim(),
+          imageUrl: val('svcfg-em-images').trim(),
           intro: val('svcfg-em-intro').trim(),
           rulesOrGuide: val('svcfg-em-rules').trim(),
           footer: val('svcfg-em-footer').trim(),
