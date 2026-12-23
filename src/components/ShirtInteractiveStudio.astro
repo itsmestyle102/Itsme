@@ -613,7 +613,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 </style>
 
 <script>
-  import { loadImageWithCorsFailover } from '../utils/cdn-failover';
+  import { loadImageWithCorsFailover, mirrorToCloudinary } from '../utils/cdn-failover';
   import { normalizeDesignCode } from '../utils/url';
   import {
     analyzeShirtImage,
@@ -1663,6 +1663,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         if (!newUrl) throw new Error('Không nhận được đường dẫn ảnh sau khi lưu!');
 
         persistLocalOverrideInBrowserCache(curCode, newUrl, data.storage, data.updatedAt);
+        mirrorToCloudinary([newUrl], data.storage?.r2PublicUrl);
 
         if (mainImg) {
           mainImg.src = newUrl;

@@ -3712,6 +3712,7 @@ const catalogItems = sortGalleryNewestFirst(
     applyMultiCdnToContainer,
     buildCdnStatus,
     describeOutage,
+    mirrorToCloudinary,
     seriousOutages,
     tierLabel,
   } from '../utils/cdn-failover';
@@ -5300,10 +5301,13 @@ const catalogItems = sortGalleryNewestFirst(
     const STORE_CHECK_EVERY_MS = 180_000;
     const STORE_CHECK_FRESH_MS = 20_000;
     const STORE_CONFIRM_MS = 3_000;
+    /** Google tests the stores every 30 minutes; an older result means its timer is not running yet. */
+    const SHEET_CHECK_STALE_MS = 45 * 60_000;
     type StoreCheck = { at: number; online: boolean; checks: Record<StorageProvider, PlatformCheck> };
     let storeCheck: StoreCheck | null = null;
     let storeCheckRun: Promise<void> | null = null;
     let outageSince = 0;
+    let sheetCanCheck = true;
 
     function storeStatus(check = storeCheck) {
       return buildCdnStatus(state?.storage || {}, (p) => Boolean(check?.online && !check.checks[p].up));
@@ -5336,23 +5340,41 @@ const catalogItems = sortGalleryNewestFirst(
       return { at: Date.now(), online, checks: { r2, cloudinary, gdrive } };
     }
 
-    /** Asks the Google Sheet to test the stores by itself, so its red report appears or disappears too. */
+    /** Asks Google to test the stores by itself, so the red report in the Google Sheet appears or disappears too. */
     async function askSheetToCheckStores() {
       try {
         const res = await fetch(webhook, {
           method: 'POST',
           redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'adminCheckStorageHealth', token: adminToken }),
+          body: JSON.stringify({
+            action: 'adminCheckStorageHealth',
+            token: adminToken,
+            suspects: seriousOutages(storeStatus()),
+          }),
         });
         const data = await res.json();
         if (data?.ok && data.runtimeStatus && state?.storage) {
           state.storage.runtimeStatus = data.runtimeStatus;
           saveAdminStateCache(state);
+          renderStorageReport();
+        } else if (/unknown action/i.test(String(data?.error || ''))) {
+          sheetCanCheck = false; // older Code.gs: the live test from this computer is enough
+          renderStorageReport();
         }
       } catch {
-        // An older Code.gs does not know this command: the live test from this computer is enough.
+        // Google did not answer: the live test from this computer is enough
       }
+    }
+
+    /** New recolored, replaced and quick-uploaded pictures get their Cloudinary copy while everything works. */
+    function mirrorNewPictures() {
+      const st = state?.storage || {};
+      const overrides = Object.values(st.compactMap || {}).map((v: any) => v?.o);
+      const quickUploads = (Array.isArray(state?.quickUploads) ? state.quickUploads : [])
+        .filter((q: any) => !q?.cloudinaryUrl)
+        .map((q: any) => q?.r2Key);
+      mirrorToCloudinary([...overrides, ...quickUploads].filter(Boolean), st.r2PublicUrl);
     }
 
     async function refreshStorageReport(manual = false) {
@@ -5371,10 +5393,13 @@ const catalogItems = sortGalleryNewestFirst(
         await storeCheckRun;
       }
       renderStorageReport();
-      const sheetMode = state?.storage?.runtimeStatus?.mode;
-      if (manual || describeOutage(storeStatus()) || (sheetMode && sheetMode !== 'manual')) {
-        await askSheetToCheckStores();
-        renderStorageReport();
+      const outage = describeOutage(storeStatus());
+      if (!outage && storeCheck?.online) mirrorNewPictures();
+
+      const sheet = state?.storage?.runtimeStatus;
+      const sheetIsStale = Date.now() - (sheet?.checkedAtMs || 0) > SHEET_CHECK_STALE_MS;
+      if (manual || (sheetCanCheck && (outage || sheetIsStale || sheet?.failedProviders?.length))) {
+        void askSheetToCheckStores();
       }
     }
 
@@ -5476,9 +5501,11 @@ const catalogItems = sortGalleryNewestFirst(
       );
 
       const sheet = state?.storage?.runtimeStatus;
-      const sheetNote = !sheet?.checkedAt
+      const sheetNote = !sheetCanCheck
         ? 'Google Sheet: chưa dán bản Code.gs mới nên chưa tự kiểm tra kho ảnh được.'
-        : `Google Sheet tự kiểm tra lúc ${sheet.checkedAt}: ${
+        : !sheet?.checkedAt
+          ? 'Google Sheet: đang kiểm tra...'
+          : `Google Sheet tự kiểm tra lúc ${sheet.checkedAt}: ${
             sheet.failedProviders?.length
               ? `${sheet.failedProviders.map((p: StorageProvider) => PROVIDER_LABELS[p]?.short || p).join(', ')} không mở được.`
               : 'chạy tốt.'

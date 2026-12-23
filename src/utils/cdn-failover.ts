@@ -3,6 +3,7 @@ import { checkPlatform, isOwnConnectionAlive } from './cdn-health';
 import {
   ALL_STORAGE_PROVIDERS,
   buildStorageCandidates,
+  cloudinaryMirrorUrl,
   isValidProvider,
   normalizeFallbackOrder,
   PROVIDER_LABELS,
@@ -505,7 +506,11 @@ function retryAllWaiting() {
 
 if (typeof window !== 'undefined') {
   restoreOutages();
-  if (ALL_STORAGE_PROVIDERS.some(isDown)) scheduleRecheck();
+  if (ALL_STORAGE_PROVIDERS.some(isDown)) {
+    scheduleRecheck();
+    // The previous page may have been left before its report was confirmed (repeats are throttled).
+    window.setTimeout(() => void reportOutage(), REPORT_CONFIRM_MS);
+  }
   window.addEventListener('online', retryAllWaiting);
 }
 
@@ -582,6 +587,34 @@ export function applyMultiCdnToContainer(
   const imgs = container.querySelectorAll<HTMLImageElement>('img[data-multi-cdn-img]');
   imgs.forEach((img) => attachSafeCdnFailover(img, storage));
   publishStatus();
+}
+
+const MIRRORED_KEY = 'itsme-cloudinary-mirrored-v1';
+
+/**
+ * Cloudinary copies an R2 picture on its first request. Asking for it once, right after the admin saved it, gives
+ * tier 2 its own copy before any outage. Each picture is asked for once per admin browser.
+ */
+export function mirrorToCloudinary(r2KeysOrUrls: string[], r2Base?: string) {
+  let done: string[] = [];
+  try {
+    done = JSON.parse(localStorage.getItem(MIRRORED_KEY) || '[]');
+  } catch {
+    // unreadable list: simply ask again
+  }
+  for (const url of new Set(r2KeysOrUrls.map((src) => cloudinaryMirrorUrl(src, r2Base, 720)))) {
+    if (!url || done.includes(url)) continue;
+    const pic = new Image();
+    pic.onload = () => {
+      done.push(url);
+      try {
+        localStorage.setItem(MIRRORED_KEY, JSON.stringify(done.slice(-500)));
+      } catch {
+        // storage may be blocked: asked again next time
+      }
+    };
+    pic.src = url;
+  }
 }
 
 /* ============================== Canvas pictures (color changer, 3D, AR) ============================== */

@@ -212,7 +212,8 @@ const siteGraphSchema = {
             },
             true,
           );
-          window.addEventListener(
+          // Picture "load" events reach the document but never the window.
+          document.addEventListener(
             'load',
             function (ev) {
               if (isShopImg(ev.target)) ev.target.removeAttribute('data-cdn-pending');
