@@ -2947,6 +2947,13 @@ const catalogItems = sortGalleryNewestFirst(
 
             <div class="flex flex-wrap items-center gap-2">
               <button
+                id="cust-open-crm-btn"
+                type="button"
+                class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+              >
+                🛍️ <span class="lang-vi">Nhập KH mua&nbsp;hàng &amp;&nbsp;Quà&nbsp;tay</span><span class="lang-en">Counter CRM &amp; Gifts</span>
+              </button>
+              <button
                 id="cust-add-open-btn"
                 type="button"
                 class="cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-paper hover:opacity-90"
@@ -6505,6 +6512,16 @@ const catalogItems = sortGalleryNewestFirst(
       publishEdgeConfig(true);
     });
 
+    window.addEventListener('itsme:crm-workspace-updated', (ev: any) => {
+      if (state && ev?.detail) {
+        state.survey = ev.detail;
+        if (Array.isArray(ev.detail.winners)) state.winners = ev.detail.winners;
+        saveAdminStateCache(state);
+        renderOverview();
+        renderCustomers();
+      }
+    });
+
     type EmailTplKey = 'regVi' | 'regEn' | 'winVi' | 'surveyVi';
     let workingEmailTemplates: Record<EmailTplKey, { subject: string; intro: string; rulesOrGuide: string; footer: string }> = {
       regVi: { ...(defaultEmailTemplates.regVi || { subject: '', intro: '', rulesOrGuide: '', footer: '' }) },
@@ -8180,7 +8197,8 @@ const catalogItems = sortGalleryNewestFirst(
           );
         }
         const campsText = (prof?.campaigns || []).map((x: any) => `${x.campaignName} ${x.offerLabel}`).join(' ');
-        const hay = normVnAdmin(`${c.code} ${c.name} ${c.email} ${c.phone} ${pNorm} ${c.note} ${c.winStatus} ${campsText}`);
+        const customText = (prof?.customGifts || []).map((g: any) => `${g.name || ''} ${g.criteria || ''} ${g.note || ''}`).join(' ');
+        const hay = normVnAdmin(`${c.code} ${c.name} ${c.email} ${c.phone} ${pNorm} ${c.note} ${c.winStatus} ${prof?.address || ''} ${prof?.complaintNote || ''} ${campsText} ${customText}`);
         if (hay.includes(qNorm)) return true;
         const tokens = qNorm.split(/\s+/).filter(Boolean);
         return tokens.length > 1 && tokens.every((tk) => hay.includes(tk));
@@ -8215,6 +8233,7 @@ const catalogItems = sortGalleryNewestFirst(
           const prof = lookupAdminProfile(c, profMap);
           const camps: any[] = prof?.campaigns || [];
           const luckyWins: any[] = prof?.luckyDraw?.wins || [];
+          const customGifts: any[] = Array.isArray(prof?.customGifts) ? prof.customGifts : [];
           let totalGiftUnits = 0;
           let claimedGiftUnits = 0;
           camps.forEach((cp) => {
@@ -8230,13 +8249,60 @@ const catalogItems = sortGalleryNewestFirst(
               if (cp.claimed) claimedGiftUnits += 1;
             }
           });
+          let customTotalUnits = 0;
+          let customUsedUnits = 0;
+          customGifts.forEach((cg: any) => {
+            const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
+            const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
+            customTotalUnits += qty;
+            customUsedUnits += used;
+          });
           const winTotal = luckyWins.length;
           const winClaimed = luckyWins.filter((w) => w.claimed).length;
-          const totalAll = totalGiftUnits + winTotal;
-          const remainAll = Math.max(0, totalAll - (claimedGiftUnits + winClaimed));
+          const totalAll = totalGiftUnits + customTotalUnits + winTotal;
+          const remainAll = Math.max(0, totalAll - (claimedGiftUnits + customUsedUnits + winClaimed));
+
+          const customGiftBtnsHtml = customGifts
+            .map((cg: any) => {
+              const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
+              const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
+              const done = used >= qty;
+              const nextDelta = done ? -1 : 1;
+              return `<button
+                type="button"
+                data-cust-custom-gift
+                data-code="${esc(prof?.customerCode || c.code)}"
+                data-phone="${esc(prof?.phoneNorm || c.phone)}"
+                data-email="${esc(prof?.email || c.email)}"
+                data-crm-row="${Number(prof?.crmRowIndex || 0)}"
+                data-gift-id="${esc(cg.id)}"
+                data-gift-name="${esc(cg.name)}"
+                data-delta="${nextDelta}"
+                title="${esc(cg.criteria || cg.note || 'Quà tặng tay')} — Bấm để ${done ? 'hoàn tác / giảm 1 lần' : 'tích dùng 1 lần'}"
+                class="cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                  done
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                    : cg.isComplaint
+                      ? 'border-rose-400/60 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30'
+                      : 'border-purple-400/55 bg-purple-500/15 text-purple-200 hover:bg-purple-500/30'
+                }"
+              >${done ? '✅' : cg.isComplaint ? '⚠️' : '✨'} ${esc(cg.name)}${qty > 1 ? ` (${used}/${qty})` : ''}</button>`;
+            })
+            .join('');
+
+          const crmItems = Math.max(0, Number(prof?.totalItemsPurchased ?? 0) || 0);
+          const crmSpent = Math.max(0, Number(prof?.totalAmountSpent ?? 0) || 0);
+          const crmMetaHtml =
+            crmItems > 0 || crmSpent > 0 || prof?.address || prof?.complaintNote
+              ? `<div class="mt-1 space-y-0.5 text-[10.5px]">
+                  ${crmItems > 0 || crmSpent > 0 ? `<div class="font-mono font-bold text-emerald-300">🛍️ ${crmItems} SP • ${Math.round(crmSpent).toLocaleString('vi-VN')} đ</div>` : ''}
+                  ${prof?.address ? `<div class="text-muted">📍 ${esc(prof.address)}</div>` : ''}
+                  ${prof?.complaintNote ? `<div class="font-medium text-rose-300">⚠️ ${esc(prof.complaintNote)}</div>` : ''}
+                </div>`
+              : '';
 
           const perksHtml =
-            camps.length > 0
+            camps.length > 0 || customGifts.length > 0
               ? `<div class="space-y-1.5">
                    <div class="text-[10.5px] font-bold ${remainAll > 0 ? 'text-amber-300' : 'text-emerald-300'}">
                      ${remainAll > 0 ? `🎁 Còn ${remainAll}/${totalAll} quyền lợi chưa dùng` : `✅ Đã nhận đủ ${totalAll}/${totalAll} quyền lợi`}
@@ -8291,6 +8357,7 @@ const catalogItems = sortGalleryNewestFirst(
                           >${cp.claimed ? '✅' : '🎁'} ${esc(cp.campaignName)} (${cp.discountPercent ?? 20}%${cp.voucherValidUntil ? ` • đến ${esc(cp.voucherValidUntil)}` : ''})</button>`;
                        })
                        .join('')}
+                     ${customGiftBtnsHtml}
                    </div>
                  </div>`
               : `<span class="text-[11px] text-muted">${esc(c.note || 'Chưa tham gia chiến dịch khảo sát')}</span>`;
@@ -8313,7 +8380,10 @@ const catalogItems = sortGalleryNewestFirst(
               <div class="font-mono font-bold text-accent">${esc(c.code)}</div>
               <div class="text-[10px] text-muted">${esc(c.registeredAt)}</div>
             </td>
-            <td class="px-3 py-2.5 font-medium text-ink">${esc(c.name)}</td>
+            <td class="px-3 py-2.5 font-medium text-ink">
+              <div>${esc(c.name)}</div>
+              ${crmMetaHtml}
+            </td>
             <td class="px-3 py-2.5">
               <div class="text-ink">${esc(c.email || '—')}</div>
               <div class="font-mono text-amber-300/90">${esc(c.phone || '—')}</div>
@@ -8328,6 +8398,7 @@ const catalogItems = sortGalleryNewestFirst(
               ${winBadges}
             </td>
             <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(c.code)}" title="Mở hồ sơ CRM mua hàng & quà tặng tay" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">🛍️ CRM</button>
               <button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
               <button type="button" data-del-row="${c.rowIndex}" data-del-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20">Xóa</button>
             </td>
@@ -8440,6 +8511,62 @@ const catalogItems = sortGalleryNewestFirst(
             btn.disabled = false;
             toast(`❌ ${err.message}`);
           }
+        });
+      });
+
+      tbody.querySelectorAll<HTMLButtonElement>('[data-cust-custom-gift]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const delta = Number(btn.dataset.delta || '1');
+          const gName = btn.dataset.giftName || 'quà tặng tay';
+          if (delta < 0 && !confirm(`Hoàn tác / giảm 1 lần sử dụng "${gName}"?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({
+              action: 'qlUseCustomGift',
+              data: {
+                customerCode: btn.dataset.code || '',
+                phone: btn.dataset.phone || '',
+                email: btn.dataset.email || '',
+                crmRowIndex: Number(btn.dataset.crmRow || '0'),
+                giftId: btn.dataset.giftId || '',
+                delta,
+              },
+            });
+            if (state?.survey) {
+              if (res.stats) state.survey.stats = res.stats;
+              if (res.bySource) state.survey.bySource = res.bySource;
+              if (Array.isArray(res.customerProfiles)) state.survey.customerProfiles = res.customerProfiles;
+              if (Array.isArray(res.responses)) state.survey.responses = res.responses;
+              if (Array.isArray(res.winners)) {
+                state.survey.winners = res.winners;
+                state.winners = res.winners;
+              }
+            }
+            renderCustomers();
+            renderSurveyAdminTab();
+            toast(delta > 0 ? `✅ Đã tích dùng "${gName}" (${res.usedCount}/${res.totalUses})!` : `↩ Đã hoàn tác "${gName}"`);
+          } catch (err: any) {
+            btn.disabled = false;
+            toast(`❌ ${err.message}`);
+          }
+        });
+      });
+
+      tbody.querySelectorAll<HTMLButtonElement>('[data-crm-row]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rowIdx = Number(btn.dataset.crmRow);
+          const item = (state.customers || []).find((x: any) => x.rowIndex === rowIdx);
+          if (!item) return;
+          const prof = lookupAdminProfile(item, profMap) || {
+            customerCode: item.code,
+            name: item.name,
+            phone: item.phone,
+            phoneNorm: normPhoneAdmin(item.phone),
+            email: item.email,
+            luckyDraw: { registered: !item.isExpired, code: item.code, isExpired: Boolean(item.isExpired) },
+          };
+          renderSurveyAdminTab();
+          (window as any).__ITSME_SURVEY_MGR__?.openCrmModal?.({ profile: prof });
         });
       });
 
@@ -9837,6 +9964,12 @@ const catalogItems = sortGalleryNewestFirst(
       custModal.classList.remove('hidden');
       custModal.classList.add('flex');
     }
+
+    document.getElementById('cust-open-crm-btn')?.addEventListener('click', () => {
+      renderSurveyAdminTab();
+      const qVal = (document.getElementById('cust-search-input') as HTMLInputElement | null)?.value || '';
+      (window as any).__ITSME_SURVEY_MGR__?.openCrmModal?.({ prefillQuery: qVal });
+    });
 
     document.getElementById('cust-add-open-btn')?.addEventListener('click', () => openCustomerModal('add'));
     document.getElementById('cust-modal-close')?.addEventListener('click', closeCustModal);
