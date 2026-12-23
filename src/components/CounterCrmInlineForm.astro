@@ -1,0 +1,396 @@
+---
+/**
+ * Form Nhập Thông Tin KH Mới Mua Hàng & Quà Tặng Tay (Luôn mở sẵn inline bên dưới ô tìm kiếm!)
+ * - Nhân viên chỉ cần lăn chuột xuống dưới để nhập — KHÔNG cần bấm nút mở popup che mất ô tra cứu song song ở trên.
+ * - Dùng chung 1 nguồn duy nhất cho /ql, /admin và /admin1.
+ */
+---
+
+<section
+  id="svm-crm-section"
+  aria-label="Nhập thông tin khách hàng mới mua hàng và quà tặng tay"
+  class="w-full max-w-none scroll-mt-24 rounded-2xl border-2 border-emerald-400/45 bg-paper-2/95 shadow-xl overflow-hidden"
+>
+  <!-- Top Action & Green Auto-Save Status Bar -->
+  <div class="flex w-full flex-wrap items-center justify-between gap-2.5 border-b border-emerald-400/35 bg-emerald-500/8 px-3.5 py-3 sm:px-5">
+    <div class="min-w-0 space-y-0.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-lg sm:text-xl" aria-hidden="true">🛍️</span>
+        <h2 id="svm-crm-modal-title" class="font-display text-base font-semibold text-ink sm:text-lg">
+          Nhập KH mới mua&nbsp;hàng &amp;&nbsp;Quà&nbsp;tặng tay
+        </h2>
+        <span
+          id="svm-crm-code-pill"
+          class="rounded-full border border-accent/50 bg-accent/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-accent"
+        >
+          🪪 Mã KH tạo tự&nbsp;động
+        </span>
+      </div>
+      <p class="copy-readable text-[11px] text-muted">
+        Mở sẵn ngay bên dưới — không che ô tra&nbsp;cứu phía trên khi có khách khác hỏi song&nbsp;song.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Live Auto-Save Status Indicator (Yellow Typing -> Blue Saving -> Prominent Green Saved!) -->
+      <span
+        id="svm-crm-save-status"
+        class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1 text-xs font-semibold text-muted transition-all"
+      >
+        ⚪ Tự&nbsp;động lưu khi nhập
+      </span>
+
+      <button
+        id="svm-crm-save-now-btn"
+        type="button"
+        title="Lưu ngay lên Google Sheet (Phím tắt: Ctrl + S)"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-95 sm:text-sm"
+      >
+        <span>💾</span>
+        <span>Lưu ngay</span>
+        <kbd class="hidden rounded bg-stone-950/15 px-1.5 py-0.5 font-mono text-[10px] font-bold sm:inline">Ctrl+S</kbd>
+      </button>
+
+      <button
+        id="svm-crm-new-btn"
+        type="button"
+        title="Xóa form để nhập vị khách hoặc đơn mua hàng mới tiếp theo"
+        class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-amber-400 hover:text-amber-300"
+      >
+        <span>➕</span>
+        <span>Khách / Đơn mới</span>
+      </button>
+
+      <button
+        id="svm-crm-jump-search-btn"
+        type="button"
+        title="Cuộn nhanh lên ô tra cứu khách hàng phía trên"
+        class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/12 px-3 py-1.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25"
+      >
+        <span>⬆️</span>
+        <span class="hidden sm:inline">Ô tìm&nbsp;kiếm</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Full-Width Inline Form Body -->
+  <div class="w-full max-w-none p-3.5 sm:p-5 space-y-4">
+    <!-- Local Unsaved Draft Banner (if recovered from localStorage) -->
+    <div
+      id="svm-crm-draft-banner"
+      class="hidden flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/55 bg-amber-400/12 px-4 py-2.5 text-xs text-amber-200"
+    >
+      <p class="copy-readable">
+        📝 <strong>Phát hiện bản nháp chưa đồng&nbsp;bộ</strong> từ lần nhập trước trên máy này — bạn muốn khôi&nbsp;phục lại không?
+      </p>
+      <div class="flex items-center gap-2">
+        <button
+          id="svm-crm-draft-restore"
+          type="button"
+          class="cursor-pointer rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-stone-950 hover:opacity-90"
+        >
+          ↺ Khôi&nbsp;phục nháp
+        </button>
+        <button
+          id="svm-crm-draft-discard"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1 text-xs text-muted hover:text-ink"
+        >
+          Bỏ qua
+        </button>
+      </div>
+    </div>
+
+    <!-- Smart Existing Customer Match Banner (Additive Merge Notice!) -->
+    <div
+      id="svm-crm-match-banner"
+      class="hidden flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/55 bg-sky-500/12 px-4 py-2.5 text-xs text-sky-200"
+    >
+      <p id="svm-crm-match-text" class="copy-readable"></p>
+      <button
+        id="svm-crm-match-load-btn"
+        type="button"
+        class="shrink-0 cursor-pointer rounded-full bg-sky-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-90"
+      >
+        📥 Nạp hồ&nbsp;sơ khách này (Cộng&nbsp;dồn)
+      </button>
+    </div>
+
+    <!-- Main Full-Width 2-Column Responsive Workspace -->
+    <form id="svm-crm-form" class="grid grid-cols-1 gap-4 xl:grid-cols-12" novalidate>
+      <!-- LEFT COLUMN: Customer Info + Counter Purchase Order -->
+      <div class="space-y-4 xl:col-span-6">
+        <!-- Card 1: Thông tin Khách hàng -->
+        <div class="rounded-2xl border border-rule bg-paper/75 p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display text-sm font-bold text-ink sm:text-base">
+              👤 1. Thông&nbsp;tin Khách&nbsp;hàng
+            </h3>
+            <span class="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+              🛡️ Cộng&nbsp;dồn an&nbsp;toàn — không xóa data cũ
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="svm-crm-name" class="mb-1 block text-xs font-semibold text-ink">
+                Họ và tên <span class="text-rose-400">*</span>
+              </label>
+              <input
+                id="svm-crm-name"
+                type="text"
+                autocomplete="off"
+                placeholder="VD: Nguyễn Minh Anh"
+                class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-sm font-medium text-ink placeholder:text-muted/60 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="svm-crm-phone" class="mb-1 block text-xs font-semibold text-ink">
+                Số&nbsp;điện&nbsp;thoại / Zalo <span class="text-rose-400">*</span>
+              </label>
+              <input
+                id="svm-crm-phone"
+                type="tel"
+                inputmode="tel"
+                autocomplete="off"
+                placeholder="VD: 0905 123 456"
+                class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 font-mono text-sm font-bold text-amber-300 placeholder:font-sans placeholder:font-normal placeholder:text-muted/60 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="svm-crm-email" class="mb-1 block text-xs font-semibold text-ink">
+                Email <span class="text-[11px] font-normal text-muted">(không bắt&nbsp;buộc)</span>
+              </label>
+              <input
+                id="svm-crm-email"
+                type="email"
+                autocomplete="off"
+                placeholder="VD: khachhang@gmail.com"
+                class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
+
+            <div class="grid grid-cols-5 gap-2">
+              <div class="col-span-3">
+                <label for="svm-crm-dob" class="mb-1 block text-xs font-semibold text-ink">
+                  Ngày&nbsp;sinh
+                </label>
+                <input
+                  id="svm-crm-dob"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="DD/MM/YYYY"
+                  class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2.5 font-mono text-sm text-ink placeholder:font-sans placeholder:text-muted/60 focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+              <div class="col-span-2">
+                <label for="svm-crm-birth-month" class="mb-1 block text-xs font-semibold text-ink">
+                  Tháng&nbsp;sinh
+                </label>
+                <select
+                  id="svm-crm-birth-month"
+                  class="w-full rounded-xl border border-rule bg-paper-2 px-2 py-2.5 text-xs text-ink focus:border-emerald-400 focus:outline-none"
+                >
+                  <option value="">--</option>
+                  <option value="Tháng 01">Tháng 01</option>
+                  <option value="Tháng 02">Tháng 02</option>
+                  <option value="Tháng 03">Tháng 03</option>
+                  <option value="Tháng 04">Tháng 04</option>
+                  <option value="Tháng 05">Tháng 05</option>
+                  <option value="Tháng 06">Tháng 06</option>
+                  <option value="Tháng 07">Tháng 07</option>
+                  <option value="Tháng 08">Tháng 08</option>
+                  <option value="Tháng 09">Tháng 09</option>
+                  <option value="Tháng 10">Tháng 10</option>
+                  <option value="Tháng 11">Tháng 11</option>
+                  <option value="Tháng 12">Tháng 12</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="svm-crm-address" class="mb-1 block text-xs font-semibold text-ink">
+                Địa&nbsp;chỉ
+              </label>
+              <input
+                id="svm-crm-address"
+                type="text"
+                autocomplete="off"
+                placeholder="VD: 12 Lê Lợi, TP. Huế (hoặc khu vực giao hàng)"
+                class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Ghi nhận Đơn mua hàng mới tại quầy -->
+        <div class="rounded-2xl border border-amber-400/45 bg-amber-400/8 p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display text-sm font-bold text-ink sm:text-base">
+              🛒 2. Ghi nhận Đơn mua&nbsp;hàng lần này
+            </h3>
+            <span id="svm-crm-cumulative-preview" class="rounded-full border border-amber-400/45 bg-paper px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+              Tích lũy: 0 SP • 0 đ
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <label for="svm-crm-order-items" class="block text-xs font-semibold text-ink">
+                Số sản&nbsp;phẩm (SP) mua lần này
+              </label>
+              <input
+                id="svm-crm-order-items"
+                type="number"
+                min="0"
+                max="999"
+                step="1"
+                value="0"
+                class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 font-mono text-base font-extrabold text-ink focus:border-amber-400 focus:outline-none"
+              />
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-crm-items-add="1" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+1 SP</button>
+                <button type="button" data-crm-items-add="2" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+2 SP</button>
+                <button type="button" data-crm-items-add="3" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+3 SP</button>
+                <button type="button" data-crm-items-add="5" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+5 SP</button>
+                <button type="button" data-crm-items-set="0" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-muted hover:text-ink">Đặt 0</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="svm-crm-order-amount" class="block text-xs font-semibold text-ink">
+                  Số tiền chi&nbsp;trả lần này (VNĐ)
+                </label>
+                <span id="svm-crm-order-amount-fmt" class="font-mono text-xs font-bold text-accent">0 đ</span>
+              </div>
+              <input
+                id="svm-crm-order-amount"
+                type="number"
+                min="0"
+                step="1000"
+                value="0"
+                placeholder="VD: 350000"
+                class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 font-mono text-base font-extrabold text-accent focus:border-amber-400 focus:outline-none"
+              />
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-crm-amt-add="200000" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+200K</button>
+                <button type="button" data-crm-amt-add="300000" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+300K</button>
+                <button type="button" data-crm-amt-add="500000" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-amber-400">+500K</button>
+                <button type="button" data-crm-amt-set="0" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-muted hover:text-ink">Đặt 0</button>
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="svm-crm-order-note" class="mb-1 block text-xs font-semibold text-ink">
+                Ghi&nbsp;chú đơn hàng <span class="text-[11px] font-normal text-muted">(mẫu áo, size, thanh&nbsp;toán...)</span>
+              </label>
+              <input
+                id="svm-crm-order-note"
+                type="text"
+                autocomplete="off"
+                placeholder="VD: 1 áo DTG Đen size L + 1 áo Trắng M (Chuyển khoản)"
+                class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Previous Purchase History (Shown when editing returning customer) -->
+          <div id="svm-crm-purchase-history-wrap" class="hidden rounded-xl border border-rule/80 bg-paper/80 p-3 space-y-1.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-muted">📜 Lịch sử các đơn đã mua trước đó</p>
+            <div id="svm-crm-purchase-history-list" class="max-h-36 space-y-1 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Campaign / Lucky Draw Checkboxes + Complaint Note + Manual Multi-Use Gifts -->
+      <div class="space-y-4 xl:col-span-6">
+        <!-- Card 3: Tích chọn Quà Chiến dịch & Bốc thăm có sẵn -->
+        <div class="rounded-2xl border border-rule bg-paper/75 p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-sm font-bold text-ink sm:text-base">
+            🎟️ 3. Tích chọn Quà Chiến&nbsp;dịch &amp;&nbsp;Bốc&nbsp;thăm có&nbsp;sẵn
+          </h3>
+
+          <!-- Lucky Draw Checkbox -->
+          <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-sky-400/40 bg-sky-500/8 p-3 transition-colors hover:border-sky-400/70">
+            <input id="svm-crm-enroll-lucky" type="checkbox" class="mt-0.5 h-4 w-4 accent-sky-400" />
+            <div class="min-w-0 flex-1 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <strong class="text-ink">🎰 Đăng&nbsp;ký tham&nbsp;gia Bốc&nbsp;thăm May&nbsp;Mắn (Quay Thứ&nbsp;6 hàng&nbsp;tuần)</strong>
+                <span id="svm-crm-lucky-badge" class="hidden rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300"></span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-muted">
+                Tự&nbsp;động gắn chung 1&nbsp;Mã&nbsp;KH trọn&nbsp;đời vào danh&nbsp;sách dự&nbsp;quay chu&nbsp;kỳ năm&nbsp;nay.
+              </p>
+            </div>
+          </label>
+
+          <!-- Survey Campaigns Checkboxes -->
+          <div class="space-y-1.5">
+            <p class="text-xs font-semibold text-muted">
+              🎁 Chọn chiến&nbsp;dịch Khảo&nbsp;sát để cấp trọn&nbsp;bộ quà nội&nbsp;bộ cho khách:
+            </p>
+            <div id="svm-crm-campaigns-list" class="max-h-44 space-y-2 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Card 4: Ghi chú Khiếu nại / Lưu ý CSKH Đặc biệt -->
+        <div class="rounded-2xl border border-rose-400/40 bg-rose-500/6 p-4 sm:p-5 space-y-2">
+          <label for="svm-crm-complaint-note" class="block font-display text-sm font-bold text-rose-200 sm:text-base">
+            ⚠️ 4. Ghi&nbsp;chú Khiếu&nbsp;nại / Lưu&nbsp;ý CSKH đặc&nbsp;biệt
+          </label>
+          <textarea
+            id="svm-crm-complaint-note"
+            rows="2"
+            placeholder="VD: Khách từng gặp lỗi đường may áo size L ngày 15/12 — ưu tiên phục vụ & tặng kèm voucher đền bù 100%..."
+            class="w-full rounded-xl border border-rose-400/40 bg-paper px-3.5 py-2 text-xs leading-relaxed text-ink placeholder:text-muted/60 focus:border-rose-400 focus:outline-none sm:text-sm"
+          ></textarea>
+        </div>
+
+        <!-- Card 5: Quà tặng riêng thêm bằng tay (kèm số lần sử dụng!) -->
+        <div class="rounded-2xl border border-purple-400/45 bg-purple-500/8 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-sm font-bold text-purple-200 sm:text-base">
+                ✨ 5. Quà&nbsp;tặng riêng thêm bằng&nbsp;tay (Kèm số&nbsp;lần sử&nbsp;dụng)
+              </h3>
+              <p class="copy-readable text-[11px] text-muted">
+                VD: <strong class="text-ink">Voucher giảm 100% × 2&nbsp;lần</strong> — lễ&nbsp;tân bấm trừ từng&nbsp;lần ngay trên thẻ khách (<code class="text-accent">0/2 → 1/2 → 2/2</code>).
+              </p>
+            </div>
+            <button
+              id="svm-crm-add-gift-btn"
+              type="button"
+              class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-purple-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-90"
+            >
+              <span>➕</span>
+              <span>Thêm quà&nbsp;tay</span>
+            </button>
+          </div>
+
+          <!-- 1-Tap Quick Gift Presets -->
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-crm-gift-preset='{"name":"Voucher giảm 100%","totalUses":1,"criteria":"Áp dụng 1 sản phẩm tại 80 Bà Triệu","isComplaint":false}' class="cursor-pointer rounded-full border border-purple-400/40 bg-paper px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:border-purple-300 hover:bg-purple-500/20">+ Voucher 100% (×1)</button>
+            <button type="button" data-crm-gift-preset='{"name":"Voucher giảm 100%","totalUses":2,"criteria":"Áp dụng 2 lần mua hàng tại 80 Bà Triệu","isComplaint":false}' class="cursor-pointer rounded-full border border-purple-400/40 bg-paper px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:border-purple-300 hover:bg-purple-500/20">+ Voucher 100% (×2&nbsp;lần)</button>
+            <button type="button" data-crm-gift-preset='{"name":"Voucher giảm 50%","totalUses":1,"criteria":"Giảm 50% tổng hóa đơn","isComplaint":false}' class="cursor-pointer rounded-full border border-purple-400/40 bg-paper px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:border-purple-300 hover:bg-purple-500/20">+ Voucher 50% (×1)</button>
+            <button type="button" data-crm-gift-preset='{"name":"Tặng 1 áo thun miễn phí","totalUses":1,"criteria":"Quà tặng tri ân khách hàng thân thiết","isComplaint":false}' class="cursor-pointer rounded-full border border-purple-400/40 bg-paper px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:border-purple-300 hover:bg-purple-500/20">+ Tặng 1&nbsp;áo miễn&nbsp;phí</button>
+            <button type="button" data-crm-gift-preset='{"name":"Voucher đền bù 100%","totalUses":1,"criteria":"Quà xin lỗi & đền bù khiếu nại","isComplaint":true}' class="cursor-pointer rounded-full border border-rose-400/45 bg-paper px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:border-rose-300 hover:bg-rose-500/20">+ ⚠️ Quà đền&nbsp;bù khiếu&nbsp;nại</button>
+          </div>
+
+          <!-- Dynamic Editable Custom Gift Rows -->
+          <div id="svm-crm-custom-gifts-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Bottom Quick Hint Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule/80 bg-paper/65 px-3.5 py-2 text-[11px] text-muted">
+      <p class="copy-readable">
+        ⚡ <strong>Tự&nbsp;động lưu âm&nbsp;thầm:</strong> Mọi thao&nbsp;tác gõ được giữ nháp tức&nbsp;thì trên máy &amp; tự&nbsp;động đồng&nbsp;bộ lên Google&nbsp;Sheet sau ~1,2&nbsp;giây (đèn <strong class="text-emerald-300">🟢 Đã&nbsp;lưu</strong>).
+      </p>
+      <span class="font-mono text-[10.5px] text-muted">Phím tắt: Ctrl+S (Lưu ngay) • Esc (Xóa nhanh ô tra cứu trên)</span>
+    </div>
+  </div>
+</section>

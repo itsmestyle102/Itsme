@@ -8565,6 +8565,7 @@ const catalogItems = sortGalleryNewestFirst(
             email: item.email,
             luckyDraw: { registered: !item.isExpired, code: item.code, isExpired: Boolean(item.isExpired) },
           };
+          switchTab('survey');
           renderSurveyAdminTab();
           (window as any).__ITSME_SURVEY_MGR__?.openCrmModal?.({ profile: prof });
         });
@@ -9966,6 +9967,7 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     document.getElementById('cust-open-crm-btn')?.addEventListener('click', () => {
+      switchTab('survey');
       renderSurveyAdminTab();
       const qVal = (document.getElementById('cust-search-input') as HTMLInputElement | null)?.value || '';
       (window as any).__ITSME_SURVEY_MGR__?.openCrmModal?.({ prefillQuery: qVal });
