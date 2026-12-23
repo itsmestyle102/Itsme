@@ -590,6 +590,49 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </p>
       </div>
 
+      <!-- Campaign Internal Real Gifts List (Multi-Gift — Internal for /ql & /admin ONLY — NEVER shown to customer or emailed!) -->
+      <div class="rounded-2xl border-2 border-amber-400/55 bg-amber-500/8 p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-300 sm:text-sm">
+              🎁 Danh sách Phần&nbsp;quà thực&nbsp;tế của chiến&nbsp;dịch (Nội&nbsp;bộ — Khách KHÔNG&nbsp;thấy &amp; KHÔNG&nbsp;gửi&nbsp;Email)
+              <AdminTooltip
+                vi="Cài 1 hoặc nhiều phần quà thực tế cho chiến dịch này (Admin ghi thoải mái 'Voucher giảm 20%', quà hiện vật, tiêu chí nhận quà và số lượt dùng). Khách hàng trên Web & Email tuyệt đối không thấy — chỉ lễ tân /ql và quản trị /admin nhìn thấy để tích trao & giảm trừ chính xác!"
+                en="Configure multiple internal campaign gifts (e.g. vouchers, physical gifts, criteria, usage count). Strictly hidden from customers and emails; only counter staff (/ql) and admins see & check them off."
+              />
+            </p>
+            <p class="mt-0.5 text-[11px] leading-relaxed text-muted">
+              🔒 Chỉ hiển&nbsp;thị tại quầy <code class="text-amber-300">/ql</code> &amp; <code class="text-amber-300">/admin</code> để lễ&nbsp;tân tích chọn / hủy&nbsp;chọn và giảm&nbsp;trừ chính&nbsp;xác. Tuyệt&nbsp;đối không hiện trên Form khách và không gửi qua Email!
+            </p>
+          </div>
+          <span
+            id="svcfg-internal-gifts-summary"
+            class="rounded-full border border-amber-400/60 bg-paper px-3 py-1 text-[11px] font-bold text-amber-300"
+          >
+            Chưa cài quà riêng (dùng mặc định 1 ưu đãi % ở trên)
+          </span>
+        </div>
+
+        <div id="svcfg-internal-gifts-list" class="space-y-2.5"></div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          <button
+            id="svcfg-add-internal-gift-btn"
+            type="button"
+            class="cursor-pointer rounded-xl border border-amber-400/65 bg-amber-400/18 px-3.5 py-2 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/30"
+          >
+            ➕ Thêm phần&nbsp;quà thực&nbsp;tế
+          </button>
+          <button
+            id="svcfg-seed-internal-gift-btn"
+            type="button"
+            class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-amber-400/70 hover:text-amber-300"
+          >
+            ✨ Tạo nhanh từ mức giảm&nbsp;% ở trên
+          </button>
+        </div>
+      </div>
+
       <!-- Campaign Schedule (Start / End Date, 24h Daily Countdown, Auto-Hide & Resume Continuation) + Flexible Voucher Validity Period -->
       <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         <!-- 1. Lịch chạy chiến dịch & Đếm ngược 24h -->
@@ -867,19 +910,33 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>
       </div>
 
-      <!-- Cross-Program Auto-Enrollment Card (Point 7 — Default ON, synced 2-way with Lucky Draw tab!) -->
-      <div class="rounded-2xl border-2 border-emerald-500/45 bg-emerald-500/10 p-3.5 sm:p-4">
+      <!-- Cross-Program Auto-Enrollment Card (2 Independent Directions synced 2-way with Lucky Draw tab & Google Sheet!) -->
+      <div class="rounded-2xl border-2 border-emerald-500/45 bg-emerald-500/10 p-3.5 sm:p-4 space-y-3">
         <label class="flex cursor-pointer items-start gap-3">
-          <input id="svcfg-crossenroll" type="checkbox" class="mt-0.5 h-5 w-5 accent-emerald-400 cursor-pointer" checked />
+          <input id="svcfg-crossenroll" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-400 cursor-pointer" checked />
           <div class="space-y-0.5">
             <span class="block text-xs font-bold text-emerald-300 sm:text-sm">
-              🔗 Tự động kích hoạt cả 2 chương trình: Khảo sát ↔ Bốc thăm may mắn (Mặc định BẬT)
+              🔗 Chiều&nbsp;1: Khảo&nbsp;sát → Tự&nbsp;kích&nbsp;hoạt Bốc&nbsp;thăm may&nbsp;mắn (Mặc&nbsp;định BẬT)
             </span>
             <span class="block text-[11.5px] leading-relaxed text-muted">
-              Khi khách chỉ điền 1 trong 2 bảng (Khảo sát hoặc Bốc thăm), hệ thống tự động đăng ký quyền lợi cho cả 2 chương trình với chung 1 <strong>Mã Khách Hàng</strong> duy nhất. Nếu khách điền tiếp bảng kia vẫn báo bình thường, tuyệt đối không xung đột!
+              Khách điền Form Khảo&nbsp;sát tự&nbsp;động nhận chung 1&nbsp;<strong>Mã&nbsp;Khách&nbsp;Hàng</strong> để tham&nbsp;gia quay&nbsp;số Bốc&nbsp;thăm hàng&nbsp;tuần (đồng&nbsp;bộ 2&nbsp;chiều với tab Bốc&nbsp;thăm &amp; Sheet&nbsp;02 B59 ↔ Sheet&nbsp;11 B53).
             </span>
           </div>
         </label>
+
+        <div class="border-t border-emerald-500/25 pt-3">
+          <label class="flex cursor-pointer items-start gap-3">
+            <input id="svcfg-lucky-to-survey" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-amber-400 cursor-pointer" />
+            <div class="space-y-0.5">
+              <span class="block text-xs font-bold text-amber-300 sm:text-sm">
+                🎁 Chiều&nbsp;2: Bốc&nbsp;thăm → Tặng&nbsp;kèm quà chiến&nbsp;dịch Khảo&nbsp;sát (Mặc&nbsp;định TẮT)
+              </span>
+              <span class="block text-[11.5px] leading-relaxed text-muted">
+                Chỉ khi chủ&nbsp;shop chủ&nbsp;động BẬT công&nbsp;tắc này, khách đăng&nbsp;ký Bốc&nbsp;thăm mới được cộng&nbsp;thêm suất quà Khảo&nbsp;sát đang&nbsp;chạy. Để TẮT giúp tách&nbsp;bạch rõ quà Bốc&nbsp;thăm và quà Khảo&nbsp;sát (Sheet&nbsp;02 B60 ↔ Sheet&nbsp;11 B67).
+              </span>
+            </div>
+          </label>
+        </div>
       </div>
 
       <!-- Master Behavior Toggles -->
@@ -1360,6 +1417,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       required: boolean;
       options: Array<{ value: string; label: string }>;
     }> = [];
+    let workingInternalGifts: Array<{
+      id: string;
+      name: string;
+      criteria: string;
+      quantity: number;
+    }> = [];
     let authGetter: (() => { token: string; role: string }) | null = null;
     let onAuthFail: (() => void) | null = null;
     let onConfigChangedCb: ((ws: any) => void) | null = null;
@@ -1731,12 +1794,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         } else if (aVal !== 'all') {
           if (!camps.some((c) => c.answer === aVal)) return false;
         }
-        if (gVal === 'pending' && prof.remainingCampaigns <= 0) return false;
-        if (gVal === 'claimed' && prof.claimedCampaigns <= 0) return false;
+        const summary = computeProfileBenefitSummary(prof);
+        if (gVal === 'pending' && summary.remainingBenefits <= 0) return false;
+        if (gVal === 'claimed' && summary.claimedBenefits <= 0) return false;
         if (sVal !== 'all' && !camps.some((c) => (c.source || 'direct') === sVal)) return false;
 
         if (qRaw) {
-          const campText = camps.map((c) => `${c.campaignName} ${c.offerLabel} ${c.source}`).join(' ');
+          const campText = camps
+            .map((c) => {
+              const gTxt = Array.isArray(c.gifts) ? c.gifts.map((g: any) => `${g.name || ''} ${g.criteria || ''}`).join(' ') : '';
+              return `${c.campaignName} ${c.offerLabel} ${c.source} ${gTxt}`;
+            })
+            .join(' ');
           const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
           return matchesFlexibleQuery(
             {
@@ -1746,7 +1815,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               phoneLast4: prof.phoneLast4,
               email: prof.email,
               customerCode: prof.customerCode,
-              extraText: `${prof.dob} ${campText} ${winText}`,
+              extraText: `${prof.dob} ${prof.address || ''} ${campText} ${winText}`,
             },
             qRaw,
           );
@@ -1856,6 +1925,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                     <span class="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
                       🏷️ Ưu đãi ghi dấu: ${esc(campOfferTxt)}
                     </span>
+                    ${
+                      Array.isArray(snap.internalGifts) && snap.internalGifts.length > 0
+                        ? `<span class="inline-flex items-center gap-1 rounded-full border border-purple-400/50 bg-purple-500/15 px-2.5 py-0.5 text-[11px] font-bold text-purple-200">🎁 ${snap.internalGifts.length} phần quà nội bộ (${snap.internalGifts.reduce((acc: number, g: any) => acc + Math.max(1, Number(g.quantity) || 1), 0)} lượt)</span>`
+                        : ''
+                    }
                     <span class="inline-flex items-center gap-1 rounded-full border ${campVoucher.isExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2.5 py-0.5 text-[11px] font-semibold">
                       🎟️ ${esc(campVoucher.shortBadgeVi)}
                     </span>
@@ -2014,7 +2088,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const crossPill = document.getElementById('svm-cross-status-pill');
       if (crossPill) {
         const ceOn = cfg.crossEnrollLuckyDraw !== false;
-        crossPill.textContent = ceOn ? '🔗 Liên thông Bốc thăm: BẬT' : '🔗 Liên thông Bốc thăm: TẮT';
+        const lcsOn = cfg.luckyCrossEnrollSurvey === true;
+        crossPill.textContent = `🔗 KS→BT: ${ceOn ? 'BẬT' : 'TẮT'} • BT→KS: ${lcsOn ? 'BẬT' : 'TẮT'}`;
         crossPill.className = ceOn
           ? 'inline-flex items-center gap-1 rounded-full border border-accent/45 bg-accent/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-accent'
           : 'inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[10.5px] font-medium text-muted';
@@ -2066,8 +2141,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>`;
       }
 
+      const unclaimedCount = wins.filter((w) => !w.claimed).length;
+      const isMultiWin = wins.length >= 2;
+
       const winsHtml = wins
-        .map((w) => {
+        .map((w, wIdx) => {
           const countdownBadge = w.claimed
             ? `<span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">✅ Đã trao giải (${esc(w.claimedAt || '--')})</span>`
             : w.isOverdue
@@ -2075,14 +2153,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               : `<span class="rounded-full bg-amber-400/25 px-2 py-0.5 text-[10.5px] font-bold text-amber-200">⏳ Còn ${w.daysLeft} ngày (hạn ${esc(w.deadlineDisplay)})</span>`;
 
           const btnHtml = w.claimed
-            ? `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="false" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:text-amber-300">↩ Hoàn tác trao giải</button>`
-            : `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-yellow-400 to-amber-400 px-3 py-1.5 text-[11px] font-extrabold text-stone-950 shadow hover:opacity-90">🏆 Xác nhận đã trao giải Bốc thăm</button>`;
+            ? `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="false" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:text-amber-300">↩ Hoàn&nbsp;tác trao&nbsp;giải</button>`
+            : `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-yellow-400 to-amber-400 px-3 py-1.5 text-[11px] font-extrabold text-stone-950 shadow hover:opacity-90">🏆 Xác&nbsp;nhận đã&nbsp;trao giải</button>`;
 
           return `
-            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-yellow-400/45 bg-paper/90 px-3 py-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border ${w.claimed ? 'border-emerald-500/40 bg-emerald-500/8' : 'border-yellow-400/50 bg-paper/95'} px-3 py-2 text-xs">
               <div class="space-y-0.5">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-extrabold text-yellow-300">🏆 ${esc(w.rankLabel)}: ${esc(w.prize)}</span>
+                  ${isMultiWin ? `<span class="rounded bg-yellow-400/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-yellow-300">Giải #${wIdx + 1}</span>` : ''}
+                  <span class="font-extrabold ${w.claimed ? 'text-emerald-300' : 'text-yellow-300'}">🏆 ${esc(w.rankLabel)}: ${esc(w.prize)}</span>
                   <span class="text-[11px] text-muted">• Kỳ quay ${esc(w.drawDate)}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">${countdownBadge}</div>
@@ -2093,10 +2172,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         })
         .join('');
 
+      const headingText = isMultiWin
+        ? unclaimedCount > 0
+          ? `🔔 KHÁCH TRÚNG ${wins.length} GIẢI BỐC THĂM MAY MẮN! (Còn ${unclaimedCount}/${wins.length} giải chưa trao — nhắc khách nhận đủ!)`
+          : `🏆 KHÁCH ĐÃ TRÚNG ${wins.length} GIẢI BỐC THĂM (Đã trao đủ ${wins.length}/${wins.length} giải)`
+        : unclaimedCount > 0
+          ? '🔔 KHÁCH NÀY ĐANG CÓ GIẢI TRÚNG BỐC THĂM MAY MẮN! (Nhắc khách nhận giải ngay!)'
+          : '🏆 GIẢI TRÚNG BỐC THĂM MAY MẮN (Đã trao giải)';
+
+      const boxCls =
+        unclaimedCount > 0
+          ? 'mt-2.5 rounded-xl border-2 border-yellow-400/70 bg-yellow-400/12 p-3 space-y-2'
+          : 'mt-2.5 rounded-xl border border-emerald-500/45 bg-emerald-500/8 p-3 space-y-2';
+
       return `
-        <div class="mt-2.5 rounded-xl border-2 border-yellow-400/70 bg-yellow-400/12 p-3 space-y-2">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-yellow-300">
-            🔔 KHÁCH NÀY ĐANG CÓ GIẢI TRÚNG BỐC THĂM MAY MẮN! (Nhắc khách nhận giải ngay!)
+        <div class="${boxCls}">
+          <p class="text-xs font-extrabold uppercase tracking-wider ${unclaimedCount > 0 ? 'text-yellow-300' : 'text-emerald-300'}">
+            ${esc(headingText)}
           </p>
           ${winsHtml}
         </div>
@@ -2160,21 +2252,237 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       };
     }
 
+    function resolveCampaignGiftsClient(c: any): Array<{
+      id: string;
+      name: string;
+      criteria: string;
+      quantity: number;
+      usedCount: number;
+      remainingCount: number;
+      claimed: boolean;
+      claimedAt: string;
+      staffNote: string;
+    }> {
+      if (Array.isArray(c?.gifts) && c.gifts.length > 0) {
+        return c.gifts.map((g: any, gi: number) => {
+          const qty = Math.max(1, Number(g.quantity ?? g.totalUses ?? 1) || 1);
+          const used = Math.min(qty, Math.max(0, Number(g.usedCount ?? g.claimedCount ?? (g.claimed ? qty : 0)) || 0));
+          return {
+            id: String(g.id || `g${gi + 1}`),
+            name: String(g.name || 'Quà tặng chiến dịch').trim(),
+            criteria: String(g.criteria || '').trim(),
+            quantity: qty,
+            usedCount: used,
+            remainingCount: Math.max(0, qty - used),
+            claimed: used >= qty,
+            claimedAt: String(g.claimedAt || ''),
+            staffNote: String(g.staffNote || ''),
+          };
+        });
+      }
+      const { offerTitle, criteriaText } = splitOfferAndCriteria(c);
+      const used = c?.claimed ? 1 : 0;
+      return [
+        {
+          id: 'default_offer',
+          name: offerTitle,
+          criteria: criteriaText,
+          quantity: 1,
+          usedCount: used,
+          remainingCount: used >= 1 ? 0 : 1,
+          claimed: used >= 1,
+          claimedAt: String(c?.claimedAt || ''),
+          staffNote: String(c?.staffNote || ''),
+        },
+      ];
+    }
+
+    function renderGiftRowsHtml(
+      gifts: ReturnType<typeof resolveCampaignGiftsClient>,
+      meta: { rowIndex: number; phone: string; fileId: string; sheetName: string; rowCampaignId: string; customerName: string },
+    ): string {
+      return gifts
+        .map((g) => {
+          const isMultiQty = g.quantity > 1;
+          const rowCls = g.claimed
+            ? 'border-emerald-500/40 bg-emerald-500/10'
+            : g.usedCount > 0
+              ? 'border-sky-400/50 bg-sky-500/10'
+              : 'border-amber-400/40 bg-paper-2/90';
+
+          const controlsHtml = isMultiQty
+            ? `<div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                 <span class="rounded-full px-2.5 py-1 font-mono text-[11px] font-extrabold ${
+                   g.remainingCount > 0 ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
+                 }">
+                   ${g.remainingCount > 0 ? `Còn ${g.remainingCount}/${g.quantity} lượt` : `✅ Đã dùng ${g.quantity}/${g.quantity}`}
+                 </span>
+                 <button
+                   type="button"
+                   data-gift-item-btn
+                   data-mode="delta"
+                   data-delta="-1"
+                   data-gift-id="${esc(g.id)}"
+                   data-gift-name="${esc(g.name)}"
+                   data-row="${meta.rowIndex}"
+                   data-phone="${esc(meta.phone)}"
+                   data-file="${esc(meta.fileId)}"
+                   data-sheet="${esc(meta.sheetName)}"
+                   data-row-camp="${esc(meta.rowCampaignId)}"
+                   data-cname="${esc(meta.customerName)}"
+                   ${g.usedCount <= 0 ? 'disabled' : ''}
+                   title="Giảm 1 lượt đã dùng (hoàn tác)"
+                   class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1.5 text-xs font-extrabold text-muted transition-colors hover:border-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-35"
+                 >−1</button>
+                 <button
+                   type="button"
+                   data-gift-item-btn
+                   data-mode="delta"
+                   data-delta="1"
+                   data-gift-id="${esc(g.id)}"
+                   data-gift-name="${esc(g.name)}"
+                   data-row="${meta.rowIndex}"
+                   data-phone="${esc(meta.phone)}"
+                   data-file="${esc(meta.fileId)}"
+                   data-sheet="${esc(meta.sheetName)}"
+                   data-row-camp="${esc(meta.rowCampaignId)}"
+                   data-cname="${esc(meta.customerName)}"
+                   ${g.usedCount >= g.quantity ? 'disabled' : ''}
+                   title="Tích đã trao thêm 1 lượt quà này"
+                   class="cursor-pointer rounded-lg bg-gradient-to-r from-emerald-400 to-teal-400 px-3 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-35"
+                 >+1 Trao&nbsp;lượt</button>
+               </div>`
+            : g.claimed
+              ? `<div class="flex shrink-0 flex-wrap items-center gap-2">
+                   <span class="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300">✅ Đã trao${g.claimedAt ? ` (${esc(g.claimedAt)})` : ''}</span>
+                   <button
+                     type="button"
+                     data-gift-item-btn
+                     data-mode="set"
+                     data-next-used="0"
+                     data-gift-id="${esc(g.id)}"
+                     data-gift-name="${esc(g.name)}"
+                     data-row="${meta.rowIndex}"
+                     data-phone="${esc(meta.phone)}"
+                     data-file="${esc(meta.fileId)}"
+                     data-sheet="${esc(meta.sheetName)}"
+                     data-row-camp="${esc(meta.rowCampaignId)}"
+                     data-cname="${esc(meta.customerName)}"
+                     class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300"
+                   >↩ Hủy&nbsp;tích</button>
+                 </div>`
+              : `<button
+                   type="button"
+                   data-gift-item-btn
+                   data-mode="set"
+                   data-next-used="1"
+                   data-gift-id="${esc(g.id)}"
+                   data-gift-name="${esc(g.name)}"
+                   data-row="${meta.rowIndex}"
+                   data-phone="${esc(meta.phone)}"
+                   data-file="${esc(meta.fileId)}"
+                   data-sheet="${esc(meta.sheetName)}"
+                   data-row-camp="${esc(meta.rowCampaignId)}"
+                   data-cname="${esc(meta.customerName)}"
+                   class="cursor-pointer shrink-0 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60"
+                 >☑️ Tích trao&nbsp;quà</button>`;
+
+          return `
+            <div class="flex flex-col gap-2 rounded-xl border ${rowCls} px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px]">
+                  <span class="${g.claimed ? 'line-through opacity-75 text-emerald-200' : 'font-bold text-amber-200'}">🎁 ${esc(g.name)}</span>
+                  ${isMultiQty ? `<span class="rounded bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">×${g.quantity} lượt</span>` : ''}
+                </div>
+                ${g.criteria ? `<p class="text-[11px] leading-snug text-muted"><strong class="text-ink/85">📋 Tiêu&nbsp;chí:</strong> ${esc(g.criteria)}</p>` : ''}
+                ${isMultiQty && g.usedCount > 0 && g.claimedAt ? `<p class="text-[10.5px] text-emerald-300/80">🕒 Cập&nbsp;nhật gần&nbsp;nhất: ${esc(g.claimedAt)}${g.staffNote ? ` • ${esc(g.staffNote)}` : ''}</p>` : ''}
+              </div>
+              ${controlsHtml}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function bindGiftItemButtons(container: HTMLElement) {
+      container.querySelectorAll<HTMLButtonElement>('[data-gift-item-btn]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const giftId = btn.dataset.giftId || '';
+          const giftName = btn.dataset.giftName || 'quà tặng';
+          const customerName = btn.dataset.cname || 'khách hàng';
+          const btnMode = btn.dataset.mode || 'set';
+          const delta = Number(btn.dataset.delta || '0');
+          const nextUsed = Number(btn.dataset.nextUsed || '0');
+          const isUndo = (btnMode === 'set' && nextUsed === 0) || (btnMode === 'delta' && delta < 0);
+
+          if (isUndo && !confirm(`Hủy tích / giảm lượt trao món "${giftName}" của ${customerName}?`)) return;
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = '⏳...';
+
+          const payloadBase: Record<string, any> = {
+            rowIndex: Number(btn.dataset.row),
+            phone: btn.dataset.phone || '',
+            fileId: btn.dataset.file || '',
+            sheetName: btn.dataset.sheet || '',
+            campaignId: selectedCampaignId,
+            selectedCampaignId,
+            rowCampaignId: btn.dataset.rowCamp || '',
+            giftId,
+          };
+          if (btnMode === 'delta') payloadBase.delta = delta;
+          else payloadBase.usedCount = nextUsed;
+
+          try {
+            let res: any;
+            try {
+              res = await callApi('surveyClaimGiftItem', { data: payloadBase });
+            } catch (apiErr: any) {
+              // Tương thích ngược nếu Code.gs cũ chưa redeploy và chỉ có 1 món mặc định
+              if (giftId === 'default_offer' && String(apiErr?.message || '').toLowerCase().includes('unknown')) {
+                res = await callApi('surveyClaimGift', {
+                  data: {
+                    ...payloadBase,
+                    claimed: !isUndo,
+                  },
+                });
+              } else {
+                throw apiErr;
+              }
+            }
+            if (res.stats) workspace.stats = res.stats;
+            if (res.bySource) workspace.bySource = res.bySource;
+            if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
+            if (Array.isArray(res.responses)) workspace.responses = res.responses;
+            if (Array.isArray(res.winners)) workspace.winners = res.winners;
+            renderKpis();
+            renderList();
+            renderQlCounterResults();
+            renderReports();
+            window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: workspace }));
+            toast(
+              isUndo
+                ? `↩ Đã hoàn tác / giảm lượt "${giftName}" cho ${customerName}`
+                : `✅ Đã tích trao "${giftName}" cho ${customerName}!`,
+            );
+          } catch (err: any) {
+            btn.disabled = false;
+            btn.textContent = orig;
+            toast(`❌ ${err?.message || 'Lỗi cập nhật trạng thái món quà'}`);
+          }
+        });
+      });
+    }
+
     function computeProfileBenefitSummary(prof: any) {
       const camps: any[] = Array.isArray(prof?.campaigns) ? prof.campaigns : [];
       let surveyTotal = 0;
       let surveyClaimed = 0;
       for (const c of camps) {
-        if (Array.isArray(c.gifts) && c.gifts.length > 0) {
-          for (const g of c.gifts) {
-            const qty = Math.max(1, Number(g.quantity ?? g.totalUses ?? 1) || 1);
-            const used = Math.min(qty, Math.max(0, Number(g.claimedCount ?? g.usedCount ?? (g.claimed ? qty : 0)) || 0));
-            surveyTotal += qty;
-            surveyClaimed += used;
-          }
-        } else {
-          surveyTotal += 1;
-          if (c.claimed) surveyClaimed += 1;
+        const gifts = resolveCampaignGiftsClient(c);
+        for (const g of gifts) {
+          surveyTotal += g.quantity;
+          surveyClaimed += g.usedCount;
         }
       }
 
@@ -2199,10 +2507,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const totalAmountSpent = Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0);
 
       return {
+        surveyTotal,
+        surveyClaimed,
+        surveyRemaining: Math.max(0, surveyTotal - surveyClaimed),
         totalBenefits,
         claimedBenefits,
         remainingBenefits,
         winTotal,
+        winClaimed,
         winUnclaimed: Math.max(0, winTotal - winClaimed),
         customGifts,
         totalItemsPurchased,
@@ -2221,6 +2533,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const hasUnclaimedWin = summary.winUnclaimed > 0;
       const hasRemaining = summary.remainingBenefits > 0;
       const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
+      const unclaimedWins: any[] = (Array.isArray(prof?.luckyDraw?.wins) ? prof.luckyDraw.wins : []).filter((w) => !w.claimed);
 
       const card = document.createElement('div');
       card.className = hasUnclaimedWin
@@ -2233,21 +2546,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const remainPill =
         summary.totalBenefits > 0
           ? hasRemaining
-            ? `<span class="rounded-full border border-amber-400/65 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🎁 Còn ${summary.remainingBenefits}/${summary.totalBenefits} quà chưa nhận</span>`
+            ? `<span class="rounded-full border border-amber-400/65 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🎁 Còn ${summary.remainingBenefits}/${summary.totalBenefits} quà chưa&nbsp;nhận</span>`
             : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận đủ ${summary.claimedBenefits}/${summary.totalBenefits} quà</span>`
-          : `<span class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted">Chưa có phần quà</span>`;
+          : `<span class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted">Chưa có phần&nbsp;quà</span>`;
 
-      const unclaimedCamps = camps.filter((c) => !c.claimed);
+      const unclaimedCamps = camps.filter((c) => resolveCampaignGiftsClient(c).some((g) => g.remainingCount > 0));
       const bulkBtnHtml =
-        unclaimedCamps.length >= 2
-          ? `<button type="button" data-prof-claim-all class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/18 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30">✨ Xác nhận trao tất cả (${unclaimedCamps.length} quà còn lại)</button>`
+        summary.remainingBenefits >= 2 && (unclaimedCamps.length > 0 || unclaimedWins.length > 0)
+          ? `<button type="button" data-prof-claim-all class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/18 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30">✨ Trao hết tất&nbsp;cả (Còn ${summary.remainingBenefits} quyền&nbsp;lợi)</button>`
           : '';
 
       const luckyMetricTxt =
         summary.winUnclaimed > 0
-          ? `<span class="text-yellow-300">🔔 ${summary.winUnclaimed} giải chưa trao</span>`
+          ? `<span class="text-yellow-300">🔔 ${summary.winUnclaimed}/${summary.winTotal} giải chưa&nbsp;trao</span>`
           : summary.winTotal > 0
-            ? `<span class="text-emerald-300">✅ Đã trao ${summary.winTotal} giải</span>`
+            ? `<span class="text-emerald-300">✅ Đã trao đủ ${summary.winTotal} giải</span>`
             : prof.luckyDraw?.registered
               ? `<span class="text-sky-300">${prof.luckyDraw.isExpired ? 'Hết hạn chu kỳ cũ' : 'Đang dự quay'}</span>`
               : `<span class="text-muted">Chưa đăng ký</span>`;
@@ -2255,21 +2568,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const metricsStripHtml = `
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div class="rounded-xl border ${hasRemaining ? 'border-amber-400/45 bg-amber-400/10' : 'border-emerald-500/35 bg-emerald-500/8'} px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">🎁 Số quà tặng</p>
+            <p class="text-[10.5px] font-medium text-muted">🎁 Tổng quyền&nbsp;lợi còn</p>
             <p class="mt-0.5 text-sm font-extrabold ${hasRemaining ? 'text-amber-300' : 'text-emerald-300'} sm:text-base">
               ${summary.totalBenefits > 0 ? `Còn ${summary.remainingBenefits} / ${summary.totalBenefits}` : '0 quà'}
             </p>
           </div>
           <div class="rounded-xl border ${summary.winUnclaimed > 0 ? 'border-yellow-400/55 bg-yellow-400/12' : 'border-rule bg-paper/80'} px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">🏆 Bốc thăm</p>
+            <p class="text-[10.5px] font-medium text-muted">🏆 Bốc&nbsp;thăm</p>
             <p class="mt-0.5 text-xs font-bold sm:text-sm">${luckyMetricTxt}</p>
           </div>
           <div class="rounded-xl border border-rule bg-paper/80 px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">🛍️ Số SP đã mua</p>
+            <p class="text-[10.5px] font-medium text-muted">🛍️ Số SP đã&nbsp;mua</p>
             <p class="mt-0.5 font-mono text-sm font-extrabold text-ink sm:text-base">${summary.totalItemsPurchased} SP</p>
           </div>
           <div class="rounded-xl border border-rule bg-paper/80 px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">💳 Tổng tiền chi trả</p>
+            <p class="text-[10.5px] font-medium text-muted">💳 Tổng tiền chi&nbsp;trả</p>
             <p class="mt-0.5 font-mono text-sm font-extrabold text-accent sm:text-base">${esc(formatVnd(summary.totalAmountSpent))}</p>
           </div>
         </div>
@@ -2279,41 +2592,57 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         camps.length > 0
           ? camps
               .map((c, cIdx) => {
-                const { offerTitle, criteriaText } = splitOfferAndCriteria(c);
+                const gifts = resolveCampaignGiftsClient(c);
+                const campTotal = gifts.reduce((acc, g) => acc + g.quantity, 0);
+                const campUsed = gifts.reduce((acc, g) => acc + g.usedCount, 0);
+                const campRemain = Math.max(0, campTotal - campUsed);
                 const vDateRaw = String(c.voucherValidUntil || '').trim();
                 const vIso = parseFlexibleIsoDate(vDateRaw);
                 const vExpired = Boolean(vIso && getVnNowParts().isoDate > vIso);
                 const vBadge = vDateRaw
                   ? `<span class="rounded-full border ${vExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2 py-0.5 text-[10px] font-semibold">${vExpired ? '⛔ Quá hạn' : '📅 Hạn dùng'}: ${esc(vDateRaw)}</span>`
                   : '';
+
+                const campProgressPill =
+                  campRemain > 0
+                    ? `<span class="rounded-full border border-amber-400/55 bg-amber-400/15 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">Còn ${campRemain}/${campTotal} quà</span>`
+                    : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">✅ Đã trao đủ ${campTotal}/${campTotal}</span>`;
+
+                const giftsHtml = renderGiftRowsHtml(gifts, {
+                  rowIndex: Number(c.rowIndex),
+                  phone: String(prof.phoneNorm || prof.phone || ''),
+                  fileId: String(c.fileId || ''),
+                  sheetName: String(c.sheetName || ''),
+                  rowCampaignId: String(c.campaignId || ''),
+                  customerName: String(prof.name || 'khách hàng'),
+                });
+
                 return `
-                  <div class="flex flex-col gap-2.5 rounded-xl border ${c.claimed ? 'border-emerald-500/35 bg-emerald-500/8' : 'border-rule bg-paper/95'} px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="min-w-0 flex-1 space-y-1">
+                  <div class="rounded-xl border ${campRemain === 0 ? 'border-emerald-500/35 bg-emerald-500/6' : 'border-rule bg-paper/95'} p-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm">
                         <span class="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">${esc(c.campaignId || 'CAMP')}</span>
                         <strong class="text-ink">${esc(c.campaignName)}</strong>
-                        <span class="text-[11px] text-muted">• ĐK: ${esc(c.registeredAt || '--')}</span>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span class="rounded-full border border-amber-400/45 bg-amber-400/12 px-2.5 py-0.5 font-bold text-amber-300">
-                          🎁 Quà tặng: ${esc(offerTitle)}
-                        </span>
+                        ${campProgressPill}
                         ${vBadge}
                         <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent">📡 ${esc(c.source || 'direct')}</span>
+                        <span class="text-[11px] text-muted">• ĐK: ${esc(c.registeredAt || '--')}</span>
                       </div>
-                      <p class="text-[11.5px] leading-snug text-muted">
-                        <strong class="text-ink/90">📋 Tiêu chí nhận quà:</strong> ${esc(criteriaText)}
-                      </p>
+                      <div class="flex items-center gap-2">
+                        ${
+                          gifts.length >= 2 && campRemain > 0
+                            ? `<button type="button" data-camp-toggle="${cIdx}" data-want="true" class="cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[10.5px] font-bold text-emerald-300 hover:bg-emerald-500/25">✓ Trao đủ chiến&nbsp;dịch này</button>`
+                            : ''
+                        }
+                        ${
+                          gifts.length >= 2 && campUsed > 0
+                            ? `<button type="button" data-camp-toggle="${cIdx}" data-want="false" class="cursor-pointer text-[10.5px] text-muted underline hover:text-amber-300">↩ Bỏ&nbsp;hết</button>`
+                            : ''
+                        }
+                        ${canDelete ? `<button type="button" data-camp-del="${cIdx}" class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300" title="Xóa dòng này">🗑️</button>` : ''}
+                      </div>
                     </div>
-                    <div class="flex shrink-0 flex-wrap items-center gap-2">
-                      ${
-                        c.claimed
-                          ? `<span class="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận (${esc(c.claimedAt || '--')})</span>
-                             <button type="button" data-camp-toggle="${cIdx}" data-want="false" class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300">↩ Hoàn tác</button>`
-                          : `<button type="button" data-camp-toggle="${cIdx}" data-want="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60">🎁 Xác nhận đã trao quà</button>`
-                      }
-                      ${canDelete ? `<button type="button" data-camp-del="${cIdx}" class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300" title="Xóa dòng này">🗑️</button>` : ''}
-                    </div>
+                    <div class="space-y-1.5">${giftsHtml}</div>
                   </div>
                 `;
               })
@@ -2369,16 +2698,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <!-- 4-Metric Summary Strip: Gifts, Lucky Draw, Items Purchased, Total Spent -->
           ${metricsStripHtml}
 
-          <!-- Per-Campaign Benefit & Criteria List -->
+          <!-- Per-Campaign Internal Gifts & Criteria List -->
           <div class="space-y-2">${campRowsHtml}</div>
 
           <!-- Special / Manual Gifts & Complaint Note (Phase 4 ready) -->
           ${customGiftsHtml}
 
-          <!-- Lucky Draw Status & Winner Cross-Check Alert -->
+          <!-- Lucky Draw Status & Multi-Win Cross-Check Alert -->
           ${renderLuckyDrawAlertHtml(prof.luckyDraw)}
         </div>
       `;
+
+      bindGiftItemButtons(card);
 
       card.querySelectorAll<HTMLButtonElement>('[data-camp-toggle]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -2386,7 +2717,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const want = btn.dataset.want === 'true';
           const entry = camps[cIdx];
           if (!entry) return;
-          if (!want && !confirm(`Hoàn tác trạng thái đã trao quà "${entry.campaignName}" của ${prof.name}?`)) return;
+          if (!want && !confirm(`Hoàn tác tất cả món quà đã trao của "${entry.campaignName}" cho ${prof.name}?`)) return;
           btn.disabled = true;
           const orig = btn.textContent;
           btn.textContent = '⏳ Đang lưu...';
@@ -2398,6 +2729,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                 fileId: entry.fileId,
                 sheetName: entry.sheetName,
                 campaignId: selectedCampaignId,
+                selectedCampaignId,
+                rowCampaignId: entry.campaignId || '',
                 claimed: want,
               },
             });
@@ -2410,7 +2743,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             renderList();
             renderQlCounterResults();
             renderReports();
-            toast(want ? `✅ Đã xác nhận trao quà "${entry.campaignName}" cho ${prof.name}!` : `↩ Đã hoàn tác "${entry.campaignName}" cho ${prof.name}`);
+            window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: workspace }));
+            toast(want ? `✅ Đã xác nhận trao đủ quà "${entry.campaignName}" cho ${prof.name}!` : `↩ Đã hoàn tác "${entry.campaignName}" cho ${prof.name}`);
           } catch (err: any) {
             btn.disabled = false;
             btn.textContent = orig;
@@ -2421,9 +2755,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       const claimAllBtn = card.querySelector<HTMLButtonElement>('[data-prof-claim-all]');
       claimAllBtn?.addEventListener('click', async () => {
-        if (!confirm(`Xác nhận trao TẤT CẢ ${unclaimedCamps.length} phần quà còn lại cho "${prof.name}"?`)) return;
+        const partsDesc: string[] = [];
+        if (summary.surveyRemaining > 0) partsDesc.push(`${summary.surveyRemaining} quà khảo sát`);
+        if (unclaimedWins.length > 0) partsDesc.push(`${unclaimedWins.length} giải Bốc thăm`);
+        if (!confirm(`Xác nhận trao TẤT CẢ ${partsDesc.join(' + ')} còn lại cho "${prof.name}"?`)) return;
         claimAllBtn.disabled = true;
-        claimAllBtn.textContent = `⏳ Đang xác nhận ${unclaimedCamps.length} quà...`;
+        claimAllBtn.textContent = `⏳ Đang xác nhận ${summary.remainingBenefits} quyền lợi...`;
         try {
           let lastRes: any = null;
           for (const entry of unclaimedCamps) {
@@ -2434,22 +2771,32 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                 fileId: entry.fileId,
                 sheetName: entry.sheetName,
                 campaignId: selectedCampaignId,
+                selectedCampaignId,
+                rowCampaignId: entry.campaignId || '',
                 claimed: true,
               },
             });
           }
-          if (lastRes) {
+          for (const w of unclaimedWins) {
+            await callApi('luckyClaimWinnerPrize', {
+              data: { historyRowIndex: w.historyRowIndex, rank: w.rank, claimed: true },
+            });
+          }
+          if (unclaimedWins.length > 0) {
+            await refreshFromServer(true);
+            window.dispatchEvent(new CustomEvent('itsme:lucky-winners-updated', { detail: workspace?.winners }));
+          } else if (lastRes) {
             if (lastRes.stats) workspace.stats = lastRes.stats;
             if (lastRes.bySource) workspace.bySource = lastRes.bySource;
             if (Array.isArray(lastRes.customerProfiles)) workspace.customerProfiles = lastRes.customerProfiles;
             if (Array.isArray(lastRes.responses)) workspace.responses = lastRes.responses;
             if (Array.isArray(lastRes.winners)) workspace.winners = lastRes.winners;
+            renderKpis();
+            renderList();
+            renderQlCounterResults();
+            renderReports();
           }
-          renderKpis();
-          renderList();
-          renderQlCounterResults();
-          renderReports();
-          toast(`✅ Đã xác nhận trao đủ ${unclaimedCamps.length} quà cho ${prof.name}!`);
+          toast(`✅ Đã xác nhận trao đủ ${partsDesc.join(' + ')} cho ${prof.name}!`);
         } catch (err: any) {
           toast(`❌ ${err?.message || 'Có lỗi khi trao nhiều phần quà'}`);
           await refreshFromServer(true);
@@ -2507,7 +2854,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const allProfs: any[] = Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : [];
       const matches = allProfs.filter((prof) => {
         const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
-        const campText = camps.map((c) => `${c.campaignName} ${c.offerLabel} ${c.offerRule || ''}`).join(' ');
+        const campText = camps
+          .map((c) => {
+            const gTxt = Array.isArray(c.gifts) ? c.gifts.map((g: any) => `${g.name || ''} ${g.criteria || ''}`).join(' ') : '';
+            return `${c.campaignName} ${c.offerLabel} ${c.offerRule || ''} ${gTxt}`;
+          })
+          .join(' ');
         const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
         const customText = (prof.customGifts || []).map((g: any) => `${g.name} ${g.criteria || ''} ${g.note || ''}`).join(' ');
         return matchesFlexibleQuery(
@@ -2670,6 +3022,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                ${canDelete ? `<button type="button" data-sv-del class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300 text-right">🗑️ Xóa dòng test</button>` : ''}
              </div>`;
 
+        const itemGifts = resolveCampaignGiftsClient(item);
+        const itemHasMultiGifts = itemGifts.length >= 2 || (itemGifts[0] && itemGifts[0].quantity > 1);
+        const itemGiftsBlockHtml = itemHasMultiGifts
+          ? `<div class="mt-2.5 space-y-1.5 border-t border-rule/70 pt-2.5">${renderGiftRowsHtml(itemGifts, {
+              rowIndex: Number(item.rowIndex),
+              phone: String(item.phoneNorm || item.phone || ''),
+              fileId: String(item.fileId || ''),
+              sheetName: String(item.sheetName || ''),
+              rowCampaignId: String(item.campaignId || ''),
+              customerName: String(item.name || 'khách hàng'),
+            })}</div>`
+          : '';
+
         card.innerHTML = `
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0 flex-1 space-y-1.5">
@@ -2705,8 +3070,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               ${actionHtml}
             </div>
           </div>
+          ${itemGiftsBlockHtml}
           ${prof ? renderLuckyDrawAlertHtml(prof.luckyDraw) : ''}
         `;
+        bindGiftItemButtons(card);
 
         const claimBtn = card.querySelector<HTMLButtonElement>('[data-sv-claim]');
         claimBtn?.addEventListener('click', async () => {
@@ -3138,6 +3505,154 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderQuestionsEditor();
     });
 
+    function updateInternalGiftsSummary() {
+      const sumEl = document.getElementById('svcfg-internal-gifts-summary');
+      if (!sumEl) return;
+      const valid = workingInternalGifts.filter((g) => g.name.trim());
+      if (valid.length === 0) {
+        sumEl.textContent = 'Chưa cài quà riêng (dùng mặc định 1 ưu đãi % ở trên)';
+        return;
+      }
+      const totalUnits = valid.reduce((acc, g) => acc + Math.max(1, Number(g.quantity) || 1), 0);
+      sumEl.textContent = `🎁 ${valid.length} phần quà nội bộ • Tổng ${totalUnits} lượt`;
+    }
+
+    function flushInternalGiftsFromDom() {
+      const wrap = document.getElementById('svcfg-internal-gifts-list');
+      if (!wrap) return;
+      const rows = wrap.querySelectorAll<HTMLElement>('[data-ig-row]');
+      const next: Array<{ id: string; name: string; criteria: string; quantity: number }> = [];
+      rows.forEach((row, idx) => {
+        const id = String(row.dataset.igId || `g${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '') || `g${idx + 1}`;
+        const name = ((row.querySelector('[data-ig-name]') as HTMLInputElement | null)?.value || '').trim();
+        const criteria = ((row.querySelector('[data-ig-criteria]') as HTMLInputElement | null)?.value || '').trim();
+        const rawQty = parseInt(((row.querySelector('[data-ig-qty]') as HTMLInputElement | null)?.value || '1'), 10);
+        const quantity = Math.max(1, Math.min(99, isNaN(rawQty) ? 1 : rawQty));
+        next.push({ id, name, criteria, quantity });
+      });
+      workingInternalGifts = next;
+      updateInternalGiftsSummary();
+    }
+
+    function renderInternalGiftsEditor() {
+      const wrap = document.getElementById('svcfg-internal-gifts-list');
+      const addBtn = document.getElementById('svcfg-add-internal-gift-btn') as HTMLButtonElement | null;
+      const seedBtn = document.getElementById('svcfg-seed-internal-gift-btn') as HTMLButtonElement | null;
+      if (!wrap) return;
+      const canEdit = canEditSurvey();
+      if (addBtn) addBtn.classList.toggle('hidden', !canEdit);
+      if (seedBtn) seedBtn.classList.toggle('hidden', !canEdit);
+
+      if (workingInternalGifts.length === 0) {
+        wrap.innerHTML = `<p class="rounded-xl border border-dashed border-amber-400/40 bg-paper/75 px-3.5 py-2.5 text-xs text-muted">
+          Chưa thêm danh sách quà riêng — quầy <code class="text-amber-300">/ql</code> hiện dùng mặc định 1 ưu đãi % ở khung trên. Bấm <strong class="text-amber-300">➕ Thêm phần quà thực tế</strong> để cài 2, 3 hoặc nhiều phần quà nội bộ cho chiến dịch này!
+        </p>`;
+        updateInternalGiftsSummary();
+        return;
+      }
+
+      wrap.innerHTML = workingInternalGifts
+        .map(
+          (g, idx) => `
+          <div data-ig-row data-ig-id="${esc(g.id)}" class="rounded-xl border border-amber-400/35 bg-paper p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="rounded bg-amber-400/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-amber-300">🎁 Quà nội bộ #${idx + 1}</span>
+              ${
+                canEdit
+                  ? `<button type="button" data-ig-del="${idx}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-[11px] font-semibold text-red-300 hover:bg-red-500/20">🗑️ Xóa quà này</button>`
+                  : ''
+              }
+            </div>
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+              <div class="sm:col-span-5">
+                <label class="mb-1 block text-[11px] font-semibold text-ink">Tên phần quà thực tế (Admin ghi rõ Voucher / Quà)</label>
+                <input
+                  type="text"
+                  data-ig-name
+                  value="${esc(g.name)}"
+                  placeholder="Vd: Voucher giảm 20% trên tổng hóa đơn"
+                  ${!canEdit ? 'disabled' : ''}
+                  class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 text-xs font-semibold text-ink focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="mb-1 block text-[11px] font-semibold text-ink">Tiêu chí / Điều kiện nhận quà</label>
+                <input
+                  type="text"
+                  data-ig-criteria
+                  value="${esc(g.criteria)}"
+                  placeholder="Vd: Áp dụng cho mỗi đơn hàng riêng biệt tại 80 Bà Triệu"
+                  ${!canEdit ? 'disabled' : ''}
+                  class="w-full rounded-xl border border-rule bg-paper-2 px-3 py-2 text-xs text-ink focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="mb-1 block text-[11px] font-semibold text-ink">Số lượt</label>
+                <input
+                  type="number"
+                  data-ig-qty
+                  min="1"
+                  max="99"
+                  step="1"
+                  value="${Math.max(1, Number(g.quantity) || 1)}"
+                  ${!canEdit ? 'disabled' : ''}
+                  class="w-full rounded-xl border border-amber-400/55 bg-paper-2 px-2.5 py-2 text-center font-mono text-xs font-extrabold text-amber-300 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+        `,
+        )
+        .join('');
+
+      wrap.querySelectorAll<HTMLInputElement>('[data-ig-name], [data-ig-criteria], [data-ig-qty]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          flushInternalGiftsFromDom();
+        });
+      });
+
+      wrap.querySelectorAll<HTMLButtonElement>('[data-ig-del]').forEach((delBtn) => {
+        delBtn.addEventListener('click', () => {
+          flushInternalGiftsFromDom();
+          const idx = Number(delBtn.dataset.igDel);
+          workingInternalGifts.splice(idx, 1);
+          renderInternalGiftsEditor();
+        });
+      });
+
+      updateInternalGiftsSummary();
+    }
+
+    document.getElementById('svcfg-add-internal-gift-btn')?.addEventListener('click', () => {
+      flushInternalGiftsFromDom();
+      const nextNum = workingInternalGifts.length + 1;
+      workingInternalGifts.push({
+        id: `gift_${Date.now().toString(36).slice(-5)}_${nextNum}`,
+        name: '',
+        criteria: 'Áp dụng tại cửa hàng ITSME 80 Bà Triệu',
+        quantity: 1,
+      });
+      renderInternalGiftsEditor();
+      const lastInput = document.querySelector<HTMLInputElement>('#svcfg-internal-gifts-list [data-ig-row]:last-child [data-ig-name]');
+      lastInput?.focus();
+    });
+
+    document.getElementById('svcfg-seed-internal-gift-btn')?.addEventListener('click', () => {
+      flushInternalGiftsFromDom();
+      const pct = ((document.getElementById('svcfg-discount-pct') as HTMLInputElement | null)?.value || '20').trim();
+      const lbl = ((document.getElementById('svcfg-offer-label') as HTMLInputElement | null)?.value || `Voucher giảm ${pct}% trên tổng hóa đơn`).trim();
+      const rule = ((document.getElementById('svcfg-offer-rule') as HTMLInputElement | null)?.value || 'Áp dụng cho mỗi đơn hàng riêng biệt').trim();
+      const nextNum = workingInternalGifts.length + 1;
+      workingInternalGifts.push({
+        id: `gift_${Date.now().toString(36).slice(-5)}_${nextNum}`,
+        name: lbl.toLowerCase().includes('voucher') ? lbl : `Voucher ${lbl}`,
+        criteria: rule,
+        quantity: 1,
+      });
+      renderInternalGiftsEditor();
+      toast('✨ Đã thêm nhanh 1 phần quà nội bộ từ mức giảm % — bấm Lưu cấu hình để áp dụng!');
+    });
+
     function renderConfigFormFromObject(cfgObj: any) {
       const cfg = { ...defaultCfg, ...(cfgObj || {}) };
       const canEdit = canEditSurvey();
@@ -3203,6 +3718,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       setChk('svcfg-enabled', cfg.enabled !== false);
       setChk('svcfg-crossenroll', cfg.crossEnrollLuckyDraw !== false);
+      setChk('svcfg-lucky-to-survey', cfg.luckyCrossEnrollSurvey === true);
       setChk('svcfg-autoopen', cfg.autoOpenByLink !== false);
       setChk('svcfg-dedupe', cfg.preventDuplicatePhone !== false);
       setChk('svcfg-reqphone', cfg.requirePhone !== false);
@@ -3256,6 +3772,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         ];
       }
       renderQuestionsEditor();
+
+      workingInternalGifts = Array.isArray(cfg.internalGifts)
+        ? cfg.internalGifts
+            .filter((g: any) => g && String(g.name || '').trim())
+            .map((g: any, gi: number) => ({
+              id: String(g.id || `g${gi + 1}`).replace(/[^a-zA-Z0-9_-]/g, '') || `g${gi + 1}`,
+              name: String(g.name || '').trim(),
+              criteria: String(g.criteria || '').trim(),
+              quantity: Math.max(1, Math.min(99, Number(g.quantity) || 1)),
+            }))
+        : [];
+      renderInternalGiftsEditor();
 
       saveCfgBtn.classList.toggle('hidden', !canEdit);
       startNewCampBtn.classList.toggle('hidden', !canEdit);
@@ -3449,6 +3977,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     function collectConfigPayload(startNewCampaign = false) {
       flushQuestionsFromDom();
+      flushInternalGiftsFromDom();
       const val = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement)?.value || '';
       const chk = (id: string) => Boolean((document.getElementById(id) as HTMLInputElement)?.checked);
       const q0 = workingQuestions[0];
@@ -3487,6 +4016,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         discountPercent: dPct,
         offerLabel: val('svcfg-offer-label').trim() || `Giảm ${dPct}% trên tổng hóa đơn`,
         offerRule: val('svcfg-offer-rule').trim() || 'Áp dụng cho mỗi đơn hàng riêng biệt',
+        internalGifts: workingInternalGifts
+          .filter((g) => g.name.trim())
+          .map((g, gi) => ({
+            id: g.id || `g${gi + 1}`,
+            name: g.name.trim(),
+            criteria: g.criteria.trim(),
+            quantity: Math.max(1, Math.min(99, Number(g.quantity) || 1)),
+          })),
         surveyEmailTemplate: {
           subject: val('svcfg-em-subject').trim(),
           intro: val('svcfg-em-intro').trim(),
@@ -3496,6 +4033,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         maxRowsPerFile: Math.max(100, Number(val('svcfg-maxrows')) || 10000),
         enabled: isEnabled,
         crossEnrollLuckyDraw: chk('svcfg-crossenroll'),
+        luckyCrossEnrollSurvey: chk('svcfg-lucky-to-survey'),
         autoOpenByLink: chk('svcfg-autoopen'),
         preventDuplicatePhone: chk('svcfg-dedupe'),
         requirePhone: chk('svcfg-reqphone'),
@@ -3813,12 +4351,20 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
     });
 
-    // Sync Cross-Enroll checkbox if changed from Lucky Draw tab in /admin!
+    // Sync BOTH Cross-Enroll checkboxes if changed from Lucky Draw tab in /admin!
     window.addEventListener('itsme:cross-enroll-synced', (ev: any) => {
-      const on = ev?.detail?.enabled !== false;
-      const el = document.getElementById('svcfg-crossenroll') as HTMLInputElement | null;
-      if (el) el.checked = on;
-      if (workspace?.config) workspace.config.crossEnrollLuckyDraw = on;
+      if (ev?.detail?.enabled !== undefined) {
+        const on = ev.detail.enabled !== false;
+        const el = document.getElementById('svcfg-crossenroll') as HTMLInputElement | null;
+        if (el) el.checked = on;
+        if (workspace?.config) workspace.config.crossEnrollLuckyDraw = on;
+      }
+      if (ev?.detail?.luckyToSurvey !== undefined) {
+        const lcsOn = ev.detail.luckyToSurvey === true;
+        const el2 = document.getElementById('svcfg-lucky-to-survey') as HTMLInputElement | null;
+        if (el2) el2.checked = lcsOn;
+        if (workspace?.config) workspace.config.luckyCrossEnrollSurvey = lcsOn;
+      }
       renderKpis();
     });
 

@@ -1678,24 +1678,45 @@ const catalogItems = sortGalleryNewestFirst(
             </label>
           </div>
 
-          <!-- Cross-Program Auto-Enrollment Switch (Synced 2-way with Survey Tab, Sheet 02 B59 & Sheet 11 B53 — Default ON!) -->
-          <div class="rounded-2xl border-2 border-emerald-500/45 bg-emerald-500/10 p-3.5">
-            <label class="flex cursor-pointer items-start justify-between gap-3 text-xs">
-              <span class="space-y-0.5">
-                <span class="block font-bold text-emerald-300">
-                  🔗 <span class="lang-vi">Tự động kích hoạt cả 2 chương trình: Bốc thăm ↔ Khảo sát (Mặc định BẬT)</span>
-                  <span class="lang-en">Auto-Enroll Both Programs: Lucky Draw ↔ Survey (Default ON)</span>
-                  <AdminTooltip
-                    vi="Bật để khách chỉ cần điền 1 trong 2 bảng (Khảo sát hoặc Bốc thăm) là tự có chung 1 Mã KH dùng cho cả 2 chương trình, đồng bộ 2 chiều với tab Khảo sát & Google Sheet."
-                    en="When ON, signing up on either Survey or Lucky Draw enrolls the customer into both programs under one unified Customer ID."
-                  />
+          <!-- Cross-Program Auto-Enrollment Switches (2 Independent Directions — Sheet 02 B59:B60 ↔ Sheet 11 B53 & B67) -->
+          <div class="space-y-2.5">
+            <div class="rounded-2xl border-2 border-emerald-500/45 bg-emerald-500/10 p-3.5">
+              <label class="flex cursor-pointer items-start justify-between gap-3 text-xs">
+                <span class="space-y-0.5">
+                  <span class="block font-bold text-emerald-300">
+                    🔗 <span class="lang-vi">Chiều&nbsp;1: Khảo&nbsp;sát → Tự&nbsp;kích&nbsp;hoạt Bốc&nbsp;thăm may&nbsp;mắn (Mặc&nbsp;định BẬT)</span>
+                    <span class="lang-en">Direction 1: Survey → Auto-Enroll Lucky Draw (Default ON)</span>
+                    <AdminTooltip
+                      vi="Bật để khách điền Form Khảo sát tự động có chung 1 Mã KH tham gia Bốc thăm hàng tuần (đồng bộ 2 chiều với tab Khảo sát & Sheet 02 B59 ↔ Sheet 11 B53)."
+                      en="When ON, completing a Survey automatically enrolls the customer into Lucky Draw under the same lifelong Customer ID."
+                    />
+                  </span>
+                  <span class="block text-[11px] leading-relaxed text-muted">
+                    Khách điền Form Khảo&nbsp;sát sẽ tự&nbsp;động được cấp chung 1&nbsp;<strong>Mã&nbsp;Khách&nbsp;Hàng</strong> để tham&nbsp;gia quay&nbsp;số Bốc&nbsp;thăm hàng&nbsp;tuần (Sheet&nbsp;02 B59 ↔ Sheet&nbsp;11 B53).
+                  </span>
                 </span>
-                <span class="block text-[11px] leading-relaxed text-muted">
-                  Khách chỉ cần đăng ký 1 trong 2 bảng (Khảo sát hoặc Bốc thăm) sẽ tự động có quyền lợi cả 2 chương trình với chung 1 <strong>Mã Khách Hàng</strong> duy nhất. Nếu khách điền lại bảng kia vẫn báo bình thường, không xung đột!
+                <input id="lk-cross-enroll" type="checkbox" checked class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-400 cursor-pointer" />
+              </label>
+            </div>
+
+            <div class="rounded-2xl border-2 border-amber-400/50 bg-amber-500/10 p-3.5">
+              <label class="flex cursor-pointer items-start justify-between gap-3 text-xs">
+                <span class="space-y-0.5">
+                  <span class="block font-bold text-amber-300">
+                    🎁 <span class="lang-vi">Chiều&nbsp;2: Tặng&nbsp;kèm quà ở chiến&nbsp;dịch Khảo&nbsp;sát khi khách tham&nbsp;gia Bốc&nbsp;thăm (Mặc&nbsp;định TẮT)</span>
+                    <span class="lang-en">Direction 2: Lucky Draw → Include Active Survey Campaign Gift (Default OFF)</span>
+                    <AdminTooltip
+                      vi="Mặc định TẮT để khách chỉ bấm Bốc thăm không tự động nhận quà chiến dịch Khảo sát. Chỉ tích BẬT khi chủ shop chủ động muốn tặng kèm quà khảo sát cho khách đăng ký Bốc thăm (Sheet 02 B60 ↔ Sheet 11 B67)."
+                      en="Default OFF: Lucky Draw signups do not receive Survey gifts unless explicitly enabled here."
+                    />
+                  </span>
+                  <span class="block text-[11px] leading-relaxed text-muted">
+                    Chỉ khi chủ&nbsp;shop tích BẬT ô này, khách đăng&nbsp;ký Bốc&nbsp;thăm mới được tự&nbsp;động cộng&nbsp;thêm suất quà ở chiến&nbsp;dịch Khảo&nbsp;sát đang&nbsp;chạy (Sheet&nbsp;02 B60 ↔ Sheet&nbsp;11 B67).
+                  </span>
                 </span>
-              </span>
-              <input id="lk-cross-enroll" type="checkbox" checked class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-400 cursor-pointer" />
-            </label>
+                <input id="lk-cross-to-survey" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-amber-400 cursor-pointer" />
+              </label>
+            </div>
           </div>
         </div>
 
@@ -6466,9 +6487,15 @@ const catalogItems = sortGalleryNewestFirst(
           const ceChk = document.getElementById('lk-cross-enroll') as HTMLInputElement | null;
           if (ceChk) ceChk.checked = state.lucky.crossEnrollEnabled;
         }
+        if (state.lucky && ev.detail?.config?.luckyCrossEnrollSurvey !== undefined) {
+          state.lucky.luckyCrossEnrollSurvey = ev.detail.config.luckyCrossEnrollSurvey === true;
+          const lcsChk = document.getElementById('lk-cross-to-survey') as HTMLInputElement | null;
+          if (lcsChk) lcsChk.checked = state.lucky.luckyCrossEnrollSurvey;
+        }
         saveAdminStateCache(state);
         clearPublicSiteCaches();
         renderOverview();
+        renderCustomers();
         publishEdgeConfig(true);
       }
     });
@@ -6837,6 +6864,7 @@ const catalogItems = sortGalleryNewestFirst(
       setChk('lk-auto-reset', lk.autoReset !== false);
       setChk('lk-dup-email', Boolean(lk.allowDupEmail));
       setChk('lk-cross-enroll', lk.crossEnrollEnabled !== false);
+      setChk('lk-cross-to-survey', lk.luckyCrossEnrollSurvey === true);
 
       setVal('lk-company-email', lk.companyEmail || defaultCompanyEmail);
       const testToEl = document.getElementById('em-test-to') as HTMLInputElement | null;
@@ -8137,7 +8165,7 @@ const catalogItems = sortGalleryNewestFirst(
         if (filter === 'active' && c.isExpired) return false;
         if (filter === 'expired' && !c.isExpired) return false;
         if (filter === 'winner' && !hasWin) return false;
-        if (filter === 'has_perks' && !(prof && prof.remainingCampaigns > 0)) return false;
+        if (filter === 'has_perks' && !(prof && ((prof.remainingBenefits ?? prof.remainingCampaigns ?? 0) > 0))) return false;
         if (!qRaw) return true;
 
         const pNorm = normPhoneAdmin(c.phone || '');
@@ -8186,48 +8214,93 @@ const catalogItems = sortGalleryNewestFirst(
         .map((c) => {
           const prof = lookupAdminProfile(c, profMap);
           const camps: any[] = prof?.campaigns || [];
-          const remainCount = prof ? Number(prof.remainingCampaigns || 0) : 0;
-          const totalCamps = camps.length;
+          const luckyWins: any[] = prof?.luckyDraw?.wins || [];
+          let totalGiftUnits = 0;
+          let claimedGiftUnits = 0;
+          camps.forEach((cp) => {
+            if (Array.isArray(cp.gifts) && cp.gifts.length > 0) {
+              cp.gifts.forEach((g: any) => {
+                const qty = Math.max(1, Number(g.quantity) || 1);
+                const used = Math.min(qty, Math.max(0, Number(g.usedCount ?? (g.claimed ? qty : 0)) || 0));
+                totalGiftUnits += qty;
+                claimedGiftUnits += used;
+              });
+            } else {
+              totalGiftUnits += 1;
+              if (cp.claimed) claimedGiftUnits += 1;
+            }
+          });
+          const winTotal = luckyWins.length;
+          const winClaimed = luckyWins.filter((w) => w.claimed).length;
+          const totalAll = totalGiftUnits + winTotal;
+          const remainAll = Math.max(0, totalAll - (claimedGiftUnits + winClaimed));
 
           const perksHtml =
-            totalCamps > 0
+            camps.length > 0
               ? `<div class="space-y-1.5">
-                   <div class="text-[10.5px] font-bold ${remainCount > 0 ? 'text-amber-300' : 'text-emerald-300'}">
-                     ${remainCount > 0 ? `🎁 Còn ${remainCount}/${totalCamps} ưu đãi chưa dùng` : `✅ Đã nhận đủ ${totalCamps}/${totalCamps} chiến dịch`}
+                   <div class="text-[10.5px] font-bold ${remainAll > 0 ? 'text-amber-300' : 'text-emerald-300'}">
+                     ${remainAll > 0 ? `🎁 Còn ${remainAll}/${totalAll} quyền lợi chưa dùng` : `✅ Đã nhận đủ ${totalAll}/${totalAll} quyền lợi`}
                    </div>
                    <div class="flex flex-wrap gap-1">
                      ${camps
-                       .map(
-                         (cp) =>
-                           `<button
-                              type="button"
-                              data-cust-camp-claim
-                              data-row="${cp.rowIndex}"
-                              data-phone="${esc(prof.phoneNorm || c.phone)}"
-                              data-file="${esc(cp.fileId || '')}"
-                              data-sheet="${esc(cp.sheetName || '')}"
-                              data-want="${cp.claimed ? 'false' : 'true'}"
-                              data-cname="${esc(cp.campaignName)}"
-                              title="${esc(cp.offerLabel || `Giảm ${cp.discountPercent ?? 20}%`)}${cp.voucherValidUntil ? ` • Hạn quy đổi voucher: ${esc(cp.voucherValidUntil)}` : ''} — Bấm để ${cp.claimed ? 'hoàn tác' : 'xác nhận trao quà chiến dịch này'}"
-                              class="cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                                cp.claimed
-                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                                  : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
-                              }"
-                            >${cp.claimed ? '✅' : '🎁'} ${esc(cp.campaignName)} (${cp.discountPercent ?? 20}%${cp.voucherValidUntil ? ` • đến ${esc(cp.voucherValidUntil)}` : ''})</button>`,
-                       )
+                       .map((cp) => {
+                         const cpGifts: any[] = Array.isArray(cp.gifts) && cp.gifts.length > 0 ? cp.gifts : [];
+                         if (cpGifts.length > 0) {
+                           return cpGifts
+                             .map((g) => {
+                               const qty = Math.max(1, Number(g.quantity) || 1);
+                               const used = Math.min(qty, Math.max(0, Number(g.usedCount ?? (g.claimed ? qty : 0)) || 0));
+                               const done = used >= qty;
+                               const nextDelta = done ? -1 : 1;
+                               return `<button
+                                  type="button"
+                                  data-cust-gift-item
+                                  data-row="${cp.rowIndex}"
+                                  data-phone="${esc(prof?.phoneNorm || c.phone)}"
+                                  data-file="${esc(cp.fileId || '')}"
+                                  data-sheet="${esc(cp.sheetName || '')}"
+                                  data-row-camp="${esc(cp.campaignId || '')}"
+                                  data-gift-id="${esc(g.id)}"
+                                  data-gift-name="${esc(g.name)}"
+                                  data-delta="${nextDelta}"
+                                  title="${esc(cp.campaignName)} • ${esc(g.criteria || '')} — Bấm để ${done ? 'hoàn tác / giảm 1 lượt' : 'tích trao 1 lượt'}"
+                                  class="cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                                    done
+                                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                                      : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
+                                  }"
+                                >${done ? '✅' : '🎁'} ${esc(g.name)}${qty > 1 ? ` (${used}/${qty})` : ''}</button>`;
+                             })
+                             .join('');
+                         }
+                         return `<button
+                            type="button"
+                            data-cust-camp-claim
+                            data-row="${cp.rowIndex}"
+                            data-phone="${esc(prof?.phoneNorm || c.phone)}"
+                            data-file="${esc(cp.fileId || '')}"
+                            data-sheet="${esc(cp.sheetName || '')}"
+                            data-want="${cp.claimed ? 'false' : 'true'}"
+                            data-cname="${esc(cp.campaignName)}"
+                            title="${esc(cp.offerLabel || `Giảm ${cp.discountPercent ?? 20}%`)}${cp.voucherValidUntil ? ` • Hạn dùng: ${esc(cp.voucherValidUntil)}` : ''} — Bấm để ${cp.claimed ? 'hoàn tác' : 'xác nhận trao quà chiến dịch này'}"
+                            class="cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                              cp.claimed
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                                : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
+                            }"
+                          >${cp.claimed ? '✅' : '🎁'} ${esc(cp.campaignName)} (${cp.discountPercent ?? 20}%${cp.voucherValidUntil ? ` • đến ${esc(cp.voucherValidUntil)}` : ''})</button>`;
+                       })
                        .join('')}
                    </div>
                  </div>`
               : `<span class="text-[11px] text-muted">${esc(c.note || 'Chưa tham gia chiến dịch khảo sát')}</span>`;
 
-          const luckyWins: any[] = prof?.luckyDraw?.wins || [];
           const winBadges =
             luckyWins.length > 0
               ? luckyWins
                   .map(
                     (w) =>
-                      `<div class="inline-block rounded-full border ${w.claimed ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : 'border-yellow-400/60 bg-yellow-400/20 text-yellow-300'} px-2 py-0.5 text-[10px] font-bold">🏆 ${esc(w.rankLabel)} (${esc(w.drawDate)}) • ${w.claimed ? 'Đã trao' : (w.isOverdue ? 'Quá hạn' : `Còn ${w.daysLeft}ng`)}</div>`,
+                      `<button type="button" data-cust-win-claim data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="${w.claimed ? 'false' : 'true'}" data-label="${esc(`${w.rankLabel} (${w.drawDate})`)}" title="Bấm để ${w.claimed ? 'hoàn tác trao giải' : 'xác nhận đã trao giải này'}" class="mr-1 mt-1 inline-block cursor-pointer rounded-full border ${w.claimed ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25' : 'border-yellow-400/60 bg-yellow-400/20 text-yellow-300 hover:bg-yellow-400/35'} px-2 py-0.5 text-[10px] font-bold">🏆 ${esc(w.rankLabel)} (${esc(w.drawDate)}) • ${w.claimed ? '✅ Đã trao' : (w.isOverdue ? 'Quá hạn' : `Còn ${w.daysLeft}ng`)}</button>`,
                   )
                   .join(' ')
               : c.winStatus
@@ -8262,6 +8335,76 @@ const catalogItems = sortGalleryNewestFirst(
         `;
         })
         .join('');
+
+      tbody.querySelectorAll<HTMLButtonElement>('[data-cust-gift-item]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const delta = Number(btn.dataset.delta || '1');
+          const gName = btn.dataset.giftName || 'quà tặng';
+          if (delta < 0 && !confirm(`Hoàn tác / giảm 1 lượt trao món "${gName}"?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({
+              action: 'surveyClaimGiftItem',
+              data: {
+                rowIndex: Number(btn.dataset.row),
+                phone: btn.dataset.phone || '',
+                fileId: btn.dataset.file || '',
+                sheetName: btn.dataset.sheet || '',
+                rowCampaignId: btn.dataset.rowCamp || '',
+                giftId: btn.dataset.giftId || '',
+                delta,
+              },
+            });
+            if (state?.survey) {
+              if (res.stats) state.survey.stats = res.stats;
+              if (res.bySource) state.survey.bySource = res.bySource;
+              if (Array.isArray(res.customerProfiles)) state.survey.customerProfiles = res.customerProfiles;
+              if (Array.isArray(res.responses)) state.survey.responses = res.responses;
+              if (Array.isArray(res.winners)) {
+                state.survey.winners = res.winners;
+                state.winners = res.winners;
+              }
+            }
+            renderCustomers();
+            renderSurveyAdminTab();
+            toast(delta > 0 ? `✅ Đã tích trao "${gName}"!` : `↩ Đã hoàn tác "${gName}"`);
+          } catch (err: any) {
+            btn.disabled = false;
+            toast(`❌ ${err.message}`);
+          }
+        });
+      });
+
+      tbody.querySelectorAll<HTMLButtonElement>('[data-cust-win-claim]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const next = btn.dataset.next === 'true';
+          const lbl = btn.dataset.label || 'giải Bốc thăm';
+          if (!next && !confirm(`Hoàn tác trạng thái đã trao "${lbl}" về Chưa trao?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({
+              action: 'luckyClaimWinnerPrize',
+              data: {
+                historyRowIndex: Number(btn.dataset.hrow),
+                rank: Number(btn.dataset.rank),
+                claimed: next,
+              },
+            });
+            if (Array.isArray(res.winners)) {
+              state.winners = res.winners;
+              if (state.survey) state.survey.winners = res.winners;
+            }
+            const ws = await apiPost({ action: 'surveyGetAll' });
+            if (ws?.ok) state.survey = ws;
+            renderCustomers();
+            renderSurveyAdminTab();
+            toast(next ? `🏆 Đã xác nhận trao ${lbl}!` : `↩ Đã hoàn tác ${lbl}`);
+          } catch (err: any) {
+            btn.disabled = false;
+            toast(`❌ ${err.message}`);
+          }
+        });
+      });
 
       tbody.querySelectorAll<HTMLButtonElement>('[data-cust-camp-claim]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -8690,6 +8833,7 @@ const catalogItems = sortGalleryNewestFirst(
           autoReset: (document.getElementById('lk-auto-reset') as HTMLInputElement).checked,
           allowDupEmail: (document.getElementById('lk-dup-email') as HTMLInputElement).checked,
           crossEnrollEnabled: Boolean((document.getElementById('lk-cross-enroll') as HTMLInputElement | null)?.checked ?? true),
+          luckyCrossEnrollSurvey: Boolean((document.getElementById('lk-cross-to-survey') as HTMLInputElement | null)?.checked ?? false),
           folderName: (document.getElementById('lk-folder-name') as HTMLInputElement).value,
           maxRows: Number((document.getElementById('lk-max-rows') as HTMLInputElement).value),
           claimMonths: Number((document.getElementById('lk-claim-months') as HTMLInputElement).value),
@@ -8708,7 +8852,7 @@ const catalogItems = sortGalleryNewestFirst(
         if (res.drawCycle) state.drawCycle = res.drawCycle;
         window.dispatchEvent(
           new CustomEvent('itsme:cross-enroll-synced', {
-            detail: { enabled: payload.crossEnrollEnabled },
+            detail: { enabled: payload.crossEnrollEnabled, luckyToSurvey: payload.luckyCrossEnrollSurvey },
           }),
         );
         clearPublicSiteCaches();

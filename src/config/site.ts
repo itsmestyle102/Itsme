@@ -230,6 +230,13 @@ export interface SurveyQuestionItem {
   options?: Array<{ value: string; label: string }>;
 }
 
+export interface SurveyInternalGiftItem {
+  id: string;
+  name: string;
+  criteria: string;
+  quantity: number;
+}
+
 export interface SurveyCampaignRecord {
   id: string;
   name: string;
@@ -290,12 +297,14 @@ export interface SurveyConfig {
   discountPercent?: number;
   offerLabel?: string;
   offerRule?: string;
+  internalGifts?: SurveyInternalGiftItem[];
   autoOpenByLink: boolean;
   preventDuplicatePhone: boolean;
   requirePhone: boolean;
   requireEmail: boolean;
   requireBirthday: boolean;
   crossEnrollLuckyDraw: boolean;
+  luckyCrossEnrollSurvey?: boolean;
   badgeText: string;
   floatingTitle: string;
   floatingSub: string;
@@ -355,12 +364,14 @@ export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
   discountPercent: 20,
   offerLabel: 'Giảm 20% trên tổng hóa đơn',
   offerRule: 'Áp dụng cho mỗi đơn hàng riêng biệt',
+  internalGifts: [],
   autoOpenByLink: true,
   preventDuplicatePhone: true,
   requirePhone: true,
   requireEmail: false,
   requireBirthday: true,
   crossEnrollLuckyDraw: true,
+  luckyCrossEnrollSurvey: false,
   badgeText: 'Quà 230K',
   floatingTitle: 'Khảo sát 30s • Nhận quà 230K',
   floatingSub: '100% nhận quà bí mật tại 80 Bà Triệu',
