@@ -70,7 +70,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <!-- Privacy Shield Idle State (Shown whenever search input is empty!) -->
       <div
         id="svm-ql-privacy-idle"
-        class="flex min-h-[46vh] flex-col items-center justify-center rounded-2xl border border-dashed border-rule bg-paper-2/55 px-6 py-12 text-center"
+        class="flex min-h-[64dvh] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-rule bg-paper-2/55 px-4 py-10 text-center sm:px-6"
       >
         <div class="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/12 text-3xl shadow-inner">
           🛡️
@@ -102,12 +102,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     </section>
   )}
 
-  <!-- ==================== MANAGEMENT & STATS WORKSPACE (Inline on /admin; Hidden Separate Window on /ql!) ==================== -->
+  <!-- ==================== MANAGEMENT & STATS WORKSPACE (Inline on /admin; True Full-Screen Window on /ql!) ==================== -->
   <div
     id="svm-mgmt-shell"
     class={isQl
-      ? 'fixed inset-0 z-[80] hidden items-center justify-center bg-black/82 p-2 backdrop-blur-sm sm:p-4'
-      : 'space-y-4'}
+      ? 'fixed inset-0 z-[200] hidden h-[100dvh] w-screen max-w-none flex-col overflow-hidden bg-paper text-ink'
+      : 'w-full max-w-none space-y-4'}
     role={isQl ? 'dialog' : undefined}
     aria-modal={isQl ? 'true' : undefined}
     aria-label={isQl ? 'Cửa sổ Quản lý & Thống kê Quà tặng' : undefined}
@@ -115,31 +115,31 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     <div
       id="svm-mgmt-dialog"
       class={isQl
-        ? 'flex max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-amber-400/50 bg-paper shadow-2xl'
-        : 'space-y-4'}
+        ? 'flex h-full w-full max-w-none flex-col overflow-hidden bg-paper'
+        : 'w-full max-w-none space-y-4'}
     >
       {isQl && (
-        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-2/95 px-4 py-3 backdrop-blur-md">
+        <div class="sticky top-0 z-20 flex w-full shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-400/40 bg-paper-2 px-3 py-2.5 shadow-md sm:px-5 lg:px-6">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-lg" aria-hidden="true">📊</span>
-            <strong class="font-display text-sm font-semibold text-ink sm:text-base">
+            <strong class="font-display text-sm font-semibold text-ink sm:text-base lg:text-lg">
               Cửa&nbsp;sổ Quản&nbsp;lý &amp; Thống&nbsp;kê Tổng&nbsp;hợp
             </strong>
-            <span class="rounded-full border border-amber-400/45 bg-amber-400/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-300">
+            <span class="hidden rounded-full border border-amber-400/45 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 sm:inline-flex">
               Riêng&nbsp;tư — Chỉ mở khi Quản&nbsp;lý kiểm&nbsp;tra
             </span>
           </div>
           <button
             id="svm-ql-mgmt-close"
             type="button"
-            class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3.5 py-1.5 text-xs font-bold text-amber-300 transition-colors hover:bg-amber-400/30"
+            class="cursor-pointer rounded-full border border-amber-400/70 bg-amber-400/20 px-4 py-1.5 text-xs font-extrabold text-amber-200 transition-colors hover:bg-amber-400 hover:text-stone-950 sm:text-sm"
           >
-            ✕ Đóng cửa&nbsp;sổ (Esc)
+            ✕ Đóng &amp; về Quầy (Esc)
           </button>
         </div>
       )}
 
-      <div class={isQl ? 'flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4' : 'space-y-4'}>
+      <div class={isQl ? 'w-full max-w-none flex-1 overflow-y-auto px-2.5 py-3 sm:px-4 lg:px-6 space-y-4' : 'w-full max-w-none space-y-4'}>
   <!-- Top Action, Campaign Selector & Status Strip -->
   <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/8 p-3.5 sm:p-4">
     <div class="min-w-0 flex-1 space-y-1.5">
@@ -323,43 +323,48 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     </button>
   </div>
 
-  <!-- Sub-Navigation Pills (5 Clear Sections — Editor & Campaign History front and center!) -->
-  <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-rule bg-paper-2/80 p-1.5">
+  <!-- Sub-Navigation Pills (5 Clear Sections — Spread Full Width Edge-to-Edge across all screens!) -->
+  <div class="grid w-full grid-cols-2 gap-1.5 rounded-xl border border-rule bg-paper-2/85 p-1.5 sm:grid-cols-3 lg:grid-cols-5">
     <button
       type="button"
       data-svm-subtab="checkin"
-      class="svm-subtab is-active cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+      class="svm-subtab is-active flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
     >
-      🎯 Đối chiếu 1 chạm &amp; Danh sách KH
+      <span>🎯</span>
+      <span>Đối chiếu 1&nbsp;chạm &amp; Danh&nbsp;sách KH</span>
     </button>
     <button
       type="button"
       data-svm-subtab="config"
-      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+      class="svm-subtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
     >
-      ✏️ {isAdmin ? 'Sửa câu hỏi, Bắt buộc & Chiến dịch' : 'Xem cấu hình Form hiện tại'}
+      <span>✏️</span>
+      <span>{isAdmin ? 'Sửa câu hỏi, Bắt buộc & Chiến dịch' : 'Xem cấu hình Form hiện tại'}</span>
     </button>
     <button
       type="button"
       data-svm-subtab="campaigns"
-      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+      class="svm-subtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
     >
-      📅 Lịch sử Chiến dịch
-      <span id="svm-camp-count-pill" class="ml-1 rounded-full bg-paper/70 px-1.5 py-0.2 text-[10px]">1</span>
+      <span>📅</span>
+      <span>Lịch sử Chiến&nbsp;dịch</span>
+      <span id="svm-camp-count-pill" class="rounded-full bg-paper/70 px-1.5 py-0.5 text-[10px]">1</span>
     </button>
     <button
       type="button"
       data-svm-subtab="report"
-      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+      class="svm-subtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
     >
-      📊 Báo cáo Nguồn &amp; Sinh nhật
+      <span>📊</span>
+      <span>Báo cáo Nguồn &amp; Sinh&nbsp;nhật</span>
     </button>
     <button
       type="button"
       data-svm-subtab="links"
-      class="svm-subtab cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+      class="svm-subtab col-span-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:col-span-2 sm:text-sm lg:col-span-1"
     >
-      🔗 Link Cố định &amp; Mã QR
+      <span>🔗</span>
+      <span>Link Cố&nbsp;định &amp; Mã&nbsp;QR</span>
     </button>
   </div>
 
@@ -1250,6 +1255,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const qlResultsWrap = document.getElementById('svm-ql-results-container');
     const mgmtShell = document.getElementById('svm-mgmt-shell');
     const qlMgmtCloseBtn = document.getElementById('svm-ql-mgmt-close');
+    const mgmtScope: ParentNode = mgmtShell || root;
+
+    // Portal /ql Management Modal directly to document.body (z-[200]) so it sits strictly ABOVE <header> & <footer>!
+    if (mode === 'ql' && mgmtShell && mgmtShell.parentElement !== document.body) {
+      document.querySelectorAll('#svm-mgmt-shell[data-portaled="true"]').forEach((stale) => {
+        if (stale !== mgmtShell) stale.remove();
+      });
+      mgmtShell.dataset.portaled = 'true';
+      document.body.appendChild(mgmtShell);
+    }
 
     function isMgmtModalOpen(): boolean {
       return mode === 'ql' && Boolean(mgmtShell && !mgmtShell.classList.contains('hidden'));
@@ -1272,11 +1287,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     qlMgmtCloseBtn?.addEventListener('click', closeManagementModal);
-    if (mode === 'ql' && mgmtShell) {
-      mgmtShell.addEventListener('click', (e) => {
-        if (e.target === mgmtShell) closeManagementModal();
-      });
-    }
 
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || mode !== 'ql') return;
@@ -1377,15 +1387,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     function switchSubtab(name: string) {
-      root.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
+      mgmtScope.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.svmSubtab === name);
       });
-      root.querySelectorAll<HTMLElement>('[data-svm-panel]').forEach((p) => {
+      mgmtScope.querySelectorAll<HTMLElement>('[data-svm-panel]').forEach((p) => {
         p.classList.toggle('hidden', p.dataset.svmPanel !== name);
       });
     }
 
-    root.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
+    mgmtScope.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
       b.addEventListener('click', () => {
         if (b.dataset.svmSubtab) switchSubtab(b.dataset.svmSubtab);
       });
@@ -1393,7 +1403,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     quickEditBtn?.addEventListener('click', () => switchSubtab('config'));
 
-    root.querySelectorAll<HTMLButtonElement>('[data-svm-kpi-filter]').forEach((btn) => {
+    mgmtScope.querySelectorAll<HTMLButtonElement>('[data-svm-kpi-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const k = btn.dataset.svmKpiFilter;
         filterMonth.value = 'all';
@@ -3189,7 +3199,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
     });
 
-    root.querySelectorAll<HTMLButtonElement>('[data-voucher-preset]').forEach((btn) => {
+    mgmtScope.querySelectorAll<HTMLButtonElement>('[data-voucher-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [v, u] = String(btn.dataset.voucherPreset || '1:years').split(':');
         const valEl = document.getElementById('svcfg-voucher-val') as HTMLInputElement | null;
@@ -3644,6 +3654,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (scheduleTickTimer !== null) window.clearInterval(scheduleTickTimer);
         document.removeEventListener('keydown', onGlobalKeyDown);
         document.body.style.overflow = '';
+        if (mode === 'ql' && mgmtShell && mgmtShell.dataset.portaled === 'true') {
+          mgmtShell.remove();
+        }
       },
       { once: true },
     );
