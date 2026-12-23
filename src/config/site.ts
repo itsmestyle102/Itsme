@@ -9,6 +9,68 @@ export interface SeoKeywordTiers {
   tier3: string[];
 }
 
+export interface WebsiteDisplayCopyConfig {
+  promoToastCtaVi: string;
+  promoToastCtaEn: string;
+  promoToastCtaUrl: string;
+  promoToastTabVi: string;
+  promoToastTabEn: string;
+  brandSloganVi: string;
+  brandSloganEn: string;
+  headerTaglineVi: string;
+  headerTaglineEn: string;
+  footerStoryVi: string;
+  footerStoryEn: string;
+  luckyDockBtnVi: string;
+  luckyDockBtnEn: string;
+  luckyDockWinnersVi: string;
+  luckyDockWinnersEn: string;
+  luckyModalTitleVi: string;
+  luckyModalTitleEn: string;
+  luckyModalSubtitleVi: string;
+  luckyModalSubtitleEn: string;
+  luckySubmitBtnVi: string;
+  luckySubmitBtnEn: string;
+  luckyThankYouBadgeVi: string;
+  luckyThankYouBadgeEn: string;
+  luckyThankYouNoteVi: string;
+  luckyThankYouNoteEn: string;
+}
+
+export const DEFAULT_WEBSITE_COPY: WebsiteDisplayCopyConfig = {
+  promoToastCtaVi: 'Nhắn Zalo nhận ưu đãi →',
+  promoToastCtaEn: 'Claim on Zalo →',
+  promoToastCtaUrl: '',
+  promoToastTabVi: 'Ưu đãi',
+  promoToastTabEn: 'Promo',
+  brandSloganVi: 'Nuông chiều mọi cá tính',
+  brandSloganEn: 'Pampering every personality',
+  headerTaglineVi: 'In áo DTG theo yêu cầu',
+  headerTaglineEn: 'Custom DTG Printing',
+  footerStoryVi:
+    'Tại Itsme, chúng mình tin rằng chiếc áo đẹp nhất là chiếc áo nói lên đúng con người bạn.\nChỉ cần chia sẻ ý tưởng — từ câu nói tâm đắc, nhân vật yêu thích đến bức ảnh kỷ niệm.\nĐội ngũ Itsme sẽ thiết kế miễn phí cho đến khi bạn thật sự ưng ý.\nCông nghệ in DTG trực tiếp lên vải cho hình in sắc nét, mềm mịn và bền màu.\nNhận in từ 1 chiếc đến đồng phục nhóm tại 80 Bà Triệu, TP. Huế.',
+  footerStoryEn:
+    'At Itsme, we believe the best shirt is one that truly expresses who you are.\nShare your idea — a quote, favorite character, or cherished photo — and we design it free until you love every detail.\nDirect-to-Garment (DTG) printing delivers sharp, soft, breathable prints from 1 tee to full group sets.\nVisit our studio at 80 Ba Trieu, Hue City.',
+  luckyDockBtnVi: 'Bốc thăm trúng quà',
+  luckyDockBtnEn: 'Lucky Draw',
+  luckyDockWinnersVi: 'Kết quả tuần',
+  luckyDockWinnersEn: 'Weekly Results',
+  luckyModalTitleVi: 'Bốc Thăm Trúng Quà ITSME',
+  luckyModalTitleEn: 'ITSME Weekly Lucky Draw',
+  luckyModalSubtitleVi:
+    'Quay số tự động vào Thứ 6 hàng tuần.\nMã dự thưởng có giá trị suốt {validYears} năm!',
+  luckyModalSubtitleEn:
+    'Automatic weekly draw every Friday.\nYour lucky code stays valid for {validYears} full year!',
+  luckySubmitBtnVi: '🎉 Bốc thăm & Nhận mã số qua Email!',
+  luckySubmitBtnEn: '🎉 Register & Get My Lucky Code via Email!',
+  luckyThankYouBadgeVi: '🎊 Đăng ký tham gia bốc thăm thành công!',
+  luckyThankYouBadgeEn: '🎊 Registration Confirmed!',
+  luckyThankYouNoteVi:
+    'Mã dự thưởng đã được gửi về email {email}{validUntilText}.\nHãy ghé website Thứ 6 hàng tuần để đối chiếu kết quả nhé!',
+  luckyThankYouNoteEn:
+    'Your lucky code has been sent to {email}.\nKeep this code and revisit every Friday to check winning numbers!',
+};
+
 export interface SiteMarketingConfig {
   announcement: {
     enabled: boolean;
@@ -41,6 +103,7 @@ export interface SiteMarketingConfig {
     vi: string;
     en: string;
   };
+  webCopy?: Partial<WebsiteDisplayCopyConfig>;
   synonyms: SynonymRule[];
 }
 
@@ -212,6 +275,18 @@ export interface SurveyConfig {
   resumedAt?: string;
   voucherValidityValue?: number;
   voucherValidityUnit?: 'days' | 'months' | 'years';
+  dockCountdownTodayLabel?: string;
+  dockCountdownDaysLabel?: string;
+  dockCountdownLastDayLabel?: string;
+  modalCountdownPrefix?: string;
+  modalCountdownTodayTemplate?: string;
+  modalCountdownDaysTemplate?: string;
+  modalCountdownLastDayTemplate?: string;
+  giftValidityTextTemplate?: string;
+  showGiftValidityNote?: boolean;
+  successBadgeText?: string;
+  successDuplicateBadgeText?: string;
+  successGiftNoteText?: string;
   discountPercent?: number;
   offerLabel?: string;
   offerRule?: string;
@@ -264,6 +339,19 @@ export const DEFAULT_SURVEY_CONFIG: SurveyConfig = {
   resumedAfterExpiry: false,
   voucherValidityValue: 1,
   voucherValidityUnit: 'years',
+  dockCountdownTodayLabel: 'Hôm nay • {hms}',
+  dockCountdownDaysLabel: 'Còn {days} ngày • {hms}',
+  dockCountdownLastDayLabel: 'Ngày cuối • {hms}',
+  modalCountdownPrefix: '⏱️ Đếm ngược hôm nay',
+  modalCountdownTodayTemplate: '⏱️ Đếm ngược 24h hôm nay ({today}): {hms}',
+  modalCountdownDaysTemplate: '⏱️ Còn {days} ngày (đến hết {endDate}) • Đếm ngược hôm nay: {hms}',
+  modalCountdownLastDayTemplate: '🔥 Ngày cuối chiến dịch ({endDate}) • Đếm ngược hôm nay: {hms}',
+  giftValidityTextTemplate: '🎁 Quà tặng có giá trị sử dụng trong {duration} (hạn đến {validUntil})',
+  showGiftValidityNote: true,
+  successBadgeText: '🎉 HOÀN TẤT KHẢO SÁT THÀNH CÔNG!',
+  successDuplicateBadgeText: '💎 THÔNG TIN CỦA BẠN ĐÃ ĐƯỢC GHI NHẬN TRƯỚC ĐÓ!',
+  successGiftNoteText:
+    '🎁 Quà tặng của bạn đã được lưu theo Mã Khách Hàng.\nThời hạn sử dụng quà tặng: {duration} (hạn đến {validUntil}).',
   discountPercent: 20,
   offerLabel: 'Giảm 20% trên tổng hóa đơn',
   offerRule: 'Áp dụng cho mỗi đơn hàng riêng biệt',
@@ -340,9 +428,9 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
   surveyVi: {
     subject: 'ITSME — Xác nhận {campaignName} & Mã khách hàng của bạn: {code}',
     intro:
-      'Cảm ơn bạn đã hoàn thành {campaignName} tại ITSME.\nMã {code} dưới đây vừa là mã nhận quà khảo sát, vừa là mã Bốc Thăm May Mắn và Mã Khách Hàng thân thiết được ITSME lưu giữ nhiều năm:',
+      'Cảm ơn bạn đã hoàn thành {campaignName} tại ITSME.\nMã {code} dưới đây vừa là mã nhận quà tặng, vừa là mã Bốc Thăm May Mắn và Mã Khách Hàng thân thiết được ITSME lưu giữ nhiều năm:',
     rulesOrGuide:
-      '{replyMessage}\nƯu đãi đi kèm chiến dịch: {offerText}.\nThời hạn quy đổi voucher: {voucherValidityText}.\nKhi ghé {storeAddress} nhận quà hoặc sử dụng ưu đãi, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code} (không bắt buộc 4 số cuối).\nMã {code} đồng thời được kích hoạt cho các kỳ ưu đãi & Bốc Thăm May Mắn tại {website}.',
+      '{replyMessage}\nThời hạn sử dụng quà tặng: {giftValidityText}.\nKhi ghé {storeAddress} nhận quà tặng, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code}.\nMã {code} đồng thời được kích hoạt cho các chương trình quà tặng & Bốc Thăm May Mắn tại {website}.',
     footer: 'Zalo / Hotline: {zalo} • Email: {companyEmail} • {storeAddress}',
   },
 };
@@ -454,6 +542,7 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
     vi: '🎁 Giảm 10% khi in từ 2 áo trở lên.\nNhắn Zalo 039 235 0929 để nhận ưu đãi ngay!',
     en: '🎁 10% OFF on 2+ custom tees.\nMessage Zalo 039 235 0929 to claim now!',
   },
+  webCopy: { ...DEFAULT_WEBSITE_COPY },
   synonyms: [
     { triggers: ['hue', 'co do', 'dai noi', 'song huong', 'trang tien', 'bun bo', 'luu niem'], expandsTo: 'huế việt nam local pride hue vietnam' },
     { triggers: ['cafe', 'coffee', 'ca phe muoi', 'tra sua', 'matcha', 'do an', 'pho', 'banh mi'], expandsTo: 'ẩm thực cà phê food coffee' },

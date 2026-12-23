@@ -1930,7 +1930,7 @@ const catalogItems = sortGalleryNewestFirst(
               <code class="mx-1 text-accent">&#123;zalo&#125;</code>
               <code class="mx-1 text-accent">&#123;website&#125;</code>
               <code class="mx-1 text-accent">&#123;companyEmail&#125;</code>
-              <span class="text-emerald-300">(Email Khảo sát có thêm: <code>&#123;campaignName&#125;</code> <code>&#123;offerText&#125;</code> <code>&#123;discountPercent&#125;</code> <code>&#123;replyMessage&#125;</code>)</span>
+              <span class="text-emerald-300">(Email Khảo sát có thêm: <code>&#123;campaignName&#125;</code> <code>&#123;giftValidityText&#125;</code> <code>&#123;giftValidUntil&#125;</code> <code>&#123;replyMessage&#125;</code> — tự ẩn chữ "Voucher" &amp; % nội bộ)</span>
               <span class="text-amber-300">(Email Trúng giải có thêm: <code>&#123;rank&#125;</code> <code>&#123;prize&#125;</code> <code>&#123;drawDate&#125;</code> <code>&#123;deadline&#125;</code>)</span>
             </div>
           </div>
@@ -2300,6 +2300,26 @@ const catalogItems = sortGalleryNewestFirst(
                 <label class="adm-label"><span class="lang-vi">Nội dung ưu đãi nổi (EN)</span><span class="lang-en">Promo Toast (EN)</span></label>
                 <textarea id="mk-toast-en" rows="2" class="adm-input"></textarea>
               </div>
+              <div>
+                <label class="adm-label"><span class="lang-vi">Chữ nút bấm CTA trên hộp ưu đãi (VI)</span><span class="lang-en">Promo Toast CTA Button (VI)</span></label>
+                <input id="wc-toast-cta-vi" type="text" class="adm-input" placeholder="Nhắn Zalo nhận ưu đãi →" />
+              </div>
+              <div>
+                <label class="adm-label"><span class="lang-vi">Chữ nút bấm CTA (EN)</span><span class="lang-en">Promo Toast CTA Button (EN)</span></label>
+                <input id="wc-toast-cta-en" type="text" class="adm-input" placeholder="Claim on Zalo →" />
+              </div>
+              <div>
+                <label class="adm-label"><span class="lang-vi">Nhãn thẻ khi thu gọn sang cạnh trái (VI)</span><span class="lang-en">Minimized Edge Tab (VI)</span></label>
+                <input id="wc-toast-tab-vi" type="text" class="adm-input" placeholder="Ưu đãi" />
+              </div>
+              <div>
+                <label class="adm-label"><span class="lang-vi">Nhãn thẻ thu gọn (EN)</span><span class="lang-en">Minimized Edge Tab (EN)</span></label>
+                <input id="wc-toast-tab-en" type="text" class="adm-input" placeholder="Promo" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="adm-label"><span class="lang-vi">Link nút CTA trên hộp ưu đãi (để trống = tự dùng link Zalo shop)</span><span class="lang-en">Promo Toast CTA URL (blank = default Zalo)</span></label>
+                <input id="wc-toast-cta-url" type="url" class="adm-input" placeholder="https://zalo.me/..." />
+              </div>
             </div>
           </div>
         </div>
@@ -2356,12 +2376,137 @@ const catalogItems = sortGalleryNewestFirst(
               <input id="fs-end-raw" type="text" class="adm-input" placeholder="2026-12-31 23:59" />
             </div>
             <div>
-              <label class="adm-label"><span class="lang-vi">Nhãn đếm ngược (VI)</span><span class="lang-en">Label (VI)</span></label>
+              <label class="adm-label"><span class="lang-vi">Nhãn đếm ngược (VI — hỗ trợ &#123;days&#125;, &#123;hms&#125;)</span><span class="lang-en">Label (VI)</span></label>
               <input id="fs-label-vi" type="text" class="adm-input" placeholder="Ưu đãi kết thúc sau" />
             </div>
             <div>
               <label class="adm-label"><span class="lang-vi">Nhãn đếm ngược (EN)</span><span class="lang-en">Label (EN)</span></label>
               <input id="fs-label-en" type="text" class="adm-input" placeholder="Sale ends in" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/35 bg-paper px-3 py-2 text-xs">
+            <span class="text-[10.5px] font-bold uppercase text-amber-300">Xem trước đồng hồ:</span>
+            <span id="fs-live-preview" class="rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">⏳ Ưu đãi kết thúc sau: 02 ngày 12:34:56</span>
+          </div>
+        </div>
+
+        <!-- 6. Toàn bộ Chữ hiển thị ngoài Website (Slogan, Chân trang & Bốc Thăm May Mắn) -->
+        <div class="rounded-2xl border border-violet-400/40 bg-violet-500/8 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-violet-300">
+                ✍️ <span class="lang-vi">6. Toàn bộ Chữ hiển thị ngoài Website (Slogan, Chân trang &amp; Lời cảm ơn Bốc thăm)</span>
+                <span class="lang-en">6. All Public Website Copy (Slogan, Footer Story &amp; Lucky Draw Copy)</span>
+                <AdminTooltip
+                  vi="Chỉnh sửa trực tiếp câu chữ hiển thị trên thanh đầu trang, câu chuyện chân trang và toàn bộ nút bấm / tiêu đề / lời chúc mừng của hộp Bốc Thăm May Mắn mà không cần đụng code."
+                  en="Edit header slogan, footer brand story, and all Lucky Draw buttons, headings, and thank-you messages without touching code."
+                />
+              </h2>
+              <p class="mt-0.5 text-xs text-muted">
+                Đồng bộ 2 chiều qua <code>Sheet 05 (B63)</code> &amp; Cloudflare Edge — đổi chiến dịch là cập nhật tức thì ngoài Web!
+              </p>
+            </div>
+            <button
+              id="wc-reset-defaults-btn"
+              type="button"
+              class="cursor-pointer rounded-full border border-violet-400/50 bg-paper px-3 py-1 text-xs font-semibold text-violet-300 hover:bg-violet-500/20"
+            >
+              ↺ Khôi phục chữ mặc định
+            </button>
+          </div>
+
+          <!-- 6A. Brand Slogan, Header Tagline & Footer Story -->
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label class="adm-label"><span class="lang-vi">Slogan thương hiệu (VI — đầu &amp; chân trang)</span><span class="lang-en">Brand Slogan (VI)</span></label>
+              <input id="wc-slogan-vi" type="text" class="adm-input" placeholder="Nuông chiều mọi cá tính" />
+            </div>
+            <div>
+              <label class="adm-label"><span class="lang-vi">Slogan thương hiệu (EN)</span><span class="lang-en">Brand Slogan (EN)</span></label>
+              <input id="wc-slogan-en" type="text" class="adm-input" placeholder="Pampering every personality" />
+            </div>
+            <div>
+              <label class="adm-label"><span class="lang-vi">Dòng mô tả góc phải đầu trang (VI)</span><span class="lang-en">Header Tagline (VI)</span></label>
+              <input id="wc-tagline-vi" type="text" class="adm-input" placeholder="In áo DTG theo yêu cầu" />
+            </div>
+            <div>
+              <label class="adm-label"><span class="lang-vi">Dòng mô tả đầu trang (EN)</span><span class="lang-en">Header Tagline (EN)</span></label>
+              <input id="wc-tagline-en" type="text" class="adm-input" placeholder="Custom DTG Printing" />
+            </div>
+            <div>
+              <label class="adm-label"><span class="lang-vi">Câu chuyện thương hiệu ở Chân trang (VI — mỗi dòng 1 câu rõ nghĩa)</span><span class="lang-en">Footer Brand Story (VI)</span></label>
+              <textarea id="wc-footer-vi" rows="4" class="adm-input text-xs leading-relaxed"></textarea>
+            </div>
+            <div>
+              <label class="adm-label"><span class="lang-vi">Câu chuyện thương hiệu ở Chân trang (EN)</span><span class="lang-en">Footer Brand Story (EN)</span></label>
+              <textarea id="wc-footer-en" rows="4" class="adm-input text-xs leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <!-- 6B. Lucky Draw Public Copy & Thank-You Message -->
+          <div class="border-t border-rule/60 pt-4 space-y-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-accent">
+              🎁 Chữ nút nổi, tiêu đề &amp; lời cảm ơn hộp Bốc Thăm May Mắn
+            </p>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label class="adm-label">Nút nổi chính (VI)</label>
+                <input id="wc-lk-dock-vi" type="text" class="adm-input" placeholder="Bốc thăm trúng quà" />
+              </div>
+              <div>
+                <label class="adm-label">Nút nổi chính (EN)</label>
+                <input id="wc-lk-dock-en" type="text" class="adm-input" placeholder="Lucky Draw" />
+              </div>
+              <div>
+                <label class="adm-label">Nút kết quả tuần (VI)</label>
+                <input id="wc-lk-win-vi" type="text" class="adm-input" placeholder="Kết quả tuần" />
+              </div>
+              <div>
+                <label class="adm-label">Nút kết quả tuần (EN)</label>
+                <input id="wc-lk-win-en" type="text" class="adm-input" placeholder="Weekly Results" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <label class="adm-label">Tiêu đề hộp Bốc thăm (VI)</label>
+                <input id="wc-lk-title-vi" type="text" class="adm-input" placeholder="Bốc Thăm Trúng Quà ITSME" />
+              </div>
+              <div>
+                <label class="adm-label">Tiêu đề hộp Bốc thăm (EN)</label>
+                <input id="wc-lk-title-en" type="text" class="adm-input" placeholder="ITSME Weekly Lucky Draw" />
+              </div>
+              <div>
+                <label class="adm-label">Mô tả dưới tiêu đề (VI — dùng &#123;validYears&#125; cho số năm)</label>
+                <textarea id="wc-lk-sub-vi" rows="2" class="adm-input text-xs"></textarea>
+              </div>
+              <div>
+                <label class="adm-label">Mô tả dưới tiêu đề (EN — dùng &#123;validYears&#125;)</label>
+                <textarea id="wc-lk-sub-en" rows="2" class="adm-input text-xs"></textarea>
+              </div>
+              <div>
+                <label class="adm-label">Chữ nút Gửi đăng ký Bốc thăm (VI)</label>
+                <input id="wc-lk-submit-vi" type="text" class="adm-input" />
+              </div>
+              <div>
+                <label class="adm-label">Chữ nút Gửi đăng ký Bốc thăm (EN)</label>
+                <input id="wc-lk-submit-en" type="text" class="adm-input" />
+              </div>
+              <div>
+                <label class="adm-label text-emerald-300">🎊 Lời chúc mừng sau khi đăng ký (VI)</label>
+                <input id="wc-lk-ty-badge-vi" type="text" class="adm-input" />
+              </div>
+              <div>
+                <label class="adm-label text-emerald-300">🎊 Lời chúc mừng sau khi đăng ký (EN)</label>
+                <input id="wc-lk-ty-badge-en" type="text" class="adm-input" />
+              </div>
+              <div>
+                <label class="adm-label text-emerald-300">💌 Lời cảm ơn &amp; hướng dẫn sau khi đăng ký (VI — dùng &#123;email&#125;, &#123;validUntilText&#125;)</label>
+                <textarea id="wc-lk-ty-note-vi" rows="2" class="adm-input text-xs"></textarea>
+              </div>
+              <div>
+                <label class="adm-label text-emerald-300">💌 Lời cảm ơn &amp; hướng dẫn sau khi đăng ký (EN — dùng &#123;email&#125;)</label>
+                <textarea id="wc-lk-ty-note-en" rows="2" class="adm-input text-xs"></textarea>
+              </div>
             </div>
           </div>
         </div>
@@ -2372,7 +2517,7 @@ const catalogItems = sortGalleryNewestFirst(
             type="submit"
             class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md transition-opacity hover:opacity-90"
           >
-            💾 <span class="lang-vi">Lưu toàn bộ Marketing, SEO, Flash Sale &amp; Đồng nghĩa</span><span class="lang-en">Save All Marketing, SEO &amp; Flash Sale</span>
+            💾 <span class="lang-vi">Lưu toàn bộ Marketing, SEO, Flash Sale &amp; Chữ hiển thị Web</span><span class="lang-en">Save All Marketing, SEO, Flash Sale &amp; Web Copy</span>
           </button>
         </div>
       </form>
@@ -3788,7 +3933,7 @@ const catalogItems = sortGalleryNewestFirst(
 </style>
 
 <script>
-  import { DEFAULT_STORAGE_CONFIG } from '../config/site';
+  import { DEFAULT_STORAGE_CONFIG, DEFAULT_WEBSITE_COPY } from '../config/site';
   import { findStyleMeta } from '../data/styles';
   import { listSubPics, parseSubPicName, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { computeVoucherValidity } from '../utils/survey-schedule';
@@ -3950,6 +4095,7 @@ const catalogItems = sortGalleryNewestFirst(
             companyEmail: state.lucky?.companyEmail || defaultCompanyEmail,
           },
           flashSale: fs,
+          webCopy: state.webCopy || mk.webCopy || DEFAULT_WEBSITE_COPY,
         },
         promoLinks: (Array.isArray(state.promoLinks) ? state.promoLinks : []).filter((p: any) => p && p.enabled),
         pinnedDesigns: Array.isArray(state.pinned?.codes) ? state.pinned.codes : [],
@@ -6407,18 +6553,17 @@ const catalogItems = sortGalleryNewestFirst(
       const storeAddress = (document.getElementById('lk-store-address') as HTMLInputElement)?.value || 'Cửa hàng ITSME — 80 Bà Triệu, TP. Huế';
       const companyEmail = (document.getElementById('lk-company-email') as HTMLInputElement)?.value || defaultCompanyEmail;
 
+      const giftValidityInfo = computeVoucherValidity(state?.survey?.config);
       const vars: Record<string, string> = {
         name: kind === 'regEn' ? 'Alex Nguyen' : 'Nguyễn Minh Anh',
         code: 'ITSME-886699',
         phone: '039 235 0929',
         phoneLast4: '0929',
         campaignName: state?.survey?.config?.campaignName || 'Chiến dịch Khai trương 230K',
-        offerText: state?.survey?.config?.offerLabel
-          ? `${state.survey.config.offerLabel} (${state.survey.config.offerRule || 'Áp dụng cho mỗi đơn hàng riêng biệt'})`
-          : 'Giảm 20% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)',
-        discountPercent: String(state?.survey?.config?.discountPercent ?? 20),
-        voucherValidUntil: computeVoucherValidity(state?.survey?.config).validUntilDisplay,
-        voucherValidityText: computeVoucherValidity(state?.survey?.config).summaryVi,
+        giftValidUntil: giftValidityInfo.validUntilDisplay,
+        giftValidityText: giftValidityInfo.summaryVi,
+        voucherValidUntil: giftValidityInfo.validUntilDisplay,
+        voucherValidityText: giftValidityInfo.summaryVi,
         replyMessage: 'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k. Hãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
         validUntil: '22/12/2027',
         validYears,
@@ -6508,8 +6653,8 @@ const catalogItems = sortGalleryNewestFirst(
                 <div style="font-size:25px;font-weight:bold;letter-spacing:2.5px;color:#b45309;margin-top:4px;font-family:monospace;">${esc(vars.code)}</div>
                 <div style="font-size:12px;color:#475569;margin-top:6px;">Khi ghé cửa hàng, bạn chỉ cần báo <strong>Số điện thoại</strong>, <strong>Họ tên</strong> hoặc <strong>Mã KH ${esc(vars.code)}</strong>.</div>
               </div>
-              <div style="margin:12px 0;padding:10px 14px;background:#fefce8;border:1px solid #fde047;border-radius:10px;font-size:12.5px;color:#713f12;">
-                <strong>Ưu đãi ghi nhận cho chiến dịch này:</strong> ${esc(vars.offerText)}
+              <div style="margin:12px 0;padding:10px 14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;font-size:12.5px;color:#166534;">
+                <strong>Thời hạn sử dụng quà tặng:</strong> ${esc(vars.giftValidityText)}
               </div>
               <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(tpl.rulesOrGuide)}</div>
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
@@ -6849,6 +6994,56 @@ const catalogItems = sortGalleryNewestFirst(
       setVal('fs-end-raw', fs.endRaw || '');
       setVal('fs-label-vi', fs.labelVi || 'Ưu đãi kết thúc sau');
       setVal('fs-label-en', fs.labelEn || 'Sale ends in');
+
+      // Customizable Website & Lucky Draw Display Copy (stored in Sheet 05 B63)
+      const wc = { ...DEFAULT_WEBSITE_COPY, ...(mk.webCopy || {}), ...(state.webCopy || {}) };
+      setVal('wc-toast-cta-vi', wc.promoToastCtaVi);
+      setVal('wc-toast-cta-en', wc.promoToastCtaEn);
+      setVal('wc-toast-cta-url', wc.promoToastCtaUrl);
+      setVal('wc-toast-tab-vi', wc.promoToastTabVi);
+      setVal('wc-toast-tab-en', wc.promoToastTabEn);
+      setVal('wc-slogan-vi', wc.brandSloganVi);
+      setVal('wc-slogan-en', wc.brandSloganEn);
+      setVal('wc-tagline-vi', wc.headerTaglineVi);
+      setVal('wc-tagline-en', wc.headerTaglineEn);
+      setVal('wc-footer-vi', wc.footerStoryVi);
+      setVal('wc-footer-en', wc.footerStoryEn);
+      setVal('wc-lk-dock-vi', wc.luckyDockBtnVi);
+      setVal('wc-lk-dock-en', wc.luckyDockBtnEn);
+      setVal('wc-lk-win-vi', wc.luckyDockWinnersVi);
+      setVal('wc-lk-win-en', wc.luckyDockWinnersEn);
+      setVal('wc-lk-title-vi', wc.luckyModalTitleVi);
+      setVal('wc-lk-title-en', wc.luckyModalTitleEn);
+      setVal('wc-lk-sub-vi', wc.luckyModalSubtitleVi);
+      setVal('wc-lk-sub-en', wc.luckyModalSubtitleEn);
+      setVal('wc-lk-submit-vi', wc.luckySubmitBtnVi);
+      setVal('wc-lk-submit-en', wc.luckySubmitBtnEn);
+      setVal('wc-lk-ty-badge-vi', wc.luckyThankYouBadgeVi);
+      setVal('wc-lk-ty-badge-en', wc.luckyThankYouBadgeEn);
+      setVal('wc-lk-ty-note-vi', wc.luckyThankYouNoteVi);
+      setVal('wc-lk-ty-note-en', wc.luckyThankYouNoteEn);
+      updateFlashSalePreview();
+    }
+
+    function updateFlashSalePreview() {
+      const prev = document.getElementById('fs-live-preview');
+      if (!prev) return;
+      const lbl = ((document.getElementById('fs-label-vi') as HTMLInputElement | null)?.value || 'Ưu đãi kết thúc sau').trim();
+      const endRaw = ((document.getElementById('fs-end-raw') as HTMLInputElement | null)?.value || '').trim();
+      const endIso = endRaw ? (endRaw.includes('T') ? endRaw : endRaw.replace(' ', 'T') + '+07:00') : '';
+      const diff = endIso ? Date.parse(endIso) - Date.now() : NaN;
+      let d = 2, h = 12, m = 34, s = 56;
+      if (!isNaN(diff) && diff > 0) {
+        d = Math.floor(diff / 86400000);
+        h = Math.floor((diff % 86400000) / 3600000);
+        m = Math.floor((diff % 3600000) / 60000);
+        s = Math.floor((diff % 60000) / 1000);
+      }
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const hms = `${pad(h)}:${pad(m)}:${pad(s)}`;
+      prev.textContent = /\{hms\}|\{days\}/i.test(lbl)
+        ? lbl.replace(/\{days\}/gi, String(d)).replace(/\{hms\}/gi, hms)
+        : `⏳ ${lbl}: ${d > 0 ? `${d} ngày ` : ''}${hms}`;
     }
 
     // ==================== FLOATING PROMO / KOL LINKS (SHEET 07) ====================
@@ -7845,6 +8040,41 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('mk-ann-cta-vi')?.addEventListener('input', updateBannerPreview);
     document.getElementById('mk-hot-kw')?.addEventListener('input', updateHotKwPreview);
     document.getElementById('mk-add-syn-btn')?.addEventListener('click', () => appendSynonymRow('', '', ''));
+    document.getElementById('fs-label-vi')?.addEventListener('input', updateFlashSalePreview);
+    document.getElementById('fs-end-raw')?.addEventListener('input', updateFlashSalePreview);
+    document.getElementById('wc-reset-defaults-btn')?.addEventListener('click', () => {
+      const setV = (id: string, val: string) => {
+        const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (el) el.value = val;
+      };
+      const d = DEFAULT_WEBSITE_COPY;
+      setV('wc-toast-cta-vi', d.promoToastCtaVi);
+      setV('wc-toast-cta-en', d.promoToastCtaEn);
+      setV('wc-toast-cta-url', d.promoToastCtaUrl);
+      setV('wc-toast-tab-vi', d.promoToastTabVi);
+      setV('wc-toast-tab-en', d.promoToastTabEn);
+      setV('wc-slogan-vi', d.brandSloganVi);
+      setV('wc-slogan-en', d.brandSloganEn);
+      setV('wc-tagline-vi', d.headerTaglineVi);
+      setV('wc-tagline-en', d.headerTaglineEn);
+      setV('wc-footer-vi', d.footerStoryVi);
+      setV('wc-footer-en', d.footerStoryEn);
+      setV('wc-lk-dock-vi', d.luckyDockBtnVi);
+      setV('wc-lk-dock-en', d.luckyDockBtnEn);
+      setV('wc-lk-win-vi', d.luckyDockWinnersVi);
+      setV('wc-lk-win-en', d.luckyDockWinnersEn);
+      setV('wc-lk-title-vi', d.luckyModalTitleVi);
+      setV('wc-lk-title-en', d.luckyModalTitleEn);
+      setV('wc-lk-sub-vi', d.luckyModalSubtitleVi);
+      setV('wc-lk-sub-en', d.luckyModalSubtitleEn);
+      setV('wc-lk-submit-vi', d.luckySubmitBtnVi);
+      setV('wc-lk-submit-en', d.luckySubmitBtnEn);
+      setV('wc-lk-ty-badge-vi', d.luckyThankYouBadgeVi);
+      setV('wc-lk-ty-badge-en', d.luckyThankYouBadgeEn);
+      setV('wc-lk-ty-note-vi', d.luckyThankYouNoteVi);
+      setV('wc-lk-ty-note-en', d.luckyThankYouNoteEn);
+      toast('↺ Đã khôi phục toàn bộ chữ mặc định Website — bấm Lưu để cập nhật!');
+    });
 
     document.getElementById('em-clear-resend-btn')?.addEventListener('click', () => {
       const inp = document.getElementById('em-resend-key') as HTMLInputElement | null;
@@ -8547,23 +8777,60 @@ const catalogItems = sortGalleryNewestFirst(
           labelEn: (document.getElementById('fs-label-en') as HTMLInputElement)?.value || 'Sale ends in',
         };
 
-        // Lưu gộp Marketing + SEO + Đồng nghĩa + Flash Sale trong 1 request nguyên tử duy nhất!
-        const res = await apiPost({ action: 'adminSaveMarketing', data: payload, flashSale: fsPayload });
+        const gVal = (id: string) => ((document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value || '').trim();
+        const webCopyPayload = {
+          promoToastCtaVi: gVal('wc-toast-cta-vi') || DEFAULT_WEBSITE_COPY.promoToastCtaVi,
+          promoToastCtaEn: gVal('wc-toast-cta-en') || DEFAULT_WEBSITE_COPY.promoToastCtaEn,
+          promoToastCtaUrl: gVal('wc-toast-cta-url'),
+          promoToastTabVi: gVal('wc-toast-tab-vi') || DEFAULT_WEBSITE_COPY.promoToastTabVi,
+          promoToastTabEn: gVal('wc-toast-tab-en') || DEFAULT_WEBSITE_COPY.promoToastTabEn,
+          brandSloganVi: gVal('wc-slogan-vi') || DEFAULT_WEBSITE_COPY.brandSloganVi,
+          brandSloganEn: gVal('wc-slogan-en') || DEFAULT_WEBSITE_COPY.brandSloganEn,
+          headerTaglineVi: gVal('wc-tagline-vi') || DEFAULT_WEBSITE_COPY.headerTaglineVi,
+          headerTaglineEn: gVal('wc-tagline-en') || DEFAULT_WEBSITE_COPY.headerTaglineEn,
+          footerStoryVi: gVal('wc-footer-vi') || DEFAULT_WEBSITE_COPY.footerStoryVi,
+          footerStoryEn: gVal('wc-footer-en') || DEFAULT_WEBSITE_COPY.footerStoryEn,
+          luckyDockBtnVi: gVal('wc-lk-dock-vi') || DEFAULT_WEBSITE_COPY.luckyDockBtnVi,
+          luckyDockBtnEn: gVal('wc-lk-dock-en') || DEFAULT_WEBSITE_COPY.luckyDockBtnEn,
+          luckyDockWinnersVi: gVal('wc-lk-win-vi') || DEFAULT_WEBSITE_COPY.luckyDockWinnersVi,
+          luckyDockWinnersEn: gVal('wc-lk-win-en') || DEFAULT_WEBSITE_COPY.luckyDockWinnersEn,
+          luckyModalTitleVi: gVal('wc-lk-title-vi') || DEFAULT_WEBSITE_COPY.luckyModalTitleVi,
+          luckyModalTitleEn: gVal('wc-lk-title-en') || DEFAULT_WEBSITE_COPY.luckyModalTitleEn,
+          luckyModalSubtitleVi: gVal('wc-lk-sub-vi') || DEFAULT_WEBSITE_COPY.luckyModalSubtitleVi,
+          luckyModalSubtitleEn: gVal('wc-lk-sub-en') || DEFAULT_WEBSITE_COPY.luckyModalSubtitleEn,
+          luckySubmitBtnVi: gVal('wc-lk-submit-vi') || DEFAULT_WEBSITE_COPY.luckySubmitBtnVi,
+          luckySubmitBtnEn: gVal('wc-lk-submit-en') || DEFAULT_WEBSITE_COPY.luckySubmitBtnEn,
+          luckyThankYouBadgeVi: gVal('wc-lk-ty-badge-vi') || DEFAULT_WEBSITE_COPY.luckyThankYouBadgeVi,
+          luckyThankYouBadgeEn: gVal('wc-lk-ty-badge-en') || DEFAULT_WEBSITE_COPY.luckyThankYouBadgeEn,
+          luckyThankYouNoteVi: gVal('wc-lk-ty-note-vi') || DEFAULT_WEBSITE_COPY.luckyThankYouNoteVi,
+          luckyThankYouNoteEn: gVal('wc-lk-ty-note-en') || DEFAULT_WEBSITE_COPY.luckyThankYouNoteEn,
+        };
+
+        // Lưu gộp Marketing + SEO + Đồng nghĩa + Flash Sale + Toàn bộ chữ hiển thị Website trong 1 request nguyên tử duy nhất!
+        const res = await apiPost({
+          action: 'adminSaveMarketing',
+          data: payload,
+          flashSale: fsPayload,
+          webCopy: webCopyPayload,
+        });
         state.marketing = res.marketing;
         if (res.flashSale) {
           state.flashSale = res.flashSale;
         } else {
-          // Tương thích ngược nếu Apps Script chưa dán bản mới
           try {
             const fsRes = await apiPost({ action: 'adminSaveFlashSale', data: fsPayload });
             state.flashSale = fsRes.flashSale;
           } catch {}
         }
+        state.webCopy = res.webCopy || webCopyPayload;
+        if (state.marketing && typeof state.marketing === 'object') {
+          state.marketing.webCopy = state.webCopy;
+        }
 
         clearPublicSiteCaches();
         saveAdminStateCache(state);
         const edgePushed = await publishEdgeConfig(true);
-        toast(`✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Từ đồng nghĩa lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Chữ hiển thị Website lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {

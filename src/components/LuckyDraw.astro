@@ -23,10 +23,10 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       ★
     </span>
     <span class="lucky-gift-icon relative z-10 text-xl leading-none sm:text-2xl" aria-hidden="true">🎁</span>
-    <span class="lang-vi relative z-10 leading-tight text-center">
+    <span data-lucky-dock-vi class="lang-vi relative z-10 leading-tight text-center">
       Bốc thăm<br class="hidden sm:inline" /> trúng quà
     </span>
-    <span class="lang-en relative z-10 leading-tight text-center">
+    <span data-lucky-dock-en class="lang-en relative z-10 leading-tight text-center">
       Lucky<br class="hidden sm:inline" /> Draw
     </span>
   </button>
@@ -39,8 +39,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     class="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-accent/60 bg-paper/95 px-3 py-2 text-[11px] font-medium text-ink shadow-lg backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-accent hover:text-accent sm:flex-col sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-[10px]"
   >
     <span class="text-sm leading-none sm:text-base" aria-hidden="true">🏆</span>
-    <span class="lang-vi leading-tight text-center">Kết quả<br class="hidden sm:inline" /> tuần</span>
-    <span class="lang-en leading-tight text-center">Weekly<br class="hidden sm:inline" /> Results</span>
+    <span data-lucky-winners-btn-vi class="lang-vi leading-tight text-center">Kết quả<br class="hidden sm:inline" /> tuần</span>
+    <span data-lucky-winners-btn-en class="lang-en leading-tight text-center">Weekly<br class="hidden sm:inline" /> Results</span>
   </button>
 </div>
 
@@ -73,19 +73,19 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
         <span class="lucky-gift-icon">🎁</span>
       </div>
       <h2 id="lucky-title" class="font-display text-2xl font-semibold text-ink">
-        <span class="lang-vi">Bốc Thăm Trúng Quà ITSME</span>
-        <span class="lang-en">ITSME Weekly Lucky Draw</span>
+        <span data-lucky-title-vi class="lang-vi">Bốc Thăm Trúng Quà ITSME</span>
+        <span data-lucky-title-en class="lang-en">ITSME Weekly Lucky Draw</span>
       </h2>
-      <p class="copy-balance mt-1.5 space-y-0.5 text-xs font-light leading-relaxed text-muted">
-        <span class="lang-vi">
+      <div class="copy-balance mt-1.5 space-y-0.5 text-xs font-light leading-relaxed text-muted">
+        <div data-lucky-subtitle-vi class="lang-vi">
           <span class="block">Quay số tự động vào Thứ&nbsp;6 hàng&nbsp;tuần.</span>
           <span class="block">Mã dự thưởng có giá trị suốt <strong class="font-medium text-ink"><span data-valid-years>1</span>&nbsp;năm</strong>!</span>
-        </span>
-        <span class="lang-en">
+        </div>
+        <div data-lucky-subtitle-en class="lang-en">
           <span class="block">Automatic weekly draw every&nbsp;Friday.</span>
           <span class="block">Your lucky code stays valid for <strong class="font-medium text-ink"><span data-valid-years-en>1</span>&nbsp;full&nbsp;year</strong>!</span>
-        </span>
-      </p>
+        </div>
+      </div>
     </div>
 
     <!-- Mode Tabs: Register vs Weekly Winners -->
@@ -295,8 +295,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
           type="submit"
           class="w-full cursor-pointer rounded-full bg-accent py-2.5 text-sm font-semibold text-paper shadow-md transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <span class="lang-vi">🎉 Bốc thăm & Nhận mã số qua Email!</span>
-          <span class="lang-en">🎉 Register & Get My Lucky Code via Email!</span>
+          <span data-lucky-submit-vi class="lang-vi">🎉 Bốc thăm &amp; Nhận mã số qua Email!</span>
+          <span data-lucky-submit-en class="lang-en">🎉 Register &amp; Get My Lucky Code via Email!</span>
         </button>
       </form>
 
@@ -598,7 +598,11 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 </style>
 
 <script>
-  import { customerSafeMessage } from '../utils/readable-copy';
+  import {
+    customerSafeMessage,
+    formatReadableCopyHtml,
+    formatVietnameseInlineHtml,
+  } from '../utils/readable-copy';
 
   interface LuckyConfig {
     updatedAt?: string;
@@ -849,6 +853,52 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       const claimMonths = cfg.rules?.claimMonths || 3;
       const validYears = cfg.rules?.validYears || 1;
       const storeAddress = cfg.rules?.storeAddress || DEFAULT_CONFIG.rules!.storeAddress;
+
+      // Apply customizable website & Lucky Draw copy from Admin
+      const wc = cfg.marketing?.webCopy || {};
+      const setDockText = (sel: string, val: string) => {
+        if (!val) return;
+        const el = document.querySelector(sel);
+        if (el) el.innerHTML = formatVietnameseInlineHtml(val);
+      };
+      if (wc.luckyDockBtnVi) setDockText('[data-lucky-dock-vi]', String(wc.luckyDockBtnVi).trim());
+      if (wc.luckyDockBtnEn) setDockText('[data-lucky-dock-en]', String(wc.luckyDockBtnEn).trim());
+      if (wc.luckyDockWinnersVi) setDockText('[data-lucky-winners-btn-vi]', String(wc.luckyDockWinnersVi).trim());
+      if (wc.luckyDockWinnersEn) setDockText('[data-lucky-winners-btn-en]', String(wc.luckyDockWinnersEn).trim());
+      if (wc.luckyModalTitleVi) {
+        const el = modal.querySelector('[data-lucky-title-vi]');
+        if (el) el.textContent = String(wc.luckyModalTitleVi).trim();
+      }
+      if (wc.luckyModalTitleEn) {
+        const el = modal.querySelector('[data-lucky-title-en]');
+        if (el) el.textContent = String(wc.luckyModalTitleEn).trim();
+      }
+      if (wc.luckyModalSubtitleVi) {
+        const el = modal.querySelector('[data-lucky-subtitle-vi]');
+        if (el) {
+          el.innerHTML = formatReadableCopyHtml(
+            String(wc.luckyModalSubtitleVi).replace(/\{validYears\}/gi, String(validYears)),
+            'block',
+          );
+        }
+      }
+      if (wc.luckyModalSubtitleEn) {
+        const el = modal.querySelector('[data-lucky-subtitle-en]');
+        if (el) {
+          el.innerHTML = formatReadableCopyHtml(
+            String(wc.luckyModalSubtitleEn).replace(/\{validYears\}/gi, String(validYears)),
+            'block',
+          );
+        }
+      }
+      if (wc.luckySubmitBtnVi) {
+        const el = modal.querySelector('[data-lucky-submit-vi]');
+        if (el) el.textContent = String(wc.luckySubmitBtnVi).trim();
+      }
+      if (wc.luckySubmitBtnEn) {
+        const el = modal.querySelector('[data-lucky-submit-en]');
+        if (el) el.textContent = String(wc.luckySubmitBtnEn).trim();
+      }
 
       modal.querySelectorAll('[data-claim-months], [data-claim-months-en]').forEach((el) => {
         el.textContent = String(claimMonths);
@@ -1107,16 +1157,20 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       rolling?.classList.add('hidden');
       resultBox?.classList.remove('hidden');
 
+      const wc = liveConfig.marketing?.webCopy || {};
+      const tyBadgeVi = String(wc.luckyThankYouBadgeVi || '🎊 Đăng ký tham gia bốc thăm thành công!').trim();
+      const tyBadgeEn = String(wc.luckyThankYouBadgeEn || '🎊 Registration Confirmed!').trim();
       if (ticketCodeEl) ticketCodeEl.textContent = ticket.code;
       if (resultBadge) {
         resultBadge.innerHTML = ticket.alreadyRegistered
           ? `<span class="lang-vi">✨ Bạn đã có Mã Khách Hàng dự&nbsp;thưởng đang hiệu&nbsp;lực!</span><span class="lang-en">✨ Your active lucky code is ready!</span>`
           : ticket.returningCustomer
             ? `<span class="lang-vi">💎 Chào mừng khách thân thiết — giữ nguyên Mã Khách Hàng cũ!</span><span class="lang-en">💎 Welcome back — keeping your lifelong Customer Code!</span>`
-            : `<span class="lang-vi">🎊 Đăng ký tham gia bốc&nbsp;thăm thành&nbsp;công!</span><span class="lang-en">🎊 Registration Confirmed!</span>`;
+            : `<span class="lang-vi">${formatVietnameseInlineHtml(tyBadgeVi)}</span><span class="lang-en">${formatVietnameseInlineHtml(tyBadgeEn)}</span>`;
       }
       if (resultMetaEl) {
         const expText = ticket.validUntil ? ` (hiệu&nbsp;lực đến ${escapeHtml(ticket.validUntil)})` : '';
+        const expPlain = ticket.validUntil ? ` (hiệu lực đến ${ticket.validUntil})` : '';
         const safeEmail = escapeHtml(ticket.email);
         const crossSurveyHtml = ticket.crossEnrolledSurvey
           ? `<span class="mt-2 block rounded-xl border border-amber-400/45 bg-amber-400/12 px-3 py-2 text-[11.5px] font-medium text-amber-200">🎁 Quyền&nbsp;lợi cộng&nbsp;thêm: Bạn cũng đã được tự&nbsp;động kích&nbsp;hoạt suất quà <strong>${escapeHtml(ticket.surveyCampaignName || 'Khảo sát ITSME')}</strong> tại 80&nbsp;Bà&nbsp;Triệu${ticket.surveyPhoneLast4 ? ` (đọc 4&nbsp;số cuối: <strong>${escapeHtml(ticket.surveyPhoneLast4)}</strong>)` : ''}!</span>`
@@ -1136,11 +1190,22 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
               : `<span class="block">Mã đã được lưu cho <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy sao chép hoặc chụp màn hình mã này để lưu lại (email tạm&nbsp;chậm).</span>`) +
             crossSurveyHtml;
         } else {
-          resultMetaEl.innerHTML =
-            (isEn()
-              ? `<span class="block">Your lucky code has been sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Keep this code and revisit every Friday to check winning&nbsp;numbers!</span>`
-              : `<span class="block">Mã dự&nbsp;thưởng đã được gửi về email <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả&nbsp;nhé!</span>`) +
-            crossSurveyHtml;
+          const customNoteTpl = isEn() ? String(wc.luckyThankYouNoteEn || '').trim() : String(wc.luckyThankYouNoteVi || '').trim();
+          const defaultNoteHtml = isEn()
+            ? `<span class="block">Your lucky code has been sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Keep this code and revisit every Friday to check winning&nbsp;numbers!</span>`
+            : `<span class="block">Mã dự&nbsp;thưởng đã được gửi về email <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả&nbsp;nhé!</span>`;
+          const noteHtml = customNoteTpl
+            ? formatReadableCopyHtml(
+                customNoteTpl
+                  .replace(/\{email\}/gi, ticket.email || '')
+                  .replace(/\{code\}/gi, ticket.code || '')
+                  .replace(/\{validUntil\}/gi, ticket.validUntil || '')
+                  .replace(/\{validUntilText\}/gi, expPlain)
+                  .replace(/\{validYears\}/gi, String(liveConfig.rules?.validYears || 1)),
+                'block',
+              )
+            : defaultNoteHtml;
+          resultMetaEl.innerHTML = noteHtml + crossSurveyHtml;
         }
       }
       if (checkInput) checkInput.value = ticket.code;

@@ -152,7 +152,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         />
       </div>
 
-      <!-- Live 24h Daily Countdown + Voucher Validity Strip -->
+      <!-- Live 24h Daily Countdown + Gift Validity Strip -->
       <div
         id="survey-schedule-strip"
         class="flex flex-col items-center justify-center gap-1 rounded-xl border border-rule/80 bg-paper-2/80 px-3 py-2 text-center text-[11px]"
@@ -162,7 +162,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           class="inline-flex flex-wrap items-center justify-center gap-1 font-mono font-bold text-amber-400 tabular-nums"
         ></div>
         <div
-          id="survey-voucher-validity-note"
+          id="survey-gift-validity-note"
           class="copy-balance font-medium leading-snug text-emerald-300/95"
         ></div>
       </div>
@@ -399,7 +399,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           </div>
 
           <div class="rounded-xl border border-dashed border-amber-400/60 bg-paper px-3 py-2.5">
-            <p class="text-[10.5px] text-muted">Đối&nbsp;chiếu nhanh tại 80&nbsp;Bà&nbsp;Triệu:</p>
+            <p id="sv-counter-addr-label" class="text-[10.5px] text-muted">Đối&nbsp;chiếu nhanh tại 80&nbsp;Bà&nbsp;Triệu:</p>
             <p
               id="sv-pass-last4"
               class="mt-1 font-mono text-sm font-bold text-amber-400 sm:text-base"
@@ -409,9 +409,9 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           </div>
         </div>
 
-        <!-- Saved Campaign Offer / Discount Strip -->
+        <!-- Saved Gift Validity Note Strip (100% Admin-editable, NEVER exposes internal voucher/discount %) -->
         <div
-          id="sv-offer-saved-box"
+          id="sv-gift-saved-box"
           class="copy-readable mt-2.5 hidden rounded-xl border border-amber-400/45 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-200"
         ></div>
 
@@ -575,8 +575,10 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     formatVietnameseTitleHtml,
   } from '../utils/readable-copy';
   import {
+    DEFAULT_SURVEY_DISPLAY_COPY,
     computeVoucherValidity,
     evaluateSurveyCampaignSchedule,
+    interpolateCopyTemplate,
   } from '../utils/survey-schedule';
 
   const SURVEY_SUBMITTED_KEY = 'itsme-survey-submitted-v2';
@@ -653,7 +655,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     const dockCountdownTextEl = document.getElementById('survey-dock-countdown-text');
     const scheduleStripEl = document.getElementById('survey-schedule-strip');
     const modalCountdownEl = document.getElementById('survey-modal-countdown');
-    const voucherValidityNoteEl = document.getElementById('survey-voucher-validity-note');
+    const giftValidityNoteEl = document.getElementById('survey-gift-validity-note');
     const campaignTagEl = document.getElementById('survey-campaign-tag');
     let countdownInterval: number | null = null;
     let lastVisibleState: boolean | null = null;
@@ -691,8 +693,9 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     const branchReplyEl = document.getElementById('sv-branch-reply')!;
     const passCodeEl = document.getElementById('sv-pass-code')!;
     const copyCodeBtn = document.getElementById('sv-copy-code-btn');
+    const counterAddrLabelEl = document.getElementById('sv-counter-addr-label');
     const passLast4El = document.getElementById('sv-pass-last4')!;
-    const offerSavedBox = document.getElementById('sv-offer-saved-box');
+    const giftSavedBox = document.getElementById('sv-gift-saved-box');
     const passNameEl = document.getElementById('sv-pass-name')!;
     const emailStatusEl = document.getElementById('sv-email-status-note')!;
     const crossLuckyBox = document.getElementById('sv-cross-lucky-box')!;
@@ -835,14 +838,15 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         }
       }
 
+      const showGiftNote = cfg.showGiftValidityNote !== false;
       const vComp = computeVoucherValidity(cfg);
-      if (voucherValidityNoteEl) {
-        voucherValidityNoteEl.innerHTML = formatVietnameseInlineHtml(
-          `🎟️ Voucher có giá trị quy đổi trong ${vComp.durationLabelVi} (hạn đến ${vComp.validUntilDisplay})`,
-        );
+      const giftNoteText = showGiftNote ? vComp.customerNoticeVi.trim() : '';
+      if (giftValidityNoteEl) {
+        giftValidityNoteEl.classList.toggle('hidden', !giftNoteText);
+        giftValidityNoteEl.innerHTML = giftNoteText ? formatVietnameseInlineHtml(giftNoteText) : '';
       }
       if (scheduleStripEl) {
-        scheduleStripEl.classList.toggle('hidden', !showCd && !voucherValidityNoteEl?.innerHTML);
+        scheduleStripEl.classList.toggle('hidden', !showCd && !giftNoteText);
       }
 
       return sched;
@@ -869,6 +873,16 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       }
       if (submitLabelEl && cfg.submitBtnText) submitLabelEl.textContent = cfg.submitBtnText;
       if (footerNoteEl && cfg.footerNote) footerNoteEl.innerHTML = formatVietnameseInlineHtml(cfg.footerNote);
+      if (cfg.storeAddress) {
+        const cleanAddr = String(cfg.storeAddress).trim();
+        if (counterAddrLabelEl && cleanAddr) {
+          counterAddrLabelEl.innerHTML = formatVietnameseInlineHtml(`Đối chiếu nhanh tại ${cleanAddr}:`);
+        }
+        const mapsBtnEl = document.getElementById('sv-maps-btn');
+        if (mapsBtnEl && cleanAddr) {
+          mapsBtnEl.innerHTML = formatVietnameseInlineHtml(`📍 Chỉ đường tới ${cleanAddr}`);
+        }
+      }
 
       // Required field switches synced from Admin / Sheet 11!
       const reqPhone = cfg.requirePhone !== false;
@@ -906,7 +920,8 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       name: string;
       phoneLast4: string;
       customerCode?: string;
-      offerText?: string;
+      giftValidUntil?: string;
+      giftValidityText?: string;
       voucherValidUntil?: string;
       voucherValidityText?: string;
       replyMessage: string;
@@ -923,17 +938,19 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       loadingBox.classList.add('hidden');
       successBox.classList.remove('hidden');
 
-      successBadgeEl.textContent = info.duplicate
-        ? '💎 THÔNG TIN CỦA BẠN ĐÃ ĐƯỢC GHI NHẬN TRƯỚC ĐÓ!'
-        : '🎉 HOÀN TẤT KHẢO SÁT THÀNH CÔNG!';
+      const dupBadge =
+        String(cfg.successDuplicateBadgeText || defaultCfg.successDuplicateBadgeText || DEFAULT_SURVEY_DISPLAY_COPY.successDuplicateBadgeText).trim();
+      const okBadge =
+        String(cfg.successBadgeText || defaultCfg.successBadgeText || DEFAULT_SURVEY_DISPLAY_COPY.successBadgeText).trim();
+      successBadgeEl.textContent = info.duplicate ? dupBadge : okBadge;
 
       if (info.duplicate || info.returningCustomer) {
         returningPillEl.classList.remove('hidden');
         const ex = info.existing || {};
         if (info.duplicate) {
           const statusMsg = ex.claimed
-            ? `Bạn đã nhận quà chiến dịch này lúc ${ex.claimedAt || 'trước đó'}.`
-            : 'Khi ghé 80 Bà Triệu, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng để nhận quà nhé!';
+            ? `Bạn đã nhận quà tặng chiến dịch này lúc ${ex.claimedAt || 'trước đó'}.`
+            : `Khi ghé ${cfg.storeAddress || '80 Bà Triệu'}, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng để nhận quà tặng nhé!`;
           returningPillEl.innerHTML = formatReadableCopyHtml(
             `ITSME nhận diện SĐT/Email của bạn và duy trì nguyên Mã Khách Hàng ${info.customerCode || '--'} để chăm sóc lâu dài.\n${statusMsg}`,
             'block',
@@ -955,22 +972,31 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         : 'Báo SĐT / Họ tên / Mã KH';
       passNameEl.textContent = info.name || '--';
 
-      if (offerSavedBox) {
-        const offerTxt =
-          info.offerText ||
-          (cfg.offerLabel
-            ? `${cfg.offerLabel}${cfg.offerRule ? ` (${cfg.offerRule})` : ''}`
-            : 'Giảm 20% trên tổng hóa đơn (Áp dụng cho mỗi đơn hàng riêng biệt)');
-        const fallbackVoucher = computeVoucherValidity(cfg);
-        const vUntil = info.voucherValidUntil || fallbackVoucher.validUntilDisplay;
-        const vLine = info.voucherValidityText
-          ? `🎟️ Thời hạn quy đổi voucher: ${info.voucherValidityText}`
-          : `🎟️ Hạn quy đổi voucher: đến ${vUntil} (${fallbackVoucher.durationLabelVi} kể từ ngày bắt đầu)`;
-        offerSavedBox.classList.remove('hidden');
-        offerSavedBox.innerHTML = formatReadableCopyHtml(
-          `🏷️ Ưu đãi đã lưu dấu theo Mã KH của bạn: ${offerTxt}\n${vLine}`,
-          'block',
-        );
+      if (giftSavedBox) {
+        const vComp = computeVoucherValidity(cfg);
+        const vUntil = info.giftValidUntil || info.voucherValidUntil || vComp.validUntilDisplay;
+        const vSummary = info.giftValidityText || info.voucherValidityText || vComp.summaryVi;
+        const rawNoteTpl =
+          typeof cfg.successGiftNoteText === 'string'
+            ? cfg.successGiftNoteText.trim()
+            : DEFAULT_SURVEY_DISPLAY_COPY.successGiftNoteText;
+        const renderedGiftNote = rawNoteTpl
+          ? interpolateCopyTemplate(rawNoteTpl, {
+              duration: vComp.durationLabelVi,
+              validUntil: vUntil,
+              startDate: vComp.anchorDisplay,
+              summary: vSummary,
+              code: info.customerCode || '',
+              storeAddress: cfg.storeAddress || '80 Bà Triệu, TP. Huế',
+              campaignName: cfg.campaignName || '',
+            }).trim()
+          : '';
+        if (renderedGiftNote && cfg.showGiftValidityNote !== false) {
+          giftSavedBox.classList.remove('hidden');
+          giftSavedBox.innerHTML = formatReadableCopyHtml(renderedGiftNote, 'block');
+        } else {
+          giftSavedBox.classList.add('hidden');
+        }
       }
 
       if (info.targetEmailMasked) {
@@ -1241,14 +1267,14 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           return;
         }
 
+        const giftComp = computeVoucherValidity(cfg);
         const savedInfo = {
           campaignId: cfg.campaignId || '',
           name: data.name || name,
           phoneLast4: data.phoneLast4 || (digits.length >= 4 ? digits.slice(-4) : '----'),
           customerCode: data.customerCode || '',
-          offerText: data.offerText || '',
-          voucherValidUntil: data.voucherValidUntil || computeVoucherValidity(cfg).validUntilDisplay,
-          voucherValidityText: data.voucherValidityText || computeVoucherValidity(cfg).summaryVi,
+          giftValidUntil: data.giftValidUntil || data.voucherValidUntil || giftComp.validUntilDisplay,
+          giftValidityText: data.giftValidityText || data.voucherValidityText || giftComp.summaryVi,
           answer: data.answer || primaryAnswer,
           source: data.source || source,
           replyMessage: data.replyMessage || (primaryAnswer === 'Không' ? cfg.replyNo : cfg.replyYes),

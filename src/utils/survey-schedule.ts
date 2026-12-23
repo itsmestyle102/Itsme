@@ -1,5 +1,21 @@
 export type VoucherValidityUnit = 'days' | 'months' | 'years';
 
+export const DEFAULT_SURVEY_DISPLAY_COPY = {
+  dockCountdownTodayLabel: 'Hôm nay • {hms}',
+  dockCountdownDaysLabel: 'Còn {days} ngày • {hms}',
+  dockCountdownLastDayLabel: 'Ngày cuối • {hms}',
+  modalCountdownPrefix: '⏱️ Đếm ngược hôm nay',
+  modalCountdownTodayTemplate: '⏱️ Đếm ngược 24h hôm nay ({today}): {hms}',
+  modalCountdownDaysTemplate: '⏱️ Còn {days} ngày (đến hết {endDate}) • Đếm ngược hôm nay: {hms}',
+  modalCountdownLastDayTemplate: '🔥 Ngày cuối chiến dịch ({endDate}) • Đếm ngược hôm nay: {hms}',
+  giftValidityTextTemplate: '🎁 Quà tặng có giá trị sử dụng trong {duration} (hạn đến {validUntil})',
+  showGiftValidityNote: true,
+  successBadgeText: '🎉 HOÀN TẤT KHẢO SÁT THÀNH CÔNG!',
+  successDuplicateBadgeText: '💎 THÔNG TIN CỦA BẠN ĐÃ ĐƯỢC GHI NHẬN TRƯỚC ĐÓ!',
+  successGiftNoteText:
+    '🎁 Quà tặng của bạn đã được lưu theo Mã Khách Hàng.\nThời hạn sử dụng quà tặng: {duration} (hạn đến {validUntil}).',
+} as const;
+
 export interface SurveyScheduleLike {
   enabled?: boolean;
   startDate?: string;
@@ -10,6 +26,15 @@ export interface SurveyScheduleLike {
   resumedAt?: string;
   voucherValidityValue?: number;
   voucherValidityUnit?: VoucherValidityUnit | string;
+  dockCountdownTodayLabel?: string;
+  dockCountdownDaysLabel?: string;
+  dockCountdownLastDayLabel?: string;
+  modalCountdownPrefix?: string;
+  modalCountdownTodayTemplate?: string;
+  modalCountdownDaysTemplate?: string;
+  modalCountdownLastDayTemplate?: string;
+  giftValidityTextTemplate?: string;
+  showGiftValidityNote?: boolean;
 }
 
 export interface VnNowParts {
@@ -36,6 +61,7 @@ export interface VoucherValidityComputed {
   validUntilDisplay: string;
   summaryVi: string;
   shortBadgeVi: string;
+  customerNoticeVi: string;
   isExpired: boolean;
 }
 
@@ -64,6 +90,21 @@ const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
+}
+
+/**
+ * Replaces `{key}` placeholders case-insensitively inside Admin-editable copy templates.
+ */
+export function interpolateCopyTemplate(
+  template: string,
+  vars: Record<string, string | number | undefined | null>,
+): string {
+  let out = String(template || '');
+  for (const [k, v] of Object.entries(vars)) {
+    const val = v === undefined || v === null ? '' : String(v);
+    out = out.replace(new RegExp(`\\{${k}\\}`, 'gi'), val);
+  }
+  return out;
 }
 
 /**
@@ -181,8 +222,8 @@ function addDurationToIsoDate(anchorIso: string, value: number, unit: VoucherVal
 }
 
 /**
- * Computes voucher redemption deadline based on campaign start date + flexible days/months/years.
- * Default: 1 năm kể từ ngày bắt đầu chiến dịch.
+ * Computes gift validity deadline based on campaign start date + flexible days/months/years.
+ * Default: 1 năm kể từ ngày bắt đầu chiến dịch (customer-facing copy uses "quà tặng", never "voucher").
  */
 export function computeVoucherValidity(
   cfg: SurveyScheduleLike | null | undefined,
@@ -209,6 +250,20 @@ export function computeVoucherValidity(
   const validUntilDisplay = formatIsoToVnDate(validUntilIso);
   const isExpired = vn.isoDate > validUntilIso;
 
+  const summaryVi = `${durationLabelVi} kể từ ngày bắt đầu chiến dịch ${anchorDisplay} (hạn sử dụng quà tặng: ${validUntilDisplay})`;
+  const rawTemplate =
+    typeof cfg?.giftValidityTextTemplate === 'string' && cfg.giftValidityTextTemplate.trim()
+      ? cfg.giftValidityTextTemplate.trim()
+      : DEFAULT_SURVEY_DISPLAY_COPY.giftValidityTextTemplate;
+  const customerNoticeVi = interpolateCopyTemplate(rawTemplate, {
+    duration: durationLabelVi,
+    validUntil: validUntilDisplay,
+    startDate: anchorDisplay,
+    value,
+    unit: unitLabelVi,
+    summary: summaryVi,
+  });
+
   return {
     anchorIso,
     anchorDisplay,
@@ -218,8 +273,9 @@ export function computeVoucherValidity(
     durationLabelVi,
     validUntilIso,
     validUntilDisplay,
-    summaryVi: `${durationLabelVi} kể từ ngày bắt đầu chiến dịch ${anchorDisplay} (hạn quy đổi: ${validUntilDisplay})`,
-    shortBadgeVi: `Hạn quy đổi voucher: ${validUntilDisplay} (${durationLabelVi})`,
+    summaryVi,
+    shortBadgeVi: `Hạn sử dụng quà tặng: ${validUntilDisplay} (${durationLabelVi})`,
+    customerNoticeVi,
     isExpired,
   };
 }
@@ -227,6 +283,7 @@ export function computeVoucherValidity(
 /**
  * Evaluates whether the Survey bar should be visible, auto-hidden on expiry,
  * or running in continuation mode (tiếp nối chiến dịch) with live 24h daily countdown.
+ * All countdown labels can be customized directly from /admin & /admin1.
  */
 export function evaluateSurveyCampaignSchedule(
   cfg: SurveyScheduleLike | null | undefined,
@@ -255,20 +312,54 @@ export function evaluateSurveyCampaignSchedule(
   const dailyCountdownEnabled = cfg?.dailyCountdownEnabled !== false;
   const hmsLeftToday = vnNow.hmsLeftToday;
 
+  const dockTodayTpl =
+    (typeof cfg?.dockCountdownTodayLabel === 'string' && cfg.dockCountdownTodayLabel.trim()) ||
+    DEFAULT_SURVEY_DISPLAY_COPY.dockCountdownTodayLabel;
+  const dockDaysTpl =
+    (typeof cfg?.dockCountdownDaysLabel === 'string' && cfg.dockCountdownDaysLabel.trim()) ||
+    DEFAULT_SURVEY_DISPLAY_COPY.dockCountdownDaysLabel;
+  const dockLastTpl =
+    (typeof cfg?.dockCountdownLastDayLabel === 'string' && cfg.dockCountdownLastDayLabel.trim()) ||
+    DEFAULT_SURVEY_DISPLAY_COPY.dockCountdownLastDayLabel;
+
+  const customPrefix =
+    typeof cfg?.modalCountdownPrefix === 'string' ? cfg.modalCountdownPrefix.trim() : '';
+  const modalTodayTpl =
+    (typeof cfg?.modalCountdownTodayTemplate === 'string' && cfg.modalCountdownTodayTemplate.trim()) ||
+    (customPrefix
+      ? `${customPrefix} ({today}): {hms}`
+      : DEFAULT_SURVEY_DISPLAY_COPY.modalCountdownTodayTemplate);
+  const modalDaysTpl =
+    (typeof cfg?.modalCountdownDaysTemplate === 'string' && cfg.modalCountdownDaysTemplate.trim()) ||
+    (customPrefix
+      ? `${customPrefix} • Còn {days} ngày (đến hết {endDate}): {hms}`
+      : DEFAULT_SURVEY_DISPLAY_COPY.modalCountdownDaysTemplate);
+  const modalLastTpl =
+    (typeof cfg?.modalCountdownLastDayTemplate === 'string' && cfg.modalCountdownLastDayTemplate.trim()) ||
+    DEFAULT_SURVEY_DISPLAY_COPY.modalCountdownLastDayTemplate;
+
+  const vars = {
+    hms: hmsLeftToday,
+    days: daysRemaining !== null ? daysRemaining : 0,
+    endDate: endDisplay,
+    startDate: startDisplay,
+    today: vnNow.displayDate,
+  };
+
   let dockCountdownText = '';
   let modalCountdownText = '';
   if (dailyCountdownEnabled) {
     if (daysRemaining !== null) {
       if (daysRemaining === 0) {
-        dockCountdownText = `Ngày cuối • ${hmsLeftToday}`;
-        modalCountdownText = `🔥 Ngày cuối chiến dịch (${endDisplay}) • Đếm ngược hôm nay: ${hmsLeftToday}`;
+        dockCountdownText = interpolateCopyTemplate(dockLastTpl, vars);
+        modalCountdownText = interpolateCopyTemplate(modalLastTpl, vars);
       } else {
-        dockCountdownText = `Còn ${daysRemaining} ngày • ${hmsLeftToday}`;
-        modalCountdownText = `⏱️ Còn ${daysRemaining} ngày (đến hết ${endDisplay}) • Đếm ngược hôm nay: ${hmsLeftToday}`;
+        dockCountdownText = interpolateCopyTemplate(dockDaysTpl, vars);
+        modalCountdownText = interpolateCopyTemplate(modalDaysTpl, vars);
       }
     } else {
-      dockCountdownText = `Hôm nay • ${hmsLeftToday}`;
-      modalCountdownText = `⏱️ Đếm ngược 24h hôm nay (${vnNow.displayDate}): ${hmsLeftToday}`;
+      dockCountdownText = interpolateCopyTemplate(dockTodayTpl, vars);
+      modalCountdownText = interpolateCopyTemplate(modalTodayTpl, vars);
     }
   }
 
