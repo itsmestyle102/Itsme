@@ -92,28 +92,48 @@ const { BASE_URL } = import.meta.env;
     </section>
 
     <!-- ==================== 2. UNLOCKED COUNTER WORKSPACE ==================== -->
-    <section id="ql-workspace" class="hidden space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rule bg-paper-2/85 px-4 py-3">
+    <section id="ql-workspace" class="hidden space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rule bg-paper-2/85 px-3.5 py-2.5 sm:px-4">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-lg">🏪</span>
-          <strong class="font-display text-base font-semibold text-ink sm:text-lg">ITSME 80 Bà Triệu — Quầy Đối Chiếu 1 Chạm (/ql)</strong>
-          <span class="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
-            🔒 Đã lưu đăng nhập dài hạn
+          <span class="text-lg" aria-hidden="true">🏪</span>
+          <strong class="font-display text-sm font-semibold text-ink sm:text-base">
+            ITSME 80&nbsp;Bà&nbsp;Triệu — Quầy Tra&nbsp;Cứu Khách&nbsp;Hàng
+          </strong>
+          <span class="hidden rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-300 sm:inline-flex">
+            🛡️ Bảo&nbsp;mật quầy
           </span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            id="ql-quick-refresh-btn"
+            type="button"
+            title="Tải mới dữ liệu khách vừa đăng ký"
+            class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            <span id="ql-quick-refresh-ico">🔄</span>
+            <span class="hidden sm:inline">Tải&nbsp;mới</span>
+          </button>
+          <button
+            id="ql-open-mgmt-btn"
+            type="button"
+            title="Mở cửa sổ Quản lý & Thống kê tổng hợp (chỉ mở khi Quản lý cần xem)"
+            class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule/85 bg-paper/80 px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-amber-400/70 hover:text-amber-300"
+          >
+            <span>📊</span>
+            <span>Quản&nbsp;lý</span>
+          </button>
           <a
             href={withBase(BASE_URL)}
-            class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-accent hover:text-accent"
+            class="rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent"
           >
-            🌐 Xem Web
+            🌐 Web
           </a>
           <button
             id="ql-logout-btn"
             type="button"
-            class="cursor-pointer rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-400 hover:bg-red-500/20"
+            class="cursor-pointer rounded-full border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20"
           >
-            🔒 Khóa máy
+            🔒 Khóa
           </button>
         </div>
       </div>
@@ -143,6 +163,9 @@ const { BASE_URL } = import.meta.env;
     const loginErr = document.getElementById('ql-login-error')!;
     const loginBtn = document.getElementById('ql-login-btn') as HTMLButtonElement;
     const logoutBtn = document.getElementById('ql-logout-btn')!;
+    const openMgmtBtn = document.getElementById('ql-open-mgmt-btn');
+    const quickRefreshBtn = document.getElementById('ql-quick-refresh-btn') as HTMLButtonElement | null;
+    const quickRefreshIco = document.getElementById('ql-quick-refresh-ico');
 
     let token = localStorage.getItem(QL_TOKEN_KEY) || localStorage.getItem(ADMIN_TOKEN_KEY) || '';
     let role = localStorage.getItem(QL_ROLE_KEY) || (token.startsWith('v2.') ? 'admin' : 'ql');
@@ -207,6 +230,24 @@ const { BASE_URL } = import.meta.env;
     logoutBtn.addEventListener('click', () => {
       showLocked(true);
       toast('🔒 Đã khóa giao diện quầy /ql trên máy này');
+    });
+
+    openMgmtBtn?.addEventListener('click', () => {
+      const mgr = (window as any).__ITSME_SURVEY_MGR__;
+      mgr?.openManagementModal?.();
+    });
+
+    quickRefreshBtn?.addEventListener('click', async () => {
+      const mgr = (window as any).__ITSME_SURVEY_MGR__;
+      if (!mgr?.refreshFromServer) return;
+      quickRefreshBtn.disabled = true;
+      quickRefreshIco?.classList.add('animate-spin');
+      try {
+        await mgr.refreshFromServer(false);
+      } finally {
+        quickRefreshBtn.disabled = false;
+        quickRefreshIco?.classList.remove('animate-spin');
+      }
     });
 
     loginForm.addEventListener('submit', async (e) => {

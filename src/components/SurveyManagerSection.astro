@@ -8,6 +8,7 @@ interface Props {
 
 const { mode } = Astro.props;
 const isAdmin = mode === 'admin';
+const isQl = mode === 'ql';
 const currentMonthNum = new Date().getMonth() + 1;
 const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}` : currentMonthNum}`;
 ---
@@ -25,6 +26,120 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   data-current-month={currentMonthLabel}
   class="space-y-4"
 >
+  <!-- ==================== /ql DEFAULT COUNTER PRIVACY-FIRST WORKSPACE ==================== -->
+  {isQl && (
+    <section id="svm-ql-counter-screen" class="space-y-4">
+      <!-- Expanded Full-Width 1-Tap Counter Search Box -->
+      <div class="rounded-2xl border-2 border-amber-400/55 bg-paper-2/95 p-4 shadow-xl sm:p-5 space-y-2.5">
+        <div class="relative">
+          <span
+            class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl sm:text-2xl"
+            aria-hidden="true"
+          >
+            🔎
+          </span>
+          <input
+            id="svm-ql-search-input"
+            type="text"
+            inputmode="search"
+            autocomplete="off"
+            placeholder="Nhập SĐT, 4 số cuối, Họ tên, Mã KH (ITSME-...) hoặc Email để tra cứu khách hàng..."
+            class="w-full rounded-2xl border-2 border-amber-400/70 bg-paper py-3.5 pl-12 pr-24 text-base font-bold text-ink shadow-inner placeholder:font-normal placeholder:text-muted/70 focus:border-amber-400 focus:outline-none sm:py-4 sm:pl-14 sm:pr-28 sm:text-lg"
+          />
+          <button
+            id="svm-ql-search-clear"
+            type="button"
+            aria-label="Xóa nhanh ô tìm kiếm"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer items-center gap-1 rounded-xl border border-rule bg-paper-2 px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-amber-400 hover:text-ink"
+          >
+            <span>✕</span>
+            <span class="hidden sm:inline">Xóa</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
+          <p id="svm-ql-search-meta" class="copy-readable font-medium text-emerald-300/90">
+            🛡️ Chế&nbsp;độ Bảo&nbsp;mật Quầy đang&nbsp;BẬT — ẩn số&nbsp;liệu tổng&nbsp;hợp &amp; danh&nbsp;sách khách&nbsp;khác
+          </p>
+          <span class="text-[11px] text-muted">
+            💡 Nhấn <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> để xóa nhanh màn&nbsp;hình sau khi tính&nbsp;tiền xong
+          </span>
+        </div>
+      </div>
+
+      <!-- Privacy Shield Idle State (Shown whenever search input is empty!) -->
+      <div
+        id="svm-ql-privacy-idle"
+        class="flex min-h-[46vh] flex-col items-center justify-center rounded-2xl border border-dashed border-rule bg-paper-2/55 px-6 py-12 text-center"
+      >
+        <div class="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/12 text-3xl shadow-inner">
+          🛡️
+        </div>
+        <h2 class="copy-balance font-display text-xl font-semibold text-ink sm:text-2xl">
+          Sẵn&nbsp;sàng tra&nbsp;cứu khách&nbsp;hàng tại&nbsp;quầy
+        </h2>
+        <p class="copy-balance mt-2 max-w-xl text-xs leading-relaxed text-muted sm:text-sm">
+          <span class="block">Nhập <strong class="text-ink">Số&nbsp;điện&nbsp;thoại</strong>, <strong class="text-ink">4&nbsp;số cuối</strong>, <strong class="text-ink">Họ&nbsp;tên</strong> hoặc <strong class="text-ink">Mã&nbsp;KH</strong> vào ô phía&nbsp;trên để kiểm&nbsp;tra ngay quyền&nbsp;lợi của đúng vị khách đang giao&nbsp;dịch.</span>
+          <span class="mt-1 block">Số&nbsp;liệu tặng&nbsp;quà tổng&nbsp;hợp &amp; danh&nbsp;sách khách đã phản&nbsp;hồi khảo&nbsp;sát được ẩn&nbsp;kín để đảm&nbsp;bảo riêng&nbsp;tư cho khách&nbsp;hàng.</span>
+        </p>
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted">
+          <span class="rounded-full border border-rule bg-paper px-3 py-1">🎁 Số quà&nbsp;tặng &amp; tiêu&nbsp;chí nhận&nbsp;quà</span>
+          <span class="rounded-full border border-rule bg-paper px-3 py-1">🏆 Giải Bốc&nbsp;thăm trúng&nbsp;thưởng</span>
+          <span class="rounded-full border border-rule bg-paper px-3 py-1">🛍️ Số SP đã&nbsp;mua &amp; tổng&nbsp;tiền chi&nbsp;trả</span>
+        </div>
+      </div>
+
+      <!-- Empty Match Notice -->
+      <div
+        id="svm-ql-results-empty"
+        class="hidden rounded-2xl border border-rule bg-paper-2/75 px-6 py-10 text-center text-sm text-muted"
+      >
+        Không tìm thấy khách&nbsp;hàng nào khớp thông&nbsp;tin vừa&nbsp;nhập. Vui&nbsp;lòng thử gõ 4&nbsp;số cuối SĐT, Họ&nbsp;tên không&nbsp;dấu hoặc Mã&nbsp;KH!
+      </div>
+
+      <!-- Expanded Customer Profile Display Area (ONLY matching customer(s)!) -->
+      <div id="svm-ql-results-container" class="space-y-4"></div>
+    </section>
+  )}
+
+  <!-- ==================== MANAGEMENT & STATS WORKSPACE (Inline on /admin; Hidden Separate Window on /ql!) ==================== -->
+  <div
+    id="svm-mgmt-shell"
+    class={isQl
+      ? 'fixed inset-0 z-[80] hidden items-center justify-center bg-black/82 p-2 backdrop-blur-sm sm:p-4'
+      : 'space-y-4'}
+    role={isQl ? 'dialog' : undefined}
+    aria-modal={isQl ? 'true' : undefined}
+    aria-label={isQl ? 'Cửa sổ Quản lý & Thống kê Quà tặng' : undefined}
+  >
+    <div
+      id="svm-mgmt-dialog"
+      class={isQl
+        ? 'flex max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-amber-400/50 bg-paper shadow-2xl'
+        : 'space-y-4'}
+    >
+      {isQl && (
+        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-2/95 px-4 py-3 backdrop-blur-md">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-lg" aria-hidden="true">📊</span>
+            <strong class="font-display text-sm font-semibold text-ink sm:text-base">
+              Cửa&nbsp;sổ Quản&nbsp;lý &amp; Thống&nbsp;kê Tổng&nbsp;hợp
+            </strong>
+            <span class="rounded-full border border-amber-400/45 bg-amber-400/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-300">
+              Riêng&nbsp;tư — Chỉ mở khi Quản&nbsp;lý kiểm&nbsp;tra
+            </span>
+          </div>
+          <button
+            id="svm-ql-mgmt-close"
+            type="button"
+            class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/15 px-3.5 py-1.5 text-xs font-bold text-amber-300 transition-colors hover:bg-amber-400/30"
+          >
+            ✕ Đóng cửa&nbsp;sổ (Esc)
+          </button>
+        </div>
+      )}
+
+      <div class={isQl ? 'flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4' : 'space-y-4'}>
   <!-- Top Action, Campaign Selector & Status Strip -->
   <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/8 p-3.5 sm:p-4">
     <div class="min-w-0 flex-1 space-y-1.5">
@@ -1045,6 +1160,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       </div>
     </div>
   </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <style>
@@ -1122,6 +1240,59 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const listEmpty = document.getElementById('svm-list-empty')!;
     const filteredCountEl = document.getElementById('svm-filtered-count')!;
     const totalCountEl = document.getElementById('svm-total-count')!;
+
+    // /ql Counter Privacy-First Search & Separate Management Window elements
+    const qlSearchInput = document.getElementById('svm-ql-search-input') as HTMLInputElement | null;
+    const qlSearchClear = document.getElementById('svm-ql-search-clear');
+    const qlSearchMeta = document.getElementById('svm-ql-search-meta');
+    const qlPrivacyIdle = document.getElementById('svm-ql-privacy-idle');
+    const qlResultsEmpty = document.getElementById('svm-ql-results-empty');
+    const qlResultsWrap = document.getElementById('svm-ql-results-container');
+    const mgmtShell = document.getElementById('svm-mgmt-shell');
+    const qlMgmtCloseBtn = document.getElementById('svm-ql-mgmt-close');
+
+    function isMgmtModalOpen(): boolean {
+      return mode === 'ql' && Boolean(mgmtShell && !mgmtShell.classList.contains('hidden'));
+    }
+
+    function openManagementModal() {
+      if (mode !== 'ql' || !mgmtShell) return;
+      mgmtShell.classList.remove('hidden');
+      mgmtShell.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      renderList();
+    }
+
+    function closeManagementModal() {
+      if (mode !== 'ql' || !mgmtShell) return;
+      mgmtShell.classList.add('hidden');
+      mgmtShell.classList.remove('flex');
+      document.body.style.overflow = '';
+      qlSearchInput?.focus();
+    }
+
+    qlMgmtCloseBtn?.addEventListener('click', closeManagementModal);
+    if (mode === 'ql' && mgmtShell) {
+      mgmtShell.addEventListener('click', (e) => {
+        if (e.target === mgmtShell) closeManagementModal();
+      });
+    }
+
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || mode !== 'ql') return;
+      if (isMgmtModalOpen()) {
+        e.preventDefault();
+        closeManagementModal();
+        return;
+      }
+      if (qlSearchInput && qlSearchInput.value.trim()) {
+        e.preventDefault();
+        qlSearchInput.value = '';
+        renderQlCounterResults();
+        qlSearchInput.focus();
+      }
+    };
+    document.addEventListener('keydown', onGlobalKeyDown);
 
     const refreshBtn = document.getElementById('svm-refresh-btn') as HTMLButtonElement;
     const refreshIco = document.getElementById('svm-refresh-ico')!;
@@ -1818,6 +1989,424 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       });
     }
 
+    function formatVnd(raw: any): string {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0) return '0 đ';
+      return `${Math.round(n).toLocaleString('vi-VN')} đ`;
+    }
+
+    function splitOfferAndCriteria(c: any): { offerTitle: string; criteriaText: string } {
+      const rawOffer = String(c?.offerLabel || '').trim();
+      const explicitRule = String(c?.criteria || c?.offerRule || '').trim();
+      if (explicitRule) {
+        return {
+          offerTitle: rawOffer || `Giảm ${c?.discountPercent ?? 20}% trên tổng hóa đơn`,
+          criteriaText: explicitRule,
+        };
+      }
+      const parenMatch = rawOffer.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+      if (parenMatch) {
+        return {
+          offerTitle: parenMatch[1].trim(),
+          criteriaText: parenMatch[2].trim(),
+        };
+      }
+      return {
+        offerTitle: rawOffer || `Giảm ${c?.discountPercent ?? 20}% trên tổng hóa đơn`,
+        criteriaText: 'Áp dụng theo thể lệ chiến dịch tại cửa hàng 80 Bà Triệu',
+      };
+    }
+
+    function computeProfileBenefitSummary(prof: any) {
+      const camps: any[] = Array.isArray(prof?.campaigns) ? prof.campaigns : [];
+      let surveyTotal = 0;
+      let surveyClaimed = 0;
+      for (const c of camps) {
+        if (Array.isArray(c.gifts) && c.gifts.length > 0) {
+          for (const g of c.gifts) {
+            const qty = Math.max(1, Number(g.quantity ?? g.totalUses ?? 1) || 1);
+            const used = Math.min(qty, Math.max(0, Number(g.claimedCount ?? g.usedCount ?? (g.claimed ? qty : 0)) || 0));
+            surveyTotal += qty;
+            surveyClaimed += used;
+          }
+        } else {
+          surveyTotal += 1;
+          if (c.claimed) surveyClaimed += 1;
+        }
+      }
+
+      const wins: any[] = Array.isArray(prof?.luckyDraw?.wins) ? prof.luckyDraw.wins : [];
+      const winTotal = wins.length;
+      const winClaimed = wins.filter((w) => w.claimed).length;
+
+      const customGifts: any[] = Array.isArray(prof?.customGifts) ? prof.customGifts : [];
+      let customTotal = 0;
+      let customClaimed = 0;
+      for (const cg of customGifts) {
+        const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
+        const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
+        customTotal += qty;
+        customClaimed += used;
+      }
+
+      const totalBenefits = surveyTotal + winTotal + customTotal;
+      const claimedBenefits = surveyClaimed + winClaimed + customClaimed;
+      const remainingBenefits = Math.max(0, totalBenefits - claimedBenefits);
+      const totalItemsPurchased = Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0);
+      const totalAmountSpent = Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0);
+
+      return {
+        totalBenefits,
+        claimedBenefits,
+        remainingBenefits,
+        winTotal,
+        winUnclaimed: Math.max(0, winTotal - winClaimed),
+        customGifts,
+        totalItemsPurchased,
+        totalAmountSpent,
+      };
+    }
+
+    function createProfileCardElement(
+      prof: any,
+      idx: number,
+      qDigits: string,
+      canDelete: boolean,
+      isCounterMode: boolean,
+    ): HTMLElement {
+      const summary = computeProfileBenefitSummary(prof);
+      const hasUnclaimedWin = summary.winUnclaimed > 0;
+      const hasRemaining = summary.remainingBenefits > 0;
+      const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
+
+      const card = document.createElement('div');
+      card.className = hasUnclaimedWin
+        ? `rounded-2xl border-2 border-yellow-400/75 bg-yellow-400/8 ${isCounterMode ? 'p-4 sm:p-5 shadow-lg' : 'p-3.5 sm:p-4'} transition-all`
+        : hasRemaining
+          ? `rounded-2xl border border-rule bg-paper-2/95 ${isCounterMode ? 'p-4 sm:p-5 shadow-lg hover:border-amber-400/75' : 'p-3.5 sm:p-4 hover:border-amber-400/60'} transition-all`
+          : `rounded-2xl border border-emerald-500/35 bg-emerald-500/6 ${isCounterMode ? 'p-4 sm:p-5 shadow-md' : 'p-3.5 sm:p-4'} transition-all`;
+
+      const isCurMonth = prof.birthMonth && prof.birthMonth === currentMonthLabel;
+      const remainPill =
+        summary.totalBenefits > 0
+          ? hasRemaining
+            ? `<span class="rounded-full border border-amber-400/65 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🎁 Còn ${summary.remainingBenefits}/${summary.totalBenefits} quà chưa nhận</span>`
+            : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận đủ ${summary.claimedBenefits}/${summary.totalBenefits} quà</span>`
+          : `<span class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted">Chưa có phần quà</span>`;
+
+      const unclaimedCamps = camps.filter((c) => !c.claimed);
+      const bulkBtnHtml =
+        unclaimedCamps.length >= 2
+          ? `<button type="button" data-prof-claim-all class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/18 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30">✨ Xác nhận trao tất cả (${unclaimedCamps.length} quà còn lại)</button>`
+          : '';
+
+      const luckyMetricTxt =
+        summary.winUnclaimed > 0
+          ? `<span class="text-yellow-300">🔔 ${summary.winUnclaimed} giải chưa trao</span>`
+          : summary.winTotal > 0
+            ? `<span class="text-emerald-300">✅ Đã trao ${summary.winTotal} giải</span>`
+            : prof.luckyDraw?.registered
+              ? `<span class="text-sky-300">${prof.luckyDraw.isExpired ? 'Hết hạn chu kỳ cũ' : 'Đang dự quay'}</span>`
+              : `<span class="text-muted">Chưa đăng ký</span>`;
+
+      const metricsStripHtml = `
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div class="rounded-xl border ${hasRemaining ? 'border-amber-400/45 bg-amber-400/10' : 'border-emerald-500/35 bg-emerald-500/8'} px-3 py-2">
+            <p class="text-[10.5px] font-medium text-muted">🎁 Số quà tặng</p>
+            <p class="mt-0.5 text-sm font-extrabold ${hasRemaining ? 'text-amber-300' : 'text-emerald-300'} sm:text-base">
+              ${summary.totalBenefits > 0 ? `Còn ${summary.remainingBenefits} / ${summary.totalBenefits}` : '0 quà'}
+            </p>
+          </div>
+          <div class="rounded-xl border ${summary.winUnclaimed > 0 ? 'border-yellow-400/55 bg-yellow-400/12' : 'border-rule bg-paper/80'} px-3 py-2">
+            <p class="text-[10.5px] font-medium text-muted">🏆 Bốc thăm</p>
+            <p class="mt-0.5 text-xs font-bold sm:text-sm">${luckyMetricTxt}</p>
+          </div>
+          <div class="rounded-xl border border-rule bg-paper/80 px-3 py-2">
+            <p class="text-[10.5px] font-medium text-muted">🛍️ Số SP đã mua</p>
+            <p class="mt-0.5 font-mono text-sm font-extrabold text-ink sm:text-base">${summary.totalItemsPurchased} SP</p>
+          </div>
+          <div class="rounded-xl border border-rule bg-paper/80 px-3 py-2">
+            <p class="text-[10.5px] font-medium text-muted">💳 Tổng tiền chi trả</p>
+            <p class="mt-0.5 font-mono text-sm font-extrabold text-accent sm:text-base">${esc(formatVnd(summary.totalAmountSpent))}</p>
+          </div>
+        </div>
+      `;
+
+      const campRowsHtml =
+        camps.length > 0
+          ? camps
+              .map((c, cIdx) => {
+                const { offerTitle, criteriaText } = splitOfferAndCriteria(c);
+                const vDateRaw = String(c.voucherValidUntil || '').trim();
+                const vIso = parseFlexibleIsoDate(vDateRaw);
+                const vExpired = Boolean(vIso && getVnNowParts().isoDate > vIso);
+                const vBadge = vDateRaw
+                  ? `<span class="rounded-full border ${vExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2 py-0.5 text-[10px] font-semibold">${vExpired ? '⛔ Quá hạn' : '📅 Hạn dùng'}: ${esc(vDateRaw)}</span>`
+                  : '';
+                return `
+                  <div class="flex flex-col gap-2.5 rounded-xl border ${c.claimed ? 'border-emerald-500/35 bg-emerald-500/8' : 'border-rule bg-paper/95'} px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm">
+                        <span class="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">${esc(c.campaignId || 'CAMP')}</span>
+                        <strong class="text-ink">${esc(c.campaignName)}</strong>
+                        <span class="text-[11px] text-muted">• ĐK: ${esc(c.registeredAt || '--')}</span>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="rounded-full border border-amber-400/45 bg-amber-400/12 px-2.5 py-0.5 font-bold text-amber-300">
+                          🎁 Quà tặng: ${esc(offerTitle)}
+                        </span>
+                        ${vBadge}
+                        <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent">📡 ${esc(c.source || 'direct')}</span>
+                      </div>
+                      <p class="text-[11.5px] leading-snug text-muted">
+                        <strong class="text-ink/90">📋 Tiêu chí nhận quà:</strong> ${esc(criteriaText)}
+                      </p>
+                    </div>
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                      ${
+                        c.claimed
+                          ? `<span class="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận (${esc(c.claimedAt || '--')})</span>
+                             <button type="button" data-camp-toggle="${cIdx}" data-want="false" class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300">↩ Hoàn tác</button>`
+                          : `<button type="button" data-camp-toggle="${cIdx}" data-want="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60">🎁 Xác nhận đã trao quà</button>`
+                      }
+                      ${canDelete ? `<button type="button" data-camp-del="${cIdx}" class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300" title="Xóa dòng này">🗑️</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')
+          : `<p class="rounded-xl border border-rule/70 bg-paper/70 px-3 py-2 text-xs text-muted">Khách chưa tham gia chiến dịch Khảo sát (có hồ sơ từ chương trình Bốc thăm hoặc tại quầy).</p>`;
+
+      const customGiftsHtml =
+        summary.customGifts.length > 0 || prof.complaintNote
+          ? `
+            <div class="rounded-xl border border-purple-400/45 bg-purple-500/10 p-3 space-y-1.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-purple-300">✨ Quà tặng riêng &amp; Ghi chú chăm sóc đặc biệt</p>
+              ${prof.complaintNote ? `<p class="text-xs text-rose-300"><strong>⚠️ Ghi chú khiếu nại:</strong> ${esc(prof.complaintNote)}</p>` : ''}
+              ${summary.customGifts
+                .map((cg: any) => {
+                  const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
+                  const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
+                  const rem = Math.max(0, qty - used);
+                  return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-paper/90 px-3 py-1.5 text-xs">
+                    <div>
+                      <strong class="text-ink">🎁 ${esc(cg.name || 'Quà tặng riêng')}</strong>
+                      ${cg.criteria || cg.note ? `<span class="ml-1.5 text-[11px] text-muted">(${esc(cg.criteria || cg.note)})</span>` : ''}
+                    </div>
+                    <span class="rounded-full px-2 py-0.5 text-[11px] font-bold ${rem > 0 ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">
+                      ${rem > 0 ? `Còn ${rem}/${qty} lần` : `✅ Đã dùng hết ${qty}/${qty}`}
+                    </span>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+          `
+          : '';
+
+      card.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded bg-paper px-1.5 py-0.5 font-mono text-[10.5px] text-muted">#${idx + 1}</span>
+                <strong class="${isCounterMode ? 'text-base sm:text-lg' : 'text-sm sm:text-base'} font-bold text-ink">${esc(prof.name || '(Chưa có tên)')}</strong>
+                <span class="${isCounterMode ? 'text-base sm:text-lg' : 'text-sm sm:text-base'}">${formatPhoneHighlight(prof.phone, prof.phoneLast4, qDigits)}</span>
+                ${prof.customerCode ? `<span class="rounded-full border border-accent/50 bg-accent/15 px-2.5 py-0.5 font-mono text-xs font-bold text-accent">🪪 ${esc(prof.customerCode)}</span>` : ''}
+                ${remainPill}
+              </div>
+              <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted">
+                <span>✉️ ${esc(prof.email || '(Chưa có Email)')}</span>
+                ${prof.dob ? `<span class="${isCurMonth ? 'rounded-full bg-purple-500/20 px-2 py-0.5 font-semibold text-purple-300' : ''}">🎂 ${esc(prof.dob)} ${prof.birthMonth ? `(${esc(prof.birthMonth)})` : ''}</span>` : ''}
+                ${prof.address ? `<span>📍 ${esc(prof.address)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">${bulkBtnHtml}</div>
+          </div>
+
+          <!-- 4-Metric Summary Strip: Gifts, Lucky Draw, Items Purchased, Total Spent -->
+          ${metricsStripHtml}
+
+          <!-- Per-Campaign Benefit & Criteria List -->
+          <div class="space-y-2">${campRowsHtml}</div>
+
+          <!-- Special / Manual Gifts & Complaint Note (Phase 4 ready) -->
+          ${customGiftsHtml}
+
+          <!-- Lucky Draw Status & Winner Cross-Check Alert -->
+          ${renderLuckyDrawAlertHtml(prof.luckyDraw)}
+        </div>
+      `;
+
+      card.querySelectorAll<HTMLButtonElement>('[data-camp-toggle]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const cIdx = Number(btn.dataset.campToggle);
+          const want = btn.dataset.want === 'true';
+          const entry = camps[cIdx];
+          if (!entry) return;
+          if (!want && !confirm(`Hoàn tác trạng thái đã trao quà "${entry.campaignName}" của ${prof.name}?`)) return;
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = '⏳ Đang lưu...';
+          try {
+            const res = await callApi('surveyClaimGift', {
+              data: {
+                rowIndex: entry.rowIndex,
+                phone: prof.phoneNorm || prof.phone,
+                fileId: entry.fileId,
+                sheetName: entry.sheetName,
+                campaignId: selectedCampaignId,
+                claimed: want,
+              },
+            });
+            if (res.stats) workspace.stats = res.stats;
+            if (res.bySource) workspace.bySource = res.bySource;
+            if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
+            if (Array.isArray(res.responses)) workspace.responses = res.responses;
+            if (Array.isArray(res.winners)) workspace.winners = res.winners;
+            renderKpis();
+            renderList();
+            renderQlCounterResults();
+            renderReports();
+            toast(want ? `✅ Đã xác nhận trao quà "${entry.campaignName}" cho ${prof.name}!` : `↩ Đã hoàn tác "${entry.campaignName}" cho ${prof.name}`);
+          } catch (err: any) {
+            btn.disabled = false;
+            btn.textContent = orig;
+            toast(`❌ ${err?.message || 'Lỗi đồng bộ Google Sheet'}`);
+          }
+        });
+      });
+
+      const claimAllBtn = card.querySelector<HTMLButtonElement>('[data-prof-claim-all]');
+      claimAllBtn?.addEventListener('click', async () => {
+        if (!confirm(`Xác nhận trao TẤT CẢ ${unclaimedCamps.length} phần quà còn lại cho "${prof.name}"?`)) return;
+        claimAllBtn.disabled = true;
+        claimAllBtn.textContent = `⏳ Đang xác nhận ${unclaimedCamps.length} quà...`;
+        try {
+          let lastRes: any = null;
+          for (const entry of unclaimedCamps) {
+            lastRes = await callApi('surveyClaimGift', {
+              data: {
+                rowIndex: entry.rowIndex,
+                phone: prof.phoneNorm || prof.phone,
+                fileId: entry.fileId,
+                sheetName: entry.sheetName,
+                campaignId: selectedCampaignId,
+                claimed: true,
+              },
+            });
+          }
+          if (lastRes) {
+            if (lastRes.stats) workspace.stats = lastRes.stats;
+            if (lastRes.bySource) workspace.bySource = lastRes.bySource;
+            if (Array.isArray(lastRes.customerProfiles)) workspace.customerProfiles = lastRes.customerProfiles;
+            if (Array.isArray(lastRes.responses)) workspace.responses = lastRes.responses;
+            if (Array.isArray(lastRes.winners)) workspace.winners = lastRes.winners;
+          }
+          renderKpis();
+          renderList();
+          renderQlCounterResults();
+          renderReports();
+          toast(`✅ Đã xác nhận trao đủ ${unclaimedCamps.length} quà cho ${prof.name}!`);
+        } catch (err: any) {
+          toast(`❌ ${err?.message || 'Có lỗi khi trao nhiều phần quà'}`);
+          await refreshFromServer(true);
+        }
+      });
+
+      card.querySelectorAll<HTMLButtonElement>('[data-camp-del]').forEach((delBtn) => {
+        delBtn.addEventListener('click', async () => {
+          const entry = camps[Number(delBtn.dataset.campDel)];
+          if (!entry) return;
+          if (!confirm(`Xóa vĩnh viễn dòng "${entry.campaignName}" của "${prof.name}" khỏi Google Sheet?`)) return;
+          try {
+            const res = await callApi('adminDeleteSurveyResponse', {
+              data: {
+                rowIndex: entry.rowIndex,
+                phone: prof.phoneNorm || prof.phone,
+                fileId: entry.fileId,
+                sheetName: entry.sheetName,
+                campaignId: selectedCampaignId,
+              },
+            });
+            if (res.workspace) setWorkspace(res.workspace);
+            toast(`🗑️ Đã xóa dòng khảo sát của ${prof.name}`);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Không xóa được'}`);
+          }
+        });
+      });
+
+      bindLuckyWinnerButtons(card);
+      return card;
+    }
+
+    function renderQlCounterResults() {
+      if (mode !== 'ql' || !qlSearchInput || !qlResultsWrap) return;
+      const qRaw = (qlSearchInput.value || '').trim();
+      const qDigits = normalizePhoneDigits(qRaw) || qRaw.replace(/\D/g, '');
+
+      qlSearchClear?.classList.toggle('hidden', !qRaw);
+      qlSearchClear?.classList.toggle('inline-flex', Boolean(qRaw));
+
+      // PRIVACY RULE: When search is empty, NEVER show any customer list or summary totals!
+      if (!qRaw) {
+        qlResultsWrap.innerHTML = '';
+        qlResultsEmpty?.classList.add('hidden');
+        qlPrivacyIdle?.classList.remove('hidden');
+        if (qlSearchMeta) {
+          qlSearchMeta.className = 'copy-readable font-medium text-emerald-300/90';
+          qlSearchMeta.textContent = '🛡️ Chế độ Bảo mật Quầy đang BẬT — ẩn số liệu tổng hợp & danh sách khách khác';
+        }
+        return;
+      }
+
+      qlPrivacyIdle?.classList.add('hidden');
+      const allProfs: any[] = Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : [];
+      const matches = allProfs.filter((prof) => {
+        const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
+        const campText = camps.map((c) => `${c.campaignName} ${c.offerLabel} ${c.offerRule || ''}`).join(' ');
+        const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
+        const customText = (prof.customGifts || []).map((g: any) => `${g.name} ${g.criteria || ''} ${g.note || ''}`).join(' ');
+        return matchesFlexibleQuery(
+          {
+            name: prof.name,
+            phone: prof.phone,
+            phoneNorm: prof.phoneNorm,
+            phoneLast4: prof.phoneLast4,
+            email: prof.email,
+            customerCode: prof.customerCode,
+            extraText: `${prof.dob || ''} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText}`,
+          },
+          qRaw,
+        );
+      });
+
+      qlResultsWrap.innerHTML = '';
+      qlResultsEmpty?.classList.toggle('hidden', matches.length > 0);
+
+      if (qlSearchMeta) {
+        qlSearchMeta.className = matches.length > 0
+          ? 'copy-readable font-semibold text-amber-300'
+          : 'copy-readable font-medium text-rose-300';
+        qlSearchMeta.textContent = matches.length > 0
+          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — chỉ hiển thị đúng khách đang tra cứu`
+          : `Không tìm thấy khách nào khớp "${qRaw}"`;
+      }
+
+      const canDelete = canEditSurvey();
+      matches.slice(0, 50).forEach((prof, idx) => {
+        qlResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
+      });
+    }
+
+    qlSearchInput?.addEventListener('input', renderQlCounterResults);
+    qlSearchClear?.addEventListener('click', () => {
+      if (!qlSearchInput) return;
+      qlSearchInput.value = '';
+      renderQlCounterResults();
+      qlSearchInput.focus();
+    });
+
     function renderList() {
       const useGrouped = Boolean(groupedViewCb?.checked) && Array.isArray(workspace?.customerProfiles);
       const qRaw = (searchInput.value || '').trim();
@@ -1836,198 +2425,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         listEmpty.classList.toggle('hidden', profs.length > 0);
 
         profs.slice(0, 200).forEach((prof, idx) => {
-          const hasUnclaimedWin = Number(prof.luckyDraw?.unclaimedWinCount || 0) > 0;
-          const hasRemaining = Number(prof.remainingCampaigns || 0) > 0;
-          const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
-
-          const card = document.createElement('div');
-          card.className = hasUnclaimedWin
-            ? 'rounded-2xl border-2 border-yellow-400/75 bg-yellow-400/8 p-3.5 sm:p-4 transition-all'
-            : hasRemaining
-              ? 'rounded-2xl border border-rule bg-paper-2/90 p-3.5 sm:p-4 transition-all hover:border-amber-400/60'
-              : 'rounded-2xl border border-emerald-500/35 bg-emerald-500/6 p-3.5 sm:p-4 transition-all';
-
-          const isCurMonth = prof.birthMonth && prof.birthMonth === currentMonthLabel;
-          const remainPill =
-            camps.length > 0
-              ? hasRemaining
-                ? `<span class="rounded-full border border-amber-400/60 bg-amber-400/18 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🎁 Còn ${prof.remainingCampaigns}/${prof.totalCampaigns} ưu đãi chưa dùng</span>`
-                : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận đủ ${prof.claimedCampaigns}/${prof.totalCampaigns} chiến dịch</span>`
-              : '';
-
-          const unclaimedCamps = camps.filter((c) => !c.claimed);
-          const bulkBtnHtml =
-            unclaimedCamps.length >= 2
-              ? `<button type="button" data-prof-claim-all class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/18 px-3 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30">✨ Xác nhận trao tất cả (${unclaimedCamps.length} ưu đãi còn lại)</button>`
-              : '';
-
-          const campRowsHtml =
-            camps.length > 0
-              ? camps
-                  .map((c, cIdx) => {
-                    const vDateRaw = String(c.voucherValidUntil || '').trim();
-                    const vIso = parseFlexibleIsoDate(vDateRaw);
-                    const vExpired = Boolean(vIso && getVnNowParts().isoDate > vIso);
-                    const vBadge = vDateRaw
-                      ? `<span class="rounded-full border ${vExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2 py-0.5 text-[10px] font-semibold">${vExpired ? '⛔ Quá hạn voucher' : '🎟️ Hạn voucher'}: ${esc(vDateRaw)}</span>`
-                      : '';
-                    return `
-                    <div class="flex flex-col gap-2 rounded-xl border ${c.claimed ? 'border-emerald-500/35 bg-emerald-500/8' : 'border-rule bg-paper/90'} px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                      <div class="min-w-0 flex-1 space-y-0.5">
-                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                          <span class="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">${esc(c.campaignId || 'CAMP')}</span>
-                          <strong class="text-ink">${esc(c.campaignName)}</strong>
-                          <span class="text-[10.5px] text-muted">• ĐK: ${esc(c.registeredAt || '--')}</span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span class="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-semibold text-amber-300">
-                            🏷️ ${esc(c.offerLabel || `Giảm ${c.discountPercent ?? 20}% trên tổng hóa đơn`)}
-                          </span>
-                          ${vBadge}
-                          <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent">📡 ${esc(c.source || 'direct')}</span>
-                        </div>
-                      </div>
-                      <div class="flex shrink-0 flex-wrap items-center gap-2">
-                        ${
-                          c.claimed
-                            ? `<span class="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300">✅ Đã nhận (${esc(c.claimedAt || '--')})</span>
-                               <button type="button" data-camp-toggle="${cIdx}" data-want="false" class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300">↩ Hoàn tác</button>`
-                            : `<button type="button" data-camp-toggle="${cIdx}" data-want="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60">🎁 Khách đã nhận chiến dịch này</button>`
-                        }
-                        ${canDelete ? `<button type="button" data-camp-del="${cIdx}" class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300" title="Xóa dòng này">🗑️</button>` : ''}
-                      </div>
-                    </div>
-                  `;
-                  })
-                  .join('')
-              : `<p class="rounded-xl border border-rule/70 bg-paper/70 px-3 py-2 text-xs text-muted">Khách chưa tham gia chiến dịch Khảo sát (có hồ sơ từ chương trình Bốc thăm).</p>`;
-
-          card.innerHTML = `
-            <div class="space-y-2.5">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div class="min-w-0 flex-1 space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="rounded bg-paper px-1.5 py-0.5 font-mono text-[10.5px] text-muted">#${idx + 1}</span>
-                    <strong class="text-sm font-bold text-ink sm:text-base">${esc(prof.name || '(Chưa có tên)')}</strong>
-                    <span class="text-sm sm:text-base">${formatPhoneHighlight(prof.phone, prof.phoneLast4, qDigits)}</span>
-                    ${prof.customerCode ? `<span class="rounded-full border border-accent/50 bg-accent/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-accent">🪪 ${esc(prof.customerCode)}</span>` : ''}
-                    ${remainPill}
-                  </div>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                    <span>✉️ ${esc(prof.email || '(Không có Email)')}</span>
-                    ${prof.dob ? `<span class="${isCurMonth ? 'rounded-full bg-purple-500/20 px-2 py-0.5 font-semibold text-purple-300' : ''}">🎂 ${esc(prof.dob)} ${prof.birthMonth ? `(${esc(prof.birthMonth)})` : ''}</span>` : ''}
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-1.5">${bulkBtnHtml}</div>
-              </div>
-
-              <!-- Per-Campaign Benefit Buttons -->
-              <div class="space-y-1.5">${campRowsHtml}</div>
-
-              <!-- Lucky Draw Status & Winner Cross-Check Alert -->
-              ${renderLuckyDrawAlertHtml(prof.luckyDraw)}
-            </div>
-          `;
-
-          card.querySelectorAll<HTMLButtonElement>('[data-camp-toggle]').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-              const cIdx = Number(btn.dataset.campToggle);
-              const want = btn.dataset.want === 'true';
-              const entry = camps[cIdx];
-              if (!entry) return;
-              if (!want && !confirm(`Hoàn tác trạng thái đã trao quà "${entry.campaignName}" của ${prof.name}?`)) return;
-              btn.disabled = true;
-              const orig = btn.textContent;
-              btn.textContent = '⏳ Đang lưu...';
-              try {
-                const res = await callApi('surveyClaimGift', {
-                  data: {
-                    rowIndex: entry.rowIndex,
-                    phone: prof.phoneNorm || prof.phone,
-                    fileId: entry.fileId,
-                    sheetName: entry.sheetName,
-                    campaignId: selectedCampaignId,
-                    claimed: want,
-                  },
-                });
-                if (res.stats) workspace.stats = res.stats;
-                if (res.bySource) workspace.bySource = res.bySource;
-                if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
-                if (Array.isArray(res.responses)) workspace.responses = res.responses;
-                if (Array.isArray(res.winners)) workspace.winners = res.winners;
-                renderKpis();
-                renderList();
-                renderReports();
-                toast(want ? `✅ Đã xác nhận trao ưu đãi "${entry.campaignName}" cho ${prof.name}!` : `↩ Đã hoàn tác "${entry.campaignName}" cho ${prof.name}`);
-              } catch (err: any) {
-                btn.disabled = false;
-                btn.textContent = orig;
-                toast(`❌ ${err?.message || 'Lỗi đồng bộ Google Sheet'}`);
-              }
-            });
-          });
-
-          const claimAllBtn = card.querySelector<HTMLButtonElement>('[data-prof-claim-all]');
-          claimAllBtn?.addEventListener('click', async () => {
-            if (!confirm(`Xác nhận trao TẤT CẢ ${unclaimedCamps.length} ưu đãi chiến dịch còn lại cho "${prof.name}"?`)) return;
-            claimAllBtn.disabled = true;
-            claimAllBtn.textContent = `⏳ Đang xác nhận ${unclaimedCamps.length} chiến dịch...`;
-            try {
-              let lastRes: any = null;
-              for (const entry of unclaimedCamps) {
-                lastRes = await callApi('surveyClaimGift', {
-                  data: {
-                    rowIndex: entry.rowIndex,
-                    phone: prof.phoneNorm || prof.phone,
-                    fileId: entry.fileId,
-                    sheetName: entry.sheetName,
-                    campaignId: selectedCampaignId,
-                    claimed: true,
-                  },
-                });
-              }
-              if (lastRes) {
-                if (lastRes.stats) workspace.stats = lastRes.stats;
-                if (lastRes.bySource) workspace.bySource = lastRes.bySource;
-                if (Array.isArray(lastRes.customerProfiles)) workspace.customerProfiles = lastRes.customerProfiles;
-                if (Array.isArray(lastRes.responses)) workspace.responses = lastRes.responses;
-                if (Array.isArray(lastRes.winners)) workspace.winners = lastRes.winners;
-              }
-              renderKpis();
-              renderList();
-              renderReports();
-              toast(`✅ Đã xác nhận trao đủ ${unclaimedCamps.length} ưu đãi cho ${prof.name}!`);
-            } catch (err: any) {
-              toast(`❌ ${err?.message || 'Có lỗi khi trao nhiều chiến dịch'}`);
-              await refreshFromServer(true);
-            }
-          });
-
-          card.querySelectorAll<HTMLButtonElement>('[data-camp-del]').forEach((delBtn) => {
-            delBtn.addEventListener('click', async () => {
-              const entry = camps[Number(delBtn.dataset.campDel)];
-              if (!entry) return;
-              if (!confirm(`Xóa vĩnh viễn dòng "${entry.campaignName}" của "${prof.name}" khỏi Google Sheet?`)) return;
-              try {
-                const res = await callApi('adminDeleteSurveyResponse', {
-                  data: {
-                    rowIndex: entry.rowIndex,
-                    phone: prof.phoneNorm || prof.phone,
-                    fileId: entry.fileId,
-                    sheetName: entry.sheetName,
-                    campaignId: selectedCampaignId,
-                  },
-                });
-                if (res.workspace) setWorkspace(res.workspace);
-                toast(`🗑️ Đã xóa dòng khảo sát của ${prof.name}`);
-              } catch (err: any) {
-                toast(`❌ ${err?.message || 'Không xóa được'}`);
-              }
-            });
-          });
-
-          bindLuckyWinnerButtons(card);
-          listWrap.appendChild(card);
+          listWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, false));
         });
 
         if (profs.length > 200) {
@@ -2192,6 +2590,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             if (Array.isArray(res.winners)) workspace.winners = res.winners;
             renderKpis();
             renderList();
+            renderQlCounterResults();
             renderReports();
             toast(`✅ Đã xác nhận trao quà cho ${item.name} lúc ${res.claimedAt}!`);
           } catch (err: any) {
@@ -2225,6 +2624,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             if (Array.isArray(res.winners)) workspace.winners = res.winners;
             renderKpis();
             renderList();
+            renderQlCounterResults();
             renderReports();
             toast(`↩ Đã hoàn tác trạng thái cho ${item.name}`);
           } catch (err: any) {
@@ -2911,6 +3311,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderCampaignSelectorAndHistory();
       populateSourceFilterOptions();
       renderList();
+      renderQlCounterResults();
       renderReports();
       renderPresetLinks();
       renderConfigFormFromObject(workspace?.config);
@@ -2924,7 +3325,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         const ws = await callApi('surveyGetAll', reqCampId ? { data: { campaignId: reqCampId } } : {});
         setWorkspace(ws);
         if (onConfigChangedCb) onConfigChangedCb(ws);
-        if (!silent) toast(`🔄 Đã tải mới ${ws.stats?.total || 0} khách hàng khảo sát!`);
+        if (!silent) {
+          toast(
+            mode === 'ql'
+              ? '🔄 Đã cập nhật dữ liệu khách hàng mới nhất!'
+              : `🔄 Đã tải mới ${ws.stats?.total || 0} khách hàng khảo sát!`,
+          );
+        }
       } catch (err: any) {
         if (!silent) toast(`❌ ${err?.message || 'Không tải được dữ liệu khảo sát'}`);
       } finally {
@@ -3208,8 +3615,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       },
       setWorkspace,
       refreshFromServer,
+      openManagementModal,
+      closeManagementModal,
       focusSearch() {
-        searchInput?.focus();
+        if (mode === 'ql' && qlSearchInput) {
+          qlSearchInput.focus();
+        } else {
+          searchInput?.focus();
+        }
       },
     };
     (window as any).__ITSME_SURVEY_MGR__ = api;
@@ -3229,6 +3642,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       () => {
         if (autoPollTimer !== null) window.clearInterval(autoPollTimer);
         if (scheduleTickTimer !== null) window.clearInterval(scheduleTickTimer);
+        document.removeEventListener('keydown', onGlobalKeyDown);
+        document.body.style.overflow = '';
       },
       { once: true },
     );
