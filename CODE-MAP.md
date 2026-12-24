@@ -41,7 +41,7 @@
 - `Itsme/src/utils/garment-models.ts` — 6 mẫu áo: file, tác giả (CC BY 4.0, bắt buộc ghi tên), vị trí ngực / lưng / đường may tay. File `.glb` + `CREDITS.md` nằm ở `Itsme/src/assets/garments/`.
 - `Itsme/src/utils/print-fabric-blender.ts` (1,227 dòng, 47 KB) — Hòa hình in vào vải 2D, làm sạch hình in cũ, vẽ áo phôi 2D.
 - `Itsme/src/utils/print-studio.ts` (đọc cấu hình live, xem thử Admin, link quay lại), `print-library.ts` (kho hình in dùng chung), `prints.ts` (gộp `prints.json` + chỉnh sửa Admin), `print-swap-bridge.ts` (nối `ShirtInteractiveStudio` với hộp đổi hình), `print-code.mjs` (đọc mã `C1`, `51-C1`), `styles/print-studio.css`, `components/BlankGarmentIcons.astro`.
-- **Tìm kiếm & thói quen khách:** `Itsme/src/utils/smart-search.ts` (bộ tìm kiếm chung cho kho áo, hình in 2D, xưởng 3D; hiểu tên phong cách trong `data/styles.ts`), `style-suggest.ts` (hộp gợi ý phong cách dưới ô tìm), `track.ts` (gửi `search`, `style_pick`, `print_view`, `print_try`, `studio_pick`). `Code.gs`: `statsCounterHits_` (7036) cộng vào Sheet 14, `buildAnalyticsSummary_` (7213); Admin: khối `an-areas` ở Tab 3C.
+- **Tìm kiếm & thói quen khách:** `Itsme/src/utils/smart-search.ts` (bộ tìm kiếm chung cho kho áo, hình in 2D, xưởng 3D; hiểu tên phong cách trong `data/styles.ts`), `style-suggest.ts` (hộp gợi ý phong cách dưới ô tìm), `track.ts` (gửi `search`, `style_pick`, `print_view`, `print_try`, `studio_pick`). `Code.gs`: `statsCounterHits_` (7041) + `saveTrackEvents_` (7201, gồm hàng chờ khi Sheet bận) cộng vào Sheet 14, `buildAnalyticsSummary_` (7270); Admin: khối `an-areas` ở Tab 3C.
 - Dữ liệu: `Itsme/src/data/prints.json`; mặc định `DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG` trong `site.ts` (dòng `748`).
 - PC: `Upload-Tools/lib/print-graphics.mjs` — phân loại ảnh chính / ảnh phụ `P` / ảnh in `C`.
 
@@ -111,7 +111,7 @@
 - `3150–3942`: Đọc cấu hình công khai (`3150`), Tự tách file chống nặng (`3595`), Quét khách đa file (`3669`).
 - `3943–4873`: Gửi Email mã dự thưởng, sinh nhật, trúng thưởng, test email.
 - `4874–6598`: Khởi tạo Sheet, Quick Upload Drive (`5233`), Replace Image (`5439`), Recolor (`5775`), Categories (`6055`).
-- `6599–7575`: Promo/KOL Links (`6660`), Flash Sale (`6882`), Web Copy (`6932`), Analytics Tracking (`6947–7470`; các số dòng phía sau trong bảng này lệch thêm khoảng 150).
+- `6599–7575`: Promo/KOL Links (`6660`), Flash Sale (`6882`), Web Copy (`6932`), Analytics Tracking (`6952–7540`; các số dòng phía sau trong bảng này lệch thêm khoảng 220).
 - `7576–8411`: Ghim đầu trang (`8056`), 5 folder Drive, Sub-Pic (`7638–7955`, đọc tên file `7652`), nút menu Sheet.
 - `8412–9371`: Đẩy Cloudflare R2 Edge Config (`8619`), Lưu Storage (`8633`), Health Check 3 CDN (`8672`), Upload từ PC lên Drive (`9037`), Studio Config (`9106`), **Xưởng hình in & Áo phôi 3D (`9166–9300`, ô `B65:B69`)**.
 - `9372–9688`: Hàm tiện ích chung.
