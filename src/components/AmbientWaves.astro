@@ -1,6 +1,36 @@
 ---
-// Soft flowing organic waves & gentle morphing shapes in the background.
-// Calibrated with subtle opacity in both Dark & Light modes so product imagery remains crisp and distraction-free.
+// Soft page background: cool colour areas that travel around, and thin winding lines over the whole screen.
+// Every line repeats exactly after PERIOD, so sliding a layer by half of its width loops without a jump.
+const PERIOD = 1600;
+const SEGMENTS = 16;
+const TAU = Math.PI * 2;
+
+/** One period of a smooth winding line (cubic segments built from the exact slope of the curve). */
+function windingLine(i: number, count: number, seed: number): string {
+  const base = -40 + (1080 * (i + 0.5)) / count;
+  const t = i / count;
+  const waves = [
+    { k: 1, amp: 95 + 45 * Math.sin(seed + t * 5), phase: seed + t * 2.6 },
+    { k: 2, amp: 46 + 26 * Math.cos(seed * 2 + t * 7), phase: seed * 1.7 - t * 3.4 },
+    { k: 3, amp: 16, phase: seed * 0.6 + t * 6 },
+  ];
+  const w = TAU / PERIOD;
+  const y = (x: number) => base + waves.reduce((s, h) => s + h.amp * Math.sin(h.k * w * x + h.phase), 0);
+  const slope = (x: number) => waves.reduce((s, h) => s + h.amp * h.k * w * Math.cos(h.k * w * x + h.phase), 0);
+  const step = PERIOD / SEGMENTS;
+  let d = `M0 ${Math.round(y(0))}`;
+  for (let n = 0; n < SEGMENTS; n++) {
+    const a = n * step;
+    const b = a + step;
+    d += `C${Math.round(a + step / 3)} ${Math.round(y(a) + (slope(a) * step) / 3)} ${Math.round(b - step / 3)} ${Math.round(y(b) - (slope(b) * step) / 3)} ${b} ${Math.round(y(b))}`;
+  }
+  return d;
+}
+
+const layers = [
+  { id: 'a', lines: Array.from({ length: 11 }, (_, i) => windingLine(i, 11, 0.4)) },
+  { id: 'b', lines: Array.from({ length: 8 }, (_, i) => windingLine(i, 8, 3.1)) },
+];
 ---
 
 <div
@@ -15,77 +45,26 @@
   <div class="ambient-blob ambient-blob-2"></div>
   <div class="ambient-blob ambient-blob-3"></div>
 
-  <!-- Flowing Organic Silk Wave Ribbon A (Upper-Mid Sweep) -->
-  <svg
-    class="ambient-wave ambient-wave-a"
-    viewBox="0 0 1600 420"
-    fill="none"
-    preserveAspectRatio="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <defs>
-      <linearGradient id="itsmeWaveGradA" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
-        <stop offset="22%" stop-color="currentColor" stop-opacity="0.7" />
-        <stop offset="55%" style="stop-color:var(--tone-glow, #38bdf8)" stop-opacity="0.95" />
-        <stop offset="82%" style="stop-color:var(--tone-glow, #818cf8)" stop-opacity="0.65" />
-        <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M-80 210 C 210 60, 440 350, 760 190 C 1080 30, 1320 330, 1680 160"
-      stroke="url(#itsmeWaveGradA)"
-      stroke-width="2.2"
-    />
-    <path
-      d="M-80 245 C 240 95, 470 375, 790 215 C 1110 55, 1350 355, 1680 195"
-      stroke="url(#itsmeWaveGradA)"
-      stroke-width="1.35"
-      stroke-opacity="0.65"
-    />
-    <path
-      d="M-80 175 C 190 30, 420 320, 740 165 C 1060 10, 1300 305, 1680 135"
-      stroke="url(#itsmeWaveGradA)"
-      stroke-width="1"
-      stroke-opacity="0.45"
-    />
-  </svg>
-
-  <!-- Flowing Organic Silk Wave Ribbon B (Lower Counter-Drift) -->
-  <svg
-    class="ambient-wave ambient-wave-b"
-    viewBox="0 0 1600 420"
-    fill="none"
-    preserveAspectRatio="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <defs>
-      <linearGradient id="itsmeWaveGradB" x1="100%" y1="0%" x2="0%" y2="0%">
-        <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
-        <stop offset="25%" style="stop-color:var(--tone-glow, #2dd4bf)" stop-opacity="0.75" />
-        <stop offset="60%" style="stop-color:var(--tone-glow, #38bdf8)" stop-opacity="0.85" />
-        <stop offset="85%" style="stop-color:var(--tone-glow, #a78bfa)" stop-opacity="0.55" />
-        <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M-100 180 C 220 340, 520 40, 860 220 C 1180 390, 1410 90, 1700 230"
-      stroke="url(#itsmeWaveGradB)"
-      stroke-width="2"
-    />
-    <path
-      d="M-100 220 C 250 370, 540 80, 890 255 C 1200 410, 1440 130, 1700 265"
-      stroke="url(#itsmeWaveGradB)"
-      stroke-width="1.2"
-      stroke-opacity="0.6"
-    />
-    <path
-      d="M-100 140 C 200 300, 500 10, 830 185 C 1150 355, 1380 55, 1700 195"
-      stroke="url(#itsmeWaveGradB)"
-      stroke-width="0.9"
-      stroke-opacity="0.4"
-    />
-  </svg>
+  <!-- Thin winding lines: two layers sliding slowly in opposite directions -->
+  {
+    layers.map((layer) => (
+      <svg
+        class={`ambient-lines ambient-lines-${layer.id}`}
+        viewBox={`0 0 ${PERIOD * 2} 1000`}
+        fill="none"
+        stroke="currentColor"
+        preserveAspectRatio="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <g id={`ambient-lines-${layer.id}`}>
+          {layer.lines.map((d) => (
+            <path d={d} vector-effect="non-scaling-stroke" />
+          ))}
+        </g>
+        <use href={`#ambient-lines-${layer.id}`} x={PERIOD} />
+      </svg>
+    ))
+  }
 </div>
 
 <style>
@@ -262,32 +241,35 @@
     }
   }
 
-  .ambient-wave {
+  .ambient-lines {
     position: absolute;
-    left: -12%;
-    width: 124%;
-    height: clamp(240px, 38vh, 420px);
+    top: 0;
+    left: 0;
+    width: max(200vw, 1900px);
+    max-width: none;
+    height: 100%;
+    stroke-width: 1;
     will-change: transform;
   }
 
-  .ambient-wave-a {
-    top: 10%;
-    opacity: 0.16;
-    animation: waveDriftA 24s ease-in-out infinite alternate;
+  .ambient-lines-a {
+    opacity: 0.2;
+    animation: linesSlide 110s linear infinite;
   }
 
-  .ambient-wave-b {
-    bottom: 8%;
+  .ambient-lines-b {
     opacity: 0.14;
-    animation: waveDriftB 29s ease-in-out infinite alternate;
+    animation: linesSlide 150s linear infinite reverse;
   }
 
-  :global(.light) .ambient-wave-a {
-    opacity: 0.15;
+  :global(.light) .ambient-lines-a {
+    opacity: 0.3;
   }
 
-  :global(.light) .ambient-wave-b {
-    opacity: 0.13;
+  /* The second layer takes a warm tint, so the two sets of lines stay apart without being any stronger. */
+  :global(.light) .ambient-lines-b {
+    color: #c98a4b;
+    opacity: 0.34;
   }
 
   @keyframes ambientFloatA {
@@ -332,35 +314,45 @@
     }
   }
 
-  @keyframes waveDriftA {
-    0% {
-      transform: translate3d(-3%, 0, 0) scaleY(1);
-    }
-    50% {
-      transform: translate3d(3%, 22px, 0) scaleY(1.08);
-    }
-    100% {
-      transform: translate3d(-1.5%, -14px, 0) scaleY(0.95);
-    }
-  }
-
-  @keyframes waveDriftB {
-    0% {
-      transform: translate3d(3%, 0, 0) scaleY(1);
-    }
-    50% {
-      transform: translate3d(-3%, -24px, 0) scaleY(1.1);
-    }
-    100% {
-      transform: translate3d(2%, 14px, 0) scaleY(0.94);
+  @keyframes linesSlide {
+    to {
+      transform: translate3d(-50%, 0, 0);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .ambient-shift,
     .ambient-blob,
-    .ambient-wave {
+    .ambient-lines {
       animation: none !important;
     }
   }
 </style>
+
+<script>
+  // Shirt cards change colour together: 10 s at rest, then a 9 s fade to the next colour (rules in global.css).
+  const PHASES = ['cyan', 'black', 'orange'];
+  const REST_MS = 10_000;
+  const FADE_MS = 9_000;
+  let phase = 0;
+
+  const root = () => document.documentElement;
+
+  function nextPhase() {
+    if (!document.hidden) {
+      phase = (phase + 1) % PHASES.length;
+      root().dataset.cardFade = '1';
+      root().dataset.cardPhase = PHASES[phase];
+      window.setTimeout(() => delete root().dataset.cardFade, FADE_MS + 200);
+    }
+    window.setTimeout(nextPhase, FADE_MS + REST_MS);
+  }
+  window.setTimeout(nextPhase, REST_MS);
+
+  // Switching between dark and bright must stay instant, not run at the speed of the slow fade.
+  window.addEventListener('itsme:tone-change', () => delete root().dataset.cardFade);
+  // Astro replaces the attributes of <html> on every page change.
+  document.addEventListener('astro:before-swap', (ev: any) => {
+    ev.newDocument.documentElement.dataset.cardPhase = PHASES[phase];
+  });
+</script>
