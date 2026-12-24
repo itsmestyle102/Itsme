@@ -502,6 +502,7 @@ function normalizeSearchStr(input: string): string {
 <script>
   import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { normalizePrintCode } from '../utils/print-code.mjs';
   import { resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
 
@@ -1102,6 +1103,7 @@ function normalizeSearchStr(input: string): string {
         const d = liveDesigns[i];
         const code = normalizeDesignCode(d?.title || '');
         if (!code || existingCodes.has(code) || injectedLiveCodes.has(code)) continue;
+        if (normalizePrintCode(d.title)) continue; // 2D prints only belong to /kho-hinh-in-2d
 
         const cats: string[] = Array.isArray(d.categories) && d.categories.length > 0 ? d.categories : ['Unisex'];
         if (activeCatSlug && activeCatSlug !== 'all') {

@@ -6,10 +6,14 @@ interface Props {
   active?: string | 'all';
   categoryCounts?: Record<string, number>;
   totalCount?: number;
+  /** On /kho-hinh-in-2d the menu lists the 2D prints only: that page filters itself on click and keeps the counts fresh */
+  prints?: boolean;
 }
 
-const { active, categoryCounts = {}, totalCount = 0 } = Astro.props;
+const { active, categoryCounts = {}, totalCount = 0, prints = false } = Astro.props;
 const { BASE_URL } = import.meta.env;
+const allUrl = prints ? withBase(BASE_URL, 'kho-hinh-in-2d') : withBase(BASE_URL);
+const styleUrl = (slug: string) => (prints ? `${allUrl}?style=${slug}` : withBase(BASE_URL, 'category', slug));
 
 const activeGroupId =
   !active || active === 'all'
@@ -28,7 +32,7 @@ const totalStylesCount = ALL_STYLES.length;
   class="no-scrollbar hidden min-w-0 flex-1 items-center justify-start gap-1 overflow-x-auto px-1 lg:flex xl:gap-1.5"
 >
   <a
-    href={withBase(BASE_URL)}
+    href={allUrl}
     data-menu-main-id="all"
     data-menu-main-label="Tất cả mẫu"
     class:list={[
@@ -39,8 +43,8 @@ const totalStylesCount = ALL_STYLES.length;
   >
     <span class="lang-vi">Tất cả</span>
     <span class="lang-en">All</span>
-    {totalCount > 0 && (
-      <span class="rounded-full bg-paper-2 px-1.5 py-0.2 text-[10px] opacity-85">
+    {(totalCount > 0 || prints) && (
+      <span data-menu-count class="rounded-full bg-paper-2 px-1.5 py-0.2 text-[10px] opacity-85">
         {totalCount}
       </span>
     )}
@@ -121,7 +125,7 @@ const totalStylesCount = ALL_STYLES.length;
                 const count = categoryCounts[item.slug] || 0;
                 return (
                   <a
-                    href={withBase(BASE_URL, 'category', item.slug)}
+                    href={styleUrl(item.slug)}
                     data-menu-sub-slug={item.slug}
                     data-menu-sub-label={item.vi}
                     data-menu-sub-group={group.vi}
@@ -133,8 +137,8 @@ const totalStylesCount = ALL_STYLES.length;
                   >
                     <span class="lang-vi">{item.vi}</span>
                     <span class="lang-en">{item.en}</span>
-                    {count > 0 && (
-                      <span class="rounded-full bg-paper-2 px-1.5 py-0.2 text-[10px] font-medium text-accent">
+                    {(count > 0 || prints) && (
+                      <span data-menu-count class:list={['rounded-full bg-paper-2 px-1.5 py-0.2 text-[10px] font-medium text-accent', { hidden: !count }]}>
                         {count}
                       </span>
                     )}
@@ -279,6 +283,7 @@ const totalStylesCount = ALL_STYLES.length;
 
     drawer.querySelectorAll<HTMLAnchorElement>('a[data-menu-sub-slug]').forEach((a) => {
       a.addEventListener('click', () => {
+        closeDrawer(); // the 2D print page filters in place, so no new page would close it
         if (typeof (window as any).__ITSME_TRACK__ === 'function') {
           const slug = a.dataset.menuSubSlug || '';
           const lbl = a.dataset.menuSubLabel || slug;

@@ -10,6 +10,7 @@ import SideArrow from '../components/SideArrow.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
+import printsData from '../data/prints.json';
 import { getCategoryCounts } from '../data/styles';
 import { withBase, resolveInitialImage } from '../utils/url';
 import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
@@ -630,8 +631,9 @@ const siteGraphSchema = {
         {!hideCategoryNav && (
           <HeaderCategoryNav
             active={activeCategory}
-            categoryCounts={navCounts}
-            totalCount={navTotal}
+            categoryCounts={sideArrow === 'shirts' ? getCategoryCounts(printsData) : navCounts}
+            totalCount={sideArrow === 'shirts' ? printsData.length : navTotal}
+            prints={sideArrow === 'shirts'}
           />
         )}
 
