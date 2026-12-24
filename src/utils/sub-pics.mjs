@@ -50,8 +50,9 @@ export function listSubPics(mainCode, mediaMap) {
 }
 
 /**
- * Reads the code from a file name: "51-1", "51 (1)", "ITSME-051-P1" -> sub-picture 1 of ITSME-051.
- * Inside a folder named after the main picture ("51") any file name works. index 0 = number not given.
+ * Reads the code from a file name: "51-1", "51 (1)", "51-P1", "51-P-1", "51P1" -> sub-picture 1 of ITSME-051.
+ * Inside a folder named after the main picture ("51") any file name works, "P1", "P-1" and "1" give the number.
+ * index 0 = number not given.
  * MUST behave like parseSubPicName_ in Google-Apps-Script/Code.gs.
  * @param {string} fileName @param {string} [folderMain]
  */
@@ -60,13 +61,34 @@ export function parseSubPicName(fileName, folderMain = '') {
   const stem = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const m =
     stem.match(/^(?:itsme)?[-_\s#]*0*(\d{1,5})[-_.\s]+(?:p|sub|phu|anh[-_\s]*phu)?[-_\s]*0*(\d{1,2})$/i) ||
-    stem.match(/^(?:itsme)?[-_\s#]*0*(\d{1,5})\s*(?:p\s*0*|\(\s*0*)(\d{1,2})\s*\)?$/i) ||
+    stem.match(/^(?:itsme)?[-_\s#]*0*(\d{1,5})\s*(?:p[-_\s]*0*|\(\s*0*)(\d{1,2})\s*\)?$/i) ||
     raw.match(/^(.+?)[-_\s]+p0*(\d{1,2})$/i);
   const main = m ? normalizeCode(m[1].replace(/\s+/g, '-')) : '';
   if (folderMain) {
-    const only = stem.match(/^\(?0*(\d{1,2})\)?$/);
+    const only = stem.match(/^(?:p[-_\s]*)?\(?0*(\d{1,2})\)?$/i);
     const index = m && main === folderMain ? Number(m[2]) : only ? Number(only[1]) : 0;
     return { main: folderMain, index };
   }
   return m ? { main, index: Number(m[2]) } : { main: normalizeCode(raw.replace(/\s+/g, '-')), index: 0 };
+}
+
+/** Shirt code of a folder named after a shirt ("51", "ITSME-051"), '' for any other folder. @param {string} [folderName] */
+export function shirtCodeOfFolder(folderName) {
+  const code = normalizeCode(folderName || '');
+  return /^ITSME-\d+$/.test(code) ? code : '';
+}
+
+/**
+ * For folders that hold main pictures too: only a name that clearly gives a shirt number and a sub-picture number counts.
+ * @param {string} fileName @param {string} [folderMain]
+ * @returns {{ main: string, index: number } | null} null = not a sub-picture ("51.png" stays a main picture, even in folder "51")
+ */
+export function parseExplicitSubPicName(fileName, folderMain = '') {
+  const stem = String(fileName || '').replace(/\.[^.]+$/, '');
+  if (folderMain && normalizeCode(stem) === folderMain) return null;
+  for (const folder of folderMain ? [folderMain, ''] : ['']) {
+    const sub = parseSubPicName(fileName, folder);
+    if (sub.index > 0 && shirtCodeOfFolder(sub.main)) return sub;
+  }
+  return null;
 }
