@@ -36,13 +36,12 @@ const jsonLd = {
     id="p2d-root"
     data-base={BASE_URL}
     data-zalo-url={SITE_CONFIG.zaloUrl}
-    class="w-full px-3 py-4 text-ink max-sm:min-h-dvh sm:px-6 sm:py-5 lg:px-28"
+    class="w-full px-3 pb-4 pt-2 text-ink max-sm:min-h-dvh sm:px-6 sm:pb-5 lg:px-28"
   >
-    <h1 class="text-center font-display text-3xl font-semibold sm:text-4xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
-
-    <!-- Search, order and styles: only when there is something to search -->
-    <div id="p2d-tools" class:list={['mt-4', !printsData.length && 'hidden']}>
-      <div class="flex flex-wrap items-center gap-2">
+    <!-- Title, search and order share one slim row on every device: the screen belongs to the pictures -->
+    <div class="flex items-center gap-2 sm:gap-4">
+      <h1 class="shrink-0 whitespace-nowrap font-display text-lg font-semibold sm:text-2xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
+      <div id="p2d-tools" class:list={['flex min-w-0 flex-1 items-center gap-2', !printsData.length && 'hidden']}>
         <input
           id="p2d-search"
           type="search"
@@ -51,25 +50,27 @@ const jsonLd = {
           data-placeholder-en="Search code or keyword (Hue, anime...)"
           placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
           aria-label="Tìm hình in / Search prints"
-          class="min-h-11 min-w-0 flex-[1_1_12rem] rounded-full border border-rule bg-paper-2 px-4 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:max-w-sm sm:text-sm"
+          class="min-h-11 min-w-0 flex-1 rounded-full border border-rule bg-paper-2 px-3 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:min-h-10 sm:max-w-sm sm:px-4 sm:text-sm"
         />
-        <select
-          id="p2d-sort"
-          aria-label="Sắp xếp / Sort"
-          class="min-h-11 cursor-pointer rounded-full border border-rule bg-paper-2 px-3 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
-        >
-          <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
-          <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
-        </select>
-        <p id="p2d-count" class="text-xs text-muted sm:ml-auto sm:text-sm" role="status"></p>
+        <!-- Phones: a round icon with the select lying invisible on top -->
+        <div class="relative shrink-0 rounded-full max-sm:flex max-sm:h-11 max-sm:w-11 max-sm:items-center max-sm:justify-center max-sm:border max-sm:border-rule max-sm:bg-paper-2 max-sm:focus-within:border-accent">
+          <span class="text-lg sm:hidden" aria-hidden="true">⇅</span>
+          <select
+            id="p2d-sort"
+            aria-label="Sắp xếp / Sort"
+            class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3 text-base text-ink focus:border-accent focus:outline-none max-sm:absolute max-sm:inset-0 max-sm:h-full max-sm:w-full max-sm:opacity-0 sm:min-h-10 sm:text-sm"
+          >
+            <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
+            <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
+          </select>
+        </div>
+        <p id="p2d-count" class="text-sm text-muted max-md:sr-only md:ml-auto md:whitespace-nowrap" role="status"></p>
       </div>
-
-      <div id="p2d-styles" class="no-scrollbar mt-3 flex gap-1.5 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 sm:flex-wrap" role="group" aria-label="Phong cách / Styles"></div>
     </div>
 
     <StudioPin inMargin />
 
-    <div id="p2d-grid" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6">
+    <div id="p2d-grid" class="mt-2 grid sm:mt-3 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6">
       <StudioCard />
       <div id="p2d-empty" class="hidden flex-col items-center justify-center gap-4 px-1 text-center text-sm sm:px-6 sm:text-lg">
         <div data-p2d-empty="none">
@@ -118,45 +119,6 @@ const jsonLd = {
 </Layout>
 
 <style is:global>
-  .p2d-chip {
-    flex-shrink: 0;
-    cursor: pointer;
-    border: 1px solid var(--color-rule);
-    border-radius: 999px;
-    background-color: var(--color-paper-2);
-    padding: 0.4rem 0.8rem;
-    font-size: 0.8125rem;
-    white-space: nowrap;
-  }
-  .p2d-chip:hover {
-    border-color: var(--color-accent);
-  }
-  .p2d-chip b {
-    margin-left: 0.3rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .p2d-chip[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-  .p2d-chip-toggle {
-    border-style: dashed;
-    font-weight: 600;
-  }
-  /* Phones scroll the whole row sideways; wider screens wrap it and fold the rare styles away. */
-  @media (max-width: 639.98px) {
-    .p2d-chip-toggle {
-      display: none;
-    }
-  }
-  @media (min-width: 640px) {
-    #p2d-styles:not([data-open='1']) .p2d-chip-rare:not([aria-pressed='true']) {
-      display: none;
-    }
-  }
-
   /* Black prints would vanish on the charcoal cards of the dark mode */
   .dark .p2d-tile {
     background-color: #7b8492;
@@ -245,7 +207,7 @@ const jsonLd = {
 <script>
   import type { CustomPrintStudioConfig } from '../config/site';
   import printsData from '../data/prints.json';
-  import { findStyleMeta, getStyleSlug } from '../data/styles';
+  import { findStyleMeta } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { plain, searchText } from '../utils/print-library';
@@ -263,11 +225,9 @@ const jsonLd = {
   const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
   const RETURN_MS = 45 * 60 * 1000;
   const STEP = 60;
-  const COMMON_STYLES = 14;
 
   interface Entry {
     print: PrintLibraryItem;
-    slugs: string[];
     text: string;
     time: number;
   }
@@ -300,7 +260,6 @@ const jsonLd = {
 
     let cfg: CustomPrintStudioConfig = resolveStudioConfig(liveConfig());
     let prints: Entry[] = [];
-    let style = '';
     let shown = STEP;
     let found: Entry[] = [];
     let shownSettings = '';
@@ -313,7 +272,7 @@ const jsonLd = {
       if (state?.pathname === here) {
         sessionStorage.removeItem(RETURN_STATE_KEY); // so the big arrow leads to the shirt gallery, not back here
         if (state.printPage && Date.now() - state.savedAt < RETURN_MS) {
-          ({ style, shown } = state.printPage);
+          shown = state.printPage.shown;
           search.value = state.searchQuery;
           sort.value = state.printPage.sort;
           backTo = state.scrollY;
@@ -332,7 +291,7 @@ const jsonLd = {
           page: 1,
           searchQuery: search.value,
           savedAt: Date.now(),
-          printPage: { style, shown, sort: sort.value },
+          printPage: { shown, sort: sort.value },
         };
         sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify(state));
       } catch {}
@@ -345,7 +304,6 @@ const jsonLd = {
         .filter((p) => p.r2Key || p.src || p.driveId)
         .map((print) => ({
           print,
-          slugs: [...new Set(print.categories.map(getStyleSlug))],
           text: searchText(print),
           time: Date.parse(print.uploadedAt || print.date || '') || 0,
         }));
@@ -387,60 +345,10 @@ const jsonLd = {
       return card;
     }
 
-    function renderStyles() {
-      const counts = new Map<string, { name: string; n: number }>();
-      for (const { print } of prints) {
-        for (const category of new Map(print.categories.map((c) => [getStyleSlug(c), c])).values()) {
-          const slug = getStyleSlug(category);
-          const known = counts.get(slug);
-          if (known) known.n++;
-          else counts.set(slug, { name: category, n: 1 });
-        }
-      }
-      if (!counts.has(style)) style = '';
-      const chip = (slug: string, html: string, n: number, rare = false) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `p2d-chip${rare ? ' p2d-chip-rare' : ''}`;
-        btn.dataset.p2dStyle = slug;
-        btn.setAttribute('aria-pressed', String(slug === style));
-        btn.innerHTML = `${html}<b>${n}</b>`;
-        btn.addEventListener('click', () => {
-          style = slug;
-          all('[data-p2d-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dStyle === style)));
-          filter();
-        });
-        return btn;
-      };
-      const sorted = [...counts].sort((a, b) => b[1].n - a[1].n);
-      const box = $('p2d-styles');
-      box.classList.toggle('hidden', !sorted.length);
-      box.replaceChildren(
-        chip('', bilingualHtml('Tất cả', 'All'), prints.length),
-        ...sorted.map(([slug, { name, n }], i) => chip(slug, stylesHtml([name]), n, i >= COMMON_STYLES)),
-      );
-      if (sorted.length <= COMMON_STYLES) return;
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'p2d-chip p2d-chip-toggle';
-      const label = () => {
-        const open = box.dataset.open === '1';
-        toggle.setAttribute('aria-expanded', String(open));
-        const rest = sorted.length - COMMON_STYLES;
-        toggle.innerHTML = open ? bilingualHtml('Thu gọn', 'Show less') : bilingualHtml(`+ ${rest} phong cách nữa`, `+ ${rest} more styles`);
-      };
-      toggle.addEventListener('click', () => {
-        box.dataset.open = box.dataset.open === '1' ? '' : '1';
-        label();
-      });
-      label();
-      box.append(toggle);
-    }
-
-    /** Applies search, style and order. keepShown: same amount of pictures as before, e.g. after a settings update. */
+    /** Applies search and order. keepShown: same amount of pictures as before, e.g. after a settings update. */
     function filter(keepShown = false) {
       const words = plain(search.value).split(/\s+/).filter(Boolean);
-      found = prints.filter((e) => (!style || e.slugs.includes(style)) && words.every((w) => e.text.includes(w)));
+      found = prints.filter((e) => words.every((w) => e.text.includes(w)));
       if (sort.value === 'code') found.sort((a, b) => a.print.code.localeCompare(b.print.code, undefined, { numeric: true }));
       if (!keepShown) shown = STEP;
       grid.replaceChildren(studioCard, ...found.slice(0, shown).map(tile), empty);
@@ -476,8 +384,6 @@ const jsonLd = {
     });
     $('p2d-reset').addEventListener('click', () => {
       search.value = '';
-      style = '';
-      renderStyles();
       filter();
     });
 
@@ -545,7 +451,6 @@ const jsonLd = {
       shownSettings = settings;
       readPrints();
       $('p2d-tools').classList.toggle('hidden', !prints.length);
-      renderStyles();
       filter(true);
     }
 
