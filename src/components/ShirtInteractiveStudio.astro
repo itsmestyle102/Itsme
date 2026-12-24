@@ -634,6 +634,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
 
 <script>
   import { loadImageWithCorsFailover, mirrorToCloudinary } from '../utils/cdn-failover';
+  import { trackHabit } from '../utils/track';
   import { normalizeDesignCode } from '../utils/url';
   import { describePrintSwap, printSwapBridge, SHIRT_COLOR_EVENT, type ShirtColorDetail, type ShirtSource } from '../utils/print-swap-bridge';
   import {
@@ -1155,7 +1156,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
           btn.dataset.swatchId = col.id;
           btn.className = `studio-swatch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'} text-ink transition-all hover:border-accent`;
           btn.innerHTML = `<span class="h-3.5 w-3.5 rounded-full border border-white/25 shadow-inner" style="background:${col.hex}"></span><span>${isEn() ? col.nameEn : col.nameVi}</span>`;
-          btn.addEventListener('click', () => applyShirtColor(col));
+          btn.addEventListener('click', () => {
+            applyShirtColor(col);
+            trackHabit('studio_pick', `color:${col.id}`, `Màu áo: ${col.nameVi}`);
+          });
           container.appendChild(btn);
         });
       };
@@ -2599,7 +2603,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
       document.body.style.overflow = '';
     }
 
-    open3dBtn?.addEventListener('click', open3dModal);
+    open3dBtn?.addEventListener('click', () => {
+      open3dModal();
+      trackHabit('studio_pick', 'view-3d', 'Mở xem áo 3D / thử áo');
+    });
     close3dBtn?.addEventListener('click', close3dModal);
     modal3d?.addEventListener('click', (e) => { if (e.target === modal3d) close3dModal(); });
     tab3d?.addEventListener('click', () => switchStudioModalTab('3d'));

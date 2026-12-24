@@ -5,7 +5,10 @@
 import { findStyleMeta, getStyleSlug } from '../data/styles';
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { bilingualHtml, loadPrintImage } from './print-studio';
+import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, normalizePrintCode, type PrintLibraryItem } from './prints';
+import { searchTextOf, smartSearch, type SearchDoc } from './smart-search';
+import { flushSearch, trackHabit, trackSearch } from './track';
 import { providerOfUrl, type StorageRuntimeConfig } from './url';
 
 const OWN_CODE = 'OWN';
@@ -25,10 +28,14 @@ export const plain = (s: string) =>
   String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
 const isEn = () => document.documentElement.dataset.lang === 'en';
 
-export function searchText(p: PrintLibraryItem): string {
-  const styles = p.categories.flatMap((c) => [c, findStyleMeta(c)?.vi || '', findStyleMeta(c)?.en || '']);
-  const codes = `${p.code} ${p.parentCode}`;
-  return plain([codes, codes.replace(/-0+(?=\d)/g, '-'), p.title, ...(p.keywords || []), ...styles].join(' '));
+export function printDoc(print: PrintLibraryItem): SearchDoc<PrintLibraryItem> {
+  const code = parsePrintCode(print.code);
+  return {
+    item: print,
+    slugs: [...new Set(print.categories.map(getStyleSlug))],
+    nums: code ? [code.mainNum, code.subIndex].filter(Boolean).map(String) : [],
+    text: searchTextOf([print.code, print.parentCode, print.title, ...(print.keywords || [])], print.categories),
+  };
 }
 
 function drawScaled(img: HTMLImageElement, maxSide: number): HTMLCanvasElement {
@@ -72,6 +79,7 @@ export function mountPrintLibrary(options: {
 }) {
   const { grid, empty, count, search, style, storage } = options;
   let prints: PrintLibraryItem[] = [];
+  let docs: SearchDoc<PrintLibraryItem>[] = [];
   let active = new Set<string>();
   const own: Array<OwnPicture & { thumb: string }> = [];
   const images = new Map<string, HTMLImageElement>();
@@ -100,12 +108,8 @@ export function mountPrintLibrary(options: {
   }
 
   function renderTiles() {
-    const words = plain(search.value).split(/\s+/).filter(Boolean);
-    const found = prints.filter((p) => {
-      if (style.value && !p.categories.some((c) => getStyleSlug(c) === style.value)) return false;
-      const text = words.length ? searchText(p) : '';
-      return words.every((w) => text.includes(w));
-    });
+    const result = smartSearch(search.value, docs.filter((d) => !style.value || d.slugs.includes(style.value)));
+    const found = result.items;
 
     const ownTiles = own.map((picture) => {
       const img = new Image();
@@ -129,19 +133,31 @@ export function mountPrintLibrary(options: {
     applyMultiCdnToContainer(grid, storage());
     markActive();
 
-    count.innerHTML = found.length ? bilingualHtml(`${found.length} hình`, `${found.length} prints`) : '';
+    count.innerHTML = !found.length
+      ? ''
+      : result.near
+        ? bilingualHtml(`${found.length} hình gần giống`, `${found.length} similar prints`)
+        : bilingualHtml(`${found.length} hình`, `${found.length} prints`);
     empty.classList.toggle('hidden', found.length > 0 || (own.length > 0 && !prints.length));
     empty.innerHTML = prints.length
       ? bilingualHtml('Chưa có hình khớp, bạn thử từ khóa khác nhé!', 'No match yet, please try another keyword!')
       : bilingualHtml('Kho hình in đang được ITSME cập nhật, bạn ghé lại sau ít hôm nhé!', 'ITSME is filling the print library, please check back soon!');
+    return result;
   }
 
-  search.addEventListener('input', renderTiles);
-  style.addEventListener('change', renderTiles);
+  search.addEventListener('input', () => trackSearch(search.value, renderTiles()));
+  search.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') flushSearch();
+  });
+  style.addEventListener('change', () => {
+    renderTiles();
+    if (style.value) trackHabit('style_pick', style.value);
+  });
 
   return {
     setPrints(list: PrintLibraryItem[]) {
       prints = list.filter((p) => p.r2Key || p.src || p.driveId);
+      docs = prints.map(printDoc);
       renderStyles();
       renderTiles();
     },

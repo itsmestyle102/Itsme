@@ -1,5 +1,6 @@
 ---
-import { findStyleMeta, getStyleKeywords } from '../data/styles';
+import { findStyleMeta, getStyleSlug } from '../data/styles';
+import { searchTextOf } from '../utils/smart-search';
 import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
 import StudioCard from './StudioCard.astro';
 import StudioPin from './StudioPin.astro';
@@ -38,14 +39,6 @@ function formatLocalizedCategories(img: ImageItem) {
   return { vi, en, cats };
 }
 
-function normalizeSearchStr(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
-    .toLowerCase();
-}
 ---
 
 <div
@@ -54,7 +47,6 @@ function normalizeSearchStr(input: string): string {
   data-active-category={activeCategorySlug}
   data-base-url={BASE_URL}
   data-zalo-url={SITE_CONFIG.zaloUrl}
-  data-default-marketing={JSON.stringify(DEFAULT_MARKETING_CONFIG)}
 >
   {
     images.length === 0 ? (
@@ -198,6 +190,11 @@ function normalizeSearchStr(input: string): string {
           </div>
         </div>
 
+        <p id="gallery-near-note" class="mb-2.5 hidden text-xs text-muted sm:text-sm" role="status">
+          <span class="lang-vi">Chưa có mẫu khớp trọn từ khóa. Đây là những mẫu gần&nbsp;nhất:</span>
+          <span class="lang-en">No exact match yet. These designs come&nbsp;closest:</span>
+        </p>
+
         <!-- Empty Search Conversion Box: Turns unmatched searches into Custom Free Design Orders! -->
         <div
           id="gallery-no-results"
@@ -242,6 +239,11 @@ function normalizeSearchStr(input: string): string {
               <span class="lang-en">Reset search</span>
             </button>
           </div>
+          <p class="mt-5 text-xs text-muted">
+            <span class="lang-vi">Hoặc xem phong cách đang có nhiều mẫu:</span>
+            <span class="lang-en">Or browse the largest styles:</span>
+          </p>
+          <div id="no-results-styles" class="mt-2 flex flex-wrap justify-center gap-1.5"></div>
         </div>
 
         <StudioPin />
@@ -256,23 +258,11 @@ function normalizeSearchStr(input: string): string {
 
           {images.map((image, index) => {
             const labels = formatLocalizedCategories(image);
-            const styleKeywords = getStyleKeywords(labels.cats);
             const itemKeywords = Array.isArray(image.keywords) ? image.keywords : [];
             const numMatch = image.title.match(/(\d+)/);
             const codeNum = numMatch ? String(Number.parseInt(numMatch[1], 10)) : '';
-            const codePadded = numMatch ? numMatch[1] : '';
 
-            const rawSearch = [
-              image.title,
-              codeNum ? `itsme${codeNum} itsme ${codeNum} ${codeNum} ${codePadded}` : '',
-              image.alt,
-              image.description || '',
-              labels.vi,
-              labels.en,
-              ...styleKeywords,
-              ...itemKeywords,
-            ].join(' ');
-            const searchKey = normalizeSearchStr(rawSearch);
+            const searchKey = searchTextOf([image.title, image.alt, image.description, ...itemKeywords], labels.cats);
 
             const initialImg = resolveInitialImage({
               src: image.src,
@@ -292,8 +282,8 @@ function normalizeSearchStr(input: string): string {
                 data-title={image.title}
                 data-base-order={index}
                 data-code-num={codeNum}
-                data-code-padded={codePadded}
                 data-search={searchKey}
+                data-styles={labels.cats.map(getStyleSlug).join(' ')}
               >
                 <a
                   href={detailUrl}
@@ -505,11 +495,9 @@ function normalizeSearchStr(input: string): string {
   import { normalizePrintCode } from '../utils/print-code.mjs';
   import { resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
-
-  interface SynonymRule {
-    triggers: string[];
-    expandsTo: string;
-  }
+  import { countStyles, searchTextOf, smartSearch, words, type SearchDoc } from '../utils/smart-search';
+  import { mountStyleSuggest, styleName } from '../utils/style-suggest';
+  import { flushSearch, trackSearch } from '../utils/track';
 
   interface GalleryReturnState {
     returnUrl: string;
@@ -525,16 +513,6 @@ function normalizeSearchStr(input: string): string {
   const PAGE_SIZE_STORAGE_KEY = 'itsme-gallery-page-size-v1';
   const GALLERY_RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
   const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
-
-  function normalizeText(str: string): string {
-    return String(str || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
-      .replace(/Đ/g, 'd')
-      .toLowerCase()
-      .trim();
-  }
 
   function setupGalleryControls() {
     const root = document.getElementById('gallery-root');
@@ -556,17 +534,6 @@ function normalizeSearchStr(input: string): string {
     const injectedLiveCodes = new Set<string>();
     const hotKwBar = document.getElementById('hot-keywords-bar');
     const hotKwList = document.getElementById('hot-keywords-list');
-
-    let defaultMarketing: any = {};
-    try {
-      defaultMarketing = JSON.parse(root.dataset.defaultMarketing || '{}');
-    } catch {
-      defaultMarketing = {};
-    }
-
-    let liveSynonyms: SynonymRule[] = Array.isArray(defaultMarketing.synonyms)
-      ? defaultMarketing.synonyms
-      : [];
 
     function applyMultiCdnToImages(storage: any) {
       applyMultiCdnToContainer(root, storage || null);
@@ -621,12 +588,7 @@ function normalizeSearchStr(input: string): string {
     function applyMarketingToGallery(marketing: any) {
       if (!marketing) return;
 
-      // 1. Update Live Synonyms
-      if (Array.isArray(marketing.synonyms) && marketing.synonyms.length > 0) {
-        liveSynonyms = marketing.synonyms;
-      }
-
-      // 2. Update Hot Keywords Quick Chips (Desktop lg+ inline only, stays hidden on mobile)
+      // Hot Keywords Quick Chips (Desktop lg+ inline only, stays hidden on mobile)
       if (hotKwBar && hotKwList && Array.isArray(marketing.hotKeywords)) {
         const kws: string[] = marketing.hotKeywords.filter((k: string) => String(k || '').trim());
         hotKwBar.classList.toggle('lg:flex', kws.length > 0);
@@ -651,6 +613,7 @@ function normalizeSearchStr(input: string): string {
     const gridEl = document.getElementById('gallery-grid');
     const searchInput = document.getElementById('gallery-search') as HTMLInputElement | null;
     const clearSearchBtn = document.getElementById('gallery-search-clear');
+    const nearNote = document.getElementById('gallery-near-note');
     const noResults = document.getElementById('gallery-no-results');
     const noResQueryVi = document.getElementById('no-results-query-vi');
     const noResQueryEn = document.getElementById('no-results-query-en');
@@ -829,18 +792,20 @@ function normalizeSearchStr(input: string): string {
 
     function syncHotKwActiveState() {
       if (!hotKwList || !searchInput) return;
-      const cur = normalizeText(searchInput.value);
+      const cur = words(searchInput.value);
       hotKwList.querySelectorAll<HTMLButtonElement>('[data-hot-kw]').forEach((btn) => {
-        const val = normalizeText(btn.dataset.hotKw || '');
+        const val = words(btn.dataset.hotKw);
         btn.classList.toggle('is-active', Boolean(cur && val === cur));
       });
     }
 
+    /** Clicking the active word again clears it. The focus moves to the search field, so Enter searches there. */
     function handleHotKwClick(kw: string) {
       if (!searchInput) return;
-      const same = normalizeText(searchInput.value) === normalizeText(kw);
-      searchInput.value = same ? '' : kw;
+      searchInput.value = words(searchInput.value) === words(kw) ? '' : kw;
       runSearch(true);
+      flushSearch();
+      searchInput.focus({ preventScroll: true });
     }
 
     // Bind initial SSR hot keyword chips
@@ -848,36 +813,24 @@ function normalizeSearchStr(input: string): string {
       btn.addEventListener('click', () => handleHotKwClick(btn.dataset.hotKw || ''));
     });
 
-    function expandQueryWithSynonyms(normQuery: string): string[][] {
-      const extraAlts: string[] = [];
-      for (const rule of liveSynonyms) {
-        const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
-        const target = normalizeText(rule.expandsTo || '');
-        if (!target) continue;
-        for (const trig of triggers) {
-          if (normQuery === trig || normQuery.includes(trig)) {
-            extraAlts.push(...target.split(/\s+/).filter(Boolean));
-            break;
-          }
-        }
+    const docs = new Map<HTMLElement, SearchDoc<HTMLElement>>();
+    function docOf(card: HTMLElement): SearchDoc<HTMLElement> {
+      let doc = docs.get(card);
+      if (!doc) {
+        const { search = '', styles = '', codeNum } = card.dataset;
+        doc = { item: card, text: search, slugs: styles.split(' ').filter(Boolean), nums: codeNum ? [codeNum] : [] };
+        docs.set(card, doc);
       }
+      return doc;
+    }
+    const styleCounts = () => countStyles(baseItems.map(docOf));
 
-      const rawTokens = normQuery.split(/\s+/).filter(Boolean);
-      return rawTokens.map((tok) => {
-        const alts = new Set<string>([tok]);
-        for (const rule of liveSynonyms) {
-          const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
-          const target = normalizeText(rule.expandsTo || '');
-          if (!target) continue;
-          if (triggers.some((t) => t === tok || (tok.length >= 3 && t.includes(tok)))) {
-            target.split(/\s+/).filter(Boolean).forEach((w) => alts.add(w));
-          }
-        }
-        if (rawTokens.length === 1) {
-          extraAlts.forEach((w) => alts.add(w));
-        }
-        return Array.from(alts);
-      });
+    /** The name of a style finds exactly the designs of that style (smart-search.ts) */
+    function searchStyle(slug: string) {
+      if (!searchInput) return;
+      searchInput.value = styleName(slug);
+      runSearch(true);
+      flushSearch();
     }
 
     const studioCard = document.getElementById('gallery-custom-studio-card');
@@ -961,16 +914,6 @@ function normalizeSearchStr(input: string): string {
         clearSearchBtn.classList.toggle('inline-flex', Boolean(rawQ));
       }
 
-      // Debounced tracking of zero-result searches -> goldmine for shop owner in /admin!
-      if (rawQ.length >= 2 && filtered.length === 0) {
-        clearTimeout((root as any)._missTimer);
-        (root as any)._missTimer = setTimeout(() => {
-          if (typeof (window as any).__ITSME_TRACK__ === 'function') {
-            (window as any).__ITSME_TRACK__('search_miss', { label: rawQ });
-          }
-        }, 1600);
-      }
-
       if (paginationWrap) paginationWrap.classList.toggle('hidden', filtered.length === 0);
       if (pageNavGroup) pageNavGroup.classList.toggle('hidden', totalPages <= 1);
       if (prevBtn) prevBtn.disabled = currentPage <= 1;
@@ -1005,57 +948,37 @@ function normalizeSearchStr(input: string): string {
         render(false);
         return;
       }
-      const q = normalizeText(searchInput.value);
+      const result = smartSearch(searchInput.value, orderedItems.map(docOf));
+      filtered = result.items;
       syncHotKwActiveState();
-
-      if (!q) {
-        filtered = orderedItems;
-      } else {
-        const numericOnly = q.replace(/^#/, '');
-        if (/^\d+$/.test(numericOnly)) {
-          const targetNum = String(Number.parseInt(numericOnly, 10));
-          const exactMatches: HTMLElement[] = [];
-          const partialMatches: HTMLElement[] = [];
-          for (const item of orderedItems) {
-            const cNum = item.dataset.codeNum || '';
-            const cPad = item.dataset.codePadded || '';
-            if (cNum === targetNum) {
-              exactMatches.push(item);
-            } else if (cNum.includes(targetNum) || cPad.includes(numericOnly)) {
-              partialMatches.push(item);
-            }
-          }
-          filtered = [...exactMatches, ...partialMatches];
-        } else {
-          const tokenGroups = expandQueryWithSynonyms(q);
-          const phraseExpansions: string[] = [];
-          for (const rule of liveSynonyms) {
-            const triggers = (rule.triggers || []).map(normalizeText).filter(Boolean);
-            if (triggers.some((t) => t === q || q.includes(t))) {
-              phraseExpansions.push(...normalizeText(rule.expandsTo || '').split(/\s+/).filter(Boolean));
-            }
-          }
-
-          filtered = orderedItems.filter((item) => {
-            const hay = item.dataset.search || '';
-            if (hay.includes(q)) return true;
-            const allTokensMatch = tokenGroups.every((alts) =>
-              alts.some((alt) => hay.includes(alt)),
-            );
-            if (allTokensMatch) return true;
-            if (phraseExpansions.length > 0) {
-              return phraseExpansions.some((w) => hay.includes(w));
-            }
-            return false;
-          });
-        }
-      }
+      nearNote?.classList.toggle('hidden', !result.near);
+      if (!filtered.length) renderNoResultStyles();
+      if (resetPage) trackSearch(searchInput.value, result); // false: the settings of the shop were refreshed
 
       if (resetPage) currentPage = 1;
       render(false);
     }
 
+    function renderNoResultStyles() {
+      const counts = styleCounts();
+      const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      document.getElementById('no-results-styles')?.replaceChildren(
+        ...top.map(([slug, count]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink transition-colors hover:border-accent hover:text-accent';
+          btn.textContent = `${styleName(slug)} (${count})`;
+          btn.addEventListener('click', () => searchStyle(slug));
+          return btn;
+        }),
+      );
+    }
+
     searchInput?.addEventListener('input', () => runSearch(true));
+    if (searchInput) {
+      mountStyleSuggest({ input: searchInput, counts: styleCounts, onPick: searchStyle, onEnter: flushSearch });
+    }
     clearSearchBtn?.addEventListener('click', () => {
       if (searchInput) {
         searchInput.value = '';
@@ -1127,19 +1050,8 @@ function normalizeSearchStr(input: string): string {
         const enCats = cats.map((c) => findStyleMeta(c)?.en ?? c).join(' · ');
         const numMatch = code.match(/(\d+)/);
         const codeNum = numMatch ? String(Number.parseInt(numMatch[1], 10)) : '';
-        const codePadded = numMatch ? numMatch[1] : '';
         const detailUrl = `${baseUrlClean}/xem?code=${encodeURIComponent(code)}`;
-        const searchKey = normalizeText(
-          [
-            code,
-            codeNum ? `itsme${codeNum} itsme ${codeNum} ${codeNum} ${codePadded}` : '',
-            d.alt || '',
-            d.description || '',
-            viCats,
-            enCats,
-            ...(Array.isArray(d.keywords) ? d.keywords : []),
-          ].join(' '),
-        );
+        const searchKey = searchTextOf([code, d.alt, d.description, ...(Array.isArray(d.keywords) ? d.keywords : [])], cats);
 
         const card = document.createElement('div');
         card.className = 'gallery-card relative';
@@ -1147,8 +1059,8 @@ function normalizeSearchStr(input: string): string {
         card.dataset.title = code;
         card.dataset.baseOrder = String(-1000 - i);
         card.dataset.codeNum = codeNum;
-        card.dataset.codePadded = codePadded;
         card.dataset.search = searchKey;
+        card.dataset.styles = cats.map(getStyleSlug).join(' ');
 
         card.innerHTML = `
           <a href="${escAttr(detailUrl)}" class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
@@ -1248,10 +1160,11 @@ function normalizeSearchStr(input: string): string {
           if (viEl) viEl.textContent = viStr;
           if (enEl) enEl.textContent = enStr;
         }
-        const extraSearch = normalizeText([viStr, enStr, ...cats].join(' '));
         const baseSearch = card.dataset.baseSearch || card.dataset.search || '';
         if (!card.dataset.baseSearch) card.dataset.baseSearch = baseSearch;
-        card.dataset.search = `${baseSearch} ${extraSearch}`.trim();
+        card.dataset.search = `${baseSearch} | ${searchTextOf([], cats)}`;
+        card.dataset.styles = cats.map(getStyleSlug).join(' ');
+        docs.delete(card);
         changedAny = true;
       }
       if (changedAny) {

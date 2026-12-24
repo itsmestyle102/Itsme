@@ -457,6 +457,7 @@ const sliders = [
     resolveStudioReturnUrl,
   } from '../utils/print-studio';
   import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
+  import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
 
   /** How long to wait for the live settings before treating the studio as closed */
@@ -646,7 +647,9 @@ const sliders = [
       try {
         const image = await library.load(print);
         // A later tap on the same area wins
-        if (!gone && request === requests[target]) placePrint(target, { code: print.code, title: print.title, image });
+        if (gone || request !== requests[target]) return;
+        placePrint(target, { code: print.code, title: print.title, image });
+        trackHabit('print_try', print.code, print.code);
       } catch {
         if (!gone) say('Hình này đang tải hơi lâu, bạn thử lại hoặc chọn hình khác nhé!', 'This print is slow to load, please try again or pick another one!');
       }
@@ -667,6 +670,7 @@ const sliders = [
         const asset = await library.addOwn(file);
         requests[zone] = (requests[zone] || 0) + 1; // a library print still loading must not replace this one
         placePrint(zone, asset);
+        trackHabit('studio_pick', 'own-picture', 'Tự tải ảnh riêng lên áo');
       } catch {
         say('Ảnh này chưa mở được, bạn chọn ảnh PNG, JPG hoặc WebP nhé!', 'This picture could not be opened, please choose a PNG, JPG or WebP!');
       }
@@ -698,6 +702,7 @@ const sliders = [
           }
           btn.addEventListener('click', () => {
             pickedBlank = blank.id;
+            trackHabit('studio_pick', `blank:${blank.id}`, `Mẫu áo: ${blank.nameVi}`);
             applyGarment();
           });
           return btn;
@@ -717,6 +722,7 @@ const sliders = [
           btn.querySelector<HTMLElement>('.cps-swatch')!.style.backgroundColor = color.hex;
           btn.addEventListener('click', () => {
             pickedColor = color.hex;
+            trackHabit('studio_pick', `color:${color.id}`, `Màu áo: ${color.nameVi}`);
             applyGarment();
           });
           return btn;
@@ -882,6 +888,7 @@ const sliders = [
         link.href = blobUrl;
         link.download = `ITSME-thiet-ke-${currentBlank().id}.jpg`;
         link.click();
+        trackHabit('studio_pick', 'save', 'Lưu ảnh thiết kế về máy');
         window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
         say('✓ Đã lưu ảnh thiết kế, bạn gửi kèm ảnh này qua Zalo nhé!', '✓ Picture saved, please attach it in Zalo!');
       } catch {

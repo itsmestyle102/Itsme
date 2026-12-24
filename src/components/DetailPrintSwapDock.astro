@@ -274,6 +274,7 @@ const sliders = [
     STUDIO_PATH,
   } from '../utils/print-studio';
   import { printSwapBridge, setSelectedPrintSwap, SHIRT_COLOR_EVENT, type ShirtColorDetail } from '../utils/print-swap-bridge';
+  import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
   import { hexToRgb } from '../utils/shirt-recolor-engine';
 
@@ -490,7 +491,9 @@ const sliders = [
       try {
         const image = await library.load(item);
         // A later tap wins
-        if (!gone && pick === picks) await wear({ code: item.code, title: item.title, image });
+        if (gone || pick !== picks) return;
+        trackHabit('print_try', item.code, item.code);
+        await wear({ code: item.code, title: item.title, image });
       } catch {
         if (!gone) say('Hình này đang tải hơi lâu, bạn thử lại hoặc chọn hình khác nhé!', 'This print is slow to load, please try again or pick another one!');
       }
@@ -656,6 +659,7 @@ const sliders = [
       const pick = ++picks;
       try {
         const own = await library.addOwn(file);
+        trackHabit('studio_pick', 'own-picture', 'Tự tải ảnh riêng lên áo');
         if (!gone && pick === picks) await wear(own);
       } catch {
         say('Ảnh này chưa mở được, bạn chọn ảnh PNG, JPG hoặc WebP nhé!', 'This picture could not be opened, please choose a PNG, JPG or WebP!');
@@ -721,6 +725,7 @@ const sliders = [
         setDragWanted(false);
         return;
       }
+      trackHabit('studio_pick', 'swap-open', 'Mở hộp đổi hình in');
       const header = document.querySelector<HTMLElement>('header');
       if (header?.offsetHeight) document.documentElement.style.setProperty('--dps-head', `${header.offsetHeight}px`);
       $('studio-color-dock').classList.add('hidden'); // one box at a time; fabric colors are in both

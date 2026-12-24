@@ -49,16 +49,18 @@ const pickSelect =
     <div class="flex items-center gap-1.5 sm:gap-4">
       <h1 class="shrink-0 whitespace-nowrap font-display text-base font-semibold sm:text-2xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
       <div id="p2d-tools" class:list={['flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2', !printsData.length && 'hidden']}>
-        <input
-          id="p2d-search"
-          type="search"
-          autocomplete="off"
-          data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
-          data-placeholder-en="Search code or keyword (Hue, anime...)"
-          placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
-          aria-label="Tìm hình in / Search prints"
-          class="min-h-11 min-w-0 flex-1 rounded-full border border-rule bg-paper-2 px-3 text-base text-ink text-ellipsis placeholder:text-muted/70 focus:border-accent focus:outline-none sm:min-h-10 sm:max-w-sm sm:px-4 sm:text-sm"
-        />
+        <div class="relative min-w-0 flex-1 sm:max-w-sm">
+          <input
+            id="p2d-search"
+            type="search"
+            autocomplete="off"
+            data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+            data-placeholder-en="Search code or keyword (Hue, anime...)"
+            placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+            aria-label="Tìm hình in / Search prints"
+            class="min-h-11 w-full rounded-full border border-rule bg-paper-2 px-3 text-base text-ink text-ellipsis placeholder:text-muted/70 focus:border-accent focus:outline-none sm:min-h-10 sm:px-4 sm:text-sm"
+          />
+        </div>
         <!-- Styles on phones and tablets. Wide screens (lg) use the menu of the header. -->
         <div id="p2d-style-box" class={`${pickBox} lg:hidden`}>
           <svg class="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" /></svg>
@@ -78,6 +80,8 @@ const pickSelect =
         <p id="p2d-count" class="text-sm text-muted max-md:sr-only md:ml-auto md:whitespace-nowrap" role="status"></p>
       </div>
     </div>
+
+    <p id="p2d-near" class="mt-2 hidden text-xs text-muted sm:text-sm" role="status" set:html={t('Chưa có hình khớp trọn từ khóa. Đây là những hình gần nhất:', 'No exact match yet. These prints come closest:')} />
 
     <StudioPin inMargin />
 
@@ -230,7 +234,7 @@ const pickSelect =
   import { findStyleMeta, getStyleSlug, STYLE_GROUPS } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
-  import { plain, searchText } from '../utils/print-library';
+  import { printDoc } from '../utils/print-library';
   import {
     bilingualHtml,
     isStudioPreview,
@@ -240,6 +244,9 @@ const pickSelect =
     updateStudioCard,
   } from '../utils/print-studio';
   import { getPrintImageCandidates, mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
+  import { countStyles, smartSearch, type SearchDoc } from '../utils/smart-search';
+  import { mountStyleSuggest } from '../utils/style-suggest';
+  import { flushSearch, trackHabit, trackSearch } from '../utils/track';
   import { providerOfUrl, withBase } from '../utils/url';
 
   const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
@@ -249,7 +256,7 @@ const pickSelect =
   interface Entry {
     print: PrintLibraryItem;
     slugs: string[];
-    text: string;
+    doc: SearchDoc<PrintLibraryItem>;
     time: number;
   }
 
@@ -328,12 +335,10 @@ const pickSelect =
     function readPrints() {
       prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg)
         .filter((p) => p.r2Key || p.src || p.driveId)
-        .map((print) => ({
-          print,
-          slugs: [...new Set(print.categories.map(getStyleSlug))],
-          text: searchText(print),
-          time: Date.parse(print.uploadedAt || print.date || '') || 0,
-        }));
+        .map((print) => {
+          const doc = printDoc(print);
+          return { print, doc, slugs: doc.slugs, time: Date.parse(print.uploadedAt || print.date || '') || 0 };
+        });
       prints.sort((a, b) => Number(Boolean(b.print.pinned)) - Number(Boolean(a.print.pinned)) || b.time - a.time);
     }
 
@@ -435,12 +440,15 @@ const pickSelect =
 
     /** Applies style, search and order. keepShown: same amount of pictures as before, e.g. after a settings update. */
     function filter(keepShown = false) {
-      const words = plain(search.value).split(/\s+/).filter(Boolean);
-      found = prints.filter((e) => (!style || e.slugs.includes(style)) && words.every((w) => e.text.includes(w)));
+      const inStyle = prints.filter((e) => !style || e.slugs.includes(style));
+      const result = smartSearch(search.value, inStyle.map((e) => ({ ...e.doc, item: e })));
+      found = result.items;
+      $('p2d-near').classList.toggle('hidden', !result.near);
       if (sort.value === 'code') found.sort((a, b) => a.print.code.localeCompare(b.print.code, undefined, { numeric: true }));
       if (!keepShown) shown = STEP;
       grid.replaceChildren(studioCard, ...found.slice(0, shown).map(tile), empty);
       afterTiles();
+      return result;
     }
 
     function afterTiles() {
@@ -463,10 +471,31 @@ const pickSelect =
     let typing = 0;
     search.addEventListener('input', () => {
       window.clearTimeout(typing);
-      typing = window.setTimeout(filter, 150);
+      typing = window.setTimeout(() => trackSearch(search.value, filter()), 150);
+    });
+    /** Enter: search at once, without waiting for the pause in typing */
+    function searchNow() {
+      window.clearTimeout(typing);
+      trackSearch(search.value, filter());
+      flushSearch();
+    }
+    /** A style from the search box or the list, not from the menu of the header, which counts its own clicks */
+    function pickStyle(slug: string) {
+      chooseStyle(slug);
+      if (slug) trackHabit('style_pick', slug);
+    }
+    mountStyleSuggest({
+      input: search,
+      counts: () => countStyles(prints.map((e) => e.doc)),
+      onPick: (slug) => {
+        window.clearTimeout(typing);
+        search.value = '';
+        pickStyle(slug);
+      },
+      onEnter: searchNow,
     });
     sort.addEventListener('change', () => filter());
-    stylePick.addEventListener('change', () => chooseStyle(stylePick.value));
+    stylePick.addEventListener('change', () => pickStyle(stylePick.value));
     for (const link of menuLinks) {
       link.addEventListener('click', (ev) => {
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; // new tab: the link itself opens this page with the style
@@ -491,6 +520,7 @@ const pickSelect =
     function openViewer(entry: Entry) {
       viewed = entry;
       const { print } = entry;
+      trackHabit('print_view', print.code, print.code);
       $('p2d-v-code').textContent = !print.title || print.title === print.code ? print.code : `${print.code} – ${print.title}`;
       $('p2d-v-styles').innerHTML = stylesHtml(print.categories);
       const box = $('p2d-v-picture');

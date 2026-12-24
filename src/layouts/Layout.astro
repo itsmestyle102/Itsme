@@ -1132,7 +1132,7 @@ const siteGraphSchema = {
               targetId: String((meta && meta.targetId) || ''),
               label: String((meta && meta.label) || ''),
               source: String((meta && meta.source) || getUtmSource() || 'direct'),
-              path: window.location.pathname,
+              path: String((meta && meta.path) || window.location.pathname),
             });
             if (navigator.sendBeacon) {
               const blob = new Blob([payload], { type: 'text/plain;charset=UTF-8' });
@@ -1153,6 +1153,23 @@ const siteGraphSchema = {
           sessionStorage.setItem('itsme-pv-sent', '1');
           window.__ITSME_TRACK__('page_view', { source: getUtmSource() || 'direct' });
         }
+
+        // Which parts of the shop a visitor uses, once per visit each (same names as trackPlace_ in Code.gs)
+        document.addEventListener('astro:page-load', () => {
+          const path = window.location.pathname;
+          const place = path.startsWith('/kho-hinh-in-2d')
+            ? 'prints'
+            : path.startsWith('/tu-thiet-ke')
+              ? 'studio'
+              : /^\/(image|xem)\b/.test(path)
+                ? 'detail'
+                : path === '/' || path.startsWith('/category')
+                  ? 'shirts'
+                  : '';
+          if (!place || sessionStorage.getItem('itsme-area-' + place)) return;
+          sessionStorage.setItem('itsme-area-' + place, '1');
+          window.__ITSME_TRACK__('area_visit', { targetId: place });
+        });
       })();
     </script>
 
