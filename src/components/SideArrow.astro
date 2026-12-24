@@ -1,8 +1,9 @@
 ---
 /**
- * Big arrow stuck to the left edge: from the shirt gallery to the 2D print page (to="prints") and back (to="shirts").
- * The right edge belongs to the Lucky Draw button. It rides up when the boxes at the bottom left (survey, flash sale,
- * promo) reach the middle of the screen.
+ * Arrow at the left edge: from the shirt gallery to the 2D print page (to="prints") and back (to="shirts").
+ * It always points left. No box behind it, so the shirts stay visible; the small minus halves its area (remembered on
+ * the device). The right edge belongs to the Lucky Draw button. It rides up when the boxes at the bottom left
+ * (survey, flash sale, promo) reach the middle of the screen.
  */
 import { withBase } from '../utils/url';
 
@@ -15,35 +16,41 @@ const { BASE_URL } = import.meta.env;
 const toPrints = to === 'prints';
 ---
 
-<a
-  id="itsme-side-arrow"
-  data-to={to}
-  href={toPrints ? withBase(BASE_URL, 'kho-hinh-in-2d') : withBase(BASE_URL)}
-  aria-label={toPrints ? 'Sang trang kho hình in 2D / Open the 2D print library' : 'Quay về kho mẫu áo / Back to the shirt gallery'}
->
-  <svg viewBox="0 0 64 56" aria-hidden="true">
-    <path d="M7 19H29V8L57 28L29 48V37H7Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"></path>
-  </svg>
-  {
-    toPrints ? (
-      <>
-        <span class="lang-vi">Kho&nbsp;hình&nbsp;in<b>2D</b></span>
-        <span class="lang-en">Print&nbsp;library<b>2D</b></span>
-      </>
-    ) : (
-      <>
-        <span class="lang-vi">Về&nbsp;kho<br />mẫu&nbsp;áo</span>
-        <span class="lang-en">Back&nbsp;to<br />shirts</span>
-      </>
-    )
-  }
-</a>
+<div id="itsme-side-arrow-box">
+  <a
+    id="itsme-side-arrow"
+    href={toPrints ? withBase(BASE_URL, 'kho-hinh-in-2d') : withBase(BASE_URL)}
+    title={toPrints ? 'Kho hình in 2D / 2D print library' : 'Về kho mẫu áo / Back to the shirts'}
+    aria-label={toPrints ? 'Sang trang kho hình in 2D / Open the 2D print library' : 'Quay về kho mẫu áo / Back to the shirt gallery'}
+  >
+    <svg viewBox="0 0 64 56" aria-hidden="true">
+      <path d="M57 19H35V8L7 28L35 48V37H57Z"></path>
+      <path d="M57 19H35V8L7 28L35 48V37H57Z"></path>
+    </svg>
+    {
+      toPrints ? (
+        <>
+          <span class="lang-vi">Kho&nbsp;hình&nbsp;in<br />2D</span>
+          <span class="lang-en">2D&nbsp;print<br />library</span>
+        </>
+      ) : (
+        <>
+          <span class="lang-vi">Về&nbsp;kho<br />mẫu&nbsp;áo</span>
+          <span class="lang-en">Back&nbsp;to<br />shirts</span>
+        </>
+      )
+    }
+  </a>
+  <button type="button" id="itsme-side-arrow-size" aria-label="Thu nhỏ mũi tên / Make the arrow smaller"></button>
+</div>
 
 <style>
-  #itsme-side-arrow {
-    --arrow-h: 6rem;
+  #itsme-side-arrow-box {
+    --size: 1;
+    --unit: calc(1rem * var(--size));
+    --arrow-h: calc(4.1 * var(--unit));
     position: fixed;
-    left: 0;
+    left: 0.25rem;
     /* Middle of the screen, higher when the bottom-left boxes need the place, never under the header */
     bottom: clamp(
       calc(50% - var(--arrow-h) / 2),
@@ -51,95 +58,139 @@ const toPrints = to === 'prints';
       calc(100% - var(--arrow-h) - 5.5rem)
     );
     z-index: 29; /* below the header (30), so its style menu opens over the arrow */
-    display: flex;
-    width: 4.75rem;
+    width: calc(3.4 * var(--unit));
     height: var(--arrow-h);
+    transition: bottom 300ms ease;
+  }
+  /* Half the area = 0.7071 of each side */
+  #itsme-side-arrow-box[data-small='1'] {
+    --size: 0.7071;
+  }
+  #itsme-side-arrow {
+    display: flex;
+    width: 100%;
+    height: 100%;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    border: 2px solid var(--color-on-accent);
-    border-left: 0;
-    border-radius: 0 1.35rem 1.35rem 0;
-    background-color: var(--color-accent);
-    box-shadow: 0 10px 26px rgb(0 0 0 / 0.32);
-    color: var(--color-on-accent);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    line-height: 1.2;
+    justify-content: flex-end;
+    color: var(--color-ink);
+    font-size: calc(0.6 * var(--unit));
+    font-weight: 800;
+    line-height: 1.15;
     text-align: center;
-    transition:
-      bottom 300ms ease,
-      width 200ms ease;
+    /* A soft edge in the page colour keeps the words readable on any shirt */
+    text-shadow:
+      1px 0 var(--color-paper),
+      -1px 0 var(--color-paper),
+      0 1px var(--color-paper),
+      0 -1px var(--color-paper),
+      0 0 4px var(--color-paper),
+      0 0 6px var(--color-paper);
   }
   #itsme-side-arrow svg {
-    width: 3.4rem;
+    width: calc(2.05 * var(--unit) + 0.35rem);
+    overflow: visible;
+    filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
     animation: sideArrowNudge 1.9s ease-in-out infinite;
   }
-  #itsme-side-arrow[data-to='shirts'] svg {
-    --flip: -1;
+  #itsme-side-arrow path {
+    fill: var(--color-accent);
+    stroke: var(--color-accent);
+    stroke-width: 8;
+    stroke-linejoin: round;
   }
-  #itsme-side-arrow b {
-    display: block;
-    font-size: 1.15em;
-    font-weight: 800;
+  /* The first path is the light rim around the arrow */
+  #itsme-side-arrow path:first-child {
+    stroke: var(--color-paper-2);
+    stroke-width: 15;
   }
-  /* Phones: next to the page title, where it hides neither the search box nor the style filter */
-  @media (max-width: 639.98px) {
-    #itsme-side-arrow[data-to='shirts'] {
-      top: 3.6rem;
-      bottom: auto;
-    }
+  #itsme-side-arrow-size {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 1rem;
+    height: 1rem;
+    cursor: pointer;
+    border: 1px solid var(--color-accent);
+    border-radius: 999px;
+    background:
+      linear-gradient(var(--color-accent), var(--color-accent)) center / 0.5rem 2px no-repeat,
+      var(--color-paper-2);
+  }
+  #itsme-side-arrow-box[data-small='1'] #itsme-side-arrow-size {
+    background:
+      linear-gradient(var(--color-accent), var(--color-accent)) center / 0.5rem 2px no-repeat,
+      linear-gradient(var(--color-accent), var(--color-accent)) center / 2px 0.5rem no-repeat,
+      var(--color-paper-2);
+  }
+  /* Easier to hit than it looks; grows away from the arrow */
+  #itsme-side-arrow-size::after {
+    position: absolute;
+    inset: -0.6rem -0.7rem -0.15rem -0.15rem;
+    content: '';
+  }
+  #itsme-side-arrow-box[data-small='1'] #itsme-side-arrow-size {
+    top: -0.35rem;
+    right: -0.45rem;
   }
   @media (min-width: 640px) {
-    #itsme-side-arrow {
-      --arrow-h: 8.25rem;
-      width: 6.25rem;
-      gap: 0.45rem;
-      font-size: 0.875rem;
-    }
-    #itsme-side-arrow svg {
-      width: 4.6rem;
-    }
-  }
-  @media (hover: hover) {
-    #itsme-side-arrow:hover {
-      width: 7rem;
+    #itsme-side-arrow-box {
+      --unit: calc(1.25rem * var(--size));
+      left: 0.4rem;
     }
   }
   @keyframes sideArrowNudge {
     0%,
     100% {
-      transform: scaleX(var(--flip, 1)) translateX(-2px);
+      transform: translateX(2px);
     }
     50% {
-      transform: scaleX(var(--flip, 1)) translateX(4px);
+      transform: translateX(-3px);
     }
   }
   @media (prefers-reduced-motion: reduce) {
     #itsme-side-arrow svg {
       animation: none;
-      transform: scaleX(var(--flip, 1));
     }
   }
 </style>
 
 <script>
   const LEFT_BOXES = ['itsme-promo-toast', 'itsme-promo-toast-tab', 'itsme-survey-dock', 'itsme-promo-dock'];
+  const SMALL_KEY = 'itsme-side-arrow-small';
 
   function setupSideArrow() {
-    const arrow = document.getElementById('itsme-side-arrow');
-    if (!arrow || arrow.dataset.bound === 'true') return;
-    arrow.dataset.bound = 'true';
-    const boxes = LEFT_BOXES.map((id) => document.getElementById(id)).filter((el) => el !== null);
+    const arrowBox = document.getElementById('itsme-side-arrow-box');
+    if (!arrowBox || arrowBox.dataset.bound === 'true') return;
+    arrowBox.dataset.bound = 'true';
 
+    const sizeBtn = document.getElementById('itsme-side-arrow-size')!;
+    const setSmall = (small: boolean) => {
+      arrowBox.dataset.small = small ? '1' : '0';
+      const label = small ? 'Phóng to mũi tên / Make the arrow bigger' : 'Thu nhỏ mũi tên / Make the arrow smaller';
+      sizeBtn.setAttribute('aria-label', label);
+      sizeBtn.title = label;
+    };
+    try {
+      setSmall(localStorage.getItem(SMALL_KEY) === '1');
+    } catch {
+      setSmall(false);
+    }
+    sizeBtn.addEventListener('click', () => {
+      setSmall(arrowBox.dataset.small !== '1');
+      try {
+        localStorage.setItem(SMALL_KEY, arrowBox.dataset.small!);
+      } catch {}
+    });
+
+    const boxes = LEFT_BOXES.map((id) => document.getElementById(id)).filter((el) => el !== null);
     const measure = () => {
       let taken = 0;
       for (const box of boxes) {
         const rect = box.getBoundingClientRect();
         if (rect.height && rect.left < window.innerWidth / 2) taken = Math.max(taken, window.innerHeight - rect.top);
       }
-      arrow.style.setProperty('--left-boxes', `${Math.round(taken)}px`);
+      arrowBox.style.setProperty('--left-boxes', `${Math.round(taken)}px`);
     };
     let timer = 0;
     const measureSoon = () => {

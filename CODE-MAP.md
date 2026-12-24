@@ -16,7 +16,7 @@
 - `Itsme/src/components/LuckyDraw.astro` (1,506 dòng, 66 KB) — Nút nổi + Modal Quay số trúng thưởng & tra cứu mã.
 - `Itsme/src/components/SurveyPopup.astro` (1,349 dòng, 55 KB) — Nút nổi `#itsme-survey-dock` + Popup Khảo sát khách hàng `#itsme-survey-modal`.
 - `Itsme/src/components/HeaderCategoryNav.astro` (335 dòng, 12 KB) — Thanh menu danh mục trên Header.
-- `Itsme/src/components/SideArrow.astro` (150 dòng, 5 KB) — **Mũi tên to mép trái** sang `/kho-hinh-in-2d` và quay về kho mẫu áo (bật bằng prop `sideArrow="prints" | "shirts"` của `Layout.astro`; tự né các hộp nổi góc dưới trái).
+- `Itsme/src/components/SideArrow.astro` (180 dòng, 6 KB) — **Mũi tên mép trái** (luôn chỉ sang trái, nền trong suốt, dấu trừ thu còn 50% diện tích) sang `/kho-hinh-in-2d` và quay về kho mẫu áo. Bật bằng prop `sideArrow="prints" | "shirts"` của `Layout.astro`; tự né các hộp nổi góc dưới trái.
 
 ### Thư viện sản phẩm, Trang chi tiết & Trang công cụ
 - `Itsme/src/pages/index.astro` (1 KB) — Trang chủ (gọi `Layout` + `GalleryMasonry` + `CategoryFilters`).
@@ -25,7 +25,7 @@
 - `Itsme/src/pages/image/[title].astro` (724 dòng, 29 KB) — Trang chi tiết 1 mẫu áo (gọi `ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
 - `Itsme/src/components/SubPicGallery.astro` (9 KB) & `ImageZoom.astro` (10 KB) — Thư viện ảnh phụ & zoom ảnh.
 - `Itsme/src/pages/bo-suu-tap.astro` (283 dòng, 13 KB) — Trang bộ sưu tập theo chủ đề.
-- `Itsme/src/pages/kho-hinh-in-2d.astro` (820 dòng, 34 KB) — **Trang Kho hình in 2D**: ô thống kê, lọc phong cách, tìm kiếm, xem phóng to. Lấy hình từ `prints.json` + hình tải ở `/admin` Mục 2B; chưa có hình tách riêng thì hiện hình in trên mẫu áo.
+- `Itsme/src/pages/kho-hinh-in-2d.astro` (560 dòng, 23 KB) — **Trang Kho hình in 2D**: chỉ hình in tách riêng (`prints.json` + hình tải ở `/admin` Mục 2B), KHÔNG hiện ảnh áo; thẻ đầu tiên là `StudioCard`.
 - `Itsme/src/pages/xem.astro` (371 dòng, 17 KB) — Trang xem nhanh theo mã / link ngắn.
 - `Itsme/src/pages/ql.astro` (325 dòng, 13 KB) — Trang quầy `/ql` (gọi `SurveyManagerSection` + `CounterCrmInlineForm`).
 - `Itsme/src/components/CounterCrmInlineForm.astro` (406 dòng, 23 KB) — Form CRM nhập khách mua hàng trực tiếp tại quầy.
@@ -34,7 +34,7 @@
 ### Xưởng hình in & Áo phôi 3D (mặc định ẨN, bật trong `/admin` → tab Kho 3 CDN → Mục 2B)
 - `Itsme/src/pages/tu-thiet-ke.astro` (987 dòng, 44 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, vùng in (trước, lưng, 2 tay, mũ hoodie), tối đa 8 hình dán tự do, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
 - `Itsme/src/components/DetailPrintSwapDock.astro` (848 dòng, 35 KB) — Hộp Đổi hình in / Áo phôi trong trang chi tiết áo & `/xem`.
-- `Itsme/src/components/GalleryMasonry.astro` — Thẻ #1 góc trên bên trái: `#gallery-custom-studio-card` + hàm `syncCustomStudioCard`.
+- `Itsme/src/components/StudioCard.astro` — Thẻ "Tự chọn hình in ấn" `#gallery-custom-studio-card`, dùng chung cho trang chủ (`syncCustomStudioCard` trong `GalleryMasonry.astro`) và `/kho-hinh-in-2d`; chữ/ảnh/link do `updateStudioCard` trong `print-studio.ts`.
 - `Itsme/src/components/AdminPrintStudioPanel.astro` (368 dòng) + `Itsme/src/utils/admin-print-studio.ts` (492 dòng, 24 KB) — Mục 2B của `/admin` & `/admin1`.
 - `Itsme/src/utils/garment-3d-studio.ts` (1368 dòng, 55 KB) — Bộ máy áo 3D (Three.js): đọc mẫu áo từ dòng `244`, shader chiếu hình in lên mọi mảnh vải từ dòng `357`, class `ItsmeGarment3DStudio` từ dòng `465`.
 - `Itsme/src/utils/garment-models.ts` — 6 mẫu áo: file, tác giả (CC BY 4.0, bắt buộc ghi tên), vị trí ngực / lưng / đường may tay. File `.glb` + `CREDITS.md` nằm ở `Itsme/src/assets/garments/`.

@@ -76,6 +76,34 @@ export function applyStudioCopy(container: ParentNode, cfg: CustomPrintStudioCon
   });
 }
 
+/**
+ * Texts, picture and link of the studio card (StudioCard.astro). from: page the studio leads back to.
+ * Returns false while the card is closed to this visitor.
+ */
+export function updateStudioCard(card: HTMLElement, cfg: CustomPrintStudioConfig, from = ''): boolean {
+  applyStudioCopy(card, cfg);
+
+  const picture = card.querySelector<HTMLImageElement>('[data-studio-picture]')!;
+  const showPicture = (on: boolean) => {
+    picture.classList.toggle('hidden', !on);
+    card.querySelector('[data-studio-art]')?.classList.toggle('hidden', on);
+  };
+  const url = cfg.cardPreviewImageUrl;
+  if (picture.getAttribute('src') !== (url || null)) {
+    showPicture(false); // the drawn shirt stays until the picture is really there
+    picture.onload = () => showPicture(true);
+    if (url) picture.src = url;
+    else picture.removeAttribute('src');
+  }
+
+  card.querySelector('[data-studio-draft]')?.classList.toggle('hidden', cfg.galleryCardEnabled);
+  const params = new URLSearchParams();
+  if (new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1') params.set(PREVIEW_PARAM, '1');
+  if (from) params.set('from', from);
+  card.querySelector('a')!.search = params.toString();
+  return cfg.galleryCardEnabled || isStudioPreview();
+}
+
 /** Address on this site as a path, or '' for anything that leads elsewhere (or back to the studio itself). */
 function safeLocalPath(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.startsWith('/')) return '';

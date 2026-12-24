@@ -1,7 +1,7 @@
 ---
 import { findStyleMeta, getStyleKeywords } from '../data/styles';
-import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as studioDefaults, DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
-import { formatVietnameseInlineHtml } from '../utils/readable-copy';
+import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
+import StudioCard from './StudioCard.astro';
 import {
   withBase,
   resolveInitialImage,
@@ -45,9 +45,6 @@ function normalizeSearchStr(input: string): string {
     .replace(/Đ/g, 'd')
     .toLowerCase();
 }
-
-const studioCopy = (vi: string, en: string) =>
-  `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
 ---
 
 <div
@@ -251,74 +248,8 @@ const studioCopy = (vi: string, en: string) =>
           id="gallery-grid"
           class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6"
         >
-          <!-- Card #1: door to the 3D print studio. Hidden until the owner turns it on in /admin (see syncCustomStudioCard) -->
-          <div id="gallery-custom-studio-card" class="gallery-card relative hidden">
-            <a
-              href={withBase(BASE_URL, 'tu-thiet-ke')}
-              class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
-            >
-              <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
-                <svg
-                  data-studio-art
-                  viewBox="0 0 240 240"
-                  class="product-cutout-img h-full w-full transition-transform duration-500 group-hover:-rotate-2 group-hover:scale-105"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient id="studio-tee-cloth" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0" stop-color="#ffffff" />
-                      <stop offset="0.55" stop-color="#eef0f3" />
-                      <stop offset="1" stop-color="#cfd5dd" />
-                    </linearGradient>
-                    <linearGradient id="studio-tee-print" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0" stop-color="#22b8cf" />
-                      <stop offset="0.5" stop-color="#7c3aed" />
-                      <stop offset="1" stop-color="#f59e0b" />
-                    </linearGradient>
-                    <filter id="studio-tee-soft" x="-20%" y="-20%" width="140%" height="140%">
-                      <feGaussianBlur stdDeviation="3" />
-                    </filter>
-                  </defs>
-                  <path
-                    d="M88 30C100 47 140 47 152 30L186 42C198 47 208 60 215 76L230 112L195 128L185 107L187 208C160 215 80 215 53 208L55 107L45 128L10 112L25 76C32 60 42 47 54 42Z"
-                    fill="url(#studio-tee-cloth)"
-                    stroke="#b4bcc7"
-                    stroke-width="1.5"
-                    stroke-linejoin="round"
-                  />
-                  <g fill="none" stroke="#8e99a8" stroke-width="5" stroke-linecap="round" opacity="0.4" filter="url(#studio-tee-soft)">
-                    <path d="M57 108C66 96 70 84 68 68M183 108C174 96 170 84 172 68M66 200C74 178 70 160 78 146M174 200C166 180 170 162 163 148" />
-                  </g>
-                  <path d="M84 32C98 57 142 57 156 32" fill="none" stroke="#c3cad3" stroke-width="7" />
-                  <path d="M88 30C100 47 140 47 152 30" fill="none" stroke="#a7b0bc" stroke-width="1.5" />
-                  <path d="M58 202C84 208 156 208 182 202M16 109L45 122M224 109L195 122" fill="none" stroke="#a7b0bc" stroke-width="1.5" stroke-dasharray="4 3" />
-                  <rect x="83" y="78" width="74" height="78" rx="8" fill="#ffffff" fill-opacity="0.55" stroke="url(#studio-tee-print)" stroke-width="2.5" stroke-dasharray="7 5" />
-                  <path d="M120 90L127.5 108.5L147 110L132 122.5L137 142L120 131.5L103 142L108 122.5L93 110L112.5 108.5Z" fill="url(#studio-tee-print)" />
-                </svg>
-                <img data-studio-picture alt="" width="720" height="720" class="product-cutout-img hidden h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105" />
-                <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
-                  <h3
-                    data-cps-copy="cardTitle"
-                    class="gallery-caption-title text-xs font-semibold tracking-wide sm:text-sm"
-                    set:html={studioCopy(studioDefaults.cardTitleVi, studioDefaults.cardTitleEn)}
-                  />
-                  <p
-                    data-cps-copy="cardSub"
-                    class="gallery-caption-sub mt-0.5 line-clamp-3 text-[11px] font-light leading-snug tracking-wide max-[359px]:text-[10px] max-[359px]:tracking-normal sm:line-clamp-2 sm:text-xs"
-                    set:html={studioCopy(studioDefaults.cardSubVi, studioDefaults.cardSubEn)}
-                  />
-                </div>
-              </div>
-            </a>
-            <span class="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
-              <span
-                data-cps-copy="cardBadge"
-                class="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-on-accent shadow-sm"
-                set:html={studioCopy(studioDefaults.cardBadgeVi, studioDefaults.cardBadgeEn)}
-              />
-              <span data-studio-draft class="hidden rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-sm">🔒 Nháp&nbsp;Admin</span>
-            </span>
-          </div>
+          <!-- Card #1: door to the 3D print studio (see syncCustomStudioCard) -->
+          <StudioCard />
 
           {images.map((image, index) => {
             const labels = formatLocalizedCategories(image);
@@ -505,40 +436,6 @@ const studioCopy = (vi: string, en: string) =>
 </div>
 
 <style>
-  .gallery-caption {
-    background: linear-gradient(
-      to top,
-      rgba(16, 16, 20, 0.92) 0%,
-      rgba(16, 16, 20, 0.55) 65%,
-      transparent 100%
-    );
-  }
-
-  .gallery-caption-title {
-    color: #f8fafc;
-  }
-
-  .gallery-caption-sub {
-    color: rgba(226, 232, 240, 0.85);
-  }
-
-  :global(.light) .gallery-caption {
-    background: linear-gradient(
-      to top,
-      rgba(var(--card-caption), 0.74) 0%,
-      rgba(var(--card-caption), 0.6) 68%,
-      transparent 100%
-    );
-  }
-
-  :global(.light) .gallery-caption-title {
-    color: #0f172a;
-  }
-
-  :global(.light) .gallery-caption-sub {
-    color: #334155;
-  }
-
   .hot-kw-pill.is-active {
     background-color: var(--color-accent);
     border-color: var(--color-accent);
@@ -602,7 +499,7 @@ const studioCopy = (vi: string, en: string) =>
 <script>
   import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
-  import { applyStudioCopy, isStudioPreview, PREVIEW_PARAM, resolveStudioConfig } from '../utils/print-studio';
+  import { resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
 
   interface SynonymRule {
@@ -979,44 +876,26 @@ const studioCopy = (vi: string, en: string) =>
 
     const studioCard = document.getElementById('gallery-custom-studio-card');
     let studioConfig = resolveStudioConfig((window as any).__ITSME_LIVE_CONFIG__);
+    let studioCardOpen = Boolean(studioCard) && updateStudioCard(studioCard!, studioConfig);
 
     /** Texts and picture of the print studio card, as edited in /admin. */
     function applyStudioCardConfig(cfg: any) {
       if (!studioCard) return;
       studioConfig = resolveStudioConfig(cfg);
-      applyStudioCopy(studioCard, studioConfig);
-
-      const picture = studioCard.querySelector<HTMLImageElement>('[data-studio-picture]')!;
-      const showPicture = (on: boolean) => {
-        picture.classList.toggle('hidden', !on);
-        studioCard.querySelector('[data-studio-art]')?.classList.toggle('hidden', on);
-      };
-      const url = studioConfig.cardPreviewImageUrl;
-      if (picture.getAttribute('src') !== (url || null)) {
-        showPicture(false); // the drawn shirt stays until the picture is really there
-        picture.onload = () => showPicture(true);
-        if (url) picture.src = url;
-        else picture.removeAttribute('src');
-      }
+      studioCardOpen = updateStudioCard(studioCard, studioConfig);
     }
 
     /** Shown only on page 1 without a search, and always as the very first card, above pinned and new designs. */
     function syncCustomStudioCard() {
       if (!studioCard || !gridEl) return;
-      const isPublic = studioConfig.galleryCardEnabled;
-      const isPreview = isStudioPreview();
       const visible =
-        (isPublic || isPreview) &&
+        studioCardOpen &&
         (activeCatSlug === 'all' || studioConfig.showCardOnCategoryPages) &&
         currentPage === 1 &&
         !searchInput?.value.trim();
       studioCard.classList.toggle('hidden', !visible);
       if (!visible) return;
 
-      studioCard.querySelector('[data-studio-draft]')?.classList.toggle('hidden', isPublic);
-      const link = studioCard.querySelector<HTMLAnchorElement>('a')!;
-      const previewByLink = new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1';
-      link.search = previewByLink ? `?${PREVIEW_PARAM}=1` : '';
       if (gridEl.firstElementChild !== studioCard) gridEl.prepend(studioCard);
     }
 

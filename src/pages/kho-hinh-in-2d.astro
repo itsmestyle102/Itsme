@@ -1,40 +1,18 @@
 ---
 /**
- * /kho-hinh-in-2d: every print of the shop in one place, with numbers, search, style filter and a large viewer.
- * Two lists: cut-out prints (prints.json + the uploads from /admin) and the prints seen on the shirts of the gallery.
- * While there is no cut-out print yet, the page opens on the second list. Reached by SideArrow.astro.
+ * /kho-hinh-in-2d: the cut-out 2D prints of the shop (prints.json + the uploads from /admin) and nothing else: no
+ * shirt pictures here, so customers judge the print itself. The only extra card is the door to the 3D studio.
+ * Reached by SideArrow.astro.
  */
-import { getCollection } from 'astro:content';
+import StudioCard from '../components/StudioCard.astro';
 import Layout from '../layouts/Layout.astro';
 import { SITE_CONFIG } from '../config/site';
 import printsData from '../data/prints.json';
-import { getStyleKeywords, getStyleSlug } from '../data/styles';
-import { categoriesOf } from '../utils/categories';
 import { formatReadableCopyHtml, formatVietnameseInlineHtml } from '../utils/readable-copy';
-import { sortGalleryNewestFirst } from '../utils/sort';
-import { withBase } from '../utils/url';
 
 const { BASE_URL } = import.meta.env;
-const collection = await getCollection('gallery');
-const shirts = sortGalleryNewestFirst(collection.map((a) => ({ ...a.data, id: a.id }))).map((img) => {
-  const categories = categoriesOf(img);
-  const known = new Set(getStyleKeywords(categories)); // the browser has these already
-  return {
-    code: img.title,
-    categories,
-    words: (img.keywords || []).filter((k) => !known.has(k.toLowerCase())).join(' '),
-    url: withBase(BASE_URL, 'image', img.id),
-    src: img.src,
-    r2Key: img.r2Key || '',
-    driveId: img.driveId || '',
-    date: img.uploadedAt || img.date,
-  };
-});
-const styleCount = new Set(shirts.flatMap((s) => s.categories.map(getStyleSlug))).size;
-
 const t = (vi: string, en: string) =>
   `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
-const soon = t('Sắp có', 'Soon');
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -57,77 +35,54 @@ const jsonLd = {
     id="p2d-root"
     data-base={BASE_URL}
     data-zalo-url={SITE_CONFIG.zaloUrl}
-    data-shirts={JSON.stringify(shirts)}
-    class="w-full px-3 py-4 text-ink sm:px-6 sm:py-5 lg:px-28"
+    class="w-full px-3 py-4 text-ink max-sm:min-h-dvh sm:px-6 sm:py-5 lg:px-28"
   >
-    <div class="text-center max-sm:min-h-20 max-sm:pl-[4.25rem]">
-      <h1 class="font-display text-3xl font-semibold sm:text-4xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
-      <p class="copy-balance mt-1 text-sm text-muted" set:html={t('Xem, tìm và lọc mọi hình in của ITSME theo phong cách.', 'Browse, search and filter every ITSME print by style.')} />
-    </div>
+    <h1 class="text-center font-display text-3xl font-semibold sm:text-4xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
 
-    <!-- Numbers. The first two also choose the list below. -->
-    <div class="mx-auto mt-4 grid max-w-5xl grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-      <button type="button" data-p2d-source="prints" class="p2d-number">
-        <strong id="p2d-n-prints" set:html={printsData.length ? String(printsData.length) : soon} />
-        <span set:html={t('Hình in 2D tách riêng', 'Cut-out 2D prints')} />
-      </button>
-      <button type="button" data-p2d-source="shirts" class="p2d-number">
-        <strong id="p2d-n-shirts">{shirts.length}</strong>
-        <span set:html={t('Hình in trên mẫu áo', 'Prints on shirts')} />
-      </button>
-      <div class="p2d-number">
-        <strong id="p2d-n-styles">{styleCount}</strong>
-        <span set:html={t('Phong cách', 'Styles')} />
+    <!-- Search, order and styles: only when there is something to search -->
+    <div id="p2d-tools" class:list={['mt-4', !printsData.length && 'hidden']}>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          id="p2d-search"
+          type="search"
+          autocomplete="off"
+          data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+          data-placeholder-en="Search code or keyword (Hue, anime...)"
+          placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+          aria-label="Tìm hình in / Search prints"
+          class="min-h-11 min-w-0 flex-[1_1_12rem] rounded-full border border-rule bg-paper-2 px-4 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:max-w-sm sm:text-sm"
+        />
+        <select
+          id="p2d-sort"
+          aria-label="Sắp xếp / Sort"
+          class="min-h-11 cursor-pointer rounded-full border border-rule bg-paper-2 px-3 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+        >
+          <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
+          <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
+        </select>
+        <p id="p2d-count" class="text-xs text-muted sm:ml-auto sm:text-sm" role="status"></p>
       </div>
-      <div class="p2d-number">
-        <strong id="p2d-n-new">–</strong>
-        <span set:html={t('Hình mới trong 30 ngày', 'New in 30 days')} />
+
+      <div id="p2d-styles" class="no-scrollbar mt-3 flex gap-1.5 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 sm:flex-wrap" role="group" aria-label="Phong cách / Styles"></div>
+    </div>
+
+    <div id="p2d-grid" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6">
+      <StudioCard />
+      <div id="p2d-empty" class="hidden flex-col items-center justify-center gap-4 px-1 text-center text-sm sm:px-6 sm:text-lg">
+        <div data-p2d-empty="none">
+          <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('Hình in 2D đang được ITSME cập nhật. Bạn ghé lại sau ít hôm nhé!')} />
+          <div class="lang-en space-y-1" set:html={formatReadableCopyHtml('ITSME is adding the 2D prints. Please check back soon!')} />
+        </div>
+        <div data-p2d-empty="search">
+          <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('Chưa có hình khớp. Bạn thử từ khóa khác nhé!')} />
+          <div class="lang-en space-y-1" set:html={formatReadableCopyHtml('No match yet. Please try another keyword!')} />
+        </div>
+        <button id="p2d-reset" type="button" class="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent hover:opacity-90" set:html={t('Xem lại tất cả hình', 'Show all prints')} />
       </div>
     </div>
-
-    <div class="mt-4 flex flex-wrap items-center gap-2">
-      <input
-        id="p2d-search"
-        type="search"
-        autocomplete="off"
-        data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
-        data-placeholder-en="Search code or keyword (Hue, anime...)"
-        placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
-        aria-label="Tìm hình in / Search prints"
-        class="min-h-11 min-w-0 flex-[1_1_12rem] rounded-full border border-rule bg-paper-2 px-4 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:max-w-sm sm:text-sm"
-      />
-      <select
-        id="p2d-sort"
-        aria-label="Sắp xếp / Sort"
-        class="min-h-11 cursor-pointer rounded-full border border-rule bg-paper-2 px-3 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
-      >
-        <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
-        <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
-      </select>
-      <p id="p2d-count" class="text-xs text-muted sm:ml-auto sm:text-sm" role="status"></p>
-    </div>
-
-    <div id="p2d-styles" class="no-scrollbar mt-3 flex gap-1.5 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 sm:flex-wrap" role="group" aria-label="Phong cách / Styles"></div>
-
-    <div id="p2d-grid" class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 xl:grid-cols-5 min-[1700px]:grid-cols-6 min-[2200px]:grid-cols-8"></div>
 
     <div class="mt-6 text-center">
       <button id="p2d-more" type="button" class="hidden cursor-pointer rounded-full bg-accent px-7 py-3 text-sm font-bold text-on-accent shadow-md transition-opacity hover:opacity-90"></button>
-    </div>
-
-    <div id="p2d-empty" class="mx-auto hidden max-w-xl rounded-2xl border border-rule bg-paper-2 px-5 py-9 text-center">
-      <div data-p2d-empty="none" class="copy-balance text-base">
-        <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('ITSME đang tách từng hình in thành kho riêng. Trong lúc chờ, mời bạn xem hình in trên mẫu áo nhé!')} />
-        <div class="lang-en space-y-1" set:html={formatReadableCopyHtml('ITSME is cutting out every print for this library. Meanwhile, please enjoy the prints on our shirts!')} />
-      </div>
-      <div data-p2d-empty="search" class="copy-balance text-base">
-        <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('Chưa có hình khớp với tìm kiếm này. Bạn thử từ khóa khác, hoặc nhắn ITSME thiết kế miễn phí theo ý bạn nhé!')} />
-        <div class="lang-en space-y-1" set:html={formatReadableCopyHtml('No print matches this search yet. Try another keyword, or let ITSME design yours for free!')} />
-      </div>
-      <div class="mt-5 flex flex-wrap justify-center gap-2.5">
-        <button id="p2d-reset" type="button" class="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent hover:opacity-90" set:html={t('Xem hình in trên mẫu áo', 'See prints on shirts')} />
-        <a href={SITE_CONFIG.zaloUrl} data-zalo-link target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper px-5 py-2.5 text-sm font-semibold hover:border-accent" set:html={t('💬 Nhắn Zalo ITSME', '💬 Message us on Zalo')} />
-      </div>
     </div>
 
     <!-- Large viewer of one cut-out print -->
@@ -152,7 +107,6 @@ const jsonLd = {
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2 border-t border-rule bg-paper-2 px-3 py-3">
           <a id="p2d-v-3d" class="p2d-action bg-accent text-on-accent" set:html={t('👕 Thử lên áo 3D', '👕 Try on a 3D shirt')} />
-          <a id="p2d-v-shirt" class="p2d-action border border-rule bg-paper" set:html={t('Xem trên mẫu áo', 'See it on a shirt')} />
           <button id="p2d-v-zalo" type="button" class="p2d-action cursor-pointer border border-rule bg-paper" set:html={t('💬 Nhắn Zalo in hình này', '💬 Order this print on Zalo')} />
         </div>
       </div>
@@ -161,41 +115,6 @@ const jsonLd = {
 </Layout>
 
 <style is:global>
-  .p2d-number {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.15rem;
-    min-height: 4.75rem;
-    border: 2px solid transparent;
-    border-radius: 1rem;
-    background-color: var(--color-paper-2);
-    padding: 0.5rem;
-    font-size: 0.8125rem;
-    line-height: 1.25;
-    text-align: center;
-  }
-  .p2d-number strong {
-    font-size: 1.6rem;
-    font-weight: 700;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-  }
-  button.p2d-number {
-    cursor: pointer;
-    border-color: var(--color-rule);
-    font-weight: 600;
-  }
-  button.p2d-number:hover {
-    border-color: var(--color-accent);
-  }
-  button.p2d-number[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-
   .p2d-chip {
     flex-shrink: 0;
     cursor: pointer;
@@ -235,64 +154,16 @@ const jsonLd = {
     }
   }
 
-  .p2d-tile {
-    display: block;
-    overflow: hidden;
-    cursor: pointer;
-    border: 2px solid var(--color-rule);
-    border-radius: 0.9rem;
-    background-color: var(--color-paper-2);
-    text-align: left;
-    transition:
-      border-color 200ms,
-      box-shadow 200ms;
+  /* Black prints would vanish on the charcoal cards of the dark mode */
+  .dark .p2d-tile {
+    background-color: #7b8492;
   }
-  .p2d-tile:hover {
-    border-color: var(--color-accent);
-    box-shadow: 0 8px 22px rgb(15 23 42 / 0.18);
+  #p2d-empty {
+    grid-column: 1 / -1;
+    min-height: 9rem;
   }
-  /* Mid gray in every color mode, so white, black and transparent prints all stand out */
-  .p2d-pic {
-    display: block;
-    aspect-ratio: 1;
-    overflow: hidden;
-    background: radial-gradient(circle at 50% 40%, #d3d9e1, #a9b2bf);
-  }
-  .p2d-pic img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    transition: scale 400ms ease;
-  }
-  .p2d-tile[data-kind='print'] .p2d-pic {
-    padding: 0.75rem;
-  }
-  /* A shirt picture is enlarged around the chest, so the print fills the tile */
-  .p2d-tile[data-kind='shirt'] img {
-    scale: 1.55;
-    transform-origin: 50% 42%;
-  }
-  @media (hover: hover) {
-    .p2d-tile[data-kind='print']:hover img {
-      scale: 1.05;
-    }
-    .p2d-tile[data-kind='shirt']:hover img {
-      scale: 1;
-    }
-  }
-  .p2d-name {
-    display: block;
-    overflow: hidden;
-    padding: 0.4rem 0.65rem 0.5rem;
-    font-size: 0.75rem;
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .p2d-name b {
-    display: block;
-    font-size: 0.875rem;
-    font-weight: 600;
+  #gallery-custom-studio-card:not(.hidden) ~ #p2d-empty {
+    grid-column: 2 / -1;
   }
 
   html:has(#p2d-viewer[open]) {
@@ -371,48 +242,31 @@ const jsonLd = {
 <script>
   import type { CustomPrintStudioConfig } from '../config/site';
   import printsData from '../data/prints.json';
-  import { findStyleMeta, getStyleKeywords, getStyleSlug } from '../data/styles';
+  import { findStyleMeta, getStyleSlug } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { plain, searchText } from '../utils/print-library';
-  import { bilingualHtml, isStudioPreview, resolveStudioConfig, resolveStudioReturnUrl, STUDIO_PATH } from '../utils/print-studio';
-  import { mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
-  import { buildStorageCandidates, normalizeDesignCode, providerOfUrl, withBase } from '../utils/url';
+  import {
+    bilingualHtml,
+    isStudioPreview,
+    resolveStudioConfig,
+    resolveStudioReturnUrl,
+    STUDIO_PATH,
+    updateStudioCard,
+  } from '../utils/print-studio';
+  import { getPrintImageCandidates, mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
+  import { providerOfUrl, withBase } from '../utils/url';
 
   const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
   const RETURN_MS = 45 * 60 * 1000;
-  const NEW_MS = 30 * 24 * 60 * 60 * 1000;
   const STEP = 60;
   const COMMON_STYLES = 14;
 
-  type Source = 'prints' | 'shirts';
-
-  interface ShirtData {
-    code: string;
-    categories: string[];
-    words: string;
-    url: string;
-    src: string;
-    r2Key: string;
-    driveId: string;
-    date: string;
-  }
-
   interface Entry {
-    code: string;
-    title: string;
-    categories: string[];
+    print: PrintLibraryItem;
     slugs: string[];
     text: string;
     time: number;
-    src: string;
-    r2Key: string;
-    driveId: string;
-    /** Page of the shirt; empty for a cut-out print, which opens in the viewer */
-    url: string;
-    /** The owner moved this shirt to the end of the gallery */
-    last: boolean;
-    print?: PrintLibraryItem;
   }
 
   const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -431,8 +285,6 @@ const jsonLd = {
 
     const base = root.dataset.base || '/';
     const here = window.location.pathname;
-    const shirtData: ShirtData[] = JSON.parse(root.dataset.shirts || '[]');
-    const shirtUrls = new Map(shirtData.map((s) => [normalizeDesignCode(s.code), s.url]));
     const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__;
     const storage = () => liveConfig()?.storage || null;
 
@@ -440,19 +292,17 @@ const jsonLd = {
     const search = $<HTMLInputElement>('p2d-search');
     const sort = $<HTMLSelectElement>('p2d-sort');
     const viewer = $<HTMLDialogElement>('p2d-viewer');
+    const studioCard = $('gallery-custom-studio-card');
+    const empty = $('p2d-empty');
 
     let cfg: CustomPrintStudioConfig = resolveStudioConfig(liveConfig());
-    let lists: Record<Source, Entry[]> = { prints: [], shirts: [] };
-    /** Empty = the visitor has not chosen a list yet */
-    let picked: Source | '' = '';
+    let prints: Entry[] = [];
     let style = '';
     let shown = STEP;
     let found: Entry[] = [];
     let shownSettings = '';
 
-    const source = (): Source => picked || (lists.prints.length ? 'prints' : 'shirts');
-
-    // ==================== Coming back from a shirt page ====================
+    // ==================== Coming back from the 3D studio ====================
 
     let backTo = 0;
     try {
@@ -460,7 +310,7 @@ const jsonLd = {
       if (state?.pathname === here) {
         sessionStorage.removeItem(RETURN_STATE_KEY); // so the big arrow leads to the shirt gallery, not back here
         if (state.printPage && Date.now() - state.savedAt < RETURN_MS) {
-          ({ picked, style, shown } = state.printPage);
+          ({ style, shown } = state.printPage);
           search.value = state.searchQuery;
           sort.value = state.printPage.sort;
           backTo = state.scrollY;
@@ -479,126 +329,65 @@ const jsonLd = {
           page: 1,
           searchQuery: search.value,
           savedAt: Date.now(),
-          printPage: { picked: source(), style, shown, sort: sort.value },
+          printPage: { style, shown, sort: sort.value },
         };
         sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify(state));
       } catch {}
     }
 
-    // ==================== Lists ====================
+    // ==================== List ====================
 
-    function readLists(live: any) {
-      const overrides = live?.categoryOverrides || {};
-      const demoted = new Set((live?.demotedDesigns || []).map(normalizeDesignCode));
-      // Shirts uploaded from /admin since the last build of the website
-      const uploads: ShirtData[] = (live?.liveDesigns || [])
-        .map((d: any) => ({
-          code: normalizeDesignCode(d?.title),
-          categories: d?.categories?.length ? d.categories : ['Unisex'],
-          words: (d?.keywords || []).join(' '),
-          url: `${withBase(base, 'xem')}?code=${encodeURIComponent(normalizeDesignCode(d?.title))}`,
-          src: d?.cloudinaryUrl || '',
-          r2Key: d?.r2Key || '',
-          driveId: d?.driveId || '',
-          date: d?.uploadedAt || d?.date || '',
-        }))
-        .filter((d: ShirtData) => d.code && !shirtUrls.has(d.code))
-        .reverse();
-
-      const shirts = [...uploads, ...shirtData].map((s): Entry => {
-        const code = normalizeDesignCode(s.code);
-        const categories: string[] = overrides[code]?.length ? overrides[code] : s.categories;
-        return {
-          ...s,
-          title: `Hình in trên áo ${s.code}`,
-          categories,
-          slugs: [...new Set(categories.map(getStyleSlug))],
-          text: plain([s.code, `itsme${Number(code.match(/\d+/)?.[0]) || ''}`, s.words, ...categories, ...getStyleKeywords(categories)].join(' ')),
-          time: Date.parse(s.date) || 0,
-          last: demoted.has(code),
-        };
-      });
-      shirts.sort((a, b) => Number(a.last) - Number(b.last));
-
-      const prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg)
+    function readPrints() {
+      prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg)
         .filter((p) => p.r2Key || p.src || p.driveId)
-        .map((p): Entry => ({
-          code: p.code,
-          title: p.title || p.code,
-          categories: p.categories,
-          slugs: [...new Set(p.categories.map(getStyleSlug))],
-          text: searchText(p),
-          time: Date.parse(p.uploadedAt || p.date || '') || 0,
-          src: p.src,
-          r2Key: p.r2Key || '',
-          driveId: p.driveId || '',
-          url: '',
-          last: false,
-          print: p,
+        .map((print) => ({
+          print,
+          slugs: [...new Set(print.categories.map(getStyleSlug))],
+          text: searchText(print),
+          time: Date.parse(print.uploadedAt || print.date || '') || 0,
         }));
-      prints.sort((a, b) => Number(Boolean(b.print!.pinned)) - Number(Boolean(a.print!.pinned)) || b.time - a.time);
-      lists = { prints, shirts };
+      prints.sort((a, b) => Number(Boolean(b.print.pinned)) - Number(Boolean(a.print.pinned)) || b.time - a.time);
     }
 
-    function picture(entry: Entry, width: number): HTMLImageElement {
+    function picture(print: PrintLibraryItem, width: number): HTMLImageElement {
       const img = new Image();
-      img.alt = entry.title;
+      img.alt = print.title || print.code;
       img.decoding = 'async';
       img.dataset.multiCdnImg = '';
       img.dataset.width = String(width);
-      img.dataset.code = entry.print ? '' : entry.code; // a recolored shirt has its own picture address
-      img.dataset.cldSrc = !entry.src || providerOfUrl(entry.src) === 'cloudinary' ? entry.src : '';
-      img.dataset.driveId = entry.driveId;
-      img.dataset.r2Key = entry.r2Key;
-      const first = buildStorageCandidates({
-        code: img.dataset.code,
-        cloudinaryUrl: img.dataset.cldSrc,
-        driveId: entry.driveId,
-        r2Key: entry.r2Key,
-        width,
-        storage: storage(),
-      })[0];
-      img.src = first?.url || entry.src;
+      img.dataset.cldSrc = providerOfUrl(print.src) === 'cloudinary' ? print.src : '';
+      img.dataset.driveId = print.driveId || '';
+      img.dataset.r2Key = print.r2Key || '';
+      img.src = getPrintImageCandidates(print, storage(), width)[0]?.url || print.src;
       return img;
     }
 
+    /** Same look as the cards of the home page */
     function tile(entry: Entry): HTMLElement {
-      const el = document.createElement(entry.url ? 'a' : 'button');
-      el.className = 'p2d-tile';
-      el.dataset.kind = entry.url ? 'shirt' : 'print';
-      if (el instanceof HTMLAnchorElement) {
-        el.href = entry.url;
-        el.dataset.astroPrefetch = 'false';
-        el.addEventListener('click', rememberPlace);
-      } else {
-        el.addEventListener('click', () => openViewer(entry));
-      }
-      const pic = document.createElement('span');
-      pic.className = 'p2d-pic';
-      const img = picture(entry, 480);
+      const { print } = entry;
+      const card = document.createElement('div');
+      card.className = 'gallery-card relative';
+      card.innerHTML = `
+        <button type="button" class="p2d-tile product-card-stage group relative block w-full cursor-pointer overflow-hidden rounded-xl text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+          <span data-pic class="relative block aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
+            <span class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 block px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
+              <span class="gallery-caption-title block truncate text-xs font-semibold tracking-wide sm:text-sm">${escapeHtml(print.code)}</span>
+              <span class="gallery-caption-sub mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide sm:text-xs">${stylesHtml(print.categories)}</span>
+            </span>
+          </span>
+        </button>`;
+      const img = picture(print, 720);
       img.loading = 'lazy';
-      pic.append(img);
-      const name = document.createElement('span');
-      name.className = 'p2d-name';
-      name.innerHTML = `<b>${escapeHtml(entry.code)}</b>${stylesHtml(entry.categories)}`;
-      el.append(pic, name);
-      return el;
-    }
-
-    function renderNumbers() {
-      const list = lists[source()];
-      $('p2d-n-prints').innerHTML = lists.prints.length ? String(lists.prints.length) : bilingualHtml('Sắp có', 'Soon');
-      $('p2d-n-shirts').textContent = String(lists.shirts.length);
-      $('p2d-n-styles').textContent = String(new Set(list.flatMap((e) => e.slugs)).size);
-      $('p2d-n-new').textContent = String(list.filter((e) => Date.now() - e.time < NEW_MS).length);
-      all('[data-p2d-source]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dSource === source())));
+      img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
+      card.querySelector('[data-pic]')!.prepend(img);
+      card.querySelector('button')!.addEventListener('click', () => openViewer(entry));
+      return card;
     }
 
     function renderStyles() {
-      const list = lists[source()];
       const counts = new Map<string, { name: string; n: number }>();
-      for (const entry of list) {
-        for (const category of new Map(entry.categories.map((c) => [getStyleSlug(c), c])).values()) {
+      for (const { print } of prints) {
+        for (const category of new Map(print.categories.map((c) => [getStyleSlug(c), c])).values()) {
           const slug = getStyleSlug(category);
           const known = counts.get(slug);
           if (known) known.n++;
@@ -624,7 +413,7 @@ const jsonLd = {
       const box = $('p2d-styles');
       box.classList.toggle('hidden', !sorted.length);
       box.replaceChildren(
-        chip('', bilingualHtml('Tất cả', 'All'), list.length),
+        chip('', bilingualHtml('Tất cả', 'All'), prints.length),
         ...sorted.map(([slug, { name, n }], i) => chip(slug, stylesHtml([name]), n, i >= COMMON_STYLES)),
       );
       if (sorted.length <= COMMON_STYLES) return;
@@ -648,10 +437,10 @@ const jsonLd = {
     /** Applies search, style and order. keepShown: same amount of pictures as before, e.g. after a settings update. */
     function filter(keepShown = false) {
       const words = plain(search.value).split(/\s+/).filter(Boolean);
-      found = lists[source()].filter((e) => (!style || e.slugs.includes(style)) && words.every((w) => e.text.includes(w)));
-      if (sort.value === 'code') found.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+      found = prints.filter((e) => (!style || e.slugs.includes(style)) && words.every((w) => e.text.includes(w)));
+      if (sort.value === 'code') found.sort((a, b) => a.print.code.localeCompare(b.print.code, undefined, { numeric: true }));
       if (!keepShown) shown = STEP;
-      grid.replaceChildren(...found.slice(0, shown).map(tile));
+      grid.replaceChildren(studioCard, ...found.slice(0, shown).map(tile), empty);
       afterTiles();
     }
 
@@ -664,22 +453,13 @@ const jsonLd = {
       more.classList.toggle('hidden', left <= 0);
       more.innerHTML = bilingualHtml(`Xem thêm ${Math.min(left, STEP)} hình`, `Show ${Math.min(left, STEP)} more`);
 
-      const why = lists[source()].length ? 'search' : 'none';
-      $('p2d-empty').classList.toggle('hidden', found.length > 0);
+      const why = prints.length ? 'search' : 'none';
+      empty.classList.toggle('hidden', found.length > 0);
+      empty.classList.toggle('flex', !found.length);
       all('[data-p2d-empty]').forEach((el) => el.classList.toggle('hidden', el.dataset.p2dEmpty !== why));
-      $('p2d-reset').innerHTML =
-        why === 'none' ? bilingualHtml('Xem hình in trên mẫu áo', 'See prints on shirts') : bilingualHtml('Xem lại tất cả hình', 'Show all prints');
+      $('p2d-reset').classList.toggle('hidden', why === 'none');
     }
 
-    function choose(next: Source) {
-      picked = next;
-      style = '';
-      renderNumbers();
-      renderStyles();
-      filter();
-    }
-
-    all('[data-p2d-source]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.p2dSource as Source)));
     let typing = 0;
     search.addEventListener('input', () => {
       window.clearTimeout(typing);
@@ -687,13 +467,15 @@ const jsonLd = {
     });
     sort.addEventListener('change', () => filter());
     $('p2d-more').addEventListener('click', () => {
-      grid.append(...found.slice(shown, shown + STEP).map(tile));
+      empty.before(...found.slice(shown, shown + STEP).map(tile));
       shown += STEP;
       afterTiles();
     });
     $('p2d-reset').addEventListener('click', () => {
       search.value = '';
-      choose(lists[source()].length ? source() : 'shirts');
+      style = '';
+      renderStyles();
+      filter();
     });
 
     // ==================== Large viewer ====================
@@ -702,19 +484,16 @@ const jsonLd = {
 
     function openViewer(entry: Entry) {
       viewed = entry;
-      $('p2d-v-code').textContent = entry.title === entry.code ? entry.code : `${entry.code} – ${entry.title}`;
-      $('p2d-v-styles').innerHTML = stylesHtml(entry.categories);
+      const { print } = entry;
+      $('p2d-v-code').textContent = !print.title || print.title === print.code ? print.code : `${print.code} – ${print.title}`;
+      $('p2d-v-styles').innerHTML = stylesHtml(print.categories);
       const box = $('p2d-v-picture');
-      box.replaceChildren(picture(entry, 1200));
+      box.replaceChildren(picture(print, 1200));
       applyMultiCdnToContainer(box, storage());
 
       const try3d = $<HTMLAnchorElement>('p2d-v-3d');
-      try3d.href = `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(entry.code)}&from=${encodeURIComponent(here)}`;
+      try3d.href = `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(print.code)}&from=${encodeURIComponent(here)}`;
       try3d.classList.toggle('hidden', !cfg.studioPageEnabled && !isStudioPreview());
-      const shirtUrl = shirtUrls.get(normalizeDesignCode(entry.print?.parentCode));
-      const shirt = $<HTMLAnchorElement>('p2d-v-shirt');
-      shirt.href = shirtUrl || '#';
-      shirt.classList.toggle('hidden', !shirtUrl);
 
       const at = found.indexOf(entry);
       all('[data-p2d-step]').forEach((b) => b.classList.toggle('hidden', !found[at + Number(b.dataset.p2dStep)]));
@@ -738,30 +517,30 @@ const jsonLd = {
     });
     $('p2d-v-close').addEventListener('click', () => viewer.close());
     $('p2d-v-3d').addEventListener('click', rememberPlace);
-    $('p2d-v-shirt').addEventListener('click', rememberPlace);
+    studioCard.querySelector('a')!.addEventListener('click', rememberPlace);
     $('p2d-v-zalo').addEventListener('click', async () => {
       if (!viewed) return;
       const zaloUrl = liveConfig()?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl;
-      (window as any).__ITSME_TRACK__?.('zalo_click', { label: `Kho hình in 2D: ${viewed.code}` });
+      (window as any).__ITSME_TRACK__?.('zalo_click', { label: `Kho hình in 2D: ${viewed.print.code}` });
       // The order text is copied first: the customer only has to paste it in the chat
-      await navigator.clipboard?.writeText(`Chào ITSME! Mình muốn in hình ${viewed.code} lên áo. Tư vấn giúp mình size áo & giá nhé!`).catch(() => {});
+      await navigator.clipboard?.writeText(`Chào ITSME! Mình muốn in hình ${viewed.print.code} lên áo. Tư vấn giúp mình size áo & giá nhé!`).catch(() => {});
       window.open(zaloUrl, '_blank', 'noopener,noreferrer');
     });
 
     // ==================== Settings from /admin and language ====================
 
     function applySettings() {
-      const live = liveConfig();
-      cfg = resolveStudioConfig(live);
-      // The same settings are broadcast several times: the lists are rebuilt only when something changed.
-      const settings = JSON.stringify([cfg.printOverrides, live?.liveDesigns, live?.categoryOverrides, live?.demotedDesigns]);
+      cfg = resolveStudioConfig(liveConfig());
+      studioCard.classList.toggle('hidden', !updateStudioCard(studioCard, cfg, here));
+      // The same settings are broadcast several times: the list is rebuilt only when a print changed.
+      const settings = JSON.stringify(cfg.printOverrides);
       if (settings === shownSettings) {
         applyMultiCdnToContainer(grid, storage());
         return;
       }
       shownSettings = settings;
-      readLists(live);
-      renderNumbers();
+      readPrints();
+      $('p2d-tools').classList.toggle('hidden', !prints.length);
       renderStyles();
       filter(true);
     }
