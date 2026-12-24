@@ -1,5 +1,6 @@
 ---
-import { DEFAULT_SHIRT_COLORS, SITE_CONFIG } from '../config/site';
+import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as printStudio, DEFAULT_SHIRT_COLORS, SITE_CONFIG } from '../config/site';
+import DetailPrintSwapDock from './DetailPrintSwapDock.astro';
 
 interface Props {
   code: string;
@@ -7,9 +8,11 @@ interface Props {
   printPngUrl?: string;
   driveId?: string;
   r2Key?: string;
+  /** Styles of the shirt: prints of the same style are suggested first */
+  categories?: string[];
 }
 
-const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.props;
+const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories = [] } = Astro.props;
 ---
 
 <div
@@ -19,6 +22,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
   data-print-png={printPngUrl}
   data-drive-id={driveId}
   data-r2-key={r2Key}
+  data-categories={JSON.stringify(categories)}
   data-default-colors={JSON.stringify(DEFAULT_SHIRT_COLORS)}
   data-studio-zalo-phone={SITE_CONFIG.zaloPhone}
   data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
@@ -26,7 +30,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
   class="mt-4 space-y-3"
 >
   <!-- Prominent Action Buttons Right Below Product Image -->
-  <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+  <div id="studio-action-grid" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
     <button
       id="studio-open-color-btn"
       type="button"
@@ -38,6 +42,20 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         <span class="lang-en block">Change Shirt Color (10+)</span>
         <span class="lang-vi block text-[10px] font-normal text-accent">Giữ 100% hình&nbsp;in DTG • Xem trước tức&nbsp;thì</span>
         <span class="lang-en block text-[10px] font-normal text-accent">100% print protected • Instant live preview</span>
+      </span>
+    </button>
+
+    <!-- Hidden until the owner turns it on in /admin (see DetailPrintSwapDock.astro) -->
+    <button
+      id="studio-open-print-swap-btn"
+      type="button"
+      class="group relative hidden cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-emerald-400/55 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/20 px-4 py-3 text-xs font-semibold text-ink shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-emerald-500/20 sm:text-sm"
+    >
+      <span class="text-lg leading-none">🖼️</span>
+      <span class="text-left leading-tight">
+        <span class="block" data-cps-copy="detailBtnTitle">{printStudio.detailBtnTitleVi}</span>
+        <span class="block text-[10px] font-normal text-accent" data-cps-copy="detailBtnSub">{printStudio.detailBtnSubVi}</span>
+        <span id="studio-print-swap-draft" class="hidden text-[10px] font-semibold text-amber-500">🔒 Nháp Admin (khách chưa&nbsp;thấy)</span>
       </span>
     </button>
 
@@ -340,6 +358,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       </div>
     </div>
   </div>
+
+  <DetailPrintSwapDock />
 </div>
 
 <!-- ==================== FULL 3D CATWALK + LIVE CAMERA AR MODAL ==================== -->
@@ -615,10 +635,12 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 <script>
   import { loadImageWithCorsFailover, mirrorToCloudinary } from '../utils/cdn-failover';
   import { normalizeDesignCode } from '../utils/url';
+  import { describePrintSwap, printSwapBridge, SHIRT_COLOR_EVENT, type ShirtColorDetail, type ShirtSource } from '../utils/print-swap-bridge';
   import {
     analyzeShirtImage,
     buildFabricMask,
     cloneRetouchLayer,
+    composeEffectiveMask,
     createRetouchLayer,
     extractArtworkCanvas,
     paintRetouchStroke,
@@ -934,7 +956,33 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       }
     }
 
+    /** Automatic fabric mask of the current shirt, following the print guard slider */
+    function getFabricMask(an: ShirtSourceAnalysis): Float32Array {
+      const sensitivity = Number(protectSlider?.value || 40);
+      const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
+      const nextMaskKey = `${sensitivity}|${fillGaps ? 1 : 0}`;
+      if (!cachedMask || cachedMaskKey !== nextMaskKey) {
+        cachedMask = buildFabricMask(an, sensitivity, fillGaps);
+        cachedMaskKey = nextMaskKey;
+      }
+      return cachedMask;
+    }
+
     async function applyShirtColor(color: ShirtColor | null, updateUrl = true) {
+      await paintShirtColor(color, updateUrl);
+      announceShirt();
+    }
+
+    /** Tells the print swap box that the canvas shows the plain shirt again */
+    function announceShirt() {
+      const detail: ShirtColorDetail = {
+        hex: selectedColor ? normalizeHexColor(selectedColor.hex) : '',
+        nameVi: selectedColor?.nameVi || '',
+      };
+      window.dispatchEvent(new CustomEvent(SHIRT_COLOR_EVENT, { detail }));
+    }
+
+    async function paintShirtColor(color: ShirtColor | null, updateUrl: boolean) {
       selectedColor = color;
       (window as any).__ITSME_SELECTED_COLOR__ = color
         ? { id: color.id, nameVi: color.nameVi, nameEn: color.nameEn, hex: color.hex }
@@ -985,20 +1033,14 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         if (!outCanvas) {
           await ensureSourceCanvas();
           const an = sourceAnalysis!;
-          const sensitivity = Number(protectSlider?.value || 40);
-          const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
-          const nextMaskKey = `${sensitivity}|${fillGaps ? 1 : 0}`;
-          if (!cachedMask || cachedMaskKey !== nextMaskKey) {
-            cachedMask = buildFabricMask(an, sensitivity, fillGaps);
-            cachedMaskKey = nextMaskKey;
-          }
+          const mask = getFabricMask(an);
           if (!retouchLayer || retouchLayer.width !== an.width || retouchLayer.height !== an.height) {
             retouchLayer = createRetouchLayer(an.width, an.height);
             retouchUndoStack = [];
             totalBrushStrokes = 0;
           }
           const showMask = Boolean(brushActive && brushOverlayChk?.checked);
-          outCanvas = renderRecoloredShirt(an, cachedMask, normalizeHexColor(color.hex), undefined, retouchLayer, showMask);
+          outCanvas = renderRecoloredShirt(an, mask, normalizeHexColor(color.hex), undefined, retouchLayer, showMask);
         }
 
         liveShirtCanvas = outCanvas;
@@ -1120,6 +1162,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
 
       buildButtons(swatchesWrap, false);
       buildButtons(modalSwatchesWrap, true);
+      buildButtons(document.getElementById('studio-swap-swatches'), true);
       syncSwatchHighlights();
     }
 
@@ -1153,7 +1196,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
       const colorNote = selectedColor ? ` • Màu vải: ${selectedColor.nameVi} (${normalizeHexColor(selectedColor.hex)})` : '';
-      ctx.fillText(`ITSME DTG STUDIO — Mẫu ${curCode}${colorNote}`, 28, outH - 40);
+      ctx.fillText(`ITSME DTG STUDIO — Mẫu ${curCode}${colorNote}${describePrintSwap(' • ')}`, 28, outH - 40, outW - 56);
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = '15px system-ui, -apple-system, sans-serif';
@@ -1188,6 +1231,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     openColorBtn?.addEventListener('click', () => {
       colorDock?.classList.toggle('hidden');
       if (!colorDock?.classList.contains('hidden')) {
+        document.getElementById('studio-print-swap-dock')?.classList.add('hidden');
         colorDock?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         ensureSourceCanvas().catch(() => {});
       }
@@ -1203,8 +1247,9 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
     });
     downloadColorBtn?.addEventListener('click', async () => {
       try {
-        const c = liveShirtCanvas || (await ensureSourceCanvas());
-        downloadCanvasWithWatermark(c, selectedColor ? selectedColor.id : 'goc');
+        const swapped = await printSwapBridge.swap?.exportCanvas();
+        const c = swapped || liveShirtCanvas || (await ensureSourceCanvas());
+        downloadCanvasWithWatermark(c, swapped ? 'doi-hinh-in' : selectedColor ? selectedColor.id : 'goc');
       } catch {
         toast('⚠️ Không xuất được ảnh trên trình duyệt này');
       }
@@ -1293,6 +1338,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       if (selectedColor && sourceAnalysis && cachedMask) {
         rerenderLiveBrushPreview();
       }
+      announceShirt();
     }
 
     function mapPointerToCanvasXY(ev: PointerEvent): { x: number; y: number; scaleToCss: number } | null {
@@ -1550,7 +1596,11 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
         const studioOv = await tryStudioOverlayComposite(color);
         if (studioOv) return studioOv;
       }
+      const { an, mask, retouch } = await loadHighResShirt();
+      return renderRecoloredShirt(an, mask, normalizeHexColor(color.hex), undefined, retouch, false);
+    }
 
+    async function loadHighResShirt() {
       const wantOrigBase = Boolean(hasPermanentOverride() && adminUseOrigChk?.checked);
       const storageToUse = wantOrigBase
         ? buildStorageWithoutOverride()
@@ -1572,8 +1622,45 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       const hiMask = buildFabricMask(hiAn, sensitivity, fillGaps);
       // Upscale Admin's custom Brush & Blur retouch layer seamlessly onto 1200px output!
       const hiRetouch = resampleRetouchLayer(retouchLayer, hiAn.width, hiAn.height);
-      return renderRecoloredShirt(hiAn, hiMask, normalizeHexColor(color.hex), undefined, hiRetouch, false);
+      return { an: hiAn, mask: hiMask, retouch: hiRetouch };
     }
+
+    // ==================== PRINT SWAP BOX (DetailPrintSwapDock.astro) ====================
+    // The corrected mask is kept while nothing changed, because removing the old print is cached per mask.
+    let swapMask: { auto: Float32Array; retouch: ShirtRetouchLayer | null; strokes: number; mask: Float32Array } | null = null;
+
+    function currentShirt(): ShirtSource | null {
+      if (!sourceAnalysis) return null;
+      const an = sourceAnalysis;
+      const auto = getFabricMask(an);
+      if (swapMask?.auto !== auto || swapMask.retouch !== retouchLayer || swapMask.strokes !== totalBrushStrokes) {
+        const mask = composeEffectiveMask(auto, retouchLayer, an.width, an.height);
+        swapMask = { auto, retouch: retouchLayer, strokes: totalBrushStrokes, mask };
+      }
+      return { analysis: an, mask: swapMask!.mask };
+    }
+
+    printSwapBridge.studio = {
+      currentShirt,
+      async loadShirt() {
+        await ensureSourceCanvas();
+        return currentShirt()!;
+      },
+      async loadShirtHd() {
+        const { an, mask, retouch } = await loadHighResShirt();
+        return { analysis: an, mask: composeEffectiveMask(mask, retouch, an.width, an.height) };
+      },
+      useCanvas() {
+        if (!recolorCanvas) return;
+        liveShirtCanvas = recolorCanvas;
+        if (zoomImg) {
+          try { zoomImg.src = recolorCanvas.toDataURL('image/webp', 0.9); } catch {}
+        }
+        update3DShirtTexture();
+      },
+      repaint: () => applyShirtColor(selectedColor, false),
+      download: downloadCanvasWithWatermark,
+    };
 
     async function callAdminEndpoint(payload: Record<string, any>): Promise<any> {
       const token = getAdminToken();
@@ -1822,7 +1909,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       if (tEn) tEn.textContent = c;
       syncAdminBarUI();
       if (selectedColor) applyShirtColor(selectedColor, false);
-      else ensureSourceCanvas().then(update3DShirtTexture).catch(() => {});
+      else ensureSourceCanvas().then(update3DShirtTexture).catch(() => {}).finally(announceShirt);
     };
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
 
@@ -1896,15 +1983,13 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '' } = Astro.pro
       }
 
       // 2. Print ONLY the transparent extracted artwork (hoa văn đã tách nền 100% — ZERO ugly square box!)
-      if (sourceAnalysis) {
-        const sensitivity = Number(protectSlider?.value || 40);
-        const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
-        const maskKey = `${sensitivity}|${fillGaps ? 1 : 0}`;
-        if (!cachedMask || cachedMaskKey !== maskKey) {
-          cachedMask = buildFabricMask(sourceAnalysis, sensitivity, fillGaps);
-          cachedMaskKey = maskKey;
-        }
-        const cutoutArt = extractArtworkCanvas(sourceAnalysis, cachedMask, retouchLayer, 620);
+      const swappedPrint = printSwapBridge.swap?.artwork();
+      if (swappedPrint) {
+        const { width: pw, height: ph } = swappedPrint;
+        const fit = 560 / Math.max(pw, ph);
+        ctx.drawImage(swappedPrint, 512 - (pw * fit) / 2, 190, pw * fit, ph * fit);
+      } else if (sourceAnalysis) {
+        const cutoutArt = extractArtworkCanvas(sourceAnalysis, getFabricMask(sourceAnalysis), retouchLayer, 620);
         // Position cleanly on upper-center front chest of the 3D tee!
         ctx.drawImage(cutoutArt, 202, 165, 620, 620);
       }

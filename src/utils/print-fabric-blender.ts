@@ -148,6 +148,54 @@ interface CleanSource {
 
 type Rgb = [Float32Array, Float32Array, Float32Array];
 
+/**
+ * Small gray lettering under or beside the artwork has the color of the fabric, but far more detail than its weave.
+ * Searched only close to the artwork, so seams and hems elsewhere stay as they are.
+ */
+function addSmallLettering(an: ShirtSourceAnalysis, hole: Float32Array, solid: Float32Array): void {
+  const { width: w, height: h, labL } = an;
+  const bw = garmentWidth(an);
+  const density = boxBlur(hole, w, h, bw * 0.02);
+  let [left, right, top, bottom] = [w, -1, h, -1];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if (!hole[p] || density[p] < 0.15) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < 0) return;
+  left = Math.max(an.minX, Math.floor(left - bw * 0.03));
+  right = Math.min(an.maxX, Math.ceil(right + bw * 0.03));
+  top = Math.max(an.minY, Math.floor(top - bw * 0.05));
+  bottom = Math.min(Math.floor(an.minY + garmentHeight(an) * 0.93), Math.ceil(bottom + bw * 0.12));
+
+  const smooth = boxBlur(labL, w, h, Math.max(2, bw * 0.008));
+  const fine = new Float32Array(labL.length);
+  for (let p = 0; p < fine.length; p++) fine[p] = solid[p] ? Math.abs(labL[p] - smooth[p]) : 0;
+  const detail = boxBlur(fine, w, h, Math.max(2, bw * 0.008));
+
+  const weave: number[] = [];
+  for (let y = top; y <= bottom; y += 2) {
+    for (let x = an.minX; x <= an.maxX; x += 2) {
+      const p = y * w + x;
+      if ((x < left || x > right) && solid[p] && !hole[p]) weave.push(detail[p]);
+    }
+  }
+  if (weave.length < 50) return;
+  weave.sort((a, b) => a - b);
+  const limit = weave[Math.floor(weave.length * 0.5)] * 2.2 + 1.2;
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const p = y * w + x;
+      if (solid[p] && detail[p] > limit) hole[p] = 1;
+    }
+  }
+}
+
 /** The whole area of the old print including its glow and soft edge. Null when the chest is already plain. */
 function findOldPrint(an: ShirtSourceAnalysis, mask: Float32Array): Float32Array | null {
   const { width: w, height: h, data } = an;
@@ -188,6 +236,7 @@ function findOldPrint(an: ShirtSourceAnalysis, mask: Float32Array): Float32Array
     }
   }
   if (count < 40) return null;
+  addSmallLettering(an, hole, solid);
 
   // Fabric between parts of the artwork is replaced too: it is full of ink dust. Lone specks do not count.
   const density = boxBlur(hole, w, h, bw * 0.02);

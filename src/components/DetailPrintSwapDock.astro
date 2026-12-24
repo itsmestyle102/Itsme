@@ -1,0 +1,836 @@
+---
+/**
+ * Print swap box of the shirt detail page: put another print on this shirt, or on a plain cotton blank, right on the
+ * product picture. Rendered inside ShirtInteractiveStudio; the two talk through utils/print-swap-bridge.ts.
+ * Hidden until detailPrintSwapEnabled is on in /admin; the owner can always test it (see isStudioPreview).
+ */
+import BlankGarmentIcons from './BlankGarmentIcons.astro';
+import { formatVietnameseInlineHtml } from '../utils/readable-copy';
+import '../styles/print-studio.css';
+
+const t = (vi: string, en: string) =>
+  `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
+
+const garments = [
+  { id: 'shirt', icon: '👕', vi: 'Giữ nguyên áo này + Đổi hình in', en: 'Keep this shirt + Swap print' },
+  { id: 'blank', icon: '✨', vi: 'Đổi sang Áo phôi Cotton sạch', en: 'Use a plain cotton blank' },
+];
+const spots = [
+  { id: 'center', vi: 'Giữa ngực', en: 'Center chest' },
+  { id: 'left-chest', vi: 'Ngực trái', en: 'Left chest' },
+];
+const sliders = [
+  { id: 'scale', vi: 'Thu nhỏ / Phóng to', en: 'Size', min: 5, max: 90 },
+  { id: 'rotation', vi: 'Xoay', en: 'Rotate', min: -180, max: 180 },
+  { id: 'blend', vi: 'Độ hòa vải thật', en: 'Fabric blend', min: 0, max: 100 },
+];
+---
+
+<div
+  id="studio-print-swap-dock"
+  class="hidden min-w-0 space-y-3 rounded-2xl border border-emerald-400/45 bg-paper-2/90 p-3 text-ink shadow-xl backdrop-blur-md sm:p-4"
+>
+  <BlankGarmentIcons />
+
+  <div class="flex items-start justify-between gap-2">
+    <div class="min-w-0">
+      <p class="text-sm font-semibold" set:html={t('🖼️ Đổi hình in / Áo phôi', '🖼️ Swap print / Blank tee')} />
+      <p id="dps-status" role="status" class="mt-0.5 text-[11px] leading-relaxed text-muted"></p>
+    </div>
+    <button id="dps-close" type="button" class="cps-btn h-9 w-9 shrink-0 justify-center text-sm" aria-label="Đóng / Close">✕</button>
+  </div>
+
+  <div class="grid gap-2 sm:grid-cols-2">
+    {
+      garments.map((g) => (
+        <button type="button" data-dps-garment={g.id} class="cps-btn min-h-11 justify-center px-3 py-2 text-xs font-semibold sm:text-[13px]">
+          <span aria-hidden="true">{g.icon}</span>
+          <span set:html={t(g.vi, g.en)} />
+        </button>
+      ))
+    }
+  </div>
+
+  <div id="dps-blanks" class="dps-strip hidden"></div>
+
+  <div id="dps-colors">
+    <p class="mb-1.5 text-xs font-medium text-muted" set:html={t('🎨 Màu vải áo', '🎨 Fabric color')} />
+    <div id="studio-swap-swatches" class="flex flex-wrap items-center gap-1.5"></div>
+  </div>
+
+  <div>
+    <p class="mb-1.5 flex items-baseline justify-between gap-2 text-xs font-medium text-muted">
+      <span set:html={t('Kho hình in ấn', 'Print library')} />
+      <span id="dps-count" class="font-normal"></span>
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <input
+        id="dps-search"
+        type="search"
+        autocomplete="off"
+        data-placeholder-vi="Tìm mã hoặc từ khóa…"
+        data-placeholder-en="Search code or keyword…"
+        placeholder="Tìm mã hoặc từ khóa…"
+        aria-label="Tìm hình in / Search prints"
+        class="min-h-10 min-w-0 flex-[2_1_9rem] rounded-xl border border-rule bg-paper px-3 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none lg:text-sm"
+      />
+      <select
+        id="dps-style"
+        aria-label="Lọc phong cách / Filter by style"
+        class="min-h-10 min-w-0 flex-[1_1_8rem] cursor-pointer rounded-xl border border-rule bg-paper px-2 text-base text-ink focus:border-accent focus:outline-none lg:text-sm"
+      ></select>
+      <label id="dps-upload" class="cps-btn hidden min-h-10 flex-[1_1_12rem] justify-center border-dashed px-3 py-1.5 text-center text-xs font-semibold">
+        <span set:html={t('📤 Thử ảnh từ máy bạn', '📤 Try your own picture')} />
+        <input id="dps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
+      </label>
+    </div>
+    <div id="dps-prints" class="dps-strip dps-prints mt-2"></div>
+    <p id="dps-empty" class="hidden px-3 py-4 text-center text-sm text-muted"></p>
+  </div>
+
+  <fieldset id="dps-adjust" class="min-w-0" disabled>
+    <div class="flex flex-wrap gap-1.5">
+      <button id="dps-drag" type="button" class="cps-btn px-3 py-2 text-xs font-medium" set:html={t('✋ Kéo hình trên áo', '✋ Drag the print')} />
+      {
+        spots.map((s) => (
+          <button type="button" data-dps-spot={s.id} class="cps-btn px-3 py-2 text-xs font-medium" set:html={t(s.vi, s.en)} />
+        ))
+      }
+    </div>
+    <div class="mt-2.5 grid gap-x-5 gap-y-1.5 sm:grid-cols-3">
+      {
+        sliders.map((s) => (
+          <label class="block text-xs font-medium">
+            <span class="flex justify-between gap-2">
+              <span set:html={t(s.vi, s.en)} />
+              <output id={`dps-${s.id}-out`} class="tabular-nums text-muted" />
+            </span>
+            <input id={`dps-${s.id}`} type="range" min={s.min} max={s.max} step="1" class="cps-range" />
+          </label>
+        ))
+      }
+    </div>
+  </fieldset>
+
+  <div class="flex flex-wrap gap-2">
+    <button id="dps-save" type="button" class="cps-btn min-h-10 flex-1 justify-center px-3 py-2 text-xs font-semibold" disabled set:html={t('📸 Tải ảnh đã đổi hình in', '📸 Save this picture')} />
+    <button id="dps-reset" type="button" class="cps-btn min-h-10 flex-1 justify-center px-3 py-2 text-xs font-medium" disabled set:html={t('↺ Về hình gốc', '↺ Back to original')} />
+  </div>
+
+  <a
+    id="dps-open-3d"
+    href="/tu-thiet-ke"
+    class="hidden items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-center text-xs font-bold leading-snug text-on-accent transition-opacity hover:opacity-90 sm:text-sm"
+  >
+    <span set:html={t('🧊 Muốn xoay áo 3D & dán hình lên Tay / Lưng áo? Mở Xưởng Áo phôi 3D →', '🧊 Rotate in 3D and print on sleeves or back? Open the 3D studio →')} />
+  </a>
+</div>
+
+<style is:global>
+  #studio-print-swap-dock {
+    --cps-fabric: #f4f5f7;
+  }
+  .dps-strip {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 3px;
+    scrollbar-width: thin;
+  }
+  .dps-strip.hidden,
+  .dps-prints:empty {
+    display: none;
+  }
+  .dps-strip > * {
+    flex: 0 0 auto;
+  }
+  .dps-prints > * {
+    width: 5.75rem;
+  }
+  @media (min-width: 64rem) {
+    .dps-prints {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+      max-height: 17rem;
+      overflow: hidden auto;
+    }
+    .dps-prints > * {
+      width: auto;
+    }
+  }
+
+  /* While the box is open the shirt is smaller and stays on screen, so every choice is seen at once. */
+  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage {
+    position: sticky;
+    top: calc(var(--dps-head, 3.6rem) + 0.35rem);
+    z-index: 10;
+    padding: 0.6rem;
+    background-color: var(--color-paper-2);
+  }
+  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage :is(img, canvas) {
+    max-height: 38vh;
+  }
+  @media (min-width: 64rem) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage :is(img, canvas) {
+      max-height: 46vh;
+    }
+  }
+  /* With sub-pictures every part is its own grid row, and a sticky part cannot leave its row. */
+  @media (max-width: 63.99rem) {
+    .detail-grid.has-sub-pics:has(#studio-print-swap-dock:not(.hidden)) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
+  .product-card-stage.itsme-print-stage-active {
+    position: relative;
+    outline: 2px dashed color-mix(in srgb, var(--color-accent) 75%, transparent);
+    outline-offset: -3px;
+  }
+  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active {
+    position: sticky;
+  }
+  .detail-grid:has(#studio-print-swap-dock) .detail-stage.itsme-print-stage-active {
+    padding-top: 3.4rem; /* room for .dps-stage-note */
+  }
+
+  /* On phones the floating shop widgets would cover the box. They come back when it is closed; their pop-ups still work. */
+  @media (max-width: 63.99rem) {
+    body:has(#studio-print-swap-dock:not(.hidden))
+      :is(#itsme-survey-dock, #itsme-promo-dock, #itsme-promo-toast, #itsme-promo-toast-tab, #lucky-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #itsme-tone-dots) {
+      display: none !important;
+    }
+  }
+  .itsme-print-stage-active .zoom-trigger,
+  .itsme-print-stage-active #detail-recolor-canvas {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .itsme-print-stage-active .zoom-trigger:active,
+  .itsme-print-stage-active .zoom-trigger:active #detail-recolor-canvas {
+    cursor: grabbing;
+  }
+  .dps-stage-note {
+    position: absolute;
+    inset: 0.5rem 0.5rem auto;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    background-color: var(--color-paper);
+    padding: 0.3rem 0.35rem 0.3rem 0.7rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-ink);
+    box-shadow: 0 4px 14px rgb(15 23 42 / 0.25);
+    pointer-events: none;
+  }
+  .dps-stage-note button {
+    flex-shrink: 0;
+    padding: 0.35rem 0.75rem;
+    pointer-events: auto;
+  }
+</style>
+
+<script>
+  import printsData from '../data/prints.json';
+  import type { BlankGarmentPreset } from '../config/site';
+  import type { PrintGraphicItem } from '../types';
+  import {
+    createProceduralBlankShirt2D,
+    getPrintCorners,
+    renderRealisticPrintOnShirt,
+    synthesizeCleanShirtCanvas,
+    type CleanShirtBase,
+    type PrintImage,
+    type PrintPlacement2D,
+  } from '../utils/print-fabric-blender';
+  import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
+  import {
+    applyStudioCopy,
+    bilingualHtml,
+    fabricPalette,
+    isStudioPreview,
+    PREVIEW_PARAM,
+    resolveStudioConfig,
+    STUDIO_PATH,
+  } from '../utils/print-studio';
+  import { printSwapBridge, setSelectedPrintSwap, SHIRT_COLOR_EVENT, type ShirtColorDetail } from '../utils/print-swap-bridge';
+  import { mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
+  import { hexToRgb } from '../utils/shirt-recolor-engine';
+
+  type Spot = 'center' | 'left-chest';
+  interface ChosenPrint {
+    code: string;
+    title: string;
+    image: PrintImage;
+  }
+
+  const HD_BLANK = { width: 1200, height: 1280 };
+
+  const isEn = () => document.documentElement.dataset.lang === 'en';
+  const say = (vi: string, en: string) => (window as any).__ITSME_SHOW_TOAST__?.(isEn() ? en : vi);
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const nextPaint = () => new Promise<void>((done) => requestAnimationFrame(() => window.setTimeout(done)));
+
+  /** Where a print goes by default: hung from the collar line, as in the shop. */
+  function placeAt(spot: Spot, image: PrintImage, base: CleanShirtBase, hooded: boolean): Pick<PrintPlacement2D, 'x' | 'y' | 'scale'> {
+    const { minX, maxX, minY, maxY } = base.bbox;
+    // Print height / garment height, for a print as wide as the garment
+    const tall = (image.height / Math.max(1, image.width)) * ((maxX - minX) / Math.max(1, maxY - minY));
+    const small = spot === 'left-chest';
+    const scale = Math.min(small ? 0.14 : 0.42, (small ? 0.12 : 0.46) / tall);
+    const top = (small ? 0.25 : 0.21) + (hooded ? 0.12 : 0);
+    // The wearer's left is on the right of the picture.
+    return { x: small ? 0.63 : 0.5, y: top + (scale * tall) / 2, scale };
+  }
+
+  function setupDetailPrintSwap() {
+    const dock = document.getElementById('studio-print-swap-dock');
+    const canvas = document.getElementById('detail-recolor-canvas') as HTMLCanvasElement | null;
+    const mainImg = document.getElementById('detail-main-img');
+    const stage = canvas?.closest<HTMLElement>('.product-card-stage');
+    const zoomTrigger = canvas?.closest<HTMLElement>('.zoom-trigger');
+    const studioRoot = document.getElementById('shirt-studio-root');
+    if (!dock || !canvas || !mainImg || !stage || !zoomTrigger || !studioRoot || dock.dataset.bound === 'true') return;
+    dock.dataset.bound = 'true';
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const all = (selector: string) => Array.from(dock.querySelectorAll<HTMLButtonElement>(selector));
+
+    const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__;
+    let cfg = resolveStudioConfig(liveConfig());
+    let shownSettings = '';
+    let gone = false;
+
+    // What the visitor chose
+    let onBlank = false;
+    let blankId = '';
+    let print: ChosenPrint | null = null;
+    let placement: PrintPlacement2D = { x: 0.5, y: 0.4, scale: 0.4, rotationDeg: 0, opacity: 1, blendStrength: cfg.realisticBlendStrength };
+    /** Set while the print sits on a standard spot; it then follows the garment. Null once moved by hand. */
+    let spot: Spot | null = 'center';
+    let dragWanted = false;
+
+    let shirtColor: ShirtColorDetail = { hex: '', nameVi: '' };
+    let base: CleanShirtBase | null = null;
+    let baseKey: unknown[] = [];
+    let drag: { pointer: number; x: number; y: number; from: PrintPlacement2D } | null = null;
+
+    const swapped = () => onBlank || Boolean(print);
+    const brushOn = () => document.body.dataset.itsmeBrushActive === 'true';
+    const draggable = () => dragWanted && Boolean(print) && !brushOn();
+    const blank = (): BlankGarmentPreset =>
+      cfg.blanks.find((b) => b.id === blankId) || cfg.blanks.find((b) => b.id === cfg.defaultBlankId) || cfg.blanks[0];
+    const blankHex = () => shirtColor.hex || blank().defaultColorHex;
+
+    function setStatus(vi = '', en = '') {
+      $('dps-status').innerHTML = bilingualHtml(
+        vi || 'Chọn một hình bên dưới, rồi kéo hình ngay trên ảnh áo.',
+        en || 'Pick a print below, then drag it right on the shirt.',
+      );
+    }
+
+    function nearestColor(rgb: number[]) {
+      const distance = (hex: string) => hexToRgb(hex).reduce((sum, v, i) => sum + (v - rgb[i]) ** 2, 0);
+      return fabricPalette(liveConfig()).reduce((best, c) => (distance(c.hex) < distance(best.hex) ? c : best));
+    }
+
+    // ==================== Drawing ====================
+
+    /** The garment without a print. Kept until the shirt, its color or the blank changes, so dragging only draws the print. */
+    function updateBase(): boolean {
+      const shirt = onBlank ? null : printSwapBridge.studio?.currentShirt();
+      if (!onBlank && !shirt) return false;
+      const key = shirt ? [shirt.analysis, shirt.mask, shirtColor.hex] : [blank().shapeType, blankHex()];
+      if (!base || key.length !== baseKey.length || key.some((k, i) => k !== baseKey[i])) {
+        base = shirt
+          ? synthesizeCleanShirtCanvas(shirt.analysis, shirt.mask, shirtColor.hex || undefined)
+          : createProceduralBlankShirt2D(blank().shapeType, blankHex());
+        baseKey = key;
+      }
+      return true;
+    }
+
+    function drawBase(target: HTMLCanvasElement, from: CleanShirtBase) {
+      target.width = from.canvas.width;
+      target.height = from.canvas.height;
+      target.getContext('2d')!.drawImage(from.canvas, 0, 0);
+    }
+
+    function paint() {
+      if (!base) return;
+      if (print) {
+        if (spot) Object.assign(placement, placeAt(spot, print.image, base, onBlank && blank().shapeType === 'hoodie'));
+        renderRealisticPrintOnShirt(base, print.image, placement, canvas!);
+        if (drag) drawFrame(base, print.image);
+      } else {
+        drawBase(canvas!, base);
+      }
+      mainImg!.classList.add('hidden');
+      canvas!.classList.remove('hidden');
+    }
+
+    /** Dashed frame around the print, only while it is being dragged */
+    function drawFrame(on: CleanShirtBase, image: PrintImage) {
+      const ctx = canvas!.getContext('2d')!;
+      const path = new Path2D();
+      getPrintCorners(on.bbox, image, placement).forEach(([x, y]) => path.lineTo(x, y));
+      path.closePath();
+      const px = canvas!.width / Math.max(1, canvas!.getBoundingClientRect().width);
+      ctx.save();
+      ctx.lineWidth = 3.5 * px;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.stroke(path);
+      ctx.lineWidth = 1.5 * px;
+      ctx.setLineDash([7 * px, 5 * px]);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke(path);
+      ctx.restore();
+    }
+
+    let frame = 0;
+    function paintSoon() {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        if (swapped() && !brushOn()) paint();
+      });
+    }
+
+    /** Zoom, camera try-on and the 3D model take over the picture once the visitor pauses. */
+    let settleTimer = 0;
+    function settle() {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        if (!gone && swapped() && !brushOn() && !drag) printSwapBridge.studio?.useCanvas();
+      }, 220);
+    }
+
+    let run = 0;
+    /** Puts the current choice on the canvas. No waiting when the shirt is already known, so nothing flickers. */
+    async function refresh() {
+      const current = ++run;
+      syncControls();
+      if (!swapped() || brushOn()) return;
+      if (!updateBase()) {
+        setStatus('Đang chuẩn bị áo…', 'Getting the shirt ready…');
+        try {
+          await printSwapBridge.studio!.loadShirt();
+        } catch {
+          if (current === run && !gone) {
+            setStatus('Ảnh áo tải hơi lâu, bạn thử lại sau giây lát hoặc chọn Áo phôi nhé!', 'The shirt picture is slow to load. Try again shortly or use a blank!');
+          }
+          return;
+        }
+        if (current !== run || gone || !swapped() || brushOn() || !updateBase()) return;
+      }
+      paint();
+      syncControls();
+      setStatus();
+      settle();
+    }
+
+    /** After a choice of the visitor: draw it, or give the shirt back when nothing is swapped any more. */
+    function apply() {
+      if (swapped()) return refresh();
+      window.clearTimeout(settleTimer);
+      base = null;
+      setStatus();
+      syncControls();
+      return printSwapBridge.studio?.repaint();
+    }
+
+    function reset() {
+      picks += 1;
+      onBlank = false;
+      print = null;
+      dragWanted = false;
+      spot = 'center';
+      placement.rotationDeg = 0;
+      placement.blendStrength = cfg.realisticBlendStrength;
+      return apply();
+    }
+
+    // ==================== Prints ====================
+
+    const library = mountPrintLibrary({
+      grid: $('dps-prints'),
+      empty: $('dps-empty'),
+      count: $('dps-count'),
+      search: $<HTMLInputElement>('dps-search'),
+      style: $<HTMLSelectElement>('dps-style'),
+      storage: () => liveConfig()?.storage || null,
+      onPick: (item) => void usePrint(item),
+      onPickOwn: (own) => {
+        picks += 1;
+        void wear(own);
+      },
+    });
+
+    let picks = 0;
+    async function usePrint(item: PrintLibraryItem) {
+      const pick = ++picks;
+      try {
+        const image = await library.load(item);
+        // A later tap wins
+        if (!gone && pick === picks) await wear({ code: item.code, title: item.title, image });
+      } catch {
+        if (!gone) say('Hình này đang tải hơi lâu, bạn thử lại hoặc chọn hình khác nhé!', 'This print is slow to load, please try again or pick another one!');
+      }
+    }
+
+    async function wear(next: ChosenPrint) {
+      const pick = picks;
+      if (!print && !onBlank) {
+        // Removing the old print takes a moment the first time
+        setStatus('Đang làm sạch hình in cũ trên áo…', 'Removing the old print…');
+        await nextPaint();
+        if (gone || pick !== picks) return;
+      }
+      print = next;
+      dragWanted = true;
+      await refresh();
+    }
+
+    // ==================== Controls ====================
+
+    function setActive(btn: HTMLElement, on: boolean) {
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+
+    const sliders = {
+      scale: $<HTMLInputElement>('dps-scale'),
+      rotation: $<HTMLInputElement>('dps-rotation'),
+      blend: $<HTMLInputElement>('dps-blend'),
+    };
+
+    function syncControls() {
+      all('[data-dps-garment]').forEach((b) => setActive(b, (b.dataset.dpsGarment === 'blank') === onBlank));
+      all('[data-dps-blank]').forEach((b) => setActive(b, b.dataset.dpsBlank === blank().id));
+      all('[data-dps-spot]').forEach((b) => setActive(b, Boolean(print) && b.dataset.dpsSpot === spot));
+      $('dps-blanks').classList.toggle('hidden', !onBlank);
+      dock!.style.setProperty('--cps-fabric', blankHex());
+      library.setActive(print ? [print.code] : []);
+
+      $<HTMLFieldSetElement>('dps-adjust').disabled = !print || brushOn();
+      $<HTMLButtonElement>('dps-save').disabled = !swapped();
+      $<HTMLButtonElement>('dps-reset').disabled = !swapped();
+      const values = {
+        scale: Math.round(placement.scale * 100),
+        rotation: Math.round(placement.rotationDeg),
+        blend: Math.round(placement.blendStrength * 100),
+      };
+      for (const key of ['scale', 'rotation', 'blend'] as const) {
+        sliders[key].value = String(values[key]);
+        $(`dps-${key}-out`).textContent = `${values[key]}${key === 'rotation' ? '°' : '%'}`;
+      }
+
+      syncStage();
+      syncStudioLink();
+      const colorNote = shirtColor.hex ? '' : ` màu ${nearestColor(hexToRgb(blankHex())).nameVi}`;
+      setSelectedPrintSwap(
+        swapped()
+          ? {
+              code: !print ? '' : isOwnPicture(print.code) ? 'ảnh riêng của mình (gửi kèm)' : print.code,
+              title: print?.title || '',
+              blankNameVi: onBlank ? blank().nameVi + colorNote : '',
+            }
+          : null,
+      );
+    }
+
+    /** Dragging mode on the product picture: no zoom, no leaving the page by accident, and a visible way out. */
+    let note: HTMLElement | null = null;
+    function syncStage() {
+      const on = draggable();
+      document.body.dataset.itsmePrintDragActive = String(on);
+      stage!.classList.toggle('itsme-print-stage-active', on);
+      setActive($('dps-drag'), on);
+      if (on && !note) {
+        note = document.createElement('div');
+        note.className = 'dps-stage-note';
+        note.innerHTML = `
+          <span>${bilingualHtml('✋ Kéo hình in tới chỗ bạn thích', '✋ Drag the print where you like')}</span>
+          <button type="button" class="cps-btn is-active">${bilingualHtml('✓ Xong', '✓ Done')}</button>`;
+        note.querySelector('button')!.addEventListener('click', () => setDragWanted(false));
+        stage!.append(note);
+      } else if (!on) {
+        note?.remove();
+        note = null;
+      }
+    }
+
+    function setDragWanted(on: boolean) {
+      dragWanted = on;
+      syncStage();
+    }
+
+    /** The 3D studio opens with the same print, blank and color. */
+    function syncStudioLink() {
+      const link = $<HTMLAnchorElement>('dps-open-3d');
+      const open = cfg.studioPageEnabled || isStudioPreview();
+      link.classList.toggle('hidden', !open);
+      link.classList.toggle('flex', open);
+      const params = new URLSearchParams();
+      if (print && !isOwnPicture(print.code)) params.set('print', print.code);
+      const shirt = onBlank || shirtColor.hex ? null : printSwapBridge.studio?.currentShirt()?.analysis;
+      const hex = onBlank ? blankHex() : shirtColor.hex || (shirt && nearestColor([shirt.baseR, shirt.baseG, shirt.baseB]).hex);
+      if (hex) params.set('color', hex.toLowerCase());
+      if (onBlank) params.set('blank', blank().id);
+      params.set('from', window.location.pathname + window.location.search);
+      if (new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1') params.set(PREVIEW_PARAM, '1');
+      link.href = `${STUDIO_PATH}?${params}`;
+    }
+
+    function renderBlanks() {
+      $('dps-blanks').replaceChildren(
+        ...cfg.blanks.map((b) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cps-btn px-2 py-1.5 text-left text-xs font-semibold';
+          btn.dataset.dpsBlank = b.id;
+          btn.innerHTML = `<svg class="h-9 w-9 shrink-0" aria-hidden="true"><use></use></svg><span>${bilingualHtml(b.nameVi, b.nameEn)}</span>`;
+          btn.title = b.fabricNoteVi;
+          btn.querySelector('use')!.setAttribute('href', `#cps-icon-${b.shapeType}`);
+          btn.addEventListener('click', () => {
+            blankId = b.id;
+            void apply();
+          });
+          return btn;
+        }),
+      );
+    }
+
+    all('[data-dps-garment]').forEach((b) =>
+      b.addEventListener('click', () => {
+        onBlank = b.dataset.dpsGarment === 'blank';
+        void apply();
+      }),
+    );
+    all('[data-dps-spot]').forEach((b) =>
+      b.addEventListener('click', () => {
+        spot = b.dataset.dpsSpot as Spot;
+        placement.rotationDeg = 0;
+        void refresh();
+      }),
+    );
+    const bindSlider = (key: keyof typeof sliders, change: (value: number) => void) =>
+      sliders[key].addEventListener('input', () => {
+        change(Number(sliders[key].value));
+        syncControls();
+        paintSoon();
+        settle();
+      });
+    bindSlider('scale', (v) => {
+      spot = null;
+      placement.scale = v / 100;
+    });
+    bindSlider('rotation', (v) => (placement.rotationDeg = v));
+    bindSlider('blend', (v) => (placement.blendStrength = v / 100));
+
+    $('dps-drag').addEventListener('click', () => setDragWanted(!dragWanted));
+    $('dps-reset').addEventListener('click', () => void reset());
+    const uploadInput = $<HTMLInputElement>('dps-upload-input');
+    uploadInput.addEventListener('change', async () => {
+      const file = uploadInput.files?.[0];
+      uploadInput.value = '';
+      if (!file) return;
+      const pick = ++picks;
+      try {
+        const own = await library.addOwn(file);
+        if (!gone && pick === picks) await wear(own);
+      } catch {
+        say('Ảnh này chưa mở được, bạn chọn ảnh PNG, JPG hoặc WebP nhé!', 'This picture could not be opened, please choose a PNG, JPG or WebP!');
+      }
+    });
+
+    // ==================== Dragging on the picture ====================
+    // Listens on the zoom button around the canvas: Firefox does not send pointer events to children of a button.
+
+    zoomTrigger.addEventListener(
+      'click',
+      (ev) => {
+        if (!draggable()) return;
+        ev.preventDefault(); // no zoom
+        ev.stopPropagation();
+      },
+      true,
+    );
+    zoomTrigger.addEventListener('pointerdown', (ev) => {
+      if (!draggable() || drag || ev.button !== 0) return;
+      ev.preventDefault();
+      drag = { pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, from: { ...placement } };
+      zoomTrigger.setPointerCapture(ev.pointerId);
+      paintSoon();
+    });
+    zoomTrigger.addEventListener('pointermove', (ev) => {
+      if (!drag || drag.pointer !== ev.pointerId || !base) return;
+      const px = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
+      const { minX, maxX, minY, maxY } = base.bbox;
+      spot = null;
+      placement.x = clamp(drag.from.x + ((ev.clientX - drag.x) * px) / Math.max(1, maxX - minX), 0, 1);
+      placement.y = clamp(drag.from.y + ((ev.clientY - drag.y) * px) / Math.max(1, maxY - minY), 0, 1);
+      paintSoon();
+    });
+    const endDrag = (ev: PointerEvent) => {
+      if (drag?.pointer !== ev.pointerId) return;
+      drag = null;
+      syncControls();
+      paintSoon();
+      settle();
+    };
+    zoomTrigger.addEventListener('pointerup', endDrag);
+    zoomTrigger.addEventListener('pointercancel', endDrag);
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || ev.isComposing || !draggable()) return;
+      const popups = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal'];
+      if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el?.matches('textarea, select, input:not([type="range"])')) return;
+      if (el && dock.contains(el)) el.blur();
+      // The page itself must still see the dragging mode on this key press; the next ESC leaves the page.
+      window.setTimeout(() => setDragWanted(false));
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+
+    // ==================== Open, close, save ====================
+
+    const openBtn = $<HTMLButtonElement>('studio-open-print-swap-btn');
+    function setOpen(open: boolean) {
+      dock!.classList.toggle('hidden', !open);
+      if (!open) {
+        setDragWanted(false);
+        return;
+      }
+      const header = document.querySelector<HTMLElement>('header');
+      if (header?.offsetHeight) document.documentElement.style.setProperty('--dps-head', `${header.offsetHeight}px`);
+      $('studio-color-dock').classList.add('hidden'); // one box at a time; fabric colors are in both
+      // The top of the box goes right below the header and the shirt that stays on screen
+      dock!.style.scrollMarginTop = `${(header?.offsetHeight || 0) + stage!.offsetHeight + 14}px`;
+      dock!.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      void printSwapBridge.studio?.loadShirt().catch(() => {});
+    }
+    openBtn.addEventListener('click', () => setOpen(dock.classList.contains('hidden')));
+    $('dps-close').addEventListener('click', () => setOpen(false));
+
+    async function exportCanvas(): Promise<HTMLCanvasElement> {
+      const chosen = print;
+      const place = { ...placement };
+      let hd: CleanShirtBase;
+      if (onBlank) {
+        hd = createProceduralBlankShirt2D(blank().shapeType, blankHex(), HD_BLANK.width, HD_BLANK.height);
+      } else {
+        const hex = shirtColor.hex;
+        const shirt = await printSwapBridge.studio!.loadShirtHd();
+        hd = synthesizeCleanShirtCanvas(shirt.analysis, shirt.mask, hex || undefined);
+      }
+      return chosen ? renderRealisticPrintOnShirt(hd, chosen.image, place) : hd.canvas;
+    }
+    printSwapBridge.swap = {
+      exportCanvas: () => (swapped() ? exportCanvas() : null),
+      artwork: () => print?.image || null,
+    };
+
+    const saveBtn = $<HTMLButtonElement>('dps-save');
+    saveBtn.addEventListener('click', async () => {
+      if (!swapped()) return;
+      saveBtn.disabled = true;
+      setStatus('Đang xuất ảnh nét cao…', 'Preparing a sharp picture…');
+      await nextPaint();
+      try {
+        printSwapBridge.studio!.download(await exportCanvas(), 'doi-hinh-in');
+      } catch {
+        say('Ảnh chưa lưu được, bạn thử lại giúp ITSME nhé!', 'The picture was not saved, please try again!');
+      } finally {
+        setStatus();
+        saveBtn.disabled = !swapped();
+      }
+    });
+
+    // ==================== The shirt studio and /admin ====================
+
+    const onShirtColor = (ev: Event) => {
+      shirtColor = (ev as CustomEvent<ShirtColorDetail>).detail;
+      void refresh();
+    };
+    /** Another picture of the shirt was opened: show that picture, still with the chosen print. */
+    const onSourceUpdated = () => {
+      base = null;
+      if (onBlank) {
+        onBlank = false;
+        void apply();
+      }
+      applySettings();
+    };
+
+    function applySettings() {
+      const live = liveConfig();
+      cfg = resolveStudioConfig(live);
+      const visible = cfg.detailPrintSwapEnabled || isStudioPreview();
+      openBtn.classList.toggle('hidden', !visible);
+      openBtn.classList.toggle('inline-flex', visible);
+      const grid = $('studio-action-grid');
+      grid.classList.toggle('sm:grid-cols-3', visible);
+      grid.classList.toggle('sm:grid-cols-2', !visible);
+      $('studio-print-swap-draft').classList.toggle('hidden', cfg.detailPrintSwapEnabled);
+      $('studio-print-swap-draft').classList.toggle('block', !cfg.detailPrintSwapEnabled);
+      if (!visible) {
+        setOpen(false);
+        if (swapped()) void reset();
+        return;
+      }
+
+      const parentCode = studioRoot!.dataset.code?.match(/ITSME-\d+/i)?.[0];
+      const settings = JSON.stringify([cfg, live?.studio, parentCode, studioRoot!.dataset.categories]);
+      if (settings === shownSettings) {
+        library.refreshPictures();
+        return;
+      }
+      shownSettings = settings;
+      applyStudioCopy(openBtn, cfg);
+      $('dps-colors').classList.toggle('hidden', live?.studio?.colorChangerEnabled === false);
+      $('dps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
+      if (!print) placement.blendStrength = cfg.realisticBlendStrength;
+      const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
+      library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories }));
+      renderBlanks();
+      void refresh();
+    }
+
+    window.addEventListener(SHIRT_COLOR_EVENT, onShirtColor);
+    window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
+    window.addEventListener('itsme:config-updated', applySettings);
+    window.addEventListener('itsme:lang-change', library.render);
+    setStatus();
+    applySettings();
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        gone = true;
+        window.clearTimeout(settleTimer);
+        cancelAnimationFrame(frame);
+        window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener(SHIRT_COLOR_EVENT, onShirtColor);
+        window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
+        window.removeEventListener('itsme:config-updated', applySettings);
+        window.removeEventListener('itsme:lang-change', library.render);
+        delete printSwapBridge.swap;
+        delete printSwapBridge.studio;
+        document.body.dataset.itsmePrintDragActive = 'false';
+        setSelectedPrintSwap(null);
+      },
+      { once: true },
+    );
+  }
+
+  setupDetailPrintSwap();
+  document.addEventListener('astro:page-load', setupDetailPrintSwap);
+</script>

@@ -1,0 +1,26 @@
+---
+/** Icons of the 6 cotton blanks. Use: <svg><use href="#cps-icon-hoodie" /></svg>. The fabric takes the color in --cps-fabric. */
+
+/** Garment icons, 64 x 64. The body takes the chosen fabric color. */
+const longBody = 'M24 9C27 14 37 14 40 9L48 12L59 47L51 50L46 31V56H18V31L13 50L5 47L16 12Z';
+const teeBody = 'M24 9C27 14 37 14 40 9L48 12L58 25L49 31L46 27V56H18V27L15 31L6 25L16 12Z';
+const icons = [
+  { id: 'oversize-tee', body: 'M23 9C26 14 38 14 41 9L50 12L62 28L53 35L50 31V56H14V31L11 35L2 28L14 12Z', lines: 'M21 10C25 18 39 18 43 10' },
+  { id: 'regular-tee', body: teeBody, lines: 'M22 10C26 17 38 17 42 10' },
+  { id: 'long-sleeve', body: longBody, lines: 'M22 10C26 17 38 17 42 10M6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'polo', body: teeBody, lines: 'M24 9L20 15L29 21L32 15L35 21L44 15L40 9M32 15V31M32 22V22.1M32 27V27.1' },
+  { id: 'hoodie', body: longBody, lines: 'M23 11C19 0 45 0 41 11C39 19 25 19 23 11ZM29 17V25M35 17V25M25 41H39L43 51H21ZM6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'sweater', body: longBody, lines: 'M22 10C26 18 38 18 42 10M18 52H46M6 43.5L14 46.5M58 43.5L50 46.5M8 40L15 43M56 40L49 43' },
+];
+---
+
+<svg class="hidden" aria-hidden="true">
+  {
+    icons.map(({ id, body, lines }) => (
+      <symbol id={`cps-icon-${id}`} viewBox="0 0 64 64">
+        <path d={body} fill="var(--cps-fabric)" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d={lines} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+    ))
+  }
+</svg>

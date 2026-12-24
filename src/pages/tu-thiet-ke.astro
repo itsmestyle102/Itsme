@@ -3,7 +3,9 @@
  * /tu-thiet-ke: full-screen 3D studio. Pick a cotton blank, a fabric color and prints for 4 areas of the garment.
  * Closed to customers until studioPageEnabled is on in /admin; the owner can always test it (see isStudioPreview).
  */
+import BlankGarmentIcons from '../components/BlankGarmentIcons.astro';
 import Layout from '../layouts/Layout.astro';
+import '../styles/print-studio.css';
 import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as defaults, SITE_CONFIG } from '../config/site';
 import { formatReadableCopyHtml, formatVietnameseInlineHtml } from '../utils/readable-copy';
 import { withBase } from '../utils/url';
@@ -39,17 +41,6 @@ const sliders = [
   { id: 'blend', vi: 'Độ hòa vải thật', en: 'Fabric blend', min: 0, max: 100 },
 ];
 
-/** Garment icons, 64 x 64. The body takes the chosen fabric color. */
-const longBody = 'M24 9C27 14 37 14 40 9L48 12L59 47L51 50L46 31V56H18V31L13 50L5 47L16 12Z';
-const teeBody = 'M24 9C27 14 37 14 40 9L48 12L58 25L49 31L46 27V56H18V27L15 31L6 25L16 12Z';
-const icons = [
-  { id: 'oversize-tee', body: 'M23 9C26 14 38 14 41 9L50 12L62 28L53 35L50 31V56H14V31L11 35L2 28L14 12Z', lines: 'M21 10C25 18 39 18 43 10' },
-  { id: 'regular-tee', body: teeBody, lines: 'M22 10C26 17 38 17 42 10' },
-  { id: 'long-sleeve', body: longBody, lines: 'M22 10C26 17 38 17 42 10M6 43.5L14 46.5M58 43.5L50 46.5' },
-  { id: 'polo', body: teeBody, lines: 'M24 9L20 15L29 21L32 15L35 21L44 15L40 9M32 15V31M32 22V22.1M32 27V27.1' },
-  { id: 'hoodie', body: longBody, lines: 'M23 11C19 0 45 0 41 11C39 19 25 19 23 11ZM29 17V25M35 17V25M25 41H39L43 51H21ZM6 43.5L14 46.5M58 43.5L50 46.5' },
-  { id: 'sweater', body: longBody, lines: 'M22 10C26 18 38 18 42 10M18 52H46M6 43.5L14 46.5M58 43.5L50 46.5M8 40L15 43M56 40L49 43' },
-];
 ---
 
 <Layout
@@ -59,16 +50,7 @@ const icons = [
   canonicalPath="/tu-thiet-ke"
   hideCategoryNav={true}
 >
-  <svg class="hidden" aria-hidden="true">
-    {
-      icons.map(({ id, body, lines }) => (
-        <symbol id={`cps-icon-${id}`} viewBox="0 0 64 64">
-          <path d={body} fill="var(--cps-fabric)" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-          <path d={lines} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </symbol>
-      ))
-    }
-  </svg>
+  <BlankGarmentIcons />
 
   <div
     id="cps-root"
@@ -426,47 +408,7 @@ const icons = [
     }
   }
 
-  /* ---------- Controls ---------- */
-  .cps-btn {
-    display: inline-flex;
-    cursor: pointer;
-    align-items: center;
-    gap: 0.4rem;
-    border: 1px solid var(--color-rule);
-    border-radius: 0.75rem;
-    background-color: var(--color-paper);
-    transition:
-      border-color 150ms,
-      background-color 150ms;
-  }
-  .cps-btn.hidden {
-    display: none;
-  }
-  .cps-btn.flex-col {
-    gap: 0.15rem;
-  }
-  .cps-btn:hover,
-  .cps-btn:focus-within {
-    border-color: var(--color-accent);
-  }
-  .cps-btn.is-active {
-    border-color: var(--color-accent);
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-  .cps-btn:disabled,
-  fieldset:disabled .cps-btn,
-  .cps-print[aria-busy='true'] {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-  .cps-swatch {
-    width: 1.15rem;
-    height: 1.15rem;
-    flex-shrink: 0;
-    border: 1px solid rgb(120 130 145 / 0.6);
-    border-radius: 999px;
-  }
+  /* ---------- Controls (the shared ones are in styles/print-studio.css) ---------- */
   .cps-dot {
     display: none;
     width: 0.55rem;
@@ -485,75 +427,12 @@ const icons = [
     top: 0.3rem;
     right: 0.3rem;
   }
-  .cps-range {
-    width: 100%;
-    height: 1.75rem;
-    cursor: pointer;
-    accent-color: var(--color-accent);
-  }
-  .cps-print-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-    gap: 0.5rem;
-  }
-  .cps-print {
-    cursor: pointer;
-    overflow: hidden;
-    border: 2px solid var(--color-rule);
-    border-radius: 0.75rem;
-    background-color: var(--color-paper);
-    color: var(--color-ink);
-    text-align: center;
-  }
-  .cps-print:hover,
-  .cps-print.is-active {
-    border-color: var(--color-accent);
-  }
-  .cps-print.is-active {
-    box-shadow: 0 0 0 2px var(--color-accent);
-  }
-  /* Two mid grays: white prints and black prints are both visible on them */
-  .cps-print-pic {
-    display: block;
-    aspect-ratio: 1;
-    padding: 0.35rem;
-    background: repeating-conic-gradient(#b3bac4 0% 25%, #c9ced6 0% 50%) 0 0 / 1rem 1rem;
-  }
-  .cps-print-pic img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  .cps-print-name {
-    display: block;
-    overflow: hidden;
-    padding: 0.25rem 0.3rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .cps-spinner {
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 4px solid rgb(100 116 139 / 0.35);
-    border-top-color: var(--color-accent);
-    border-radius: 999px;
-    animation: cpsSpin 0.9s linear infinite;
-  }
-  @keyframes cpsSpin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
 </style>
 
 <script>
   import printsData from '../data/prints.json';
   import { DEFAULT_SHIRT_COLORS, type PrintZoneId, type ShirtColorOption } from '../config/site';
-  import { findStyleMeta, getStyleSlug } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
-  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import type {
     ItsmeGarment3DStudio,
     PrintAsset3D,
@@ -563,26 +442,18 @@ const icons = [
   import {
     applyStudioCopy,
     bilingualHtml,
+    fabricPalette,
     isStudioPreview,
-    loadPrintImage,
     resolveStudioConfig,
     resolveStudioReturnUrl,
   } from '../utils/print-studio';
-  import {
-    getPrintImageCandidates,
-    mergePrintsWithLiveOverrides,
-    normalizePrintCode,
-    type PrintLibraryItem,
-  } from '../utils/prints';
-  import { providerOfUrl } from '../utils/url';
+  import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
+  import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
 
-  const OWN_CODE = 'OWN';
   /** How long to wait for the live settings before treating the studio as closed */
   const SETTINGS_WAIT_MS = 5000;
   const HEX = /^#[0-9a-f]{6}$/i;
 
-  const plain = (s: string) =>
-    String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
   const isEn = () => document.documentElement.dataset.lang === 'en';
   const say = (vi: string, en: string) => (window as any).__ITSME_SHOW_TOAST__?.(isEn() ? en : vi);
 
@@ -600,7 +471,6 @@ const icons = [
 
     let cfg = resolveStudioConfig(liveConfig());
     let colors: ShirtColorOption[] = DEFAULT_SHIRT_COLORS;
-    let library: PrintLibraryItem[] = [];
     let shownSettings = '';
 
     // What the customer chose; empty = follow the settings
@@ -613,8 +483,6 @@ const icons = [
     let engine: ItsmeGarment3DStudio | null = null;
     let engineStarting = false;
     let gone = false;
-    const ownPrints: Array<{ asset: PrintAsset3D; thumb: string }> = [];
-    const loadedImages = new Map<string, HTMLImageElement>();
     const requests: Partial<Record<PrintZoneId, number>> = {};
 
     const currentBlank = () =>
@@ -736,24 +604,19 @@ const icons = [
     async function usePrint(print: PrintLibraryItem) {
       const target = zone;
       const request = (requests[target] = (requests[target] || 0) + 1);
-      const tile = root.querySelector(`[data-cps-print="${print.code}"]`);
-      tile?.setAttribute('aria-busy', 'true');
       try {
-        const image = loadedImages.get(print.code) || (await loadPrintImage(print, storage()));
-        loadedImages.set(print.code, image);
+        const image = await library.load(print);
         // A later tap on the same area wins
         if (!gone && request === requests[target]) placePrint(target, { code: print.code, title: print.title, image });
       } catch {
         if (!gone) say('Hình này đang tải hơi lâu, bạn thử lại hoặc chọn hình khác nhé!', 'This print is slow to load, please try again or pick another one!');
-      } finally {
-        tile?.removeAttribute('aria-busy');
       }
     }
 
     /** The print named in ?print=, once both the garment and the library have it */
     function placePendingPrint() {
       if (!pendingPrint || root.dataset.stage !== 'ready') return;
-      const print = library.find((p) => normalizePrintCode(p.code) === pendingPrint);
+      const print = library.find(pendingPrint);
       if (!print) return;
       pendingPrint = '';
       zone = 'front';
@@ -761,28 +624,12 @@ const icons = [
     }
 
     async function useOwnPicture(file: File) {
-      const url = URL.createObjectURL(file);
       try {
-        const img = new Image();
-        img.src = url;
-        await img.decode();
-        const draw = (maxSide: number) => {
-          const ratio = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
-          canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
-          canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-          return canvas;
-        };
-        const asset: PrintAsset3D = { code: `${OWN_CODE}-${ownPrints.length + 1}`, title: file.name, image: draw(1600) };
-        ownPrints.unshift({ asset, thumb: draw(240).toDataURL('image/png') });
+        const asset = await library.addOwn(file);
         requests[zone] = (requests[zone] || 0) + 1; // a library print still loading must not replace this one
-        renderLibrary();
         placePrint(zone, asset);
       } catch {
         say('Ảnh này chưa mở được, bạn chọn ảnh PNG, JPG hoặc WebP nhé!', 'This picture could not be opened, please choose a PNG, JPG or WebP!');
-      } finally {
-        URL.revokeObjectURL(url);
       }
     }
 
@@ -857,85 +704,16 @@ const icons = [
       syncControls();
     }
 
-    const searchInput = $<HTMLInputElement>('cps-search');
-    const styleSelect = $<HTMLSelectElement>('cps-style');
-
-    function renderStyleFilter() {
-      const chosen = styleSelect.value;
-      const styles = new Map(library.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
-      const label = (raw: string) => (isEn() ? findStyleMeta(raw)?.en : findStyleMeta(raw)?.vi) || raw;
-      styleSelect.replaceChildren(
-        new Option(isEn() ? 'All styles' : 'Mọi phong cách', ''),
-        ...[...styles].map(([slug, raw]) => new Option(label(raw), slug)),
-      );
-      styleSelect.value = styles.has(chosen) ? chosen : '';
-      styleSelect.classList.toggle('hidden', styles.size < 2);
-      searchInput.placeholder = (isEn() ? searchInput.dataset.placeholderEn : searchInput.dataset.placeholderVi) || '';
-    }
-
-    const searchText = (p: PrintLibraryItem) => {
-      const styles = p.categories.flatMap((c) => [c, findStyleMeta(c)?.vi || '', findStyleMeta(c)?.en || '']);
-      const codes = `${p.code} ${p.parentCode}`;
-      return plain([codes, codes.replace(/-0+(?=\d)/g, '-'), p.title, ...(p.keywords || []), ...styles].join(' '));
-    };
-
-    function printTile(code: string, name: string, img: HTMLImageElement, onPick: () => void) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'cps-print';
-      btn.dataset.cpsPrint = code;
-      btn.title = name;
-      const pic = document.createElement('span');
-      pic.className = 'cps-print-pic';
-      img.alt = name;
-      pic.append(img);
-      const caption = document.createElement('span');
-      caption.className = 'cps-print-name';
-      caption.textContent = name;
-      btn.append(pic, caption);
-      btn.addEventListener('click', onPick);
-      return btn;
-    }
-
-    function renderLibrary() {
-      const words = plain(searchInput.value).split(/\s+/).filter(Boolean);
-      const style = styleSelect.value;
-      const found = library.filter((p) => {
-        if (style && !p.categories.some((c) => getStyleSlug(c) === style)) return false;
-        const text = words.length ? searchText(p) : '';
-        return words.every((w) => text.includes(w));
-      });
-
-      const own = ownPrints.map(({ asset, thumb }) => {
-        const img = new Image();
-        img.src = thumb;
-        return printTile(asset.code, isEn() ? 'Your picture' : 'Ảnh của bạn', img, () => placePrint(zone, asset));
-      });
-      const tiles = found.map((p) => {
-        const first = getPrintImageCandidates(p, storage(), 360)[0];
-        const img = new Image();
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        img.dataset.multiCdnImg = '';
-        img.dataset.width = '360';
-        img.dataset.cldSrc = providerOfUrl(p.src) === 'cloudinary' ? p.src : '';
-        img.dataset.driveId = p.driveId || '';
-        img.dataset.r2Key = p.r2Key || '';
-        if (first) img.src = first.url;
-        return printTile(p.code, p.code, img, () => void usePrint(p));
-      });
-      const grid = $('cps-prints');
-      grid.replaceChildren(...own, ...tiles);
-      applyMultiCdnToContainer(grid, storage());
-
-      $('cps-print-count').innerHTML = found.length ? bilingualHtml(`${found.length} hình`, `${found.length} prints`) : '';
-      const empty = $('cps-prints-empty');
-      empty.classList.toggle('hidden', found.length > 0 || (own.length > 0 && !library.length));
-      empty.innerHTML = library.length
-        ? bilingualHtml('Chưa có hình khớp, bạn thử từ khóa khác nhé!', 'No match yet, please try another keyword!')
-        : bilingualHtml('Kho hình in đang được ITSME cập nhật, bạn ghé lại sau ít hôm nhé!', 'ITSME is filling the print library, please check back soon!');
-      syncControls();
-    }
+    const library = mountPrintLibrary({
+      grid: $('cps-prints'),
+      empty: $('cps-prints-empty'),
+      count: $('cps-print-count'),
+      search: $<HTMLInputElement>('cps-search'),
+      style: $<HTMLSelectElement>('cps-style'),
+      storage,
+      onPick: (print) => void usePrint(print),
+      onPickOwn: (own) => placePrint(zone, own),
+    });
 
     // ==================== Controls ====================
 
@@ -967,8 +745,7 @@ const icons = [
         sliders[key].value = String(values[key]);
         $(`cps-${key}-out`).textContent = `${values[key]}${key === 'rotation' ? '°' : '%'}`;
       }
-      const placed = new Set(design?.[zone].map((l) => l.asset.code));
-      all('[data-cps-print]').forEach((tile) => setActive(tile, placed.has(tile.dataset.cpsPrint!)));
+      library.setActive((design?.[zone] || []).map((l) => l.asset.code));
     }
 
     const bindSlider = (key: keyof typeof sliders, toTransform: (value: number) => Partial<PrintTransform3D>) =>
@@ -1018,8 +795,6 @@ const icons = [
       colorInput.blur();
     });
 
-    searchInput.addEventListener('input', renderLibrary);
-    styleSelect.addEventListener('change', renderLibrary);
     const uploadInput = $<HTMLInputElement>('cps-upload-input');
     uploadInput.addEventListener('change', () => {
       const file = uploadInput.files?.[0];
@@ -1055,7 +830,7 @@ const icons = [
     $('cps-zalo-btn').addEventListener('click', async () => {
       const design = engine?.getDesign();
       const printsOf = (id: PrintZoneId) =>
-        design?.[id].map((l) => (l.asset.code.startsWith(OWN_CODE) ? 'Ảnh riêng của mình (gửi kèm)' : l.asset.code)).join(' + ') || 'Không in';
+        design?.[id].map((l) => (isOwnPicture(l.asset.code) ? 'Ảnh riêng của mình (gửi kèm)' : l.asset.code)).join(' + ') || 'Không in';
       const values: Record<string, string> = {
         blank: currentBlank().nameVi,
         color: colorName(),
@@ -1093,41 +868,31 @@ const icons = [
     function applySettings() {
       const live = liveConfig();
       cfg = resolveStudioConfig(live);
-      const liveColors = live?.studio?.colors;
-      colors = (Array.isArray(liveColors) ? liveColors : []).filter((c: any) => HEX.test(c?.hex) && c.nameVi);
-      if (!colors.length) colors = DEFAULT_SHIRT_COLORS;
+      colors = fabricPalette(live);
 
       // The same settings are broadcast several times: lists are rebuilt only when something changed.
       const settings = JSON.stringify([cfg, colors]);
       if (settings !== shownSettings) {
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
-        library = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode }).filter(
-          (p) => p.r2Key || p.src || p.driveId,
-        );
+        library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode }));
         applyStudioCopy(root, cfg);
         $('cps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
         const wanted = params.get('color') || '';
         const wantedHex = HEX.test(`#${wanted.replace(/^#/, '')}`) ? `#${wanted.replace(/^#/, '')}` : '';
         pickedColor ||= colors.find((c) => c.id === wanted)?.hex || wantedHex;
         applyGarment();
-        renderStyleFilter();
-        renderLibrary();
         placePendingPrint();
       } else {
-        applyMultiCdnToContainer($('cps-prints'), storage());
+        library.refreshPictures();
       }
 
       const known = Boolean(live?.fetchedAt) || settingsWaitOver;
       setState(cfg.studioPageEnabled || isStudioPreview() ? 'open' : known ? 'closed' : 'loading');
     }
 
-    const onLangChange = () => {
-      renderStyleFilter();
-      renderLibrary();
-    };
     window.addEventListener('itsme:config-updated', applySettings);
-    window.addEventListener('itsme:lang-change', onLangChange);
+    window.addEventListener('itsme:lang-change', library.render);
     const settingsTimer = window.setTimeout(() => {
       settingsWaitOver = true;
       applySettings();
@@ -1142,7 +907,7 @@ const icons = [
         window.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener('resize', measureHeader);
         window.removeEventListener('itsme:config-updated', applySettings);
-        window.removeEventListener('itsme:lang-change', onLangChange);
+        window.removeEventListener('itsme:lang-change', library.render);
         engine?.dispose();
         engine = null;
       },

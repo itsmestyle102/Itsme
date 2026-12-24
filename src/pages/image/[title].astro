@@ -239,6 +239,7 @@ const productSchema = {
             printPngUrl={image.printPngUrl || ''}
             driveId={image.driveId || ''}
             r2Key={image.r2Key || ''}
+            categories={rawCats}
           />
         </div>
       </div>
@@ -506,6 +507,7 @@ const productSchema = {
 <script>
   import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
+  import { describePrintSwap } from '../../utils/print-swap-bridge';
   import { normalizeDesignCode, withBase } from '../../utils/url';
 
   function setupDetailActions() {
@@ -542,6 +544,7 @@ const productSchema = {
 
       const isAnyOverlayOpen = (): boolean => {
         if (document.body.dataset.itsmeBrushActive === 'true') return true;
+        if (document.body.dataset.itsmePrintDragActive === 'true') return true;
         if (document.querySelector('#image-zoom:popover-open')) return true;
         const modalIds = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal'];
         return modalIds.some((id) => {
@@ -656,7 +659,7 @@ const productSchema = {
           'https://zalo.me/0777444902';
 
         const pickedColor = (window as any).__ITSME_SELECTED_COLOR__;
-        const colorSuffix = pickedColor?.nameVi ? ` — Màu áo: ${pickedColor.nameVi}` : '';
+        const colorSuffix = (pickedColor?.nameVi ? ` — Màu áo: ${pickedColor.nameVi}` : '') + describePrintSwap();
         const message =
           template
             .replace(/\{code\}/gi, code)

@@ -1,0 +1,102 @@
+/* Controls of the print studio, shared by /tu-thiet-ke and the print swap box of the shirt detail page. */
+.cps-btn {
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--color-rule);
+  border-radius: 0.75rem;
+  background-color: var(--color-paper);
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.cps-btn.hidden {
+  display: none;
+}
+.cps-btn.flex-col {
+  gap: 0.15rem;
+}
+.cps-btn:hover,
+.cps-btn:focus-within {
+  border-color: var(--color-accent);
+}
+.cps-btn.is-active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.cps-btn:disabled,
+fieldset:disabled .cps-btn,
+.cps-print[aria-busy='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.cps-swatch {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  border: 1px solid rgb(120 130 145 / 0.6);
+  border-radius: 999px;
+}
+.cps-range {
+  width: 100%;
+  height: 1.75rem;
+  cursor: pointer;
+  accent-color: var(--color-accent);
+}
+.cps-print-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+}
+.cps-print {
+  cursor: pointer;
+  overflow: hidden;
+  border: 2px solid var(--color-rule);
+  border-radius: 0.75rem;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  text-align: center;
+}
+.cps-print:hover,
+.cps-print.is-active {
+  border-color: var(--color-accent);
+}
+.cps-print.is-active {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+/* Two mid grays: white prints and black prints are both visible on them */
+.cps-print-pic {
+  display: block;
+  aspect-ratio: 1;
+  padding: 0.35rem;
+  background: repeating-conic-gradient(#b3bac4 0% 25%, #c9ced6 0% 50%) 0 0 / 1rem 1rem;
+}
+.cps-print-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cps-print-name {
+  display: block;
+  overflow: hidden;
+  padding: 0.25rem 0.3rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cps-spinner {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 4px solid rgb(100 116 139 / 0.35);
+  border-top-color: var(--color-accent);
+  border-radius: 999px;
+  animation: cpsSpin 0.9s linear infinite;
+}
+@keyframes cpsSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

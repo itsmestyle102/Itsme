@@ -149,6 +149,7 @@ const { BASE_URL } = import.meta.env;
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
+  import { describePrintSwap } from '../utils/print-swap-bridge';
   import { STORE_ZALO_URL, withCurrentStoreZalo } from '../utils/store-contact.mjs';
 
   async function initLiveDesignPage() {
@@ -175,6 +176,7 @@ const { BASE_URL } = import.meta.env;
 
       const isAnyOverlayOpen = (): boolean => {
         if (document.body.dataset.itsmeBrushActive === 'true') return true;
+        if (document.body.dataset.itsmePrintDragActive === 'true') return true;
         if (document.querySelector('#image-zoom:popover-open')) return true;
         return ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal'].some((id) => {
           const el = document.getElementById(id);
@@ -282,6 +284,7 @@ const { BASE_URL } = import.meta.env;
       studioRoot.dataset.imageSrc = bestSrc;
       studioRoot.dataset.driveId = design.driveId || '';
       studioRoot.dataset.r2Key = design.r2Key || '';
+      studioRoot.dataset.categories = JSON.stringify(Array.isArray(design.categories) ? design.categories : []);
       window.dispatchEvent(new CustomEvent('itsme:studio-source-updated', { detail: { code: design.title, src: bestSrc } }));
     }
 
@@ -338,7 +341,7 @@ const { BASE_URL } = import.meta.env;
       }
       const link = window.location.href;
       const picked = (window as any).__ITSME_SELECTED_COLOR__;
-      const colorNote = picked?.nameVi ? ` — Màu áo: ${picked.nameVi}` : '';
+      const colorNote = (picked?.nameVi ? ` — Màu áo: ${picked.nameVi}` : '') + describePrintSwap();
       const msg = `Chào ITSME! Mình muốn đặt in mẫu ${design.title} (${link})${colorNote} — tư vấn giúp mình size áo & giá nhé!`;
       try {
         await navigator.clipboard.writeText(msg);

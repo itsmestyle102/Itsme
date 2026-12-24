@@ -4,9 +4,11 @@
  */
 import {
   DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG,
+  DEFAULT_SHIRT_COLORS,
   type BlankGarmentPreset,
   type CustomPrintStudioConfig,
   type PrintZoneId,
+  type ShirtColorOption,
 } from '../config/site';
 import type { PrintGraphicItem } from '../types';
 import { loadImageWithCorsFailover } from './cdn-failover';
@@ -40,6 +42,13 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
   const blanks = usable(merged.blanks);
   merged.blanks = blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks);
   return merged;
+}
+
+/** Fabric colors set in /admin, or the built-in ones. */
+export function fabricPalette(liveConfig: any): ShirtColorOption[] {
+  const live = liveConfig?.studio?.colors;
+  const colors = (Array.isArray(live) ? live : []).filter((c: any) => /^#[0-9a-f]{6}$/i.test(c?.hex) && c.nameVi);
+  return colors.length ? colors : DEFAULT_SHIRT_COLORS;
 }
 
 /** The owner tests the hidden studio: logged in to /admin on this browser, or ?previewStudio=1 in the address. */
