@@ -33,13 +33,13 @@
 
 ### Xưởng hình in & Áo phôi 3D (mặc định ẨN, bật trong `/admin` → tab Kho 3 CDN → Mục 2B)
 - `Itsme/src/pages/tu-thiet-ke.astro` (987 dòng, 44 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, vùng in (trước, lưng, 2 tay, mũ hoodie), tối đa 8 hình dán tự do, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
-- `Itsme/src/components/DetailPrintSwapDock.astro` (848 dòng, 35 KB) — Hộp Đổi hình in / Áo phôi trong trang chi tiết áo & `/xem`.
+- `Itsme/src/components/DetailPrintSwapDock.astro` (898 dòng, 38 KB) — Hộp Đổi hình in / Áo phôi (mở ra mặc định là áo phôi cùng màu áo trong ảnh) trong trang chi tiết áo & `/xem`.
 - `Itsme/src/components/StudioCard.astro` — Thẻ "Tự chọn hình in ấn" `#gallery-custom-studio-card`, dùng chung cho trang chủ (`syncCustomStudioCard` trong `GalleryMasonry.astro`) và `/kho-hinh-in-2d`; chữ/ảnh/link do `updateStudioCard` trong `print-studio.ts`.
 - `Itsme/src/components/StudioPin.astro` — Bản thu nhỏ `#itsme-studio-pin` của thẻ trên, ghim góc trên bên trái khi khách lướt qua thẻ (trang kho áo + `/kho-hinh-in-2d`). Hình áo vẽ sẵn dùng chung: `StudioTeeArt.astro`.
 - `Itsme/src/components/AdminPrintStudioPanel.astro` (368 dòng) + `Itsme/src/utils/admin-print-studio.ts` (492 dòng, 24 KB) — Mục 2B của `/admin` & `/admin1`.
 - `Itsme/src/utils/garment-3d-studio.ts` (1368 dòng, 55 KB) — Bộ máy áo 3D (Three.js): đọc mẫu áo từ dòng `244`, shader chiếu hình in lên mọi mảnh vải từ dòng `357`, class `ItsmeGarment3DStudio` từ dòng `465`.
 - `Itsme/src/utils/garment-models.ts` — 32 mẫu phôi 3D (6 phôi gốc + 26 mẫu mở rộng: áo thun, hoodie, sweater, áo khoác, sơ mi, polo, ba lỗ, váy, túi tote): file, tác giả & giấy phép CC, vị trí ngực / lưng / đường may tay. File `.glb` + `CREDITS.md` nằm ở `Itsme/src/assets/garments/`.
-- `Itsme/src/utils/print-fabric-blender.ts` (1,227 dòng, 47 KB) — Hòa hình in vào vải 2D, làm sạch hình in cũ, vẽ áo phôi 2D.
+- `Itsme/src/utils/print-fabric-blender.ts` (1,537 dòng, 60 KB) — Hòa hình in vào vải 2D, làm sạch hình in cũ, vẽ áo phôi 2D.
 - `Itsme/src/utils/print-studio.ts` (đọc cấu hình live, xem thử Admin, link quay lại), `print-library.ts` (kho hình in dùng chung), `prints.ts` (gộp `prints.json` + chỉnh sửa Admin), `print-swap-bridge.ts` (nối `ShirtInteractiveStudio` với hộp đổi hình), `print-code.mjs` (đọc mã `C1`, `51-C1`), `styles/print-studio.css`, `components/BlankGarmentIcons.astro`.
 - **Tìm kiếm & thói quen khách:** `Itsme/src/utils/smart-search.ts` (bộ tìm kiếm chung cho kho áo, hình in 2D, xưởng 3D; hiểu tên phong cách trong `data/styles.ts`), `style-suggest.ts` (hộp gợi ý phong cách dưới ô tìm), `track.ts` (gửi `search`, `style_pick`, `print_view`, `print_try`, `studio_pick`). `Code.gs`: `statsCounterHits_` (7041) + `saveTrackEvents_` (7201, gồm hàng chờ khi Sheet bận) cộng vào Sheet 14, `buildAnalyticsSummary_` (7270); Admin: khối `an-areas` ở Tab 3C.
 - Dữ liệu: `Itsme/src/data/prints.json`; mặc định `DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG` trong `site.ts` (dòng `748`).
