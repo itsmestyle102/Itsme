@@ -5,14 +5,20 @@ const PERIOD = 1600;
 const SEGMENTS = 16;
 const TAU = Math.PI * 2;
 
-/** One period of a smooth winding line (cubic segments built from the exact slope of the curve). */
-function windingLine(i: number, count: number, seed: number): string {
-  const base = -40 + (1080 * (i + 0.5)) / count;
-  const t = i / count;
+// Seeded, so the lines look random but are the same on every page and do not jump when the visitor navigates.
+let seed = 20261224;
+function random(min: number, max: number): number {
+  seed = (seed * 48271) % 2147483647;
+  return min + ((max - min) * seed) / 2147483647;
+}
+
+/** One period of a smooth winding line at a random height (cubic segments built from the exact slope of the curve). */
+function windingLine(): string {
+  const base = random(-20, 1020);
   const waves = [
-    { k: 1, amp: 95 + 45 * Math.sin(seed + t * 5), phase: seed + t * 2.6 },
-    { k: 2, amp: 46 + 26 * Math.cos(seed * 2 + t * 7), phase: seed * 1.7 - t * 3.4 },
-    { k: 3, amp: 16, phase: seed * 0.6 + t * 6 },
+    { k: 1, amp: random(40, 170), phase: random(0, TAU) },
+    { k: 2, amp: random(15, 80), phase: random(0, TAU) },
+    { k: 3, amp: random(4, 26), phase: random(0, TAU) },
   ];
   const w = TAU / PERIOD;
   const y = (x: number) => base + waves.reduce((s, h) => s + h.amp * Math.sin(h.k * w * x + h.phase), 0);
@@ -28,8 +34,8 @@ function windingLine(i: number, count: number, seed: number): string {
 }
 
 const layers = [
-  { id: 'a', lines: Array.from({ length: 11 }, (_, i) => windingLine(i, 11, 0.4)) },
-  { id: 'b', lines: Array.from({ length: 8 }, (_, i) => windingLine(i, 8, 3.1)) },
+  { id: 'a', lines: Array.from({ length: 7 }, windingLine) },
+  { id: 'b', lines: Array.from({ length: 5 }, windingLine) },
 ];
 ---
 
