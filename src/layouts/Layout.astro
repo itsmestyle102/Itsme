@@ -8,6 +8,7 @@ import SurveyPopup from '../components/SurveyPopup.astro';
 import AmbientWaves from '../components/AmbientWaves.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
+import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import { getCategoryCounts } from '../data/styles';
 import { withBase, resolveInitialImage } from '../utils/url';
 import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
@@ -89,8 +90,9 @@ const siteGraphSchema = {
       alternateName: 'Itsme — Nuông chiều mọi cá tính',
       slogan: 'Nuông chiều mọi cá tính / Pampering every personality',
       url: SITE_CONFIG.siteUrl,
+      logo: `${SITE_CONFIG.siteUrl}/icon-512.png`,
       image: SITE_CONFIG.defaultOgImage,
-      telephone: '+84392350929',
+      telephone: STORE_ZALO_INTL,
       email: SITE_CONFIG.email,
       priceRange: '₫₫',
       openingHours: 'Mo-Su 08:30-21:30',
@@ -179,11 +181,10 @@ const siteGraphSchema = {
     {!noIndex && <script type="application/ld+json" set:html={JSON.stringify(siteGraphSchema)} />}
     {!noIndex && jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href={withBase(BASE_URL, 'favicon.svg')}
-    />
+    <link rel="icon" href={withBase(BASE_URL, 'favicon.ico?v=2')} sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href={withBase(BASE_URL, 'favicon-96.png')} />
+    <link rel="icon" type="image/png" sizes="192x192" href={withBase(BASE_URL, 'favicon-192.png')} />
+    <link rel="apple-touch-icon" sizes="180x180" href={withBase(BASE_URL, 'apple-touch-icon.png')} />
     <link rel="manifest" href={withBase(BASE_URL, 'manifest.webmanifest')} />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -454,19 +455,14 @@ const siteGraphSchema = {
         position: relative;
       }
 
+      /* Màu đặc, không dùng chữ trong suốt + nền gradient: tiện ích đổi màu trình duyệt sẽ làm mất chữ! */
       .zalo-footer-link [data-zalo-phone] {
-        display: inline-block;
-        background: linear-gradient(
-          90deg,
-          var(--color-ink) 0%,
-          var(--color-accent) 48%,
-          var(--color-ink) 100%
-        );
-        background-size: 220% auto;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        animation: zaloTextShine 3.6s linear infinite;
+        font-weight: 700;
+        color: var(--color-ink);
+      }
+
+      .zalo-footer-link:hover [data-zalo-phone] {
+        color: var(--color-accent);
       }
 
       @keyframes zaloPulseRing {
@@ -534,28 +530,14 @@ const siteGraphSchema = {
         }
       }
 
-      @keyframes zaloTextShine {
-        0% {
-          background-position: 200% center;
-        }
-        100% {
-          background-position: -200% center;
-        }
-      }
-
       @media (prefers-reduced-motion: reduce) {
         .trust-ticker-enter,
         .zalo-cta-btn,
         .zalo-pulse-ring,
         .zalo-shimmer-mask::after,
         .zalo-phone-icon,
-        .zalo-number-anim,
-        .zalo-footer-link [data-zalo-phone] {
+        .zalo-number-anim {
           animation: none !important;
-        }
-        .zalo-footer-link [data-zalo-phone] {
-          background: none;
-          color: var(--color-ink);
         }
       }
     </style>
@@ -2482,7 +2464,7 @@ const siteGraphSchema = {
               // ignore clipboard error
             }
             const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
-            const zaloUrl = liveCfg?.marketing?.contact?.zaloUrl || 'https://zalo.me/0392350929';
+            const zaloUrl = liveCfg?.marketing?.contact?.zaloUrl || 'https://zalo.me/0777444902';
             setTimeout(() => {
               window.open(zaloUrl, '_blank', 'noopener,noreferrer');
             }, 450);

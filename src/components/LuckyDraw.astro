@@ -610,6 +610,7 @@ import ThemeDots from './ThemeDots.astro';
     formatReadableCopyHtml,
     formatVietnameseInlineHtml,
   } from '../utils/readable-copy';
+  import { withCurrentStoreZalo } from '../utils/store-contact.mjs';
 
   interface LuckyConfig {
     updatedAt?: string;
@@ -827,7 +828,10 @@ import ThemeDots from './ThemeDots.astro';
     }
 
     function broadcastConfig(cfg: LuckyConfig) {
-      const merged = mergeAdminLocalMediaOverrides(cfg);
+      const merged = mergeAdminLocalMediaOverrides({
+        ...cfg,
+        marketing: withCurrentStoreZalo(cfg.marketing),
+      });
       liveConfig = merged;
       (window as any).__ITSME_LIVE_CONFIG__ = merged;
       window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: merged }));

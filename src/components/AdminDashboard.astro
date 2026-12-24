@@ -4210,6 +4210,7 @@ const catalogItems = sortGalleryNewestFirst(
 <script>
   import { DEFAULT_STORAGE_CONFIG, DEFAULT_WEBSITE_COPY } from '../config/site';
   import { findStyleMeta } from '../data/styles';
+  import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { listSubPics, parseSubPicName, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
@@ -6960,8 +6961,8 @@ const catalogItems = sortGalleryNewestFirst(
       const vars: Record<string, string> = {
         name: kind === 'regEn' ? 'Alex Nguyen' : 'Nguyễn Minh Anh',
         code: 'ITSME-886699',
-        phone: '039 235 0929',
-        phoneLast4: '0929',
+        phone: STORE_ZALO_PHONE,
+        phoneLast4: '4902',
         dob: now.toLocaleDateString('vi-VN'),
         birthMonth: bMonthLabel,
         campaignName: state?.survey?.config?.campaignName || 'Chiến dịch Khai trương 230K',
@@ -6981,7 +6982,7 @@ const catalogItems = sortGalleryNewestFirst(
         drawDate: now.toLocaleDateString('vi-VN'),
         deadline: '22/03/2027',
         storeAddress,
-        zalo: state?.marketing?.contact?.zaloPhone || '039 235 0929',
+        zalo: withCurrentStoreZalo(state?.marketing?.contact?.zaloPhone) || STORE_ZALO_PHONE,
         website: 'https://itsme.style',
         companyEmail,
       };
@@ -7710,7 +7711,8 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function renderMarketingForm() {
-      const mk = state.marketing || {};
+      const mk = withCurrentStoreZalo(state.marketing || {});
+      state.marketing = mk;
       const setVal = (id: string, val: any) => {
         const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
         if (el) el.value = String(val ?? '');

@@ -1,3 +1,5 @@
+import { STORE_ZALO_PHONE, STORE_ZALO_URL } from '../utils/store-contact.mjs';
+
 export interface SynonymRule {
   triggers: string[];
   expandsTo: string;
@@ -469,8 +471,8 @@ export const SITE_CONFIG = {
   defaultOgImageHeight: 675,
   email: 'itsmestyle102@gmail.com',
   adminHeartEmail: 'itsmestyle102@gmail.com',
-  zaloPhone: '039 235 0929',
-  zaloUrl: 'https://zalo.me/0392350929',
+  zaloPhone: STORE_ZALO_PHONE,
+  zaloUrl: STORE_ZALO_URL,
   addressVi: '80 Bà Triệu, TP. Huế',
   addressEn: '80 Ba Trieu, Hue City',
   mapsUrl: 'https://maps.google.com/?q=80+Ba+Trieu+Hue+Vietnam',
@@ -565,8 +567,8 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
   },
   promoToast: {
     enabled: false,
-    vi: '🎁 Giảm 10% khi in từ 2 áo trở lên.\nNhắn Zalo 039 235 0929 để nhận ưu đãi ngay!',
-    en: '🎁 10% OFF on 2+ custom tees.\nMessage Zalo 039 235 0929 to claim now!',
+    vi: `🎁 Giảm 10% khi in từ 2 áo trở lên.\nNhắn Zalo ${STORE_ZALO_PHONE} để nhận ưu đãi ngay!`,
+    en: `🎁 10% OFF on 2+ custom tees.\nMessage Zalo ${STORE_ZALO_PHONE} to claim now!`,
   },
   webCopy: { ...DEFAULT_WEBSITE_COPY },
   synonyms: [

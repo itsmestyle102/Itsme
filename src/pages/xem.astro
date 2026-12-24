@@ -149,6 +149,7 @@ const { BASE_URL } = import.meta.env;
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
+  import { STORE_ZALO_URL, withCurrentStoreZalo } from '../utils/store-contact.mjs';
 
   async function initLiveDesignPage() {
     const root = document.getElementById('live-detail-root');
@@ -343,7 +344,7 @@ const { BASE_URL } = import.meta.env;
         await navigator.clipboard.writeText(msg);
         toast(`✓ Đã chép sẵn mã ${design.title}${colorNote} — dán vào Zalo nhé!`);
       } catch {}
-      const zaloUrl = cfg?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl || 'https://zalo.me/0392350929';
+      const zaloUrl = withCurrentStoreZalo(cfg?.marketing?.contact?.zaloUrl) || root.dataset.zaloUrl || STORE_ZALO_URL;
       setTimeout(() => window.open(zaloUrl, '_blank', 'noopener,noreferrer'), 350);
     });
 
