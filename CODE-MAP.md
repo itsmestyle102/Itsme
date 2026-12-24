@@ -56,7 +56,7 @@
 - `990–1105`: `#itsme-promo-toast` (Flash Sale toast nổi) + `#itsme-trust-ticker` (dòng thông báo tin cậy).
 - `1108–2532`: `<script>` xử lý live Edge Config, Flash Sale countdown, promo toast auto-tuck trên mobile, tracking, đổi theme/ngôn ngữ.
 
-### B. `Itsme/src/components/AdminDashboard.astro` (~10,785 dòng, 609 KB) — Dùng chung cho `/admin` & `/admin1`
+### B. `Itsme/src/components/AdminDashboard.astro` (~10,818 dòng, 612 KB) — Dùng chung cho `/admin` & `/admin1`
 - `83–218`: Màn hình khóa mật khẩu (`#admin-login-screen`).
 - `219–676`: Khung Dashboard + **Tab 1: Tổng quan**.
 - `677–884`: **Tab 1A** (Khảo sát 230K & check-in) + **Tab 1B** (Ghim mẫu đầu trang & Tim Admin).
@@ -68,15 +68,15 @@
 - `3023–3257`: **Tab 4** (Khách hàng & Archive) + **Tab 5** (Lịch sử quay số & Danh sách trúng thưởng).
 - `3258–3915`: **Tab 6** (Change-Pic, thay ảnh trên web, sửa style hàng loạt) + **Tab 7** (Sổ tay chủ shop).
 - `3916–4209`: Modals (Re-auth an toàn, Thêm/Sửa khách) + `<style>`.
-- `4210–10785`: `<script>` (`4710` Login, `4743` Render, `4882` Quick Upload, `5446` Pinned, `5753` 3-CDN/Studio, `5821` Health Check, `6300` Recolor History, `7805` Promo Links, `8207` Analytics/UTM, `8610` SEO, `8857` Customers, `9655` Save Handlers, `10013` Web Replace Image, `10308` Sub-Pics, `10496` Batch Style, `10661` Customer Modal).
+- `4210–10818`: `<script>` (`4712` Login, `4745` Render, `4884` Quick Upload, `5448` Pinned, `5755` 3-CDN/Studio, `5823` Health Check, `6302` Recolor History, `7807` Promo Links, `8209` Analytics/UTM, `8612` SEO, `8859` Customers, `9689` Save Handlers, `10047` Web Replace Image, `10342` Sub-Pics, `10530` Batch Style, `10695` Customer Modal).
 
-### C. `Itsme/src/components/SurveyManagerSection.astro` (~5,672 dòng, 296 KB)
-- `30–117`: Giao diện quầy `/ql` mặc định (bảo mật thông tin khách).
-- `118–383`: Khung cửa sổ Quản trị & Thống kê toàn màn hình (inline trên `/admin`, portal ra `document.body` trên `/ql`).
-- `384–526`: **Subtab 1** (Check-in quầy 1 chạm & bộ lọc).
-- `527–1219`: **Subtab 2** (Trình sửa chiến dịch & câu hỏi khảo sát 2 chiều).
-- `1220–1459`: **Subtab 3** (Lịch sử chiến dịch), **Subtab 4** (Nguồn tracking & sinh nhật), **Subtab 5** (Link & QR).
-- `1473–5672`: `<script>` (`1579` open/close Management Modal, `3558` Dynamic Questions Editor, `4646` Phase 4 Inline Counter CRM & Auto-Save).
+### C. `Itsme/src/components/SurveyManagerSection.astro` (~5,785 dòng, 303 KB)
+- `30–119`: Giao diện quầy `/ql` mặc định (bảo mật thông tin khách).
+- `120–387`: Khung cửa sổ Quản trị & Thống kê toàn màn hình (inline trên `/admin`, portal ra `document.body` trên `/ql`).
+- `388–530`: **Subtab 1** (Check-in quầy 1 chạm & bộ lọc).
+- `531–1226`: **Subtab 2** (Trình sửa chiến dịch & câu hỏi khảo sát 2 chiều).
+- `1227–1466`: **Subtab 3** (Lịch sử chiến dịch), **Subtab 4** (Nguồn tracking & sinh nhật), **Subtab 5** (Link & QR).
+- `1480–5785`: `<script>` (`1586` open/close Management Modal, `2574` Dòng quà + nút xác nhận từng món / tất cả, `2921` Thẻ khách, `3656` Dynamic Questions Editor, `4754` Phase 4 Inline Counter CRM & Auto-Save).
 
 ### D. `Itsme/src/components/ShirtInteractiveStudio.astro` (~2,603 dòng, 116 KB)
 - `16–148`: Thanh chọn màu vải & nút mở Studio.
@@ -85,21 +85,21 @@
 - `345–614`: Modal 3D Catwalk + Live Camera AR.
 - `615–2603`: `<script>` (`1213` Brush/Blur Studio, `1466` Admin Recolor Save, `1829` Three.js 3D Runway, `2313` MediaPipe Camera AR).
 
-### E. `Google-Apps-Script/Code.gs` (~13,808 dòng, 614 KB) — Backend Google Sheets
+### E. `Google-Apps-Script/Code.gs` (~14,259 dòng, 639 KB) — Backend Google Sheets
 - `1–618`: Hằng số, tên các Sheet, cấu hình mặc định.
 - `619–1027`: Menu Google Sheets (`onOpen`) & hàm khởi tạo/nâng cấp hệ thống.
-- `1028–1462`: **`doGet(e)` (`1032`) & `doPost(e)` (`1064`)** — bảng điều hướng mọi API!
-- `1463–2475`: Xác thực Admin (`1514`) & Admin API handlers (`1611`).
-- `2476–3045`: Cầu nối PC Change-Pic (`2476`), Đăng ký khách + mã (`2631`), Quay số hàng tuần (`2845`).
-- `3046–3818`: Đọc cấu hình công khai (`3046`), Tự tách file chống nặng (`3471`), Quét khách đa file (`3545`).
-- `3819–4586`: Gửi Email mã dự thưởng, sinh nhật, trúng thưởng, test email.
-- `4587–6300`: Khởi tạo Sheet, Quick Upload Drive (`4946`), Replace Image (`5152`), Recolor (`5488`), Categories (`5768`).
-- `6301–7277`: Promo/KOL Links (`6362`), Flash Sale (`6584`), Web Copy (`6634`), Analytics Tracking (`6761`).
-- `7278–8113`: Ghim đầu trang (`7758`), 5 folder Drive, Sub-Pic (`7340–7650`), nút menu Sheet (`7656`).
-- `8114–8931`: Đẩy Cloudflare R2 Edge Config (`8237`), Lưu Storage (`8335`), Health Check 3 CDN (`8374`), Studio Config (`8838`).
-- `8932–9246`: Hàm tiện ích chung.
-- `9247–13080`: Toàn bộ hệ thống **Khảo sát 230K**, đa chiến dịch, `/ql`, `handleSurveySubmission_` (`11996`), claim quà (`12537`), lưu cấu hình khảo sát (`12915`).
-- `13081–13808`: Giai đoạn 4 — CRM khách tại quầy, quà tặng tay nhiều lần & Auto-Save.
+- `1028–1467`: **`doGet(e)` (`1032`) & `doPost(e)` (`1064`)** — bảng điều hướng mọi API!
+- `1468–2523`: Xác thực Admin (`1519`) & Admin API handlers (`1616`).
+- `2524–3112`: Cầu nối PC Change-Pic (`2524`), Đăng ký khách + mã (`2679`), Quay số hàng tuần (`2895`).
+- `3113–3885`: Đọc cấu hình công khai (`3113`), Tự tách file chống nặng (`3538`), Quét khách đa file (`3612`).
+- `3886–4757`: Gửi Email mã dự thưởng, sinh nhật, trúng thưởng, test email.
+- `4758–6471`: Khởi tạo Sheet, Quick Upload Drive (`5117`), Replace Image (`5323`), Recolor (`5659`), Categories (`5939`).
+- `6472–7448`: Promo/KOL Links (`6533`), Flash Sale (`6755`), Web Copy (`6805`), Analytics Tracking (`6932`).
+- `7449–8284`: Ghim đầu trang (`7929`), 5 folder Drive, Sub-Pic (`7511–7821`), nút menu Sheet (`7827`).
+- `8285–9102`: Đẩy Cloudflare R2 Edge Config (`8408`), Lưu Storage (`8506`), Health Check 3 CDN (`8545`), Studio Config (`9009`).
+- `9103–9417`: Hàm tiện ích chung.
+- `9418–13498`: Toàn bộ hệ thống **Khảo sát 230K**, đa chiến dịch, `/ql`, `handleSurveySubmission_` (`12287`), claim quà từng món / tất cả (`12796`), chốt quà theo khách (`10314`), lưu cấu hình khảo sát (`13378`).
+- `13499–14259`: Giai đoạn 4 — CRM khách tại quầy, quà tặng tay nhiều lần & Auto-Save.
 
 ### F. `Itsme/src/data/gallery.json` (6,464 dòng, 196 KB)
 - Dữ liệu danh sách sản phẩm JSON. Tra cứu nhanh bằng 1 dòng `node -e` hoặc `Grep` (`head_limit<=30`), hoặc đọc từng đoạn `<= 120` dòng.
