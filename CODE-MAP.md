@@ -30,11 +30,12 @@
 - `Itsme/src/pages/admin.astro` & `admin1.astro` (0.1 KB) — Cổng Admin chính & phụ (cùng render `AdminDashboard.astro`).
 
 ### Xưởng hình in & Áo phôi 3D (mặc định ẨN, bật trong `/admin` → tab Kho 3 CDN → Mục 2B)
-- `Itsme/src/pages/tu-thiet-ke.astro` (920 dòng, 40 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, 4 vùng in, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
+- `Itsme/src/pages/tu-thiet-ke.astro` (987 dòng, 44 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, vùng in (trước, lưng, 2 tay, mũ hoodie), tối đa 8 hình dán tự do, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
 - `Itsme/src/components/DetailPrintSwapDock.astro` (848 dòng, 35 KB) — Hộp Đổi hình in / Áo phôi trong trang chi tiết áo & `/xem`.
 - `Itsme/src/components/GalleryMasonry.astro` — Thẻ #1 góc trên bên trái: `#gallery-custom-studio-card` + hàm `syncCustomStudioCard`.
 - `Itsme/src/components/AdminPrintStudioPanel.astro` (368 dòng) + `Itsme/src/utils/admin-print-studio.ts` (492 dòng, 24 KB) — Mục 2B của `/admin` & `/admin1`.
-- `Itsme/src/utils/garment-3d-studio.ts` (1,809 dòng, 70 KB) — Áo phôi 3D (Three.js): dựng 6 form áo từ dòng `400`, class `ItsmeGarment3DStudio` từ dòng `976`.
+- `Itsme/src/utils/garment-3d-studio.ts` (1368 dòng, 55 KB) — Bộ máy áo 3D (Three.js): đọc mẫu áo từ dòng `244`, shader chiếu hình in lên mọi mảnh vải từ dòng `357`, class `ItsmeGarment3DStudio` từ dòng `465`.
+- `Itsme/src/utils/garment-models.ts` — 6 mẫu áo: file, tác giả (CC BY 4.0, bắt buộc ghi tên), vị trí ngực / lưng / đường may tay. File `.glb` + `CREDITS.md` nằm ở `Itsme/src/assets/garments/`.
 - `Itsme/src/utils/print-fabric-blender.ts` (1,227 dòng, 47 KB) — Hòa hình in vào vải 2D, làm sạch hình in cũ, vẽ áo phôi 2D.
 - `Itsme/src/utils/print-studio.ts` (đọc cấu hình live, xem thử Admin, link quay lại), `print-library.ts` (kho hình in dùng chung), `prints.ts` (gộp `prints.json` + chỉnh sửa Admin), `print-swap-bridge.ts` (nối `ShirtInteractiveStudio` với hộp đổi hình), `print-code.mjs` (đọc mã `C1`, `51-C1`), `styles/print-studio.css`, `components/BlankGarmentIcons.astro`.
 - Dữ liệu: `Itsme/src/data/prints.json`; mặc định `DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG` trong `site.ts` (dòng `748`).

@@ -1,6 +1,6 @@
 ---
 /**
- * /tu-thiet-ke: full-screen 3D studio. Pick a cotton blank, a fabric color and prints for 4 areas of the garment.
+ * /tu-thiet-ke: full-screen 3D studio. Pick a cotton blank, a fabric color and prints for any place on the garment.
  * Closed to customers until studioPageEnabled is on in /admin; the owner can always test it (see isStudioPreview).
  */
 import BlankGarmentIcons from '../components/BlankGarmentIcons.astro';
@@ -21,6 +21,7 @@ const zones = [
   { id: 'back', icon: '🔙', vi: 'Lưng áo', en: 'Back', shortVi: 'Lưng', shortEn: 'Back' },
   { id: 'left-sleeve', icon: '💪', vi: 'Tay trái', en: 'Left sleeve', shortVi: 'Tay trái', shortEn: 'L. sleeve' },
   { id: 'right-sleeve', icon: '💪', vi: 'Tay phải', en: 'Right sleeve', shortVi: 'Tay phải', shortEn: 'R. sleeve' },
+  { id: 'hood', icon: '🧢', vi: 'Mũ áo', en: 'Hood', shortVi: 'Mũ', shortEn: 'Hood' },
 ];
 const tabs = [
   { id: 'blank', icon: '👕', vi: 'Phôi áo', en: 'Blank' },
@@ -31,12 +32,21 @@ const tabs = [
 const presets = [
   { position: 'center', zones: 'front', vi: 'Giữa ngực', en: 'Center chest' },
   { position: 'left-chest', zones: 'front', vi: 'Logo ngực trái', en: 'Left chest logo' },
+  { position: 'right-chest', zones: 'front', vi: 'Logo ngực phải', en: 'Right chest logo' },
+  { position: 'belly', zones: 'front', vi: 'Bụng / Túi áo', en: 'Belly / Pocket' },
+  { position: 'full-front', zones: 'front', vi: 'Full mặt trước', en: 'Full front' },
   { position: 'center', zones: 'back', vi: 'Giữa lưng', en: 'Center back' },
   { position: 'full-back', zones: 'back', vi: 'Full lưng', en: 'Full back' },
+  { position: 'nape', zones: 'back', vi: 'Gáy áo', en: 'Nape' },
+  { position: 'sleeve-top', zones: 'left-sleeve right-sleeve', vi: 'Đầu vai', en: 'Shoulder' },
   { position: 'sleeve-center', zones: 'left-sleeve right-sleeve', vi: 'Giữa tay áo', en: 'Center of sleeve' },
+  { position: 'sleeve-cuff', zones: 'left-sleeve right-sleeve', vi: 'Gần cổ tay', en: 'Near the cuff' },
+  { position: 'hood-left', zones: 'hood', vi: 'Bên trái mũ', en: 'Left of hood' },
+  { position: 'hood-right', zones: 'hood', vi: 'Bên phải mũ', en: 'Right of hood' },
+  { position: 'hood-back', zones: 'hood', vi: 'Sau mũ', en: 'Back of hood' },
 ];
 const sliders = [
-  { id: 'scale', vi: 'Kích thước', en: 'Size', min: 4, max: 120 },
+  { id: 'width', vi: 'Bề ngang hình in', en: 'Print width', min: 3, max: 60 },
   { id: 'rotation', vi: 'Xoay góc', en: 'Rotate', min: -180, max: 180 },
   { id: 'blend', vi: 'Độ hòa vải thật', en: 'Fabric blend', min: 0, max: 100 },
 ];
@@ -45,7 +55,7 @@ const sliders = [
 
 <Layout
   title={`${defaults.pageTitleVi} | ITSME DTG Huế`}
-  description="Tự thiết kế áo in DTG tại ITSME Huế: chọn áo phôi cotton, đổi màu vải, xoay áo 3D 360° và đặt hình in lên mặt trước, lưng áo hoặc tay áo."
+  description="Tự thiết kế áo in DTG tại ITSME Huế: chọn áo phôi cotton, đổi màu vải, xoay áo 3D 360° và đặt hình in lên bất kỳ đâu: ngực, lưng, tay, túi hay mũ áo."
   keywords={['tự thiết kế áo', 'áo phôi cotton', 'thiết kế áo 3D', 'in áo DTG Huế', 'in áo theo yêu cầu']}
   canonicalPath="/tu-thiet-ke"
   hideCategoryNav={true}
@@ -130,6 +140,7 @@ const sliders = [
         <section class="cps-panel" data-cps-panel="blank">
           <h2 class="cps-heading" set:html={t('1. Mẫu áo phôi cotton', '1. Cotton blank')} />
           <div id="cps-blanks" class="grid gap-2 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-1"></div>
+          <p id="cps-credit" class="mt-2 text-[10.5px] leading-snug text-muted"></p>
         </section>
 
         <section class="cps-panel" data-cps-panel="color">
@@ -146,7 +157,7 @@ const sliders = [
           <div class="grid grid-cols-2 gap-2">
             {
               zones.map((z) => (
-                <button type="button" data-cps-zone={z.id} class="cps-btn cps-zone relative justify-start px-2 py-2.5 text-[13px] font-medium">
+                <button type="button" data-cps-zone={z.id} class:list={['cps-btn cps-zone relative justify-start px-2 py-2.5 text-[13px] font-medium', z.id === 'hood' && 'col-span-2 hidden']}>
                   <span aria-hidden="true">{z.icon}</span>
                   <span set:html={t(z.vi, z.en)} />
                   <span class="cps-dot" title="Đã có hình in / Has a print" />
@@ -185,10 +196,10 @@ const sliders = [
             </button>
           </div>
 
-          <div class="absolute inset-x-1.5 bottom-1.5 grid grid-cols-4 gap-1 lg:hidden">
+          <div class="absolute inset-x-1.5 bottom-1.5 flex gap-1 lg:hidden">
             {
               zones.map((z) => (
-                <button type="button" data-cps-zone={z.id} class="cps-btn cps-zone relative min-h-10 justify-center px-1 text-[11px] font-semibold shadow-md sm:text-sm">
+                <button type="button" data-cps-zone={z.id} class:list={['cps-btn cps-zone relative min-h-10 flex-1 justify-center px-1 text-[11px] font-semibold shadow-md sm:text-sm', z.id === 'hood' && 'hidden']}>
                   <span set:html={t(z.shortVi, z.shortEn)} />
                   <span class="cps-dot" />
                 </button>
@@ -210,6 +221,7 @@ const sliders = [
 
         <section class="cps-panel cps-adjust" data-cps-panel="adjust">
           <p id="cps-adjust-hint" class="mb-2 text-xs text-muted" set:html={t('Chọn một hình trong kho để đặt lên vùng in đang chọn.', 'Pick a print from the library to place it on this area.')} />
+          <p id="cps-move-hint" class="mb-2 hidden text-xs text-muted" set:html={t('Kéo hình tới bất kỳ đâu trên áo (túi, tay, mũ…) hoặc chạm vào chỗ muốn dán.', 'Drag the print anywhere on the garment (pocket, sleeve, hood…) or tap the place you want.')} />
           <fieldset id="cps-adjust" class="min-w-0" disabled>
             <div class="flex flex-wrap gap-1.5">
               {
@@ -217,7 +229,8 @@ const sliders = [
                   <button type="button" data-cps-preset={p.position} data-for={p.zones} class="cps-btn px-3 py-2 text-xs font-medium" set:html={t(p.vi, p.en)} />
                 ))
               }
-              <button id="cps-clear-btn" type="button" class="cps-btn px-3 py-2 text-xs font-medium text-rose-400" set:html={t('✕ Xóa hình vùng này', '✕ Remove print here')} />
+              <button id="cps-add-btn" type="button" aria-pressed="false" class="cps-btn px-3 py-2 text-xs font-semibold" set:html={t('➕ Thêm hình nữa', '➕ Add another print')} />
+              <button id="cps-clear-btn" type="button" class="cps-btn px-3 py-2 text-xs font-medium text-rose-400" set:html={t('✕ Xóa hình đang chọn', '✕ Remove this print')} />
             </div>
             <div class="mt-2.5 grid gap-x-5 gap-y-2 sm:grid-cols-3 sm:items-end">
               {
@@ -431,14 +444,10 @@ const sliders = [
 
 <script>
   import printsData from '../data/prints.json';
-  import { DEFAULT_SHIRT_COLORS, type PrintZoneId, type ShirtColorOption } from '../config/site';
+  import { DEFAULT_SHIRT_COLORS, type ShirtColorOption } from '../config/site';
   import type { PrintGraphicItem } from '../types';
-  import type {
-    ItsmeGarment3DStudio,
-    PrintAsset3D,
-    PrintPresetPosition,
-    PrintTransform3D,
-  } from '../utils/garment-3d-studio';
+  import type { GarmentArea, ItsmeGarment3DStudio, PrintAsset3D, PrintLook, PrintSpot } from '../utils/garment-3d-studio';
+  import { GARMENT_MODELS } from '../utils/garment-models';
   import {
     applyStudioCopy,
     bilingualHtml,
@@ -477,13 +486,15 @@ const sliders = [
     let pickedBlank = params.get('blank') || '';
     let pickedColor = '';
     let pendingPrint = normalizePrintCode(params.get('print'));
-    let zone: PrintZoneId = 'front';
+    let zone: GarmentArea = 'front';
+    /** The next picture joins the prints on this area instead of replacing the selected one */
+    let addNext = false;
     let mode: 'orbit' | 'drag-print' = 'orbit';
 
     let engine: ItsmeGarment3DStudio | null = null;
     let engineStarting = false;
     let gone = false;
-    const requests: Partial<Record<PrintZoneId, number>> = {};
+    const requests: Partial<Record<GarmentArea, number>> = {};
 
     const currentBlank = () =>
       cfg.blanks.find((b) => b.id === pickedBlank) ||
@@ -539,9 +550,9 @@ const sliders = [
         if (gone) return;
         engine = new ItsmeGarment3DStudio($('cps-stage'), {
           blendStrength: cfg.realisticBlendStrength,
-          onTransformChange: () => syncControls(),
-          onActiveZoneChange: (next) => {
-            zone = next;
+          onChange: () => {
+            // A print dragged from the chest to a sleeve takes the buttons with it.
+            zone = engine?.getSelected()?.area || zone;
             syncControls();
           },
         });
@@ -549,9 +560,10 @@ const sliders = [
         engine.setFabricColor(currentHex());
         engine.setInteractionMode(mode);
         await engine.init();
+        await engine.setBlankType(currentBlank()); // may have been changed during the download
         if (gone) return;
         root.dataset.stage = 'ready';
-        engine.focusZone(zone);
+        engine.focusArea(zone);
         placePendingPrint();
       } catch (err) {
         console.warn('[print-studio] 3D is unavailable', err);
@@ -582,21 +594,48 @@ const sliders = [
       btn.setAttribute('aria-pressed', String(on));
     }
 
-    function selectZone(next: PrintZoneId) {
+    function selectZone(next: GarmentArea) {
       zone = next;
       setSpin(false);
-      engine?.focusZone(next);
+      engine?.selectArea(next);
+      engine?.focusArea(next);
       syncControls();
+    }
+
+    function setAddNext(on: boolean) {
+      addNext = on;
+      setActive($('cps-add-btn'), on);
+    }
+
+    /** Downloads the garment when it is shown for the first time; the current one stays on screen until then. */
+    async function showBlank() {
+      if (!engine || engineStarting) return;
+      const wanted = currentBlank();
+      root.dataset.stage = 'loading';
+      try {
+        await engine.setBlankType(wanted);
+      } catch (err) {
+        console.warn('[print-studio] garment not loaded', err);
+        if (!gone) say('Mẫu áo này đang tải hơi lâu, bạn bấm chọn lại giúp ITSME nhé!', 'This garment is slow to load, please pick it again!');
+      }
+      if (!gone && wanted === currentBlank()) {
+        root.dataset.stage = 'ready';
+        syncControls();
+      }
     }
 
     // ==================== Prints ====================
 
-    function placePrint(target: PrintZoneId, asset: PrintAsset3D) {
+    function placePrint(target: GarmentArea, asset: PrintAsset3D) {
       if (!engine) {
         say('Áo 3D đang mở, bạn chờ một chút rồi chọn lại hình nhé!', 'The 3D garment is still opening, please pick the print again in a moment!');
         return;
       }
-      engine.setZonePrint(target, asset, { blendStrength: cfg.realisticBlendStrength });
+      if (!engine.placePrint(target, asset, addNext)) {
+        say('Áo đã đủ 8 hình in, bạn xóa bớt một hình rồi thêm nhé!', 'The garment already holds 8 prints, please remove one first!');
+        return;
+      }
+      setAddNext(false);
       setMode('drag-print');
       selectZone(target);
     }
@@ -686,19 +725,33 @@ const sliders = [
       $<HTMLInputElement>('cps-color-input').value = currentHex();
     }
 
+    /** The licenses of the 3D models ask for the author's name next to the garment. */
+    function renderCredit() {
+      const blank = currentBlank();
+      const model = !blank.customGlbUrl && GARMENT_MODELS[blank.shapeType];
+      const el = $('cps-credit');
+      el.replaceChildren();
+      if (!model) return;
+      const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener noreferrer', className: 'underline' });
+      const { title, author, link: page } = model.credit;
+      el.append('3D: ', link(`“${title}” – ${author}`, page), ' (', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ', ITSME chỉnh sửa)');
+    }
+
     /** Shows the chosen garment and color everywhere: 3D, icons and lists. */
     function applyGarment() {
       const blank = currentBlank();
       root.style.setProperty('--cps-fabric', currentHex());
       engine?.setFabricColor(currentHex());
-      void engine?.setBlankType(blank);
+      const hasHood = Boolean(GARMENT_MODELS[blank.shapeType]?.hoodFrom) && blank.zones.includes('back');
+      const allowed = (id: GarmentArea) => (id === 'hood' ? hasHood : blank.zones.includes(id));
       all('[data-cps-zone]').forEach((btn) => {
-        const id = btn.dataset.cpsZone as PrintZoneId;
-        const allowed = blank.zones.includes(id);
-        (btn as HTMLButtonElement).disabled = !allowed;
-        if (!allowed) engine?.clearZonePrint(id);
+        const id = btn.dataset.cpsZone as GarmentArea;
+        (btn as HTMLButtonElement).disabled = !allowed(id);
+        if (id === 'hood') btn.classList.toggle('hidden', !hasHood);
       });
-      if (!blank.zones.includes(zone)) selectZone(blank.zones[0]);
+      if (!allowed(zone)) zone = blank.zones[0];
+      void showBlank();
+      renderCredit();
       renderBlanks();
       renderColors();
       syncControls();
@@ -718,51 +771,56 @@ const sliders = [
     // ==================== Controls ====================
 
     const sliders = {
-      scale: $<HTMLInputElement>('cps-scale'),
+      width: $<HTMLInputElement>('cps-width'),
       rotation: $<HTMLInputElement>('cps-rotation'),
       blend: $<HTMLInputElement>('cps-blend'),
     };
 
     /** Buttons, dots and sliders follow the 3D garment. */
     function syncControls() {
-      const design = engine?.getDesign();
+      const layer = engine?.getSelected() || null;
       all('[data-cps-zone]').forEach((btn) => {
-        const id = btn.dataset.cpsZone as PrintZoneId;
+        const id = btn.dataset.cpsZone as GarmentArea;
         setActive(btn, id === zone);
-        btn.classList.toggle('has-print', Boolean(design?.[id].length));
+        btn.classList.toggle('has-print', Boolean(engine?.printsOn(id).length));
       });
-      all('[data-cps-preset]').forEach((btn) => btn.classList.toggle('hidden', !btn.dataset.for!.split(' ').includes(zone)));
+      all('[data-cps-preset]').forEach((btn) => {
+        const spot = btn.dataset.cpsPreset as PrintSpot;
+        btn.classList.toggle('hidden', !btn.dataset.for!.split(' ').includes(zone) || engine?.hasSpot(spot) === false);
+        btn.classList.toggle('is-active', Boolean(layer) && layer!.spot === spot);
+      });
 
-      const layer = design?.[zone].length ? engine!.getActiveLayer() : null;
       $<HTMLFieldSetElement>('cps-adjust').disabled = !layer;
       $('cps-adjust-hint').classList.toggle('hidden', Boolean(layer));
+      $('cps-move-hint').classList.toggle('hidden', !layer);
+      if (!layer && addNext) setAddNext(false);
       const values = {
-        scale: Math.round((layer?.transform.scale ?? 0.4) * 100),
-        rotation: Math.round(layer?.transform.rotationDeg ?? 0),
-        blend: Math.round((layer?.transform.blendStrength ?? cfg.realisticBlendStrength) * 100),
+        width: Math.round((layer?.width ?? 0.28) * 100),
+        rotation: Math.round(layer?.rotationDeg ?? 0),
+        blend: Math.round((layer?.blendStrength ?? cfg.realisticBlendStrength) * 100),
       };
-      for (const key of ['scale', 'rotation', 'blend'] as const) {
+      for (const key of ['width', 'rotation', 'blend'] as const) {
         sliders[key].value = String(values[key]);
-        $(`cps-${key}-out`).textContent = `${values[key]}${key === 'rotation' ? '°' : '%'}`;
+        $(`cps-${key}-out`).textContent = `${values[key]}${{ width: ' cm', rotation: '°', blend: '%' }[key]}`;
       }
-      library.setActive((design?.[zone] || []).map((l) => l.asset.code));
+      library.setActive((engine?.printsOn(zone) || []).map((l) => l.asset.code));
     }
 
-    const bindSlider = (key: keyof typeof sliders, toTransform: (value: number) => Partial<PrintTransform3D>) =>
+    const bindSlider = (key: keyof typeof sliders, toLook: (value: number) => Partial<PrintLook>) =>
       sliders[key].addEventListener('input', () => {
-        engine?.updateActiveTransform(toTransform(Number(sliders[key].value)));
+        engine?.updateSelected(toLook(Number(sliders[key].value)));
         syncControls();
       });
-    bindSlider('scale', (v) => ({ scale: v / 100 }));
+    bindSlider('width', (v) => ({ width: v / 100 }));
     bindSlider('rotation', (v) => ({ rotationDeg: v }));
     bindSlider('blend', (v) => ({ blendStrength: v / 100 }));
 
-    all('[data-cps-zone]').forEach((b) => b.addEventListener('click', () => selectZone(b.dataset.cpsZone as PrintZoneId)));
+    all('[data-cps-zone]').forEach((b) => b.addEventListener('click', () => selectZone(b.dataset.cpsZone as GarmentArea)));
     all('[data-cps-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.cpsMode as typeof mode)));
     all('[data-cps-preset]').forEach((b) =>
       b.addEventListener('click', () => {
-        engine?.applyPresetPosition(zone, b.dataset.cpsPreset as PrintPresetPosition);
-        selectZone(zone);
+        setSpin(false);
+        engine?.applySpot(b.dataset.cpsPreset as PrintSpot);
       }),
     );
     const showTab = (tab: string) => {
@@ -779,8 +837,14 @@ const sliders = [
     });
     $('cps-clear-btn').addEventListener('click', () => {
       requests[zone] = (requests[zone] || 0) + 1;
-      engine?.clearZonePrint(zone);
+      engine?.removeSelected();
       syncControls();
+    });
+    $('cps-add-btn').addEventListener('click', () => {
+      setAddNext(!addNext);
+      if (!addNext) return;
+      showTab('prints');
+      say('Bạn chọn hình muốn thêm trong kho hình in nhé!', 'Now pick the print to add from the library!');
     });
 
     const colorInput = $<HTMLInputElement>('cps-color-input');
@@ -810,7 +874,7 @@ const sliders = [
       saveBtn.disabled = true;
       try {
         const dataUrl = await engine.captureSnapshotDataUrl(
-          'front-back-collage',
+          'collage',
           `itsme.style  •  ${currentBlank().nameVi}  •  ${colorName()}`,
         );
         const blobUrl = URL.createObjectURL(await (await fetch(dataUrl)).blob());
@@ -828,14 +892,17 @@ const sliders = [
     });
 
     $('cps-zalo-btn').addEventListener('click', async () => {
-      const design = engine?.getDesign();
-      const printsOf = (id: PrintZoneId) =>
-        design?.[id].map((l) => (isOwnPicture(l.asset.code) ? 'Ảnh riêng của mình (gửi kèm)' : l.asset.code)).join(' + ') || 'Không in';
+      const printsOf = (id: GarmentArea) =>
+        engine
+          ?.printsOn(id)
+          .map((l) => `${isOwnPicture(l.asset.code) ? 'Ảnh riêng của mình (gửi kèm)' : l.asset.code} – ngang ${Math.round(l.width * 100)} cm`)
+          .join(' + ') || 'Không in';
+      const onHood = engine?.printsOn('hood').length ? `\n• Mũ áo: ${printsOf('hood')}` : '';
       const values: Record<string, string> = {
         blank: currentBlank().nameVi,
         color: colorName(),
         front: printsOf('front'),
-        back: printsOf('back'),
+        back: printsOf('back') + onHood,
         leftSleeve: printsOf('left-sleeve'),
         rightSleeve: printsOf('right-sleeve'),
       };

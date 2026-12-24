@@ -761,8 +761,8 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
 
   pageTitleVi: 'Xưởng Tự Chọn Hình In & Áo Phôi Cotton 3D',
   pageTitleEn: '3D Cotton Blank & Custom Print Studio',
-  pageSubtitleVi: 'Chọn áo phôi, đổi màu vải rồi đặt hình in lên mặt trước, lưng áo hoặc tay áo.',
-  pageSubtitleEn: 'Pick a blank, change the fabric color, then place prints on the front, back or sleeves.',
+  pageSubtitleVi: 'Chọn áo phôi, đổi màu vải rồi đặt hình in lên bất kỳ đâu trên áo.',
+  pageSubtitleEn: 'Pick a blank, change the fabric color, then place prints anywhere on the garment.',
   backBtnVi: 'Quay lại kho mẫu ITSME',
   backBtnEn: 'Back to ITSME Gallery',
   zaloOrderTemplateVi:

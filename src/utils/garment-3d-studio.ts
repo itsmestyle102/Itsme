@@ -1,26 +1,41 @@
 /**
- * 3D blank garment studio: 6 cotton garments built in code, rotatable 360°, with prints on 4 separate
- * areas (front, back, both sleeves). Browser only; Three.js is downloaded when init() runs.
+ * 3D blank garment studio: real garment models, rotatable 360°, with prints anywhere on the cloth.
+ * Browser only; Three.js and the garment are downloaded when init() runs.
  *
- * Each print area is its own piece of the garment surface with its own texture, so a print follows the
- * curve of the fabric and can never show through on the other side.
+ * A print is not a sticker on one piece of the garment. It is projected onto the whole surface inside the fabric shader,
+ * so it runs across pockets, seams, sleeves and hood without a gap and never disappears behind another piece.
  * Left and right are the wearer's: the left sleeve is at +X, the front faces +Z. Units are meters.
  */
-import type { BlankGarmentPreset, BlankShapeType, PrintZoneId } from '../config/site';
-import type { PrintImage, PrintPlacement2D } from './print-fabric-blender';
+import type { BlankGarmentPreset, PrintZoneId } from '../config/site';
+import { GARMENT_MODELS, guessLayout, type FabricKind, type GarmentArea, type GarmentLayout } from './garment-models';
+import type { PrintImage } from './print-fabric-blender';
 
 /** The CDN build of Three.js has no types in this project. */
 type Three = any;
 type Vec3 = [number, number, number];
 
-export type { PrintZoneId };
+export type { GarmentArea, PrintZoneId };
 
-export const PRINT_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
-export const MAX_LAYERS_PER_ZONE = 4;
+export const GARMENT_AREAS: GarmentArea[] = ['front', 'back', 'left-sleeve', 'right-sleeve', 'hood'];
+/** All prints on one garment. Every print needs one of the 16 texture slots a phone has. */
+export const MAX_PRINTS = 8;
+/** Print width in meters */
+export const PRINT_WIDTH = { min: 0.03, max: 0.6 };
 
-/** x, y = center inside the print area (0..1 from its top-left corner); scale = print width / print area width. */
-export type PrintTransform3D = PrintPlacement2D;
-export type PrintPresetPosition = 'center' | 'left-chest' | 'full-back' | 'sleeve-center';
+export type PrintSpot =
+  | 'center'
+  | 'left-chest'
+  | 'right-chest'
+  | 'belly'
+  | 'full-front'
+  | 'nape'
+  | 'full-back'
+  | 'sleeve-top'
+  | 'sleeve-center'
+  | 'sleeve-cuff'
+  | 'hood-left'
+  | 'hood-right'
+  | 'hood-back';
 
 /** The image must be loaded with CORS (loadImageWithCorsFailover), otherwise WebGL refuses it. */
 export interface PrintAsset3D {
@@ -29,16 +44,32 @@ export interface PrintAsset3D {
   image: PrintImage;
 }
 
-export interface PrintLayer3D {
+export interface PrintLook {
+  /** Meters */
+  width: number;
+  /** Clockwise */
+  rotationDeg: number;
+  opacity: number;
+  /** 0..1: how much the threads show through the ink */
+  blendStrength: number;
+}
+
+export interface PrintLayer3D extends PrintLook {
   asset: PrintAsset3D;
-  transform: PrintTransform3D;
+  area: GarmentArea;
+  /** The usual position it sits on; empty once it was moved by hand */
+  spot: PrintSpot | '';
+  /** Middle of the print on the cloth */
+  point: Vec3;
+  /** Direction of the cloth right there; `normal` is the calm direction of the wider surroundings */
+  facing: Vec3;
+  normal: Vec3;
+  up: Vec3;
 }
 
 export interface GarmentStudioOptions {
-  /** A print was dragged: sync the sliders */
-  onTransformChange?: (zone: PrintZoneId, transform: PrintTransform3D) => void;
-  /** The active area or layer changed, by API or by touching a print on the garment */
-  onActiveZoneChange?: (zone: PrintZoneId) => void;
+  /** Prints, their position or the selected print changed: refresh buttons and sliders */
+  onChange?: () => void;
   /** Default for new prints, see realisticBlendStrength in the studio config */
   blendStrength?: number;
 }
@@ -49,7 +80,23 @@ const smoothstep = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
-const bell = (x: number, width: number) => Math.exp(-((x / width) ** 2));
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const plus = (a: Vec3, b: Vec3, scale = 1): Vec3 => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Vec3): Vec3 => {
+  const length = Math.hypot(...a) || 1;
+  return [a[0] / length, a[1] / length, a[2] / length];
+};
+
+const imageSize = (img: PrintImage): [number, number] =>
+  'naturalWidth' in img ? [img.naturalWidth || 1, img.naturalHeight || 1] : [img.width || 1, img.height || 1];
+
+export const printHeight = (layer: PrintLayer3D): number => {
+  const [w, h] = imageSize(layer.asset.image);
+  return (layer.width * h) / w;
+};
 
 // ==================== THREE.JS ====================
 
@@ -64,18 +111,14 @@ let threeKit: Promise<ThreeKit> | null = null;
 function loadThree(): Promise<ThreeKit> {
   // Both CDNs point the add-ons at their own copy of "three", so parts of the two must never be mixed.
   const from = async (core: string, addon: (path: string) => string): Promise<ThreeKit> => {
-    const [THREE, orbit] = await Promise.all([
+    const [THREE, orbit, gltf, meshopt] = await Promise.all([
       import(/* @vite-ignore */ core),
       import(/* @vite-ignore */ addon('controls/OrbitControls.js')),
+      import(/* @vite-ignore */ addon('loaders/GLTFLoader.js')),
+      import(/* @vite-ignore */ addon('libs/meshopt_decoder.module.js')),
     ]);
-    return {
-      THREE,
-      OrbitControls: orbit.OrbitControls,
-      loadGltf: async (url) => {
-        const { GLTFLoader } = await import(/* @vite-ignore */ addon('loaders/GLTFLoader.js'));
-        return new GLTFLoader().loadAsync(url);
-      },
-    };
+    const loader = new gltf.GLTFLoader().setMeshoptDecoder(meshopt.MeshoptDecoder);
+    return { THREE, OrbitControls: orbit.OrbitControls, loadGltf: (url) => loader.loadAsync(url) };
   };
   threeKit ??= from('https://esm.sh/three@0.169.0', (p) => `https://esm.sh/three@0.169.0/examples/jsm/${p}`)
     .catch(() =>
@@ -93,32 +136,31 @@ function loadThree(): Promise<ThreeKit> {
 
 // ==================== FABRIC TEXTURES ====================
 
-type FabricKind = 'jersey' | 'pique' | 'fleece' | 'rib';
-
 /** Width of one texture tile on the garment, meters */
-const FABRIC_TILE: Record<FabricKind, number> = { jersey: 0.13, pique: 0.1, fleece: 0.16, rib: 0.13 };
+const FABRIC_TILE: Record<FabricKind, number> = { jersey: 0.085, pique: 0.085, fleece: 0.12, rib: 0.1 };
 
 const TAU = Math.PI * 2;
 
-/** Height of the cloth surface, 0..1, repeating at every whole u and v. */
+/** Height of the cloth surface, 0..1, repeating at every whole u and v. Powers of two: other counts draw stripes when seen from afar. */
 function fabricHeight(kind: FabricKind, u: number, v: number): number {
   const knit = (columns: number) => {
     const fx = (u * columns) % 1;
     const rib = Math.pow(Math.sin(Math.PI * fx), 0.7);
-    return rib * (0.66 + 0.34 * Math.sin(TAU * (v * columns * 0.75 + Math.abs(fx - 0.5) * 1.5)));
+    return rib * (0.66 + 0.34 * Math.sin(TAU * (v * columns + Math.abs(fx - 0.5) * 1.5)));
   };
-  if (kind === 'jersey') return knit(56);
+  if (kind === 'jersey') return knit(64);
   if (kind === 'pique') {
-    return 0.5 + 0.32 * Math.sin(TAU * 26 * (u + v)) * Math.sin(TAU * 26 * (u - v)) + 0.18 * knit(52);
+    return 0.5 + 0.32 * Math.sin(TAU * 32 * (u + v)) * Math.sin(TAU * 32 * (u - v)) + 0.18 * knit(64);
   }
-  if (kind === 'rib') return 0.78 * Math.pow(Math.sin(Math.PI * ((u * 26) % 1)), 0.8) + 0.22 * knit(78);
+  if (kind === 'rib') return 0.78 * Math.pow(Math.sin(Math.PI * ((u * 32) % 1)), 0.8) + 0.22 * knit(64);
   const fluff =
     Math.sin(TAU * (7 * u + 3 * v) + 2 * Math.sin(TAU * 5 * v)) +
     Math.sin(TAU * (11 * v - 5 * u) + 2 * Math.sin(TAU * 9 * u)) +
     Math.sin(TAU * (23 * u + 17 * v)) * 0.6;
-  return 0.42 + 0.09 * fluff + 0.32 * knit(44);
+  return 0.42 + 0.05 * fluff + 0.36 * knit(64);
 }
 
+/** Roughness 255 = gap between two threads, 209 = top of a thread; the ink reads it too. */
 function createFabricMaps(kind: FabricKind): { normal: HTMLCanvasElement; roughness: HTMLCanvasElement } {
   const size = 512;
   const height = new Float32Array(size * size);
@@ -133,7 +175,11 @@ function createFabricMaps(kind: FabricKind): { normal: HTMLCanvasElement; roughn
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const [r, g, b] = pixel(x, y);
-        image.data.set([r, g, b, 255], (y * size + x) * 4);
+        const o = (y * size + x) * 4;
+        image.data[o] = r;
+        image.data[o + 1] = g;
+        image.data[o + 2] = b;
+        image.data[o + 3] = 255;
       }
     }
     ctx.putImageData(image, 0, 0);
@@ -148,830 +194,273 @@ function createFabricMaps(kind: FabricKind): { normal: HTMLCanvasElement; roughn
       return [127.5 + (127.5 * nx) / len, 127.5 + (127.5 * ny) / len, 127.5 + 127.5 / len];
     }),
     roughness: paint((x, y) => {
-      const v = 255 - 46 * at(x, y);
+      const v = 255 - 46 * clamp(at(x, y), 0, 1);
       return [v, v, v];
     }),
   };
 }
 
-// ==================== GARMENT SHAPES ====================
+// ==================== GARMENT ====================
 
-/** Right half of the garment, meters above the hem line. */
-interface GarmentPattern {
-  fabric: FabricKind;
-  chest: number;
-  hem: number;
-  depth: number;
-  armpitY: number;
-  shoulder: [number, number];
-  neckY: number;
-  neckWidth: number;
-  neckDepth: number;
-  neckDrop: number;
-  cuffOuter: [number, number];
-  cuffInner: [number, number];
-  outerBend: [number, number];
-  innerBend: [number, number];
-  sleeveDepth: [number, number];
-  /** Length of the ribbed band below hem and sleeve; 0 = plain stitched edge */
-  hemRib: number;
-  cuffRib: number;
-}
+type PartKind = 'body' | 'rib' | 'trim';
 
-const TEE: GarmentPattern = {
-  fabric: 'jersey',
-  chest: 0.214,
-  hem: 0.212,
-  depth: 0.11,
-  armpitY: 0.43,
-  shoulder: [0.2, 0.628],
-  neckY: 0.688,
-  neckWidth: 0.084,
-  neckDepth: 0.074,
-  neckDrop: 0.082,
-  cuffOuter: [0.35, 0.462],
-  cuffInner: [0.26, 0.356],
-  outerBend: [0.292, 0.574],
-  innerBend: [0.238, 0.396],
-  sleeveDepth: [0.07, 0.06],
-  hemRib: 0,
-  cuffRib: 0,
-};
-
-const PATTERNS: Record<BlankShapeType, GarmentPattern> = {
-  'oversize-tee': {
-    fabric: 'jersey',
-    chest: 0.254,
-    hem: 0.25,
-    depth: 0.128,
-    armpitY: 0.43,
-    shoulder: [0.244, 0.644],
-    neckY: 0.712,
-    neckWidth: 0.09,
-    neckDepth: 0.08,
-    neckDrop: 0.082,
-    cuffOuter: [0.412, 0.424],
-    cuffInner: [0.308, 0.314],
-    outerBend: [0.352, 0.564],
-    innerBend: [0.276, 0.378],
-    sleeveDepth: [0.08, 0.074],
-    hemRib: 0,
-    cuffRib: 0,
-  },
-  'regular-tee': TEE,
-  'long-sleeve': {
-    ...TEE,
-    cuffOuter: [0.404, 0.088],
-    cuffInner: [0.336, 0.072],
-    outerBend: [0.33, 0.46],
-    innerBend: [0.264, 0.25],
-    sleeveDepth: [0.07, 0.036],
-    cuffRib: 0.05,
-  },
-  polo: { ...TEE, fabric: 'pique', neckDrop: 0.074, cuffRib: 0.022 },
-  hoodie: {
-    fabric: 'fleece',
-    chest: 0.256,
-    hem: 0.242,
-    depth: 0.144,
-    armpitY: 0.4,
-    shoulder: [0.236, 0.636],
-    neckY: 0.7,
-    neckWidth: 0.098,
-    neckDepth: 0.088,
-    neckDrop: 0.078,
-    cuffOuter: [0.45, 0.09],
-    cuffInner: [0.37, 0.068],
-    outerBend: [0.372, 0.46],
-    innerBend: [0.296, 0.23],
-    sleeveDepth: [0.088, 0.046],
-    hemRib: 0.062,
-    cuffRib: 0.062,
-  },
-  sweater: {
-    fabric: 'fleece',
-    chest: 0.244,
-    hem: 0.232,
-    depth: 0.132,
-    armpitY: 0.41,
-    shoulder: [0.228, 0.634],
-    neckY: 0.694,
-    neckWidth: 0.09,
-    neckDepth: 0.08,
-    neckDrop: 0.07,
-    cuffOuter: [0.43, 0.088],
-    cuffInner: [0.356, 0.068],
-    outerBend: [0.356, 0.46],
-    innerBend: [0.284, 0.24],
-    sleeveDepth: [0.082, 0.042],
-    hemRib: 0.058,
-    cuffRib: 0.058,
-  },
-};
-
-/** A rows x cols surface. Seen from outside, columns run to the right and rows run up. */
-interface Grid {
-  cols: number;
-  rows: number;
+interface Garment {
+  layout: GarmentLayout;
+  parts: { kind: PartKind; geometry: Three }[];
+  height: number;
+  halfWidth: number;
+  /** From the armhole to the cuff */
+  arms: Record<'left-sleeve' | 'right-sleeve', [Vec3, Vec3]>;
+  /** Every printable vertex: position, normal, and 1 on the outside of the cloth */
   pos: Float32Array;
   normal: Float32Array;
-  /** Meters */
-  uv: Float32Array;
-  /** Baked shadow, 0..1 */
-  shade: Float32Array;
+  outside: Float32Array;
 }
 
-function createGrid(cols: number, rows: number, point: (col: number, row: number) => Vec3): Grid {
-  const count = cols * rows;
-  const grid: Grid = {
-    cols,
-    rows,
-    pos: new Float32Array(count * 3),
-    normal: new Float32Array(count * 3),
-    uv: new Float32Array(count * 2),
-    shade: new Float32Array(count).fill(1),
-  };
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) grid.pos.set(point(i, j), (j * cols + i) * 3);
+/** Distance of the armhole seam from the middle at this height */
+function seamAt({ seam }: GarmentLayout, y: number): number {
+  if (y >= seam[0][0]) return seam[0][1];
+  for (let i = 1; i < seam.length; i++) {
+    const [y0, x0] = seam[i - 1];
+    const [y1, x1] = seam[i];
+    if (y >= y1) return lerp(x1, x0, (y - y1) / (y0 - y1));
   }
-  return grid;
+  return seam[seam.length - 1][1];
 }
 
-const pointOf = (g: Grid, i: number, j: number): Vec3 => {
-  const o = (j * g.cols + i) * 3;
-  return [g.pos[o], g.pos[o + 1], g.pos[o + 2]];
+function areaAt(layout: GarmentLayout, point: Vec3, facing: Vec3): GarmentArea {
+  const [x, y] = point;
+  if (layout.hoodFrom && y > layout.hoodFrom) return 'hood';
+  if (Math.abs(x) > seamAt(layout, y)) return x > 0 ? 'left-sleeve' : 'right-sleeve';
+  return facing[2] >= 0 ? 'front' : 'back';
+}
+
+const nearestOn = ([a, b]: [Vec3, Vec3], p: Vec3): Vec3 => {
+  const along = minus(b, a);
+  return plus(a, along, clamp(dot(minus(p, a), along) / (dot(along, along) || 1), 0, 1));
 };
-const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** Smooth normals across all given grids: points at the same place share one normal, so seams stay invisible. */
-function computeNormals(grids: Grid[]): void {
-  const shared = new Map<string, Vec3>();
-  const keyAt = (g: Grid, o: number) =>
-    `${Math.round(g.pos[o] * 2e4)},${Math.round(g.pos[o + 1] * 2e4)},${Math.round(g.pos[o + 2] * 2e4)}`;
-  for (const g of grids) {
-    const { cols, rows, pos } = g;
-    const add = (o: number, nx: number, ny: number, nz: number) => {
-      const key = keyAt(g, o);
-      const sum = shared.get(key);
-      if (sum) {
-        sum[0] += nx;
-        sum[1] += ny;
-        sum[2] += nz;
-      } else shared.set(key, [nx, ny, nz]);
-    };
-    for (let j = 0; j + 1 < rows; j++) {
-      for (let i = 0; i + 1 < cols; i++) {
-        const a = (j * cols + i) * 3;
-        const b = a + 3;
-        const d = a + cols * 3;
-        const c = d + 3;
-        // Cross product of the diagonals = area-weighted normal of the cell
-        const ux = pos[c] - pos[a];
-        const uy = pos[c + 1] - pos[a + 1];
-        const uz = pos[c + 2] - pos[a + 2];
-        const vx = pos[d] - pos[b];
-        const vy = pos[d + 1] - pos[b + 1];
-        const vz = pos[d + 2] - pos[b + 2];
-        const nx = uy * vz - uz * vy;
-        const ny = uz * vx - ux * vz;
-        const nz = ux * vy - uy * vx;
-        for (const o of [a, b, c, d]) add(o, nx, ny, nz);
+/** Plain arrays in meters, whatever compression or node transform the file uses. `root` must be an upright garment facing +Z. */
+function readGarment(THREE: Three, root: Three, known: GarmentLayout | null, fabric: FabricKind): Garment {
+  root.updateMatrixWorld(true);
+  const meshes: Three[] = [];
+  root.traverse((node: Three) => {
+    if (node.isMesh && node.geometry.attributes.position) meshes.push(node);
+  });
+  if (!meshes.length) throw new Error('The model has no surface');
+
+  // A shop-supplied file may use any unit; the built-in ones are in meters already.
+  const box = new THREE.Box3().setFromObject(root);
+  const scale = known ? 1 : 0.72 / (box.max.y - box.min.y || 1);
+  const place = new THREE.Matrix4()
+    .makeScale(scale, scale, scale)
+    .multiply(
+      known
+        ? new THREE.Matrix4()
+        : new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2),
+    );
+  const height = known ? box.max.y : 0.72;
+  const halfWidth = ((box.max.x - box.min.x) / 2) * scale;
+  const layout = known || guessLayout(height, halfWidth, fabric);
+
+  const parts = meshes.map((mesh) => {
+    const matrix = place.clone().multiply(mesh.matrixWorld);
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
+    const source = mesh.geometry;
+    if (!source.attributes.normal) source.computeVertexNormals();
+    const { position, normal, uv, color } = source.attributes;
+    const count = position.count;
+    const pos = new Float32Array(count * 3);
+    const nor = new Float32Array(count * 3);
+    const cloth = new Float32Array(count * 3); // baked shadow, outside, distance to a stitched edge
+    const uvs = new Float32Array(count * 2);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(pos, i * 3);
+      v.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize().toArray(nor, i * 3);
+      cloth[i * 3] = known && color ? color.getX(i) : 1;
+      cloth[i * 3 + 2] = known && color ? color.getZ(i) : 1;
+      // Built-in models measure UVs in meters of cloth; for others the height and width of the garment do.
+      uvs[i * 2] = known && uv ? uv.getX(i) : pos[i * 3] + pos[i * 3 + 2];
+      uvs[i * 2 + 1] = known && uv ? uv.getY(i) : pos[i * 3 + 1];
+    }
+    const kind: PartKind = /^(rib|trim)$/.test(mesh.material?.name) ? mesh.material.name : 'body';
+    return { kind, pos, nor, cloth, uvs, index: source.index };
+  });
+
+  // Middle line of each sleeve
+  const arm = (side: 1 | -1): [Vec3, Vec3] => {
+    const [topY, topX] = layout.seam[0];
+    const [pitY, pitX] = layout.seam[1];
+    const start: Vec3 = [(side * (topX + pitX)) / 2, (topY + pitY) / 2, -0.02];
+    const points: Vec3[] = [];
+    let reach = 0;
+    for (const { kind, pos } of parts) {
+      if (kind === 'trim') continue;
+      for (let i = 0; i < pos.length; i += 3) {
+        const p: Vec3 = [pos[i], pos[i + 1], pos[i + 2]];
+        if (p[0] * side <= seamAt(layout, p[1]) + 0.012 || (layout.hoodFrom && p[1] > layout.hoodFrom)) continue;
+        points.push(p);
+        reach = Math.max(reach, Math.hypot(...minus(p, start)));
       }
     }
-  }
-  for (const g of grids) {
-    for (let o = 0; o < g.pos.length; o += 3) {
-      const [x, y, z] = shared.get(keyAt(g, o)) || [0, 0, 1];
-      const len = Math.hypot(x, y, z) || 1;
-      g.normal[o] = x / len;
-      g.normal[o + 1] = y / len;
-      g.normal[o + 2] = z / len;
+    const cuff = points.filter((p) => Math.hypot(...minus(p, start)) > reach * 0.86);
+    if (!cuff.length) return [start, plus(start, [side * 0.1, -0.1, 0])];
+    return [start, cuff.reduce((sum, p) => plus(sum, p, 1 / cuff.length), [0, 0, 0] as Vec3)];
+  };
+  const arms = { 'left-sleeve': arm(1), 'right-sleeve': arm(-1) };
+
+  // Inside or outside: the outside faces away from the middle line of its body part.
+  const spine: [Vec3, Vec3] = [[0, 0, 0], [0, layout.seam[1][0], -0.01]];
+  const hood: [Vec3, Vec3] = [[0, (layout.hoodFrom || 0) + 0.08, 0], [0, height - 0.14, 0]];
+  for (const { pos, nor, cloth } of parts) {
+    for (let i = 0; i < pos.length; i += 3) {
+      const p: Vec3 = [pos[i], pos[i + 1], pos[i + 2]];
+      const n: Vec3 = [nor[i], nor[i + 1], nor[i + 2]];
+      const area = areaAt(layout, p, n);
+      const line = area === 'hood' ? hood : area === 'front' || area === 'back' ? spine : arms[area];
+      cloth[i + 1] = dot(n, unit(minus(p, nearestOn(line, p)))) > -0.12 ? 1 : 0;
     }
   }
-}
 
-/** Pushes the surface along its normals. The offset only depends on the place, so neighbours stay joined. */
-function displace(grids: Grid[], offsetAt: (g: Grid, col: number, row: number) => number): void {
-  computeNormals(grids);
-  for (const g of grids) {
-    for (let j = 0; j < g.rows; j++) {
-      for (let i = 0; i < g.cols; i++) {
-        const p = j * g.cols + i;
-        const offset = offsetAt(g, i, j);
-        for (let k = 0; k < 3; k++) g.pos[p * 3 + k] += g.normal[p * 3 + k] * offset;
-        g.shade[p] = clamp(1 + offset * 16, 0.84, 1.05); // valleys catch less light
-      }
+  const printable = parts.filter((part) => part.kind !== 'trim');
+  const join = (pick: (part: (typeof parts)[number]) => Float32Array) => {
+    const lists = printable.map(pick);
+    const all = new Float32Array(lists.reduce((sum, list) => sum + list.length, 0));
+    let offset = 0;
+    for (const list of lists) {
+      all.set(list, offset);
+      offset += list.length;
     }
-  }
-  computeNormals(grids);
-}
-
-// ---------- Torso ----------
-
-const TORSO_COLS = 112;
-const TORSO_ROWS = 96;
-
-/** Roundness of the body: 2 = ellipse, higher = boxier */
-const BODY_POWER = 2.5;
-
-/** Cross section by arc length: s 0..1 from the front center to the side seam -> x 0..1. */
-function crossSection(aspect: number): (s: number) => number {
-  const steps = 400;
-  const points: [number, number][] = [];
-  const lengths = [0];
-  for (let i = 0; i <= steps; i++) {
-    const angle = (Math.PI / 2) * (i / steps);
-    points.push([Math.pow(Math.sin(angle), 2 / BODY_POWER), Math.pow(Math.cos(angle), 2 / BODY_POWER)]);
-    if (i) lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], (points[i][1] - points[i - 1][1]) * aspect));
-  }
-  return (s) => {
-    if (s >= 1) return 1;
-    const target = s * lengths[steps];
-    let i = 1;
-    while (lengths[i] < target) i++;
-    const t = (target - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
-    return lerp(points[i - 1][0], points[i][0], t);
+    return all;
+  };
+  return {
+    layout,
+    height,
+    halfWidth,
+    arms,
+    pos: join((part) => part.pos),
+    normal: join((part) => part.nor),
+    outside: join((part) => part.cloth.filter((_, i) => i % 3 === 1)),
+    parts: parts.map(({ kind, pos, nor, cloth, uvs, index }) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geometry.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geometry.setAttribute('cloth', new THREE.BufferAttribute(cloth, 3));
+      geometry.setIndex(index);
+      return { kind, geometry };
+    }),
   };
 }
 
-/** 0 at the shoulder, 1 at the center: how far the neckline has dropped. Starts flat, so the collar has no corner there. */
-const neckCurve = (forward: number) => (1.25 * forward * forward) / (forward + 0.25);
+// ==================== PRINT SHADER ====================
 
-function buildTorsoPanel(f: GarmentPattern, side: 1 | -1, section: (s: number) => number): Grid {
-  const cols = TORSO_COLS + 1;
-  const rows = TORSO_ROWS + 1;
-  const drop = side > 0 ? f.neckDrop : 0.02;
-  const [shoulderX, shoulderY] = f.shoulder;
-  // Share of the columns that end at the neckline instead of the shoulder seam
-  const neckShare = 0.4;
-
-  return createGrid(cols, rows, (i, j) => {
-    const across = (i / TORSO_COLS) * 2 - 1;
-    const s = Math.abs(across);
-    // Columns run to the right as seen from outside, so the back panel is mirrored.
-    const sign = Math.sign(across) * side;
-    const v = 1 - Math.pow(1 - j / TORSO_ROWS, 1.3);
-
-    // Side edge: straight up to the armpit, then along the armhole to the shoulder tip
-    const edgeY = v * shoulderY;
-    let edgeX: number;
-    if (edgeY <= f.armpitY) edgeX = lerp(f.hem, f.chest, smoothstep(0, f.armpitY, edgeY)) - 0.006 * Math.sin((Math.PI * edgeY) / f.armpitY);
-    else {
-      const t = (edgeY - f.armpitY) / (shoulderY - f.armpitY);
-      edgeX = lerp(f.chest, shoulderX, t) - 0.014 * Math.sin(Math.PI * t);
-    }
-
-    // Top edge: neckline in the middle, shoulder seam outside
-    // The shoulder tip is pulled in and down a little: it disappears inside the sleeve.
-    const tipX = shoulderX - 0.014;
-    let topX: number;
-    let topY = f.neckY;
-    let topZ = 0;
-    let neck = 0;
-    if (s < neckShare) {
-      const angle = (s / neckShare) * (Math.PI / 2);
-      neck = Math.cos(angle);
-      topX = f.neckWidth * Math.sin(angle);
-      topZ = f.neckDepth * neck;
-    } else {
-      const t = (s - neckShare) / (1 - neckShare);
-      topX = lerp(f.neckWidth, tipX, t);
-      topY = lerp(f.neckY, shoulderY, t) + 0.007 * Math.sin(Math.PI * t) - 0.012 * smoothstep(0.7, 1, t);
-    }
-
-    const toTop = smoothstep(0.42, 1, v);
-    const x = lerp(section(s) * edgeX, topX, toTop);
-    const y = edgeY + (topY - shoulderY) * smoothstep(0.4, 1, v) - drop * neckCurve(neck) * smoothstep(0.6, 1, v);
-    // Depth follows from X, not from the column, so the neckline does not press creases into the chest.
-    const sz = Math.pow(1 - Math.pow(Math.min(1, x / lerp(edgeX, tipX, toTop)), BODY_POWER), 1 / BODY_POWER);
-    const bulge = (side > 0 ? 1 : 0.92) * f.depth * (0.94 + 0.06 * Math.sin((Math.PI * edgeY) / shoulderY));
-    // Rounded over the shoulder, a straighter slope up to the neckline
-    const q = clamp((v - 0.66) / 0.34, 0, 1);
-    const closing = lerp(1 - Math.sqrt(Math.max(0, 1 - q * q)), q ** 3, smoothstep(0, 1, neck));
-    const z = lerp(sz * bulge, topZ, closing);
-    return [sign * x, y, s >= 1 ? 0 : side * z];
-  });
-}
-
-/** Folds of the hanging fabric at one point of the torso, meters. */
-function torsoFold(f: GarmentPattern, x: number, y: number, z: number): number {
-  const sx = x < 0 ? -1 : 1;
-  const ax = Math.abs(x);
-  let offset = 0;
-  // Creases running from the armpits towards the belly
-  for (let k = 0; k < 4; k++) {
-    const angle = [0.42, 0.86, 1.22, -0.5][k] + sx * 0.06 * (k + 1);
-    const fromX = f.chest * 0.97 - ax;
-    const down = f.armpitY + 0.015 - k * 0.012 - y;
-    const along = fromX * Math.cos(angle) + down * Math.sin(angle);
-    const beside = -fromX * Math.sin(angle) + down * Math.cos(angle) + 0.05 * along * along * 4;
-    const strength = 0.01 * (1 + 0.4 * Math.sin(k * 2.1 + sx * 1.7 + z * 15));
-    offset += strength * bell(beside, 0.0145) * smoothstep(-0.01, 0.05, along) * bell(along, k === 3 ? 0.1 : 0.17);
-  }
-  // Drape: soft vertical waves that grow towards the hem
-  const around = Math.atan2(z * 2, x);
-  const hang = 1 - smoothstep(0, f.armpitY * 1.05, y);
-  offset += 0.0072 * hang * (Math.sin(6 * around + 2.2 * Math.sin(y * 5) + 0.6) + 0.45 * Math.sin(11 * around - y * 7));
-  // Loose crumples everywhere
-  offset += 0.0021 * Math.sin(x * 23 + y * 31 + 1 + 2 * z) * Math.sin(y * 27 - x * 11 + z * 19);
-  // Fabric bunching above a ribbed hem
-  if (f.hemRib) offset += 0.006 * bell(y - 0.035, 0.035) * (0.6 + 0.4 * Math.sin(9 * around + 1));
-  // Calm near the shoulder seam and the neckline, where the collar has to sit
-  const top = lerp(f.neckY - 0.02, f.shoulder[1], smoothstep(0.03, f.shoulder[0], ax)) - (z > 0 ? f.neckDrop * bell(ax, f.neckWidth * 0.8) : 0);
-  return offset * (1 - 0.9 * smoothstep(top - 0.09, top - 0.01, y));
-}
-
-function finishTorso(f: GarmentPattern, front: Grid, back: Grid): void {
-  displace([front, back], (g, i, j) => torsoFold(f, ...pointOf(g, i, j)));
-  for (const g of [front, back]) {
-    const middle = TORSO_COLS / 2;
-    for (let j = 0; j < g.rows; j++) {
-      for (let i = 0; i < g.cols; i++) {
-        const p = j * g.cols + i;
-        const [x, y] = pointOf(g, i, j);
-        // U = distance along the fabric from the center line, so prints are not stretched around the sides
-        let length = 0;
-        for (let k = middle; k !== i; k += Math.sign(i - middle)) {
-          const a = pointOf(g, k, j);
-          const b = pointOf(g, k + Math.sign(i - middle), j);
-          length += Math.hypot(a[0] - b[0], a[2] - b[2]);
-        }
-        g.uv[p * 2] = length * Math.sign(i - middle);
-        g.uv[p * 2 + 1] = y;
-        const armpit = Math.hypot(Math.abs(x) - f.chest, y - f.armpitY + 0.02);
-        g.shade[p] *= 1 - 0.24 * bell(armpit, 0.07);
-      }
-    }
-  }
-}
-
-// ---------- Sleeves ----------
-
-const SLEEVE_COLS = 72;
-
-type Point2 = [number, number];
-
-const bezier = (a: Point2, b: Point2, c: Point2, d: Point2, t: number): Point2 => {
-  const s = 1 - t;
-  const at = (k: 0 | 1) => s ** 3 * a[k] + 3 * s * s * t * b[k] + 3 * s * t * t * c[k] + t ** 3 * d[k];
-  return [at(0), at(1)];
-};
-const between = (a: Point2, b: Point2, t: number): Point2 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
-
-const isLongSleeve = (f: GarmentPattern) => f.cuffOuter[1] < 0.25;
-
-/** One ring of the sleeve. t: 0 = armhole, 1 = cuff. Angle 0 = outer edge, +-PI = inner edge. */
-function sleevePoint(f: GarmentPattern, side: 1 | -1, t: number, angle: number): Vec3 {
-  // The tube starts a little inside the body, which hides the joint.
-  // It leaves the body along the shoulder line, so shoulder and sleeve form one slope.
-  const slope = (f.neckY - f.shoulder[1]) / (f.shoulder[0] - f.neckWidth);
-  const onShoulder = (dx: number, lift: number): Point2 => [f.shoulder[0] + dx, f.shoulder[1] - dx * slope + lift];
-  const outer = bezier(onShoulder(-0.045, -0.016), onShoulder(0.03, 0.012), between(f.cuffOuter, f.outerBend, 0.667), f.cuffOuter, t);
-  const armpit: Point2 = [f.chest - 0.035, f.armpitY + 0.004];
-  const inner = bezier(armpit, between(armpit, f.innerBend, 0.667), between(f.cuffInner, f.innerBend, 0.667), f.cuffInner, t);
-  const mid = (1 + Math.cos(angle)) / 2;
-  const depth = lerp(f.sleeveDepth[0], f.sleeveDepth[1], smoothstep(0, 1, t)) * lerp(0.78, 1, smoothstep(0, 0.25, t));
-  return [
-    side * lerp(inner[0], outer[0], mid),
-    lerp(inner[1], outer[1], mid),
-    // Seen from outside, the right-hand side of the left sleeve is the back of the garment.
-    -side * depth * Math.sin(angle),
-  ];
-}
-
-function buildSleeve(f: GarmentPattern, side: 1 | -1): Grid {
-  const rows = isLongSleeve(f) ? 110 : 56;
-  const cols = SLEEVE_COLS + 1;
-  const angleOf = (i: number) => (i === SLEEVE_COLS ? -Math.PI : (i / SLEEVE_COLS) * TAU - Math.PI);
-  const g = createGrid(cols, rows, (i, j) => {
-    const [x, y, z] = sleevePoint(f, side, 1 - j / (rows - 1), angleOf(i));
-    return [x, y, Math.abs(z) < 1e-9 ? 0 : z];
-  });
-
-  const middle = SLEEVE_COLS / 2;
-  const length = new Float32Array(rows); // from the cuff up, along the outer edge
-  for (let j = 1; j < rows; j++) length[j] = length[j - 1] + distance(pointOf(g, middle, j), pointOf(g, middle, j - 1));
-  const total = length[rows - 1];
-
-  displace([g], (_, i, j) => {
-    const angle = angleOf(i);
-    const inner = (1 - Math.cos(angle)) / 2;
-    const fromTop = total - length[j];
-    const t = fromTop / total;
-    let offset = 0.0055 * inner * Math.sin(fromTop * 150 + 2 * Math.sin(angle)) * bell(fromTop - 0.05, 0.09);
-    offset += 0.003 * Math.sin(3 * angle + fromTop * 14 + side) * smoothstep(0.1, 0.5, t);
-    if (isLongSleeve(f)) {
-      offset += 0.0046 * (0.25 + 0.75 * inner) * Math.sin(fromTop * 118 + 2.4 * Math.sin(angle + side)) * bell(t - 0.52, 0.16);
-      offset += 0.0042 * Math.sin(length[j] * 150 + 1.2 * Math.sin(2 * angle)) * bell(length[j] - 0.03, 0.055);
-    }
-    return offset * smoothstep(0, 0.05, t);
-  });
-
-  for (let j = 0; j < rows; j++) {
-    // V is measured along the arm, not along the slanted rings near the armpit, so prints sit straight.
-    const here = pointOf(g, middle, j);
-    const above = pointOf(g, middle, Math.min(rows - 1, j + 1));
-    const below = pointOf(g, middle, Math.max(0, j - 1));
-    const axis = [0, 1, 2].map((k) => (above[k] - below[k]) / distance(above, below));
-    const straighten = smoothstep(0.05, 0.3, length[j] / total);
-    for (const step of [1, -1]) {
-      let around = 0;
-      for (let i = middle; i >= 0 && i < cols; i += step) {
-        if (i !== middle) around += distance(pointOf(g, i, j), pointOf(g, i - step, j));
-        const p = j * cols + i;
-        g.uv[p * 2] = around * step;
-        const [x, y, z] = pointOf(g, i, j);
-        const slant = (x - here[0]) * axis[0] + (y - here[1]) * axis[1] + (z - here[2]) * axis[2];
-        g.uv[p * 2 + 1] = length[j] + slant * straighten;
-        const inner = (1 - Math.cos(angleOf(i))) / 2;
-        const nearBody = bell(total - length[j], 0.1);
-        g.shade[p] *= 1 - 0.14 * inner - 0.16 * inner * nearBody;
-      }
-    }
-  }
-  return g;
-}
-
-// ---------- Bands, collars, pocket ----------
+/** Keeps the projection calm next to the middle of the print, where cloth height means little */
+const WRAP_SOFTNESS = 0.0009;
 
 /**
- * A soft strip along a line of points: collar, hem band, cuff, folded collar leaf, pocket edge.
- * `up` gives the direction and length of the strip at each point; its cross section is a flat oval.
+ * Where a point of the garment lies on a print, in meters from its middle. The print wraps around the body like real cloth
+ * instead of stretching along the sides. The shader below does the same.
  */
-function buildStrip(line: Vec3[], up: (index: number) => Vec3, thickness: number, closed: boolean): Grid {
-  const around = 16;
-  const n = line.length;
-  const g = createGrid(n + (closed ? 1 : 0), around + 1, (i, j) => {
-    const at = i % n;
-    const p = line[at];
-    const prev = line[closed ? (at - 1 + n) % n : Math.max(0, at - 1)];
-    const next = line[closed ? (at + 1) % n : Math.min(n - 1, at + 1)];
-    const t: Vec3 = [next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]];
-    const u = up(at);
-    const cross: Vec3 = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]];
-    const len = Math.hypot(...cross) || 1;
-    const end = closed ? 1 : smoothstep(-0.5, 2, Math.min(at, n - 1 - at));
-    const angle = ((j % around) / around) * TAU;
-    const rise = 0.5 - 0.5 * Math.cos(angle);
-    const flat = Math.sign(Math.sin(angle)) * Math.pow(Math.abs(Math.sin(angle)), 0.6) * thickness * end;
-    return [0, 1, 2].map((k) => p[k] + u[k] * rise + (cross[k] / len) * flat) as Vec3;
-  });
-  let along = 0;
-  for (let i = 0; i < g.cols; i++) {
-    if (i) along += distance(line[i % n], line[i - 1]);
-    const height = Math.hypot(...up(i % n));
-    for (let j = 0; j < g.rows; j++) {
-      const p = j * g.cols + i;
-      g.uv[p * 2] = along;
-      g.uv[p * 2 + 1] = height * (0.5 - 0.5 * Math.cos((j / around) * TAU));
-    }
+function onPrint(layer: PrintLayer3D, axes: [Vec3, Vec3], point: Vec3): [number, number, number] {
+  const offset = minus(point, layer.point);
+  const x = dot(offset, axes[0]);
+  const y = dot(offset, axes[1]);
+  const z = dot(offset, layer.normal);
+  const wrap = Math.sqrt(1 + (z * z) / (x * x + y * y + WRAP_SOFTNESS));
+  return [x * wrap, y * wrap, z];
+}
+
+const SHADER_VERTEX_HEAD = /* glsl */ `
+attribute vec3 cloth;
+varying vec3 vClothPos;
+varying vec3 vClothNormal;
+varying vec3 vCloth;`;
+
+const SHADER_VERTEX_BODY = /* glsl */ `
+vClothPos = position;
+vClothNormal = normal;
+vCloth = cloth;`;
+
+const SHADER_FRAGMENT_HEAD = /* glsl */ `
+varying vec3 vClothPos;
+varying vec3 vClothNormal;
+varying vec3 vCloth;
+#if PRINT_COUNT > 0
+uniform sampler2D uPrintMap[PRINT_COUNT];
+uniform mat4 uPrintMatrix[PRINT_COUNT];
+uniform vec4 uPrintSize[PRINT_COUNT]; // 1 / width, 1 / height, reach in depth, opacity
+uniform vec2 uPrintLook[PRINT_COUNT]; // blend strength, selected
+
+vec3 layInk(vec3 below, vec3 fabric, sampler2D map, mat4 toPrint, vec4 size, vec2 look, float outside, float gap) {
+  vec3 p = (toPrint * vec4(vClothPos, 1.0)).xyz;
+  float facing = (mat3(toPrint) * normalize(vClothNormal)).z;
+  vec2 uv = p.xy * sqrt(1.0 + p.z * p.z / (dot(p.xy, p.xy) + ${WRAP_SOFTNESS})) * size.xy + 0.5;
+  vec2 dx = dFdx(uv);
+  vec2 dy = dFdy(uv);
+  vec2 fromEdge = (0.5 - abs(uv - 0.5)) / max(abs(dx) + abs(dy), vec2(1e-5)); // pixels
+  float seen = outside * smoothstep(-0.25, -0.08, facing) * (1.0 - smoothstep(size.z * 0.92, size.z, abs(p.z)));
+  float inside = clamp(fromEdge.x + 0.5, 0.0, 1.0) * clamp(fromEdge.y + 0.5, 0.0, 1.0);
+  if (seen * inside <= 0.0) return below;
+  vec4 ink = textureGrad(map, uv, dx, dy);
+  vec3 color = clamp(ink.rgb / max(ink.a, 0.001), 0.0, 1.0);
+  color = mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), step(0.04045, color)); // sRGB to linear
+  // DTG ink sinks between the threads: tiny gaps let the fabric through.
+  color = mix(color, fabric, 0.18 * look.x * gap);
+  vec3 result = mix(below, color, ink.a * seen * inside * size.w);
+  if (look.y > 0.5) {
+    vec2 along = fract(uv / max(size.xy, vec2(1e-4)) * 60.0);
+    float dash = step(0.45, fromEdge.x < fromEdge.y ? along.y : along.x);
+    result = mix(result, mix(vec3(0.0, 0.3, 0.27), vec3(1.0), dash), seen * (1.0 - smoothstep(1.4, 2.2, min(fromEdge.x, fromEdge.y))));
   }
-  computeNormals([g]);
-  return g;
+  return result;
 }
+#endif`;
 
-/** Bottom edge of the torso as a closed loop, counter-clockwise seen from below. */
-function hemLoop(front: Grid, back: Grid): Vec3[] {
-  const loop: Vec3[] = [];
-  for (let i = 0; i < front.cols - 1; i++) loop.push(pointOf(front, i, 0));
-  for (let i = 0; i < back.cols - 1; i++) loop.push(pointOf(back, i, 0));
-  return loop;
-}
-
-function sleeveLoop(sleeve: Grid): Vec3[] {
-  return Array.from({ length: sleeve.cols - 1 }, (_, i) => pointOf(sleeve, i, 0));
-}
-
-/** Neckline as a loop starting at the front center, going over the left shoulder (+X) to the back. */
-function neckLoop(f: GarmentPattern, count: number): Vec3[] {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * TAU;
-    const forward = Math.cos(angle);
-    return [
-      f.neckWidth * Math.sin(angle),
-      f.neckY - neckCurve(Math.abs(forward)) * (forward > 0 ? f.neckDrop : 0.02),
-      f.neckDepth * forward,
-    ];
-  });
-}
-
-/** Depth of the front panel at (x, y), so pocket, placket and cords can lie on the folds. */
-function frontDepth(front: Grid, x: number, y: number): number {
-  let best = Infinity;
-  let depth = 0;
-  for (let p = 0; p < front.pos.length; p += 3) {
-    const d = (front.pos[p] - x) ** 2 + (front.pos[p + 1] - y) ** 2;
-    if (d < best) {
-      best = d;
-      depth = front.pos[p + 2];
-      const nz = Math.max(0.3, front.normal[p + 2]);
-      depth -= (front.normal[p] * (x - front.pos[p]) + front.normal[p + 1] * (y - front.pos[p + 1])) / nz;
-    }
-  }
-  return depth;
-}
-
-/** A piece of fabric sewn onto the front. halfWidth: right half at height t (0 = bottom, 1 = top). */
-function buildFrontPatch(
-  front: Grid,
-  bottom: number,
-  top: number,
-  halfWidth: (t: number) => number,
-  thickness: number,
-): Grid {
-  const cols = 33;
-  const rows = 29;
-  const g = createGrid(cols, rows, (i, j) => {
-    const t = j / (rows - 1);
-    const across = (i / (cols - 1)) * 2 - 1;
-    const x = across * halfWidth(t);
-    const y = lerp(bottom, top, t);
-    const edge = Math.min(smoothstep(0, 0.09, 1 - Math.abs(across)), smoothstep(0, 0.09, t), smoothstep(0, 0.09, 1 - t));
-    return [x, y, frontDepth(front, x, y) - 0.002 + (thickness + 0.002) * edge];
-  });
-  for (let p = 0; p < cols * rows; p++) {
-    g.uv[p * 2] = g.pos[p * 3];
-    g.uv[p * 2 + 1] = g.pos[p * 3 + 1];
-    const i = p % cols;
-    const j = Math.floor(p / cols);
-    if (!i || !j || i === cols - 1 || j === rows - 1) g.shade[p] = 0.72;
-  }
-  computeNormals([g]);
-  return g;
-}
-
-/** Hood lying on the back: a soft roll around the neck that turns into a bag behind it. */
-function buildHood(f: GarmentPattern): Grid {
-  const cols = 97;
-  const rows = 41;
-  const line = neckLoop(f, cols - 1);
-  const g = createGrid(cols, rows, (i, j) => {
-    // The hood wraps from outside in as seen from above; rows go from its lower outer edge to the neckline.
-    const at = i % (cols - 1);
-    const p = line[at];
-    const angle = (at / (cols - 1)) * TAU;
-    const back = (1 - Math.cos(angle)) / 2;
-    const s = 1 - j / (rows - 1);
-    const rise = lerp(0.036, 0.062, smoothstep(0, 0.45, back)) + 0.018 * smoothstep(0.7, 1, back);
-    const reach = lerp(0.03, 0.05, smoothstep(0.1, 0.5, back)) + 0.05 * smoothstep(0.55, 1, back);
-    const fall = lerp(0.03, 0.045, back) + 0.15 * smoothstep(0.5, 1, back) ** 1.8;
-    const turn = s * Math.PI * 1.02;
-    const out = (reach * (1 - Math.cos(turn))) / 2;
-    const up = rise * Math.sin(Math.min(Math.PI, turn * 1.15)) - fall * smoothstep(0.45, 1, s) ** 1.4;
-    const crumple = 0.0045 * Math.sin(angle * 5 + s * 9) * Math.sin(s * Math.PI) + 0.004 * bell(angle - Math.PI, 0.05) * s;
-    const nx = Math.sin(angle);
-    const nz = Math.cos(angle);
-    const taper = 1 - 0.3 * s * s * smoothstep(0.5, 0.9, back);
-    return [(p[0] + nx * (out - 0.006 + crumple)) * taper, p[1] + up - 0.004, p[2] + nz * (out - 0.006 + crumple)];
-  });
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const p = j * cols + i;
-      g.uv[p * 2] = (i / (cols - 1)) * 0.75;
-      g.uv[p * 2 + 1] = (j / (rows - 1)) * 0.24;
-      g.shade[p] = lerp(0.62, 1, smoothstep(0, 0.35, 1 - j / (rows - 1)));
-    }
-  }
-  computeNormals([g]);
-  return g;
-}
-
-// ---------- Whole garment ----------
-
-/** Piece without prints */
-interface TrimPart {
-  grid: Grid;
-  fabric: FabricKind;
-  /** Buttons and cords are smoother and a bit darker than the cloth */
-  tone?: number;
-}
-
-/** Size of a print area and where the usual print positions are, meters. */
-interface ZoneSpec {
-  width: number;
-  height: number;
-  /** Height of the lowest edge */
-  bottom: number;
-  center: { y: number; maxWidth: number; maxHeight: number };
-  stitches: number[];
-}
-
-interface GarmentModel {
-  fabric: FabricKind;
-  zones: Record<PrintZoneId, { grid: Grid; spec: ZoneSpec }>;
-  trims: TrimPart[];
-  leftChestY: number;
-}
-
-function buildGarment(shape: BlankShapeType): GarmentModel {
-  const f = PATTERNS[shape];
-  const section = crossSection(f.depth / f.chest);
-  const front = buildTorsoPanel(f, 1, section);
-  const back = buildTorsoPanel(f, -1, section);
-  finishTorso(f, front, back);
-  const left = buildSleeve(f, 1);
-  const right = buildSleeve(f, -1);
-  const trims: TrimPart[] = [];
-
-  const hem = hemLoop(front, back);
-  if (f.hemRib) {
-    trims.push({ fabric: 'rib', grid: buildStrip(hem, (i) => [-hem[i][0] * 0.05, -f.hemRib, -hem[i][2] * 0.08], 0.005, true) });
-  } else {
-    trims.push({ fabric: f.fabric, grid: buildStrip(hem, () => [0, 0.012, 0], 0.0016, true) });
-  }
-  for (const sleeve of [left, right]) {
-    const loop = sleeveLoop(sleeve);
-    const center = [0, 1, 2].map((k) => loop.reduce((sum, p) => sum + p[k], 0) / loop.length) as Vec3;
-    const above = pointOf(sleeve, SLEEVE_COLS / 2, 6);
-    const edge = pointOf(sleeve, SLEEVE_COLS / 2, 0);
-    const len = distance(above, edge);
-    const down = [0, 1, 2].map((k) => (edge[k] - above[k]) / len) as Vec3;
-    const length = f.cuffRib || -0.01;
-    trims.push({
-      fabric: f.cuffRib ? 'rib' : f.fabric,
-      grid: buildStrip(
-        loop,
-        (i) => [0, 1, 2].map((k) => down[k] * length + (f.cuffRib ? (center[k] - loop[i][k]) * 0.1 : 0)) as Vec3,
-        f.cuffRib ? 0.0035 : 0.0016,
-        true,
-      ),
-    });
-  }
-
-  if (shape === 'hoodie') addHoodieParts(f, front, trims);
-  else if (shape === 'polo') addPoloParts(f, front, trims);
-  else {
-    const line = neckLoop(f, 120);
-    const height = shape === 'sweater' ? 0.025 : shape === 'oversize-tee' ? 0.023 : 0.019;
-    trims.push({
-      fabric: 'rib',
-      grid: buildStrip(line, (i) => collarUp(f, line[i], height), shape === 'sweater' ? 0.0045 : 0.0034, true),
-    });
-  }
-
-  const torso = (grid: Grid): ZoneSpec => {
-    const size = zoneExtent(grid);
-    return {
-      ...size,
-      center: { y: f.armpitY - (f.hemRib ? 0.0 : 0.02), maxWidth: f.chest * 1.2, maxHeight: f.hemRib ? 0.27 : 0.36 },
-      stitches: f.hemRib ? [0.004] : [0.02, 0.026],
-    };
-  };
-  const sleeveSpec = (grid: Grid): ZoneSpec => {
-    const long = isLongSleeve(f);
-    const length = grid.uv[((grid.rows - 1) * grid.cols + SLEEVE_COLS / 2) * 2 + 1];
-    return {
-      ...zoneExtent(grid),
-      center: { y: length * (long ? 0.7 : 0.44), maxWidth: long ? 0.085 : 0.1, maxHeight: long ? 0.2 : 0.1 },
-      stitches: f.cuffRib ? [0.004] : [0.018, 0.024],
-    };
-  };
-  const backSpec = torso(back);
-  const frontSpec = torso(front);
-  if (shape === 'polo') {
-    // Below the button placket
-    frontSpec.center.y -= 0.075;
-    frontSpec.center.maxHeight = 0.28;
-  }
-  // The hood covers the top of the back.
-  if (shape === 'hoodie') backSpec.center.y -= 0.045;
-  return {
-    fabric: f.fabric,
-    zones: {
-      front: { grid: front, spec: frontSpec },
-      back: { grid: back, spec: backSpec },
-      'left-sleeve': { grid: left, spec: sleeveSpec(left) },
-      'right-sleeve': { grid: right, spec: sleeveSpec(right) },
-    },
-    trims,
-    leftChestY: f.armpitY + 0.035,
-  };
-}
-
-/** Square-ish area that holds the whole piece, centered on its middle line. */
-function zoneExtent(grid: Grid): { width: number; height: number; bottom: number } {
-  let halfWidth = 0;
-  let bottom = Infinity;
-  let top = -Infinity;
-  for (let p = 0; p < grid.uv.length; p += 2) {
-    halfWidth = Math.max(halfWidth, Math.abs(grid.uv[p]));
-    bottom = Math.min(bottom, grid.uv[p + 1]);
-    top = Math.max(top, grid.uv[p + 1]);
-  }
-  return { width: halfWidth * 2, height: top - bottom, bottom };
-}
-
-/** Collar direction: up and towards the neck. */
-function collarUp(f: GarmentPattern, p: Vec3, height: number): Vec3 {
-  const inward = 0.55 * height;
-  return [(-p[0] / f.neckWidth) * inward, height * 0.9, (-p[2] / f.neckDepth) * inward];
-}
-
-function addPoloParts(f: GarmentPattern, front: Grid, trims: TrimPart[]): void {
-  const count = 121;
-  const loop = neckLoop(f, 360);
-  // Open at the front: the collar runs from just left of the placket around the neck to just right of it.
-  const gap = 12;
-  const line = Array.from({ length: count }, (_, i) => loop[Math.round(gap + ((360 - 2 * gap) * i) / (count - 1))]);
-  trims.push({ fabric: 'rib', grid: buildStrip(line, (i) => collarUp(f, line[i], 0.03), 0.003, false) });
-
-  const fold = line.map((p) => {
-    const up = collarUp(f, p, 0.029);
-    return [p[0] + up[0], p[1] + up[1], p[2] + up[2]] as Vec3;
-  });
-  trims.push({
-    fabric: 'pique',
-    grid: buildStrip(
-      fold,
-      (i) => {
-        const tip = Math.abs((i / (count - 1)) * 2 - 1); // 0 = back, 1 = front points
-        const length = 0.052 + 0.026 * smoothstep(0.72, 1, tip);
-        const p = line[i];
-        const out = 0.66 * length;
-        return [(p[0] / f.neckWidth) * out + Math.sign(p[0]) * 0.012 * smoothstep(0.85, 1, tip), -0.74 * length, (p[2] / f.neckDepth) * out];
-      },
-      0.0032,
-      false,
-    ),
-  });
-
-  const top = f.neckY - f.neckDrop - 0.004;
-  trims.push({ fabric: 'pique', grid: buildFrontPatch(front, top - 0.14, top, () => 0.0155, 0.0035) });
-  for (const y of [top - 0.045, top - 0.1]) {
-    const z = frontDepth(front, 0, y) + 0.003;
-    trims.push({
-      fabric: 'jersey',
-      tone: 0.8,
-      grid: withFlatNormals(
-        createGrid(21, 5, (i, j) => {
-          const angle = (i / 20) * TAU;
-          const r = [0.0058, 0.0058, 0.0052, 0.0034, 0][j];
-          return [Math.cos(angle) * r, y + Math.sin(angle) * r, z + [0, 0.002, 0.0028, 0.0022, 0.002][j]];
-        }),
-      ),
-    });
-  }
-}
-
-const withFlatNormals = (g: Grid): Grid => {
-  computeNormals([g]);
-  return g;
-};
-
-function addHoodieParts(f: GarmentPattern, front: Grid, trims: TrimPart[]): void {
-  trims.push({ fabric: 'fleece', grid: buildHood(f) });
-  trims.push({
-    fabric: 'fleece',
-    grid: buildFrontPatch(front, 0.004, 0.205, (t) => lerp(0.165, 0.098, smoothstep(0.42, 1, t)), 0.009),
-  });
-  for (const side of [-1, 1]) {
-    const startY = f.neckY - f.neckDrop + 0.012;
-    const rings = 30;
-    const path = Array.from({ length: rings }, (_, j) => {
-      const t = 1 - j / (rings - 1);
-      const x = side * (0.026 + 0.012 * Math.sin(t * 2.4));
-      const y = startY - t * (side > 0 ? 0.17 : 0.155);
-      const lift = lerp(0.034, 0.005, smoothstep(0, 0.3, t));
-      return [x, y, frontDepth(front, x, Math.min(y, startY - 0.02)) + lift] as Vec3;
-    });
-    trims.push({
-      fabric: 'rib',
-      tone: 0.94,
-      grid: withFlatNormals(
-        createGrid(13, rings, (i, j) => {
-          const angle = (i / 12) * TAU;
-          const r = j === 0 ? 0.001 : j < 4 ? 0.0046 : 0.0034;
-          return [path[j][0] + Math.cos(angle) * r, path[j][1], path[j][2] - Math.sin(angle) * -r];
-        }),
-      ),
-    });
-  }
-}
+const shaderInk = (count: number) => /* glsl */ `
+float outside = gl_FrontFacing ? smoothstep(0.35, 0.65, vCloth.y) : 0.0;
+vec3 fabric = diffuseColor.rgb;
+float threadGap = clamp((texture2D(roughnessMap, vRoughnessMapUv).g - 0.82) / 0.18, 0.0, 1.0);
+${Array.from(
+  { length: count },
+  (_, i) =>
+    `diffuseColor.rgb = layInk(diffuseColor.rgb, fabric, uPrintMap[${i}], uPrintMatrix[${i}], uPrintSize[${i}], uPrintLook[${i}], outside, threadGap);`,
+).join('\n')}
+// Two lines of thread along a folded edge
+float toEdge = vCloth.z * 50.0; // millimeters
+float pixel = max(fwidth(toEdge), 0.05);
+vec2 thread = (1.0 - smoothstep(0.35, 0.35 + pixel, abs(vec2(toEdge) - vec2(19.0, 24.5)))) * min(1.0, 0.9 / pixel);
+float dash = smoothstep(0.2, 0.35, abs(fract((vRoughnessMapUv.x + vRoughnessMapUv.y) * 26.0) - 0.5));
+diffuseColor.rgb *= 1.0 - (thread.x + thread.y) * mix(0.16, 0.42, dash) - 0.1 * (1.0 - smoothstep(0.0, 1.5 + pixel, abs(toEdge - 27.0)));
+float shade = smoothstep(0.0, 0.95, vCloth.x);
+diffuseColor.rgb *= mix(0.34, 1.0, shade) * (gl_FrontFacing ? 1.0 : 0.6);`;
 
 // ==================== STUDIO ====================
 
-interface ZoneState {
-  mesh: Three;
-  canvas: HTMLCanvasElement;
-  texture: Three;
-  spec: ZoneSpec;
-}
+/** [azimuth, polar, distance, target x, target y] */
+type View = number[];
 
-const ZONE_AZIMUTH: Record<PrintZoneId, number> = {
-  front: 0,
-  back: Math.PI,
-  'left-sleeve': Math.PI * 0.42,
-  'right-sleeve': -Math.PI * 0.42,
-};
+const CAMERA_FOV = 28;
+/** A finger that moved less than this (pixels) tapped, it did not drag. */
+const TAP_DISTANCE = 6;
 
-const DEFAULT_PRESET: Record<PrintZoneId, PrintPresetPosition> = {
+const DEFAULT_SPOT: Record<GarmentArea, PrintSpot> = {
   front: 'center',
   back: 'center',
   'left-sleeve': 'sleeve-center',
   'right-sleeve': 'sleeve-center',
+  hood: 'hood-left',
 };
 
-const CAMERA_FOV = 30;
+/** Tried in this order when one more print is added to an area */
+const AREA_SPOTS: Record<GarmentArea, PrintSpot[]> = {
+  front: ['center', 'belly', 'left-chest', 'right-chest'],
+  back: ['center', 'nape'],
+  'left-sleeve': ['sleeve-center', 'sleeve-top', 'sleeve-cuff'],
+  'right-sleeve': ['sleeve-center', 'sleeve-top', 'sleeve-cuff'],
+  hood: ['hood-left', 'hood-right', 'hood-back'],
+};
 
 export class ItsmeGarment3DStudio {
   private kit: ThreeKit | null = null;
@@ -980,31 +469,39 @@ export class ItsmeGarment3DStudio {
   private camera: Three = null;
   private controls: Three = null;
   private lights: Three = null;
-  private garment: Three = null;
+  private floor: Three = null;
   private raycaster: Three = null;
+  private group: Three = null;
+  private surfaces: Three[] = [];
   private materials: Three[] = [];
   private fabricTextures = new Map<FabricKind, { normal: Three; roughness: Three }>();
-  private zones: Partial<Record<PrintZoneId, ZoneState>> = {};
-  private model: GarmentModel | null = null;
-
-  private readonly prints: Record<PrintZoneId, PrintLayer3D[]> = {
-    front: [],
-    back: [],
-    'left-sleeve': [],
-    'right-sleeve': [],
+  private printTextures = new Map<PrintImage, Three>();
+  private printUniforms = {
+    uPrintMap: { value: [] as Three[] },
+    uPrintMatrix: { value: [] as Three[] },
+    uPrintSize: { value: [] as Three[] },
+    uPrintLook: { value: [] as Three[] },
   };
-  private readonly activeLayer: Record<PrintZoneId, number> = { front: 0, back: 0, 'left-sleeve': 0, 'right-sleeve': 0 };
-  private activeZone: PrintZoneId = 'front';
+
+  private garment: Garment | null = null;
+  private readonly garments = new Map<string, Promise<Garment>>();
+  private garmentKey = '';
+  private buildVersion = 0;
+
+  /** Bottom one first */
+  private prints: PrintLayer3D[] = [];
+  private selected: PrintLayer3D | null = null;
+  private areas: GarmentArea[] = GARMENT_AREAS;
   private fabricHex = '#f4f5f7';
   private preset: BlankGarmentPreset | null = null;
-  private presetVersion = 0;
   private mode: 'orbit' | 'drag-print' = 'orbit';
-  private drag: { zone: PrintZoneId; pointerId: number; dx: number; dy: number } | null = null;
-  private tween: { start: number; from: number[]; to: number[] } | null = null;
+  /** x, y: from the finger to the middle of the print on the screen */
+  private drag: { pointerId: number; x: number; y: number } | null = null;
+  private tap: { pointerId: number; x: number; y: number } | null = null;
+  private tween: { start: number; from: View; to: View } | null = null;
 
-  private readonly dirtyZones = new Set<PrintZoneId>();
-  private readonly scratch = document.createElement('canvas');
-  private threadGaps: HTMLCanvasElement | null = null;
+  private printsDirty = true;
+  private capturing = false;
   private frame = 0;
   private resizeObserver: ResizeObserver | null = null;
   private disposed = false;
@@ -1016,7 +513,7 @@ export class ItsmeGarment3DStudio {
 
   // ---------- Life cycle ----------
 
-  /** Downloads Three.js and shows the garment. Rejects when both CDNs or WebGL are unavailable. */
+  /** Downloads Three.js and shows the garment. Rejects when both CDNs, the model or WebGL are unavailable. */
   async init(): Promise<void> {
     if (this.renderer) return;
     const kit = await loadThree();
@@ -1026,12 +523,14 @@ export class ItsmeGarment3DStudio {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // the only one that follows shadow.radius
     const el: HTMLCanvasElement = this.renderer.domElement;
     el.style.display = 'block';
     this.container.appendChild(el);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.05, 20);
+    this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 12);
     this.raycaster = new THREE.Raycaster();
     this.addLights();
 
@@ -1039,8 +538,8 @@ export class ItsmeGarment3DStudio {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
-    this.controls.minPolarAngle = Math.PI * 0.2;
-    this.controls.maxPolarAngle = Math.PI * 0.72;
+    this.controls.minPolarAngle = Math.PI * 0.1;
+    this.controls.maxPolarAngle = Math.PI * 0.78;
     this.controls.autoRotateSpeed = 2.4;
     this.controls.addEventListener('change', this.requestRender);
     this.controls.addEventListener('start', this.stopTween);
@@ -1052,10 +551,11 @@ export class ItsmeGarment3DStudio {
     this.container.addEventListener('pointercancel', this.onPointerEnd);
     el.addEventListener('webglcontextrestored', this.requestRender);
 
+    await this.buildGarment();
+    if (this.disposed) return;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
     this.resize();
-    await this.buildModel();
     this.placeCamera(this.viewOf('front'));
   }
 
@@ -1069,17 +569,15 @@ export class ItsmeGarment3DStudio {
     this.container.removeEventListener('pointercancel', this.onPointerEnd);
     if (!this.renderer) return;
     this.controls.dispose();
-    this.clearModel();
-    this.scene.traverse((node: Three) => {
-      node.geometry?.dispose();
-      node.material?.map?.dispose();
-      node.material?.dispose();
-    });
+    this.clearGarment();
+    this.floor.geometry.dispose();
+    this.floor.material.map.dispose();
+    this.floor.material.dispose();
     for (const { normal, roughness } of this.fabricTextures.values()) {
       normal.dispose();
       roughness.dispose();
     }
-    this.fabricTextures.clear();
+    this.printTextures.forEach((texture) => texture.dispose());
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
@@ -1094,18 +592,27 @@ export class ItsmeGarment3DStudio {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.controls.minDistance = 0.5;
+    this.controls.minDistance = 0.35;
     this.controls.maxDistance = this.fitDistance() * 1.7;
     this.requestRender();
   }
 
   // ---------- Garment ----------
 
-  /** Switches the garment and keeps color and prints. Prints return to the usual position of the new shape. */
+  /**
+   * Switches the garment and keeps color and prints. Prints stay on their usual position, or on the same place of the new
+   * shape when they were moved by hand. Rejects when the model could not be downloaded; the old garment stays.
+   */
   async setBlankType(preset: BlankGarmentPreset): Promise<void> {
-    const changed = this.preset?.shapeType !== preset.shapeType || this.preset?.customGlbUrl !== preset.customGlbUrl;
     this.preset = preset;
-    if (this.renderer && changed) await this.buildModel();
+    const hasHood = Boolean(GARMENT_MODELS[preset.shapeType]?.hoodFrom);
+    this.areas = GARMENT_AREAS.filter((area) => (area === 'hood' ? hasHood && preset.zones.includes('back') : preset.zones.includes(area)));
+    if (this.renderer) await this.buildGarment();
+  }
+
+  /** Areas of this garment that take prints */
+  getAreas(): GarmentArea[] {
+    return this.areas;
   }
 
   setFabricColor(hex: string): void {
@@ -1113,11 +620,695 @@ export class ItsmeGarment3DStudio {
     this.applyFabricColor();
   }
 
-  /** Turns the garment so the area faces the viewer, and makes it the active one. */
-  focusZone(zone: PrintZoneId): void {
-    this.setActiveZone(zone);
-    if (!this.renderer) return;
-    const to = this.viewOf(zone);
+  /** Turns the garment so the area, or the selected print on it, faces the viewer. */
+  focusArea(area: GarmentArea): void {
+    if (this.renderer) this.glideTo(this.viewOf(area));
+  }
+
+  /** drag-print: touching a print moves it; touching anything else still turns the garment. */
+  setInteractionMode(mode: 'orbit' | 'drag-print'): void {
+    this.mode = mode;
+    this.drag = null;
+    if (this.controls) this.controls.enabled = true;
+    this.redraw();
+  }
+
+  setAutoSpin(enabled: boolean): void {
+    if (!this.controls) return;
+    this.controls.autoRotate = enabled;
+    this.requestRender();
+  }
+
+  // ---------- Prints ----------
+
+  /**
+   * Puts a print on the area. The selected print there is swapped and keeps its place and size; with `addNew` the new one
+   * joins the others. Returns false when the garment already holds MAX_PRINTS prints.
+   */
+  placePrint(area: GarmentArea, asset: PrintAsset3D, addNew = false): boolean {
+    const here = this.prints.filter((layer) => layer.area === area);
+    const current = this.selected?.area === area ? this.selected : here[here.length - 1];
+    if (current && !addNew) {
+      current.asset = asset;
+      if (current.spot) this.moveToSpot(current, current.spot);
+      this.select(current);
+      return true;
+    }
+    if (this.prints.length >= MAX_PRINTS) return false;
+    const layer: PrintLayer3D = {
+      asset,
+      area,
+      spot: DEFAULT_SPOT[area],
+      width: 0.2,
+      rotationDeg: 0,
+      opacity: 1,
+      blendStrength: this.options.blendStrength ?? 0.82,
+      point: [0, 0, 0],
+      facing: [0, 0, 1],
+      normal: [0, 0, 1],
+      up: [0, 1, 0],
+    };
+    // The first usual position that is still free
+    const isFree = (spot: PrintSpot) => {
+      this.moveToSpot(layer, spot);
+      return !here.some((other) => Math.hypot(...minus(other.point, layer.point)) < 0.08);
+    };
+    if (!AREA_SPOTS[area].some((spot) => this.hasSpot(spot) && isFree(spot))) this.moveToSpot(layer, DEFAULT_SPOT[area]);
+    this.prints.push(layer);
+    this.select(layer);
+    return true;
+  }
+
+  /** The print the sliders change */
+  getSelected(): PrintLayer3D | null {
+    return this.selected;
+  }
+
+  /** Selects the topmost print of the area, unless one of its prints is selected already. */
+  selectArea(area: GarmentArea): void {
+    if (this.selected?.area !== area) this.select(this.printsOn(area).pop() || null);
+  }
+
+  printsOn(area: GarmentArea): PrintLayer3D[] {
+    return this.prints.filter((layer) => layer.area === area);
+  }
+
+  updateSelected(look: Partial<PrintLook>): void {
+    const layer = this.selected;
+    if (!layer) return;
+    Object.assign(layer, look);
+    layer.width = clamp(layer.width, PRINT_WIDTH.min, PRINT_WIDTH.max);
+    if (look.width !== undefined) this.settle(layer);
+    this.redraw();
+  }
+
+  removeSelected(): void {
+    const area = this.selected?.area;
+    this.prints = this.prints.filter((layer) => layer !== this.selected);
+    this.select((area && this.printsOn(area).pop()) || null);
+  }
+
+  /** Whether the garment on screen has this usual position */
+  hasSpot(spot: PrintSpot): boolean {
+    const info = GARMENT_MODELS[this.preset?.shapeType || 'oversize-tee'];
+    if (spot.startsWith('hood')) return this.areas.includes('hood');
+    return spot !== 'sleeve-cuff' || Boolean(info.longSleeves);
+  }
+
+  /** Moves the selected print to a usual position and shows it. */
+  applySpot(spot: PrintSpot): void {
+    const layer = this.selected;
+    if (!layer) return;
+    layer.rotationDeg = 0;
+    this.moveToSpot(layer, spot);
+    this.redraw();
+    this.options.onChange?.();
+    if (this.renderer) this.glideTo(this.viewOf(layer.area));
+  }
+
+  // ---------- Snapshot ----------
+
+  /** JPEG data URL. The collage shows front, back and every sleeve or hood with a print; the live view stays untouched. */
+  async captureSnapshotDataUrl(mode: 'current' | 'collage', watermarkText?: string): Promise<string> {
+    if (!this.renderer || !this.garment) throw new Error('Studio is not ready');
+    this.stopTween();
+    const live = this.currentView();
+    const target = this.controls.target.clone();
+    const width = mode === 'current' ? 1200 : 960;
+    const height = 1200;
+    const extra = this.areas.filter((area) => area !== 'front' && area !== 'back' && this.printsOn(area).length);
+    const wholeGarment = (area: GarmentArea): View => {
+      const [azimuth, polar] = this.viewOf(area);
+      const [, , distance, x, y] = this.viewOf('front', width / height);
+      return [azimuth, polar, distance, x, y];
+    };
+    const views = mode === 'current' ? [live] : (['front', 'back', ...extra] as GarmentArea[]).map(wholeGarment);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width * views.length;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d')!;
+    const background = ctx.createLinearGradient(0, 0, 0, height);
+    background.addColorStop(0, '#d9dee5');
+    background.addColorStop(1, '#b4bcc7');
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, canvas.width, height);
+
+    const ratio = this.renderer.getPixelRatio();
+    this.capturing = true;
+    this.printsDirty = true;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    views.forEach((view, i) => {
+      this.placeCamera(view, mode === 'current' ? target : undefined);
+      this.draw();
+      // Copied in the same task, before the browser clears the WebGL buffer
+      ctx.drawImage(this.renderer.domElement, i * width, 0);
+    });
+    this.capturing = false;
+    this.printsDirty = true;
+    this.renderer.setPixelRatio(ratio);
+    this.resize();
+    this.placeCamera(live, target);
+    this.draw();
+
+    if (watermarkText) {
+      ctx.font = '600 30px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(15,23,42,0.7)';
+      ctx.fillText(watermarkText, canvas.width / 2, height - 34);
+    }
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
+
+  // ---------- Internals: scene ----------
+
+  private addLights(): void {
+    const { THREE } = this.kit!;
+    // The lamps turn with the camera, so every side of the garment is lit like the front.
+    this.lights = new THREE.Group();
+    const lamp = (color: number, intensity: number, x: number, y: number, z: number) => {
+      const light = new THREE.DirectionalLight(color, intensity);
+      light.position.set(x, y + 0.35, z);
+      light.target.position.set(0, 0.35, 0);
+      this.lights.add(light, light.target);
+      return light;
+    };
+    // From the side, so folds and seams draw soft shadows
+    const key = lamp(0xfffaf3, 2.35, -1.5, 1.35, 1.35);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.radius = 4;
+    key.shadow.intensity = 0.6;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.006;
+    Object.assign(key.shadow.camera, { left: -0.75, right: 0.75, top: 0.75, bottom: -0.75, near: 0.5, far: 4 });
+    lamp(0xeef4ff, 0.55, 1.9, 0.3, 1.3);
+    lamp(0xffffff, 0.8, 0.6, 1.2, -2);
+    this.scene.add(this.lights);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xa4abb8, 1.2));
+
+    // Soft shadow under the hanging garment
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const glow = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    glow.addColorStop(0, 'rgba(15,23,42,0.26)');
+    glow.addColorStop(1, 'rgba(15,23,42,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 128, 128);
+    this.floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 0.6),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }),
+    );
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.position.y = -0.09;
+    this.scene.add(this.floor);
+  }
+
+  private fabricMaps(kind: FabricKind): { normal: Three; roughness: Three } {
+    const { THREE } = this.kit!;
+    let maps = this.fabricTextures.get(kind);
+    if (!maps) {
+      const canvases = createFabricMaps(kind);
+      const toTexture = (canvas: HTMLCanvasElement) => {
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.setScalar(1 / FABRIC_TILE[kind]);
+        texture.anisotropy = 8;
+        return texture;
+      };
+      maps = { normal: toTexture(canvases.normal), roughness: toTexture(canvases.roughness) };
+      this.fabricTextures.set(kind, maps);
+    }
+    return maps;
+  }
+
+  private createFabricMaterial(kind: FabricKind, printable: boolean): Three {
+    const { THREE } = this.kit!;
+    const maps = this.fabricMaps(kind);
+    const depth = kind === 'rib' ? 0.8 : 0.34;
+    const material = new THREE.MeshPhysicalMaterial({
+      side: THREE.DoubleSide,
+      roughness: 1,
+      roughnessMap: maps.roughness,
+      normalMap: maps.normal,
+      normalScale: new THREE.Vector2(depth, depth),
+      specularIntensity: 0.3,
+      sheen: 1,
+      sheenRoughness: 0.8,
+    });
+    const count = () => (printable ? this.prints.length : 0);
+    material.customProgramCacheKey = () => `itsme-cloth-${count()}`;
+    material.onBeforeCompile = (shader: Three) => {
+      if (printable) Object.assign(shader.uniforms, this.printUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${SHADER_VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${SHADER_VERTEX_BODY}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#define PRINT_COUNT ${count()}\n#include <common>${SHADER_FRAGMENT_HEAD}`)
+        .replace('#include <map_fragment>', `#include <map_fragment>${shaderInk(count())}`);
+    };
+    return material;
+  }
+
+  private async buildGarment(): Promise<void> {
+    const shape = this.preset?.shapeType || 'oversize-tee';
+    const info = GARMENT_MODELS[shape] || GARMENT_MODELS['oversize-tee'];
+    const customUrl = this.preset?.customGlbUrl?.trim();
+    const key = customUrl || info.url;
+    const version = ++this.buildVersion;
+    if (key === this.garmentKey) return;
+
+    const load = (url: string, layout: GarmentLayout | null): Promise<Garment> => {
+      let garment = this.garments.get(url);
+      if (!garment) {
+        const { THREE, loadGltf } = this.kit!;
+        garment = loadGltf(url)
+          .catch(() => loadGltf(url)) // one more try: a phone may have just changed networks
+          .then((gltf) => readGarment(THREE, gltf.scene, layout, info.fabric));
+        garment.catch(() => this.garments.delete(url));
+        this.garments.set(url, garment);
+      }
+      return garment;
+    };
+    const garment = await (customUrl
+      ? load(customUrl, null).catch((err) => {
+          console.warn('[garment-3d] custom model failed, using the built-in one', err);
+          return load(info.url, info);
+        })
+      : load(info.url, info));
+    if (this.disposed || version !== this.buildVersion) return;
+
+    const old = this.garment;
+    this.clearGarment();
+    this.garment = garment;
+    this.garmentKey = key;
+    const { THREE } = this.kit!;
+    this.group = new THREE.Group();
+    for (const { kind, geometry } of garment.parts) {
+      const fabric: FabricKind = kind === 'body' ? garment.layout.fabric : 'rib';
+      const material = this.createFabricMaterial(fabric, kind !== 'trim');
+      material.userData.tone = kind === 'trim' ? 0.88 : 1; // buttons and cords stand out a little
+      this.materials.push(material);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.group.add(mesh);
+      if (kind !== 'trim') this.surfaces.push(mesh);
+    }
+    this.scene.add(this.group);
+    this.group.updateMatrixWorld(true);
+    this.floor.scale.setScalar(Math.max(0.8, garment.halfWidth * 2.1));
+    this.applyFabricColor();
+
+    this.prints = this.prints.filter((layer) => this.areas.includes(layer.area));
+    if (this.selected && !this.prints.includes(this.selected)) this.selected = null;
+    for (const layer of this.prints) this.carryOver(layer, old);
+    if (old) {
+      this.controls.maxDistance = this.fitDistance() * 1.7;
+      this.placeCamera(this.viewOf(this.selected?.area || 'front'));
+    }
+    this.redraw();
+    this.options.onChange?.();
+  }
+
+  private clearGarment(): void {
+    if (this.group) {
+      this.scene.remove(this.group);
+      // Only the copies on the graphics card; the arrays stay for the next time this garment is chosen.
+      this.group.traverse((node: Three) => node.geometry?.dispose());
+      this.group = null;
+    }
+    for (const material of this.materials) material.dispose();
+    this.materials = [];
+    this.surfaces = [];
+    this.garment = null;
+    this.garmentKey = '';
+  }
+
+  private applyFabricColor(): void {
+    if (!this.kit) return;
+    const { THREE } = this.kit;
+    const fabric = new THREE.Color(this.fabricHex);
+    for (const material of this.materials) {
+      // Even black cotton reflects some light; without it the folds of a black garment disappear.
+      material.color.copy(fabric).lerp(new THREE.Color(0xffffff), 0.018).multiplyScalar(material.userData.tone);
+      material.sheenColor.copy(fabric).multiplyScalar(0.05).addScalar(0.07);
+    }
+    this.requestRender();
+  }
+
+  // ---------- Internals: placing prints ----------
+
+  private select(layer: PrintLayer3D | null): void {
+    this.selected = layer;
+    this.redraw();
+    this.options.onChange?.();
+  }
+
+  private redraw(): void {
+    this.printsDirty = true;
+    this.requestRender();
+  }
+
+  /** First cloth on a line through the scene */
+  private hitCloth(from: Vec3, direction: Vec3): { point: Vec3; facing: Vec3 } | null {
+    const { THREE } = this.kit!;
+    this.raycaster.set(new THREE.Vector3(...from), new THREE.Vector3(...direction).normalize());
+    return this.firstHit();
+  }
+
+  private firstHit(): { point: Vec3; facing: Vec3 } | null {
+    const hit = this.raycaster.intersectObjects(this.surfaces, false)[0];
+    if (!hit) return null;
+    let facing = hit.face.normal.toArray() as Vec3;
+    const { x, y, z } = this.raycaster.ray.direction;
+    if (dot(facing, [x, y, z]) > 0) facing = [-facing[0], -facing[1], -facing[2]];
+    return { point: hit.point.toArray() as Vec3, facing };
+  }
+
+  /** The direction the arm hangs, from cuff to shoulder */
+  private armUp(area: 'left-sleeve' | 'right-sleeve'): Vec3 {
+    const [shoulder, cuff] = this.garment!.arms[area];
+    return unit(minus(shoulder, cuff));
+  }
+
+  /** Aligns the print with the cloth around it: single wrinkles must not tilt it. */
+  private settle(layer: PrintLayer3D): void {
+    const { pos, normal, outside, layout } = this.garment!;
+    const { point, facing } = layer;
+    const radius = clamp(layer.width * 0.35, 0.02, 0.09);
+    const limit = (radius * 2) ** 2;
+    let sum: Vec3 = [facing[0] * 0.01, facing[1] * 0.01, facing[2] * 0.01];
+    for (let i = 0; i < pos.length; i += 3) {
+      if (!outside[i / 3]) continue;
+      const d2 = (pos[i] - point[0]) ** 2 + (pos[i + 1] - point[1]) ** 2 + (pos[i + 2] - point[2]) ** 2;
+      if (d2 > limit) continue;
+      const n: Vec3 = [normal[i], normal[i + 1], normal[i + 2]];
+      if (dot(n, facing) > 0.1) sum = plus(sum, n, Math.exp(-d2 / radius ** 2));
+    }
+    layer.normal = unit(sum);
+    layer.area = areaAt(layout, point, layer.normal);
+
+    // Upright on the body, along the arm on a sleeve, with a soft change at the shoulder
+    let up: Vec3 = [0, 1, 0];
+    if (layer.area === 'left-sleeve' || layer.area === 'right-sleeve') {
+      const onSleeve = smoothstep(0, 0.05, Math.abs(point[0]) - seamAt(layout, point[1]));
+      up = unit([0, 1, 2].map((k) => lerp(up[k], this.armUp(layer.area as 'left-sleeve')[k], onSleeve)) as Vec3);
+    }
+    const flatten = (v: Vec3) => plus(v, layer.normal, -dot(v, layer.normal));
+    let flat = flatten(up);
+    // Cloth facing straight up has no "up" of its own: keep the direction the print had.
+    if (Math.hypot(...flat) < 0.25) flat = flatten(layer.up);
+    if (Math.hypot(...flat) < 0.25) flat = flatten([0, 0, -1]);
+    layer.up = unit(flat);
+  }
+
+  /** Right and up direction of the print, turned by its rotation */
+  private axesOf(layer: PrintLayer3D): [Vec3, Vec3] {
+    const right = cross(layer.up, layer.normal);
+    const angle = (layer.rotationDeg * Math.PI) / 180;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    return [
+      [0, 1, 2].map((k) => right[k] * c - layer.up[k] * s) as Vec3,
+      [0, 1, 2].map((k) => right[k] * s + layer.up[k] * c) as Vec3,
+    ];
+  }
+
+  private moveToSpot(layer: PrintLayer3D, spot: PrintSpot): void {
+    layer.spot = spot;
+    if (!this.garment) return; // buildGarment() places it
+    const { layout, height, arms } = this.garment;
+    const [w, h] = imageSize(layer.asset.image);
+    const fit = (maxWidth: number, maxHeight: number) => {
+      layer.width = clamp(Math.min(maxWidth, (maxHeight * w) / h), PRINT_WIDTH.min, PRINT_WIDTH.max);
+      return printHeight(layer);
+    };
+    const back = layer.area === 'back';
+    const [chestWidth, chestHeight] = layout.chest;
+    let hit: { point: Vec3; facing: Vec3 } | null = null;
+    const onBody = (x: number, y: number, side = back ? -1 : 1) => this.hitCloth([x, y, side], [0, 0, -side]);
+
+    if (spot === 'center') {
+      const size = fit(chestWidth, back ? Math.max(chestHeight, 0.33) : chestHeight);
+      hit = onBody(0, (back ? layout.backTop : layout.chestTop) - size / 2);
+    } else if (spot === 'full-front' || spot === 'full-back') {
+      const top = spot === 'full-back' ? layout.backTop : layout.chestTop + 0.02;
+      const size = fit(chestWidth * 1.35, top - 0.06);
+      hit = onBody(0, top - size / 2);
+    } else if (spot === 'left-chest' || spot === 'right-chest') {
+      const size = fit(0.09, 0.09);
+      hit = onBody(spot === 'left-chest' ? 0.085 : -0.085, Math.max(layout.chestTop, layout.seam[1][0] + 0.1) - size / 2);
+    } else if (spot === 'belly') {
+      fit(chestWidth * 0.75, 0.13);
+      hit = onBody(0, layout.bellyY);
+    } else if (spot === 'nape') {
+      const size = fit(0.08, 0.06);
+      hit = onBody(0, layout.backTop + 0.03 - size / 2);
+    } else if (spot === 'hood-left' || spot === 'hood-right') {
+      fit(0.11, 0.13);
+      const side = spot === 'hood-left' ? 1 : -1;
+      hit = this.hitCloth([side, height - 0.15, -0.01], [-side, 0, 0]);
+    } else if (spot === 'hood-back') {
+      fit(0.12, 0.13);
+      hit = onBody(0, height - 0.15, -1);
+    } else {
+      const area = layer.area === 'right-sleeve' ? 'right-sleeve' : 'left-sleeve';
+      const [shoulder, cuff] = arms[area];
+      const long = layout.longSleeves;
+      if (spot === 'sleeve-top') fit(0.09, long ? 0.1 : 0.08);
+      else fit(long ? 0.085 : 0.1, long ? 0.2 : 0.1);
+      const along = spot === 'sleeve-top' ? 0.08 : spot === 'sleeve-cuff' ? 0.8 : long ? 0.42 : 0.5;
+      const [dx, dy] = minus(cuff, shoulder);
+      const side = area === 'left-sleeve' ? 1 : -1;
+      const middle = this.sleeveMiddle(plus(shoulder, minus(cuff, shoulder), along), unit(minus(cuff, shoulder)), side);
+      // From outside, square to the arm
+      const outward = unit([-dy * side, dx * side, 0.12]);
+      hit = this.hitCloth(plus(middle, outward, 0.4), [-outward[0], -outward[1], -outward[2]]);
+    }
+    if (!hit) return;
+    Object.assign(layer, hit);
+    this.settle(layer);
+  }
+
+  /** An arm is bent: the real middle of the sleeve next to a point of its straight line */
+  private sleeveMiddle(near: Vec3, direction: Vec3, side: number): Vec3 {
+    const { pos, layout } = this.garment!;
+    const lo: Vec3 = [Infinity, Infinity, Infinity];
+    const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i += 3) {
+      const p: Vec3 = [pos[i], pos[i + 1], pos[i + 2]];
+      if (p[0] * side <= seamAt(layout, p[1]) || Math.abs(dot(minus(p, near), direction)) > 0.012) continue;
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k], p[k]);
+        hi[k] = Math.max(hi[k], p[k]);
+      }
+    }
+    return lo[0] === Infinity ? near : [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  }
+
+  /** The same place on another garment */
+  private carryOver(layer: PrintLayer3D, old: Garment | null): void {
+    if (layer.spot || !old) {
+      const spot = layer.spot && this.hasSpot(layer.spot) ? layer.spot : DEFAULT_SPOT[layer.area];
+      const { width } = layer;
+      this.moveToSpot(layer, spot);
+      if (old && layer.spot === spot) layer.width = Math.min(width, layer.width * 1.4);
+      return;
+    }
+    const { layout, height } = this.garment!;
+    const area = layer.area;
+    if (area === 'left-sleeve' || area === 'right-sleeve') {
+      const [a0, a1] = old.arms[area];
+      const line = minus(a1, a0);
+      const t = clamp(dot(minus(layer.point, a0), line) / dot(line, line), 0, 1);
+      const [b0, b1] = this.garment!.arms[area];
+      const middle = plus(b0, minus(b1, b0), t);
+      const hit = this.hitCloth(plus(middle, layer.normal, 0.4), [-layer.normal[0], -layer.normal[1], -layer.normal[2]]);
+      if (hit) Object.assign(layer, hit);
+    } else {
+      const bodyOf = (g: Garment) => g.layout.hoodFrom || g.height;
+      const y = area === 'hood' ? layer.point[1] : (layer.point[1] * (layout.hoodFrom || height)) / bodyOf(old);
+      const x = (layer.point[0] * layout.seam[1][1]) / old.layout.seam[1][1];
+      const side = layer.normal[2] >= 0 ? 1 : -1;
+      const hit = this.hitCloth([x, y, side], [0, 0, -side]);
+      if (hit) Object.assign(layer, hit);
+    }
+    this.settle(layer);
+    if (layer.area !== area) this.moveToSpot(Object.assign(layer, { area }), DEFAULT_SPOT[area]);
+  }
+
+  private textureOf(image: PrintImage): Three {
+    let texture = this.printTextures.get(image);
+    if (!texture) {
+      const { THREE } = this.kit!;
+      texture = new THREE.Texture(image);
+      // Premultiplied, so transparent edges get no dark fringe; the shader turns the color back.
+      texture.premultiplyAlpha = true;
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+      this.printTextures.set(image, texture);
+    }
+    return texture;
+  }
+
+  private updatePrintUniforms(): void {
+    this.printsDirty = false;
+    const { THREE } = this.kit!;
+    const u = this.printUniforms;
+    const before = u.uPrintMap.value.length;
+    u.uPrintMap.value = this.prints.map((layer) => this.textureOf(layer.asset.image));
+    u.uPrintMatrix.value = this.prints.map((layer) => {
+      const [right, up] = this.axesOf(layer);
+      const row = (axis: Vec3) => [...axis, -dot(axis, layer.point)];
+      return new THREE.Matrix4().set(...row(right), ...row(up), ...row(layer.normal), 0, 0, 0, 1);
+    });
+    u.uPrintSize.value = this.prints.map((layer) => {
+      // Far enough around the body, but not down to the cloth behind it
+      const reach = layer.area.endsWith('sleeve') ? 0.09 : layer.area === 'hood' ? 0.12 : 0.17;
+      return new THREE.Vector4(1 / layer.width, 1 / printHeight(layer), reach, layer.opacity);
+    });
+    u.uPrintLook.value = this.prints.map(
+      (layer) =>
+        new THREE.Vector2(layer.blendStrength, layer === this.selected && this.mode === 'drag-print' && !this.capturing ? 1 : 0),
+    );
+    if (before !== this.prints.length) for (const material of this.materials) material.needsUpdate = true;
+    const used = new Set(this.prints.map((layer) => layer.asset.image));
+    for (const [image, texture] of this.printTextures) {
+      if (used.has(image)) continue;
+      texture.dispose();
+      this.printTextures.delete(image);
+    }
+  }
+
+  // ---------- Internals: dragging ----------
+
+  /** The cloth under a point of the screen, or null */
+  private pick(clientX: number, clientY: number): { point: Vec3; facing: Vec3 } | null {
+    const box = this.renderer.domElement.getBoundingClientRect();
+    const { THREE } = this.kit!;
+    this.raycaster.setFromCamera(
+      new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2),
+      this.camera,
+    );
+    return this.firstHit();
+  }
+
+  /** Topmost print at this point of the cloth */
+  private printAt({ point, facing }: { point: Vec3; facing: Vec3 }): PrintLayer3D | null {
+    const margin = 0.012; // small logos stay easy to grab with a thumb
+    for (let i = this.prints.length - 1; i >= 0; i--) {
+      const layer = this.prints[i];
+      if (dot(facing, layer.normal) < -0.1) continue;
+      const [x, y, z] = onPrint(layer, this.axesOf(layer), point);
+      if (Math.abs(z) < 0.17 && Math.abs(x) <= layer.width / 2 + margin && Math.abs(y) <= printHeight(layer) / 2 + margin) return layer;
+    }
+    return null;
+  }
+
+  private moveTo(layer: PrintLayer3D, hit: { point: Vec3; facing: Vec3 }): void {
+    if (!this.areas.includes(areaAt(this.garment!.layout, hit.point, hit.facing))) return; // switched off in /admin
+    Object.assign(layer, hit, { spot: '' });
+    this.settle(layer);
+    this.redraw();
+    this.options.onChange?.();
+  }
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (this.mode !== 'drag-print' || !this.garment || event.target !== this.renderer?.domElement) return;
+    if (this.drag || this.tap) {
+      this.tap = null; // a second finger zooms
+      return;
+    }
+    const hit = this.pick(event.clientX, event.clientY);
+    if (!hit) return;
+    const layer = this.printAt(hit);
+    if (!layer) {
+      this.tap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      return; // OrbitControls turns the garment
+    }
+    event.stopPropagation();
+    this.stopTween();
+    this.controls.enabled = false;
+    const box = this.renderer.domElement.getBoundingClientRect();
+    const middle = new this.kit!.THREE.Vector3(...layer.point).project(this.camera);
+    this.drag = {
+      pointerId: event.pointerId,
+      x: box.left + ((middle.x + 1) / 2) * box.width - event.clientX,
+      y: box.top + ((1 - middle.y) / 2) * box.height - event.clientY,
+    };
+    this.renderer.domElement.setPointerCapture(event.pointerId);
+    this.select(layer);
+  };
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.tap?.pointerId === event.pointerId && Math.hypot(event.clientX - this.tap.x, event.clientY - this.tap.y) > TAP_DISTANCE) {
+      this.tap = null;
+    }
+    if (!this.drag || event.pointerId !== this.drag.pointerId || !this.selected) return;
+    const hit = this.pick(event.clientX + this.drag.x, event.clientY + this.drag.y);
+    if (hit) this.moveTo(this.selected, hit);
+  };
+
+  private readonly onPointerEnd = (event: PointerEvent): void => {
+    if (this.tap?.pointerId === event.pointerId) {
+      this.tap = null;
+      // A tap on bare cloth brings the selected print there.
+      const hit = event.type === 'pointerup' && this.selected && this.pick(event.clientX, event.clientY);
+      if (hit) this.moveTo(this.selected!, hit);
+    }
+    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+    this.drag = null;
+    this.controls.enabled = true;
+  };
+
+  // ---------- Internals: camera and drawing ----------
+
+  /** Distance at which the whole garment fits the view, whatever the shape of the container. */
+  private fitDistance(aspect?: number): number {
+    const slope = Math.tan((CAMERA_FOV * Math.PI) / 360);
+    const { height, halfWidth } = this.garment || { height: 0.72, halfWidth: 0.45 };
+    // On a phone the buttons cover the upper and lower edge of the picture.
+    const margin = aspect === undefined && this.container.clientHeight < 480 ? 1.42 : 1.18;
+    return Math.max((height / 2) * margin, (halfWidth * 1.1) / (aspect ?? this.camera.aspect)) / slope + 0.12;
+  }
+
+  private viewOf(area: GarmentArea, aspect?: number): View {
+    const garment = this.garment!;
+    const distance = this.fitDistance(aspect);
+    const middle = garment.height * 0.48;
+    if (area === 'front') return [0, Math.PI * 0.485, distance, 0, middle];
+    if (area === 'back') return [Math.PI, Math.PI * 0.485, distance, 0, middle];
+    let layer = this.selected?.area === area ? this.selected : this.printsOn(area).pop();
+    if (!layer) {
+      // Where a print would go
+      layer = { area, width: 0.1, asset: { image: { width: 1, height: 1 } } } as unknown as PrintLayer3D;
+      Object.assign(layer, { point: [0, middle, 0], normal: [area === 'right-sleeve' ? -1 : 1, 0, 0], up: [0, 1, 0] });
+      this.moveToSpot(layer, DEFAULT_SPOT[area]);
+    }
+    const [x, y, z] = layer.normal;
+    // A little towards the front, so the garment is still recognizable
+    const azimuth = Math.atan2(x, z) * (Math.abs(Math.atan2(x, z)) < 2.4 ? 0.92 : 1);
+    return [
+      azimuth,
+      clamp(Math.acos(y), Math.PI * 0.3, Math.PI * 0.52),
+      distance * 0.78,
+      layer.point[0] * 0.55,
+      lerp(middle, layer.point[1], 0.55),
+    ];
+  }
+
+  private currentView(): View {
+    const { target } = this.controls;
+    const offset = this.camera.position.clone().sub(target);
+    const length = offset.length();
+    return [Math.atan2(offset.x, offset.z), Math.acos(clamp(offset.y / length, -1, 1)), length, target.x, target.y];
+  }
+
+  private glideTo(to: View): void {
     const from = this.currentView();
     // Shortest way around
     to[0] = from[0] + Math.atan2(Math.sin(to[0] - from[0]), Math.cos(to[0] - from[0]));
@@ -1129,635 +1320,7 @@ export class ItsmeGarment3DStudio {
     this.requestRender();
   }
 
-  /** drag-print: touching a print moves it; touching anything else still turns the garment. */
-  setInteractionMode(mode: 'orbit' | 'drag-print'): void {
-    this.mode = mode;
-    this.drag = null;
-    if (this.controls) this.controls.enabled = true;
-  }
-
-  setAutoSpin(enabled: boolean): void {
-    if (!this.controls) return;
-    this.controls.autoRotate = enabled;
-    this.requestRender();
-  }
-
-  // ---------- Prints ----------
-
-  /** Puts a print on the area, replacing its active print. Without a transform it goes to the usual position. */
-  setZonePrint(zone: PrintZoneId, asset: PrintAsset3D, transform?: Partial<PrintTransform3D>): void {
-    const layers = this.prints[zone];
-    const index = Math.min(this.activeLayer[zone], layers.length);
-    layers[index] = { asset, transform: this.sanitize({ ...this.presetTransform(zone, DEFAULT_PRESET[zone], asset), ...transform }) };
-    this.activeLayer[zone] = index;
-    this.setActiveZone(zone);
-    this.redraw(zone);
-  }
-
-  /** Adds one more print to the area. Returns false when it already holds MAX_LAYERS_PER_ZONE prints. */
-  addZonePrint(zone: PrintZoneId, asset: PrintAsset3D, transform?: Partial<PrintTransform3D>): boolean {
-    if (this.prints[zone].length >= MAX_LAYERS_PER_ZONE) return false;
-    this.activeLayer[zone] = this.prints[zone].length;
-    this.setZonePrint(zone, asset, transform);
-    return true;
-  }
-
-  /** Chooses which print of the area the sliders and presets change. */
-  selectLayer(zone: PrintZoneId, index: number): void {
-    if (!this.prints[zone][index]) return;
-    this.activeLayer[zone] = index;
-    this.setActiveZone(zone);
-  }
-
-  /** Changes the active print of the active area. */
-  updateActiveTransform(partial: Partial<PrintTransform3D>): void {
-    const layer = this.getActiveLayer();
-    if (!layer) return;
-    layer.transform = this.sanitize({ ...layer.transform, ...partial });
-    this.redraw(this.activeZone);
-  }
-
-  /** Removes one print, or all prints of the area when no index is given. */
-  clearZonePrint(zone: PrintZoneId, index?: number): void {
-    if (index === undefined) this.prints[zone].length = 0;
-    else this.prints[zone].splice(index, 1);
-    this.activeLayer[zone] = Math.max(0, this.prints[zone].length - 1);
-    this.redraw(zone);
-  }
-
-  /** Moves the active print of the area to a usual position. */
-  applyPresetPosition(zone: PrintZoneId, position: PrintPresetPosition): void {
-    const layer = this.prints[zone][this.activeLayer[zone]];
-    if (!layer) return;
-    const { x, y, scale } = this.presetTransform(zone, position, layer.asset);
-    layer.transform = this.sanitize({ ...layer.transform, x, y, scale, rotationDeg: 0 });
-    this.setActiveZone(zone);
-    this.redraw(zone);
-    this.options.onTransformChange?.(zone, { ...layer.transform });
-  }
-
-  getActiveZone(): PrintZoneId {
-    return this.activeZone;
-  }
-
-  getActiveLayer(): PrintLayer3D | null {
-    return this.prints[this.activeZone][this.activeLayer[this.activeZone]] || null;
-  }
-
-  /** Prints per area, bottom one first: for the order summary and the "has a print" dots. */
-  getDesign(): Record<PrintZoneId, readonly PrintLayer3D[]> {
-    return this.prints;
-  }
-
-  // ---------- Snapshot ----------
-
-  /** JPEG data URL. The collage shows front and back side by side and leaves the live view untouched. */
-  async captureSnapshotDataUrl(mode: 'current' | 'front-back-collage', watermarkText?: string): Promise<string> {
-    if (!this.renderer) throw new Error('Studio is not ready');
-    this.stopTween();
-    const live = this.currentView();
-    const target = this.controls.target.clone();
-    const views = mode === 'current' ? [live] : [this.viewOf('front', 0.8), this.viewOf('back', 0.8)];
-    const width = mode === 'current' ? 1200 : 960;
-    const height = 1200;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width * views.length;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d')!;
-    const background = ctx.createLinearGradient(0, 0, 0, height);
-    background.addColorStop(0, '#f8fafc');
-    background.addColorStop(1, '#dfe5ec');
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, canvas.width, height);
-
-    const ratio = this.renderer.getPixelRatio();
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    views.forEach((view, i) => {
-      this.placeCamera(view, mode === 'current' ? target : undefined);
-      this.draw();
-      // Copied in the same task, before the browser clears the WebGL buffer
-      ctx.drawImage(this.renderer.domElement, i * width, 0);
-    });
-    this.renderer.setPixelRatio(ratio);
-    this.resize();
-    this.placeCamera(live, target);
-    this.draw();
-
-    if (watermarkText) {
-      ctx.font = '600 30px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(15,23,42,0.62)';
-      ctx.fillText(watermarkText, canvas.width / 2, height - 34);
-    }
-    return canvas.toDataURL('image/jpeg', 0.92);
-  }
-
-  // ---------- Internals: model ----------
-
-  private addLights(): void {
-    const { THREE } = this.kit!;
-    // The lamps turn with the camera, so every side of the garment is lit like the front.
-    this.lights = new THREE.Group();
-    const lamp = (color: number, intensity: number, x: number, y: number, z: number) => {
-      const light = new THREE.DirectionalLight(color, intensity);
-      light.position.set(x, y, z);
-      this.lights.add(light, light.target);
-    };
-    lamp(0xfffaf3, 2.05, -1.5, 1.5, 1.9);
-    lamp(0xeef4ff, 0.6, 1.9, 0.4, 1.5);
-    lamp(0xffffff, 0.9, 0.5, 1.2, -2);
-    this.scene.add(this.lights);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xaab2c0, 1.35));
-
-    // Soft shadow under the hanging garment
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d')!;
-    const glow = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    glow.addColorStop(0, 'rgba(15,23,42,0.30)');
-    glow.addColorStop(1, 'rgba(15,23,42,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 128, 128);
-    const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.05, 0.62),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = -0.13;
-    this.scene.add(shadow);
-  }
-
-  private fabricMaps(kind: FabricKind): { normal: Three; roughness: Three } {
-    const { THREE } = this.kit!;
-    let maps = this.fabricTextures.get(kind);
-    if (!maps) {
-      const canvases = createFabricMaps(kind);
-      const toTexture = (canvas: HTMLCanvasElement) => {
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-        texture.anisotropy = 8;
-        return texture;
-      };
-      maps = { normal: toTexture(canvases.normal), roughness: toTexture(canvases.roughness) };
-      this.fabricTextures.set(kind, maps);
-    }
-    return maps;
-  }
-
-  /** uvWidth, uvHeight: how many meters of cloth the 0..1 texture range covers. */
-  private createFabricMaterial(kind: FabricKind, uvWidth: number, uvHeight: number): Three {
-    const { THREE } = this.kit!;
-    const repeat = (texture: Three) => {
-      const copy = texture.clone(); // shares the picture, has its own scale
-      copy.repeat.set(uvWidth / FABRIC_TILE[kind], uvHeight / FABRIC_TILE[kind]);
-      return copy;
-    };
-    const maps = this.fabricMaps(kind);
-    const depth = kind === 'rib' ? 0.6 : 0.28;
-    return new THREE.MeshPhysicalMaterial({
-      vertexColors: true,
-      roughness: 0.96,
-      roughnessMap: repeat(maps.roughness),
-      normalMap: repeat(maps.normal),
-      normalScale: new THREE.Vector2(depth, depth),
-      specularIntensity: 0.35,
-      sheen: 0.45,
-      sheenRoughness: 0.78,
-    });
-  }
-
-  private toGeometry(grid: Grid, spec?: ZoneSpec): Three {
-    const { THREE } = this.kit!;
-    const { cols, rows } = grid;
-    const uv = new Float32Array(grid.uv);
-    if (spec) {
-      for (let p = 0; p < uv.length; p += 2) {
-        uv[p] = 0.5 + uv[p] / spec.width;
-        uv[p + 1] = (uv[p + 1] - spec.bottom) / spec.height;
-      }
-    }
-    const color = new Float32Array(cols * rows * 3);
-    for (let p = 0; p < grid.shade.length; p++) color.fill(grid.shade[p], p * 3, p * 3 + 3);
-    const index: number[] = [];
-    for (let j = 0; j + 1 < rows; j++) {
-      for (let i = 0; i + 1 < cols; i++) {
-        const a = j * cols + i;
-        index.push(a, a + 1, a + cols + 1, a, a + cols + 1, a + cols);
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(grid.pos, 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(grid.normal, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
-    geometry.setIndex(index);
-    return geometry;
-  }
-
-  private async buildModel(): Promise<void> {
-    const version = ++this.presetVersion;
-    const shape = this.preset?.shapeType || 'oversize-tee';
-    const glbUrl = this.preset?.customGlbUrl?.trim();
-    let custom: Three = null;
-    if (glbUrl) {
-      custom = await this.kit!.loadGltf(glbUrl).catch((err) => {
-        console.warn('[garment-3d] custom model failed, using the built-in shape', err);
-        return null;
-      });
-      if (this.disposed || version !== this.presetVersion) return;
-    }
-
-    const { THREE } = this.kit!;
-    this.clearModel();
-    const model = buildGarment(shape);
-    this.model = model;
-    this.garment = new THREE.Group();
-    this.scene.add(this.garment);
-
-    const customZones = custom && this.splitCustomModel(custom.scene);
-    for (const zone of PRINT_ZONES) {
-      const { grid, spec } = model.zones[zone];
-      if (customZones) Object.assign(spec, customZones[zone].spec);
-      const geometry = customZones ? customZones[zone].geometry : this.toGeometry(grid, spec);
-      this.addZoneMesh(zone, geometry, spec, model.fabric);
-    }
-    if (!customZones) {
-      for (const { grid, fabric, tone = 1 } of model.trims) {
-        const material = this.createFabricMaterial(fabric, 1, 1);
-        material.side = THREE.DoubleSide;
-        material.userData.tone = tone;
-        this.materials.push(material);
-        this.garment.add(new THREE.Mesh(this.toGeometry(grid), material));
-      }
-    }
-    this.applyFabricColor();
-
-    for (const zone of PRINT_ZONES) {
-      for (const layer of this.prints[zone]) {
-        const { x, y, scale } = this.presetTransform(zone, DEFAULT_PRESET[zone], layer.asset);
-        layer.transform = this.sanitize({ ...layer.transform, x, y, scale });
-      }
-    }
-    const active = this.getActiveLayer();
-    if (active) this.options.onTransformChange?.(this.activeZone, { ...active.transform });
-  }
-
-  private addZoneMesh(zone: PrintZoneId, geometry: Three, spec: ZoneSpec, fabric: FabricKind): void {
-    const { THREE } = this.kit!;
-    // Phones get smaller textures: less memory, faster dragging.
-    const large = window.matchMedia('(min-width: 1024px)').matches && this.renderer.capabilities.maxTextureSize >= 4096;
-    const isSleeve = zone.endsWith('sleeve');
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = (isSleeve ? 512 : 1024) * (large ? 2 : 1);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
-
-    const material = this.createFabricMaterial(fabric, spec.width, spec.height);
-    material.map = texture;
-    material.userData.printed = true;
-    const lining = this.createFabricMaterial(fabric, spec.width, spec.height);
-    lining.side = THREE.BackSide;
-    lining.userData.tone = 0.62;
-    this.materials.push(material, lining);
-
-    const mesh = new THREE.Mesh(geometry, material);
-    this.garment.add(mesh, new THREE.Mesh(geometry, lining));
-    this.zones[zone] = { mesh, canvas, texture, spec };
-  }
-
-  /**
-   * A shop-supplied .glb has unknown UVs. Its largest mesh is cut by position into the 4 print areas and gets
-   * new flat-projected UVs, so prints work the same as on the built-in shapes. Expects an upright model facing +Z.
-   */
-  private splitCustomModel(root: Three): Record<PrintZoneId, { geometry: Three; spec: Partial<ZoneSpec> }> | null {
-    const { THREE } = this.kit!;
-    root.updateMatrixWorld(true);
-    let main: Three = null;
-    root.traverse((node: Three) => {
-      const count = node.isMesh ? node.geometry.attributes.position.count : 0;
-      if (count > (main?.geometry.attributes.position.count || 0)) main = node;
-    });
-    if (!main) return null;
-
-    const source = main.geometry.clone().applyMatrix4(main.matrixWorld);
-    if (!source.attributes.normal) source.computeVertexNormals();
-    const flat = source.index ? source.toNonIndexed() : source;
-    flat.computeBoundingBox();
-    const size = flat.boundingBox.getSize(new THREE.Vector3());
-    const center = flat.boundingBox.getCenter(new THREE.Vector3());
-    const scale = 0.72 / (size.y || 1);
-    flat.translate(-center.x, -flat.boundingBox.min.y, -center.z);
-    flat.scale(scale, scale, scale);
-
-    const pos = flat.attributes.position.array;
-    const nor = flat.attributes.normal.array;
-    const bodyHalf = (size.x * scale) / 2 * 0.62;
-    const buckets: Record<PrintZoneId, number[]> = { front: [], back: [], 'left-sleeve': [], 'right-sleeve': [] };
-    for (let v = 0; v < pos.length / 3; v += 3) {
-      const x = (pos[v * 3] + pos[v * 3 + 3] + pos[v * 3 + 6]) / 3;
-      const facing = nor[v * 3 + 2] + nor[v * 3 + 5] + nor[v * 3 + 8];
-      const zone = x > bodyHalf ? 'left-sleeve' : x < -bodyHalf ? 'right-sleeve' : facing >= 0 ? 'front' : 'back';
-      buckets[zone].push(v, v + 1, v + 2);
-    }
-
-    const result = {} as Record<PrintZoneId, { geometry: Three; spec: Partial<ZoneSpec> }>;
-    for (const zone of PRINT_ZONES) {
-      const vertices = buckets[zone];
-      if (!vertices.length) return null; // not a garment with two sleeves
-      const position = new Float32Array(vertices.length * 3);
-      const normal = new Float32Array(vertices.length * 3);
-      const uv = new Float32Array(vertices.length * 2);
-      vertices.forEach((v, i) => {
-        for (let k = 0; k < 3; k++) {
-          position[i * 3 + k] = pos[v * 3 + k];
-          normal[i * 3 + k] = nor[v * 3 + k];
-        }
-        const [x, y, z] = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
-        uv[i * 2] = zone === 'front' ? x : zone === 'back' ? -x : zone === 'left-sleeve' ? -z : z;
-        uv[i * 2 + 1] = y;
-      });
-      const extent = zoneExtent({ uv } as Grid);
-      for (let i = 0; i < uv.length; i += 2) {
-        uv[i] = 0.5 + uv[i] / extent.width;
-        uv[i + 1] = (uv[i + 1] - extent.bottom) / extent.height;
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-      geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-      geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vertices.length * 3).fill(1), 3));
-      const isSleeve = zone.endsWith('sleeve');
-      result[zone] = {
-        geometry,
-        spec: {
-          ...extent,
-          stitches: [],
-          center: {
-            y: extent.bottom + extent.height * (isSleeve ? 0.55 : 0.6),
-            maxWidth: extent.width * (isSleeve ? 0.6 : 0.62),
-            maxHeight: extent.height * (isSleeve ? 0.5 : 0.48),
-          },
-        },
-      };
-    }
-    return result;
-  }
-
-  private clearModel(): void {
-    if (this.garment) {
-      this.scene.remove(this.garment);
-      this.garment.traverse((node: Three) => node.geometry?.dispose());
-      this.garment = null;
-    }
-    for (const material of this.materials) {
-      for (const map of [material.map, material.normalMap, material.roughnessMap]) map?.dispose();
-      material.dispose();
-    }
-    this.materials = [];
-    this.zones = {};
-    this.dirtyZones.clear();
-  }
-
-  private applyFabricColor(): void {
-    if (!this.kit) return;
-    const { THREE } = this.kit;
-    const fabric = new THREE.Color(this.fabricHex);
-    for (const material of this.materials) {
-      // Printed areas carry the fabric color inside their texture.
-      if (!material.userData.printed) material.color.copy(fabric).multiplyScalar(material.userData.tone || 1);
-      material.sheenColor.copy(fabric).lerp(new THREE.Color(0xffffff), 0.12).multiplyScalar(0.6);
-    }
-    for (const zone of PRINT_ZONES) this.dirtyZones.add(zone);
-    this.requestRender();
-  }
-
-  // ---------- Internals: prints ----------
-
-  private setActiveZone(zone: PrintZoneId): void {
-    this.activeZone = zone;
-    this.options.onActiveZoneChange?.(zone);
-  }
-
-  private redraw(zone: PrintZoneId): void {
-    this.dirtyZones.add(zone);
-    this.requestRender();
-  }
-
-  private sanitize(t: PrintTransform3D): PrintTransform3D {
-    return {
-      x: clamp(t.x, 0.02, 0.98),
-      y: clamp(t.y, 0.02, 0.98),
-      scale: clamp(t.scale, 0.04, 1.2),
-      rotationDeg: t.rotationDeg,
-      opacity: clamp(t.opacity, 0, 1),
-      blendStrength: clamp(t.blendStrength, 0, 1),
-    };
-  }
-
-  private presetTransform(zone: PrintZoneId, position: PrintPresetPosition, asset: PrintAsset3D): PrintTransform3D {
-    const rest = { rotationDeg: 0, opacity: 1, blendStrength: this.options.blendStrength ?? 0.82 };
-    // Before init() there is no garment yet; buildModel() places the prints again.
-    if (!this.model) return { x: 0.5, y: 0.4, scale: 0.4, ...rest };
-    const { spec } = this.model.zones[zone];
-    const [w, h] = imageSize(asset.image);
-    let { maxWidth, maxHeight } = spec.center;
-    let x = 0;
-    let y = spec.center.y;
-    if (position === 'left-chest' && !zone.endsWith('sleeve')) {
-      maxWidth = maxHeight = 0.09;
-      // The wearer's left is on the right of the front, on the left of the back.
-      x = zone === 'front' ? 0.092 : -0.092;
-      y = this.model.leftChestY;
-    } else if (position === 'full-back' && !zone.endsWith('sleeve')) {
-      maxWidth *= 1.28;
-      maxHeight *= 1.2;
-      y -= 0.02;
-    }
-    const width = Math.min(maxWidth, (maxHeight * w) / h);
-    return { x: 0.5 + x / spec.width, y: 1 - (y - spec.bottom) / spec.height, scale: width / spec.width, ...rest };
-  }
-
-  private drawZone(zone: PrintZoneId): void {
-    const state = this.zones[zone];
-    if (!state) return;
-    const { canvas, spec } = state;
-    const size = canvas.width;
-    const ctx = canvas.getContext('2d')!;
-    // From here on everything is in meters, so the print keeps its proportions on any area.
-    const perMeterX = size / spec.width;
-    const perMeterY = size / spec.height;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = this.fabricHex;
-    ctx.fillRect(0, 0, size, size);
-
-    for (const { asset, transform } of this.prints[zone]) {
-      const [iw, ih] = imageSize(asset.image);
-      const width = transform.scale * spec.width;
-      const height = (width * ih) / iw;
-      const ink = this.scratch;
-      if (ink.width !== size) ink.width = ink.height = size;
-      const inkCtx = ink.getContext('2d')!;
-      inkCtx.setTransform(1, 0, 0, 1, 0, 0);
-      inkCtx.globalCompositeOperation = 'source-over';
-      inkCtx.globalAlpha = 1;
-      inkCtx.clearRect(0, 0, size, size);
-      inkCtx.imageSmoothingQuality = 'high';
-      inkCtx.setTransform(perMeterX, 0, 0, perMeterY, transform.x * size, transform.y * size);
-      inkCtx.rotate((transform.rotationDeg * Math.PI) / 180);
-      inkCtx.drawImage(asset.image, -width / 2, -height / 2, width, height);
-
-      if (transform.blendStrength > 0) {
-        // DTG ink sinks between the threads: tiny gaps let the fabric through.
-        inkCtx.setTransform(1, 0, 0, 1, 0, 0);
-        inkCtx.globalCompositeOperation = 'destination-out';
-        inkCtx.globalAlpha = 0.17 * transform.blendStrength;
-        inkCtx.fillStyle = inkCtx.createPattern(this.getThreadGaps(), 'repeat')!;
-        inkCtx.fillRect(0, 0, size, size);
-      }
-      ctx.globalAlpha = transform.opacity;
-      ctx.drawImage(ink, 0, 0);
-    }
-
-    ctx.globalAlpha = 1;
-    ctx.setLineDash([size * 0.0045, size * 0.0025]);
-    ctx.lineWidth = Math.max(1, size / 900);
-    for (const lift of spec.stitches) {
-      const y = size - lift * perMeterY;
-      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(size, y);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-      ctx.beginPath();
-      ctx.moveTo(0, y + ctx.lineWidth);
-      ctx.lineTo(size, y + ctx.lineWidth);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    state.texture.needsUpdate = true;
-  }
-
-  private getThreadGaps(): HTMLCanvasElement {
-    if (this.threadGaps) return this.threadGaps;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 96;
-    const ctx = canvas.getContext('2d')!;
-    const image = ctx.createImageData(96, 96);
-    for (let y = 0; y < 96; y++) {
-      for (let x = 0; x < 96; x++) {
-        const thread = fabricHeight('jersey', (x / 96) * (24 / 56), (y / 96) * (16 / 42));
-        image.data[(y * 96 + x) * 4 + 3] = 255 * clamp((1 - thread) * 0.55 + Math.random() * 0.25, 0, 1);
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-    this.threadGaps = canvas;
-    return canvas;
-  }
-
-  // ---------- Internals: dragging ----------
-
-  /** The point under the finger as print area coordinates, or null when it misses. */
-  private pick(event: PointerEvent, zones: PrintZoneId[]): { zone: PrintZoneId; x: number; y: number } | null {
-    const box = this.renderer.domElement.getBoundingClientRect();
-    const { THREE } = this.kit!;
-    this.raycaster.setFromCamera(
-      new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2),
-      this.camera,
-    );
-    const meshes = zones.map((zone) => this.zones[zone]?.mesh).filter(Boolean);
-    const hit = this.raycaster.intersectObjects(meshes, false)[0];
-    if (!hit?.uv) return null;
-    const zone = PRINT_ZONES.find((z) => this.zones[z]?.mesh === hit.object)!;
-    return { zone, x: hit.uv.x, y: 1 - hit.uv.y };
-  }
-
-  /** Topmost print of the area at this point, or -1. */
-  private layerAt(zone: PrintZoneId, x: number, y: number): number {
-    const { spec } = this.zones[zone]!;
-    const layers = this.prints[zone];
-    for (let i = layers.length - 1; i >= 0; i--) {
-      const { asset, transform } = layers[i];
-      const [iw, ih] = imageSize(asset.image);
-      const halfW = (transform.scale * spec.width) / 2;
-      const halfH = (halfW * ih) / iw;
-      const dx = (x - transform.x) * spec.width;
-      const dy = (y - transform.y) * spec.height;
-      const rad = (transform.rotationDeg * Math.PI) / 180;
-      const margin = 0.012; // small logos stay easy to grab with a thumb
-      if (
-        Math.abs(dx * Math.cos(rad) + dy * Math.sin(rad)) <= halfW + margin &&
-        Math.abs(dy * Math.cos(rad) - dx * Math.sin(rad)) <= halfH + margin
-      ) {
-        return i;
-      }
-    }
-    return -1;
-  }
-
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (this.mode !== 'drag-print' || this.drag || event.target !== this.renderer?.domElement) return;
-    const hit = this.pick(event, PRINT_ZONES);
-    const index = hit ? this.layerAt(hit.zone, hit.x, hit.y) : -1;
-    if (!hit || index < 0) return; // OrbitControls turns the garment
-    event.stopPropagation();
-    this.stopTween();
-    this.controls.enabled = false;
-    this.activeLayer[hit.zone] = index;
-    this.setActiveZone(hit.zone);
-    const { transform } = this.prints[hit.zone][index];
-    this.drag = { zone: hit.zone, pointerId: event.pointerId, dx: transform.x - hit.x, dy: transform.y - hit.y };
-    this.renderer.domElement.setPointerCapture(event.pointerId);
-    this.options.onTransformChange?.(hit.zone, { ...transform });
-  };
-
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    const { zone, dx, dy } = this.drag;
-    const hit = this.pick(event, [zone]);
-    const layer = this.prints[zone][this.activeLayer[zone]];
-    if (!hit || !layer) return;
-    layer.transform = this.sanitize({ ...layer.transform, x: hit.x + dx, y: hit.y + dy });
-    this.redraw(zone);
-    this.options.onTransformChange?.(zone, { ...layer.transform });
-  };
-
-  private readonly onPointerEnd = (event: PointerEvent): void => {
-    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    this.drag = null;
-    this.controls.enabled = true;
-  };
-
-  // ---------- Internals: camera and drawing ----------
-
-  /** Distance at which the whole garment fits the view, whatever the shape of the container. */
-  private fitDistance(aspect = this.camera.aspect): number {
-    const slope = Math.tan((CAMERA_FOV * Math.PI) / 360);
-    return Math.max(0.5 / slope, 0.55 / (slope * aspect));
-  }
-
-  /** [azimuth, polar, distance, target x, target y] */
-  private viewOf(zone: PrintZoneId, aspect?: number): number[] {
-    const distanceToFit = this.fitDistance(aspect);
-    if (!zone.endsWith('sleeve')) return [ZONE_AZIMUTH[zone], Math.PI * 0.485, distanceToFit, 0, 0.33];
-    const long = PATTERNS[this.preset?.shapeType || 'oversize-tee'].cuffOuter[1] < 0.25;
-    return [ZONE_AZIMUTH[zone], Math.PI * 0.46, distanceToFit * (long ? 0.95 : 0.8), zone === 'left-sleeve' ? 0.12 : -0.12, long ? 0.34 : 0.4];
-  }
-
-  private currentView(): number[] {
-    const { target } = this.controls;
-    const offset = this.camera.position.clone().sub(target);
-    const length = offset.length();
-    return [Math.atan2(offset.x, offset.z), Math.acos(clamp(offset.y / length, -1, 1)), length, target.x, target.y];
-  }
-
-  private placeCamera([azimuth, polar, length, targetX, targetY]: number[], target?: Three): void {
+  private placeCamera([azimuth, polar, length, targetX, targetY]: View, target?: Three): void {
     if (target) this.controls.target.copy(target);
     else this.controls.target.set(targetX, targetY, 0);
     this.camera.position
@@ -1795,8 +1358,7 @@ export class ItsmeGarment3DStudio {
   };
 
   private draw(): void {
-    for (const zone of this.dirtyZones) this.drawZone(zone);
-    this.dirtyZones.clear();
+    if (this.printsDirty) this.updatePrintUniforms();
     this.lights.rotation.y = Math.atan2(
       this.camera.position.x - this.controls.target.x,
       this.camera.position.z - this.controls.target.z,
@@ -1804,6 +1366,3 @@ export class ItsmeGarment3DStudio {
     this.renderer.render(this.scene, this.camera);
   }
 }
-
-const imageSize = (img: PrintImage): [number, number] =>
-  'naturalWidth' in img ? [img.naturalWidth || 1, img.naturalHeight || 1] : [img.width || 1, img.height || 1];
