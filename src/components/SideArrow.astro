@@ -1,8 +1,8 @@
 ---
 /**
  * Arrow at the left edge: from the shirt gallery to the 2D print page (to="prints") and back (to="shirts").
- * It always points left. No box behind it, so the shirts stay visible; the small minus halves its area (remembered on
- * the device). The right edge belongs to the Lucky Draw button. It rides up when the boxes at the bottom left
+ * It always points left. No box behind it, so the shirts stay visible. It starts small (half the area); the plus makes
+ * it big, the minus small again (remembered on the device). The right edge belongs to the Lucky Draw button. It rides up when the boxes at the bottom left
  * (survey, flash sale, promo) reach the middle of the screen.
  */
 import { withBase } from '../utils/url';
@@ -16,7 +16,7 @@ const { BASE_URL } = import.meta.env;
 const toPrints = to === 'prints';
 ---
 
-<div id="itsme-side-arrow-box">
+<div id="itsme-side-arrow-box" data-small="1">
   <a
     id="itsme-side-arrow"
     href={toPrints ? withBase(BASE_URL, 'kho-hinh-in-2d') : withBase(BASE_URL)}
@@ -41,7 +41,7 @@ const toPrints = to === 'prints';
       )
     }
   </a>
-  <button type="button" id="itsme-side-arrow-size" aria-label="Thu nhỏ mũi tên / Make the arrow smaller"></button>
+  <button type="button" id="itsme-side-arrow-size" aria-label="Phóng to mũi tên / Make the arrow bigger"></button>
 </div>
 
 <style>
@@ -157,7 +157,7 @@ const toPrints = to === 'prints';
 
 <script>
   const LEFT_BOXES = ['itsme-promo-toast', 'itsme-promo-toast-tab', 'itsme-survey-dock', 'itsme-promo-dock'];
-  const SMALL_KEY = 'itsme-side-arrow-small';
+  const BIG_KEY = 'itsme-side-arrow-big';
 
   function setupSideArrow() {
     const arrowBox = document.getElementById('itsme-side-arrow-box');
@@ -172,14 +172,14 @@ const toPrints = to === 'prints';
       sizeBtn.title = label;
     };
     try {
-      setSmall(localStorage.getItem(SMALL_KEY) === '1');
+      setSmall(localStorage.getItem(BIG_KEY) !== '1');
     } catch {
-      setSmall(false);
+      setSmall(true);
     }
     sizeBtn.addEventListener('click', () => {
       setSmall(arrowBox.dataset.small !== '1');
       try {
-        localStorage.setItem(SMALL_KEY, arrowBox.dataset.small!);
+        localStorage.setItem(BIG_KEY, arrowBox.dataset.small === '1' ? '0' : '1');
       } catch {}
     });
 
