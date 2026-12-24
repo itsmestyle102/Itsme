@@ -147,7 +147,7 @@ const siteGraphSchema = {
       }
     />
     <meta name="author" content="ITSME DTG Studio" />
-    <meta name="theme-color" content="#f8e69c" />
+    <meta name="theme-color" content="#fffbee" />
     <meta name="description" content={description} />
     <meta name="keywords" content={metaKeywords} />
     <link rel="canonical" href={canonicalUrl} />
@@ -234,12 +234,12 @@ const siteGraphSchema = {
         // Colour modes. "sunny" (bright yellow) is the default for everyone; only a mode the visitor picked is saved.
         // The former "theme" key is ignored: it was written on every visit, so it does not show a real choice.
         var TONE_BAR = {
-          sunny: '#f8e69c',
-          pink: '#ffdbe2',
-          mint: '#c5f2d8',
-          sky: '#c9e9fd',
-          lavender: '#e7ddff',
-          day: '#f3f7fb',
+          sunny: '#fffbee',
+          pink: '#fff6f9',
+          mint: '#f3fcf7',
+          sky: '#f3faff',
+          lavender: '#f9f6ff',
+          day: '#f7f9fc',
           night: '#0b1220',
         };
         var readTone = function (key) {
@@ -992,7 +992,7 @@ const siteGraphSchema = {
     <!-- Optional Live Flash Sale Promo Toast (z-[38] strictly BELOW Survey Dock z-[45] & Modal z-[75]; auto-tucks on mobile when footer enters view!) -->
     <div
       id="itsme-promo-toast"
-      class="fixed left-2.5 z-[38] hidden w-[min(calc(100vw-4.25rem),21.5rem)] rounded-2xl border border-accent/60 bg-paper/95 p-3 pr-8 text-xs text-ink shadow-2xl backdrop-blur-md transition-all duration-300 sm:left-4 sm:w-[min(calc(100vw-2rem),23rem)] sm:p-4 sm:pr-9"
+      class="pop-solid fixed left-2.5 z-[38] hidden w-[min(calc(100vw-4.25rem),21.5rem)] rounded-2xl p-3 pr-8 text-xs text-ink shadow-2xl transition-all duration-300 sm:left-4 sm:w-[min(calc(100vw-2rem),23rem)] sm:p-4 sm:pr-9"
       role="status"
     >
       <button
@@ -1012,7 +1012,7 @@ const siteGraphSchema = {
         data-zalo-link
         target="_blank"
         rel="noopener noreferrer"
-        class="mt-2 inline-flex items-center rounded-full bg-accent px-3 py-1.5 text-[11px] font-semibold text-paper transition-opacity hover:opacity-90 sm:mt-2.5 sm:px-3.5"
+        class="cta-vivid mt-2 inline-flex items-center rounded-full px-3 py-1.5 text-[11px] font-semibold shadow-md transition-opacity hover:opacity-90 sm:mt-2.5 sm:px-3.5"
       >
         <span data-promo-cta-vi class="lang-vi">Nhắn Zalo nhận ưu&nbsp;đãi →</span>
         <span data-promo-cta-en class="lang-en">Claim on Zalo →</span>
@@ -1024,7 +1024,7 @@ const siteGraphSchema = {
       id="itsme-promo-toast-tab"
       type="button"
       aria-label="Mở lại thông báo ưu đãi"
-      class="fixed left-0 z-[38] hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-accent/60 bg-paper/95 py-1.5 pl-2 pr-2.5 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:translate-x-0.5"
+      class="fixed left-0 z-[38] hidden cursor-pointer items-center gap-1 rounded-r-full cta-vivid border border-l-0 border-white/40 py-1.5 pl-2 pr-2.5 text-[11px] font-semibold shadow-lg transition-transform hover:translate-x-0.5"
     >
       <span aria-hidden="true">🎁</span>
       <span data-promo-tab-vi class="lang-vi">Ưu đãi</span>
@@ -1034,7 +1034,7 @@ const siteGraphSchema = {
     <!-- Global Toast Feedback (for copy & smart Zalo order message) -->
     <div
       id="itsme-toast"
-      class="pointer-events-none fixed left-1/2 bottom-20 z-50 hidden -translate-x-1/2 rounded-full border border-accent/60 bg-paper/95 px-4 py-2 text-xs font-medium text-ink shadow-xl backdrop-blur-md"
+      class="pointer-events-none fixed left-1/2 bottom-20 z-50 hidden -translate-x-1/2 rounded-full border border-accent bg-paper-2 px-4 py-2 text-xs font-medium text-ink shadow-xl"
       role="status"
       aria-live="polite"
     ></div>
@@ -1046,7 +1046,7 @@ const siteGraphSchema = {
         id="itsme-trust-ticker"
         data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
         data-default-en={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.en)}
-        class="fixed right-4 bottom-2.5 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent/40 bg-paper/92 px-3 py-1.5 text-xs font-medium text-ink shadow-lg backdrop-blur-md transition-all duration-300 hover:border-accent sm:inline-flex"
+        class="fixed right-4 bottom-2.5 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent bg-paper-2 px-3 py-1.5 text-xs font-medium text-ink shadow-lg transition-all duration-300 hover:border-accent sm:inline-flex"
         role="status"
         aria-live="polite"
       >
@@ -2142,8 +2142,6 @@ const siteGraphSchema = {
               const entry = entries[0];
               const isMobileView = window.innerWidth < 768;
               const shouldAutoTuck = Boolean(isMobileView && entry && entry.isIntersecting);
-              // The colour dots step aside too, so they never cover the footer address on phones.
-              document.getElementById('itsme-tone-dots')?.classList.toggle('max-sm:invisible', shouldAutoTuck);
               if (shouldAutoTuck !== promoAutoTuckedForFooter) {
                 promoAutoTuckedForFooter = shouldAutoTuck;
                 renderPromoToastVisibility();

@@ -44,7 +44,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       id="survey-open-btn"
       type="button"
       aria-label="Mở khảo sát 30 giây nhận bộ quà bí mật 230K"
-      class="survey-trigger-btn group relative inline-flex cursor-pointer items-center gap-2 overflow-visible rounded-2xl border border-amber-300/75 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 px-3 py-2 pr-7 text-left text-stone-950 shadow-2xl transition-transform duration-200 hover:scale-[1.03] sm:gap-2.5 sm:px-4 sm:py-2.5 sm:pr-8"
+      class="survey-trigger-btn group relative inline-flex cursor-pointer items-center gap-2 overflow-visible rounded-2xl border border-amber-300/75 px-3 py-2 pr-7 text-left text-stone-950 shadow-2xl transition-transform duration-200 hover:scale-[1.03] sm:gap-2.5 sm:px-4 sm:py-2.5 sm:pr-8"
     >
       <span class="survey-pulse-ring pointer-events-none absolute inset-0 rounded-2xl" aria-hidden="true"></span>
       <span class="survey-shimmer pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true"></span>
@@ -97,7 +97,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     id="survey-dock-tucked"
     type="button"
     aria-label="Mở lại khảo sát nhận quà"
-    class="on-dark survey-tuck-pill hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-amber-400/70 bg-stone-950/92 py-1.5 pl-2 pr-2.5 text-[11px] font-bold text-amber-300 shadow-xl backdrop-blur-md transition-transform hover:translate-x-0.5 -ml-2.5 sm:-ml-4"
+    class="on-dark survey-tuck-pill hidden cursor-pointer items-center gap-1 rounded-r-full border border-l-0 border-amber-400/70 bg-stone-950 py-1.5 pl-2 pr-2.5 text-[11px] font-bold text-amber-300 shadow-xl backdrop-blur-md transition-transform hover:translate-x-0.5 -ml-2.5 sm:-ml-4"
   >
     <span class="text-sm leading-none" aria-hidden="true">🎁</span>
     <span id="survey-tucked-badge">{DEFAULT_SURVEY_CONFIG.badgeText}</span>
@@ -476,6 +476,10 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
   }
 
   .survey-trigger-btn {
+    background-color: #ffb224;
+    background-image: linear-gradient(100deg, #ffc72e, #ff9f43, #ff8a8a, #ffc72e);
+    background-size: 260% 100%;
+    animation: surveyColorFlow 8s linear infinite;
     box-shadow: 0 10px 28px rgba(245, 158, 11, 0.38);
   }
 
@@ -511,6 +515,12 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     border-color: #fbbf24;
     background-color: rgba(251, 191, 36, 0.14);
     box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45);
+  }
+
+  @keyframes surveyColorFlow {
+    to {
+      background-position: 162.5% 0;
+    }
   }
 
   @keyframes surveyPulse {
@@ -559,6 +569,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .survey-trigger-btn,
     .survey-pulse-ring,
     .survey-shimmer::after,
     .survey-gift-bounce {

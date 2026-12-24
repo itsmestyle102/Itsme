@@ -56,58 +56,164 @@
   --color-card-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
 }
 
-/* Bright colour modes (dots above the Lucky Draw button). Each one only sets hue and strength;
-   the shared formula below keeps the same soft brightness and the same readable text contrast. */
+/* Bright colour modes (the small dots at the right edge). The page is a very pale tint of the mode's colour;
+   the accent and the buttons use a different hue, so a button never blends into the page.
+   Plain hex on purpose: oklch() built from nested variables lost its colour on the owner's PC. */
 .light[data-tone='sunny'] {
-  --tone-h: 97;
-  --tone-c: 0.13;
-  --tone-accent: 52% 0.17 37;
-  --tone-text-h: 65;
-  --tone-glow: #ffb703;
+  --color-paper: #fffbee;
+  --color-paper-2: #ffffff;
+  --color-rule: #eadfbd;
+  --color-muted: #655a42;
+  --color-ink: #2b2314;
+  --color-accent: #0f766e;
+  --color-accent-soft: #cdeae5;
+  --color-focus: #0f766e;
+  --color-on-accent: #ffffff;
+  --color-card-stage: #fffdf7;
+  --tone-btn: #dcf1ed;
+  --tone-btn-rule: #94cdc4;
+  --tone-glow: #ffd35c;
 }
 .light[data-tone='pink'] {
-  --tone-h: 5;
-  --tone-c: 0.05;
-  --tone-accent: 50% 0.19 5;
-  --tone-text-h: 355;
-  --tone-glow: #ff7aa8;
+  --color-paper: #fff6f9;
+  --color-paper-2: #ffffff;
+  --color-rule: #f0d5de;
+  --color-muted: #6b4f5a;
+  --color-ink: #301a24;
+  --color-accent: #7c3aed;
+  --color-accent-soft: #e2d4fd;
+  --color-focus: #7c3aed;
+  --color-on-accent: #ffffff;
+  --color-card-stage: #fffbfc;
+  --tone-btn: #efe7ff;
+  --tone-btn-rule: #c9b0f5;
+  --tone-glow: #ffa9c6;
 }
 .light[data-tone='mint'] {
-  --tone-h: 160;
-  --tone-c: 0.062;
-  --tone-accent: 45% 0.1 165;
-  --tone-text-h: 170;
-  --tone-glow: #34d399;
+  --color-paper: #f3fcf7;
+  --color-paper-2: #ffffff;
+  --color-rule: #cbe6d8;
+  --color-muted: #48615a;
+  --color-ink: #12291f;
+  --color-accent: #1d4ed8;
+  --color-accent-soft: #cfdcfd;
+  --color-focus: #1d4ed8;
+  --color-on-accent: #ffffff;
+  --color-card-stage: #fafefc;
+  --tone-btn: #e2ebff;
+  --tone-btn-rule: #a5bdf3;
+  --tone-glow: #7fe0b8;
 }
 .light[data-tone='sky'] {
-  --tone-h: 232;
-  --tone-c: 0.05;
-  --tone-accent: 48% 0.14 250;
-  --tone-text-h: 250;
-  --tone-glow: #38bdf8;
+  --color-paper: #f3faff;
+  --color-paper-2: #ffffff;
+  --color-rule: #cbe0ee;
+  --color-muted: #4a5f70;
+  --color-ink: #10263a;
+  --color-accent: #c2410c;
+  --color-accent-soft: #ffd8c2;
+  --color-focus: #c2410c;
+  --color-on-accent: #ffffff;
+  --color-card-stage: #fafdff;
+  --tone-btn: #ffe9dc;
+  --tone-btn-rule: #f2b596;
+  --tone-glow: #8ad2f8;
 }
 .light[data-tone='lavender'] {
-  --tone-h: 300;
-  --tone-c: 0.05;
-  --tone-accent: 49% 0.19 298;
-  --tone-text-h: 295;
-  --tone-glow: #a78bfa;
+  --color-paper: #f9f6ff;
+  --color-paper-2: #ffffff;
+  --color-rule: #dfd5f2;
+  --color-muted: #5c5272;
+  --color-ink: #231a38;
+  --color-accent: #be185d;
+  --color-accent-soft: #fbcfe2;
+  --color-focus: #be185d;
+  --color-on-accent: #ffffff;
+  --color-card-stage: #fdfbff;
+  --tone-btn: #ffe5f0;
+  --tone-btn-rule: #f0a9c8;
+  --tone-glow: #c6b2fb;
+}
+.light[data-tone='day'] {
+  --color-paper: #f7f9fc;
+  --color-paper-2: #ffffff;
+  --color-rule: #d5dde7;
+  --color-muted: #4b5a6b;
+  --color-ink: #111c2c;
+  --color-accent: #0e7490;
+  --color-accent-soft: #c9e8f0;
+  --color-focus: #0e7490;
+  --color-on-accent: #ffffff;
+  --color-card-stage: #f4f4f5;
+  --tone-btn: #e0f1f6;
+  --tone-btn-rule: #9acbd9;
+  --tone-glow: #bfe6f2;
 }
 
-.light[data-tone]:not([data-tone='day']) {
-  --color-paper: oklch(92% var(--tone-c) var(--tone-h));
-  --color-paper-2: oklch(95.5% calc(var(--tone-c) * 0.6) var(--tone-h));
-  --color-rule: oklch(80% var(--tone-c) var(--tone-h));
-  --color-muted: oklch(41% 0.045 var(--tone-text-h));
-  --color-ink: oklch(24% 0.045 var(--tone-text-h));
-  --color-accent: oklch(var(--tone-accent));
-  --color-accent-soft: oklch(var(--tone-accent) / 0.14);
-  --color-focus: oklch(var(--tone-accent));
-  --color-on-accent: oklch(98% 0.01 var(--tone-h));
-  --color-overlay: oklch(24% 0.045 var(--tone-text-h) / 0.4);
-  --color-card-stage: oklch(96.5% calc(var(--tone-c) * 0.3) var(--tone-h));
-  --color-card-border: oklch(40% 0.06 var(--tone-text-h) / 0.14);
-  --color-card-shadow: 0 6px 20px oklch(40% 0.08 var(--tone-text-h) / 0.12);
+/* Neutral buttons take the mode's button tint instead of the page colour. Only the variables change,
+   so a button that turns active (bg-accent) still gets the full accent colour. */
+.light :is(button, a)[class*='bg-paper'] {
+  --color-paper: var(--tone-btn);
+  --color-paper-2: var(--tone-btn);
+  --color-rule: var(--tone-btn-rule);
+}
+
+/* Count badges inside an active (accent-filled) tab or chip. */
+.is-active span[class*='rounded-full'] {
+  background-color: var(--color-paper);
+  color: var(--color-accent);
+}
+
+/* Floating promo boxes: always solid, with a slowly moving colour border and a soft slide-in. */
+.pop-solid {
+  border: 2px solid transparent;
+  background-color: var(--color-paper-2);
+  background-image:
+    linear-gradient(var(--color-paper-2), var(--color-paper-2)),
+    linear-gradient(90deg, #e11d48, #f59e0b, #7c3aed, #e11d48);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 300% 100%;
+  animation:
+    popBorderFlow 7s linear infinite,
+    popSlideIn 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Call-to-action inside a promo box and the Lucky Draw button. */
+.cta-vivid {
+  background-color: #a21caf;
+  background-image: linear-gradient(100deg, #6d28d9, #be185d, #6d28d9);
+  background-size: 220% 100%;
+  color: #ffffff;
+  animation: ctaFlow 6s ease-in-out infinite;
+}
+
+@keyframes popBorderFlow {
+  to {
+    background-position:
+      0 0,
+      300% 0;
+  }
+}
+
+@keyframes popSlideIn {
+  from {
+    opacity: 0;
+    translate: -1.5rem 0;
+  }
+}
+
+@keyframes ctaFlow {
+  50% {
+    background-position: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-solid,
+  .cta-vivid {
+    animation: none;
+  }
 }
 
 /* The pale status tints (amber-300, emerald-300...) were picked for the dark mode. On bright pages they turn into
