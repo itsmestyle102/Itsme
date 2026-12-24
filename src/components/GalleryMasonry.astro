@@ -793,7 +793,8 @@ const studioCopy = (vi: string, en: string) =>
       }
     } catch {}
 
-    function saveReturnStateForCard(card: HTMLElement) {
+    /** card: null when the visitor leaves by the big side arrow */
+    function saveReturnStateForCard(card: HTMLElement | null) {
       try {
         const payload: GalleryReturnState = {
           returnUrl: window.location.pathname + window.location.search,
@@ -802,7 +803,7 @@ const studioCopy = (vi: string, en: string) =>
           page: currentPage,
           pageSizeMode,
           searchQuery: searchInput?.value || '',
-          clickedCode: normalizeDesignCode(card.dataset.title || ''),
+          clickedCode: normalizeDesignCode(card?.dataset.title || ''),
           savedAt: Date.now(),
         };
         sessionStorage.setItem(GALLERY_RETURN_STATE_KEY, JSON.stringify(payload));
@@ -824,6 +825,8 @@ const studioCopy = (vi: string, en: string) =>
       },
       { capture: true },
     );
+
+    document.getElementById('itsme-side-arrow')?.addEventListener('click', () => saveReturnStateForCard(null));
 
     function restoreGalleryPosition(consume = false) {
       if (!activeRestoreState) return;

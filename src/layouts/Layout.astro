@@ -6,6 +6,7 @@ import LuckyDraw from '../components/LuckyDraw.astro';
 import FloatingPromoDock from '../components/FloatingPromoDock.astro';
 import SurveyPopup from '../components/SurveyPopup.astro';
 import AmbientWaves from '../components/AmbientWaves.astro';
+import SideArrow from '../components/SideArrow.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
@@ -25,6 +26,8 @@ interface Props {
   noIndex?: boolean;
   hideCategoryNav?: boolean;
   hideLuckyDraw?: boolean;
+  /** Big arrow at the left edge: to the 2D print page, or back to the shirt gallery */
+  sideArrow?: 'prints' | 'shirts';
 }
 
 const {
@@ -38,6 +41,7 @@ const {
   noIndex = false,
   hideCategoryNav = false,
   hideLuckyDraw = false,
+  sideArrow,
 } = Astro.props;
 
 const { BASE_URL } = import.meta.env;
@@ -1084,6 +1088,8 @@ const siteGraphSchema = {
       </button>
     </>
     )}
+
+    {sideArrow && <SideArrow to={sideArrow} />}
 
     <!-- Opening Campaign 30s Survey Floating Widget & Modal (Bottom-Left, hidden on /admin & /ql) -->
     {!hideLuckyDraw && <SurveyPopup />}

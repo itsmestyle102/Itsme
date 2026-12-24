@@ -92,6 +92,7 @@ export function mergePrintsWithLiveOverrides(
       src: picture.src || '',
       r2Key: picture.r2Key || '',
       driveId: picture.driveId || '',
+      uploadedAt: picture.uploadedAt || print.uploadedAt || '',
       pinned: Boolean(meta?.pinned),
     });
   }

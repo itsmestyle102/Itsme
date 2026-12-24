@@ -20,11 +20,12 @@ export interface OwnPicture {
 
 export const isOwnPicture = (code: string) => code.startsWith(OWN_CODE);
 
-const plain = (s: string) =>
+/** Lower case without Vietnamese accents, for searching */
+export const plain = (s: string) =>
   String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
 const isEn = () => document.documentElement.dataset.lang === 'en';
 
-function searchText(p: PrintLibraryItem): string {
+export function searchText(p: PrintLibraryItem): string {
   const styles = p.categories.flatMap((c) => [c, findStyleMeta(c)?.vi || '', findStyleMeta(c)?.en || '']);
   const codes = `${p.code} ${p.parentCode}`;
   return plain([codes, codes.replace(/-0+(?=\d)/g, '-'), p.title, ...(p.keywords || []), ...styles].join(' '));

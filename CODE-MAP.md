@@ -16,6 +16,7 @@
 - `Itsme/src/components/LuckyDraw.astro` (1,506 dòng, 66 KB) — Nút nổi + Modal Quay số trúng thưởng & tra cứu mã.
 - `Itsme/src/components/SurveyPopup.astro` (1,349 dòng, 55 KB) — Nút nổi `#itsme-survey-dock` + Popup Khảo sát khách hàng `#itsme-survey-modal`.
 - `Itsme/src/components/HeaderCategoryNav.astro` (335 dòng, 12 KB) — Thanh menu danh mục trên Header.
+- `Itsme/src/components/SideArrow.astro` (150 dòng, 5 KB) — **Mũi tên to mép trái** sang `/kho-hinh-in-2d` và quay về kho mẫu áo (bật bằng prop `sideArrow="prints" | "shirts"` của `Layout.astro`; tự né các hộp nổi góc dưới trái).
 
 ### Thư viện sản phẩm, Trang chi tiết & Trang công cụ
 - `Itsme/src/pages/index.astro` (1 KB) — Trang chủ (gọi `Layout` + `GalleryMasonry` + `CategoryFilters`).
@@ -24,6 +25,7 @@
 - `Itsme/src/pages/image/[title].astro` (724 dòng, 29 KB) — Trang chi tiết 1 mẫu áo (gọi `ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
 - `Itsme/src/components/SubPicGallery.astro` (9 KB) & `ImageZoom.astro` (10 KB) — Thư viện ảnh phụ & zoom ảnh.
 - `Itsme/src/pages/bo-suu-tap.astro` (283 dòng, 13 KB) — Trang bộ sưu tập theo chủ đề.
+- `Itsme/src/pages/kho-hinh-in-2d.astro` (820 dòng, 34 KB) — **Trang Kho hình in 2D**: ô thống kê, lọc phong cách, tìm kiếm, xem phóng to. Lấy hình từ `prints.json` + hình tải ở `/admin` Mục 2B; chưa có hình tách riêng thì hiện hình in trên mẫu áo.
 - `Itsme/src/pages/xem.astro` (371 dòng, 17 KB) — Trang xem nhanh theo mã / link ngắn.
 - `Itsme/src/pages/ql.astro` (325 dòng, 13 KB) — Trang quầy `/ql` (gọi `SurveyManagerSection` + `CounterCrmInlineForm`).
 - `Itsme/src/components/CounterCrmInlineForm.astro` (406 dòng, 23 KB) — Form CRM nhập khách mua hàng trực tiếp tại quầy.

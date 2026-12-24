@@ -1,0 +1,802 @@
+---
+/**
+ * /kho-hinh-in-2d: every print of the shop in one place, with numbers, search, style filter and a large viewer.
+ * Two lists: cut-out prints (prints.json + the uploads from /admin) and the prints seen on the shirts of the gallery.
+ * While there is no cut-out print yet, the page opens on the second list. Reached by SideArrow.astro.
+ */
+import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import { SITE_CONFIG } from '../config/site';
+import printsData from '../data/prints.json';
+import { getStyleKeywords, getStyleSlug } from '../data/styles';
+import { categoriesOf } from '../utils/categories';
+import { formatReadableCopyHtml, formatVietnameseInlineHtml } from '../utils/readable-copy';
+import { sortGalleryNewestFirst } from '../utils/sort';
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+const collection = await getCollection('gallery');
+const shirts = sortGalleryNewestFirst(collection.map((a) => ({ ...a.data, id: a.id }))).map((img) => {
+  const categories = categoriesOf(img);
+  const known = new Set(getStyleKeywords(categories)); // the browser has these already
+  return {
+    code: img.title,
+    categories,
+    words: (img.keywords || []).filter((k) => !known.has(k.toLowerCase())).join(' '),
+    url: withBase(BASE_URL, 'image', img.id),
+    src: img.src,
+    r2Key: img.r2Key || '',
+    driveId: img.driveId || '',
+    date: img.uploadedAt || img.date,
+  };
+});
+const styleCount = new Set(shirts.flatMap((s) => s.categories.map(getStyleSlug))).size;
+
+const t = (vi: string, en: string) =>
+  `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
+const soon = t('Sắp có', 'Soon');
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Kho Hình In 2D — ITSME DTG Huế',
+  url: `${SITE_CONFIG.siteUrl}/kho-hinh-in-2d`,
+  description: 'Toàn bộ hình in áo DTG của ITSME, lọc theo phong cách và xem phóng to.',
+};
+---
+
+<Layout
+  title="Kho Hình In 2D — Hình In Áo DTG Theo Phong Cách | ITSME Huế"
+  description="Kho hình in 2D của ITSME (80 Bà Triệu, TP. Huế): xem, tìm và lọc hình in áo DTG theo phong cách, phóng to xem nét rồi chọn hình bạn thích để in lên áo."
+  keywords={['kho hình in 2D', 'hình in áo', 'mẫu hình in áo thun', 'hình in DTG', 'in áo Huế']}
+  canonicalPath="/kho-hinh-in-2d"
+  jsonLd={jsonLd}
+  sideArrow="shirts"
+>
+  <div
+    id="p2d-root"
+    data-base={BASE_URL}
+    data-zalo-url={SITE_CONFIG.zaloUrl}
+    data-shirts={JSON.stringify(shirts)}
+    class="w-full px-3 py-4 text-ink sm:px-6 sm:py-5 lg:px-28"
+  >
+    <div class="text-center max-sm:min-h-20 max-sm:pl-[4.25rem]">
+      <h1 class="font-display text-3xl font-semibold sm:text-4xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
+      <p class="copy-balance mt-1 text-sm text-muted" set:html={t('Xem, tìm và lọc mọi hình in của ITSME theo phong cách.', 'Browse, search and filter every ITSME print by style.')} />
+    </div>
+
+    <!-- Numbers. The first two also choose the list below. -->
+    <div class="mx-auto mt-4 grid max-w-5xl grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+      <button type="button" data-p2d-source="prints" class="p2d-number">
+        <strong id="p2d-n-prints" set:html={printsData.length ? String(printsData.length) : soon} />
+        <span set:html={t('Hình in 2D tách riêng', 'Cut-out 2D prints')} />
+      </button>
+      <button type="button" data-p2d-source="shirts" class="p2d-number">
+        <strong id="p2d-n-shirts">{shirts.length}</strong>
+        <span set:html={t('Hình in trên mẫu áo', 'Prints on shirts')} />
+      </button>
+      <div class="p2d-number">
+        <strong id="p2d-n-styles">{styleCount}</strong>
+        <span set:html={t('Phong cách', 'Styles')} />
+      </div>
+      <div class="p2d-number">
+        <strong id="p2d-n-new">–</strong>
+        <span set:html={t('Hình mới trong 30 ngày', 'New in 30 days')} />
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-2">
+      <input
+        id="p2d-search"
+        type="search"
+        autocomplete="off"
+        data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+        data-placeholder-en="Search code or keyword (Hue, anime...)"
+        placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+        aria-label="Tìm hình in / Search prints"
+        class="min-h-11 min-w-0 flex-[1_1_12rem] rounded-full border border-rule bg-paper-2 px-4 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:max-w-sm sm:text-sm"
+      />
+      <select
+        id="p2d-sort"
+        aria-label="Sắp xếp / Sort"
+        class="min-h-11 cursor-pointer rounded-full border border-rule bg-paper-2 px-3 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+      >
+        <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
+        <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
+      </select>
+      <p id="p2d-count" class="text-xs text-muted sm:ml-auto sm:text-sm" role="status"></p>
+    </div>
+
+    <div id="p2d-styles" class="no-scrollbar mt-3 flex gap-1.5 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 sm:flex-wrap" role="group" aria-label="Phong cách / Styles"></div>
+
+    <div id="p2d-grid" class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 xl:grid-cols-5 min-[1700px]:grid-cols-6 min-[2200px]:grid-cols-8"></div>
+
+    <div class="mt-6 text-center">
+      <button id="p2d-more" type="button" class="hidden cursor-pointer rounded-full bg-accent px-7 py-3 text-sm font-bold text-on-accent shadow-md transition-opacity hover:opacity-90"></button>
+    </div>
+
+    <div id="p2d-empty" class="mx-auto hidden max-w-xl rounded-2xl border border-rule bg-paper-2 px-5 py-9 text-center">
+      <div data-p2d-empty="none" class="copy-balance text-base">
+        <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('ITSME đang tách từng hình in thành kho riêng. Trong lúc chờ, mời bạn xem hình in trên mẫu áo nhé!')} />
+        <div class="lang-en space-y-1" set:html={formatReadableCopyHtml('ITSME is cutting out every print for this library. Meanwhile, please enjoy the prints on our shirts!')} />
+      </div>
+      <div data-p2d-empty="search" class="copy-balance text-base">
+        <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('Chưa có hình khớp với tìm kiếm này. Bạn thử từ khóa khác, hoặc nhắn ITSME thiết kế miễn phí theo ý bạn nhé!')} />
+        <div class="lang-en space-y-1" set:html={formatReadableCopyHtml('No print matches this search yet. Try another keyword, or let ITSME design yours for free!')} />
+      </div>
+      <div class="mt-5 flex flex-wrap justify-center gap-2.5">
+        <button id="p2d-reset" type="button" class="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent hover:opacity-90" set:html={t('Xem hình in trên mẫu áo', 'See prints on shirts')} />
+        <a href={SITE_CONFIG.zaloUrl} data-zalo-link target="_blank" rel="noopener noreferrer" class="rounded-full border border-rule bg-paper px-5 py-2.5 text-sm font-semibold hover:border-accent" set:html={t('💬 Nhắn Zalo ITSME', '💬 Message us on Zalo')} />
+      </div>
+    </div>
+
+    <!-- Large viewer of one cut-out print -->
+    <dialog id="p2d-viewer" aria-labelledby="p2d-v-code" data-bg="gray">
+      <div class="flex h-full flex-col">
+        <div class="flex items-center gap-3 border-b border-rule bg-paper-2 px-3 py-2 sm:px-5">
+          <div class="min-w-0 flex-1">
+            <h2 id="p2d-v-code" class="truncate text-base font-bold sm:text-lg"></h2>
+            <p id="p2d-v-styles" class="truncate text-xs text-muted"></p>
+          </div>
+          <div class="flex items-center gap-3" role="group" aria-label="Màu nền / Background">
+            <button type="button" data-p2d-bg="white" class="p2d-bg" style="background-color:#ffffff" aria-label="Nền trắng / White"></button>
+            <button type="button" data-p2d-bg="gray" class="p2d-bg" style="background-color:#a9b2bf" aria-label="Nền xám / Gray"></button>
+            <button type="button" data-p2d-bg="black" class="p2d-bg" style="background-color:#16181d" aria-label="Nền đen / Black"></button>
+          </div>
+          <button id="p2d-v-close" type="button" aria-label="Đóng / Close" class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-lg font-bold text-on-accent">✕</button>
+        </div>
+        <div class="p2d-v-stage relative min-h-0 flex-1">
+          <div id="p2d-v-picture" class="absolute inset-3 sm:inset-6"></div>
+          <button type="button" data-p2d-step="-1" class="p2d-step left-2 sm:left-5" aria-label="Hình trước / Previous">‹</button>
+          <button type="button" data-p2d-step="1" class="p2d-step right-2 sm:right-5" aria-label="Hình sau / Next">›</button>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 border-t border-rule bg-paper-2 px-3 py-3">
+          <a id="p2d-v-3d" class="p2d-action bg-accent text-on-accent" set:html={t('👕 Thử lên áo 3D', '👕 Try on a 3D shirt')} />
+          <a id="p2d-v-shirt" class="p2d-action border border-rule bg-paper" set:html={t('Xem trên mẫu áo', 'See it on a shirt')} />
+          <button id="p2d-v-zalo" type="button" class="p2d-action cursor-pointer border border-rule bg-paper" set:html={t('💬 Nhắn Zalo in hình này', '💬 Order this print on Zalo')} />
+        </div>
+      </div>
+    </dialog>
+  </div>
+</Layout>
+
+<style is:global>
+  .p2d-number {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-height: 4.75rem;
+    border: 2px solid transparent;
+    border-radius: 1rem;
+    background-color: var(--color-paper-2);
+    padding: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .p2d-number strong {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  button.p2d-number {
+    cursor: pointer;
+    border-color: var(--color-rule);
+    font-weight: 600;
+  }
+  button.p2d-number:hover {
+    border-color: var(--color-accent);
+  }
+  button.p2d-number[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .p2d-chip {
+    flex-shrink: 0;
+    cursor: pointer;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    background-color: var(--color-paper-2);
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  .p2d-chip:hover {
+    border-color: var(--color-accent);
+  }
+  .p2d-chip b {
+    margin-left: 0.3rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .p2d-chip[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .p2d-chip-toggle {
+    border-style: dashed;
+    font-weight: 600;
+  }
+  /* Phones scroll the whole row sideways; wider screens wrap it and fold the rare styles away. */
+  @media (max-width: 639.98px) {
+    .p2d-chip-toggle {
+      display: none;
+    }
+  }
+  @media (min-width: 640px) {
+    #p2d-styles:not([data-open='1']) .p2d-chip-rare:not([aria-pressed='true']) {
+      display: none;
+    }
+  }
+
+  .p2d-tile {
+    display: block;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid var(--color-rule);
+    border-radius: 0.9rem;
+    background-color: var(--color-paper-2);
+    text-align: left;
+    transition:
+      border-color 200ms,
+      box-shadow 200ms;
+  }
+  .p2d-tile:hover {
+    border-color: var(--color-accent);
+    box-shadow: 0 8px 22px rgb(15 23 42 / 0.18);
+  }
+  /* Mid gray in every color mode, so white, black and transparent prints all stand out */
+  .p2d-pic {
+    display: block;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #d3d9e1, #a9b2bf);
+  }
+  .p2d-pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: scale 400ms ease;
+  }
+  .p2d-tile[data-kind='print'] .p2d-pic {
+    padding: 0.75rem;
+  }
+  /* A shirt picture is enlarged around the chest, so the print fills the tile */
+  .p2d-tile[data-kind='shirt'] img {
+    scale: 1.55;
+    transform-origin: 50% 42%;
+  }
+  @media (hover: hover) {
+    .p2d-tile[data-kind='print']:hover img {
+      scale: 1.05;
+    }
+    .p2d-tile[data-kind='shirt']:hover img {
+      scale: 1;
+    }
+  }
+  .p2d-name {
+    display: block;
+    overflow: hidden;
+    padding: 0.4rem 0.65rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .p2d-name b {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  html:has(#p2d-viewer[open]) {
+    overflow: hidden;
+  }
+  #p2d-viewer {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+  .p2d-v-stage {
+    background-color: #a9b2bf;
+  }
+  #p2d-viewer[data-bg='white'] .p2d-v-stage {
+    background-color: #ffffff;
+  }
+  #p2d-viewer[data-bg='black'] .p2d-v-stage {
+    background-color: #16181d;
+  }
+  #p2d-v-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .p2d-bg {
+    width: 2rem;
+    height: 2rem;
+    cursor: pointer;
+    border: 1px solid rgb(100 116 139 / 0.7);
+    border-radius: 999px;
+  }
+  .p2d-bg[aria-pressed='true'] {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .p2d-step {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    width: 3.5rem;
+    height: 3.5rem;
+    translate: 0 -50%;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--color-on-accent);
+    border-radius: 999px;
+    background-color: var(--color-accent);
+    padding-bottom: 0.4rem;
+    color: var(--color-on-accent);
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .p2d-step.hidden,
+  .p2d-action.hidden {
+    display: none;
+  }
+  .p2d-action {
+    display: inline-flex;
+    min-height: 2.9rem;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  import type { CustomPrintStudioConfig } from '../config/site';
+  import printsData from '../data/prints.json';
+  import { findStyleMeta, getStyleKeywords, getStyleSlug } from '../data/styles';
+  import type { PrintGraphicItem } from '../types';
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { plain, searchText } from '../utils/print-library';
+  import { bilingualHtml, isStudioPreview, resolveStudioConfig, resolveStudioReturnUrl, STUDIO_PATH } from '../utils/print-studio';
+  import { mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
+  import { buildStorageCandidates, normalizeDesignCode, providerOfUrl, withBase } from '../utils/url';
+
+  const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
+  const RETURN_MS = 45 * 60 * 1000;
+  const NEW_MS = 30 * 24 * 60 * 60 * 1000;
+  const STEP = 60;
+  const COMMON_STYLES = 14;
+
+  type Source = 'prints' | 'shirts';
+
+  interface ShirtData {
+    code: string;
+    categories: string[];
+    words: string;
+    url: string;
+    src: string;
+    r2Key: string;
+    driveId: string;
+    date: string;
+  }
+
+  interface Entry {
+    code: string;
+    title: string;
+    categories: string[];
+    slugs: string[];
+    text: string;
+    time: number;
+    src: string;
+    r2Key: string;
+    driveId: string;
+    /** Page of the shirt; empty for a cut-out print, which opens in the viewer */
+    url: string;
+    /** The owner moved this shirt to the end of the gallery */
+    last: boolean;
+    print?: PrintLibraryItem;
+  }
+
+  const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const stylesHtml = (categories: string[]) => {
+    const names = (lang: 'vi' | 'en') => escapeHtml(categories.map((c) => findStyleMeta(c)?.[lang] || c).join(' · '));
+    return `<span class="lang-vi">${names('vi')}</span><span class="lang-en">${names('en')}</span>`;
+  };
+
+  function setupPrintPage() {
+    const page = document.getElementById('p2d-root');
+    if (!page || page.dataset.bound === 'true') return;
+    page.dataset.bound = 'true';
+    const root = page;
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const all = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
+
+    const base = root.dataset.base || '/';
+    const here = window.location.pathname;
+    const shirtData: ShirtData[] = JSON.parse(root.dataset.shirts || '[]');
+    const shirtUrls = new Map(shirtData.map((s) => [normalizeDesignCode(s.code), s.url]));
+    const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__;
+    const storage = () => liveConfig()?.storage || null;
+
+    const grid = $('p2d-grid');
+    const search = $<HTMLInputElement>('p2d-search');
+    const sort = $<HTMLSelectElement>('p2d-sort');
+    const viewer = $<HTMLDialogElement>('p2d-viewer');
+
+    let cfg: CustomPrintStudioConfig = resolveStudioConfig(liveConfig());
+    let lists: Record<Source, Entry[]> = { prints: [], shirts: [] };
+    /** Empty = the visitor has not chosen a list yet */
+    let picked: Source | '' = '';
+    let style = '';
+    let shown = STEP;
+    let found: Entry[] = [];
+    let shownSettings = '';
+
+    const source = (): Source => picked || (lists.prints.length ? 'prints' : 'shirts');
+
+    // ==================== Coming back from a shirt page ====================
+
+    let backTo = 0;
+    try {
+      const state = JSON.parse(sessionStorage.getItem(RETURN_STATE_KEY) || 'null');
+      if (state?.pathname === here) {
+        sessionStorage.removeItem(RETURN_STATE_KEY); // so the big arrow leads to the shirt gallery, not back here
+        if (state.printPage && Date.now() - state.savedAt < RETURN_MS) {
+          ({ picked, style, shown } = state.printPage);
+          search.value = state.searchQuery;
+          sort.value = state.printPage.sort;
+          backTo = state.scrollY;
+        }
+      }
+    } catch {}
+    const arrow = document.getElementById('itsme-side-arrow') as HTMLAnchorElement | null;
+    if (arrow) arrow.href = resolveStudioReturnUrl(withBase(base));
+
+    function rememberPlace() {
+      try {
+        const state = {
+          returnUrl: here,
+          pathname: here,
+          scrollY: Math.round(window.scrollY),
+          page: 1,
+          searchQuery: search.value,
+          savedAt: Date.now(),
+          printPage: { picked: source(), style, shown, sort: sort.value },
+        };
+        sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    // ==================== Lists ====================
+
+    function readLists(live: any) {
+      const overrides = live?.categoryOverrides || {};
+      const demoted = new Set((live?.demotedDesigns || []).map(normalizeDesignCode));
+      // Shirts uploaded from /admin since the last build of the website
+      const uploads: ShirtData[] = (live?.liveDesigns || [])
+        .map((d: any) => ({
+          code: normalizeDesignCode(d?.title),
+          categories: d?.categories?.length ? d.categories : ['Unisex'],
+          words: (d?.keywords || []).join(' '),
+          url: `${withBase(base, 'xem')}?code=${encodeURIComponent(normalizeDesignCode(d?.title))}`,
+          src: d?.cloudinaryUrl || '',
+          r2Key: d?.r2Key || '',
+          driveId: d?.driveId || '',
+          date: d?.uploadedAt || d?.date || '',
+        }))
+        .filter((d: ShirtData) => d.code && !shirtUrls.has(d.code))
+        .reverse();
+
+      const shirts = [...uploads, ...shirtData].map((s): Entry => {
+        const code = normalizeDesignCode(s.code);
+        const categories: string[] = overrides[code]?.length ? overrides[code] : s.categories;
+        return {
+          ...s,
+          title: `Hình in trên áo ${s.code}`,
+          categories,
+          slugs: [...new Set(categories.map(getStyleSlug))],
+          text: plain([s.code, `itsme${Number(code.match(/\d+/)?.[0]) || ''}`, s.words, ...categories, ...getStyleKeywords(categories)].join(' ')),
+          time: Date.parse(s.date) || 0,
+          last: demoted.has(code),
+        };
+      });
+      shirts.sort((a, b) => Number(a.last) - Number(b.last));
+
+      const prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg)
+        .filter((p) => p.r2Key || p.src || p.driveId)
+        .map((p): Entry => ({
+          code: p.code,
+          title: p.title || p.code,
+          categories: p.categories,
+          slugs: [...new Set(p.categories.map(getStyleSlug))],
+          text: searchText(p),
+          time: Date.parse(p.uploadedAt || p.date || '') || 0,
+          src: p.src,
+          r2Key: p.r2Key || '',
+          driveId: p.driveId || '',
+          url: '',
+          last: false,
+          print: p,
+        }));
+      prints.sort((a, b) => Number(Boolean(b.print!.pinned)) - Number(Boolean(a.print!.pinned)) || b.time - a.time);
+      lists = { prints, shirts };
+    }
+
+    function picture(entry: Entry, width: number): HTMLImageElement {
+      const img = new Image();
+      img.alt = entry.title;
+      img.decoding = 'async';
+      img.dataset.multiCdnImg = '';
+      img.dataset.width = String(width);
+      img.dataset.code = entry.print ? '' : entry.code; // a recolored shirt has its own picture address
+      img.dataset.cldSrc = !entry.src || providerOfUrl(entry.src) === 'cloudinary' ? entry.src : '';
+      img.dataset.driveId = entry.driveId;
+      img.dataset.r2Key = entry.r2Key;
+      const first = buildStorageCandidates({
+        code: img.dataset.code,
+        cloudinaryUrl: img.dataset.cldSrc,
+        driveId: entry.driveId,
+        r2Key: entry.r2Key,
+        width,
+        storage: storage(),
+      })[0];
+      img.src = first?.url || entry.src;
+      return img;
+    }
+
+    function tile(entry: Entry): HTMLElement {
+      const el = document.createElement(entry.url ? 'a' : 'button');
+      el.className = 'p2d-tile';
+      el.dataset.kind = entry.url ? 'shirt' : 'print';
+      if (el instanceof HTMLAnchorElement) {
+        el.href = entry.url;
+        el.dataset.astroPrefetch = 'false';
+        el.addEventListener('click', rememberPlace);
+      } else {
+        el.addEventListener('click', () => openViewer(entry));
+      }
+      const pic = document.createElement('span');
+      pic.className = 'p2d-pic';
+      const img = picture(entry, 480);
+      img.loading = 'lazy';
+      pic.append(img);
+      const name = document.createElement('span');
+      name.className = 'p2d-name';
+      name.innerHTML = `<b>${escapeHtml(entry.code)}</b>${stylesHtml(entry.categories)}`;
+      el.append(pic, name);
+      return el;
+    }
+
+    function renderNumbers() {
+      const list = lists[source()];
+      $('p2d-n-prints').innerHTML = lists.prints.length ? String(lists.prints.length) : bilingualHtml('Sắp có', 'Soon');
+      $('p2d-n-shirts').textContent = String(lists.shirts.length);
+      $('p2d-n-styles').textContent = String(new Set(list.flatMap((e) => e.slugs)).size);
+      $('p2d-n-new').textContent = String(list.filter((e) => Date.now() - e.time < NEW_MS).length);
+      all('[data-p2d-source]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dSource === source())));
+    }
+
+    function renderStyles() {
+      const list = lists[source()];
+      const counts = new Map<string, { name: string; n: number }>();
+      for (const entry of list) {
+        for (const category of new Map(entry.categories.map((c) => [getStyleSlug(c), c])).values()) {
+          const slug = getStyleSlug(category);
+          const known = counts.get(slug);
+          if (known) known.n++;
+          else counts.set(slug, { name: category, n: 1 });
+        }
+      }
+      if (!counts.has(style)) style = '';
+      const chip = (slug: string, html: string, n: number, rare = false) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p2d-chip${rare ? ' p2d-chip-rare' : ''}`;
+        btn.dataset.p2dStyle = slug;
+        btn.setAttribute('aria-pressed', String(slug === style));
+        btn.innerHTML = `${html}<b>${n}</b>`;
+        btn.addEventListener('click', () => {
+          style = slug;
+          all('[data-p2d-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dStyle === style)));
+          filter();
+        });
+        return btn;
+      };
+      const sorted = [...counts].sort((a, b) => b[1].n - a[1].n);
+      const box = $('p2d-styles');
+      box.classList.toggle('hidden', !sorted.length);
+      box.replaceChildren(
+        chip('', bilingualHtml('Tất cả', 'All'), list.length),
+        ...sorted.map(([slug, { name, n }], i) => chip(slug, stylesHtml([name]), n, i >= COMMON_STYLES)),
+      );
+      if (sorted.length <= COMMON_STYLES) return;
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'p2d-chip p2d-chip-toggle';
+      const label = () => {
+        const open = box.dataset.open === '1';
+        toggle.setAttribute('aria-expanded', String(open));
+        const rest = sorted.length - COMMON_STYLES;
+        toggle.innerHTML = open ? bilingualHtml('Thu gọn', 'Show less') : bilingualHtml(`+ ${rest} phong cách nữa`, `+ ${rest} more styles`);
+      };
+      toggle.addEventListener('click', () => {
+        box.dataset.open = box.dataset.open === '1' ? '' : '1';
+        label();
+      });
+      label();
+      box.append(toggle);
+    }
+
+    /** Applies search, style and order. keepShown: same amount of pictures as before, e.g. after a settings update. */
+    function filter(keepShown = false) {
+      const words = plain(search.value).split(/\s+/).filter(Boolean);
+      found = lists[source()].filter((e) => (!style || e.slugs.includes(style)) && words.every((w) => e.text.includes(w)));
+      if (sort.value === 'code') found.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+      if (!keepShown) shown = STEP;
+      grid.replaceChildren(...found.slice(0, shown).map(tile));
+      afterTiles();
+    }
+
+    function afterTiles() {
+      applyMultiCdnToContainer(grid, storage());
+      const now = Math.min(shown, found.length);
+      const left = found.length - now;
+      $('p2d-count').innerHTML = found.length ? bilingualHtml(`Đang xem ${now} / ${found.length} hình`, `Showing ${now} / ${found.length}`) : '';
+      const more = $('p2d-more');
+      more.classList.toggle('hidden', left <= 0);
+      more.innerHTML = bilingualHtml(`Xem thêm ${Math.min(left, STEP)} hình`, `Show ${Math.min(left, STEP)} more`);
+
+      const why = lists[source()].length ? 'search' : 'none';
+      $('p2d-empty').classList.toggle('hidden', found.length > 0);
+      all('[data-p2d-empty]').forEach((el) => el.classList.toggle('hidden', el.dataset.p2dEmpty !== why));
+      $('p2d-reset').innerHTML =
+        why === 'none' ? bilingualHtml('Xem hình in trên mẫu áo', 'See prints on shirts') : bilingualHtml('Xem lại tất cả hình', 'Show all prints');
+    }
+
+    function choose(next: Source) {
+      picked = next;
+      style = '';
+      renderNumbers();
+      renderStyles();
+      filter();
+    }
+
+    all('[data-p2d-source]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.p2dSource as Source)));
+    let typing = 0;
+    search.addEventListener('input', () => {
+      window.clearTimeout(typing);
+      typing = window.setTimeout(filter, 150);
+    });
+    sort.addEventListener('change', () => filter());
+    $('p2d-more').addEventListener('click', () => {
+      grid.append(...found.slice(shown, shown + STEP).map(tile));
+      shown += STEP;
+      afterTiles();
+    });
+    $('p2d-reset').addEventListener('click', () => {
+      search.value = '';
+      choose(lists[source()].length ? source() : 'shirts');
+    });
+
+    // ==================== Large viewer ====================
+
+    let viewed: Entry | null = null;
+
+    function openViewer(entry: Entry) {
+      viewed = entry;
+      $('p2d-v-code').textContent = entry.title === entry.code ? entry.code : `${entry.code} – ${entry.title}`;
+      $('p2d-v-styles').innerHTML = stylesHtml(entry.categories);
+      const box = $('p2d-v-picture');
+      box.replaceChildren(picture(entry, 1200));
+      applyMultiCdnToContainer(box, storage());
+
+      const try3d = $<HTMLAnchorElement>('p2d-v-3d');
+      try3d.href = `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(entry.code)}&from=${encodeURIComponent(here)}`;
+      try3d.classList.toggle('hidden', !cfg.studioPageEnabled && !isStudioPreview());
+      const shirtUrl = shirtUrls.get(normalizeDesignCode(entry.print?.parentCode));
+      const shirt = $<HTMLAnchorElement>('p2d-v-shirt');
+      shirt.href = shirtUrl || '#';
+      shirt.classList.toggle('hidden', !shirtUrl);
+
+      const at = found.indexOf(entry);
+      all('[data-p2d-step]').forEach((b) => b.classList.toggle('hidden', !found[at + Number(b.dataset.p2dStep)]));
+      if (!viewer.open) viewer.showModal();
+    }
+    function step(by: number) {
+      const next = viewed && found[found.indexOf(viewed) + by];
+      if (next) openViewer(next);
+    }
+    function setBackground(bg: string) {
+      viewer.dataset.bg = bg;
+      all('[data-p2d-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dBg === bg)));
+    }
+    setBackground('gray');
+
+    all('[data-p2d-step]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.p2dStep))));
+    all('[data-p2d-bg]').forEach((b) => b.addEventListener('click', () => setBackground(b.dataset.p2dBg!)));
+    viewer.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowLeft') step(-1);
+      if (ev.key === 'ArrowRight') step(1);
+    });
+    $('p2d-v-close').addEventListener('click', () => viewer.close());
+    $('p2d-v-3d').addEventListener('click', rememberPlace);
+    $('p2d-v-shirt').addEventListener('click', rememberPlace);
+    $('p2d-v-zalo').addEventListener('click', async () => {
+      if (!viewed) return;
+      const zaloUrl = liveConfig()?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl;
+      (window as any).__ITSME_TRACK__?.('zalo_click', { label: `Kho hình in 2D: ${viewed.code}` });
+      // The order text is copied first: the customer only has to paste it in the chat
+      await navigator.clipboard?.writeText(`Chào ITSME! Mình muốn in hình ${viewed.code} lên áo. Tư vấn giúp mình size áo & giá nhé!`).catch(() => {});
+      window.open(zaloUrl, '_blank', 'noopener,noreferrer');
+    });
+
+    // ==================== Settings from /admin and language ====================
+
+    function applySettings() {
+      const live = liveConfig();
+      cfg = resolveStudioConfig(live);
+      // The same settings are broadcast several times: the lists are rebuilt only when something changed.
+      const settings = JSON.stringify([cfg.printOverrides, live?.liveDesigns, live?.categoryOverrides, live?.demotedDesigns]);
+      if (settings === shownSettings) {
+        applyMultiCdnToContainer(grid, storage());
+        return;
+      }
+      shownSettings = settings;
+      readLists(live);
+      renderNumbers();
+      renderStyles();
+      filter(true);
+    }
+
+    function applyLanguage() {
+      const en = document.documentElement.dataset.lang === 'en';
+      search.placeholder = (en ? search.dataset.placeholderEn : search.dataset.placeholderVi) || '';
+      for (const option of sort.options) option.text = (en ? option.dataset.en : option.dataset.vi) || '';
+    }
+
+    window.addEventListener('itsme:config-updated', applySettings);
+    window.addEventListener('itsme:lang-change', applyLanguage);
+    applyLanguage();
+    applySettings();
+
+    if (backTo > 0) {
+      const scrollBack = () => window.scrollTo({ top: backTo, behavior: 'instant' });
+      requestAnimationFrame(() => {
+        scrollBack();
+        window.setTimeout(scrollBack, 110);
+      });
+    }
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.clearTimeout(typing);
+        if (viewer.open) viewer.close();
+        window.removeEventListener('itsme:config-updated', applySettings);
+        window.removeEventListener('itsme:lang-change', applyLanguage);
+      },
+      { once: true },
+    );
+  }
+
+  setupPrintPage();
+  document.addEventListener('astro:page-load', setupPrintPage);
+</script>

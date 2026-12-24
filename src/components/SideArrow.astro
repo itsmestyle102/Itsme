@@ -1,0 +1,166 @@
+---
+/**
+ * Big arrow stuck to the left edge: from the shirt gallery to the 2D print page (to="prints") and back (to="shirts").
+ * The right edge belongs to the Lucky Draw button. It rides up when the boxes at the bottom left (survey, flash sale,
+ * promo) reach the middle of the screen.
+ */
+import { withBase } from '../utils/url';
+
+interface Props {
+  to: 'prints' | 'shirts';
+}
+
+const { to } = Astro.props;
+const { BASE_URL } = import.meta.env;
+const toPrints = to === 'prints';
+---
+
+<a
+  id="itsme-side-arrow"
+  data-to={to}
+  href={toPrints ? withBase(BASE_URL, 'kho-hinh-in-2d') : withBase(BASE_URL)}
+  aria-label={toPrints ? 'Sang trang kho hình in 2D / Open the 2D print library' : 'Quay về kho mẫu áo / Back to the shirt gallery'}
+>
+  <svg viewBox="0 0 64 56" aria-hidden="true">
+    <path d="M7 19H29V8L57 28L29 48V37H7Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"></path>
+  </svg>
+  {
+    toPrints ? (
+      <>
+        <span class="lang-vi">Kho&nbsp;hình&nbsp;in<b>2D</b></span>
+        <span class="lang-en">Print&nbsp;library<b>2D</b></span>
+      </>
+    ) : (
+      <>
+        <span class="lang-vi">Về&nbsp;kho<br />mẫu&nbsp;áo</span>
+        <span class="lang-en">Back&nbsp;to<br />shirts</span>
+      </>
+    )
+  }
+</a>
+
+<style>
+  #itsme-side-arrow {
+    --arrow-h: 6rem;
+    position: fixed;
+    left: 0;
+    /* Middle of the screen, higher when the bottom-left boxes need the place, never under the header */
+    bottom: clamp(
+      calc(50% - var(--arrow-h) / 2),
+      calc(var(--left-boxes, 0px) + 0.75rem),
+      calc(100% - var(--arrow-h) - 5.5rem)
+    );
+    z-index: 29; /* below the header (30), so its style menu opens over the arrow */
+    display: flex;
+    width: 4.75rem;
+    height: var(--arrow-h);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    border: 2px solid var(--color-on-accent);
+    border-left: 0;
+    border-radius: 0 1.35rem 1.35rem 0;
+    background-color: var(--color-accent);
+    box-shadow: 0 10px 26px rgb(0 0 0 / 0.32);
+    color: var(--color-on-accent);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      bottom 300ms ease,
+      width 200ms ease;
+  }
+  #itsme-side-arrow svg {
+    width: 3.4rem;
+    animation: sideArrowNudge 1.9s ease-in-out infinite;
+  }
+  #itsme-side-arrow[data-to='shirts'] svg {
+    --flip: -1;
+  }
+  #itsme-side-arrow b {
+    display: block;
+    font-size: 1.15em;
+    font-weight: 800;
+  }
+  /* Phones: next to the page title, where it hides neither the search box nor the style filter */
+  @media (max-width: 639.98px) {
+    #itsme-side-arrow[data-to='shirts'] {
+      top: 3.6rem;
+      bottom: auto;
+    }
+  }
+  @media (min-width: 640px) {
+    #itsme-side-arrow {
+      --arrow-h: 8.25rem;
+      width: 6.25rem;
+      gap: 0.45rem;
+      font-size: 0.875rem;
+    }
+    #itsme-side-arrow svg {
+      width: 4.6rem;
+    }
+  }
+  @media (hover: hover) {
+    #itsme-side-arrow:hover {
+      width: 7rem;
+    }
+  }
+  @keyframes sideArrowNudge {
+    0%,
+    100% {
+      transform: scaleX(var(--flip, 1)) translateX(-2px);
+    }
+    50% {
+      transform: scaleX(var(--flip, 1)) translateX(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #itsme-side-arrow svg {
+      animation: none;
+      transform: scaleX(var(--flip, 1));
+    }
+  }
+</style>
+
+<script>
+  const LEFT_BOXES = ['itsme-promo-toast', 'itsme-promo-toast-tab', 'itsme-survey-dock', 'itsme-promo-dock'];
+
+  function setupSideArrow() {
+    const arrow = document.getElementById('itsme-side-arrow');
+    if (!arrow || arrow.dataset.bound === 'true') return;
+    arrow.dataset.bound = 'true';
+    const boxes = LEFT_BOXES.map((id) => document.getElementById(id)).filter((el) => el !== null);
+
+    const measure = () => {
+      let taken = 0;
+      for (const box of boxes) {
+        const rect = box.getBoundingClientRect();
+        if (rect.height && rect.left < window.innerWidth / 2) taken = Math.max(taken, window.innerHeight - rect.top);
+      }
+      arrow.style.setProperty('--left-boxes', `${Math.round(taken)}px`);
+    };
+    let timer = 0;
+    const measureSoon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(measure, 400); // the boxes glide to their place for 300 ms
+    };
+
+    const watcher = new ResizeObserver(measureSoon); // also reports a box that is shown or hidden
+    boxes.forEach((box) => watcher.observe(box));
+    window.addEventListener('resize', measureSoon);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.clearTimeout(timer);
+        watcher.disconnect();
+        window.removeEventListener('resize', measureSoon);
+      },
+      { once: true },
+    );
+  }
+
+  setupSideArrow();
+  document.addEventListener('astro:page-load', setupSideArrow);
+</script>
