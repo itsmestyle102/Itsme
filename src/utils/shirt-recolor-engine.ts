@@ -445,7 +445,8 @@ export function analyzeShirtImage(img: HTMLImageElement, maxDim = 960): ShirtSou
   };
 }
 
-function expectedFabricAB(
+/** Expected fabric a*, b* at a given lightness */
+export function expectedFabricAB(
   L: number,
   dark: LabTriple,
   mid: LabTriple,
