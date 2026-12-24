@@ -27,6 +27,8 @@ const gallery = defineCollection({
     driveId: z.string().optional(),
     r2Key: z.string().optional(),
     printPngUrl: z.string().optional(),
+    printCode: z.string().optional(),
+    printR2Key: z.string().optional(),
   }),
 });
 

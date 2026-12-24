@@ -593,3 +593,188 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
     { triggers: ['tre em', 'be trai', 'be gai', 'ao be', 'kids', 'thieu nhi'], expandsTo: 'trẻ em kids gia đình family' },
   ],
 };
+
+export type PrintZoneId = 'front' | 'back' | 'left-sleeve' | 'right-sleeve';
+export type BlankShapeType = 'oversize-tee' | 'regular-tee' | 'long-sleeve' | 'polo' | 'hoodie' | 'sweater';
+
+/** A plain cotton garment customers can place prints on in the 3D studio. */
+export interface BlankGarmentPreset {
+  /** One of the 6 built-in ids, or a custom id added in /admin */
+  id: string;
+  enabled: boolean;
+  nameVi: string;
+  nameEn: string;
+  fabricNoteVi: string;
+  fabricNoteEn: string;
+  shapeType: BlankShapeType;
+  defaultColorHex: string;
+  /** Optional .glb model used instead of the built-in shape */
+  customGlbUrl?: string;
+  previewImageUrl?: string;
+  zones: PrintZoneId[];
+}
+
+/** What the admin changed on one print, or a print uploaded straight from /admin. */
+export interface PrintOverrideMeta {
+  code: string;
+  hidden?: boolean;
+  pinned?: boolean;
+  title?: string;
+  categories?: string[];
+  r2Key?: string;
+  driveId?: string;
+  src?: string;
+  parentCode?: string;
+}
+
+/** Print library + 3D blank garment studio. Every public switch stays false until the owner turns it on in /admin. */
+export interface CustomPrintStudioConfig {
+  /** Blank garment card at position #1 of the home page grid */
+  galleryCardEnabled: boolean;
+  /** Customers may open /tu-thiet-ke */
+  studioPageEnabled: boolean;
+  /** Print swap button on the shirt detail page */
+  detailPrintSwapEnabled: boolean;
+  /** Also show the #1 card on category pages */
+  showCardOnCategoryPages: boolean;
+
+  cardBadgeVi: string;
+  cardBadgeEn: string;
+  cardTitleVi: string;
+  cardTitleEn: string;
+  cardSubVi: string;
+  cardSubEn: string;
+  /** Empty = built-in garment picture */
+  cardPreviewImageUrl: string;
+
+  pageTitleVi: string;
+  pageTitleEn: string;
+  pageSubtitleVi: string;
+  pageSubtitleEn: string;
+  backBtnVi: string;
+  backBtnEn: string;
+  /** Placeholders: {blank} {color} {front} {back} {leftSleeve} {rightSleeve} */
+  zaloOrderTemplateVi: string;
+
+  detailBtnTitleVi: string;
+  detailBtnTitleEn: string;
+  detailBtnSubVi: string;
+  detailBtnSubEn: string;
+
+  defaultBlankId: string;
+  /** 0.35 to 1: how strongly folds and cotton texture show through the ink */
+  realisticBlendStrength: number;
+  /** Customers may try a picture from their own device (never uploaded) */
+  allowCustomerUploadPreview: boolean;
+
+  blanks: BlankGarmentPreset[];
+  /** Keyed by print code, e.g. PRINT-051-1 */
+  printOverrides: Record<string, PrintOverrideMeta>;
+}
+
+const ALL_PRINT_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
+
+export const DEFAULT_BLANK_GARMENTS: BlankGarmentPreset[] = [
+  {
+    id: 'oversize-tee',
+    enabled: true,
+    nameVi: 'Áo thun Oversize',
+    nameEn: 'Oversize Tee',
+    fabricNoteVi: 'Cotton 100% 250gsm • Form rộng streetwear',
+    fabricNoteEn: '100% cotton 250gsm • Boxy streetwear fit',
+    shapeType: 'oversize-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'regular-tee',
+    enabled: true,
+    nameVi: 'Áo thun Regular',
+    nameEn: 'Regular Tee',
+    fabricNoteVi: 'Cotton 100% • Form vừa, dễ mặc hàng ngày',
+    fabricNoteEn: '100% cotton • Classic everyday fit',
+    shapeType: 'regular-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'long-sleeve',
+    enabled: true,
+    nameVi: 'Áo thun tay dài',
+    nameEn: 'Long-Sleeve Tee',
+    fabricNoteVi: 'Cotton 100% • Bo cổ tay gọn gàng',
+    fabricNoteEn: '100% cotton • Ribbed cuffs',
+    shapeType: 'long-sleeve',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'polo',
+    enabled: true,
+    nameVi: 'Áo Polo',
+    nameEn: 'Polo Shirt',
+    fabricNoteVi: 'Cotton cá sấu • Cổ bẻ lịch sự',
+    fabricNoteEn: 'Cotton piqué • Smart folded collar',
+    shapeType: 'polo',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'hoodie',
+    enabled: true,
+    nameVi: 'Áo Hoodie',
+    nameEn: 'Hoodie',
+    fabricNoteVi: 'Nỉ cotton dày • Có mũ và túi trước',
+    fabricNoteEn: 'Heavy cotton fleece • Hood and front pocket',
+    shapeType: 'hoodie',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'sweater',
+    enabled: true,
+    nameVi: 'Áo Sweater',
+    nameEn: 'Sweatshirt',
+    fabricNoteVi: 'Nỉ cotton mềm • Cổ tròn, bo gấu',
+    fabricNoteEn: 'Soft cotton fleece • Crew neck, ribbed hem',
+    shapeType: 'sweater',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+];
+
+export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
+  galleryCardEnabled: false,
+  studioPageEnabled: false,
+  detailPrintSwapEnabled: false,
+  showCardOnCategoryPages: false,
+
+  cardBadgeVi: '✨ Tự thiết kế 3D',
+  cardBadgeEn: '✨ 3D Custom Studio',
+  cardTitleVi: 'Tự chọn hình in ấn',
+  cardTitleEn: 'Custom Print Studio',
+  cardSubVi: 'Áo phôi cotton • Đổi màu • Thả hình in 3D',
+  cardSubEn: 'Cotton blanks • Recolor • 3D print placement',
+  cardPreviewImageUrl: '',
+
+  pageTitleVi: 'Xưởng Tự Chọn Hình In & Áo Phôi Cotton 3D',
+  pageTitleEn: '3D Cotton Blank & Custom Print Studio',
+  pageSubtitleVi: 'Chọn áo phôi, đổi màu vải rồi đặt hình in lên mặt trước, lưng áo hoặc tay áo.',
+  pageSubtitleEn: 'Pick a blank, change the fabric color, then place prints on the front, back or sleeves.',
+  backBtnVi: 'Quay lại kho mẫu ITSME',
+  backBtnEn: 'Back to ITSME Gallery',
+  zaloOrderTemplateVi:
+    'Chào ITSME! Mình muốn đặt in mẫu tự thiết kế:\n• Áo phôi: {blank}\n• Màu vải: {color}\n• Mặt trước: {front}\n• Lưng áo: {back}\n• Tay trái: {leftSleeve}\n• Tay phải: {rightSleeve}\nTư vấn giúp mình size áo & giá nhé!',
+
+  detailBtnTitleVi: 'Đổi hình in / Áo phôi',
+  detailBtnTitleEn: 'Swap Print / Blank Tee',
+  detailBtnSubVi: 'Thử kho hình in thật • Chuyển xưởng 3D',
+  detailBtnSubEn: 'Try print library • Open 3D studio',
+
+  defaultBlankId: 'oversize-tee',
+  realisticBlendStrength: 0.82,
+  allowCustomerUploadPreview: true,
+
+  blanks: DEFAULT_BLANK_GARMENTS,
+  printOverrides: {},
+};

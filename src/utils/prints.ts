@@ -1,0 +1,103 @@
+import type { CustomPrintStudioConfig } from '../config/site';
+import type { PrintGraphicItem } from '../types';
+import { normalizePrintCode, parsePrintCode } from './print-code.mjs';
+import { slugify } from './slug';
+import {
+  buildStorageCandidates,
+  normalizeDesignCode,
+  providerOfUrl,
+  type StorageCandidate,
+  type StorageRuntimeConfig,
+} from './url';
+
+export { normalizePrintCode };
+
+/** A print as shown to customers: catalog entry + what the admin changed. */
+export interface PrintLibraryItem extends PrintGraphicItem {
+  pinned?: boolean;
+}
+
+/** The shirt being viewed: its own prints come first, then prints of the same style. */
+export interface PrintSortContext {
+  parentCode?: string;
+  categories?: string[];
+}
+
+/**
+ * Ordered image URLs of a print (R2 -> Cloudinary -> Drive, following the live storage settings).
+ * The media map is not consulted: prints.json and the admin overrides are the only source for prints.
+ */
+export function getPrintImageCandidates(
+  print: Pick<PrintGraphicItem, 'src' | 'r2Key' | 'driveId'>,
+  storage?: StorageRuntimeConfig | null,
+  width?: number,
+): StorageCandidate[] {
+  const src = String(print.src || '').trim();
+  const provider = providerOfUrl(src, storage?.r2PublicUrl);
+  const candidates = buildStorageCandidates({
+    cloudinaryUrl: provider === 'cloudinary' ? src : '',
+    r2Key: print.r2Key,
+    driveId: print.driveId,
+    width,
+    storage,
+  });
+  if (/^https?:\/\//i.test(src) && provider !== 'cloudinary' && !candidates.some((c) => c.url === src)) {
+    candidates.push({ provider, url: src });
+  }
+  return candidates;
+}
+
+/**
+ * Catalog (prints.json) + live admin settings: applies edits, adds prints uploaded straight from /admin,
+ * drops hidden ones, then sorts. Order: prints of the viewed shirt, same style, pinned, then catalog order.
+ */
+export function mergePrintsWithLiveOverrides(
+  staticPrints: PrintGraphicItem[],
+  config?: Partial<CustomPrintStudioConfig> | null,
+  context: PrintSortContext = {},
+): PrintLibraryItem[] {
+  const overrides = new Map(
+    Object.entries(config?.printOverrides || {}).map(([key, meta]) => [normalizePrintCode(meta?.code || key), meta]),
+  );
+  overrides.delete('');
+
+  const known = new Set(staticPrints.map((p) => normalizePrintCode(p.code)));
+  const uploadedFromAdmin: PrintGraphicItem[] = [];
+  for (const [code, meta] of overrides) {
+    if (known.has(code) || !(meta?.r2Key || meta?.src || meta?.driveId)) continue;
+    const parsed = parsePrintCode(code)!;
+    uploadedFromAdmin.push({
+      id: code.toLowerCase(),
+      code,
+      parentCode: parsed.parentCode,
+      subIndex: parsed.subIndex,
+      title: code,
+      categories: [],
+      src: '',
+    });
+  }
+
+  const merged: PrintLibraryItem[] = [];
+  for (const print of [...uploadedFromAdmin, ...staticPrints]) {
+    const meta = overrides.get(normalizePrintCode(print.code));
+    if (meta?.hidden) continue;
+    merged.push({
+      ...print,
+      title: meta?.title || print.title,
+      categories: meta?.categories?.length ? meta.categories : print.categories,
+      parentCode: meta?.parentCode ? normalizeDesignCode(meta.parentCode) : print.parentCode,
+      src: meta?.src || print.src,
+      r2Key: meta?.r2Key || print.r2Key,
+      driveId: meta?.driveId || print.driveId,
+      pinned: Boolean(meta?.pinned),
+    });
+  }
+
+  const parentCode = normalizeDesignCode(context.parentCode);
+  const styles = new Set((context.categories || []).map(slugify));
+  const rank = (p: PrintLibraryItem) =>
+    (parentCode && p.parentCode === parentCode ? 4 : 0) +
+    (p.categories.some((c) => styles.has(slugify(c))) ? 2 : 0) +
+    (p.pinned ? 1 : 0);
+  return merged.sort((a, b) => rank(b) - rank(a));
+}
