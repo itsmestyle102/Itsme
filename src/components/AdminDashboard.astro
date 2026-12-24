@@ -2528,6 +2528,10 @@ const catalogItems = sortGalleryNewestFirst(
               <p class="mt-0.5 text-xs text-muted">
                 Đồng bộ 2 chiều qua <code>Sheet 05 (B63)</code> &amp; Cloudflare Edge — đổi chiến dịch là cập nhật tức thì ngoài Web!
               </p>
+              <p class="mt-1 text-xs text-muted">
+                Muốn ẩn chữ nào: bấm nút <strong class="text-ink">🚫 Ẩn chữ này</strong> (hoặc xóa trống ô) rồi bấm <strong class="text-ink">💾 Lưu</strong>.
+                Với các nút bấm Bốc thăm, chỉ chữ bị ẩn; biểu tượng vẫn còn để khách bấm được.
+              </p>
             </div>
             <button
               id="wc-reset-defaults-btn"
@@ -4213,6 +4217,7 @@ const catalogItems = sortGalleryNewestFirst(
 
 <script>
   import { DEFAULT_STORAGE_CONFIG, DEFAULT_WEBSITE_COPY } from '../config/site';
+  import type { WebsiteDisplayCopyConfig } from '../config/site';
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { mountAdminPrintStudio } from '../utils/admin-print-studio';
@@ -7796,32 +7801,103 @@ const catalogItems = sortGalleryNewestFirst(
 
       // Customizable Website & Lucky Draw Display Copy (stored in Sheet 05 B63)
       const wc = { ...DEFAULT_WEBSITE_COPY, ...(mk.webCopy || {}), ...(state.webCopy || {}) };
-      setVal('wc-toast-cta-vi', wc.promoToastCtaVi);
-      setVal('wc-toast-cta-en', wc.promoToastCtaEn);
-      setVal('wc-toast-cta-url', wc.promoToastCtaUrl);
-      setVal('wc-toast-tab-vi', wc.promoToastTabVi);
-      setVal('wc-toast-tab-en', wc.promoToastTabEn);
-      setVal('wc-slogan-vi', wc.brandSloganVi);
-      setVal('wc-slogan-en', wc.brandSloganEn);
-      setVal('wc-tagline-vi', wc.headerTaglineVi);
-      setVal('wc-tagline-en', wc.headerTaglineEn);
-      setVal('wc-footer-vi', wc.footerStoryVi);
-      setVal('wc-footer-en', wc.footerStoryEn);
-      setVal('wc-lk-dock-vi', wc.luckyDockBtnVi);
-      setVal('wc-lk-dock-en', wc.luckyDockBtnEn);
-      setVal('wc-lk-win-vi', wc.luckyDockWinnersVi);
-      setVal('wc-lk-win-en', wc.luckyDockWinnersEn);
-      setVal('wc-lk-title-vi', wc.luckyModalTitleVi);
-      setVal('wc-lk-title-en', wc.luckyModalTitleEn);
-      setVal('wc-lk-sub-vi', wc.luckyModalSubtitleVi);
-      setVal('wc-lk-sub-en', wc.luckyModalSubtitleEn);
-      setVal('wc-lk-submit-vi', wc.luckySubmitBtnVi);
-      setVal('wc-lk-submit-en', wc.luckySubmitBtnEn);
-      setVal('wc-lk-ty-badge-vi', wc.luckyThankYouBadgeVi);
-      setVal('wc-lk-ty-badge-en', wc.luckyThankYouBadgeEn);
-      setVal('wc-lk-ty-note-vi', wc.luckyThankYouNoteVi);
-      setVal('wc-lk-ty-note-en', wc.luckyThankYouNoteEn);
+      WEB_COPY_FIELDS.forEach(([id, key]) => setVal(id, wc[key]));
+      webCopyFormReady = true;
+      setupWebCopyHideButtons();
       updateFlashSalePreview();
+    }
+
+    // Website copy fields: input id -> webCopy key. An empty value means "hidden on the website".
+    const WEB_COPY_FIELDS: Array<[string, keyof WebsiteDisplayCopyConfig]> = [
+      ['wc-toast-cta-vi', 'promoToastCtaVi'],
+      ['wc-toast-cta-en', 'promoToastCtaEn'],
+      ['wc-toast-cta-url', 'promoToastCtaUrl'],
+      ['wc-toast-tab-vi', 'promoToastTabVi'],
+      ['wc-toast-tab-en', 'promoToastTabEn'],
+      ['wc-slogan-vi', 'brandSloganVi'],
+      ['wc-slogan-en', 'brandSloganEn'],
+      ['wc-tagline-vi', 'headerTaglineVi'],
+      ['wc-tagline-en', 'headerTaglineEn'],
+      ['wc-footer-vi', 'footerStoryVi'],
+      ['wc-footer-en', 'footerStoryEn'],
+      ['wc-lk-dock-vi', 'luckyDockBtnVi'],
+      ['wc-lk-dock-en', 'luckyDockBtnEn'],
+      ['wc-lk-win-vi', 'luckyDockWinnersVi'],
+      ['wc-lk-win-en', 'luckyDockWinnersEn'],
+      ['wc-lk-title-vi', 'luckyModalTitleVi'],
+      ['wc-lk-title-en', 'luckyModalTitleEn'],
+      ['wc-lk-sub-vi', 'luckyModalSubtitleVi'],
+      ['wc-lk-sub-en', 'luckyModalSubtitleEn'],
+      ['wc-lk-submit-vi', 'luckySubmitBtnVi'],
+      ['wc-lk-submit-en', 'luckySubmitBtnEn'],
+      ['wc-lk-ty-badge-vi', 'luckyThankYouBadgeVi'],
+      ['wc-lk-ty-badge-en', 'luckyThankYouBadgeEn'],
+      ['wc-lk-ty-note-vi', 'luckyThankYouNoteVi'],
+      ['wc-lk-ty-note-en', 'luckyThankYouNoteEn'],
+    ];
+    const WEB_COPY_KEEP_KEY = 'itsme-admin-webcopy-keep';
+    // Until the form has been filled from the Sheet, empty inputs must not be saved as "hidden".
+    let webCopyFormReady = false;
+
+    // Last non-empty text per field on this device, so "Hiện lại" brings back the owner's own words.
+    function readWebCopyKeep(): Record<string, string> {
+      try {
+        return JSON.parse(localStorage.getItem(WEB_COPY_KEEP_KEY) || '{}') || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function keepWebCopyText(entries: Record<string, string>) {
+      try {
+        localStorage.setItem(WEB_COPY_KEEP_KEY, JSON.stringify({ ...readWebCopyKeep(), ...entries }));
+      } catch {
+        // storage full or blocked: "Hiện lại" falls back to the default text
+      }
+    }
+
+    function setupWebCopyHideButtons() {
+      const filled: Record<string, string> = {};
+      WEB_COPY_FIELDS.forEach(([id, key]) => {
+        if (key === 'promoToastCtaUrl') return;
+        const input = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+        if (!input) return;
+        if (input.value.trim()) filled[key] = input.value;
+
+        let btn = document.getElementById(`${id}-toggle`) as HTMLButtonElement | null;
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.id = `${id}-toggle`;
+          btn.type = 'button';
+          input.insertAdjacentElement('afterend', btn);
+          btn.addEventListener('click', () => {
+            if (input.value.trim()) {
+              keepWebCopyText({ [key]: input.value });
+              input.value = '';
+            } else {
+              input.value = readWebCopyKeep()[key] || DEFAULT_WEBSITE_COPY[key];
+            }
+            refreshWebCopyHideButton(id);
+          });
+          input.addEventListener('input', () => refreshWebCopyHideButton(id));
+        }
+        refreshWebCopyHideButton(id);
+      });
+      keepWebCopyText(filled);
+    }
+
+    function refreshWebCopyHideButton(id: string) {
+      const input = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+      const btn = document.getElementById(`${id}-toggle`);
+      if (!input || !btn) return;
+      const off = !input.value.trim();
+      input.placeholder = 'Đang ẩn — khách không thấy chữ này';
+      btn.textContent = off ? '👁 Đang ẩn — bấm để hiện lại' : '🚫 Ẩn chữ này trên web';
+      btn.className = `mt-1.5 inline-flex cursor-pointer items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+        off
+          ? 'border-amber-400/60 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
+          : 'border-rule bg-paper text-muted hover:border-accent hover:text-ink'
+      }`;
     }
 
     function updateFlashSalePreview() {
@@ -8842,36 +8918,11 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('fs-label-vi')?.addEventListener('input', updateFlashSalePreview);
     document.getElementById('fs-end-raw')?.addEventListener('input', updateFlashSalePreview);
     document.getElementById('wc-reset-defaults-btn')?.addEventListener('click', () => {
-      const setV = (id: string, val: string) => {
+      WEB_COPY_FIELDS.forEach(([id, key]) => {
         const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
-        if (el) el.value = val;
-      };
-      const d = DEFAULT_WEBSITE_COPY;
-      setV('wc-toast-cta-vi', d.promoToastCtaVi);
-      setV('wc-toast-cta-en', d.promoToastCtaEn);
-      setV('wc-toast-cta-url', d.promoToastCtaUrl);
-      setV('wc-toast-tab-vi', d.promoToastTabVi);
-      setV('wc-toast-tab-en', d.promoToastTabEn);
-      setV('wc-slogan-vi', d.brandSloganVi);
-      setV('wc-slogan-en', d.brandSloganEn);
-      setV('wc-tagline-vi', d.headerTaglineVi);
-      setV('wc-tagline-en', d.headerTaglineEn);
-      setV('wc-footer-vi', d.footerStoryVi);
-      setV('wc-footer-en', d.footerStoryEn);
-      setV('wc-lk-dock-vi', d.luckyDockBtnVi);
-      setV('wc-lk-dock-en', d.luckyDockBtnEn);
-      setV('wc-lk-win-vi', d.luckyDockWinnersVi);
-      setV('wc-lk-win-en', d.luckyDockWinnersEn);
-      setV('wc-lk-title-vi', d.luckyModalTitleVi);
-      setV('wc-lk-title-en', d.luckyModalTitleEn);
-      setV('wc-lk-sub-vi', d.luckyModalSubtitleVi);
-      setV('wc-lk-sub-en', d.luckyModalSubtitleEn);
-      setV('wc-lk-submit-vi', d.luckySubmitBtnVi);
-      setV('wc-lk-submit-en', d.luckySubmitBtnEn);
-      setV('wc-lk-ty-badge-vi', d.luckyThankYouBadgeVi);
-      setV('wc-lk-ty-badge-en', d.luckyThankYouBadgeEn);
-      setV('wc-lk-ty-note-vi', d.luckyThankYouNoteVi);
-      setV('wc-lk-ty-note-en', d.luckyThankYouNoteEn);
+        if (el) el.value = DEFAULT_WEBSITE_COPY[key];
+        refreshWebCopyHideButton(id);
+      });
       toast('↺ Đã khôi phục toàn bộ chữ mặc định Website — bấm Lưu để cập nhật!');
     });
 
@@ -9856,34 +9907,15 @@ const catalogItems = sortGalleryNewestFirst(
           labelEn: (document.getElementById('fs-label-en') as HTMLInputElement)?.value || 'Sale ends in',
         };
 
-        const gVal = (id: string) => ((document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value || '').trim();
-        const webCopyPayload = {
-          promoToastCtaVi: gVal('wc-toast-cta-vi') || DEFAULT_WEBSITE_COPY.promoToastCtaVi,
-          promoToastCtaEn: gVal('wc-toast-cta-en') || DEFAULT_WEBSITE_COPY.promoToastCtaEn,
-          promoToastCtaUrl: gVal('wc-toast-cta-url'),
-          promoToastTabVi: gVal('wc-toast-tab-vi') || DEFAULT_WEBSITE_COPY.promoToastTabVi,
-          promoToastTabEn: gVal('wc-toast-tab-en') || DEFAULT_WEBSITE_COPY.promoToastTabEn,
-          brandSloganVi: gVal('wc-slogan-vi') || DEFAULT_WEBSITE_COPY.brandSloganVi,
-          brandSloganEn: gVal('wc-slogan-en') || DEFAULT_WEBSITE_COPY.brandSloganEn,
-          headerTaglineVi: gVal('wc-tagline-vi') || DEFAULT_WEBSITE_COPY.headerTaglineVi,
-          headerTaglineEn: gVal('wc-tagline-en') || DEFAULT_WEBSITE_COPY.headerTaglineEn,
-          footerStoryVi: gVal('wc-footer-vi') || DEFAULT_WEBSITE_COPY.footerStoryVi,
-          footerStoryEn: gVal('wc-footer-en') || DEFAULT_WEBSITE_COPY.footerStoryEn,
-          luckyDockBtnVi: gVal('wc-lk-dock-vi') || DEFAULT_WEBSITE_COPY.luckyDockBtnVi,
-          luckyDockBtnEn: gVal('wc-lk-dock-en') || DEFAULT_WEBSITE_COPY.luckyDockBtnEn,
-          luckyDockWinnersVi: gVal('wc-lk-win-vi') || DEFAULT_WEBSITE_COPY.luckyDockWinnersVi,
-          luckyDockWinnersEn: gVal('wc-lk-win-en') || DEFAULT_WEBSITE_COPY.luckyDockWinnersEn,
-          luckyModalTitleVi: gVal('wc-lk-title-vi') || DEFAULT_WEBSITE_COPY.luckyModalTitleVi,
-          luckyModalTitleEn: gVal('wc-lk-title-en') || DEFAULT_WEBSITE_COPY.luckyModalTitleEn,
-          luckyModalSubtitleVi: gVal('wc-lk-sub-vi') || DEFAULT_WEBSITE_COPY.luckyModalSubtitleVi,
-          luckyModalSubtitleEn: gVal('wc-lk-sub-en') || DEFAULT_WEBSITE_COPY.luckyModalSubtitleEn,
-          luckySubmitBtnVi: gVal('wc-lk-submit-vi') || DEFAULT_WEBSITE_COPY.luckySubmitBtnVi,
-          luckySubmitBtnEn: gVal('wc-lk-submit-en') || DEFAULT_WEBSITE_COPY.luckySubmitBtnEn,
-          luckyThankYouBadgeVi: gVal('wc-lk-ty-badge-vi') || DEFAULT_WEBSITE_COPY.luckyThankYouBadgeVi,
-          luckyThankYouBadgeEn: gVal('wc-lk-ty-badge-en') || DEFAULT_WEBSITE_COPY.luckyThankYouBadgeEn,
-          luckyThankYouNoteVi: gVal('wc-lk-ty-note-vi') || DEFAULT_WEBSITE_COPY.luckyThankYouNoteVi,
-          luckyThankYouNoteEn: gVal('wc-lk-ty-note-en') || DEFAULT_WEBSITE_COPY.luckyThankYouNoteEn,
-        };
+        // An emptied field is saved as '' on purpose: the website then hides that text.
+        let webCopyPayload: Partial<WebsiteDisplayCopyConfig> | undefined;
+        if (webCopyFormReady) {
+          webCopyPayload = {};
+          for (const [id, key] of WEB_COPY_FIELDS) {
+            const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+            if (el) webCopyPayload[key] = el.value.trim();
+          }
+        }
 
         // Lưu gộp Marketing + SEO + Đồng nghĩa + Flash Sale + Toàn bộ chữ hiển thị Website trong 1 request nguyên tử duy nhất!
         const res = await apiPost({
@@ -9901,7 +9933,7 @@ const catalogItems = sortGalleryNewestFirst(
             state.flashSale = fsRes.flashSale;
           } catch {}
         }
-        state.webCopy = res.webCopy || webCopyPayload;
+        state.webCopy = res.webCopy || webCopyPayload || state.webCopy;
         if (state.marketing && typeof state.marketing === 'object') {
           state.marketing.webCopy = state.webCopy;
         }

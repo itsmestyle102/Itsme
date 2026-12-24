@@ -868,49 +868,28 @@ import ThemeDots from './ThemeDots.astro';
 
       // Apply customizable website & Lucky Draw copy from Admin
       const wc = cfg.marketing?.webCopy || {};
-      const setDockText = (sel: string, val: string) => {
-        if (!val) return;
+      // undefined = not configured (keep built-in text), '' = hidden by the owner in Admin
+      const applyCopy = (sel: string, value: unknown, toHtml: (text: string) => string) => {
         const el = document.querySelector(sel);
-        if (el) el.innerHTML = formatVietnameseInlineHtml(val);
+        if (!el || value === undefined || value === null) return;
+        const text = String(value).trim();
+        el.toggleAttribute('data-copy-off', !text);
+        if (text) el.innerHTML = toHtml(text);
       };
-      if (wc.luckyDockBtnVi) setDockText('[data-lucky-dock-vi]', String(wc.luckyDockBtnVi).trim());
-      if (wc.luckyDockBtnEn) setDockText('[data-lucky-dock-en]', String(wc.luckyDockBtnEn).trim());
-      if (wc.luckyDockWinnersVi) setDockText('[data-lucky-winners-btn-vi]', String(wc.luckyDockWinnersVi).trim());
-      if (wc.luckyDockWinnersEn) setDockText('[data-lucky-winners-btn-en]', String(wc.luckyDockWinnersEn).trim());
-      if (wc.luckyModalTitleVi) {
-        const el = modal.querySelector('[data-lucky-title-vi]');
-        if (el) el.textContent = String(wc.luckyModalTitleVi).trim();
-      }
-      if (wc.luckyModalTitleEn) {
-        const el = modal.querySelector('[data-lucky-title-en]');
-        if (el) el.textContent = String(wc.luckyModalTitleEn).trim();
-      }
-      if (wc.luckyModalSubtitleVi) {
-        const el = modal.querySelector('[data-lucky-subtitle-vi]');
-        if (el) {
-          el.innerHTML = formatReadableCopyHtml(
-            String(wc.luckyModalSubtitleVi).replace(/\{validYears\}/gi, String(validYears)),
-            'block',
-          );
-        }
-      }
-      if (wc.luckyModalSubtitleEn) {
-        const el = modal.querySelector('[data-lucky-subtitle-en]');
-        if (el) {
-          el.innerHTML = formatReadableCopyHtml(
-            String(wc.luckyModalSubtitleEn).replace(/\{validYears\}/gi, String(validYears)),
-            'block',
-          );
-        }
-      }
-      if (wc.luckySubmitBtnVi) {
-        const el = modal.querySelector('[data-lucky-submit-vi]');
-        if (el) el.textContent = String(wc.luckySubmitBtnVi).trim();
-      }
-      if (wc.luckySubmitBtnEn) {
-        const el = modal.querySelector('[data-lucky-submit-en]');
-        if (el) el.textContent = String(wc.luckySubmitBtnEn).trim();
-      }
+      const subtitleHtml = (text: string) =>
+        formatReadableCopyHtml(text.replace(/\{validYears\}/gi, String(validYears)), 'block');
+      // Dock buttons keep their 🎁 / 🏆 icon when the text is hidden, so customers can still open them
+      applyCopy('[data-lucky-dock-vi]', wc.luckyDockBtnVi, formatVietnameseInlineHtml);
+      applyCopy('[data-lucky-dock-en]', wc.luckyDockBtnEn, formatVietnameseInlineHtml);
+      applyCopy('[data-lucky-winners-btn-vi]', wc.luckyDockWinnersVi, formatVietnameseInlineHtml);
+      applyCopy('[data-lucky-winners-btn-en]', wc.luckyDockWinnersEn, formatVietnameseInlineHtml);
+      applyCopy('[data-lucky-title-vi]', wc.luckyModalTitleVi, escapeHtml);
+      applyCopy('[data-lucky-title-en]', wc.luckyModalTitleEn, escapeHtml);
+      applyCopy('[data-lucky-subtitle-vi]', wc.luckyModalSubtitleVi, subtitleHtml);
+      applyCopy('[data-lucky-subtitle-en]', wc.luckyModalSubtitleEn, subtitleHtml);
+      // The submit button has no icon of its own: show 🎉 alone rather than an empty button
+      applyCopy('[data-lucky-submit-vi]', wc.luckySubmitBtnVi === '' ? '🎉' : wc.luckySubmitBtnVi, escapeHtml);
+      applyCopy('[data-lucky-submit-en]', wc.luckySubmitBtnEn === '' ? '🎉' : wc.luckySubmitBtnEn, escapeHtml);
 
       modal.querySelectorAll('[data-claim-months], [data-claim-months-en]').forEach((el) => {
         el.textContent = String(claimMonths);
@@ -1171,8 +1150,8 @@ import ThemeDots from './ThemeDots.astro';
       resultBox?.classList.remove('hidden');
 
       const wc = liveConfig.marketing?.webCopy || {};
-      const tyBadgeVi = String(wc.luckyThankYouBadgeVi || '🎊 Đăng ký tham gia bốc thăm thành công!').trim();
-      const tyBadgeEn = String(wc.luckyThankYouBadgeEn || '🎊 Registration Confirmed!').trim();
+      const tyBadgeVi = String(wc.luckyThankYouBadgeVi ?? '🎊 Đăng ký tham gia bốc thăm thành công!').trim();
+      const tyBadgeEn = String(wc.luckyThankYouBadgeEn ?? '🎊 Registration Confirmed!').trim();
       if (ticketCodeEl) ticketCodeEl.textContent = ticket.code;
       if (resultBadge) {
         resultBadge.innerHTML = ticket.alreadyRegistered
@@ -1203,7 +1182,8 @@ import ThemeDots from './ThemeDots.astro';
               : `<span class="block">Mã đã được lưu cho <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy sao chép hoặc chụp màn hình mã này để lưu lại (email tạm&nbsp;chậm).</span>`) +
             crossSurveyHtml;
         } else {
-          const customNoteTpl = isEn() ? String(wc.luckyThankYouNoteEn || '').trim() : String(wc.luckyThankYouNoteVi || '').trim();
+          const noteSetting = isEn() ? wc.luckyThankYouNoteEn : wc.luckyThankYouNoteVi;
+          const customNoteTpl = String(noteSetting || '').trim();
           const defaultNoteHtml = isEn()
             ? `<span class="block">Your lucky code has been sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Keep this code and revisit every Friday to check winning&nbsp;numbers!</span>`
             : `<span class="block">Mã dự&nbsp;thưởng đã được gửi về email <strong>${safeEmail}</strong>${expText}.</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả&nbsp;nhé!</span>`;
@@ -1217,7 +1197,9 @@ import ThemeDots from './ThemeDots.astro';
                   .replace(/\{validYears\}/gi, String(liveConfig.rules?.validYears || 1)),
                 'block',
               )
-            : defaultNoteHtml;
+            : noteSetting === ''
+              ? ''
+              : defaultNoteHtml;
           resultMetaEl.innerHTML = noteHtml + crossSurveyHtml;
         }
       }

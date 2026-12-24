@@ -367,6 +367,13 @@ const siteGraphSchema = {
         display: none !important;
       }
 
+      /* Website copy the owner hid (left empty) in Admin */
+      [data-copy-off],
+      html[data-lang='vi'] [data-copy-off-vi],
+      html[data-lang='en'] [data-copy-off-en] {
+        display: none !important;
+      }
+
       /* Coordinate bottom-left floating stack:
          Flash Sale Toast (#itsme-promo-toast, z-[38]) sits below;
          Survey Dock (#itsme-survey-dock, z-[45]) ALWAYS stacks strictly ABOVE Flash Sale;
@@ -2011,55 +2018,45 @@ const siteGraphSchema = {
         // 5B. Customizable Website Display Copy (Slogan, Header Tagline, Footer Story, Promo Toast CTA/Tab)
         const wc = marketing.webCopy;
         if (wc && typeof wc === 'object') {
-          if (wc.brandSloganVi) {
-            document.querySelectorAll('[data-brand-slogan-vi]').forEach((el) => {
-              el.textContent = String(wc.brandSloganVi).trim();
-            });
-          }
-          if (wc.brandSloganEn) {
-            document.querySelectorAll('[data-brand-slogan-en]').forEach((el) => {
-              el.textContent = String(wc.brandSloganEn).trim();
-            });
-          }
-          if (wc.headerTaglineVi) {
-            document.querySelectorAll('[data-header-tagline-vi]').forEach((el) => {
-              el.textContent = String(wc.headerTaglineVi).trim();
-            });
-          }
-          if (wc.headerTaglineEn) {
-            document.querySelectorAll('[data-header-tagline-en]').forEach((el) => {
-              el.textContent = String(wc.headerTaglineEn).trim();
-            });
-          }
-          const storyViEl = document.getElementById('footer-story-vi');
-          if (storyViEl && wc.footerStoryVi) {
-            storyViEl.innerHTML = formatReadableCopyHtml(String(wc.footerStoryVi), 'block');
-          }
-          const storyEnEl = document.getElementById('footer-story-en');
-          if (storyEnEl && wc.footerStoryEn) {
-            storyEnEl.innerHTML = formatReadableCopyHtml(String(wc.footerStoryEn), 'block');
-          }
+          // undefined = not configured (keep built-in text), '' = hidden by the owner in Admin
+          const applyCopy = (el: Element | null, value: unknown, render: (target: Element, text: string) => void, box = el) => {
+            if (!el || value === undefined || value === null) return;
+            const text = String(value).trim();
+            box?.toggleAttribute('data-copy-off', !text);
+            if (text) render(el, text);
+          };
+          const asText = (el: Element, text: string) => {
+            el.textContent = text;
+          };
+          const asBlock = (el: Element, text: string) => {
+            el.innerHTML = formatReadableCopyHtml(text, 'block');
+          };
+          const asInline = (el: Element, text: string) => {
+            el.innerHTML = formatReadableCopyHtml(text, 'inline');
+          };
+          // Slogan & tagline hide together with their "—" / "•" separator (the parent span)
+          document.querySelectorAll('[data-brand-slogan-vi]').forEach((el) => applyCopy(el, wc.brandSloganVi, asText, el.parentElement));
+          document.querySelectorAll('[data-brand-slogan-en]').forEach((el) => applyCopy(el, wc.brandSloganEn, asText, el.parentElement));
+          document.querySelectorAll('[data-header-tagline-vi]').forEach((el) => applyCopy(el, wc.headerTaglineVi, asText, el.parentElement));
+          document.querySelectorAll('[data-header-tagline-en]').forEach((el) => applyCopy(el, wc.headerTaglineEn, asText, el.parentElement));
+          applyCopy(document.getElementById('footer-story-vi'), wc.footerStoryVi, asBlock);
+          applyCopy(document.getElementById('footer-story-en'), wc.footerStoryEn, asBlock);
           const promoCtaLink = document.getElementById('itsme-promo-toast-cta') as HTMLAnchorElement | null;
           if (promoCtaLink) {
             const customUrl = String(wc.promoToastCtaUrl || '').trim();
             if (customUrl && /^https?:\/\//i.test(customUrl)) {
               promoCtaLink.href = customUrl;
             }
-            const ctaViEl = promoCtaLink.querySelector('[data-promo-cta-vi]');
-            const ctaEnEl = promoCtaLink.querySelector('[data-promo-cta-en]');
-            if (ctaViEl && wc.promoToastCtaVi) {
-              ctaViEl.innerHTML = formatReadableCopyHtml(String(wc.promoToastCtaVi), 'inline');
-            }
-            if (ctaEnEl && wc.promoToastCtaEn) {
-              ctaEnEl.innerHTML = formatReadableCopyHtml(String(wc.promoToastCtaEn), 'inline');
-            }
+            // No CTA text in a language = no CTA button in that language
+            promoCtaLink.toggleAttribute('data-copy-off-vi', wc.promoToastCtaVi === '');
+            promoCtaLink.toggleAttribute('data-copy-off-en', wc.promoToastCtaEn === '');
+            applyCopy(promoCtaLink.querySelector('[data-promo-cta-vi]'), wc.promoToastCtaVi, asInline);
+            applyCopy(promoCtaLink.querySelector('[data-promo-cta-en]'), wc.promoToastCtaEn, asInline);
           }
           const promoTabEl = document.getElementById('itsme-promo-toast-tab');
           if (promoTabEl) {
-            const tVi = promoTabEl.querySelector('[data-promo-tab-vi]');
-            const tEn = promoTabEl.querySelector('[data-promo-tab-en]');
-            if (tVi && wc.promoToastTabVi) tVi.textContent = String(wc.promoToastTabVi).trim();
-            if (tEn && wc.promoToastTabEn) tEn.textContent = String(wc.promoToastTabEn).trim();
+            applyCopy(promoTabEl.querySelector('[data-promo-tab-vi]'), wc.promoToastTabVi, asText);
+            applyCopy(promoTabEl.querySelector('[data-promo-tab-en]'), wc.promoToastTabEn, asText);
           }
         }
 
