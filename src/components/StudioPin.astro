@@ -1,0 +1,170 @@
+---
+/**
+ * Small copy of StudioCard.astro that stays at the top left, under the header, once the visitor has scrolled past the
+ * card. Put it right before the grid of the card. updateStudioCard (utils/print-studio.ts) fills both.
+ * inMargin: the page has an empty left margin on wide screens (lg:px-28), so the pin fits there and covers no picture.
+ */
+import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as studioDefaults } from '../config/site';
+import { formatVietnameseInlineHtml } from '../utils/readable-copy';
+import { withBase } from '../utils/url';
+import StudioTeeArt from './StudioTeeArt.astro';
+
+interface Props {
+  inMargin?: boolean;
+}
+
+const { inMargin = false } = Astro.props;
+const { BASE_URL } = import.meta.env;
+---
+
+<div id="itsme-studio-pin" data-in-margin={inMargin ? '1' : undefined}>
+  <a href={withBase(BASE_URL, 'tu-thiet-ke')}>
+    <span class="pin-picture">
+      <StudioTeeArt uid="pin" class="h-full w-full" viewBox="0 20 240 200" />
+      <img data-studio-picture alt="" width="720" height="720" class="hidden h-full w-full object-contain" />
+    </span>
+    <span data-cps-copy="cardBadge" class="pin-label">
+      <span class="lang-vi" set:html={formatVietnameseInlineHtml(studioDefaults.cardBadgeVi)} />
+      <span class="lang-en" set:html={formatVietnameseInlineHtml(studioDefaults.cardBadgeEn)} />
+    </span>
+  </a>
+</div>
+
+<style>
+  /* No height of its own: the grid below does not move when the pin appears */
+  #itsme-studio-pin {
+    --pin-width: 6rem;
+    --pin-left: -0.5rem;
+    position: sticky;
+    top: 4rem;
+    z-index: 20; /* over the badges of the cards (10) */
+    height: 0;
+  }
+  a {
+    position: absolute;
+    top: 0;
+    left: var(--pin-left);
+    display: block;
+    width: var(--pin-width);
+    overflow: hidden;
+    visibility: hidden;
+    border: 2px solid var(--color-accent);
+    border-radius: 0.8rem;
+    background-color: var(--color-paper-2);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.32);
+    opacity: 0;
+    transform: translateY(-0.6rem) scale(0.92);
+    transition:
+      opacity 200ms ease,
+      transform 200ms ease,
+      visibility 200ms;
+  }
+  #itsme-studio-pin[data-on='1'] a {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  a:hover .pin-picture {
+    scale: 1.06;
+  }
+  a:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .pin-picture {
+    display: block;
+    aspect-ratio: 6 / 5;
+    padding: 0.3rem 0.3rem 0.15rem;
+    transition: scale 300ms ease;
+  }
+  .pin-label {
+    position: relative;
+    display: block;
+    background-color: var(--color-accent);
+    padding: 0.25rem 0.1rem;
+    color: var(--color-on-accent);
+    font-size: 0.625rem; /* the sizes keep "✨ Tự thiết kế 3D" on one line */
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+  }
+  @media (min-width: 640px) {
+    #itsme-studio-pin {
+      --pin-width: 7.5rem;
+      --pin-left: -1rem;
+    }
+    .pin-label {
+      font-size: 0.75rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    #itsme-studio-pin {
+      --pin-width: 9rem;
+      --pin-left: -1.5rem;
+    }
+    .pin-label {
+      font-size: 0.875rem;
+    }
+    #itsme-studio-pin[data-in-margin] {
+      --pin-width: 6.5rem;
+      --pin-left: -6.75rem;
+    }
+    [data-in-margin] .pin-label {
+      font-size: 0.6875rem;
+    }
+  }
+  /* A phone held sideways */
+  @media (max-height: 480px) {
+    #itsme-studio-pin {
+      --pin-width: 6rem;
+    }
+    .pin-picture {
+      aspect-ratio: 8 / 5;
+    }
+    .pin-label {
+      font-size: 0.625rem;
+    }
+  }
+  /* The side arrow (SideArrow.astro) keeps clear of the pin */
+  :global(html:has(#itsme-studio-pin[data-on='1'])) {
+    --arrow-top: 14rem;
+  }
+</style>
+
+<script>
+  const HEADER_HEIGHT = 56;
+
+  function setupStudioPin() {
+    const pin = document.getElementById('itsme-studio-pin');
+    const card = document.getElementById('gallery-custom-studio-card');
+    if (!pin || !card || pin.dataset.bound === 'true') return;
+    pin.dataset.bound = 'true';
+
+    // A hidden card (closed in /admin) has no height: no pin either
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        const { isIntersecting, boundingClientRect: rect } = entries[entries.length - 1];
+        pin.dataset.on = !isIntersecting && rect.height > 0 && rect.top < 0 ? '1' : '0';
+      },
+      { rootMargin: `-${HEADER_HEIGHT}px 0px 0px 0px` },
+    );
+    // Also reports a card that is shown or hidden while it is scrolled away: the watcher alone misses that
+    const sizes = new ResizeObserver(() => {
+      watcher.unobserve(card);
+      watcher.observe(card);
+    });
+    sizes.observe(card);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        sizes.disconnect();
+        watcher.disconnect();
+      },
+      { once: true },
+    );
+  }
+
+  setupStudioPin();
+  document.addEventListener('astro:page-load', setupStudioPin);
+</script>

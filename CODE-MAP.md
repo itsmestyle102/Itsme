@@ -35,6 +35,7 @@
 - `Itsme/src/pages/tu-thiet-ke.astro` (987 dòng, 44 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, vùng in (trước, lưng, 2 tay, mũ hoodie), tối đa 8 hình dán tự do, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
 - `Itsme/src/components/DetailPrintSwapDock.astro` (848 dòng, 35 KB) — Hộp Đổi hình in / Áo phôi trong trang chi tiết áo & `/xem`.
 - `Itsme/src/components/StudioCard.astro` — Thẻ "Tự chọn hình in ấn" `#gallery-custom-studio-card`, dùng chung cho trang chủ (`syncCustomStudioCard` trong `GalleryMasonry.astro`) và `/kho-hinh-in-2d`; chữ/ảnh/link do `updateStudioCard` trong `print-studio.ts`.
+- `Itsme/src/components/StudioPin.astro` — Bản thu nhỏ `#itsme-studio-pin` của thẻ trên, ghim góc trên bên trái khi khách lướt qua thẻ (trang kho áo + `/kho-hinh-in-2d`). Hình áo vẽ sẵn dùng chung: `StudioTeeArt.astro`.
 - `Itsme/src/components/AdminPrintStudioPanel.astro` (368 dòng) + `Itsme/src/utils/admin-print-studio.ts` (492 dòng, 24 KB) — Mục 2B của `/admin` & `/admin1`.
 - `Itsme/src/utils/garment-3d-studio.ts` (1368 dòng, 55 KB) — Bộ máy áo 3D (Three.js): đọc mẫu áo từ dòng `244`, shader chiếu hình in lên mọi mảnh vải từ dòng `357`, class `ItsmeGarment3DStudio` từ dòng `465`.
 - `Itsme/src/utils/garment-models.ts` — 6 mẫu áo: file, tác giả (CC BY 4.0, bắt buộc ghi tên), vị trí ngực / lưng / đường may tay. File `.glb` + `CREDITS.md` nằm ở `Itsme/src/assets/garments/`.

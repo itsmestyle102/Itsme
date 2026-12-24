@@ -51,11 +51,12 @@ const toPrints = to === 'prints';
     --arrow-h: calc(4.1 * var(--unit));
     position: fixed;
     left: 0.25rem;
-    /* Middle of the screen, higher when the bottom-left boxes need the place, never under the header */
+    /* Middle of the screen, higher when the bottom-left boxes need the place, never under the header or the
+       pinned studio card (StudioPin.astro sets --arrow-top) */
     bottom: clamp(
       calc(50% - var(--arrow-h) / 2),
       calc(var(--left-boxes, 0px) + 0.75rem),
-      calc(100% - var(--arrow-h) - 5.5rem)
+      calc(100% - var(--arrow-h) - var(--arrow-top, 5.5rem))
     );
     z-index: 29; /* below the header (30), so its style menu opens over the arrow */
     width: calc(3.4 * var(--unit));

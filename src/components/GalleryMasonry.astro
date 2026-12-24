@@ -2,6 +2,7 @@
 import { findStyleMeta, getStyleKeywords } from '../data/styles';
 import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
 import StudioCard from './StudioCard.astro';
+import StudioPin from './StudioPin.astro';
 import {
   withBase,
   resolveInitialImage,
@@ -242,6 +243,8 @@ function normalizeSearchStr(input: string): string {
             </button>
           </div>
         </div>
+
+        <StudioPin />
 
         <!-- Full-Width Left-to-Right Responsive CSS Grid -->
         <div
@@ -690,7 +693,7 @@ function normalizeSearchStr(input: string): string {
       }
     } catch {}
 
-    /** card: null when the visitor leaves by the big side arrow */
+    /** card: null when the visitor leaves by the side arrow or the pinned studio card */
     function saveReturnStateForCard(card: HTMLElement | null) {
       try {
         const payload: GalleryReturnState = {
@@ -723,7 +726,9 @@ function normalizeSearchStr(input: string): string {
       { capture: true },
     );
 
-    document.getElementById('itsme-side-arrow')?.addEventListener('click', () => saveReturnStateForCard(null));
+    for (const id of ['itsme-side-arrow', 'itsme-studio-pin']) {
+      document.getElementById(id)?.addEventListener('click', () => saveReturnStateForCard(null));
+    }
 
     function restoreGalleryPosition(consume = false) {
       if (!activeRestoreState) return;
@@ -885,14 +890,10 @@ function normalizeSearchStr(input: string): string {
       studioCardOpen = updateStudioCard(studioCard, studioConfig);
     }
 
-    /** Shown only on page 1 without a search, and always as the very first card, above pinned and new designs. */
+    /** Always the very first card, on every page and in every search. Scrolled away, StudioPin.astro takes over. */
     function syncCustomStudioCard() {
       if (!studioCard || !gridEl) return;
-      const visible =
-        studioCardOpen &&
-        (activeCatSlug === 'all' || studioConfig.showCardOnCategoryPages) &&
-        currentPage === 1 &&
-        !searchInput?.value.trim();
+      const visible = studioCardOpen && (activeCatSlug === 'all' || studioConfig.showCardOnCategoryPages);
       studioCard.classList.toggle('hidden', !visible);
       if (!visible) return;
 
