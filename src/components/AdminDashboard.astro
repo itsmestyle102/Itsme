@@ -1920,7 +1920,7 @@ const catalogItems = sortGalleryNewestFirst(
                     5. 🎂 Chúc mừng Sinh nhật Khách hàng (Tiếng Việt)
                     <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] font-normal text-muted">
                       <input id="lk-birthday-auto" type="checkbox" class="h-3.5 w-3.5 accent-purple-400" />
-                      <span>Tự động gửi 8h sáng hàng ngày (mặc định Tắt)</span>
+                      <span>Tự động gửi đúng ngày sinh nhật: 8h sáng, quét lại 17h (mặc định Tắt)</span>
                     </label>
                   </td>
                   <td class="px-3.5 py-3 text-muted">
@@ -7361,6 +7361,7 @@ const catalogItems = sortGalleryNewestFirst(
             detail: { emailTemplates: res.lucky?.emailTemplates || workingEmailTemplates },
           }),
         );
+        announceBirthdayAuto(res);
         saveAdminStateCache(state);
         renderLuckyForm();
         toast('✅ Đã lưu nội dung & hình ảnh của 5 mẫu Email lên Google Sheet!');
@@ -7474,6 +7475,21 @@ const catalogItems = sortGalleryNewestFirst(
         btn.textContent = '🔍 Kiểm tra độ sạch DNS (SPF / DKIM / DMARC)';
       }
     });
+
+    // Công tắc này có ở 2 nơi (Email khách & Báo cáo Sinh nhật): đổi 1 nơi thì nơi kia đổi theo
+    window.addEventListener('itsme:birthday-auto-synced', (ev: any) => {
+      const on = ev?.detail?.enabled === true;
+      const el = document.getElementById('lk-birthday-auto') as HTMLInputElement | null;
+      if (el) el.checked = on;
+      if (state?.lucky) state.lucky.birthdayAutoEnabled = on;
+    });
+    function announceBirthdayAuto(res: any) {
+      window.dispatchEvent(
+        new CustomEvent('itsme:birthday-auto-synced', {
+          detail: { enabled: res?.lucky?.birthdayAutoEnabled === true, birthday: res?.birthday },
+        }),
+      );
+    }
 
     // Send Birthday Emails to Today's Birthday Customers
     document.getElementById('em-send-bday-today-btn')?.addEventListener('click', async () => {
@@ -9738,6 +9754,7 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminSaveLuckyControl', data: payload });
         state.lucky = res.lucky;
         if (res.drawCycle) state.drawCycle = res.drawCycle;
+        announceBirthdayAuto(res);
         window.dispatchEvent(
           new CustomEvent('itsme:cross-enroll-synced', {
             detail: { enabled: payload.crossEnrollEnabled, luckyToSurvey: payload.luckyCrossEnrollSurvey },

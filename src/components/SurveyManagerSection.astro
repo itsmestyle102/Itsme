@@ -813,6 +813,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           >
             🎁 Hạn sử dụng quà tặng: đang tính theo ngày bắt đầu chiến dịch...
           </div>
+          <div
+            id="svcfg-voucher-locked"
+            class="copy-readable rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-2.5 text-xs leading-relaxed text-ink"
+          >
+            🔒 Đổi thời&nbsp;hạn chỉ áp&nbsp;dụng cho khách đăng&nbsp;ký SAU khi bấm Lưu. Khách đã đăng&nbsp;ký trước giữ nguyên hạn&nbsp;cũ.
+          </div>
 
           <p class="text-[11px] leading-relaxed text-muted">
             💡 Tính tự động từ <strong>Ngày bắt đầu chiến dịch</strong>. Phía khách hàng &amp; Email chỉ thấy chữ <strong>"quà tặng"</strong> (không bao giờ lộ chữ "voucher" hay % nội bộ)!
@@ -1259,6 +1265,40 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
   <!-- ==================== SUBTAB 4: TRACKING SOURCE & BIRTHDAY ANALYTICS ==================== -->
   <div data-svm-panel="report" class="hidden space-y-4">
+    <!-- Báo cáo Sinh nhật: ai sinh nhật hôm nay / 7 ngày tới, đã gửi Email chưa, khách đến từ nguồn nào -->
+    <div class="rounded-2xl border-2 border-emerald-500/45 bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-300">
+            🎂 Báo&nbsp;cáo Sinh&nbsp;nhật khách&nbsp;hàng
+            <AdminTooltip
+              vi="Hệ thống tự so ngày sinh của mọi khách (Khảo sát, Bốc thăm, nhập tại quầy) với ngày hôm nay. Khách sinh nhật hôm nay đến mua: hồ sơ chuyển xanh nhấp nháy và có thông báo góc dưới bên trái để lễ tân chúc mừng & tặng quà."
+              en="Compares every customer's birth date with today. When a birthday customer is looked up at the counter, their card flashes green and a notice appears at the bottom left."
+            />
+          </h3>
+          <p id="svm-bday-status" class="copy-readable mt-1 text-xs text-muted"></p>
+        </div>
+        {isAdmin && (
+          <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/12 px-3.5 py-2 text-xs font-bold text-emerald-300">
+            <input id="svm-bday-auto" type="checkbox" class="h-4 w-4 accent-emerald-500" />
+            <span>Tự&nbsp;động gửi Email đúng ngày sinh&nbsp;nhật</span>
+          </label>
+        )}
+      </div>
+      <div id="svm-bday-kpis" class="grid grid-cols-2 gap-2 sm:grid-cols-4"></div>
+      <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+        <div class="space-y-2 lg:col-span-2">
+          <p class="text-xs font-bold text-ink">🎉 Sinh&nbsp;nhật hôm&nbsp;nay</p>
+          <div id="svm-bday-today" class="space-y-2"></div>
+          <p class="pt-1 text-xs font-bold text-ink">📅 7&nbsp;ngày tới</p>
+          <div id="svm-bday-upcoming" class="max-h-72 space-y-1.5 overflow-y-auto pr-1"></div>
+        </div>
+        <div class="space-y-2">
+          <p id="svm-bday-source-title" class="text-xs font-bold text-ink"></p>
+          <div id="svm-bday-sources" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
         <div>
@@ -1477,6 +1517,116 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   }
 </style>
 
+<!-- Global: cards and the corner notice are built by the script below -->
+<style is:global>
+  .svm-bday-card {
+    border: 2px solid #2f9e62;
+    background-color: color-mix(in srgb, #2f9e62 26%, var(--color-paper-2));
+    animation: svmBdayFlash 1.5s ease-in-out infinite;
+  }
+  .svm-bday-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    background-color: #1c6b41;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: #ffffff;
+  }
+  .svm-bday-ribbon[hidden],
+  .svm-bday-alert[hidden] {
+    display: none;
+  }
+  .svm-bday-ribbon button,
+  .svm-bday-alert-actions button {
+    cursor: pointer;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.6);
+    padding: 0.4rem 0.85rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .svm-bday-ribbon button,
+  .svm-bday-alert-actions button.is-main {
+    border-color: #ffffff;
+    background-color: #ffffff;
+    color: #14532d;
+  }
+  /* Above every other floating box, including the full-screen management window (200) */
+  .svm-bday-alert {
+    position: fixed;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 210;
+    width: min(calc(100vw - 1.5rem), 24rem);
+    max-height: min(70dvh, 32rem);
+    overflow-y: auto;
+    border: 2px solid #8fd6ac;
+    border-radius: 1rem;
+    background-color: #1c6b41;
+    padding: 0.9rem 1rem;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    animation:
+      svmBdayAlertIn 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      svmBdayAlertFlash 1.5s ease-in-out 420ms infinite;
+  }
+  .svm-bday-alert-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 1rem;
+  }
+  .svm-bday-alert-head button {
+    cursor: pointer;
+    border-radius: 999px;
+    padding: 0.15rem 0.5rem;
+    font-weight: 800;
+  }
+  .svm-bday-alert-item {
+    margin-top: 0.55rem;
+    border-top: 1px solid rgb(255 255 255 / 0.3);
+    padding-top: 0.55rem;
+  }
+  .svm-bday-alert-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  @keyframes svmBdayFlash {
+    50% {
+      background-color: color-mix(in srgb, #2f9e62 8%, var(--color-paper-2));
+      box-shadow: 0 0 0 4px rgb(47 158 98 / 0.5);
+    }
+  }
+  @keyframes svmBdayAlertFlash {
+    50% {
+      background-color: #2a8453;
+      box-shadow: 0 0 0 6px rgb(47 158 98 / 0.45);
+    }
+  }
+  @keyframes svmBdayAlertIn {
+    from {
+      opacity: 0;
+      translate: -2rem 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .svm-bday-card,
+    .svm-bday-alert {
+      animation: none;
+    }
+  }
+</style>
+
 <script>
   import {
     downloadPrintQrPng,
@@ -1493,6 +1643,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     normalizeVoucherUnit,
     parseFlexibleIsoDate,
   } from '../utils/survey-schedule';
+  import { isBirthdayToday, nextBirthday, parseDayMonth } from '../utils/birthday';
+  import { createBirthdayAlert, type BirthdayAlertItem } from '../utils/birthday-alert';
   import { toPublicSiteUrl } from '../utils/url';
   import { parseEmailImageUrls } from '../utils/email-media';
 
@@ -1596,6 +1748,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       mgmtShell.classList.add('hidden');
       mgmtShell.classList.remove('flex');
       document.body.style.overflow = '';
+      renderQlCounterResults();
       qlSearchInput?.focus();
     }
 
@@ -2918,6 +3071,136 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
     }
 
+    // ==================== SINH NHẬT KHÁCH ====================
+    const birthdayAlert = createBirthdayAlert();
+
+    function profileKey(prof: any): string {
+      return String(prof?.customerCode || prof?.phoneNorm || prof?.phone || prof?.email || prof?.name || '');
+    }
+
+    /** Quà sinh nhật năm nay của khách (Email tự ghi hoặc lễ tân tặng tại quầy). */
+    function findBirthdayGift(prof: any, year: number): any {
+      const gifts: any[] = Array.isArray(prof?.customGifts) ? prof.customGifts : [];
+      return gifts.find((g) => String(g?.id || '').startsWith(`bday_${year}_`)) || null;
+    }
+
+    function birthdayGiftText(prof: any): string {
+      const raw = findBirthdayGift(prof, getVnNowParts().year);
+      if (!raw) return 'Chưa có quà sinh&nbsp;nhật năm nay';
+      const gift = resolveCustomGiftClient(raw);
+      return gift.claimed
+        ? '✅ Đã nhận quà sinh&nbsp;nhật năm nay'
+        : `🎁 Có quà chưa trao: <strong>${esc(gift.name)}</strong>`;
+    }
+
+    /** Thêm quà sinh nhật vào hồ sơ đang mở ở Form quầy; Form tự lưu, lễ tân chỉ cần sửa tên quà nếu muốn. */
+    function giveBirthdayGift(prof: any) {
+      const now = getVnNowParts();
+      const code = String(prof?.customerCode || '').toUpperCase();
+      const isOpenInForm = prof?.fromForm === true || Boolean(code && crmState.customerCode === code);
+      if (!isOpenInForm && crmState.matchedExistingProf && profileKey(crmState.matchedExistingProf) === profileKey(prof)) {
+        (crmMatchLoadBtn as HTMLButtonElement | null)?.click(); // giữ lại đơn hàng nhân viên vừa gõ dở
+      } else if (!isOpenInForm) {
+        openCrmModal({ profile: prof, focusField: false });
+      }
+      if (!findBirthdayGift({ customGifts: crmState.customGifts }, now.year)) {
+        const mm = String(now.month).padStart(2, '0');
+        // Cùng mã với quà do Email sinh nhật tự ghi (Code.gs) nên mỗi khách chỉ có 1 phần quà sinh nhật / năm
+        const owner = (code || String(prof?.email || prof?.phoneNorm || prof?.phone || '')).replace(/[^a-zA-Z0-9]/g, '').slice(0, 40);
+        const criteria = `Tặng tại quầy đúng ngày sinh nhật ${now.displayDate}`;
+        const giftId = `bday_${now.year}_${owner}`;
+        // Vừa xóa rồi tặng lại: bỏ lệnh xóa đang chờ, nếu không lần lưu tới sẽ xóa luôn quà mới
+        crmState.removedCustomGiftIds = crmState.removedCustomGiftIds.filter((id) => id !== giftId);
+        crmState.customGifts.push({
+          id: giftId,
+          name: `Quà sinh nhật tháng ${mm}/${now.year}`,
+          criteria,
+          totalUses: 1,
+          usedCount: 0,
+          isComplaint: false,
+          note: criteria,
+          validUntil: `${new Date(Date.UTC(now.year, now.month, 0)).getUTCDate()}/${mm}/${now.year}`,
+          source: 'birthday_counter',
+        });
+        renderCrmCustomGiftsEditor();
+        onCrmFieldChanged();
+        toast(`🎁 Đã thêm quà sinh nhật cho ${prof?.name || 'khách'} — sửa tên quà / voucher nếu cần, hệ thống tự lưu!`);
+      }
+      const nameInputs = crmCustomGiftsListEl?.querySelectorAll<HTMLInputElement>('[data-cg-field="name"]');
+      const nameInput = nameInputs?.[nameInputs.length - 1];
+      window.setTimeout(() => {
+        nameInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        nameInput?.focus({ preventScroll: true });
+        nameInput?.select();
+      }, 320);
+    }
+
+    function openBirthdayProfile(prof: any) {
+      if (prof?.fromForm) {
+        crmSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const box = mode === 'ql' && !isMgmtModalOpen() ? qlSearchInput : searchInput;
+      if (!box) return;
+      if (box === searchInput) {
+        [filterMonth, filterAnswer, filterGift, filterSource].forEach((sel) => { sel.value = 'all'; });
+        switchSubtab('checkin');
+      }
+      box.value = String(prof?.customerCode || prof?.phoneNorm || prof?.phone || prof?.name || '');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function toBirthdayAlertItem(prof: any): BirthdayAlertItem {
+      const summary = computeProfileBenefitSummary(prof);
+      const bdayGift = findBirthdayGift(prof, getVnNowParts().year);
+      const pendingBday = bdayGift && !resolveCustomGiftClient(bdayGift).claimed && !isPastVnDate(bdayGift.validUntil) ? 1 : 0;
+      const others = summary.remainingBenefits - pendingBday;
+      const phone = String(prof?.phoneNorm || prof?.phone || '');
+      return {
+        key: profileKey(prof),
+        html: `
+          <p><strong style="font-size:1rem">${esc(prof?.name || 'Khách hàng')}</strong>${phone ? ` • …${esc(phone.slice(-4))}` : ''}${prof?.customerCode ? ` • ${esc(prof.customerCode)}` : ''}</p>
+          <p>${birthdayGiftText(prof)}</p>
+          ${others > 0 ? `<p>🎟️ Còn <strong>${others}</strong> ưu&nbsp;đãi${pendingBday ? ' khác' : ''} chưa nhận</p>` : ''}`,
+        onOpen: () => openBirthdayProfile(prof),
+        onGift: bdayGift ? undefined : () => giveBirthdayGift(prof),
+      };
+    }
+
+    /** Khách sinh nhật hôm nay trong kết quả tra cứu -> báo góc trái (chỉ khi đang tìm, không tự liệt kê khách). */
+    function announceSearchBirthdays(profs: any[], query: string) {
+      const hits = query.length >= 3 ? profs.filter((p) => isBirthdayToday(p?.dob)) : [];
+      birthdayAlert.set('search', hits.slice(0, 3).map(toBirthdayAlertItem));
+    }
+
+    /** Form quầy: khách đang nhập / đang mở hồ sơ mà hôm nay sinh nhật -> ô thông tin xanh nhấp nháy + báo góc trái. */
+    function syncCrmBirthday() {
+      const typedDob = crmDobEl?.value || '';
+      const matched = crmState.matchedExistingProf;
+      const isToday = isBirthdayToday(typedDob) || Boolean(matched && isBirthdayToday(matched.dob));
+      document.getElementById('svm-crm-info-card')?.classList.toggle('svm-bday-card', isToday);
+      const ribbon = document.getElementById('svm-crm-bday-ribbon');
+      if (ribbon) ribbon.hidden = !isToday;
+
+      let prof: any = null;
+      if (isToday && matched) {
+        prof = matched;
+      } else if (isToday && ((crmNameEl?.value || '').trim() || crmState.customerCode)) {
+        const saved = crmState.customerCode ? buildProfileLookupMap().get(`code:${crmState.customerCode}`) : null;
+        prof = {
+          ...(saved || {}),
+          fromForm: true,
+          customerCode: crmState.customerCode,
+          name: (crmNameEl?.value || '').trim(),
+          phoneNorm: normalizePhoneDigits(crmPhoneEl?.value || ''),
+          email: (crmEmailEl?.value || '').trim(),
+          customGifts: crmState.customGifts,
+        };
+      }
+      birthdayAlert.set('form', prof ? [toBirthdayAlertItem(prof)] : []);
+    }
+
     function createProfileCardElement(
       prof: any,
       idx: number,
@@ -2936,6 +3219,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         : hasRemaining
           ? `rounded-2xl border border-rule bg-paper-2/95 ${isCounterMode ? 'p-4 sm:p-5 shadow-lg hover:border-amber-400/75' : 'p-3.5 sm:p-4 hover:border-amber-400/60'} transition-all`
           : `rounded-2xl border border-emerald-500/35 bg-emerald-500/6 ${isCounterMode ? 'p-4 sm:p-5 shadow-md' : 'p-3.5 sm:p-4'} transition-all`;
+
+      const isBday = isBirthdayToday(prof.dob);
+      if (isBday) card.classList.add('svm-bday-card');
+      const bdayRibbonHtml = isBday
+        ? `<div class="svm-bday-ribbon"><span>🎂 HÔM NAY SINH&nbsp;NHẬT KHÁCH — ${birthdayGiftText(prof)}</span>${findBirthdayGift(prof, getVnNowParts().year) ? '' : '<button type="button" data-prof-bday-gift>🎁 Tặng quà sinh&nbsp;nhật</button>'}</div>`
+        : '';
 
       const isCurMonth = prof.birthMonth && prof.birthMonth === currentMonthLabel;
       const remainPill =
@@ -3090,7 +3379,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                     startNo: cgIdx + 1,
                     badgesHtml: [
                       cg.isComplaint ? '<span class="rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">⚠️ Đền bù khiếu&nbsp;nại</span>' : '',
-                      cg.source === 'birthday_email' ? '<span class="rounded-full border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-200">🎂 Email sinh&nbsp;nhật</span>' : '',
+                      cg.source === 'birthday_email' || cg.source === 'birthday_counter' ? `<span class="rounded-full border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-200">🎂 ${cg.source === 'birthday_email' ? 'Email sinh&nbsp;nhật' : 'Tặng tại quầy'}</span>` : '',
                       cg.validUntil && !late ? `<span class="rounded-full border border-emerald-400/45 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">📅 Hạn dùng: ${esc(cg.validUntil)}</span>` : '',
                     ].join(''),
                   });
@@ -3108,6 +3397,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       card.innerHTML = `
         <div class="space-y-3">
+          ${bdayRibbonHtml}
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
@@ -3149,6 +3439,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       card.querySelector<HTMLButtonElement>('[data-prof-edit-crm]')?.addEventListener('click', () => {
         openCrmModal({ profile: prof });
       });
+      card.querySelector<HTMLButtonElement>('[data-prof-bday-gift]')?.addEventListener('click', () => giveBirthdayGift(prof));
 
       card.querySelectorAll<HTMLButtonElement>('[data-camp-toggle]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3191,6 +3482,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       // PRIVACY RULE: When search is empty, NEVER show any customer list or summary totals!
       if (!qRaw) {
+        if (!isMgmtModalOpen()) announceSearchBirthdays([], '');
         qlResultsWrap.innerHTML = '';
         qlResultsWrap.classList.add('hidden');
         qlResultsEmpty?.classList.add('hidden');
@@ -3248,6 +3540,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           : `Không tìm thấy khách nào khớp "${qRaw}"`;
       }
 
+      if (!isMgmtModalOpen()) announceSearchBirthdays(matches, qRaw);
       const canDelete = canEditSurvey();
       matches.slice(0, 50).forEach((prof, idx) => {
         qlResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
@@ -3280,6 +3573,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         filteredCountEl.textContent = String(profs.length);
         totalCountEl.textContent = String(allProfs.length);
         listEmpty.classList.toggle('hidden', profs.length > 0);
+        if (mode === 'admin' || isMgmtModalOpen()) announceSearchBirthdays(profs, qRaw);
 
         profs.slice(0, 200).forEach((prof, idx) => {
           listWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, false));
@@ -3302,6 +3596,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       filteredCountEl.textContent = String(rows.length);
       totalCountEl.textContent = String(all.length);
       listEmpty.classList.toggle('hidden', rows.length > 0);
+      if (mode === 'admin' || isMgmtModalOpen()) {
+        const rowProfs = qRaw ? rows.map((item) => findProfileForItem(item, lookup) || item) : [];
+        announceSearchBirthdays([...new Set(rowProfs)], qRaw);
+      }
 
       rows.slice(0, 250).forEach((item) => {
         const prof = findProfileForItem(item, lookup);
@@ -3309,6 +3607,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         card.className = item.claimed
           ? 'rounded-2xl border border-emerald-500/35 bg-emerald-500/6 p-3.5 transition-all'
           : 'rounded-2xl border border-rule bg-paper-2/90 p-3.5 transition-all hover:border-amber-400/60';
+        const isBday = isBirthdayToday(prof?.dob || item.dob);
+        if (isBday) card.classList.add('svm-bday-card');
 
         const isCurMonth = item.birthMonth && item.birthMonth === currentMonthLabel;
         const ansHtml =
@@ -3400,6 +3700,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           : '';
 
         card.innerHTML = `
+          ${isBday ? `<div class="svm-bday-ribbon mb-2.5"><span>🎂 HÔM NAY SINH&nbsp;NHẬT KHÁCH — ${birthdayGiftText(prof)}</span></div>` : ''}
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0 flex-1 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
@@ -3470,6 +3771,187 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
     }
 
+    /** Nguồn đầu tiên đưa khách tới ITSME. */
+    function firstSourceOf(prof: any): string {
+      const camps: any[] = Array.isArray(prof?.campaigns) ? prof.campaigns : [];
+      if (camps.length > 0) return String(camps[camps.length - 1]?.source || 'direct');
+      if (Number(prof?.crmRowIndex || 0) > 0) return 'counter_ql';
+      return prof?.luckyDraw?.registered ? 'auto_lucky_draw' : 'direct';
+    }
+
+    function renderBirthdayReport(labelMap: Map<string, string>) {
+      const todayWrap = document.getElementById('svm-bday-today');
+      if (!todayWrap) return;
+      const profs: any[] = Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : [];
+      const info = workspace?.birthday || null;
+      const autoOn = Boolean(info ? info.enabled : workspace?.birthdayAutoEnabled);
+      const sentLog: Record<string, string> = info?.sentLog || {};
+      const now = getVnNowParts();
+
+      const isEmailed = (p: any, year: number) =>
+        [p.email, ...(p.allEmails || [])].some((e) => e && sentLog[`${year}:${String(e).toLowerCase()}`]) ||
+        (p.customGifts || []).some((g: any) => g?.source === 'birthday_email' && String(g.id).startsWith(`bday_${year}_`));
+
+      const dated = profs
+        .map((p) => ({ p, next: nextBirthday(p.dob, now) }))
+        .filter((x): x is { p: any; next: { year: number; daysLeft: number } } => Boolean(x.next));
+      const today = dated.filter((x) => x.next.daysLeft === 0);
+      const upcoming = dated
+        .filter((x) => x.next.daysLeft >= 1 && x.next.daysLeft <= 7)
+        .sort((a, b) => a.next.daysLeft - b.next.daysLeft);
+      const inMonth = profs.filter(
+        (p) => (parseDayMonth(p.dob)?.month ?? Number(String(p.birthMonth || '').replace(/\D/g, ''))) === now.month,
+      );
+      const emailedCount = profs.filter((p) => isEmailed(p, now.year)).length;
+
+      // 1. Trạng thái gửi tự động
+      const autoCb = document.getElementById('svm-bday-auto') as HTMLInputElement | null;
+      if (autoCb && !autoCb.disabled) autoCb.checked = autoOn;
+      const statusEl = document.getElementById('svm-bday-status');
+      if (statusEl) {
+        const last = info?.lastRun;
+        const lastTxt = !last
+          ? ''
+          : last.error
+            ? ` Lần quét gần nhất ${esc(last.at)}: <span class="font-bold text-red-300">bị lỗi (${esc(last.error)})</span>.`
+            : last.disabled
+              ? ''
+              : ` Lần quét gần nhất ${esc(last.at)}: gửi <strong class="text-ink">${Number(last.sent) || 0}</strong> Email${Number(last.failed) > 0 ? `, <span class="font-bold text-red-300">${Number(last.failed)} Email lỗi</span>` : ''}.`;
+        statusEl.innerHTML = !autoOn
+          ? '⏸️ Gửi Email tự&nbsp;động đang <strong class="text-ink">TẮT</strong> — khách sinh&nbsp;nhật chỉ hiện ở đây và tại quầy.'
+          : !info
+            ? '⚠️ Đã bật, nhưng Google&nbsp;Sheet chưa dán bản Code.gs mới nên chưa xem được lịch gửi.'
+            : info.scheduleReady
+              ? `🟢 Tự&nbsp;động gửi đang <strong class="text-ink">BẬT</strong>: 8h sáng mỗi ngày, 17h quét lại khách mới.${lastTxt}`
+              : '🔴 Đã bật nhưng Google chưa cho tạo lịch: mở Google&nbsp;Sheet → menu <strong class="text-ink">ITSME Admin</strong> → <strong class="text-ink">Bật lịch tự động gửi Email Sinh nhật</strong>.';
+      }
+
+      // 2. Số liệu
+      const kpi = (label: string, value: number, cls: string) =>
+        `<div class="rounded-xl border ${cls} px-3 py-2.5 text-center"><p class="text-[11px] font-medium text-muted">${label}</p><p class="font-display text-2xl font-extrabold text-ink">${value}</p></div>`;
+      document.getElementById('svm-bday-kpis')!.innerHTML = [
+        kpi('🎉 Hôm&nbsp;nay', today.length, today.length > 0 ? 'border-emerald-500/70 bg-emerald-500/20' : 'border-rule bg-paper'),
+        kpi('📅 7&nbsp;ngày tới', upcoming.length, 'border-rule bg-paper'),
+        kpi(`🗓️ Tháng ${String(now.month).padStart(2, '0')}`, inMonth.length, 'border-rule bg-paper'),
+        kpi(`📧 Đã gửi Email năm ${now.year}`, emailedCount, 'border-rule bg-paper'),
+      ].join('');
+
+      // 3. Khách sinh nhật hôm nay + tình trạng Email từng người
+      const srcLabel = (p: any) => labelMap.get(firstSourceOf(p)) || firstSourceOf(p);
+      const contact = (p: any) => `<strong class="text-ink">${esc(p.name || 'Khách hàng')}</strong> • ${esc(p.phoneNorm || p.phone || p.email || '--')}`;
+      todayWrap.innerHTML =
+        today.length === 0
+          ? '<p class="rounded-xl border border-rule bg-paper px-3 py-3 text-xs text-muted">Hôm nay không có khách nào sinh&nbsp;nhật.</p>'
+          : today
+              .map(({ p, next }, i) => {
+                const emailed = isEmailed(p, next.year);
+                const mail = emailed
+                  ? '<span class="font-bold text-emerald-300">✅ Đã gửi Email</span>'
+                  : !p.email
+                    ? '<span class="font-semibold text-muted">Chưa có Email — chúc&nbsp;mừng qua SĐT/Zalo</span>'
+                    : autoOn
+                      ? '<span class="font-bold text-amber-300">⏳ Chờ gửi tự&nbsp;động</span>'
+                      : '<span class="font-bold text-amber-300">⏸️ Chưa gửi Email</span>';
+                const btnCls = 'cursor-pointer rounded-full border border-emerald-500/55 bg-paper px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:opacity-80 disabled:cursor-wait disabled:opacity-60';
+                return `
+                  <div class="svm-bday-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs">
+                    <div class="space-y-0.5">
+                      <p class="text-sm">🎂 ${contact(p)}</p>
+                      <p>${mail} • ${birthdayGiftText(p)}</p>
+                      <p class="text-muted">📡 Nguồn: ${esc(srcLabel(p))}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${mode === 'admin' && p.email && !emailed ? `<button type="button" data-bday-mail="${i}" class="${btnCls}">📧 Gửi Email ngay</button>` : ''}
+                      <button type="button" data-bday-view="${i}" class="${btnCls}">👁️ Xem hồ&nbsp;sơ</button>
+                    </div>
+                  </div>`;
+              })
+              .join('');
+      todayWrap.querySelectorAll<HTMLButtonElement>('[data-bday-view]').forEach((btn) => {
+        btn.addEventListener('click', () => openBirthdayProfile(today[Number(btn.dataset.bdayView)].p));
+      });
+      todayWrap.querySelectorAll<HTMLButtonElement>('[data-bday-mail]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const p = today[Number(btn.dataset.bdayMail)].p;
+          if (!confirm(`Gửi Email chúc mừng sinh nhật cho ${p.name || 'khách'} (${p.email})?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await callApi('adminSendBirthdayEmails', {
+              data: { scope: 'single', email: p.email, name: p.name, dob: p.dob, phone: p.phoneNorm || p.phone, code: p.customerCode },
+            });
+            toast(
+              res.sent > 0
+                ? `🎂 Đã gửi Email chúc mừng sinh nhật cho ${p.name || p.email}!`
+                : res.skippedAlreadySent > 0
+                  ? '✅ Khách này đã nhận Email sinh nhật năm nay rồi.'
+                  : '❌ Email chưa gửi được, bạn thử lại sau ít phút nhé!',
+            );
+            await refreshFromServer(true);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Chưa gửi được Email Sinh nhật'}`);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
+      // 4. Sắp sinh nhật
+      document.getElementById('svm-bday-upcoming')!.innerHTML =
+        upcoming.length === 0
+          ? '<p class="rounded-xl border border-rule bg-paper px-3 py-2.5 text-xs text-muted">7 ngày tới chưa có khách nào sinh&nbsp;nhật.</p>'
+          : upcoming
+              .map(({ p, next }) => {
+                const dm = parseDayMonth(p.dob)!;
+                return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-muted">
+                  <span>${contact(p)}</span>
+                  <span><strong class="text-ink">${String(dm.day).padStart(2, '0')}/${String(dm.month).padStart(2, '0')}</strong> • còn ${next.daysLeft}&nbsp;ngày • ${isEmailed(p, next.year) ? '✅ Đã gửi Email' : p.email ? 'Có Email' : 'Chưa có Email'}</span>
+                </div>`;
+              })
+              .join('');
+
+      // 5. Nguồn khách sinh nhật tháng này
+      const bySrc = new Map<string, number>();
+      inMonth.forEach((p) => bySrc.set(srcLabel(p), (bySrc.get(srcLabel(p)) || 0) + 1));
+      document.getElementById('svm-bday-source-title')!.innerHTML = `📡 Nguồn khách sinh&nbsp;nhật Tháng&nbsp;${String(now.month).padStart(2, '0')}`;
+      document.getElementById('svm-bday-sources')!.innerHTML =
+        bySrc.size === 0
+          ? '<p class="rounded-xl border border-rule bg-paper px-3 py-2.5 text-xs text-muted">Tháng này chưa có khách nào.</p>'
+          : [...bySrc.entries()]
+              .sort((a, b) => b[1] - a[1])
+              .map(([label, count]) => {
+                const pct = Math.round((count * 100) / inMonth.length);
+                return `<div class="rounded-xl border border-rule bg-paper px-3 py-2 text-xs">
+                  <div class="flex items-center justify-between gap-2"><span class="text-ink">${esc(label)}</span><strong class="whitespace-nowrap text-ink">${count} khách (${pct}%)</strong></div>
+                  <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-paper-2"><div class="h-full rounded-full bg-emerald-500" style="width:${Math.max(4, pct)}%"></div></div>
+                </div>`;
+              })
+              .join('');
+    }
+
+    document.getElementById('svm-bday-auto')?.addEventListener('change', async (ev) => {
+      const cb = ev.currentTarget as HTMLInputElement;
+      const enabled = cb.checked;
+      cb.disabled = true;
+      try {
+        const res = await callApi('adminSaveLuckyControl', { data: { birthdayAutoEnabled: enabled } });
+        toast(enabled ? '🟢 Đã BẬT tự động gửi Email đúng ngày sinh nhật khách!' : '⏸️ Đã tắt tự động gửi Email sinh nhật.');
+        window.dispatchEvent(new CustomEvent('itsme:birthday-auto-synced', { detail: { enabled, birthday: res.birthday } }));
+      } catch (err: any) {
+        cb.checked = !enabled;
+        toast(`❌ ${err?.message || 'Chưa lưu được công tắc Email sinh nhật'}`);
+      } finally {
+        cb.disabled = false;
+        renderReports();
+      }
+    });
+    window.addEventListener('itsme:birthday-auto-synced', (ev: any) => {
+      if (!workspace) return;
+      workspace.birthdayAutoEnabled = ev?.detail?.enabled === true;
+      if (ev?.detail?.birthday) workspace.birthday = ev.detail.birthday;
+      else if (workspace.birthday) workspace.birthday.enabled = workspace.birthdayAutoEnabled;
+      renderReports();
+    });
+
     function renderReports() {
       const srcWrap = document.getElementById('svm-source-report')!;
       const bySource: Array<{ source: string; total: number; claimed: number; yes: number }> =
@@ -3477,6 +3959,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const totalAll = Math.max(1, Number(workspace?.stats?.total) || 1);
       const labelMap = new Map<string, string>(presetSources.map((p) => [p.key, p.label]));
       labelMap.set('auto_lucky_draw', 'Tự động kích hoạt từ Bốc thăm may mắn');
+      labelMap.set('counter_ql', 'Nhập tại quầy (/ql)');
+      labelMap.set('counter_admin', 'Nhập tại trang /admin');
+      labelMap.set('direct', 'Vào thẳng website');
+      renderBirthdayReport(labelMap);
 
       if (bySource.length === 0) {
         srcWrap.innerHTML = `<p class="rounded-xl border border-rule bg-paper p-4 text-center text-xs text-muted">Chưa có dữ liệu nguồn Tracking nào.</p>`;
@@ -4111,6 +4597,25 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     document.getElementById('svcfg-offer-label')?.addEventListener('input', updateOfferPreviewPill);
     document.getElementById('svcfg-offer-rule')?.addEventListener('input', updateOfferPreviewPill);
 
+    let lockedVoucherText = '';
+
+    /** Đếm khách đã đăng ký chiến dịch đang chạy theo từng hạn quà đã chốt. */
+    function refreshLockedVoucherText() {
+      const campId = String(workspace?.activeCampaignId || workspace?.config?.campaignId || '');
+      const counts = new Map<string, number>();
+      (Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : []).forEach((p: any) => {
+        (p.campaigns || []).forEach((c: any) => {
+          const until = String(c.voucherValidUntil || '').trim();
+          if (until && String(c.campaignId) === campId) counts.set(until, (counts.get(until) || 0) + 1);
+        });
+      });
+      lockedVoucherText = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([until, n]) => `<strong>${n}&nbsp;khách</strong> giữ hạn <strong>${esc(until)}</strong>`)
+        .join(' • ');
+    }
+
     function updateScheduleAndVoucherPreviews() {
       const startIso = (document.getElementById('svcfg-start-date') as HTMLInputElement | null)?.value || '';
       const endIso = (document.getElementById('svcfg-end-date') as HTMLInputElement | null)?.value || '';
@@ -4170,6 +4675,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const vPrevEl = document.getElementById('svcfg-voucher-preview');
       if (vPrevEl) {
         vPrevEl.innerHTML = `🎁 Hạn sử dụng quà tặng: <span class="underline">${esc(vComp.validUntilDisplay)}</span> <span class="font-normal text-ink">(${esc(vComp.durationLabelVi)} kể từ ngày bắt đầu ${esc(vComp.anchorDisplay)})</span>`;
+      }
+      const vLockedEl = document.getElementById('svcfg-voucher-locked');
+      if (vLockedEl) {
+        const nextLockedHtml = `🔒 Khách đã đăng&nbsp;ký trước <strong>giữ nguyên hạn&nbsp;cũ</strong>${lockedVoucherText ? `: ${lockedVoucherText}` : ''}.<br />🆕 Khách đăng&nbsp;ký sau khi bấm Lưu: hạn <strong>${esc(vComp.validUntilDisplay)}</strong>.`;
+        if (vLockedEl.innerHTML !== nextLockedHtml) vLockedEl.innerHTML = nextLockedHtml;
       }
       const prevDockCd = document.getElementById('svcfg-prev-dock-cd');
       const prevModalCd = document.getElementById('svcfg-prev-modal-cd');
@@ -4459,10 +4969,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderQlCounterResults();
       renderReports();
       renderPresetLinks();
+      refreshLockedVoucherText();
       renderConfigFormFromObject(workspace?.config);
       renderCrmCampaignCheckboxes();
       syncCrmGiftUsageFromWorkspace();
       checkLiveExistingCustomerMatch();
+      syncCrmBirthday();
     }
 
     async function refreshFromServer(silent = false, campaignIdOverride?: string) {
@@ -5228,6 +5740,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       crmState.isDirty = true;
       updateCrmPurchasePreview();
       checkLiveExistingCustomerMatch();
+      syncCrmBirthday();
       saveCrmLocalDraft();
 
       const p = collectCrmPayload();
@@ -5493,6 +6006,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderCrmPurchaseHistory();
       updateCrmPurchasePreview();
       checkLiveExistingCustomerMatch();
+      syncCrmBirthday();
       setCrmSavePill(prof ? 'idle' : 'idle', prof ? '⚪ Đang xem hồ sơ • Sửa là tự động lưu' : '⚪ Tự động lưu khi nhập');
     }
 
@@ -5771,6 +6285,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (scheduleTickTimer !== null) window.clearInterval(scheduleTickTimer);
         if (crmAutoSaveTimer !== null) window.clearTimeout(crmAutoSaveTimer);
         document.removeEventListener('keydown', onGlobalKeyDown);
+        birthdayAlert.destroy();
         document.body.style.overflow = '';
         if (mode === 'ql' && mgmtShell && mgmtShell.dataset.portaled === 'true') {
           mgmtShell.remove();

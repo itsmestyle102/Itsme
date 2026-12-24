@@ -281,6 +281,27 @@ export function computeVoucherValidity(
 }
 
 /**
+ * A customer keeps the gift deadline fixed at sign-up. When the shop changes the validity later, this gives the
+ * duration text that matches the customer's own deadline (same rule as lockedVoucherInfoGs_ in Code.gs).
+ */
+export function describeLockedValidity(
+  current: VoucherValidityComputed,
+  savedUntil: unknown,
+): { durationLabelVi: string; validUntilDisplay: string } {
+  const savedIso = parseFlexibleIsoDate(savedUntil);
+  if (!savedIso || savedIso === current.validUntilIso) return current;
+  const [y1, m1] = current.anchorIso.split('-').map(Number);
+  const [y2, m2] = savedIso.split('-').map(Number);
+  const months = (y2 - y1) * 12 + m2 - m1;
+  const days = diffCalendarDays(current.anchorIso, savedIso);
+  let durationLabelVi = days >= 1 ? `${days} ngày` : current.durationLabelVi;
+  if (months >= 1 && addDurationToIsoDate(current.anchorIso, months, 'months') === savedIso) {
+    durationLabelVi = months % 12 === 0 ? `${months / 12} năm` : `${months} tháng`;
+  }
+  return { durationLabelVi, validUntilDisplay: formatIsoToVnDate(savedIso) };
+}
+
+/**
  * Evaluates whether the Survey bar should be visible, auto-hidden on expiry,
  * or running in continuation mode (tiếp nối chiến dịch) with live 24h daily countdown.
  * All countdown labels can be customized directly from /admin & /admin1.

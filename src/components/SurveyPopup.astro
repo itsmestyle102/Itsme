@@ -588,6 +588,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
   import {
     DEFAULT_SURVEY_DISPLAY_COPY,
     computeVoucherValidity,
+    describeLockedValidity,
     evaluateSurveyCampaignSchedule,
     interpolateCopyTemplate,
   } from '../utils/survey-schedule';
@@ -985,7 +986,8 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 
       if (giftSavedBox) {
         const vComp = computeVoucherValidity(cfg);
-        const vUntil = info.giftValidUntil || info.voucherValidUntil || vComp.validUntilDisplay;
+        // Khách đăng ký trước khi shop đổi thời hạn vẫn thấy đúng hạn cũ của mình
+        const vLocked = describeLockedValidity(vComp, info.giftValidUntil || info.voucherValidUntil);
         const vSummary = info.giftValidityText || info.voucherValidityText || vComp.summaryVi;
         const rawNoteTpl =
           typeof cfg.successGiftNoteText === 'string'
@@ -993,8 +995,8 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
             : DEFAULT_SURVEY_DISPLAY_COPY.successGiftNoteText;
         const renderedGiftNote = rawNoteTpl
           ? interpolateCopyTemplate(rawNoteTpl, {
-              duration: vComp.durationLabelVi,
-              validUntil: vUntil,
+              duration: vLocked.durationLabelVi,
+              validUntil: vLocked.validUntilDisplay,
               startDate: vComp.anchorDisplay,
               summary: vSummary,
               code: info.customerCode || '',
