@@ -3,7 +3,6 @@ import {
   STYLE_GROUPS,
   ALL_STYLES,
   getStyleSlug,
-  findStyleMeta,
 } from '../data/styles';
 import { withBase } from '../utils/url';
 
@@ -39,47 +38,6 @@ const activeGroupId =
     : STYLE_GROUPS.find((g) => g.items.some((i) => i.slug === active))?.id ??
       null;
 
-// Build unified "Có sẵn" (ready / in-stock) list, sorted by MOST DESIGNS FIRST
-interface ReadyItem {
-  slug: string;
-  vi: string;
-  en: string;
-  groupVi: string;
-  count: number;
-}
-
-const slugToGroupVi = new Map<string, string>();
-for (const grp of STYLE_GROUPS) {
-  for (const it of grp.items) {
-    slugToGroupVi.set(it.slug, grp.vi);
-  }
-}
-
-const readyItems: ReadyItem[] = [
-  ...ALL_STYLES.filter((s) => (categoryCounts[s.slug] || 0) > 0).map((s) => ({
-    slug: s.slug,
-    vi: s.vi,
-    en: s.en,
-    groupVi: slugToGroupVi.get(s.slug) || 'Khác',
-    count: categoryCounts[s.slug] || 0,
-  })),
-  ...extraCategories
-    .filter((extra) => (categoryCounts[extra.slug] || 0) > 0)
-    .map((extra) => {
-      const meta = findStyleMeta(extra.label);
-      return {
-        slug: extra.slug,
-        vi: meta?.vi ?? extra.label,
-        en: meta?.en ?? extra.label,
-        groupVi: slugToGroupVi.get(extra.slug) || 'Khác',
-        count: categoryCounts[extra.slug] || 0,
-      };
-    }),
-].sort((a, b) => {
-  if (b.count !== a.count) return b.count - a.count;
-  return a.vi.localeCompare(b.vi, 'vi');
-});
-
 const totalStylesCount = ALL_STYLES.length;
 const chipBase =
   'category-chip shrink-0 inline-flex items-center gap-1 rounded-full border border-rule px-3 py-1 text-xs font-normal tracking-wide text-muted transition-all duration-200 hover:border-accent hover:text-ink sm:text-[13px]';
@@ -88,7 +46,7 @@ const chipBase =
 <nav
   id="category-filters"
   data-total-styles={totalStylesCount}
-  class="mb-2.5 space-y-1.5 sm:mb-3.5 sm:space-y-2"
+  class="mb-2.5 space-y-1.5 sm:mb-3.5 sm:space-y-2 lg:hidden"
   aria-label="Bộ lọc phong cách / Style filters"
 >
   <!-- Row 1: Compact Single-Line Menu Bar (Mobile & Tablet only — on PC lg+ moved UP into the sticky Header!) -->
@@ -154,70 +112,7 @@ const chipBase =
     </button>
   </div>
 
-  <!-- Row 2: "Hàng có sẵn" — Strictly 1 Single Row by Default, Priority-Sorted by Most Designs, with Auto Expand/Collapse -->
-  {
-    readyItems.length > 0 && (
-      <div
-        id="ready-categories-bar"
-        data-expanded="false"
-        class="ready-bar flex flex-nowrap items-center gap-1.5 overflow-hidden py-0.5"
-      >
-        <span
-          id="ready-categories-label"
-          class="shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted/80 mr-0.5"
-        >
-          <span class="lang-vi">Có sẵn:</span>
-          <span class="lang-en">In stock:</span>
-        </span>
-
-        {readyItems.map((item) => (
-          <a
-            href={withBase(BASE_URL, 'category', item.slug)}
-            data-ready-chip
-            data-ready-count={item.count}
-            data-menu-sub-slug={item.slug}
-            data-menu-sub-label={item.vi}
-            data-menu-sub-group={item.groupVi}
-            class:list={[
-              chipBase,
-              'ready-chip text-[11px] py-0.5 px-2 sm:text-xs sm:px-2.5',
-              { 'is-active': active === item.slug },
-            ]}
-            aria-current={active === item.slug ? 'page' : undefined}
-          >
-            <span class="lang-vi">{item.vi}</span>
-            <span class="lang-en">{item.en}</span>
-            <span class="text-[10px] opacity-75">({item.count})</span>
-          </a>
-        ))}
-
-        <button
-          type="button"
-          id="ready-toggle-btn"
-          aria-expanded="false"
-          class="hidden shrink-0 cursor-pointer items-center gap-1 rounded-full border border-dashed border-accent/60 bg-paper-2 px-2.5 py-0.5 text-xs font-medium text-accent transition-colors hover:border-accent hover:bg-accent/10"
-        >
-          <span class="lang-vi" data-ready-toggle-vi>Xem thêm</span>
-          <span class="lang-en" data-ready-toggle-en>More</span>
-          <svg
-            data-ready-chevron
-            class="h-3 w-3 transition-transform duration-200"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </button>
-      </div>
-    )
-  }
-
-  <!-- Row 3: Compact Accordion Panels for the 4 Style Groups (Mobile & Tablet only; PC uses Header dropdown drawer) -->
+  <!-- Row 2: Compact Accordion Panels for the 4 Style Groups (Mobile & Tablet only; PC uses Header dropdown drawer) -->
   <div class="space-y-2 lg:hidden">
     {
       STYLE_GROUPS.map((group) => {
@@ -292,18 +187,6 @@ const chipBase =
     color: var(--color-accent);
   }
 
-  .ready-chip.ready-overflow-hidden {
-    display: none !important;
-  }
-
-  .ready-bar[data-expanded='true'] {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-
-  .ready-bar[data-expanded='true'] [data-ready-chevron] {
-    transform: rotate(180deg);
-  }
 </style>
 
 <script>
@@ -400,123 +283,6 @@ const chipBase =
     });
 
     syncExpandAllLabel();
-
-    // =========================================================================
-    // Single-Row Auto-Fit Logic for "Có sẵn" (In-Stock Categories)
-    // Shows top categories with MOST designs on strictly 1 single row,
-    // and automatically shows "+N mục" / "Ẩn bớt" toggle when overflow occurs.
-    // =========================================================================
-    const readyBar = document.getElementById('ready-categories-bar');
-    const readyLabel = document.getElementById('ready-categories-label');
-    const readyToggleBtn = document.getElementById('ready-toggle-btn');
-    const readyToggleVi = readyBar?.querySelector('[data-ready-toggle-vi]');
-    const readyToggleEn = readyBar?.querySelector('[data-ready-toggle-en]');
-    const readyChips = readyBar
-      ? Array.from(readyBar.querySelectorAll<HTMLElement>('[data-ready-chip]'))
-      : [];
-
-    let isReadyExpanded = false;
-
-    function layoutReadyRow() {
-      if (!readyBar || !readyLabel || !readyToggleBtn || readyChips.length === 0) return;
-
-      // First unhide all chips to measure exact widths
-      readyChips.forEach((c) => c.classList.remove('ready-overflow-hidden'));
-
-      if (isReadyExpanded) {
-        readyBar.dataset.expanded = 'true';
-        readyToggleBtn.classList.remove('hidden');
-        readyToggleBtn.classList.add('inline-flex');
-        readyToggleBtn.setAttribute('aria-expanded', 'true');
-        if (readyToggleVi) readyToggleVi.textContent = 'Ẩn bớt';
-        if (readyToggleEn) readyToggleEn.textContent = 'Show less';
-        return;
-      }
-
-      readyBar.dataset.expanded = 'false';
-      const gap = 6; // Tailwind gap-1.5 = 6px
-      const barWidth = readyBar.clientWidth;
-      if (barWidth <= 0) return;
-
-      const labelWidth = readyLabel.getBoundingClientRect().width + gap + 2;
-      const chipWidths = readyChips.map((c) => c.getBoundingClientRect().width);
-
-      // Check if ALL chips fit on 1 single row without needing a toggle button
-      const totalWidthAll =
-        labelWidth + chipWidths.reduce((sum, w) => sum + w + gap, 0);
-
-      if (totalWidthAll <= barWidth + 2) {
-        readyToggleBtn.classList.add('hidden');
-        readyToggleBtn.classList.remove('inline-flex');
-        readyToggleBtn.setAttribute('aria-expanded', 'false');
-        return;
-      }
-
-      // Measure actual toggle button width so it never clips or wraps at any font size / language
-      if (readyToggleVi) readyToggleVi.textContent = `+${readyChips.length} mục`;
-      if (readyToggleEn) readyToggleEn.textContent = `+${readyChips.length} more`;
-      readyToggleBtn.classList.remove('hidden');
-      readyToggleBtn.classList.add('inline-flex');
-      const measuredToggleWidth =
-        Math.ceil(readyToggleBtn.getBoundingClientRect().width) + gap + 4;
-      const budget = Math.max(80, barWidth - labelWidth - measuredToggleWidth);
-
-      let used = 0;
-      let visibleCount = 0;
-      let overflowed = false;
-
-      // Strictly preserve highest-count priority order: once a chip doesn't fit, hide it and all remaining chips
-      for (let i = 0; i < readyChips.length; i++) {
-        const w = chipWidths[i] + gap;
-        if (!overflowed && (used + w <= budget || visibleCount === 0)) {
-          used += w;
-          visibleCount++;
-        } else {
-          overflowed = true;
-          readyChips[i].classList.add('ready-overflow-hidden');
-        }
-      }
-
-      const hiddenCount = readyChips.length - visibleCount;
-      if (hiddenCount > 0) {
-        readyToggleBtn.classList.remove('hidden');
-        readyToggleBtn.classList.add('inline-flex');
-        readyToggleBtn.setAttribute('aria-expanded', 'false');
-        if (readyToggleVi) readyToggleVi.textContent = `+${hiddenCount} mục`;
-        if (readyToggleEn) readyToggleEn.textContent = `+${hiddenCount} more`;
-      } else {
-        readyToggleBtn.classList.add('hidden');
-        readyToggleBtn.classList.remove('inline-flex');
-      }
-    }
-
-    readyToggleBtn?.addEventListener('click', () => {
-      isReadyExpanded = !isReadyExpanded;
-      layoutReadyRow();
-    });
-
-    if (readyBar && typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => {
-        if (!isReadyExpanded) layoutReadyRow();
-      });
-      ro.observe(readyBar);
-    }
-
-    const onLangChange = () => requestAnimationFrame(layoutReadyRow);
-    window.addEventListener('itsme:lang-change', onLangChange);
-    // Clean up listener before Astro swaps page DOM
-    document.addEventListener(
-      'astro:before-swap',
-      () => {
-        window.removeEventListener('itsme:lang-change', onLangChange);
-      },
-      { once: true },
-    );
-
-    requestAnimationFrame(layoutReadyRow);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => requestAnimationFrame(layoutReadyRow));
-    }
   }
 
   setupCategoryMenu();

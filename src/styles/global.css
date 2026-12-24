@@ -56,6 +56,110 @@
   --color-card-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
 }
 
+/* Bright colour modes (dots above the Lucky Draw button). Each one only sets hue and strength;
+   the shared formula below keeps the same soft brightness and the same readable text contrast. */
+.light[data-tone='sunny'] {
+  --tone-h: 97;
+  --tone-c: 0.13;
+  --tone-accent: 52% 0.17 37;
+  --tone-text-h: 65;
+  --tone-glow: #ffb703;
+}
+.light[data-tone='pink'] {
+  --tone-h: 5;
+  --tone-c: 0.05;
+  --tone-accent: 50% 0.19 5;
+  --tone-text-h: 355;
+  --tone-glow: #ff7aa8;
+}
+.light[data-tone='mint'] {
+  --tone-h: 160;
+  --tone-c: 0.062;
+  --tone-accent: 45% 0.1 165;
+  --tone-text-h: 170;
+  --tone-glow: #34d399;
+}
+.light[data-tone='sky'] {
+  --tone-h: 232;
+  --tone-c: 0.05;
+  --tone-accent: 48% 0.14 250;
+  --tone-text-h: 250;
+  --tone-glow: #38bdf8;
+}
+.light[data-tone='lavender'] {
+  --tone-h: 300;
+  --tone-c: 0.05;
+  --tone-accent: 49% 0.19 298;
+  --tone-text-h: 295;
+  --tone-glow: #a78bfa;
+}
+
+.light[data-tone]:not([data-tone='day']) {
+  --color-paper: oklch(92% var(--tone-c) var(--tone-h));
+  --color-paper-2: oklch(95.5% calc(var(--tone-c) * 0.6) var(--tone-h));
+  --color-rule: oklch(80% var(--tone-c) var(--tone-h));
+  --color-muted: oklch(41% 0.045 var(--tone-text-h));
+  --color-ink: oklch(24% 0.045 var(--tone-text-h));
+  --color-accent: oklch(var(--tone-accent));
+  --color-accent-soft: oklch(var(--tone-accent) / 0.14);
+  --color-focus: oklch(var(--tone-accent));
+  --color-on-accent: oklch(98% 0.01 var(--tone-h));
+  --color-overlay: oklch(24% 0.045 var(--tone-text-h) / 0.4);
+  --color-card-stage: oklch(96.5% calc(var(--tone-c) * 0.3) var(--tone-h));
+  --color-card-border: oklch(40% 0.06 var(--tone-text-h) / 0.14);
+  --color-card-shadow: 0 6px 20px oklch(40% 0.08 var(--tone-text-h) / 0.12);
+}
+
+/* The pale status tints (amber-300, emerald-300...) were picked for the dark mode. On bright pages they turn into
+   deep shades of the same colour. Surfaces that stay dark in every mode carry .on-dark and keep the pale tints. */
+.light {
+  --color-amber-200: oklch(41% 0.1 62);
+  --color-amber-300: oklch(45% 0.11 62);
+  --color-yellow-200: oklch(41% 0.09 75);
+  --color-yellow-300: oklch(45% 0.1 75);
+  --color-emerald-200: oklch(39% 0.09 162);
+  --color-emerald-300: oklch(43% 0.1 162);
+  --color-sky-200: oklch(41% 0.1 242);
+  --color-sky-300: oklch(45% 0.12 242);
+  --color-blue-300: oklch(45% 0.16 260);
+  --color-cyan-200: oklch(40% 0.075 215);
+  --color-cyan-300: oklch(44% 0.085 215);
+  --color-purple-100: oklch(38% 0.18 303);
+  --color-purple-200: oklch(42% 0.19 303);
+  --color-purple-300: oklch(46% 0.21 303);
+  --color-violet-300: oklch(46% 0.21 293);
+  --color-pink-200: oklch(43% 0.16 355);
+  --color-pink-300: oklch(46% 0.18 355);
+  --color-rose-200: oklch(43% 0.16 15);
+  --color-rose-300: oklch(46% 0.18 15);
+  --color-red-200: oklch(42% 0.16 27);
+  --color-red-300: oklch(45% 0.17 27);
+  --color-red-400: oklch(49% 0.19 27);
+  --color-slate-200: oklch(36% 0.03 255);
+  --color-slate-300: oklch(42% 0.03 255);
+}
+
+/* -400 shades are also button backgrounds, so only their use as text is deepened. */
+.light .text-amber-400,
+.light .text-amber-400\/90,
+.light .hover\:text-amber-400:hover {
+  color: oklch(46% 0.115 62);
+}
+.light .text-emerald-400 {
+  color: oklch(44% 0.105 162);
+}
+.light .text-rose-400 {
+  color: oklch(49% 0.19 15);
+}
+
+.light .on-dark {
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-cyan-200: oklch(91.7% 0.08 205.041);
+  --color-cyan-300: oklch(86.5% 0.127 207.078);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+}
+
 /* Studio Product Frame for transparent-cutout T-shirt designs */
 .product-card-stage {
   background-color: var(--color-card-stage);
@@ -116,4 +220,23 @@ html:has(#image-zoom:popover-open) body {
 
 .copy-balance {
   text-wrap: balance;
+}
+
+/* Shirt detail pages: keeps the text and the Zalo order button clear of the floating dots and Lucky Draw buttons
+   at the right edge of the screen (SubPicGallery.astro does the same for shirts with sub-pictures). */
+@media (min-width: 64rem) {
+  .container:has(> .detail-grid) {
+    --detail-width: 64rem;
+    padding-right: max(1.5rem, calc(7.5rem - (100vw - var(--detail-width)) / 2));
+  }
+}
+@media (min-width: 80rem) {
+  .container:has(> .detail-grid) {
+    --detail-width: 80rem;
+  }
+}
+@media (min-width: 96rem) {
+  .container:has(> .detail-grid) {
+    --detail-width: 96rem;
+  }
 }

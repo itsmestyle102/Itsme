@@ -31,32 +31,14 @@
 </button>
 
 <script>
-  function applyTheme(root: HTMLElement, theme: string | null) {
-    const next = theme === 'light' ? 'light' : 'dark';
-    root.classList.toggle('dark', next === 'dark');
-    root.classList.toggle('light', next === 'light');
-    root.style.colorScheme = next;
-  }
+  // Sun / moon button: switches between the dark mode and the bright colour mode used last.
+  // __ITSME_TONE__ is defined by the inline script in Layout.astro.
+  const tone = () => (window as any).__ITSME_TONE__;
 
-  function setupThemeToggle() {
-    const themeToggle = document.getElementById('theme-toggle');
-    if (!themeToggle || themeToggle.dataset.bound === 'true') return;
-    themeToggle.dataset.bound = 'true';
-
-    themeToggle.addEventListener('click', () => {
-      const root = document.documentElement;
-      const next = root.classList.contains('dark') ? 'light' : 'dark';
-      applyTheme(root, next);
-      localStorage.setItem('theme', next);
-    });
-  }
-
-  setupThemeToggle();
-  document.addEventListener('astro:page-load', () => {
-    applyTheme(document.documentElement, localStorage.getItem('theme'));
-    setupThemeToggle();
+  document.addEventListener('click', (ev) => {
+    if ((ev.target as Element | null)?.closest?.('#theme-toggle')) tone()?.toggleNight();
   });
   document.addEventListener('astro:before-swap', (ev: any) => {
-    applyTheme(ev.newDocument.documentElement, localStorage.getItem('theme'));
+    tone()?.apply(ev.newDocument);
   });
 </script>

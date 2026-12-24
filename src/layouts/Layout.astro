@@ -134,7 +134,7 @@ const siteGraphSchema = {
 ---
 
 <!doctype html>
-<html lang="vi" data-lang="vi">
+<html lang="vi" data-lang="vi" class="light" data-tone="sunny">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -147,7 +147,7 @@ const siteGraphSchema = {
       }
     />
     <meta name="author" content="ITSME DTG Studio" />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="theme-color" content="#f8e69c" />
     <meta name="description" content={description} />
     <meta name="keywords" content={metaKeywords} />
     <link rel="canonical" href={canonicalUrl} />
@@ -231,21 +231,54 @@ const siteGraphSchema = {
         }
 
         const root = document.documentElement;
-        const storedTheme =
-          typeof localStorage !== 'undefined'
-            ? localStorage.getItem('theme')
-            : null;
-        const theme =
-          storedTheme === 'light' || storedTheme === 'dark'
-            ? storedTheme
-            : 'dark';
-
-        root.classList.toggle('dark', theme === 'dark');
-        root.classList.toggle('light', theme === 'light');
-        root.style.colorScheme = theme;
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('theme', theme);
-        }
+        // Colour modes. "sunny" (bright yellow) is the default for everyone; only a mode the visitor picked is saved.
+        // The former "theme" key is ignored: it was written on every visit, so it does not show a real choice.
+        var TONE_BAR = {
+          sunny: '#f8e69c',
+          pink: '#ffdbe2',
+          mint: '#c5f2d8',
+          sky: '#c9e9fd',
+          lavender: '#e7ddff',
+          day: '#f3f7fb',
+          night: '#0b1220',
+        };
+        var readTone = function (key) {
+          try {
+            var v = localStorage.getItem(key);
+            return Object.prototype.hasOwnProperty.call(TONE_BAR, v) ? v : null;
+          } catch (e) {
+            return null;
+          }
+        };
+        var saveTone = function (key, tone) {
+          try {
+            localStorage.setItem(key, tone);
+          } catch (e) {}
+        };
+        window.__ITSME_TONE__ = window.__ITSME_TONE__ || {
+          current: readTone('itsme-tone') || 'sunny',
+          apply: function (doc) {
+            var el = doc.documentElement;
+            var night = this.current === 'night';
+            el.dataset.tone = this.current;
+            el.classList.toggle('dark', night);
+            el.classList.toggle('light', !night);
+            el.style.colorScheme = night ? 'dark' : 'light';
+            var bar = doc.querySelector('meta[name="theme-color"]');
+            if (bar) bar.setAttribute('content', TONE_BAR[this.current]);
+          },
+          set: function (tone) {
+            this.current = tone;
+            saveTone('itsme-tone', tone);
+            if (tone !== 'night') saveTone('itsme-tone-bright', tone);
+            this.apply(document);
+            window.dispatchEvent(new CustomEvent('itsme:tone-change', { detail: tone }));
+          },
+          toggleNight: function () {
+            this.set(this.current === 'night' ? readTone('itsme-tone-bright') || 'sunny' : 'night');
+          },
+        };
+        window.__ITSME_TONE__.apply(document);
 
         const storedLang =
           typeof localStorage !== 'undefined'
@@ -367,7 +400,7 @@ const siteGraphSchema = {
       .zalo-cta-btn {
         position: relative;
         overflow: visible;
-        box-shadow: 0 0 0 0 oklch(78% 0.16 210 / 0.45);
+        box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 45%, transparent);
         animation: zaloSoftGlow 2.8s ease-in-out infinite;
       }
 
@@ -453,10 +486,10 @@ const siteGraphSchema = {
 
       @keyframes zaloSoftGlow {
         0%, 100% {
-          box-shadow: 0 2px 12px oklch(78% 0.16 210 / 0.28);
+          box-shadow: 0 2px 12px color-mix(in oklab, var(--color-accent) 28%, transparent);
         }
         50% {
-          box-shadow: 0 4px 20px oklch(78% 0.16 210 / 0.52);
+          box-shadow: 0 4px 20px color-mix(in oklab, var(--color-accent) 52%, transparent);
         }
       }
 
@@ -959,7 +992,7 @@ const siteGraphSchema = {
     <!-- Optional Live Flash Sale Promo Toast (z-[38] strictly BELOW Survey Dock z-[45] & Modal z-[75]; auto-tucks on mobile when footer enters view!) -->
     <div
       id="itsme-promo-toast"
-      class="fixed left-2.5 z-[38] hidden w-[min(calc(100vw-1.25rem),21.5rem)] rounded-2xl border border-accent/60 bg-paper/95 p-3 pr-8 text-xs text-ink shadow-2xl backdrop-blur-md transition-all duration-300 sm:left-4 sm:w-[min(calc(100vw-2rem),23rem)] sm:p-4 sm:pr-9"
+      class="fixed left-2.5 z-[38] hidden w-[min(calc(100vw-4.25rem),21.5rem)] rounded-2xl border border-accent/60 bg-paper/95 p-3 pr-8 text-xs text-ink shadow-2xl backdrop-blur-md transition-all duration-300 sm:left-4 sm:w-[min(calc(100vw-2rem),23rem)] sm:p-4 sm:pr-9"
       role="status"
     >
       <button
@@ -2109,6 +2142,8 @@ const siteGraphSchema = {
               const entry = entries[0];
               const isMobileView = window.innerWidth < 768;
               const shouldAutoTuck = Boolean(isMobileView && entry && entry.isIntersecting);
+              // The colour dots step aside too, so they never cover the footer address on phones.
+              document.getElementById('itsme-tone-dots')?.classList.toggle('max-sm:invisible', shouldAutoTuck);
               if (shouldAutoTuck !== promoAutoTuckedForFooter) {
                 promoAutoTuckedForFooter = shouldAutoTuck;
                 renderPromoToastVisibility();

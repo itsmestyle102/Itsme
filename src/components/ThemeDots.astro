@@ -1,0 +1,76 @@
+---
+/**
+ * Colour-mode dots floating right above the Lucky Draw button: one dot = one bright colour mode.
+ * Palettes live in src/styles/global.css (.light[data-tone='...']); the choice is applied by
+ * window.__ITSME_TONE__ (inline script in Layout.astro) and remembered on the visitor's device.
+ */
+const tones = [
+  { id: 'sunny', vi: 'Vàng nắng', en: 'Sunny yellow', swatch: '#ffd02e' },
+  { id: 'pink', vi: 'Hồng đào', en: 'Peach pink', swatch: '#ff8fb4' },
+  { id: 'mint', vi: 'Xanh bạc hà', en: 'Mint green', swatch: '#52d39c' },
+  { id: 'sky', vi: 'Xanh da trời', en: 'Sky blue', swatch: '#5cb6f7' },
+  { id: 'lavender', vi: 'Tím oải hương', en: 'Lavender', swatch: '#b291f2' },
+  { id: 'day', vi: 'Trắng ban ngày', en: 'White day', swatch: '#ffffff' },
+];
+---
+
+<!-- The bottom padding is the safety gap to the Lucky Draw button; a tap that lands in it does nothing. -->
+<div
+  id="itsme-tone-dots"
+  data-detail-keep-open
+  role="group"
+  aria-label="Chọn màu giao diện / Colour mode"
+  class="pointer-events-auto pb-5 sm:pb-7"
+>
+  <div class="flex flex-col items-center rounded-full border border-rule bg-paper/80 py-1 shadow-lg backdrop-blur-md">
+    {
+      tones.map((t) => (
+        <button
+          type="button"
+          data-tone-pick={t.id}
+          aria-pressed="false"
+          aria-label={`Màu giao diện ${t.vi} / ${t.en}`}
+          title={`${t.vi} / ${t.en}`}
+          class="tone-dot flex h-7 w-8 cursor-pointer items-center justify-center sm:w-9"
+        >
+          <span class="tone-dot-swatch" style={`background-color:${t.swatch}`} />
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .tone-dot-swatch {
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 9999px;
+    border: 1.5px solid rgb(0 0 0 / 0.22);
+    transition: transform 160ms ease;
+  }
+  .tone-dot:hover .tone-dot-swatch {
+    transform: scale(1.18);
+  }
+  .tone-dot[aria-pressed='true'] .tone-dot-swatch {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+</style>
+
+<script>
+  function syncDots() {
+    const current = document.documentElement.dataset.tone;
+    document.querySelectorAll<HTMLButtonElement>('[data-tone-pick]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.tonePick === current ? 'true' : 'false');
+    });
+  }
+
+  // Delegated once on the document, so it keeps working after Astro swaps the page.
+  document.addEventListener('click', (ev) => {
+    const btn = (ev.target as Element | null)?.closest?.<HTMLElement>('[data-tone-pick]');
+    if (btn?.dataset.tonePick) (window as any).__ITSME_TONE__?.set(btn.dataset.tonePick);
+  });
+  window.addEventListener('itsme:tone-change', syncDots);
+  document.addEventListener('astro:page-load', syncDots);
+  syncDots();
+</script>

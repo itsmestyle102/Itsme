@@ -1,11 +1,16 @@
 ---
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
+import ThemeDots from './ThemeDots.astro';
 ---
 
-<!-- Floating Animated Lucky Draw + Weekly Winners Dock -->
+<!-- Floating right column: colour-mode dots, then (with a gap) the Lucky Draw + Weekly Winners dock -->
+<div
+  class="pointer-events-none fixed right-3 bottom-3 z-40 flex flex-col items-end sm:right-4 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+>
+<ThemeDots />
 <div
   id="lucky-dock"
-  class="fixed right-3 bottom-3 z-40 flex items-center gap-1.5 sm:right-4 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:flex-col sm:gap-2.5"
+  class="pointer-events-auto flex items-center gap-1.5 sm:flex-col sm:gap-2.5"
 >
   <!-- Main Animated Lucky Draw Button -->
   <button
@@ -23,10 +28,10 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
       ★
     </span>
     <span class="lucky-gift-icon relative z-10 text-xl leading-none sm:text-2xl" aria-hidden="true">🎁</span>
-    <span data-lucky-dock-vi class="lang-vi relative z-10 leading-tight text-center">
+    <span data-lucky-dock-vi class="lang-vi relative z-10 leading-tight text-center sm:max-w-[4.75rem]">
       Bốc thăm<br class="hidden sm:inline" /> trúng quà
     </span>
-    <span data-lucky-dock-en class="lang-en relative z-10 leading-tight text-center">
+    <span data-lucky-dock-en class="lang-en relative z-10 leading-tight text-center sm:max-w-[4.75rem]">
       Lucky<br class="hidden sm:inline" /> Draw
     </span>
   </button>
@@ -42,6 +47,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
     <span data-lucky-winners-btn-vi class="lang-vi leading-tight text-center">Kết quả<br class="hidden sm:inline" /> tuần</span>
     <span data-lucky-winners-btn-en class="lang-en leading-tight text-center">Weekly<br class="hidden sm:inline" /> Results</span>
   </button>
+</div>
 </div>
 
 <!-- Lucky Draw & Weekly Winners Modal -->
@@ -504,7 +510,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 
 <style>
   .lucky-trigger-btn {
-    box-shadow: 0 10px 28px oklch(78% 0.16 210 / 0.35);
+    box-shadow: 0 10px 28px color-mix(in oklab, var(--color-accent) 35%, transparent);
   }
 
   .lucky-pulse-ring {

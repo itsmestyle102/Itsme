@@ -24,8 +24,8 @@
       <linearGradient id="itsmeWaveGradA" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
         <stop offset="22%" stop-color="currentColor" stop-opacity="0.7" />
-        <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.95" />
-        <stop offset="82%" stop-color="#818cf8" stop-opacity="0.65" />
+        <stop offset="55%" style="stop-color:var(--tone-glow, #38bdf8)" stop-opacity="0.95" />
+        <stop offset="82%" style="stop-color:var(--tone-glow, #818cf8)" stop-opacity="0.65" />
         <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
       </linearGradient>
     </defs>
@@ -59,9 +59,9 @@
     <defs>
       <linearGradient id="itsmeWaveGradB" x1="100%" y1="0%" x2="0%" y2="0%">
         <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
-        <stop offset="25%" stop-color="#2dd4bf" stop-opacity="0.75" />
-        <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.85" />
-        <stop offset="85%" stop-color="#a78bfa" stop-opacity="0.55" />
+        <stop offset="25%" style="stop-color:var(--tone-glow, #2dd4bf)" stop-opacity="0.75" />
+        <stop offset="60%" style="stop-color:var(--tone-glow, #38bdf8)" stop-opacity="0.85" />
+        <stop offset="85%" style="stop-color:var(--tone-glow, #a78bfa)" stop-opacity="0.55" />
         <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
       </linearGradient>
     </defs>
@@ -165,6 +165,19 @@
       oklch(72% 0.12 190 / 0.1),
       transparent 76%
     );
+  }
+
+  /* Bright colour modes: same-family glow instead of the cool blue one */
+  :global(.light[data-tone]:not([data-tone='day'])) .ambient-blob-1 {
+    background: radial-gradient(circle at 45% 40%, color-mix(in oklab, var(--tone-glow) 34%, transparent), transparent 75%);
+  }
+
+  :global(.light[data-tone]:not([data-tone='day'])) .ambient-blob-2 {
+    background: radial-gradient(circle at 45% 40%, color-mix(in oklab, white 42%, transparent), transparent 75%);
+  }
+
+  :global(.light[data-tone]:not([data-tone='day'])) .ambient-blob-3 {
+    background: radial-gradient(circle at 45% 40%, color-mix(in oklab, var(--tone-glow) 26%, transparent), transparent 75%);
   }
 
   .ambient-wave {
