@@ -1,6 +1,4 @@
-# ITSME Website Repo — Claude Code Instructions
-Follow `AGENTS.md` (and `../AGENTS.md`) strictly:
-- Auto-build (`npm.cmd run build:skip-checks`), commit & push to GitHub (`origin/main` → Cloudflare Pages), and publish R2 Edge Config without asking.
-- Keep `/admin`, `/admin1` (shared `src/components/AdminDashboard.astro`), and `../Google-Apps-Script/Code.gs` synced. Heavy code (Color Changer, 3D, Camera AR) stays strictly in GitHub + Cloudflare.
-- Save tokens: ignore `dist/`, `.astro/`, `node_modules/`, `screenshots/`; use targeted grep/line ranges on large files.
-- Official footer email `itsmestyle102@gmail.com` (never `101`) always visible; clean sentence line breaks across customer UI; Lucky Draw hard-locked when `allowWinPublished` is OFF; outgoing email templates manageable in Admin & Sheet 02.
+# ITSME Website Repo — Claude Code Rules (Parent `../CLAUDE.md` Also Applies)
+- **Token Guard (Hard):** NEVER scan `dist/`, `.astro/`, `node_modules/`, `screenshots/`, `yarn.lock`. On files >35 KB (`AdminDashboard.astro`, `SurveyManagerSection.astro`, `gallery.json`, `Layout.astro`, `ShirtInteractiveStudio.astro`, `../Google-Apps-Script/Code.gs`), ALWAYS Grep (`head_limit <= 30`) first, then Read with `offset` + `limit <= 150`. No `Explore` subagents; no post-edit re-reads; pipe builds (`npm.cmd run build:skip-checks 2>&1 | Select-Object -Last 25`).
+- **Owner Replies (Hard):** Plain Vietnamese, 2–4 lines max on success (result only, NO verbose review). Add numbered "Việc bạn cần làm:" ONLY if manual owner action is needed (e.g., paste `Code.gs`). Explain in detail ONLY when an error occurs.
+- **Deploy & Safety:** Auto-build, commit & push `origin main` + R2 Edge Config; 3-way sync `/admin`, `/admin1`, `Code.gs` (no heavy Color/3D/AR code in Sheet); official email `itsmestyle102@gmail.com` (NEVER `101`); Vietnamese copy via `src/utils/readable-copy.ts`; Lucky Draw 0-win lock when `allowWinPublished !== true`.
