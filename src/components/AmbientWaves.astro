@@ -7,6 +7,9 @@
   class="ambient-bg pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
   aria-hidden="true"
 >
+  <!-- Bright modes only: the whole page slowly drifts from its own tint to a cool one and back -->
+  <div class="ambient-shift"></div>
+
   <!-- Soft Morphing Organic Blobs -->
   <div class="ambient-blob ambient-blob-1"></div>
   <div class="ambient-blob ambient-blob-2"></div>
@@ -167,17 +170,96 @@
     );
   }
 
-  /* Bright colour modes: same-family glow instead of the cool blue one */
+  /* Bright colour modes: large cool areas that travel across the whole screen. Only transform and opacity move
+     (no blur filter), so phones stay smooth. */
+  .ambient-shift {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+
+  :global(.light[data-tone]) .ambient-shift {
+    background: linear-gradient(135deg, var(--tone-flow), color-mix(in srgb, var(--tone-flow) 55%, #ffffff));
+    animation: ambientShift 36s ease-in-out infinite alternate;
+  }
+
+  :global(.light[data-tone]) .ambient-blob {
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: 0;
+    width: 78vmax;
+    height: 78vmax;
+    margin: -39vmax 0 0 -39vmax;
+    border-radius: 50%;
+    filter: none;
+    will-change: transform;
+  }
+
   :global(.light[data-tone]) .ambient-blob-1 {
-    background: radial-gradient(circle at 45% 40%, color-mix(in oklab, var(--tone-glow) 20%, transparent), transparent 75%);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--tone-flow) 54%, transparent), color-mix(in srgb, var(--tone-flow) 22%, transparent) 50%, transparent);
+    transform: translate3d(92vw, 40vh, 0);
+    animation: ambientRoamA 44s ease-in-out infinite;
   }
 
   :global(.light[data-tone]) .ambient-blob-2 {
-    background: radial-gradient(circle at 45% 40%, color-mix(in oklab, white 42%, transparent), transparent 75%);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--tone-flow) 44%, transparent), color-mix(in srgb, var(--tone-flow) 17%, transparent) 50%, transparent);
+    transform: translate3d(12vw, 85vh, 0);
+    animation: ambientRoamB 57s ease-in-out infinite;
   }
 
   :global(.light[data-tone]) .ambient-blob-3 {
-    background: radial-gradient(circle at 45% 40%, color-mix(in oklab, var(--tone-glow) 16%, transparent), transparent 75%);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--tone-glow) 22%, transparent), transparent);
+    transform: translate3d(30vw, 10vh, 0);
+    animation: ambientRoamC 50s ease-in-out infinite;
+  }
+
+  @keyframes ambientShift {
+    0%, 15% {
+      opacity: 0.04;
+    }
+    85%, 100% {
+      opacity: 0.18;
+    }
+  }
+
+  @keyframes ambientRoamA {
+    0%, 100% {
+      transform: translate3d(92vw, 40vh, 0);
+    }
+    25% {
+      transform: translate3d(58vw, 95vh, 0) scale(1.15);
+    }
+    50% {
+      transform: translate3d(8vw, 60vh, 0) scale(0.9);
+    }
+    75% {
+      transform: translate3d(45vw, 5vh, 0) scale(1.1);
+    }
+  }
+
+  @keyframes ambientRoamB {
+    0%, 100% {
+      transform: translate3d(12vw, 85vh, 0);
+    }
+    30% {
+      transform: translate3d(35vw, 15vh, 0) scale(1.12);
+    }
+    60% {
+      transform: translate3d(88vw, 10vh, 0) scale(0.92);
+    }
+    80% {
+      transform: translate3d(75vw, 90vh, 0) scale(1.08);
+    }
+  }
+
+  @keyframes ambientRoamC {
+    0%, 100% {
+      transform: translate3d(30vw, 10vh, 0);
+    }
+    50% {
+      transform: translate3d(75vw, 85vh, 0) scale(1.1);
+    }
   }
 
   .ambient-wave {
@@ -275,6 +357,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .ambient-shift,
     .ambient-blob,
     .ambient-wave {
       animation: none !important;
