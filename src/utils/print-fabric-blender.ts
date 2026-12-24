@@ -48,6 +48,8 @@ export interface CleanShirtBase {
   bbox: GarmentBox;
   /** Fabric luminance 0..255 */
   fabricLum: number;
+  /** False when this photo cannot give a clean shirt; a blank in the same color looks better then. */
+  trusted: boolean;
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -144,9 +146,20 @@ export function buildFabricReliefMap(an: ShirtSourceAnalysis): FabricReliefMap {
 interface CleanSource {
   an: ShirtSourceAnalysis;
   mask: Float32Array;
+  trusted: boolean;
+}
+
+interface OldPrint {
+  /** 1 = replace with fabric */
+  area: Float32Array;
+  trusted: boolean;
 }
 
 type Rgb = [Float32Array, Float32Array, Float32Array];
+
+/** Inside an ellipse around the middle of the chest? Sizes are parts of the garment; 0.3 wide ends where the sides begin. */
+const onChest = (an: ShirtSourceAnalysis, x: number, y: number, wide: number, tall: number) =>
+  Math.hypot(((x - an.minX) / garmentWidth(an) - 0.5) / wide, ((y - an.minY) / garmentHeight(an) - 0.47) / tall) < 1;
 
 /**
  * Small gray lettering under or beside the artwork has the color of the fabric, but far more detail than its weave.
@@ -191,13 +204,16 @@ function addSmallLettering(an: ShirtSourceAnalysis, hole: Float32Array, solid: F
   for (let y = top; y <= bottom; y++) {
     for (let x = left; x <= right; x++) {
       const p = y * w + x;
-      if (solid[p] && detail[p] > limit) hole[p] = 1;
+      if (!solid[p] || detail[p] <= limit) continue;
+      // Towards the corners there are folds and seams: only the hard outlines of letters count there.
+      const corner = detail[p] > limit * 2.5 && x > an.minX + bw * 0.22 && x < an.maxX - bw * 0.22;
+      if (corner || onChest(an, x, y, 0.3, 0.42)) hole[p] = 1;
     }
   }
 }
 
 /** The whole area of the old print including its glow and soft edge. Null when the chest is already plain. */
-function findOldPrint(an: ShirtSourceAnalysis, mask: Float32Array): Float32Array | null {
+function findOldPrint(an: ShirtSourceAnalysis, mask: Float32Array): OldPrint | null {
   const { width: w, height: h, data } = an;
   const total = w * h;
   const bw = garmentWidth(an);
@@ -231,37 +247,129 @@ function findOldPrint(an: ShirtSourceAnalysis, mask: Float32Array): Float32Array
       const p = y * w + x;
       if (data[p * 4 + 3] < 10) continue;
       if (mask[p] < 0.85) count++;
-      else if (Math.hypot(meanA[p], meanB[p]) < tolerance * meanSolid[p]) continue;
+      else if (Math.hypot(meanA[p], meanB[p]) < tolerance * meanSolid[p] || !onChest(an, x, y, 0.3, 0.4)) continue;
       hole[p] = 1;
     }
   }
   if (count < 40) return null;
   addSmallLettering(an, hole, solid);
 
-  // Fabric between parts of the artwork is replaced too: it is full of ink dust. Lone specks do not count.
-  const density = boxBlur(hole, w, h, bw * 0.02);
-  const rowFrom = new Int32Array(h).fill(w);
-  const rowTo = new Int32Array(h).fill(-1);
-  const colFrom = new Int32Array(w).fill(h);
-  const colTo = new Int32Array(w).fill(-1);
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const p = y * w + x;
-      if (!hole[p] || density[p] < 0.15) continue;
-      rowFrom[y] = Math.min(rowFrom[y], x);
-      rowTo[y] = Math.max(rowTo[y], x);
-      colFrom[x] = Math.min(colFrom[x], y);
-      colTo[x] = Math.max(colTo[x], y);
-    }
+  return coverArtwork(an, mask, hole, y0);
+}
+
+/** Left (side 1) or right (side -1) edge of the convex shape around all rows; rows without artwork are bridged. */
+function convexEdge(edge: Float32Array, side: 1 | -1): Float32Array {
+  const chain: number[] = [];
+  const bulge = (a: number, b: number, c: number) => ((edge[b] - edge[a]) * (c - a) - (edge[c] - edge[a]) * (b - a)) * side;
+  for (let y = 0; y < edge.length; y++) {
+    if (!Number.isFinite(edge[y])) continue;
+    while (chain.length > 1 && bulge(chain[chain.length - 2], chain[chain.length - 1], y) >= 0) chain.pop();
+    chain.push(y);
   }
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      if (x >= rowFrom[y] && x <= rowTo[y] && y >= colFrom[x] && y <= colTo[x]) hole[y * w + x] = 1;
-    }
+  const out = new Float32Array(edge.length).fill(NaN);
+  for (let i = 0; i < chain.length; i++) {
+    const from = chain[i];
+    const to = chain[Math.min(i + 1, chain.length - 1)];
+    for (let y = from; y <= to; y++) out[y] = edge[from] + ((edge[to] - edge[from]) * (y - from)) / Math.max(1, to - from);
   }
-  const grown = boxBlur(hole, w, h, Math.max(3, bw * 0.018));
-  for (let p = 0; p < total; p++) hole[p] = grown[p] > 0.03 ? 1 : 0;
-  return hole;
+  return out;
+}
+
+/**
+ * One closed shape around all parts of the artwork. Fabric between the parts is replaced too: it is full of ink dust.
+ * Folds along the sides and sleeves can look like ink; they are separate from the artwork and stay as they are.
+ */
+function coverArtwork(an: ShirtSourceAnalysis, mask: Float32Array, hole: Float32Array, topRow: number): OldPrint | null {
+  const { width: w, height: h } = an;
+  const bw = garmentWidth(an);
+  const bh = garmentHeight(an);
+  const density = boxBlur(hole, w, h, bw * 0.012);
+  const seen = new Uint8Array(hole.length);
+  const queue = new Int32Array(hole.length);
+  const minArea = Math.max(24, bw * bh * 0.0004);
+  type Part = { pixels: Int32Array; area: number; core: boolean; ink: number; x0: number; x1: number; y0: number; y1: number };
+  let parts: Part[] = [];
+  for (let start = 0; start < hole.length; start++) {
+    if (seen[start] || density[start] < 0.08) continue;
+    let head = 0;
+    let tail = 0;
+    let [area, ink, core] = [0, 0, 0];
+    let [px0, px1, py0, py1] = [w, -1, h, -1];
+    seen[start] = 1;
+    queue[tail++] = start;
+    while (head < tail) {
+      const p = queue[head++];
+      const x = p % w;
+      const y = (p - x) / w;
+      if (hole[p]) {
+        area++;
+        px0 = Math.min(px0, x);
+        px1 = Math.max(px1, x);
+        py0 = Math.min(py0, y);
+        py1 = Math.max(py1, y);
+        if (mask[p] < 0.5) ink++;
+        if (onChest(an, x, y, 0.26, 0.37)) core++;
+      }
+      for (const n of [x > 0 ? p - 1 : -1, x + 1 < w ? p + 1 : -1, p - w, p + w]) {
+        if (n < 0 || n >= seen.length || seen[n] || density[n] < 0.08) continue;
+        seen[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+    if (area < minArea) continue;
+    parts.push({ pixels: queue.slice(0, tail), area, core: core > area * 0.1, ink: ink / area, x0: px0, x1: px1, y0: py0, y1: py1 });
+  }
+
+  const left = new Float32Array(h).fill(NaN);
+  const right = new Float32Array(h).fill(NaN);
+  let [x0, x1, y0, y1] = [w, -1, h, -1];
+  const take = (part: Part) => {
+    for (const p of part.pixels) {
+      if (!hole[p]) continue;
+      const x = p % w;
+      const y = (p - x) / w;
+      if (!(left[y] <= x)) left[y] = x;
+      if (!(right[y] >= x)) right[y] = x;
+    }
+    x0 = Math.min(x0, part.x0);
+    x1 = Math.max(x1, part.x1);
+    y0 = Math.min(y0, part.y0);
+    y1 = Math.max(y1, part.y1);
+  };
+  parts.filter((part) => part.core).forEach(take);
+  if (x1 < 0) return null;
+  // A hanger or a neck in the collar looks like artwork that comes in from above.
+  const plainCollar = !parts.some((part) => part.y0 <= topRow && part.core && part.area > bw * bh * 0.003);
+  // The outline of the garment is no artwork either
+  const [side0, side1] = [an.minX + bw * 0.18, an.maxX - bw * 0.18];
+  parts = parts.filter((part) => !part.core && part.ink > 0.25 && part.x0 > side0 && part.x1 < side1);
+  // Letters and sparks around the artwork: real ink, close to it. Each one can lead to the next.
+  const near = bw * 0.06;
+  for (let grew = true; grew; ) {
+    const close = parts.filter(
+      (part) => part.x1 > x0 - near && part.x0 < x1 + near && part.y1 > y0 - near && part.y0 < y1 + near,
+    );
+    close.forEach(take);
+    parts = parts.filter((part) => !close.includes(part));
+    grew = close.length > 0;
+  }
+
+  const from = convexEdge(left, 1);
+  const to = convexEdge(right, -1);
+  const shape = new Float32Array(hole.length);
+  for (let y = y0; y <= y1; y++) shape.fill(1, y * w + Math.floor(from[y]), y * w + Math.ceil(to[y]) + 1);
+  // Lone specks farther away are wiped one by one
+  for (let p = 0; p < hole.length; p++) {
+    if (hole[p] && mask[p] < 0.5 && onChest(an, p % w, Math.floor(p / w), 0.3, 0.46)) shape[p] = 1;
+  }
+  const grown = boxBlur(shape, w, h, Math.max(3, bw * 0.02));
+  let covered = 0;
+  for (let p = 0; p < shape.length; p++) {
+    shape[p] = grown[p] > 0.002 ? 1 : 0;
+    covered += shape[p];
+  }
+  // With a print from side to side there is no fabric left to learn from.
+  return { area: shape, trusted: plainCollar && covered < bw * bh * 0.45 && x1 - x0 < bw * 0.68 };
 }
 
 /** Fills every pixel with weight 0 from its surroundings, smoothly at any hole size (pull-push pyramid). */
@@ -324,7 +432,7 @@ function fillFromSurroundings(channels: Rgb, weight: Float32Array, w: number, h:
   }
 }
 
-/** The calmest square of real fabric: its weave is copied over the area of the old print. */
+/** An ordinary, flat square of real fabric: no fold, seam or hem in it. */
 function findWeavePatch(
   an: ShirtSourceAnalysis,
   known: Float32Array,
@@ -332,10 +440,9 @@ function findWeavePatch(
 ): { x: number; y: number; size: number } | null {
   const { width: w, data } = an;
   const bw = garmentWidth(an);
-  for (let size = Math.floor(bw * 0.15); size >= 10; size = Math.floor(size * 0.7)) {
-    const step = Math.max(2, size >> 1);
-    let best: { x: number; y: number; size: number } | null = null;
-    let bestScore = Infinity;
+  for (let size = Math.min(TILE / 2, Math.floor(bw * 0.15)); size >= 10; size = Math.floor(size * 0.7)) {
+    const step = Math.max(2, size >> 2);
+    const found: { x: number; y: number; fold: number; rough: number }[] = [];
     for (let y = an.minY; y + size <= an.maxY; y += step) {
       for (let x = an.minX; x + size <= an.maxX; x += step) {
         let n = 0;
@@ -343,8 +450,8 @@ function findWeavePatch(
         let sumSq = 0;
         let rough = 0;
         let clean = true;
-        for (let py = 0; py < size && clean; py += 2) {
-          for (let px = 0; px < size; px += 2) {
+        for (let py = 0; py < size && clean; py += 3) {
+          for (let px = 0; px < size; px += 3) {
             const p = (y + py) * w + x + px;
             if (!known[p]) {
               clean = false;
@@ -358,23 +465,147 @@ function findWeavePatch(
             rough += fine * fine;
           }
         }
-        if (!clean) continue;
-        const score = sumSq / n - (sum / n) ** 2 + (rough / n) * 0.5;
-        if (score < bestScore) {
-          bestScore = score;
-          best = { x, y, size };
-        }
+        if (clean) found.push({ x, y, fold: sumSq / n - (sum / n) ** 2, rough: rough / n });
       }
     }
-    if (best) return best;
+    if (found.length < 3) continue;
+    const at = (values: number[], share: number) => values.sort((a, b) => a - b)[Math.floor(values.length * share)];
+    const usual = at(found.map((f) => f.rough), 0.3) + 0.2;
+    const calm = at(found.map((f) => f.fold), 0.3) + 0.2;
+    const score = (f: (typeof found)[number]) => Math.abs(Math.log((f.rough + 0.2) / usual)) + (0.5 * f.fold) / calm;
+    const best = found.reduce((a, b) => (score(b) < score(a) ? b : a));
+    return { x: best.x, y: best.y, size };
   }
   return null;
 }
 
-const mirrorIndex = (i: number, size: number) => {
-  const m = ((i % (2 * size)) + 2 * size) % (2 * size);
-  return m < size ? m : 2 * size - 1 - m;
-};
+/** Side of the fabric texture tile. A power of two for the Fourier transform. */
+const TILE = 256;
+
+/** In-place 2D Fourier transform of a TILE x TILE complex picture. The inverse is not divided by its size. */
+function fourier2D(re: Float32Array, im: Float32Array, inverse = false): void {
+  const line = (start: number, stride: number) => {
+    for (let i = 1, j = 0; i < TILE; i++) {
+      let bit = TILE >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i >= j) continue;
+      const a = start + i * stride;
+      const b = start + j * stride;
+      [re[a], re[b]] = [re[b], re[a]];
+      [im[a], im[b]] = [im[b], im[a]];
+    }
+    for (let len = 2; len <= TILE; len <<= 1) {
+      const angle = ((inverse ? 2 : -2) * Math.PI) / len;
+      for (let k = 0; k < len / 2; k++) {
+        const wr = Math.cos(angle * k);
+        const wi = Math.sin(angle * k);
+        for (let i = k; i < TILE; i += len) {
+          const a = start + i * stride;
+          const b = a + (len / 2) * stride;
+          const tr = re[b] * wr - im[b] * wi;
+          const ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr;
+          im[b] = im[a] - ti;
+          re[a] += tr;
+          im[a] += ti;
+        }
+      }
+    }
+  };
+  for (let y = 0; y < TILE; y++) line(y * TILE, 1);
+  for (let x = 0; x < TILE; x++) line(x, TILE);
+}
+
+/**
+ * Endless fabric grown from one small patch: same grain, same direction, same strength, but shuffled (random phases),
+ * so no thread, crease or tile edge ever repeats as a visible pattern.
+ */
+function growWeave(an: ShirtSourceAnalysis, patch: { x: number; y: number; size: number }, smooth: Rgb): Rgb {
+  const { width: w, data } = an;
+  const { size } = patch;
+  const total = TILE * TILE;
+  const channels = [0, 1, 2, 3].map(() => new Float32Array(total)); // the fourth stays empty
+  const fade = (i: number) => smoothstep(0, size * 0.25, Math.min(i, size - 1 - i) + 0.5);
+  let energy = 0;
+  let weights = 0;
+  const mean = [0, 0, 0];
+  for (const pass of ['mean', 'copy'] as const) {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const p = (patch.y + y) * w + patch.x + x;
+        const k = fade(x) * fade(y);
+        if (pass === 'mean') {
+          weights += k;
+          energy += k * k;
+        }
+        for (let c = 0; c < 3; c++) {
+          const fine = data[p * 4 + c] - smooth[c][p];
+          if (pass === 'mean') mean[c] += fine * k;
+          else channels[c][y * TILE + x] = (fine - mean[c] / weights) * k;
+        }
+      }
+    }
+  }
+
+  const noise = new Float32Array(total);
+  const noiseIm = new Float32Array(total);
+  let seed = 20261;
+  for (let p = 0; p < total; p++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    noise[p] = seed / 0x7fffffff - 0.5;
+  }
+  fourier2D(noise, noiseIm);
+  // Undoes the unscaled inverse transform and spreads the energy of the patch over the whole tile
+  const gain = 1 / (TILE * Math.sqrt(energy));
+  for (const [re, im] of [[channels[0], channels[1]], [channels[2], channels[3]]]) {
+    fourier2D(re, im);
+    for (let p = 0; p < total; p++) {
+      const length = Math.hypot(noise[p], noiseIm[p]) || 1;
+      const [pr, pi] = [(noise[p] / length) * gain, (noiseIm[p] / length) * gain];
+      [re[p], im[p]] = [re[p] * pr - im[p] * pi, re[p] * pi + im[p] * pr];
+    }
+    fourier2D(re, im, true);
+  }
+  return [channels[0], channels[1], channels[2]];
+}
+
+/**
+ * Fabric light around the old print, carried on across it like a stretched skin: no spots, no edge.
+ * Stretched more up and down than sideways, because folds rise from the hem.
+ */
+function stretchTone(low: Rgb, weight: Float32Array, w: number, h: number, bw: number): (x: number, y: number, c: number) => number {
+  const step = Math.max(2, Math.round(bw / 170));
+  const gw = Math.ceil(w / step);
+  const gh = Math.ceil(h / step);
+  const grid: Rgb = [new Float32Array(gw * gh), new Float32Array(gw * gh), new Float32Array(gw * gh)];
+  const fixed = new Float32Array(gw * gh);
+  const free: number[] = [];
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      const q = y * gw + x;
+      const p = Math.min(h - 1, y * step + (step >> 1)) * w + Math.min(w - 1, x * step + (step >> 1));
+      fixed[q] = weight[p];
+      if (weight[p]) for (let c = 0; c < 3; c++) grid[c][q] = low[c][p];
+      else if (x > 0 && y > 0 && x < gw - 1 && y < gh - 1) free.push(q);
+    }
+  }
+  fillFromSurroundings(grid, fixed, gw, gh);
+  for (const values of grid) {
+    for (let round = 0; round < 140; round++) {
+      for (const q of free) values[q] += 1.8 * ((values[q - 1] + values[q + 1]) * 0.1 + (values[q - gw] + values[q + gw]) * 0.4 - values[q]);
+    }
+  }
+  return (x, y, c) => {
+    const sx = clamp((x - (step >> 1)) / step, 0, gw - 1.001);
+    const sy = clamp((y - (step >> 1)) / step, 0, gh - 1.001);
+    const q = Math.floor(sy) * gw + Math.floor(sx);
+    const fx = sx % 1;
+    const fy = sy % 1;
+    const g = grid[c];
+    return (g[q] * (1 - fx) + g[q + 1] * fx) * (1 - fy) + (g[q + gw] * (1 - fx) + g[q + gw + 1] * fx) * fy;
+  };
+}
 
 const cleanCache = new WeakMap<ShirtSourceAnalysis, { mask: Float32Array; result: CleanSource }>();
 
@@ -382,13 +613,45 @@ function removeOldPrint(an: ShirtSourceAnalysis, mask: Float32Array): CleanSourc
   const cached = cleanCache.get(an);
   if (cached?.mask === mask) return cached.result;
 
-  const hole = findOldPrint(an, mask);
-  const result = hole ? paintFabricOver(an, mask, hole) : { an, mask };
+  const old = findOldPrint(an, mask);
+  const result = old ? { ...paintFabricOver(an, mask, old.area), trusted: old.trusted } : { an, mask, trusted: true };
   cleanCache.set(an, { mask, result });
   return result;
 }
 
-function paintFabricOver(an: ShirtSourceAnalysis, mask: Float32Array, hole: Float32Array): CleanSource {
+/** 1 = well inside the outline. Cutting out the photo sometimes leaves see-through holes in the artwork; those count too. */
+function insideGarment(an: ShirtSourceAnalysis): Uint8Array {
+  const { width: w, height: h, data } = an;
+  const outside = new Float32Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+  const visit = (p: number) => {
+    if (outside[p] || data[p * 4 + 3] >= 200) return;
+    outside[p] = 1;
+    queue[tail++] = p;
+  };
+  for (let x = 0; x < w; x++) {
+    visit(x);
+    visit((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    visit(y * w);
+    visit(y * w + w - 1);
+  }
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % w;
+    if (x > 0) visit(p - 1);
+    if (x + 1 < w) visit(p + 1);
+    if (p >= w) visit(p - w);
+    if (p + w < w * h) visit(p + w);
+  }
+  const nearOutside = boxBlur(outside, w, h, 3);
+  return Uint8Array.from(nearOutside, (v) => (v < 1e-4 ? 1 : 0));
+}
+
+function paintFabricOver(an: ShirtSourceAnalysis, mask: Float32Array, hole: Float32Array): Omit<CleanSource, 'trusted'> {
   const { width: w, height: h, data } = an;
   const total = w * h;
   const bw = garmentWidth(an);
@@ -399,7 +662,7 @@ function paintFabricOver(an: ShirtSourceAnalysis, mask: Float32Array, hole: Floa
   const weight = new Float32Array(total);
   const averageOfKnown = (radius: number): Rgb => {
     const knownBlur = boxBlur(known, w, h, radius);
-    for (let p = 0; p < total; p++) weight[p] = knownBlur[p] > 0.02 ? 1 : 0;
+    for (let p = 0; p < total; p++) weight[p] = knownBlur[p] > 0.2 ? 1 : 0;
     return [0, 1, 2].map((c) => {
       const channel = new Float32Array(total);
       for (let p = 0; p < total; p++) channel[p] = data[p * 4 + c] * known[p];
@@ -408,23 +671,16 @@ function paintFabricOver(an: ShirtSourceAnalysis, mask: Float32Array, hole: Floa
       return blurred;
     }) as Rgb;
   };
-  // Tight average: what is left over is only the thread texture, without creases that would repeat as a pattern
-  const smooth = averageOfKnown(Math.max(1, bw * 0.003));
 
-  // 1. Fabric tone and folds around the print, carried on smoothly across it
-  const toneRadius = Math.max(2, bw * 0.012);
-  const low = averageOfKnown(toneRadius);
-  fillFromSurroundings(low, weight, w, h);
-  const tone = low.map((c) => boxBlur(boxBlur(c, w, h, toneRadius), w, h, toneRadius)) as Rgb;
-
-  // 2. Real weave from elsewhere on the shirt, laid twice at different offsets so no tile repeats visibly
+  // 1. Grain of the fabric, from a flat spot elsewhere on this shirt. A tight average keeps creases out of it.
+  const smooth = averageOfKnown(Math.max(1, bw * 0.004));
   const patch = findWeavePatch(an, known, smooth);
-  const weaveAt = (x: number, y: number, c: number) => {
-    const p = (patch!.y + mirrorIndex(y, patch!.size)) * w + patch!.x + mirrorIndex(x, patch!.size);
-    return data[p * 4 + c] - smooth[c][p];
-  };
+  const weave = patch && growWeave(an, patch, smooth);
+  // 2. Light and folds around the print
+  const toneAt = stretchTone(averageOfKnown(Math.max(2, bw * 0.012)), weight, w, h, bw);
 
-  const edge = boxBlur(hole, w, h, Math.max(1, bw * 0.003));
+  const edge = boxBlur(hole, w, h, Math.max(1, bw * 0.008));
+  const inside = insideGarment(an);
   const [canvas, ctx] = newCanvas(w, h);
   const out = ctx.createImageData(w, h);
   out.data.set(data);
@@ -436,21 +692,17 @@ function paintFabricOver(an: ShirtSourceAnalysis, mask: Float32Array, hole: Floa
     for (let x = 0; x < w; x++) {
       const p = y * w + x;
       const cover = edge[p];
-      if (cover <= 0.004 || data[p * 4 + 3] < 10) continue;
-      let mixA = 1;
-      let mixB = 0;
-      if (patch) {
-        const phase = 0.5 + 0.5 * Math.sin((x / patch.size) * 1.7 + 1.3 * Math.sin((y / patch.size) * 1.1));
-        const norm = Math.hypot(phase, 1 - phase);
-        mixA = phase / norm;
-        mixB = (1 - phase) / norm;
-      }
+      if (cover <= 0.004 || (data[p * 4 + 3] < 10 && !inside[p])) continue;
+      if (inside[p] && hole[p]) out.data[p * 4 + 3] = 255;
+      // Two layers of the tile, slowly changing places
+      const phase = 0.5 + 0.5 * Math.sin(x / 61 + 1.3 * Math.sin(y / 83));
+      const norm = Math.hypot(phase, 1 - phase);
+      const t1 = (y % TILE) * TILE + (x % TILE);
+      const t2 = ((y + 151) % TILE) * TILE + ((x + 97) % TILE);
       const idx = p * 4;
       for (let c = 0; c < 3; c++) {
-        const weave = patch
-          ? weaveAt(x, y, c) * mixA + weaveAt(x + Math.floor(patch.size * 0.43), y + Math.floor(patch.size * 0.61), c) * mixB
-          : 0;
-        out.data[idx + c] = data[idx + c] * (1 - cover) + (tone[c][p] + weave) * cover;
+        const grain = weave ? (weave[c][t1] * phase + weave[c][t2] * (1 - phase)) / norm : 0;
+        out.data[idx + c] = data[idx + c] * (1 - cover) + (toneAt(x, y, c) + grain) * cover;
       }
       [labL[p], labA[p], labB[p]] = rgbToLab(out.data[idx], out.data[idx + 1], out.data[idx + 2]);
       cleanMask[p] = Math.max(mask[p], cover);
@@ -469,6 +721,7 @@ function toCleanBase(source: CleanSource, targetHex?: string): CleanShirtBase {
     reliefMap: buildFabricReliefMap(an),
     bbox: { minX: an.minX, maxX: an.maxX, minY: an.minY, maxY: an.maxY },
     fabricLum: targetHex ? luminance(...hexToRgb(targetHex)) : an.baseL,
+    trusted: source.trusted,
   };
 }
 
@@ -698,6 +951,9 @@ interface FlatPattern {
   outerBend: Point;
   innerBend: Point;
   ribbed: boolean;
+  sleeveless?: boolean;
+  hooded?: boolean;
+  poloCollar?: boolean;
 }
 
 const TEE_PATTERN: FlatPattern = {
@@ -713,52 +969,98 @@ const TEE_PATTERN: FlatPattern = {
   ribbed: false,
 };
 
+const OVERSIZE_PATTERN: FlatPattern = {
+  neck: [88, 92],
+  neckDrop: 80,
+  shoulder: [262, 152],
+  armpit: [250, 356],
+  hem: [256, 892],
+  cuffOuter: [424, 402],
+  cuffInner: [298, 470],
+  outerBend: [348, 236],
+  innerBend: [276, 412],
+  ribbed: false,
+};
+
+const LONG_SLEEVE_PATTERN: FlatPattern = {
+  ...TEE_PATTERN,
+  cuffOuter: [380, 806],
+  cuffInner: [306, 824],
+  outerBend: [330, 420],
+  innerBend: [272, 560],
+};
+
+const HOODIE_PATTERN: FlatPattern = {
+  neck: [98, 172],
+  neckDrop: 92,
+  shoulder: [248, 222],
+  armpit: [234, 412],
+  hem: [238, 906],
+  cuffOuter: [420, 836],
+  cuffInner: [334, 858],
+  outerBend: [370, 470],
+  innerBend: [300, 620],
+  ribbed: true,
+  hooded: true,
+};
+
+const SWEATER_PATTERN: FlatPattern = {
+  neck: [88, 100],
+  neckDrop: 76,
+  shoulder: [240, 152],
+  armpit: [226, 350],
+  hem: [230, 886],
+  cuffOuter: [408, 814],
+  cuffInner: [322, 836],
+  outerBend: [358, 420],
+  innerBend: [290, 590],
+  ribbed: true,
+};
+
+const TANK_PATTERN: FlatPattern = {
+  ...TEE_PATTERN,
+  neck: [108, 108],
+  neckDrop: 122,
+  shoulder: [188, 118],
+  armpit: [192, 356],
+  hem: [204, 880],
+  sleeveless: true,
+};
+
 const FLAT_PATTERNS: Record<BlankShapeType, FlatPattern> = {
-  'oversize-tee': {
-    neck: [88, 92],
-    neckDrop: 80,
-    shoulder: [262, 152],
-    armpit: [250, 356],
-    hem: [256, 892],
-    cuffOuter: [424, 402],
-    cuffInner: [298, 470],
-    outerBend: [348, 236],
-    innerBend: [276, 412],
-    ribbed: false,
-  },
+  'oversize-tee': OVERSIZE_PATTERN,
   'regular-tee': TEE_PATTERN,
-  polo: TEE_PATTERN,
-  'long-sleeve': {
-    ...TEE_PATTERN,
-    cuffOuter: [380, 806],
-    cuffInner: [306, 824],
-    outerBend: [330, 420],
-    innerBend: [272, 560],
-  },
-  hoodie: {
-    neck: [98, 172],
-    neckDrop: 92,
-    shoulder: [248, 222],
-    armpit: [234, 412],
-    hem: [238, 906],
-    cuffOuter: [420, 836],
-    cuffInner: [334, 858],
-    outerBend: [370, 470],
-    innerBend: [300, 620],
-    ribbed: true,
-  },
-  sweater: {
-    neck: [88, 100],
-    neckDrop: 76,
-    shoulder: [240, 152],
-    armpit: [226, 350],
-    hem: [230, 886],
-    cuffOuter: [408, 814],
-    cuffInner: [322, 836],
-    outerBend: [358, 420],
-    innerBend: [290, 590],
-    ribbed: true,
-  },
+  polo: { ...TEE_PATTERN, poloCollar: true },
+  'long-sleeve': LONG_SLEEVE_PATTERN,
+  hoodie: HOODIE_PATTERN,
+  sweater: SWEATER_PATTERN,
+
+  'boxy-tee': OVERSIZE_PATTERN,
+  'athletic-tee': TEE_PATTERN,
+  'relaxed-tee': TEE_PATTERN,
+  'slim-tee': TEE_PATTERN,
+  'raglan-tee': OVERSIZE_PATTERN,
+  'tank-top': TANK_PATTERN,
+  'pocket-tank': TANK_PATTERN,
+  'midi-dress': { ...TANK_PATTERN, shoulder: [164, 96], armpit: [168, 286], hem: [252, 926] },
+  'baseball-jersey': TEE_PATTERN,
+  'street-hoodie': HOODIE_PATTERN,
+  'heavy-hoodie': HOODIE_PATTERN,
+  'hood-up-hoodie': HOODIE_PATTERN,
+  'crewneck-relaxed': SWEATER_PATTERN,
+  'woman-sweater': { ...SWEATER_PATTERN, shoulder: [212, 150], armpit: [198, 340], hem: [204, 858] },
+  'crop-top': { ...SWEATER_PATTERN, hem: [226, 650] },
+  'sweater-vest': { ...TANK_PATTERN, ribbed: true },
+  'half-zip': SWEATER_PATTERN,
+  'mock-neck': { ...SWEATER_PATTERN, neckDrop: 46 },
+  'polo-pro': { ...TEE_PATTERN, poloCollar: true },
+  'polo-long': { ...LONG_SLEEVE_PATTERN, poloCollar: true },
+  'varsity-jacket': SWEATER_PATTERN,
+  'bomber-jacket': SWEATER_PATTERN,
+  'denim-jacket': { ...SWEATER_PATTERN, poloCollar: true },
+  'shirt-short': { ...TEE_PATTERN, poloCollar: true },
+  'shirt-long': { ...LONG_SLEEVE_PATTERN, poloCollar: true },
+  'tote-bag': { ...TANK_PATTERN, neck: [120, 260], neckDrop: 10, shoulder: [215, 265], armpit: [215, 520], hem: [210, 880] },
 };
 
 const CENTER_X = 450;
@@ -895,6 +1197,7 @@ function drawFolds(ctx: CanvasRenderingContext2D, f: FlatPattern): void {
   fold([CENTER_X + 120, hemY], [CENTER_X + 104, hemY - 150], [CENTER_X + 138, hemY - 280], 20, 0.18);
   ctx.restore();
 
+  if (f.sleeveless) return;
   for (const side of [-1, 1]) {
     const at = (p: Point): Point => [CENTER_X + side * p[0], p[1]];
     ctx.save();
@@ -960,32 +1263,37 @@ function drawDetails(ctx: CanvasRenderingContext2D, f: FlatPattern, shape: Blank
     ctx.restore();
   };
 
-  for (const side of [-1, 1]) {
-    const at = (p: Point): Point => [CENTER_X + side * p[0], p[1]];
-    const sleeve = sleevePath(f, side);
-    const armhole = new Path2D();
-    armhole.moveTo(...at(f.shoulder));
-    armhole.quadraticCurveTo(CENTER_X + side * (f.armpit[0] - 15), (f.shoulder[1] + f.armpit[1]) / 2, ...at(f.armpit));
-    line(armhole, 0.4, 2.4);
+  const isPolo = Boolean(f.poloCollar || shape === 'polo');
+  const isHoodie = Boolean(f.hooded || shape === 'hoodie');
 
-    // Cuff: a ribbed band on long sleeves, a double stitch on short ones
-    const outer = at(f.cuffOuter);
-    const inner = at(f.cuffInner);
-    const len = Math.hypot(f.cuffOuter[0] - f.outerBend[0], f.cuffOuter[1] - f.outerBend[1]);
-    const back: Point = [(-side * (f.cuffOuter[0] - f.outerBend[0])) / len, (f.outerBend[1] - f.cuffOuter[1]) / len];
-    const longSleeve = f.cuffOuter[1] > 600;
-    const bands = longSleeve ? [f.ribbed ? 58 : 46] : shape === 'polo' ? [22] : [14, 19];
-    ctx.save();
-    ctx.clip(sleeve);
-    for (const band of bands) {
-      const seam = new Path2D();
-      seam.moveTo(outer[0] + back[0] * band - side * -12, outer[1] + back[1] * band);
-      seam.lineTo(inner[0] + back[0] * band - side * 12, inner[1] + back[1] * band);
-      if (longSleeve || shape === 'polo') line(seam, 0.4, 2.2);
-      else stitch(seam);
+  if (!f.sleeveless) {
+    for (const side of [-1, 1]) {
+      const at = (p: Point): Point => [CENTER_X + side * p[0], p[1]];
+      const sleeve = sleevePath(f, side);
+      const armhole = new Path2D();
+      armhole.moveTo(...at(f.shoulder));
+      armhole.quadraticCurveTo(CENTER_X + side * (f.armpit[0] - 15), (f.shoulder[1] + f.armpit[1]) / 2, ...at(f.armpit));
+      line(armhole, 0.4, 2.4);
+
+      // Cuff: a ribbed band on long sleeves, a double stitch on short ones
+      const outer = at(f.cuffOuter);
+      const inner = at(f.cuffInner);
+      const len = Math.hypot(f.cuffOuter[0] - f.outerBend[0], f.cuffOuter[1] - f.outerBend[1]);
+      const back: Point = [(-side * (f.cuffOuter[0] - f.outerBend[0])) / len, (f.outerBend[1] - f.cuffOuter[1]) / len];
+      const longSleeve = f.cuffOuter[1] > 600;
+      const bands = longSleeve ? [f.ribbed ? 58 : 46] : isPolo ? [22] : [14, 19];
+      ctx.save();
+      ctx.clip(sleeve);
+      for (const band of bands) {
+        const seam = new Path2D();
+        seam.moveTo(outer[0] + back[0] * band - side * -12, outer[1] + back[1] * band);
+        seam.lineTo(inner[0] + back[0] * band - side * 12, inner[1] + back[1] * band);
+        if (longSleeve || isPolo) line(seam, 0.4, 2.2);
+        else stitch(seam);
+      }
+      ctx.restore();
+      if (longSleeve || isPolo) ribs(sleeve, outer, inner, back[0] * bands[0], back[1] * bands[0]);
     }
-    ctx.restore();
-    if (longSleeve || shape === 'polo') ribs(sleeve, outer, inner, back[0] * bands[0], back[1] * bands[0]);
   }
 
   ctx.save();
@@ -1005,7 +1313,7 @@ function drawDetails(ctx: CanvasRenderingContext2D, f: FlatPattern, shape: Blank
   }
   ctx.restore();
 
-  if (shape === 'hoodie') {
+  if (isHoodie) {
     line(hoodPath(f), 0.42, 2.6);
     ctx.fillStyle = 'rgba(0,0,0,0.72)';
     ctx.fill(hoodOpeningPath(f));
@@ -1038,8 +1346,9 @@ function drawDetails(ctx: CanvasRenderingContext2D, f: FlatPattern, shape: Blank
   }
 
   // Neck opening with the inside of the back panel, then the collar around it
+  if (shape === 'tote-bag') return;
   const opening = neckPath(f);
-  if (shape !== 'polo') {
+  if (!isPolo) {
     const band = f.ribbed ? 24 : 19;
     const outerEdge = neckPath(f, band);
     ctx.save();
@@ -1062,7 +1371,7 @@ function drawDetails(ctx: CanvasRenderingContext2D, f: FlatPattern, shape: Blank
   ctx.fillStyle = 'rgba(0,0,0,0.7)';
   ctx.fill(opening);
   line(opening, 0.35, 2.4);
-  if (shape !== 'polo') return;
+  if (!isPolo) return;
 
   const y = f.neck[1];
   const front = y + f.neckDrop * 0.94;
@@ -1119,14 +1428,15 @@ function drawBlankSource(shape: BlankShapeType, w: number, h: number): CleanSour
   };
 
   const { canvas, ctx } = layer();
-  for (const path of [bodyPath(f), sleevePath(f, -1), sleevePath(f, 1)]) {
+  const basePaths = f.sleeveless ? [bodyPath(f)] : [bodyPath(f), sleevePath(f, -1), sleevePath(f, 1)];
+  for (const path of basePaths) {
     ctx.fill(path);
     // The hairline closes the anti-aliased gap between body and sleeve.
     ctx.lineWidth = 1.5;
     ctx.stroke(path);
   }
-  if (shape === 'hoodie') ctx.fill(hoodPath(f));
-  if (shape === 'polo') {
+  if (f.hooded || shape === 'hoodie') ctx.fill(hoodPath(f));
+  if (f.poloCollar || shape === 'polo') {
     ctx.lineWidth = 16;
     ctx.beginPath();
     ctx.moveTo(CENTER_X - f.neck[0] - 4, f.neck[1] + 2);
@@ -1205,7 +1515,7 @@ function drawBlankSource(shape: BlankShapeType, w: number, h: number): CleanSour
     profLight: flat,
     ...box,
   };
-  return { an, mask: new Float32Array(total).fill(1) };
+  return { an, mask: new Float32Array(total).fill(1), trusted: true };
 }
 
 /** A blank cotton garment drawn from scratch: no picture to download. Shapes are kept, so recoloring is quick. */

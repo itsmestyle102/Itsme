@@ -1,16 +1,57 @@
 ---
-/** Icons of the 6 cotton blanks. Use: <svg><use href="#cps-icon-hoodie" /></svg>. The fabric takes the color in --cps-fabric. */
+/** Icons of the 32 cotton blanks. Use: <svg><use href="#cps-icon-hoodie" /></svg>. The fabric takes the color in --cps-fabric. */
 
 /** Garment icons, 64 x 64. The body takes the chosen fabric color. */
 const longBody = 'M24 9C27 14 37 14 40 9L48 12L59 47L51 50L46 31V56H18V31L13 50L5 47L16 12Z';
 const teeBody = 'M24 9C27 14 37 14 40 9L48 12L58 25L49 31L46 27V56H18V27L15 31L6 25L16 12Z';
+const boxyBody = 'M23 9C26 14 38 14 41 9L50 12L62 28L53 35L50 31V56H14V31L11 35L2 28L14 12Z';
+const tankBody = 'M21 9H26C28 17 36 17 38 9H43L45 24C44 28 46 30 46 32V56H18V32C18 30 20 28 19 24Z';
+const vestBody = 'M20 9H25L32 23L39 9H44L46 25C45 28 46 30 46 32V56H18V32C18 30 19 28 18 25Z';
+const cropBody = 'M24 12C27 17 37 17 40 12L48 15L59 42L51 45L46 30V43H18V30L13 45L5 42L16 15Z';
+const dressBody = 'M22 8H27C29 15 35 15 37 8H42L43 22C42 26 42 30 44 35L50 57H14L20 35C22 30 22 26 21 22Z';
+const toteBody = 'M16 24H48L46 56H18Z';
+const jacketBody = 'M24 10L40 10L49 13L59 47L51 50L46 31V56H18V31L13 50L5 47L15 13Z';
+const poloLines = 'M24 9L20 15L29 21L32 15L35 21L44 15L40 9M32 15V31M32 22V22.1M32 27V27.1';
+const hoodieLines = 'M23 11C19 0 45 0 41 11C39 19 25 19 23 11ZM29 17V25M35 17V25M25 41H39L43 51H21ZM6 43.5L14 46.5M58 43.5L50 46.5';
+const sweaterLines = 'M22 10C26 18 38 18 42 10M18 52H46M6 43.5L14 46.5M58 43.5L50 46.5';
+const shirtLines = 'M24 9L20 15L29 20L32 14L35 20L44 15L40 9M32 14V56M32 22V22.1M32 30V30.1M32 38V38.1M32 46V46.1';
+
 const icons = [
-  { id: 'oversize-tee', body: 'M23 9C26 14 38 14 41 9L50 12L62 28L53 35L50 31V56H14V31L11 35L2 28L14 12Z', lines: 'M21 10C25 18 39 18 43 10' },
+  // Original 6 (unchanged)
+  { id: 'oversize-tee', body: boxyBody, lines: 'M21 10C25 18 39 18 43 10' },
   { id: 'regular-tee', body: teeBody, lines: 'M22 10C26 17 38 17 42 10' },
   { id: 'long-sleeve', body: longBody, lines: 'M22 10C26 17 38 17 42 10M6 43.5L14 46.5M58 43.5L50 46.5' },
-  { id: 'polo', body: teeBody, lines: 'M24 9L20 15L29 21L32 15L35 21L44 15L40 9M32 15V31M32 22V22.1M32 27V27.1' },
-  { id: 'hoodie', body: longBody, lines: 'M23 11C19 0 45 0 41 11C39 19 25 19 23 11ZM29 17V25M35 17V25M25 41H39L43 51H21ZM6 43.5L14 46.5M58 43.5L50 46.5' },
-  { id: 'sweater', body: longBody, lines: 'M22 10C26 18 38 18 42 10M18 52H46M6 43.5L14 46.5M58 43.5L50 46.5M8 40L15 43M56 40L49 43' },
+  { id: 'polo', body: teeBody, lines: poloLines },
+  { id: 'hoodie', body: longBody, lines: hoodieLines },
+  { id: 'sweater', body: longBody, lines: `${sweaterLines}M8 40L15 43M56 40L49 43` },
+
+  // Extended 26
+  { id: 'boxy-tee', body: boxyBody, lines: 'M21 10C25 18 39 18 43 10M14 52H50' },
+  { id: 'athletic-tee', body: teeBody, lines: 'M23 10C27 16 37 16 41 10M18 52H46' },
+  { id: 'relaxed-tee', body: teeBody, lines: 'M21 10C25 19 39 19 43 10M24 34C29 37 35 35 40 38' },
+  { id: 'slim-tee', body: teeBody, lines: 'M23 10C27 17 37 17 41 10' },
+  { id: 'raglan-tee', body: boxyBody, lines: 'M23 9L14 31M41 9L50 31M22 10C26 17 38 17 42 10' },
+  { id: 'street-hoodie', body: longBody, lines: `${hoodieLines}M18 52H46` },
+  { id: 'heavy-hoodie', body: jacketBody, lines: `${hoodieLines}M18 52H46` },
+  { id: 'hood-up-hoodie', body: longBody, lines: 'M22 12C18 1 46 1 42 12C40 18 24 18 22 12ZM25 42H39L43 52H21ZM6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'crewneck-relaxed', body: longBody, lines: sweaterLines },
+  { id: 'woman-sweater', body: longBody, lines: 'M23 10C27 17 37 17 41 10M18 52H46' },
+  { id: 'crop-top', body: cropBody, lines: 'M22 13C26 19 38 19 42 13M18 39H46' },
+  { id: 'half-zip', body: jacketBody, lines: 'M24 6H40V14H24ZM32 10V29M18 52H46M6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'mock-neck', body: longBody, lines: 'M25 6H39V13H25ZM25 41H39L42 50H22ZM18 52H46' },
+  { id: 'varsity-jacket', body: jacketBody, lines: 'M23 10C27 16 37 16 41 10M32 14V56M32 21V21.1M32 29V29.1M32 37V37.1M32 45V45.1M18 51H46M6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'bomber-jacket', body: jacketBody, lines: 'M24 7H40V13H24ZM32 13V56M22 39L26 47M42 39L38 47M18 51H46M6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'denim-jacket', body: jacketBody, lines: 'M24 9L20 15L29 20L32 14L35 20L44 15L40 9M32 14V56M21 25H29V33H21ZM35 25H43V33H35ZM18 51H46' },
+  { id: 'baseball-jersey', body: teeBody, lines: 'M24 9L32 22L40 9M32 22V56M32 28V28.1M32 36V36.1M32 44V44.1' },
+  { id: 'polo-pro', body: teeBody, lines: `${poloLines}M32 32V32.1` },
+  { id: 'polo-long', body: longBody, lines: `${poloLines}M6 43.5L14 46.5M58 43.5L50 46.5` },
+  { id: 'shirt-short', body: teeBody, lines: `${shirtLines}M36 25H43V32H36Z` },
+  { id: 'shirt-long', body: longBody, lines: `${shirtLines}M6 43.5L14 46.5M58 43.5L50 46.5` },
+  { id: 'tank-top', body: tankBody, lines: 'M25 10C28 19 36 19 39 10' },
+  { id: 'pocket-tank', body: tankBody, lines: 'M25 10C28 19 36 19 39 10M35 25H42V32H35Z' },
+  { id: 'sweater-vest', body: vestBody, lines: 'M25 10L32 24L39 10M18 52H46' },
+  { id: 'midi-dress', body: dressBody, lines: 'M21 33H43' },
+  { id: 'tote-bag', body: toteBody, lines: 'M22 24V16C22 8 42 8 42 16V24M18 28H46' },
 ];
 ---
 

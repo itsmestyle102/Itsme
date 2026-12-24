@@ -138,8 +138,11 @@ const sliders = [
       <!-- Left (desktop): blank, color, print area -->
       <div class="cps-col cps-left">
         <section class="cps-panel" data-cps-panel="blank">
-          <h2 class="cps-heading" set:html={t('1. Mẫu áo phôi cotton', '1. Cotton blank')} />
-          <div id="cps-blanks" class="grid gap-2 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-1"></div>
+          <h2 class="cps-heading flex items-baseline justify-between gap-2">
+            <span set:html={t('1. Mẫu áo phôi cotton', '1. Cotton blank')} />
+            <span id="cps-blank-count" class="text-xs font-normal text-muted"></span>
+          </h2>
+          <div id="cps-blanks" class="grid gap-2 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:max-h-[40vh] lg:grid-cols-1 lg:overflow-y-auto lg:pr-1"></div>
           <p id="cps-credit" class="mt-2 text-[10.5px] leading-snug text-muted"></p>
         </section>
 
@@ -680,6 +683,8 @@ const sliders = [
 
     function renderBlanks() {
       const current = currentBlank();
+      const countEl = document.getElementById('cps-blank-count');
+      if (countEl) countEl.innerHTML = bilingualHtml(`${cfg.blanks.length} mẫu 3D`, `${cfg.blanks.length} 3D models`);
       $('cps-blanks').replaceChildren(
         ...cfg.blanks.map((blank) => {
           const btn = document.createElement('button');
@@ -739,8 +744,8 @@ const sliders = [
       el.replaceChildren();
       if (!model) return;
       const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener noreferrer', className: 'underline' });
-      const { title, author, link: page } = model.credit;
-      el.append('3D: ', link(`“${title}” – ${author}`, page), ' (', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), ', ITSME chỉnh sửa)');
+      const { title, author, link: page, license, licenseUrl } = model.credit;
+      el.append('3D: ', link(`“${title}” – ${author}`, page), ' (', link(license || 'CC BY 4.0', licenseUrl || 'https://creativecommons.org/licenses/by/4.0/'), ', ITSME chỉnh sửa)');
     }
 
     /** Shows the chosen garment and color everywhere: 3D, icons and lists. */

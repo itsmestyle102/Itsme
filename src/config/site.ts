@@ -595,11 +595,43 @@ export const DEFAULT_MARKETING_CONFIG: SiteMarketingConfig = {
 };
 
 export type PrintZoneId = 'front' | 'back' | 'left-sleeve' | 'right-sleeve';
-export type BlankShapeType = 'oversize-tee' | 'regular-tee' | 'long-sleeve' | 'polo' | 'hoodie' | 'sweater';
+export type BlankShapeType =
+  | 'oversize-tee'
+  | 'regular-tee'
+  | 'long-sleeve'
+  | 'polo'
+  | 'hoodie'
+  | 'sweater'
+  | 'boxy-tee'
+  | 'athletic-tee'
+  | 'relaxed-tee'
+  | 'slim-tee'
+  | 'raglan-tee'
+  | 'tank-top'
+  | 'pocket-tank'
+  | 'midi-dress'
+  | 'baseball-jersey'
+  | 'street-hoodie'
+  | 'heavy-hoodie'
+  | 'hood-up-hoodie'
+  | 'crewneck-relaxed'
+  | 'woman-sweater'
+  | 'crop-top'
+  | 'sweater-vest'
+  | 'half-zip'
+  | 'mock-neck'
+  | 'polo-pro'
+  | 'polo-long'
+  | 'varsity-jacket'
+  | 'bomber-jacket'
+  | 'denim-jacket'
+  | 'shirt-short'
+  | 'shirt-long'
+  | 'tote-bag';
 
 /** A plain cotton garment customers can place prints on in the 3D studio. */
 export interface BlankGarmentPreset {
-  /** One of the 6 built-in ids, or a custom id added in /admin */
+  /** One of the built-in ids, or a custom id added in /admin */
   id: string;
   enabled: boolean;
   nameVi: string;
@@ -675,6 +707,7 @@ export interface CustomPrintStudioConfig {
 }
 
 const ALL_PRINT_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
+const BODY_ONLY_ZONES: PrintZoneId[] = ['front', 'back'];
 
 export const DEFAULT_BLANK_GARMENTS: BlankGarmentPreset[] = [
   {
@@ -742,6 +775,292 @@ export const DEFAULT_BLANK_GARMENTS: BlankGarmentPreset[] = [
     shapeType: 'sweater',
     defaultColorHex: '#f4f5f7',
     zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'boxy-tee',
+    enabled: true,
+    nameVi: 'Áo thun Boxy Streetwear',
+    nameEn: 'Boxy Streetwear Tee',
+    fabricNoteVi: 'Cotton dày 260gsm • Vai trễ, dáng boxy rộng',
+    fabricNoteEn: 'Heavy 260gsm cotton • Drop-shoulder boxy cut',
+    shapeType: 'boxy-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'athletic-tee',
+    enabled: true,
+    nameVi: 'Áo thun Form Chuẩn Pro',
+    nameEn: 'Fitted Pro Tee',
+    fabricNoteVi: 'Cotton mịn 220gsm • Ôm vai gọn gàng',
+    fabricNoteEn: 'Smooth 220gsm cotton • Tailored shoulder fit',
+    shapeType: 'athletic-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'relaxed-tee',
+    enabled: true,
+    nameVi: 'Áo thun Cổ tròn Rũ',
+    nameEn: 'Draped Relaxed Tee',
+    fabricNoteVi: 'Cotton rũ tự nhiên • Nếp vải mềm mại',
+    fabricNoteEn: 'Soft draped cotton • Natural relaxed folds',
+    shapeType: 'relaxed-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'slim-tee',
+    enabled: true,
+    nameVi: 'Áo thun Slim Basic',
+    nameEn: 'Slim Basic Tee',
+    fabricNoteVi: 'Cotton co giãn nhẹ • Bo cổ tròn gọn',
+    fabricNoteEn: 'Light stretch cotton • Clean ribbed crew neck',
+    shapeType: 'slim-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'raglan-tee',
+    enabled: true,
+    nameVi: 'Áo thun Tay lỡ',
+    nameEn: 'Drop-Sleeve Tee',
+    fabricNoteVi: 'Cotton 100% • Tay thoải mái, dễ phối đồ',
+    fabricNoteEn: '100% cotton • Relaxed sleeves, everyday wear',
+    shapeType: 'raglan-tee',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'street-hoodie',
+    enabled: true,
+    nameVi: 'Hoodie Streetwear Pro',
+    nameEn: 'Streetwear Hoodie Pro',
+    fabricNoteVi: 'Nỉ dày 400gsm • Mũ gấp sau, dây rút & bo gấu',
+    fabricNoteEn: 'Heavy 400gsm fleece • Draped hood & ribbed hem',
+    shapeType: 'street-hoodie',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'heavy-hoodie',
+    enabled: true,
+    nameVi: 'Hoodie Nỉ Dày Form Rộng',
+    nameEn: 'Heavyweight Oversize Hoodie',
+    fabricNoteVi: 'Nỉ bông dày • Túi kangaroo, dáng rộng streetwear',
+    fabricNoteEn: 'Heavy fleece • Kangaroo pocket, boxy streetwear',
+    shapeType: 'heavy-hoodie',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'hood-up-hoodie',
+    enabled: true,
+    nameVi: 'Hoodie Trùm Đầu',
+    nameEn: 'Hood-Up Hoodie',
+    fabricNoteVi: 'Nỉ mềm • Mũ dựng sẵn, dễ in hình 2 bên mũ',
+    fabricNoteEn: 'Soft fleece • Raised hood for side & back prints',
+    shapeType: 'hood-up-hoodie',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'crewneck-relaxed',
+    enabled: true,
+    nameVi: 'Sweater Cổ tròn Rộng',
+    nameEn: 'Relaxed Crewneck',
+    fabricNoteVi: 'Nỉ cotton rũ • Tay suông dài, nếp vải tự nhiên',
+    fabricNoteEn: 'Draped cotton fleece • Relaxed long sleeves',
+    shapeType: 'crewneck-relaxed',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'woman-sweater',
+    enabled: true,
+    nameVi: 'Sweater Form Nữ',
+    nameEn: "Women's Crewneck",
+    fabricNoteVi: 'Nỉ mềm nhẹ • Dáng gọn tôn form',
+    fabricNoteEn: 'Soft lightweight fleece • Tailored women fit',
+    shapeType: 'woman-sweater',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'crop-top',
+    enabled: true,
+    nameVi: 'Áo Crop Top Tay dài',
+    nameEn: 'Long-Sleeve Crop Top',
+    fabricNoteVi: 'Nỉ cotton mềm • Dáng lửng cá tính, bo gấu',
+    fabricNoteEn: 'Soft cotton fleece • Boxy cropped fit',
+    shapeType: 'crop-top',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'half-zip',
+    enabled: true,
+    nameVi: 'Áo Nỉ Cổ Khóa Kéo',
+    nameEn: 'Half-Zip Pullover',
+    fabricNoteVi: 'Nỉ dày • Cổ đứng kéo khóa thể thao',
+    fabricNoteEn: 'Heavy fleece • Stand collar with half zipper',
+    shapeType: 'half-zip',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'mock-neck',
+    enabled: true,
+    nameVi: 'Áo Cổ Lọ Có Túi',
+    nameEn: 'Mock-Neck Pullover',
+    fabricNoteVi: 'Cotton dày • Cổ cao bo gân, túi bụng tiện lợi',
+    fabricNoteEn: 'Thick cotton • Ribbed mock neck & front pocket',
+    shapeType: 'mock-neck',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'varsity-jacket',
+    enabled: true,
+    nameVi: 'Áo Khoác Varsity',
+    nameEn: 'Varsity Jacket',
+    fabricNoteVi: 'Nỉ dạ dày • Cúc bấm, bo cổ & tay bóng chày',
+    fabricNoteEn: 'Heavy wool-fleece • Snap buttons & baseball rib',
+    shapeType: 'varsity-jacket',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'bomber-jacket',
+    enabled: true,
+    nameVi: 'Áo Khoác Bomber',
+    nameEn: 'Zip Bomber Jacket',
+    fabricNoteVi: 'Vải dày đứng form • Khóa kéo giữa & túi chéo',
+    fabricNoteEn: 'Structured jacket • Full zip & side pockets',
+    shapeType: 'bomber-jacket',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'denim-jacket',
+    enabled: true,
+    nameVi: 'Áo Khoác Denim',
+    nameEn: 'Denim Trucker Jacket',
+    fabricNoteVi: 'Vải denim đứng form • Cổ bẻ, cúc kim loại',
+    fabricNoteEn: 'Structured denim • Folded collar & metal buttons',
+    shapeType: 'denim-jacket',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'baseball-jersey',
+    enabled: true,
+    nameVi: 'Áo Bóng Chày',
+    nameEn: 'Baseball Jersey',
+    fabricNoteVi: 'Vải thể thao thoáng khí • Cúc trước, vạt bầu',
+    fabricNoteEn: 'Breathable athletic knit • Button front, curved hem',
+    shapeType: 'baseball-jersey',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'polo-pro',
+    enabled: true,
+    nameVi: 'Áo Polo Form Chuẩn',
+    nameEn: 'Classic Fit Polo',
+    fabricNoteVi: 'Cotton cá sấu • Cổ bẻ 3 cúc, vai đứng đẹp',
+    fabricNoteEn: 'Cotton piqué • 3-button folded collar, crisp fit',
+    shapeType: 'polo-pro',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'polo-long',
+    enabled: true,
+    nameVi: 'Áo Polo Tay dài',
+    nameEn: 'Long-Sleeve Polo',
+    fabricNoteVi: 'Cotton cá sấu • Cổ bẻ lịch sự, tay dài bo gọn',
+    fabricNoteEn: 'Cotton piqué • Folded collar & long cuffed sleeves',
+    shapeType: 'polo-long',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'shirt-short',
+    enabled: true,
+    nameVi: 'Áo Sơ mi Tay ngắn',
+    nameEn: 'Short-Sleeve Button Shirt',
+    fabricNoteVi: 'Cotton thoáng mát • Cổ bẻ, cúc trước & túi ngực',
+    fabricNoteEn: 'Breathable cotton • Button placket & chest pocket',
+    shapeType: 'shirt-short',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'shirt-long',
+    enabled: true,
+    nameVi: 'Áo Sơ mi Tay dài',
+    nameEn: 'Long-Sleeve Button Shirt',
+    fabricNoteVi: 'Cotton đứng form • Cổ sơ mi & măng sét tay',
+    fabricNoteEn: 'Crisp cotton • Structured collar & cuffed sleeves',
+    shapeType: 'shirt-long',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'tank-top',
+    enabled: true,
+    nameVi: 'Áo Ba lỗ Cotton',
+    nameEn: 'Classic Tank Top',
+    fabricNoteVi: 'Cotton mềm thoáng • Viền cổ & nách bo gọn',
+    fabricNoteEn: 'Breathable cotton • Ribbed neck & armholes',
+    shapeType: 'tank-top',
+    defaultColorHex: '#f4f5f7',
+    zones: [...BODY_ONLY_ZONES],
+  },
+  {
+    id: 'pocket-tank',
+    enabled: true,
+    nameVi: 'Áo Ba lỗ Có túi',
+    nameEn: 'Pocket Tank Top',
+    fabricNoteVi: 'Cotton 100% • Có túi ngực tiện lợi, mát mẻ',
+    fabricNoteEn: '100% cotton • Casual sleeveless with chest pocket',
+    shapeType: 'pocket-tank',
+    defaultColorHex: '#f4f5f7',
+    zones: [...BODY_ONLY_ZONES],
+  },
+  {
+    id: 'sweater-vest',
+    enabled: true,
+    nameVi: 'Áo G-lê Len',
+    nameEn: 'Knit Sweater Vest',
+    fabricNoteVi: 'Len dệt gân • Cổ V sát nách phong cách Hàn',
+    fabricNoteEn: 'Ribbed knit • Sleeveless V-neck layer',
+    shapeType: 'sweater-vest',
+    defaultColorHex: '#f4f5f7',
+    zones: [...BODY_ONLY_ZONES],
+  },
+  {
+    id: 'midi-dress',
+    enabled: true,
+    nameVi: 'Váy Sát nách Midi',
+    nameEn: 'Sleeveless Midi Dress',
+    fabricNoteVi: 'Cotton rũ mềm • Dáng váy dài thanh lịch',
+    fabricNoteEn: 'Soft draped cotton • Sleeveless midi silhouette',
+    shapeType: 'midi-dress',
+    defaultColorHex: '#f4f5f7',
+    zones: [...BODY_ONLY_ZONES],
+  },
+  {
+    id: 'tote-bag',
+    enabled: true,
+    nameVi: 'Túi Vải Tote Canvas',
+    nameEn: 'Canvas Tote Bag',
+    fabricNoteVi: 'Vải bố canvas dày • Quai đeo vai, in 2 mặt phẳng đẹp',
+    fabricNoteEn: 'Heavy cotton canvas • Flat front & back print area',
+    shapeType: 'tote-bag',
+    defaultColorHex: '#f4f5f7',
+    zones: [...BODY_ONLY_ZONES],
   },
 ];
 

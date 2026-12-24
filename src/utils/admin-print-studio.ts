@@ -235,7 +235,7 @@ export function mountAdminPrintStudio(options: {
     $('aps-blanks').lastElementChild?.querySelector<HTMLInputElement>('[data-key="nameVi"]')?.select();
   });
   $('aps-reset-blanks').addEventListener('click', () => {
-    if (!window.confirm('Bỏ mọi chỉnh sửa về áo phôi và trở lại 6 phôi gốc?')) return;
+    if (!window.confirm(`Bỏ mọi chỉnh sửa về áo phôi và trở lại ${DEFAULTS.blanks.length} phôi gốc?`)) return;
     cfg.blanks = structuredClone(DEFAULTS.blanks);
     cfg.defaultBlankId = DEFAULTS.defaultBlankId;
     renderBlanks();
