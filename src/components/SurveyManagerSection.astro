@@ -92,6 +92,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         <div id="svm-ql-results-container" class="hidden max-h-[62dvh] space-y-3 overflow-y-auto pt-1 pr-0.5"></div>
       </div>
 
+      <div data-svm-data-warnings class="copy-readable hidden rounded-2xl border-2 border-red-500/60 bg-red-500/12 px-4 py-3 text-xs text-red-200 sm:text-sm"></div>
+
       <!-- Compact Privacy Shield Strip (Shown when search is empty — keeps the inline New Customer form immediately visible below!) -->
       <div
         id="svm-ql-privacy-idle"
@@ -153,6 +155,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       )}
 
       <div class={isQl ? 'w-full max-w-none flex-1 overflow-y-auto px-2.5 py-3 sm:px-4 lg:px-6 space-y-4' : 'w-full max-w-none space-y-4'}>
+  <div data-svm-data-warnings class="copy-readable hidden rounded-2xl border-2 border-red-500/60 bg-red-500/12 px-4 py-3 text-xs text-red-200 sm:text-sm"></div>
+
   <!-- Top Action, Campaign Selector & Status Strip -->
   <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/8 p-3.5 sm:p-4">
     <div class="min-w-0 flex-1 space-y-1.5">
@@ -300,9 +304,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       data-svm-kpi-filter="pending"
       class="cursor-pointer rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3.5 text-left transition-colors hover:border-amber-400"
     >
-      <p class="text-[11px] font-semibold text-amber-300">⏳ Chưa nhận quà</p>
+      <p class="text-[11px] font-semibold text-amber-300">⏳ Khách còn quà chưa nhận</p>
       <p id="svm-kpi-pending" class="mt-1 font-display text-2xl font-bold text-amber-300 sm:text-3xl">0</p>
-      <p class="mt-0.5 text-[10.5px] text-amber-200/80">Bấm để lọc khách còn ưu đãi</p>
+      <p id="svm-kpi-pending-sub" class="mt-0.5 text-[10.5px] text-amber-200/80">Bấm để lọc khách còn ưu đãi</p>
     </button>
 
     <button
@@ -310,7 +314,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       data-svm-kpi-filter="claimed"
       class="cursor-pointer rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-left transition-colors hover:border-emerald-400"
     >
-      <p class="text-[11px] font-semibold text-emerald-300">🎁 Đã trao quà</p>
+      <p class="text-[11px] font-semibold text-emerald-300">🎁 Khách đã nhận đủ quà</p>
       <p id="svm-kpi-claimed" class="mt-1 font-display text-2xl font-bold text-emerald-300 sm:text-3xl">0</p>
       <p id="svm-kpi-claim-rate" class="mt-0.5 text-[10.5px] text-emerald-200/80">Tỷ lệ tới quầy: 0%</p>
     </button>
@@ -638,6 +642,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             </p>
             <p class="mt-0.5 text-[11px] leading-relaxed text-muted">
               🔒 Chỉ hiển&nbsp;thị tại quầy <code class="text-amber-300">/ql</code> &amp; <code class="text-amber-300">/admin</code> để lễ&nbsp;tân tích chọn / hủy&nbsp;chọn và giảm&nbsp;trừ chính&nbsp;xác. Tuyệt&nbsp;đối không hiện trên Form khách và không gửi qua Email!
+            </p>
+            <p class="mt-1 text-[11px] leading-relaxed text-amber-200/90">
+              📌 Mỗi khách được <strong>chốt riêng</strong> danh&nbsp;sách quà ngay lúc đăng&nbsp;ký. Sửa / xóa quà ở đây chỉ áp&nbsp;dụng cho khách đăng&nbsp;ký&nbsp;sau, khách cũ giữ nguyên quà đã hứa.
             </p>
           </div>
           <span
@@ -1704,9 +1711,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         throw new Error(data.error || 'Phiên đăng nhập hết hạn — vui lòng nhập lại mật khẩu!');
       }
       if (!data?.ok) {
-        throw new Error(data?.error || 'Thao tác thất bại');
+        const apiErr: any = new Error(data?.error || 'Thao tác thất bại');
+        apiErr.conflict = Boolean(data?.conflict);
+        throw apiErr;
       }
       return data;
+    }
+
+    /** Báo lỗi khi xác nhận quà; nếu quầy khác vừa cập nhật thì tải lại số liệu mới ngay. */
+    async function reportClaimError(err: any, fallback: string) {
+      const conflict = Boolean(err?.conflict);
+      toast(`${conflict ? '⚠️' : '❌'} ${err?.message || fallback}`);
+      if (conflict) await refreshFromServer(true);
     }
 
     function switchSubtab(name: string) {
@@ -1787,6 +1803,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       phoneLast4?: string;
       email?: string;
       customerCode?: string;
+      allPhones?: string[];
+      allEmails?: string[];
+      allCodes?: string[];
       extraText?: string;
     }, qRaw: string): boolean {
       const trimmed = String(qRaw || '').trim();
@@ -1795,10 +1814,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const qNorm = normSearch(trimmed);
       const qDigits = normalizePhoneDigits(trimmed);
       const qRawDigits = trimmed.replace(/\D/g, '');
-      const pNorm = normalizePhoneDigits(fields.phoneNorm || fields.phone || '');
+      const pNorm = [fields.phoneNorm || fields.phone || '', ...(fields.allPhones || [])].map(normalizePhoneDigits).join(' ');
       const pRawDigits = String(fields.phone || '').replace(/\D/g, '');
-      const codeNorm = normSearch(fields.customerCode || '').replace(/[\s_-]+/g, '');
-      const codeDigits = String(fields.customerCode || '').replace(/\D/g, '');
+      const codesAll = [fields.customerCode || '', ...(fields.allCodes || [])];
+      const codeNorm = codesAll.map((c) => normSearch(c).replace(/[\s_-]+/g, '')).join(' ');
+      const codeDigits = codesAll.map((c) => String(c).replace(/\D/g, '')).join(' ');
 
       // 1. Nếu người dùng gõ chủ yếu là số (4 số, 5 số, SĐT đầy đủ, có dấu cách/chấm/+84, hoặc phần số mã KH)
       if (qRawDigits.length >= 2 && /^[\d\s.+()-]+$/.test(trimmed)) {
@@ -1820,7 +1840,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       // 3. Khớp toàn văn linh hoạt (tách nhiều từ: "minh anh" khớp "Nguyễn Minh Anh", khớp Email, SĐT, Chiến dịch, Ưu đãi...)
       const hay = normSearch(
-        `${fields.name || ''} ${fields.phone || ''} ${pNorm} ${fields.phoneLast4 || ''} ${fields.email || ''} ${fields.customerCode || ''} ${fields.extraText || ''}`,
+        `${fields.name || ''} ${fields.phone || ''} ${pNorm} ${fields.phoneLast4 || ''} ${fields.email || ''} ${(fields.allEmails || []).join(' ')} ${codesAll.join(' ')} ${fields.extraText || ''}`,
       );
       if (hay.includes(qNorm)) return true;
 
@@ -1838,6 +1858,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (p.customerCode) map.set(`code:${String(p.customerCode).toUpperCase()}`, p);
         if (p.phoneNorm) map.set(`phone:${p.phoneNorm}`, p);
         if (p.email) map.set(`email:${String(p.email).toLowerCase()}`, p);
+        (p.allCodes || []).forEach((c: string) => map.set(`code:${String(c).toUpperCase()}`, p));
+        (p.allPhones || []).forEach((ph: string) => map.set(`phone:${ph}`, p));
+        (p.allEmails || []).forEach((em: string) => map.set(`email:${String(em).toLowerCase()}`, p));
       }
       return map;
     }
@@ -1952,6 +1975,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               phoneLast4: prof.phoneLast4,
               email: prof.email,
               customerCode: prof.customerCode,
+              allPhones: prof.allPhones,
+              allEmails: prof.allEmails,
+              allCodes: prof.allCodes,
               extraText: `${prof.dob} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText}`,
             },
             qRaw,
@@ -1987,8 +2013,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
 
       const canEdit = canEditSurvey();
+      const giftStatsByCamp = buildGiftStatsByCampaign();
       histWrap.innerHTML = camps
         .map((c) => {
+          const giftStatsHtml = renderCampaignGiftStatsHtml(giftStatsByCamp.get(String(c.id)));
           const isAct = c.status === 'active';
           const ovList = Array.isArray(c.overflowFiles) ? c.overflowFiles : [];
           const r2List = Array.isArray(c.r2Shards) ? c.r2Shards : [];
@@ -2091,6 +2119,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                 </div>
               </div>
 
+              ${giftStatsHtml}
+
               <div class="flex flex-wrap items-center gap-2 rounded-xl border border-rule/70 bg-paper-2/70 px-3 py-2 text-[11px]">
                 <span class="text-muted">🔗 Link gửi khách:</span>
                 <code class="font-mono text-accent break-all">${esc(toPublicSiteUrl(c.shareUrl))}</code>
@@ -2178,6 +2208,82 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       });
     }
 
+    type CampGiftStats = {
+      forms: number;
+      total: number;
+      claimed: number;
+      remaining: number;
+      expired: number;
+      byGift: Map<string, { name: string; total: number; claimed: number }>;
+    };
+
+    /** Thống kê số quà đã trao / chưa trao / quá hạn của TỪNG chiến dịch (và 'all' = cộng tất cả). */
+    function buildGiftStatsByCampaign(): Map<string, CampGiftStats> {
+      const out = new Map<string, CampGiftStats>();
+      const profs: any[] = Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : [];
+      for (const prof of profs) {
+        for (const c of Array.isArray(prof.campaigns) ? prof.campaigns : []) {
+          const expired = isPastVnDate(c.voucherValidUntil);
+          const gifts = resolveCampaignGiftsClient(c);
+          for (const key of [String(c.campaignId || ''), 'all']) {
+            let st = out.get(key);
+            if (!st) {
+              st = { forms: 0, total: 0, claimed: 0, remaining: 0, expired: 0, byGift: new Map() };
+              out.set(key, st);
+            }
+            st.forms += 1;
+            for (const g of gifts) {
+              st.total += g.quantity;
+              st.claimed += g.usedCount;
+              if (expired) st.expired += g.remainingCount;
+              else st.remaining += g.remainingCount;
+              const rec = st.byGift.get(g.name) || { name: g.name, total: 0, claimed: 0 };
+              rec.total += g.quantity;
+              rec.claimed += g.usedCount;
+              st.byGift.set(g.name, rec);
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+    function renderCampaignGiftStatsHtml(st?: CampGiftStats): string {
+      if (!st || st.total === 0) return '';
+      const giftChips = Array.from(st.byGift.values())
+        .slice(0, 20)
+        .map(
+          (g) =>
+            `<span class="rounded-full border ${g.claimed >= g.total ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-rule bg-paper text-ink'} px-2 py-0.5 text-[10.5px]">🎁 ${esc(g.name)}: <strong>${g.claimed}/${g.total}</strong></span>`,
+        )
+        .join('');
+      return `
+        <div class="space-y-1.5 rounded-xl border border-amber-400/35 bg-amber-400/6 px-3 py-2 text-[11px]">
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <strong class="text-ink">📦 Quà của chiến&nbsp;dịch:</strong>
+            <span class="text-muted">Được tặng <strong class="text-ink">${st.total}</strong></span>
+            <span class="text-emerald-300">Đã trao <strong>${st.claimed}</strong></span>
+            <span class="text-amber-300">Chưa trao <strong>${st.remaining}</strong></span>
+            ${st.expired > 0 ? `<span class="text-red-300">Quá hạn <strong>${st.expired}</strong></span>` : ''}
+          </p>
+          <div class="flex flex-wrap items-center gap-1.5"><span class="text-muted">Đã trao theo món:</span>${giftChips}</div>
+        </div>
+      `;
+    }
+
+    /** Có chiến dịch không đọc được thì báo đỏ cho nhân viên, tránh hiểu lầm khách "hết quà". */
+    function renderDataWarnings() {
+      const list: any[] = Array.isArray(workspace?.dataWarnings) ? workspace.dataWarnings : [];
+      document.querySelectorAll<HTMLElement>('[data-svm-data-warnings]').forEach((el) => {
+        el.classList.toggle('hidden', list.length === 0);
+        el.innerHTML =
+          list.length === 0
+            ? ''
+            : `<p>🚨 <strong>Chưa đọc được dữ&nbsp;liệu của ${list.length} chiến&nbsp;dịch</strong> — số quà của khách có&nbsp;thể đang THIẾU, đừng kết&nbsp;luận "hết quà"!</p>
+               <ul class="mt-1 list-disc space-y-0.5 pl-5">${list.map((w) => `<li><strong>${esc(w.campaignName || w.campaignId || '--')}:</strong> ${esc(w.error || '')}</li>`).join('')}</ul>`;
+      });
+    }
+
     function renderKpis() {
       const st = workspace?.stats || { total: 0, claimed: 0, pending: 0, claimRate: 0, yesCount: 0, noCount: 0, yesRate: 0 };
       const setTxt = (id: string, txt: string) => {
@@ -2187,7 +2293,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       setTxt('svm-kpi-total', String(st.total || 0));
       setTxt('svm-kpi-pending', String(st.pending || 0));
       setTxt('svm-kpi-claimed', String(st.claimed || 0));
-      setTxt('svm-kpi-claim-rate', `Tỷ lệ tới quầy: ${st.claimRate || 0}%`);
+      const giftSt = buildGiftStatsByCampaign().get(String(selectedCampaignId || 'all'));
+      setTxt('svm-kpi-claim-rate', `${giftSt ? `Đã trao ${giftSt.claimed}/${giftSt.total} quà • ` : ''}Khách nhận đủ: ${st.claimRate || 0}%`);
+      setTxt(
+        'svm-kpi-pending-sub',
+        giftSt ? `Còn ${giftSt.remaining} quà chưa trao${giftSt.expired > 0 ? ` • ${giftSt.expired} quá hạn` : ''}` : 'Bấm để lọc khách còn ưu đãi',
+      );
+      renderDataWarnings();
       setTxt('svm-kpi-yes', String(st.yesCount || 0));
       setTxt('svm-kpi-yes-rate', `Tỷ lệ Có: ${st.yesRate || 0}% • Không: ${st.noCount || 0}`);
 
@@ -2290,8 +2402,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               : `<span class="rounded-full bg-amber-400/25 px-2 py-0.5 text-[10.5px] font-bold text-amber-200">⏳ Còn ${w.daysLeft} ngày (hạn ${esc(w.deadlineDisplay)})</span>`;
 
           const btnHtml = w.claimed
-            ? `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="false" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:text-amber-300">↩ Hoàn&nbsp;tác trao&nbsp;giải</button>`
-            : `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-next="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-yellow-400 to-amber-400 px-3 py-1.5 text-[11px] font-extrabold text-stone-950 shadow hover:opacity-90">🏆 Xác&nbsp;nhận đã&nbsp;trao giải</button>`;
+            ? `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-code="${esc(w.code || '')}" data-next="false" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-[11px] text-muted hover:text-amber-300">↩ Hoàn&nbsp;tác trao&nbsp;giải</button>`
+            : `<button type="button" data-lucky-win-toggle data-hrow="${w.historyRowIndex}" data-rank="${w.rank}" data-code="${esc(w.code || '')}" data-overdue="${w.isOverdue ? esc(w.deadlineDisplay || '1') : ''}" data-next="true" class="cursor-pointer rounded-xl bg-gradient-to-r from-yellow-400 to-amber-400 px-3.5 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-90">🏆 Xác&nbsp;nhận đã&nbsp;nhận giải</button>`;
 
           return `
             <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border ${w.claimed ? 'border-emerald-500/40 bg-emerald-500/8' : 'border-yellow-400/50 bg-paper/95'} px-3 py-2 text-xs">
@@ -2339,12 +2451,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const rank = Number(btn.dataset.rank);
           const nextClaimed = btn.dataset.next === 'true';
           if (!nextClaimed && !confirm('Hoàn tác trạng thái trao giải Bốc thăm về Chưa nhận giải?')) return;
+          if (nextClaimed && btn.dataset.overdue && !confirm(`Giải này đã QUÁ HẠN nhận (hạn ${btn.dataset.overdue}). Vẫn trao cho khách?`)) return;
           btn.disabled = true;
           const origTxt = btn.textContent;
           btn.textContent = '⏳ Đang cập nhật...';
           try {
             const res = await callApi('luckyClaimWinnerPrize', {
-              data: { historyRowIndex, rank, claimed: nextClaimed },
+              data: { historyRowIndex, rank, code: btn.dataset.code || '', claimed: nextClaimed },
             });
             if (Array.isArray(res.winners)) {
               workspace.winners = res.winners;
@@ -2355,7 +2468,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           } catch (err: any) {
             btn.disabled = false;
             btn.textContent = origTxt;
-            toast(`❌ ${err?.message || 'Chưa cập nhật được trạng thái giải Bốc thăm'}`);
+            await reportClaimError(err, 'Chưa cập nhật được trạng thái giải Bốc thăm');
           }
         });
       });
@@ -2434,229 +2547,375 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       ];
     }
 
+    /** Ngày (dd/mm/yyyy hoặc yyyy-mm-dd) đã qua so với hôm nay (giờ VN) hay chưa. */
+    function isPastVnDate(raw: any): boolean {
+      const iso = parseFlexibleIsoDate(String(raw || '').trim());
+      return Boolean(iso && getVnNowParts().isoDate > iso);
+    }
+
+    /** Thông tin định danh ĐÚNG phiếu khảo sát đang bấm (khách có nhiều SĐT vẫn không ghi nhầm dòng). */
+    function surveyRowPayload(entry: any, prof?: any): Record<string, any> {
+      const own = entry?.rowPhone !== undefined;
+      return {
+        rowIndex: Number(entry?.rowIndex),
+        fileId: String(entry?.fileId || ''),
+        sheetName: String(entry?.sheetName || ''),
+        phone: String((own ? entry.rowPhone : entry?.phoneNorm || entry?.phone || prof?.phoneNorm || prof?.phone) || ''),
+        rowCode: String((own ? entry.rowCode : entry?.customerCode) || ''),
+        rowEmail: String((own ? entry.rowEmail : entry?.email) || ''),
+        rowName: String((own ? entry.rowName : entry?.name) || ''),
+        campaignId: selectedCampaignId,
+        selectedCampaignId,
+        rowCampaignId: String(entry?.campaignId || ''),
+      };
+    }
+
+    /** Mỗi phần quà 1 dòng, có nút xác nhận RIÊNG ngay cạnh. Dùng chung cho quà chiến dịch và quà tặng riêng. */
     function renderGiftRowsHtml(
       gifts: ReturnType<typeof resolveCampaignGiftsClient>,
-      meta: { rowIndex: number; phone: string; fileId: string; sheetName: string; rowCampaignId: string; customerName: string },
+      meta: {
+        kind: 'camp' | 'custom';
+        ref: Record<string, any>;
+        customerName: string;
+        expiredOn?: string;
+        badgesHtml?: string;
+        startNo?: number;
+      },
     ): string {
+      const isCustom = meta.kind === 'custom';
+      const ref = esc(JSON.stringify(meta.ref));
       return gifts
-        .map((g) => {
+        .map((g, gi) => {
           const isMultiQty = g.quantity > 1;
+          const isLate = Boolean(meta.expiredOn) && !g.claimed;
           const rowCls = g.claimed
             ? 'border-emerald-500/40 bg-emerald-500/10'
-            : g.usedCount > 0
-              ? 'border-sky-400/50 bg-sky-500/10'
-              : 'border-amber-400/40 bg-paper-2/90';
+            : isLate
+              ? 'border-red-500/40 bg-red-500/8'
+              : isCustom
+                ? 'border-purple-400/45 bg-paper/95'
+                : 'border-amber-400/40 bg-paper-2/90';
 
-          const controlsHtml = isMultiQty
-            ? `<div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                 <span class="rounded-full px-2.5 py-1 font-mono text-[11px] font-extrabold ${
-                   g.remainingCount > 0 ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
-                 }">
-                   ${g.remainingCount > 0 ? `Còn ${g.remainingCount}/${g.quantity} lượt` : `✅ Đã dùng ${g.quantity}/${g.quantity}`}
-                 </span>
-                 <button
-                   type="button"
-                   data-gift-item-btn
-                   data-mode="delta"
-                   data-delta="-1"
-                   data-gift-id="${esc(g.id)}"
-                   data-gift-name="${esc(g.name)}"
-                   data-row="${meta.rowIndex}"
-                   data-phone="${esc(meta.phone)}"
-                   data-file="${esc(meta.fileId)}"
-                   data-sheet="${esc(meta.sheetName)}"
-                   data-row-camp="${esc(meta.rowCampaignId)}"
-                   data-cname="${esc(meta.customerName)}"
-                   ${g.usedCount <= 0 ? 'disabled' : ''}
-                   title="Giảm 1 lượt đã dùng (hoàn tác)"
-                   class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1.5 text-xs font-extrabold text-muted transition-colors hover:border-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-35"
-                 >−1</button>
-                 <button
-                   type="button"
-                   data-gift-item-btn
-                   data-mode="delta"
-                   data-delta="1"
-                   data-gift-id="${esc(g.id)}"
-                   data-gift-name="${esc(g.name)}"
-                   data-row="${meta.rowIndex}"
-                   data-phone="${esc(meta.phone)}"
-                   data-file="${esc(meta.fileId)}"
-                   data-sheet="${esc(meta.sheetName)}"
-                   data-row-camp="${esc(meta.rowCampaignId)}"
-                   data-cname="${esc(meta.customerName)}"
-                   ${g.usedCount >= g.quantity ? 'disabled' : ''}
-                   title="Tích đã trao thêm 1 lượt quà này"
-                   class="cursor-pointer rounded-lg bg-gradient-to-r from-emerald-400 to-teal-400 px-3 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-35"
-                 >+1 Trao&nbsp;lượt</button>
-               </div>`
-            : g.claimed
-              ? `<div class="flex shrink-0 flex-wrap items-center gap-2">
-                   <span class="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300">✅ Đã trao${g.claimedAt ? ` (${esc(g.claimedAt)})` : ''}</span>
-                   <button
-                     type="button"
-                     data-gift-item-btn
-                     data-mode="set"
-                     data-next-used="0"
-                     data-gift-id="${esc(g.id)}"
-                     data-gift-name="${esc(g.name)}"
-                     data-row="${meta.rowIndex}"
-                     data-phone="${esc(meta.phone)}"
-                     data-file="${esc(meta.fileId)}"
-                     data-sheet="${esc(meta.sheetName)}"
-                     data-row-camp="${esc(meta.rowCampaignId)}"
-                     data-cname="${esc(meta.customerName)}"
-                     class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300"
-                   >↩ Hủy&nbsp;tích</button>
-                 </div>`
-              : `<button
-                   type="button"
-                   data-gift-item-btn
-                   data-mode="set"
-                   data-next-used="1"
-                   data-gift-id="${esc(g.id)}"
-                   data-gift-name="${esc(g.name)}"
-                   data-row="${meta.rowIndex}"
-                   data-phone="${esc(meta.phone)}"
-                   data-file="${esc(meta.fileId)}"
-                   data-sheet="${esc(meta.sheetName)}"
-                   data-row-camp="${esc(meta.rowCampaignId)}"
-                   data-cname="${esc(meta.customerName)}"
-                   class="cursor-pointer shrink-0 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60"
-                 >☑️ Tích trao&nbsp;quà</button>`;
+          const giftBtn = (mode: 'delta' | 'set', value: number, label: string, cls: string, title: string) => `<button
+              type="button"
+              data-gift-btn="${meta.kind}"
+              data-mode="${mode}"
+              data-value="${value}"
+              data-used="${g.usedCount}"
+              data-gift-id="${esc(g.id)}"
+              data-gift-name="${esc(g.name)}"
+              data-cname="${esc(meta.customerName)}"
+              data-expired="${isLate ? esc(meta.expiredOn) : ''}"
+              data-ref="${ref}"
+              title="${esc(title)}"
+              class="cursor-pointer rounded-xl transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-55 ${cls}"
+            >${label}</button>`;
+
+          const giveCls = isLate
+            ? 'border border-red-500/55 bg-red-500/12 px-3 py-2 text-xs font-bold text-red-300'
+            : `bg-gradient-to-r ${isCustom ? 'from-purple-400 to-fuchsia-400' : 'from-emerald-400 to-teal-400'} px-3.5 py-2 text-xs font-extrabold text-stone-950 shadow`;
+          const undoCls = 'border border-rule bg-paper px-2.5 py-2 text-[11px] font-semibold text-muted';
+
+          const statusHtml = g.claimed
+            ? `<span class="font-bold text-emerald-300">✅ Đã&nbsp;nhận${isMultiQty ? ` ${g.quantity}/${g.quantity}` : ''}</span>`
+            : isLate
+              ? `<span class="font-bold text-red-300">⛔ Quá&nbsp;hạn ${esc(meta.expiredOn)}${g.usedCount > 0 ? ` • đã&nbsp;nhận ${g.usedCount}/${g.quantity}` : ''}</span>`
+              : g.usedCount > 0
+                ? `<span class="font-bold text-sky-300">◐ Đã&nbsp;nhận ${g.usedCount}/${g.quantity} • còn ${g.remainingCount}&nbsp;lượt</span>`
+                : `<span class="font-bold text-amber-300">⏳ Chưa&nbsp;nhận${isMultiQty ? ` (0/${g.quantity}&nbsp;lượt)` : ''}</span>`;
+          const whenHtml =
+            g.usedCount > 0 && (g.claimedAt || g.staffNote)
+              ? `<span class="text-muted">🕒 ${esc([g.claimedAt, g.staffNote].filter(Boolean).join(' • '))}</span>`
+              : '';
+
+          const controlsHtml = [
+            g.usedCount > 0
+              ? isMultiQty
+                ? giftBtn('delta', -1, '↩ Bớt&nbsp;1', undoCls, 'Bấm nhầm? Giảm 1 lượt đã nhận')
+                : giftBtn('set', 0, '↩ Hủy', undoCls, 'Bấm nhầm? Chuyển món này về chưa nhận')
+              : '',
+            isMultiQty && g.remainingCount >= 2 && !isLate
+              ? giftBtn('set', g.quantity, `Đủ ${g.quantity}&nbsp;lượt`, 'border border-emerald-400/50 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-300', 'Khách nhận hết các lượt còn lại của riêng món này')
+              : '',
+            g.remainingCount > 0
+              ? giftBtn(
+                  'delta',
+                  1,
+                  isLate ? 'Vẫn trao (quá&nbsp;hạn)' : isMultiQty ? '✅ Nhận 1&nbsp;lượt' : '✅ Xác&nbsp;nhận đã&nbsp;nhận',
+                  giveCls,
+                  `Chỉ ghi nhận riêng món "${g.name}"`,
+                )
+              : '',
+          ].join('');
 
           return `
             <div class="flex flex-col gap-2 rounded-xl border ${rowCls} px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
               <div class="min-w-0 flex-1 space-y-0.5">
                 <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px]">
-                  <span class="${g.claimed ? 'line-through opacity-75 text-emerald-200' : 'font-bold text-amber-200'}">🎁 ${esc(g.name)}</span>
+                  <span class="font-mono text-[10.5px] text-muted">${(meta.startNo || 1) + gi}.</span>
+                  <span class="${g.claimed ? 'text-emerald-200 opacity-80' : 'font-bold text-ink'}">🎁 ${esc(g.name)}</span>
                   ${isMultiQty ? `<span class="rounded bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">×${g.quantity} lượt</span>` : ''}
+                  ${meta.badgesHtml || ''}
                 </div>
+                <p class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">${statusHtml}${whenHtml}</p>
                 ${g.criteria ? `<p class="text-[11px] leading-snug text-muted"><strong class="text-ink/85">📋 Tiêu&nbsp;chí:</strong> ${esc(g.criteria)}</p>` : ''}
-                ${isMultiQty && g.usedCount > 0 && g.claimedAt ? `<p class="text-[10.5px] text-emerald-300/80">🕒 Cập&nbsp;nhật gần&nbsp;nhất: ${esc(g.claimedAt)}${g.staffNote ? ` • ${esc(g.staffNote)}` : ''}</p>` : ''}
               </div>
-              ${controlsHtml}
+              <div class="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">${controlsHtml}</div>
             </div>
           `;
         })
         .join('');
     }
 
-    function bindGiftItemButtons(container: HTMLElement) {
-      container.querySelectorAll<HTMLButtonElement>('[data-gift-item-btn]').forEach((btn) => {
+    /** Nút xác nhận của TỪNG phần quà: chỉ ghi đúng món đó, chống 2 quầy trao trùng. */
+    function bindGiftButtons(container: HTMLElement) {
+      container.querySelectorAll<HTMLButtonElement>('[data-gift-btn]').forEach((btn) => {
         btn.addEventListener('click', async () => {
+          const isCustom = btn.dataset.giftBtn === 'custom';
           const giftId = btn.dataset.giftId || '';
           const giftName = btn.dataset.giftName || 'quà tặng';
           const customerName = btn.dataset.cname || 'khách hàng';
-          const btnMode = btn.dataset.mode || 'set';
-          const delta = Number(btn.dataset.delta || '0');
-          const nextUsed = Number(btn.dataset.nextUsed || '0');
-          const isUndo = (btnMode === 'set' && nextUsed === 0) || (btnMode === 'delta' && delta < 0);
+          const isDelta = btn.dataset.mode === 'delta';
+          const value = Number(btn.dataset.value || '0');
+          const used = Number(btn.dataset.used || '0');
+          const isUndo = isDelta ? value < 0 : value < used;
 
-          if (isUndo && !confirm(`Hủy tích / giảm lượt trao món "${giftName}" của ${customerName}?`)) return;
+          if (isUndo && !confirm(`Hoàn tác "${giftName}" của ${customerName} về CHƯA NHẬN${isDelta ? ' (giảm 1 lượt)' : ''}?`)) return;
+          if (!isUndo && btn.dataset.expired && !confirm(`"${giftName}" đã QUÁ HẠN (hạn ${btn.dataset.expired}). Vẫn trao cho ${customerName}?`)) return;
+
+          const orig = btn.innerHTML;
           btn.disabled = true;
-          const orig = btn.textContent;
-          btn.textContent = '⏳...';
-
-          const payloadBase: Record<string, any> = {
-            rowIndex: Number(btn.dataset.row),
-            phone: btn.dataset.phone || '',
-            fileId: btn.dataset.file || '',
-            sheetName: btn.dataset.sheet || '',
-            campaignId: selectedCampaignId,
-            selectedCampaignId,
-            rowCampaignId: btn.dataset.rowCamp || '',
-            giftId,
-          };
-          if (btnMode === 'delta') payloadBase.delta = delta;
-          else payloadBase.usedCount = nextUsed;
+          btn.textContent = '⏳ Đang lưu...';
+          let ref: Record<string, any> = {};
+          try {
+            ref = JSON.parse(btn.dataset.ref || '{}');
+          } catch {}
+          const data: Record<string, any> = { ...ref, giftId, expectedUsedCount: used };
+          if (isDelta) data.delta = value;
+          else data.usedCount = value;
 
           try {
             let res: any;
             try {
-              res = await callApi('surveyClaimGiftItem', { data: payloadBase });
+              res = await callApi(isCustom ? 'qlUseCustomGift' : 'surveyClaimGiftItem', { data });
             } catch (apiErr: any) {
-              // Tương thích ngược nếu Code.gs cũ chưa redeploy và chỉ có 1 món mặc định
-              if (giftId === 'default_offer' && String(apiErr?.message || '').toLowerCase().includes('unknown')) {
-                res = await callApi('surveyClaimGift', {
-                  data: {
-                    ...payloadBase,
-                    claimed: !isUndo,
-                  },
-                });
+              // Tương thích ngược khi Code.gs trên Google Sheet là bản rất cũ, chỉ có 1 ưu đãi mặc định
+              if (!isCustom && giftId === 'default_offer' && String(apiErr?.message || '').toLowerCase().includes('unknown')) {
+                res = await callApi('surveyClaimGift', { data: { ...ref, claimed: !isUndo } });
               } else {
                 throw apiErr;
               }
             }
-            if (res.stats) workspace.stats = res.stats;
-            if (res.bySource) workspace.bySource = res.bySource;
-            if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
-            if (Array.isArray(res.responses)) workspace.responses = res.responses;
-            if (Array.isArray(res.winners)) workspace.winners = res.winners;
-            renderKpis();
-            renderList();
-            renderQlCounterResults();
-            renderReports();
-            window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: workspace }));
-            toast(
-              isUndo
-                ? `↩ Đã hoàn tác / giảm lượt "${giftName}" cho ${customerName}`
-                : `✅ Đã tích trao "${giftName}" cho ${customerName}!`,
-            );
+            applyWorkspaceDelta(res);
+            toast(isUndo ? `↩ Đã hoàn tác "${giftName}" của ${customerName}` : `✅ ${customerName} đã nhận "${giftName}"`);
           } catch (err: any) {
             btn.disabled = false;
-            btn.textContent = orig;
-            toast(`❌ ${err?.message || 'Lỗi cập nhật trạng thái món quà'}`);
+            btn.innerHTML = orig;
+            await reportClaimError(err, 'Chưa ghi nhận được phần quà này');
           }
         });
       });
     }
 
+    /** Xác nhận / hoàn tác TẤT CẢ quà của 1 phiếu chiến dịch. */
+    async function setWholeCampaignClaim(entry: any, prof: any, want: boolean, btn: HTMLButtonElement) {
+      const gifts = resolveCampaignGiftsClient(entry);
+      const used = gifts.reduce((acc, g) => acc + g.usedCount, 0);
+      const remain = gifts.reduce((acc, g) => acc + g.remainingCount, 0);
+      const who = String(prof?.name || entry?.name || 'khách hàng');
+      const camp = String(entry?.campaignName || 'chiến dịch');
+      const late = isPastVnDate(entry?.voucherValidUntil);
+      if (!want && !confirm(`Hoàn tác TẤT CẢ quà đã trao của "${camp}" cho ${who}?`)) return;
+      if (want && (late || remain >= 2)) {
+        const names = gifts.filter((g) => g.remainingCount > 0).map((g) => `• ${g.name}${g.remainingCount > 1 ? ` ×${g.remainingCount}` : ''}`).join('\n');
+        if (!confirm(`${late ? `⚠️ Quà chiến dịch này đã QUÁ HẠN (${entry.voucherValidUntil}).\n` : ''}${who} đã nhận ĐỦ ${remain} quà còn lại của "${camp}"?\n\n${names}`)) return;
+      }
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang lưu...';
+      try {
+        const res = await callApi('surveyClaimGift', {
+          data: { ...surveyRowPayload(entry, prof), claimed: want, expectedClaimedUnits: used },
+        });
+        applyWorkspaceDelta(res);
+        toast(want ? `✅ ${who} đã nhận đủ quà "${camp}"` : `↩ Đã hoàn tác quà "${camp}" của ${who}`);
+      } catch (err: any) {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+        await reportClaimError(err, 'Lỗi đồng bộ Google Sheet');
+      }
+    }
+
+    /** Quà tặng riêng trong hồ sơ CRM -> cùng dạng với quà chiến dịch. */
+    function resolveCustomGiftClient(cg: any): ReturnType<typeof resolveCampaignGiftsClient>[number] {
+      const quantity = Math.max(1, Number(cg?.totalUses ?? cg?.quantity ?? 1) || 1);
+      const usedCount = Math.min(quantity, Math.max(0, Number(cg?.usedCount ?? cg?.claimedCount ?? 0) || 0));
+      return {
+        id: String(cg?.id || ''),
+        name: String(cg?.name || 'Quà tặng riêng'),
+        criteria: String(cg?.criteria || cg?.note || ''),
+        quantity,
+        usedCount,
+        remainingCount: quantity - usedCount,
+        claimed: usedCount >= quantity,
+        claimedAt: usedCount > 0 ? String(cg?.lastUsedAt || cg?.updatedAt || '') : '',
+        staffNote: '',
+      };
+    }
+
+    /** Tổng kết MỌI quyền lợi của 1 khách: được tặng / đã nhận / chưa nhận / quá hạn, theo từng nguồn quà. */
     function computeProfileBenefitSummary(prof: any) {
       const camps: any[] = Array.isArray(prof?.campaigns) ? prof.campaigns : [];
-      let surveyTotal = 0;
-      let surveyClaimed = 0;
+      const customGifts: any[] = Array.isArray(prof?.customGifts) ? prof.customGifts : [];
+      const wins: any[] = Array.isArray(prof?.luckyDraw?.wins) ? prof.luckyDraw.wins : [];
+
+      const sources: Array<{ label: string; total: number; claimed: number; expired: number }> = [];
+      const campCount = new Map<string, number>();
+      const claimCamps: any[] = [];
+      const claimCustoms: any[] = [];
+      const claimWins: any[] = [];
+      const claimLines: string[] = [];
+      const addLine = (name: string, count: number, from: string) =>
+        claimLines.push(`• ${name}${count > 1 ? ` ×${count}` : ''} (${from})`);
+
       for (const c of camps) {
         const gifts = resolveCampaignGiftsClient(c);
-        for (const g of gifts) {
-          surveyTotal += g.quantity;
-          surveyClaimed += g.usedCount;
+        const total = gifts.reduce((acc, g) => acc + g.quantity, 0);
+        const claimed = gifts.reduce((acc, g) => acc + g.usedCount, 0);
+        const late = isPastVnDate(c.voucherValidUntil);
+        const campName = String(c.campaignName || 'Chiến dịch');
+        sources.push({ label: `📂 ${campName}`, total, claimed, expired: late ? total - claimed : 0 });
+        campCount.set(String(c.campaignId || ''), (campCount.get(String(c.campaignId || '')) || 0) + 1);
+        if (!late && claimed < total) {
+          claimCamps.push(c);
+          gifts.filter((g) => g.remainingCount > 0).forEach((g) => addLine(g.name, g.remainingCount, campName));
         }
       }
 
-      const wins: any[] = Array.isArray(prof?.luckyDraw?.wins) ? prof.luckyDraw.wins : [];
-      const winTotal = wins.length;
-      const winClaimed = wins.filter((w) => w.claimed).length;
-
-      const customGifts: any[] = Array.isArray(prof?.customGifts) ? prof.customGifts : [];
-      let customTotal = 0;
-      let customClaimed = 0;
-      for (const cg of customGifts) {
-        const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
-        const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
-        customTotal += qty;
-        customClaimed += used;
+      if (customGifts.length > 0) {
+        const src = { label: '✨ Quà tặng riêng', total: 0, claimed: 0, expired: 0 };
+        for (const cg of customGifts) {
+          const g = resolveCustomGiftClient(cg);
+          const late = isPastVnDate(cg.validUntil);
+          src.total += g.quantity;
+          src.claimed += g.usedCount;
+          if (late) src.expired += g.remainingCount;
+          else if (g.remainingCount > 0) {
+            claimCustoms.push(cg);
+            addLine(g.name, g.remainingCount, 'quà riêng');
+          }
+        }
+        sources.push(src);
       }
 
-      const totalBenefits = surveyTotal + winTotal + customTotal;
-      const claimedBenefits = surveyClaimed + winClaimed + customClaimed;
-      const remainingBenefits = Math.max(0, totalBenefits - claimedBenefits);
-      const totalItemsPurchased = Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0);
-      const totalAmountSpent = Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0);
+      const winClaimed = wins.filter((w) => w.claimed).length;
+      if (wins.length > 0) {
+        sources.push({ label: '🏆 Bốc thăm', total: wins.length, claimed: winClaimed, expired: wins.filter((w) => !w.claimed && w.isOverdue).length });
+        wins
+          .filter((w) => !w.claimed && !w.isOverdue)
+          .forEach((w) => {
+            claimWins.push(w);
+            addLine(`${w.rankLabel}: ${w.prize}`, 1, 'bốc thăm');
+          });
+      }
+
+      const sum = (k: 'total' | 'claimed' | 'expired') => sources.reduce((acc, s) => acc + s[k], 0);
+      const totalBenefits = sum('total');
+      const claimedBenefits = sum('claimed');
+      const expiredBenefits = sum('expired');
 
       return {
-        surveyTotal,
-        surveyClaimed,
-        surveyRemaining: Math.max(0, surveyTotal - surveyClaimed),
+        sources,
         totalBenefits,
         claimedBenefits,
-        remainingBenefits,
-        winTotal,
+        expiredBenefits,
+        remainingBenefits: Math.max(0, totalBenefits - claimedBenefits - expiredBenefits),
+        hasDuplicateForms: Array.from(campCount.values()).some((v) => v > 1),
+        campCount,
+        claimCamps,
+        claimCustoms,
+        claimWins,
+        claimLines,
+        winTotal: wins.length,
         winClaimed,
-        winUnclaimed: Math.max(0, winTotal - winClaimed),
+        winUnclaimed: Math.max(0, wins.length - winClaimed),
         customGifts,
-        totalItemsPurchased,
-        totalAmountSpent,
+        totalItemsPurchased: Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0),
+        totalAmountSpent: Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0),
       };
+    }
+
+    function customGiftRef(prof: any): Record<string, any> {
+      return {
+        customerCode: String(prof?.customerCode || ''),
+        phone: String(prof?.phoneNorm || prof?.phone || ''),
+        email: String(prof?.email || ''),
+        crmRowIndex: Number(prof?.crmRowIndex || 0),
+        selectedCampaignId,
+      };
+    }
+
+    /** NÚT "KHÁCH ĐÃ NHẬN TẤT CẢ": quà mọi chiến dịch + quà riêng + giải bốc thăm còn hạn, ghi trong 1 lần. */
+    async function claimEverythingForProfile(prof: any, btn: HTMLButtonElement) {
+      const s = computeProfileBenefitSummary(prof);
+      if (s.remainingBenefits === 0) return;
+      const who = String(prof.name || 'Khách hàng');
+      const more = s.claimLines.length > 18 ? `\n... và ${s.claimLines.length - 18} món khác` : '';
+      const notes = [
+        s.expiredBenefits > 0 ? `(${s.expiredBenefits} quà quá hạn KHÔNG tính vào đây)` : '',
+        s.hasDuplicateForms ? '⚠️ Khách có phiếu TRÙNG trong cùng chiến dịch — hãy kiểm tra trước khi trao!' : '',
+      ].filter(Boolean);
+      if (!confirm(`${who} ĐÃ NHẬN TẤT CẢ ${s.remainingBenefits} quà còn lại?\n\n${s.claimLines.slice(0, 18).join('\n')}${more}${notes.length ? `\n\n${notes.join('\n')}` : ''}`)) return;
+
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = `⏳ Đang ghi nhận ${s.remainingBenefits} quà...`;
+      const surveys = s.claimCamps.map((c) => ({
+        ...surveyRowPayload(c, prof),
+        label: String(c.campaignName || 'Quà chiến dịch'),
+        expectedClaimedUnits: resolveCampaignGiftsClient(c).reduce((acc, g) => acc + g.usedCount, 0),
+      }));
+      const customGifts = s.claimCustoms.map((cg) => ({
+        ...customGiftRef(prof),
+        giftId: String(cg.id || ''),
+        label: String(cg.name || 'Quà tặng riêng'),
+        expectedUsedCount: resolveCustomGiftClient(cg).usedCount,
+      }));
+      const wins = s.claimWins.map((w) => ({
+        historyRowIndex: w.historyRowIndex,
+        rank: w.rank,
+        code: String(w.code || ''),
+        label: String(w.rankLabel || 'Giải bốc thăm'),
+      }));
+
+      try {
+        let skipped: Array<{ name: string; error: string }> = [];
+        try {
+          const res = await callApi('qlClaimAllBenefits', { data: { surveys, customGifts, wins, selectedCampaignId } });
+          skipped = Array.isArray(res.skipped) ? res.skipped : [];
+          applyWorkspaceDelta(res);
+        } catch (apiErr: any) {
+          if (!String(apiErr?.message || '').toLowerCase().includes('unknown action')) throw apiErr;
+          // Code.gs trên Google Sheet chưa cập nhật bản mới -> ghi lần lượt từng phần
+          for (const d of surveys) await callApi('surveyClaimGift', { data: { ...d, claimed: true } });
+          for (const d of customGifts) await callApi('qlUseCustomGift', { data: { ...d, claimed: true } });
+          for (const d of wins) await callApi('luckyClaimWinnerPrize', { data: { ...d, claimed: true } });
+          await refreshFromServer(true);
+        }
+        if (wins.length > 0) {
+          window.dispatchEvent(new CustomEvent('itsme:lucky-winners-updated', { detail: workspace?.winners }));
+        }
+        toast(
+          skipped.length > 0
+            ? `⚠️ Đã ghi nhận, nhưng còn ${skipped.length} mục chưa ghi được: ${skipped.map((x) => `${x.name} — ${x.error}`).join('; ')}`
+            : `✅ ${who} đã nhận tất cả ${s.remainingBenefits} quà!`,
+        );
+      } catch (err: any) {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+        toast(`❌ ${err?.message || 'Có lỗi khi ghi nhận tất cả quà'}`);
+        await refreshFromServer(true);
+      }
     }
 
     function createProfileCardElement(
@@ -2670,7 +2929,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const hasUnclaimedWin = summary.winUnclaimed > 0;
       const hasRemaining = summary.remainingBenefits > 0;
       const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
-      const unclaimedWins: any[] = (Array.isArray(prof?.luckyDraw?.wins) ? prof.luckyDraw.wins : []).filter((w) => !w.claimed);
 
       const card = document.createElement('div');
       card.className = hasUnclaimedWin
@@ -2681,21 +2939,49 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       const isCurMonth = prof.birthMonth && prof.birthMonth === currentMonthLabel;
       const remainPill =
-        summary.totalBenefits > 0
-          ? hasRemaining
-            ? `<span class="rounded-full border border-amber-400/65 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🎁 Còn ${summary.remainingBenefits}/${summary.totalBenefits} quà chưa&nbsp;nhận</span>`
-            : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận đủ ${summary.claimedBenefits}/${summary.totalBenefits} quà</span>`
-          : `<span class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted">Chưa có phần&nbsp;quà</span>`;
+        summary.totalBenefits === 0
+          ? `<span class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted">Chưa có phần&nbsp;quà</span>`
+          : hasRemaining
+            ? `<span class="rounded-full border border-amber-400/65 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">🎁 Còn ${summary.remainingBenefits} quà chưa&nbsp;nhận</span>`
+            : summary.expiredBenefits > 0
+              ? `<span class="rounded-full border border-red-500/45 bg-red-500/12 px-2.5 py-0.5 text-[11px] font-bold text-red-300">⛔ Còn ${summary.expiredBenefits} quà nhưng đã quá&nbsp;hạn</span>`
+              : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">✅ Đã nhận đủ ${summary.claimedBenefits} quà</span>`;
 
-      const unclaimedCamps = camps.filter((c) => resolveCampaignGiftsClient(c).some((g) => g.remainingCount > 0));
-      const unclaimedCustomGifts = summary.customGifts.filter((cg: any) => {
-        const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
-        const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
-        return used < qty;
-      });
-      const bulkBtnHtml =
-        summary.remainingBenefits >= 2 && (unclaimedCamps.length > 0 || unclaimedWins.length > 0 || unclaimedCustomGifts.length > 0)
-          ? `<button type="button" data-prof-claim-all class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/18 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30">✨ Trao hết tất&nbsp;cả (Còn ${summary.remainingBenefits} quyền&nbsp;lợi)</button>`
+      // Bảng tổng kết quà: nhìn 1 lần là biết được tặng bao nhiêu, đã nhận gì, còn gì
+      const statBox = (label: string, value: number, cls: string) =>
+        `<div class="rounded-xl border ${cls} px-3 py-2 text-center"><p class="text-[10.5px] font-medium">${label}</p><p class="font-display text-xl font-extrabold sm:text-2xl">${value}</p></div>`;
+      const benefitSummaryHtml =
+        summary.totalBenefits > 0
+          ? `<div class="space-y-2.5 rounded-2xl border border-rule bg-paper/80 p-3">
+               <div class="grid grid-cols-2 gap-2 ${summary.expiredBenefits > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}">
+                 ${statBox('🎁 Được&nbsp;tặng', summary.totalBenefits, 'border-rule bg-paper-2/70 text-ink')}
+                 ${statBox('✅ Đã&nbsp;nhận', summary.claimedBenefits, 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300')}
+                 ${statBox('⏳ Chưa&nbsp;nhận', summary.remainingBenefits, summary.expiredBenefits > 0 ? 'border-amber-400/50 bg-amber-400/12 text-amber-300' : 'col-span-2 border-amber-400/50 bg-amber-400/12 text-amber-300 sm:col-span-1')}
+                 ${summary.expiredBenefits > 0 ? statBox('⛔ Quá&nbsp;hạn', summary.expiredBenefits, 'border-red-500/40 bg-red-500/10 text-red-300') : ''}
+               </div>
+               ${
+                 summary.sources.length >= 2
+                   ? `<div class="flex flex-wrap gap-1.5">${summary.sources
+                       .map((s) => {
+                         const left = s.total - s.claimed - s.expired;
+                         const cls = left > 0 ? 'border-amber-400/45 text-amber-300' : s.expired > 0 ? 'border-red-500/40 text-red-300' : 'border-emerald-500/40 text-emerald-300';
+                         return `<span class="rounded-full border ${cls} bg-paper px-2.5 py-0.5 text-[11px] font-semibold">${esc(s.label)}: đã&nbsp;nhận ${s.claimed}/${s.total}${s.expired > 0 ? ` • ${s.expired} quá&nbsp;hạn` : ''}</span>`;
+                       })
+                       .join('')}</div>`
+                   : ''
+               }
+               ${
+                 summary.hasDuplicateForms
+                   ? `<p class="copy-readable rounded-xl border border-red-500/45 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">⚠️ Khách có nhiều phiếu trong CÙNG một chiến&nbsp;dịch — kiểm&nbsp;tra kỹ trước khi trao để không tặng trùng!</p>`
+                   : ''
+               }
+               ${
+                 summary.remainingBenefits >= 2
+                   ? `<button type="button" data-prof-claim-all class="w-full cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-3 text-sm font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60">✅ Xác&nbsp;nhận khách đã&nbsp;nhận TẤT&nbsp;CẢ (${summary.remainingBenefits}&nbsp;quà)</button>
+                      <p class="copy-readable text-center text-[11px] text-muted">Khách chỉ nhận vài món? Bấm nút ngay cạnh từng món bên&nbsp;dưới.</p>`
+                   : ''
+               }
+             </div>`
           : '';
       const editCrmBtnHtml = `<button type="button" data-prof-edit-crm class="cursor-pointer rounded-full border border-sky-400/55 bg-sky-500/15 px-3 py-1.5 text-[11px] font-bold text-sky-300 transition-colors hover:bg-sky-500/25">🛍️ + Đơn&nbsp;mua / Sửa &amp;&nbsp;Quà&nbsp;tay</button>`;
 
@@ -2709,14 +2995,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               : `<span class="text-muted">Chưa đăng ký</span>`;
 
       const metricsStripHtml = `
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div class="rounded-xl border ${hasRemaining ? 'border-amber-400/45 bg-amber-400/10' : 'border-emerald-500/35 bg-emerald-500/8'} px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">🎁 Tổng quyền&nbsp;lợi còn</p>
-            <p class="mt-0.5 text-sm font-extrabold ${hasRemaining ? 'text-amber-300' : 'text-emerald-300'} sm:text-base">
-              ${summary.totalBenefits > 0 ? `Còn ${summary.remainingBenefits} / ${summary.totalBenefits}` : '0 quà'}
-            </p>
-          </div>
-          <div class="rounded-xl border ${summary.winUnclaimed > 0 ? 'border-yellow-400/55 bg-yellow-400/12' : 'border-rule bg-paper/80'} px-3 py-2">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div class="col-span-2 rounded-xl border sm:col-span-1 ${summary.winUnclaimed > 0 ? 'border-yellow-400/55 bg-yellow-400/12' : 'border-rule bg-paper/80'} px-3 py-2">
             <p class="text-[10.5px] font-medium text-muted">🏆 Bốc&nbsp;thăm</p>
             <p class="mt-0.5 text-xs font-bold sm:text-sm">${luckyMetricTxt}</p>
           </div>
@@ -2740,24 +3020,22 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                 const campUsed = gifts.reduce((acc, g) => acc + g.usedCount, 0);
                 const campRemain = Math.max(0, campTotal - campUsed);
                 const vDateRaw = String(c.voucherValidUntil || '').trim();
-                const vIso = parseFlexibleIsoDate(vDateRaw);
-                const vExpired = Boolean(vIso && getVnNowParts().isoDate > vIso);
+                const vExpired = isPastVnDate(vDateRaw);
+                const isDupForm = (summary.campCount.get(String(c.campaignId || '')) || 0) > 1;
                 const vBadge = vDateRaw
                   ? `<span class="rounded-full border ${vExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-emerald-400/45 bg-emerald-500/12 text-emerald-300'} px-2 py-0.5 text-[10px] font-semibold">${vExpired ? '⛔ Quá hạn' : '📅 Hạn dùng'}: ${esc(vDateRaw)}</span>`
                   : '';
 
                 const campProgressPill =
                   campRemain > 0
-                    ? `<span class="rounded-full border border-amber-400/55 bg-amber-400/15 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">Còn ${campRemain}/${campTotal} quà</span>`
-                    : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">✅ Đã trao đủ ${campTotal}/${campTotal}</span>`;
+                    ? `<span class="rounded-full border ${vExpired ? 'border-red-500/45 bg-red-500/12 text-red-300' : 'border-amber-400/55 bg-amber-400/15 text-amber-300'} px-2 py-0.5 text-[10.5px] font-extrabold">Đã&nbsp;nhận ${campUsed}/${campTotal} • còn ${campRemain}</span>`
+                    : `<span class="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">✅ Đã&nbsp;nhận đủ ${campTotal}/${campTotal}</span>`;
 
                 const giftsHtml = renderGiftRowsHtml(gifts, {
-                  rowIndex: Number(c.rowIndex),
-                  phone: String(prof.phoneNorm || prof.phone || ''),
-                  fileId: String(c.fileId || ''),
-                  sheetName: String(c.sheetName || ''),
-                  rowCampaignId: String(c.campaignId || ''),
+                  kind: 'camp',
+                  ref: surveyRowPayload(c, prof),
                   customerName: String(prof.name || 'khách hàng'),
+                  expiredOn: vExpired ? vDateRaw : '',
                 });
 
                 return `
@@ -2767,6 +3045,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                         <span class="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">${esc(c.campaignId || 'CAMP')}</span>
                         <strong class="text-ink">${esc(c.campaignName)}</strong>
                         ${campProgressPill}
+                        ${isDupForm ? '<span class="rounded-full border border-red-500/45 bg-red-500/12 px-2 py-0.5 text-[10px] font-bold text-red-300">⚠️ Phiếu trùng</span>' : ''}
                         ${vBadge}
                         <span class="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[10px] text-accent">📡 ${esc(c.source || 'direct')}</span>
                         <span class="text-[11px] text-muted">• ĐK: ${esc(c.registeredAt || '--')}</span>
@@ -2774,7 +3053,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                       <div class="flex items-center gap-2">
                         ${
                           gifts.length >= 2 && campRemain > 0
-                            ? `<button type="button" data-camp-toggle="${cIdx}" data-want="true" class="cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[10.5px] font-bold text-emerald-300 hover:bg-emerald-500/25">✓ Trao đủ chiến&nbsp;dịch này</button>`
+                            ? `<button type="button" data-camp-toggle="${cIdx}" data-want="true" class="cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/12 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25">✅ Đã&nbsp;nhận đủ chiến&nbsp;dịch này (${campRemain})</button>`
                             : ''
                         }
                         ${
@@ -2801,45 +3080,20 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               </div>
               ${prof.complaintNote ? `<div class="rounded-lg border border-rose-400/45 bg-rose-500/12 px-3 py-2 text-xs text-rose-200"><strong>⚠️ Ghi&nbsp;chú khiếu&nbsp;nại / CSKH:</strong> ${esc(prof.complaintNote)}</div>` : ''}
               ${summary.customGifts
-                .map((cg: any) => {
-                  const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
-                  const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
-                  const rem = Math.max(0, qty - used);
-                  const done = rem === 0;
-                  const isMulti = qty > 1;
-                  const rowCls = done
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : cg.isComplaint
-                      ? 'border-rose-400/55 bg-paper/95'
-                      : 'border-purple-400/45 bg-paper/95';
-
-                  const ctrlHtml = isMulti
-                    ? `<div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                         <span class="rounded-full px-2.5 py-1 font-mono text-[11px] font-extrabold ${done ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/20 text-amber-300'}">
-                           ${done ? `✅ Đã dùng ${qty}/${qty}` : `Còn ${rem}/${qty} lần`}
-                         </span>
-                         <button type="button" data-custom-gift-btn data-mode="delta" data-delta="-1" data-gift-id="${esc(cg.id)}" data-gift-name="${esc(cg.name)}" data-code="${esc(prof.customerCode || '')}" data-phone="${esc(prof.phoneNorm || prof.phone || '')}" data-email="${esc(prof.email || '')}" data-crm-row="${Number(prof.crmRowIndex || 0)}" data-cname="${esc(prof.name || 'khách hàng')}" ${used <= 0 ? 'disabled' : ''} title="Hoàn tác / giảm 1 lần sử dụng" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1.5 text-xs font-extrabold text-muted transition-colors hover:border-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-35">−1</button>
-                         <button type="button" data-custom-gift-btn data-mode="delta" data-delta="1" data-gift-id="${esc(cg.id)}" data-gift-name="${esc(cg.name)}" data-code="${esc(prof.customerCode || '')}" data-phone="${esc(prof.phoneNorm || prof.phone || '')}" data-email="${esc(prof.email || '')}" data-crm-row="${Number(prof.crmRowIndex || 0)}" data-cname="${esc(prof.name || 'khách hàng')}" ${done ? 'disabled' : ''} title="Tích đã sử dụng thêm 1 lần" class="cursor-pointer rounded-lg bg-gradient-to-r from-purple-400 to-fuchsia-400 px-3 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-35">+1 Dùng&nbsp;lần</button>
-                       </div>`
-                    : done
-                      ? `<div class="flex shrink-0 flex-wrap items-center gap-2">
-                           <span class="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300">✅ Đã dùng${cg.updatedAt ? ` (${esc(cg.updatedAt)})` : ''}</span>
-                           <button type="button" data-custom-gift-btn data-mode="set" data-next-used="0" data-gift-id="${esc(cg.id)}" data-gift-name="${esc(cg.name)}" data-code="${esc(prof.customerCode || '')}" data-phone="${esc(prof.phoneNorm || prof.phone || '')}" data-email="${esc(prof.email || '')}" data-crm-row="${Number(prof.crmRowIndex || 0)}" data-cname="${esc(prof.name || 'khách hàng')}" class="cursor-pointer text-[11px] text-muted underline hover:text-amber-300">↩ Hủy&nbsp;tích</button>
-                         </div>`
-                      : `<button type="button" data-custom-gift-btn data-mode="set" data-next-used="1" data-gift-id="${esc(cg.id)}" data-gift-name="${esc(cg.name)}" data-code="${esc(prof.customerCode || '')}" data-phone="${esc(prof.phoneNorm || prof.phone || '')}" data-email="${esc(prof.email || '')}" data-crm-row="${Number(prof.crmRowIndex || 0)}" data-cname="${esc(prof.name || 'khách hàng')}" class="cursor-pointer shrink-0 rounded-xl bg-gradient-to-r from-purple-400 to-fuchsia-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95">☑️ Tích đã&nbsp;dùng</button>`;
-
-                  return `<div class="flex flex-col gap-2 rounded-xl border ${rowCls} px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="min-w-0 flex-1 space-y-0.5">
-                      <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px]">
-                        <span class="${done ? 'line-through opacity-75 text-emerald-200' : 'font-bold text-ink'}">🎁 ${esc(cg.name || 'Quà tặng riêng')}</span>
-                        ${isMulti ? `<span class="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-purple-300">×${qty} lần</span>` : ''}
-                        ${cg.isComplaint ? `<span class="rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">⚠️ Đền bù khiếu&nbsp;nại</span>` : ''}
-                      </div>
-                      ${cg.criteria || cg.note ? `<p class="text-[11px] leading-snug text-muted"><strong class="text-ink/85">📋 Tiêu&nbsp;chí / Ghi&nbsp;chú:</strong> ${esc(cg.criteria || cg.note)}</p>` : ''}
-                      ${isMulti && used > 0 && cg.updatedAt ? `<p class="text-[10.5px] text-emerald-300/80">🕒 Lần dùng gần&nbsp;nhất: ${esc(cg.updatedAt)}</p>` : ''}
-                    </div>
-                    ${ctrlHtml}
-                  </div>`;
+                .map((cg: any, cgIdx: number) => {
+                  const late = isPastVnDate(cg.validUntil);
+                  return renderGiftRowsHtml([resolveCustomGiftClient(cg)], {
+                    kind: 'custom',
+                    ref: customGiftRef(prof),
+                    customerName: String(prof.name || 'khách hàng'),
+                    expiredOn: late ? String(cg.validUntil) : '',
+                    startNo: cgIdx + 1,
+                    badgesHtml: [
+                      cg.isComplaint ? '<span class="rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">⚠️ Đền bù khiếu&nbsp;nại</span>' : '',
+                      cg.source === 'birthday_email' ? '<span class="rounded-full border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-200">🎂 Email sinh&nbsp;nhật</span>' : '',
+                      cg.validUntil && !late ? `<span class="rounded-full border border-emerald-400/45 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">📅 Hạn dùng: ${esc(cg.validUntil)}</span>` : '',
+                    ].join(''),
+                  });
                 })
                 .join('')}
             </div>
@@ -2870,10 +3124,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               </div>
               ${latestOrderHtml}
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">${editCrmBtnHtml}${bulkBtnHtml}</div>
+            <div class="flex flex-wrap items-center gap-1.5">${editCrmBtnHtml}</div>
           </div>
 
-          <!-- 4-Metric Summary Strip: Gifts, Lucky Draw, Items Purchased, Total Spent -->
+          <!-- Tổng kết quà + nút xác nhận TẤT CẢ -->
+          ${benefitSummaryHtml}
+
+          <!-- Lucky Draw, Items Purchased, Total Spent -->
           ${metricsStripHtml}
 
           <!-- Per-Campaign Internal Gifts & Criteria List -->
@@ -2887,115 +3144,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>
       `;
 
-      bindGiftItemButtons(card);
-      bindCustomGiftButtons(card);
+      bindGiftButtons(card);
 
       card.querySelector<HTMLButtonElement>('[data-prof-edit-crm]')?.addEventListener('click', () => {
         openCrmModal({ profile: prof });
       });
 
       card.querySelectorAll<HTMLButtonElement>('[data-camp-toggle]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const cIdx = Number(btn.dataset.campToggle);
-          const want = btn.dataset.want === 'true';
-          const entry = camps[cIdx];
-          if (!entry) return;
-          if (!want && !confirm(`Hoàn tác tất cả món quà đã trao của "${entry.campaignName}" cho ${prof.name}?`)) return;
-          btn.disabled = true;
-          const orig = btn.textContent;
-          btn.textContent = '⏳ Đang lưu...';
-          try {
-            const res = await callApi('surveyClaimGift', {
-              data: {
-                rowIndex: entry.rowIndex,
-                phone: prof.phoneNorm || prof.phone,
-                fileId: entry.fileId,
-                sheetName: entry.sheetName,
-                campaignId: selectedCampaignId,
-                selectedCampaignId,
-                rowCampaignId: entry.campaignId || '',
-                claimed: want,
-              },
-            });
-            if (res.stats) workspace.stats = res.stats;
-            if (res.bySource) workspace.bySource = res.bySource;
-            if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
-            if (Array.isArray(res.responses)) workspace.responses = res.responses;
-            if (Array.isArray(res.winners)) workspace.winners = res.winners;
-            renderKpis();
-            renderList();
-            renderQlCounterResults();
-            renderReports();
-            window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: workspace }));
-            toast(want ? `✅ Đã xác nhận trao đủ quà "${entry.campaignName}" cho ${prof.name}!` : `↩ Đã hoàn tác "${entry.campaignName}" cho ${prof.name}`);
-          } catch (err: any) {
-            btn.disabled = false;
-            btn.textContent = orig;
-            toast(`❌ ${err?.message || 'Lỗi đồng bộ Google Sheet'}`);
-          }
+        btn.addEventListener('click', () => {
+          const entry = camps[Number(btn.dataset.campToggle)];
+          if (entry) void setWholeCampaignClaim(entry, prof, btn.dataset.want === 'true', btn);
         });
       });
 
       const claimAllBtn = card.querySelector<HTMLButtonElement>('[data-prof-claim-all]');
-      claimAllBtn?.addEventListener('click', async () => {
-        const partsDesc: string[] = [];
-        if (summary.surveyRemaining > 0) partsDesc.push(`${summary.surveyRemaining} quà khảo sát`);
-        const customRem = unclaimedCustomGifts.reduce((acc: number, cg: any) => {
-          const qty = Math.max(1, Number(cg.totalUses ?? cg.quantity ?? 1) || 1);
-          const used = Math.min(qty, Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0));
-          return acc + Math.max(0, qty - used);
-        }, 0);
-        if (customRem > 0) partsDesc.push(`${customRem} lượt quà tay`);
-        if (unclaimedWins.length > 0) partsDesc.push(`${unclaimedWins.length} giải Bốc thăm`);
-        if (!confirm(`Xác nhận trao TẤT CẢ ${partsDesc.join(' + ')} còn lại cho "${prof.name}"?`)) return;
-        claimAllBtn.disabled = true;
-        claimAllBtn.textContent = `⏳ Đang xác nhận ${summary.remainingBenefits} quyền lợi...`;
-        try {
-          let lastRes: any = null;
-          for (const entry of unclaimedCamps) {
-            lastRes = await callApi('surveyClaimGift', {
-              data: {
-                rowIndex: entry.rowIndex,
-                phone: prof.phoneNorm || prof.phone,
-                fileId: entry.fileId,
-                sheetName: entry.sheetName,
-                campaignId: selectedCampaignId,
-                selectedCampaignId,
-                rowCampaignId: entry.campaignId || '',
-                claimed: true,
-              },
-            });
-          }
-          for (const cg of unclaimedCustomGifts) {
-            lastRes = await callApi('qlUseCustomGift', {
-              data: {
-                customerCode: prof.customerCode || '',
-                phone: prof.phoneNorm || prof.phone || '',
-                email: prof.email || '',
-                crmRowIndex: Number(prof.crmRowIndex || 0),
-                giftId: cg.id,
-                claimed: true,
-                selectedCampaignId,
-              },
-            });
-          }
-          for (const w of unclaimedWins) {
-            await callApi('luckyClaimWinnerPrize', {
-              data: { historyRowIndex: w.historyRowIndex, rank: w.rank, claimed: true },
-            });
-          }
-          if (unclaimedWins.length > 0) {
-            await refreshFromServer(true);
-            window.dispatchEvent(new CustomEvent('itsme:lucky-winners-updated', { detail: workspace?.winners }));
-          } else if (lastRes) {
-            applyWorkspaceDelta(lastRes);
-          }
-          toast(`✅ Đã xác nhận trao đủ ${partsDesc.join(' + ')} cho ${prof.name}!`);
-        } catch (err: any) {
-          toast(`❌ ${err?.message || 'Có lỗi khi trao nhiều phần quà'}`);
-          await refreshFromServer(true);
-        }
-      });
+      claimAllBtn?.addEventListener('click', () => void claimEverythingForProfile(prof, claimAllBtn));
 
       card.querySelectorAll<HTMLButtonElement>('[data-camp-del]').forEach((delBtn) => {
         delBtn.addEventListener('click', async () => {
@@ -3004,18 +3167,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           if (!confirm(`Xóa vĩnh viễn dòng "${entry.campaignName}" của "${prof.name}" khỏi Google Sheet?`)) return;
           try {
             const res = await callApi('adminDeleteSurveyResponse', {
-              data: {
-                rowIndex: entry.rowIndex,
-                phone: prof.phoneNorm || prof.phone,
-                fileId: entry.fileId,
-                sheetName: entry.sheetName,
-                campaignId: selectedCampaignId,
-              },
+              data: surveyRowPayload(entry, prof),
             });
             if (res.workspace) setWorkspace(res.workspace);
             toast(`🗑️ Đã xóa dòng khảo sát của ${prof.name}`);
           } catch (err: any) {
-            toast(`❌ ${err?.message || 'Không xóa được'}`);
+            await reportClaimError(err, 'Không xóa được');
           }
         });
       });
@@ -3066,12 +3223,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             phoneLast4: prof.phoneLast4,
             email: prof.email,
             customerCode: prof.customerCode,
+            allPhones: prof.allPhones,
+            allEmails: prof.allEmails,
+            allCodes: prof.allCodes,
             extraText: `${prof.dob || ''} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText}`,
           },
           qRaw,
         );
       });
 
+      const keepScrollTop = qlResultsWrap.dataset.lastQuery === qRaw ? qlResultsWrap.scrollTop : 0;
+      qlResultsWrap.dataset.lastQuery = qRaw;
       qlResultsWrap.innerHTML = '';
       qlResultsWrap.classList.toggle('hidden', matches.length === 0);
       qlResultsEmpty?.classList.toggle('hidden', matches.length > 0);
@@ -3090,6 +3252,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       matches.slice(0, 50).forEach((prof, idx) => {
         qlResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
       });
+      // Tích xong 1 món trong danh sách dài thì đứng yên tại chỗ, không nhảy lên đầu
+      if (keepScrollTop > 0) qlResultsWrap.scrollTop = keepScrollTop;
     }
 
     qlSearchInput?.addEventListener('input', renderQlCounterResults);
@@ -3196,10 +3360,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           } catch {}
         }
 
+        const itemGifts = resolveCampaignGiftsClient(item);
+        const itemTotalUnits = itemGifts.reduce((acc, g) => acc + g.quantity, 0);
+        const itemUsedUnits = itemGifts.reduce((acc, g) => acc + g.usedCount, 0);
+        const itemRemainUnits = itemTotalUnits - itemUsedUnits;
         const actionHtml = item.claimed
           ? `<div class="flex flex-col items-stretch sm:items-end gap-1.5">
                <div class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/20 px-3.5 py-2 text-xs font-extrabold text-emerald-300">
-                 <span>✅ Đã trao quà</span>
+                 <span>✅ Đã nhận đủ ${itemTotalUnits > 1 ? `${itemTotalUnits} quà` : 'quà'}</span>
                </div>
                <p class="text-[10.5px] text-emerald-200/80 text-center sm:text-right">
                  🕒 ${esc(item.claimedAt || '--')} ${item.staffNote ? `• ${esc(item.staffNote)}` : ''}
@@ -3215,21 +3383,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                  data-sv-claim
                  class="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-3 text-xs font-extrabold text-stone-950 shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 sm:text-sm"
                >
-                 🎁 Xác nhận đã trao quà
+                 ✅ ${itemRemainUnits > 1 ? `Xác&nbsp;nhận đã&nbsp;nhận TẤT&nbsp;CẢ (${itemRemainUnits}&nbsp;quà)` : 'Xác&nbsp;nhận đã&nbsp;nhận quà'}
                </button>
+               ${itemTotalUnits > 1 ? `<p class="text-center text-[10.5px] text-muted sm:text-right">Đã&nbsp;nhận ${itemUsedUnits}/${itemTotalUnits} • tích riêng từng món bên&nbsp;dưới</p>` : ''}
                ${canDelete ? `<button type="button" data-sv-del class="cursor-pointer text-[11px] text-red-400/75 hover:text-red-300 text-right">🗑️ Xóa dòng test</button>` : ''}
              </div>`;
 
-        const itemGifts = resolveCampaignGiftsClient(item);
         const itemHasMultiGifts = itemGifts.length >= 2 || (itemGifts[0] && itemGifts[0].quantity > 1);
         const itemGiftsBlockHtml = itemHasMultiGifts
           ? `<div class="mt-2.5 space-y-1.5 border-t border-rule/70 pt-2.5">${renderGiftRowsHtml(itemGifts, {
-              rowIndex: Number(item.rowIndex),
-              phone: String(item.phoneNorm || item.phone || ''),
-              fileId: String(item.fileId || ''),
-              sheetName: String(item.sheetName || ''),
-              rowCampaignId: String(item.campaignId || ''),
+              kind: 'camp',
+              ref: surveyRowPayload(item),
               customerName: String(item.name || 'khách hàng'),
+              expiredOn: itemVoucherExpired ? itemVoucherDate : '',
             })}</div>`
           : '';
 
@@ -3271,92 +3437,24 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           ${itemGiftsBlockHtml}
           ${prof ? renderLuckyDrawAlertHtml(prof.luckyDraw) : ''}
         `;
-        bindGiftItemButtons(card);
+        bindGiftButtons(card);
 
         const claimBtn = card.querySelector<HTMLButtonElement>('[data-sv-claim]');
-        claimBtn?.addEventListener('click', async () => {
-          claimBtn.disabled = true;
-          claimBtn.textContent = '⏳ Đang ghi nhận...';
-          try {
-            const res = await callApi('surveyClaimGift', {
-              data: {
-                rowIndex: item.rowIndex,
-                phone: item.phoneNorm || item.phone,
-                fileId: item.fileId,
-                sheetName: item.sheetName,
-                campaignId: selectedCampaignId,
-                claimed: true,
-              },
-            });
-            item.claimed = true;
-            item.giftStatus = 'Đã trao quà';
-            item.claimedAt = res.claimedAt || '';
-            item.staffNote = res.staffNote || '';
-            if (res.stats) workspace.stats = res.stats;
-            if (res.bySource) workspace.bySource = res.bySource;
-            if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
-            if (Array.isArray(res.winners)) workspace.winners = res.winners;
-            renderKpis();
-            renderList();
-            renderQlCounterResults();
-            renderReports();
-            toast(`✅ Đã xác nhận trao quà cho ${item.name} lúc ${res.claimedAt}!`);
-          } catch (err: any) {
-            claimBtn.disabled = false;
-            claimBtn.textContent = '🎁 Xác nhận đã trao quà';
-            toast(`❌ ${err?.message || 'Lỗi đồng bộ Google Sheet'}`);
-          }
-        });
-
+        claimBtn?.addEventListener('click', () => void setWholeCampaignClaim(item, null, true, claimBtn));
         const undoBtn = card.querySelector<HTMLButtonElement>('[data-sv-undo]');
-        undoBtn?.addEventListener('click', async () => {
-          if (!confirm(`Hoàn tác trạng thái đã trao quà của "${item.name}" về "Chưa nhận quà"?`)) return;
-          try {
-            const res = await callApi('surveyClaimGift', {
-              data: {
-                rowIndex: item.rowIndex,
-                phone: item.phoneNorm || item.phone,
-                fileId: item.fileId,
-                sheetName: item.sheetName,
-                campaignId: selectedCampaignId,
-                claimed: false,
-              },
-            });
-            item.claimed = false;
-            item.giftStatus = 'Chưa nhận quà';
-            item.claimedAt = '';
-            item.staffNote = res.staffNote || '';
-            if (res.stats) workspace.stats = res.stats;
-            if (res.bySource) workspace.bySource = res.bySource;
-            if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
-            if (Array.isArray(res.winners)) workspace.winners = res.winners;
-            renderKpis();
-            renderList();
-            renderQlCounterResults();
-            renderReports();
-            toast(`↩ Đã hoàn tác trạng thái cho ${item.name}`);
-          } catch (err: any) {
-            toast(`❌ ${err?.message || 'Lỗi hoàn tác'}`);
-          }
-        });
+        undoBtn?.addEventListener('click', () => void setWholeCampaignClaim(item, null, false, undoBtn));
 
         const delBtn = card.querySelector<HTMLButtonElement>('[data-sv-del]');
         delBtn?.addEventListener('click', async () => {
           if (!confirm(`Xóa vĩnh viễn dòng khảo sát của "${item.name}" khỏi Google Sheet?`)) return;
           try {
             const res = await callApi('adminDeleteSurveyResponse', {
-              data: {
-                rowIndex: item.rowIndex,
-                phone: item.phoneNorm || item.phone,
-                fileId: item.fileId,
-                sheetName: item.sheetName,
-                campaignId: selectedCampaignId,
-              },
+              data: surveyRowPayload(item),
             });
             if (res.workspace) setWorkspace(res.workspace);
             toast(`🗑️ Đã xóa dòng khảo sát của ${item.name}`);
           } catch (err: any) {
-            toast(`❌ ${err?.message || 'Không xóa được'}`);
+            await reportClaimError(err, 'Không xóa được');
           }
         });
 
@@ -4363,6 +4461,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderPresetLinks();
       renderConfigFormFromObject(workspace?.config);
       renderCrmCampaignCheckboxes();
+      syncCrmGiftUsageFromWorkspace();
       checkLiveExistingCustomerMatch();
     }
 
@@ -4483,19 +4582,28 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         'STT', 'Chiến dịch', 'Mã KH (CRM)', 'Thời gian đăng ký', 'Họ và tên', 'Số điện thoại', '4 số cuối',
         'Email', 'Ngày sinh', 'Tháng sinh', 'Facebook', 'TikTok',
         'Câu trả lời chính', 'Nguồn Tracking', 'Ưu đãi ghi nhận', 'Mức giảm (%)', 'Hạn quy đổi Voucher', 'Trạng thái quà', 'Thời gian trao quà', 'Người trao / Ghi chú', 'Chi tiết câu trả lời',
+        'Số quà được tặng', 'Số quà đã nhận', 'Số quà chưa nhận', 'Món đã nhận', 'Món chưa nhận',
       ];
+      const giftNames = (list: Array<{ name: string; count: number }>) =>
+        list.filter((g) => g.count > 0).map((g) => `${g.name}${g.count > 1 ? ` ×${g.count}` : ''}`).join('; ');
       const csvCell = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const lines = [
         headers.map(csvCell).join(','),
-        ...rows.map((r) =>
-          [
+        ...rows.map((r) => {
+          const gifts = resolveCampaignGiftsClient(r);
+          const total = gifts.reduce((acc, g) => acc + g.quantity, 0);
+          const used = gifts.reduce((acc, g) => acc + g.usedCount, 0);
+          return [
             r.stt, r.campaignName, r.customerCode, r.registeredAt, r.name, `="${r.phone}"`, `="${r.phoneLast4}"`,
             r.email, r.dob, r.birthMonth, r.facebook, r.tiktok,
             r.answer, r.source, r.offerLabel || '', r.discountPercent ?? 20, r.voucherValidUntil || '', r.giftStatus, r.claimedAt, r.staffNote, r.answersJson,
+            total, used, total - used,
+            giftNames(gifts.map((g) => ({ name: g.name, count: g.usedCount }))),
+            giftNames(gifts.map((g) => ({ name: g.name, count: g.remainingCount }))),
           ]
             .map(csvCell)
-            .join(','),
-        ),
+            .join(',');
+        }),
       ];
       const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -4690,6 +4798,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       note: string;
       createdAt?: string;
       updatedAt?: string;
+      /** Số lượt đã dùng theo Google Sheet lúc nạp form (để phân biệt nhân viên bấm đổi hay chỉ là số cũ). */
+      usedCountBase?: number;
+      validUntil?: string;
+      source?: string;
     };
 
     let crmState = {
@@ -4733,56 +4845,33 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (Array.isArray(res.customerProfiles)) workspace.customerProfiles = res.customerProfiles;
       if (Array.isArray(res.responses)) workspace.responses = res.responses;
       if (Array.isArray(res.winners)) workspace.winners = res.winners;
+      if (Array.isArray(res.dataWarnings)) workspace.dataWarnings = res.dataWarnings;
       renderKpis();
+      renderCampaignSelectorAndHistory();
       renderList();
       renderQlCounterResults();
       renderReports();
+      syncCrmGiftUsageFromWorkspace();
       if (onConfigChangedCb) onConfigChangedCb(workspace);
       window.dispatchEvent(new CustomEvent('itsme:crm-workspace-updated', { detail: workspace }));
     }
 
-    function bindCustomGiftButtons(container: HTMLElement) {
-      container.querySelectorAll<HTMLButtonElement>('[data-custom-gift-btn]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const giftId = btn.dataset.giftId || '';
-          const giftName = btn.dataset.giftName || 'quà tặng tay';
-          const customerName = btn.dataset.cname || 'khách hàng';
-          const btnMode = btn.dataset.mode || 'set';
-          const delta = Number(btn.dataset.delta || '0');
-          const nextUsed = Number(btn.dataset.nextUsed || '0');
-          const isUndo = (btnMode === 'set' && nextUsed === 0) || (btnMode === 'delta' && delta < 0);
-
-          if (isUndo && !confirm(`Hoàn tác / giảm 1 lượt sử dụng "${giftName}" của ${customerName}?`)) return;
-          btn.disabled = true;
-          const orig = btn.textContent;
-          btn.textContent = '⏳...';
-
-          const payload: Record<string, any> = {
-            customerCode: btn.dataset.code || '',
-            phone: btn.dataset.phone || '',
-            email: btn.dataset.email || '',
-            crmRowIndex: Number(btn.dataset.crmRow || '0'),
-            giftId,
-            selectedCampaignId,
-          };
-          if (btnMode === 'delta') payload.delta = delta;
-          else payload.usedCount = nextUsed;
-
-          try {
-            const res = await callApi('qlUseCustomGift', { data: payload });
-            applyWorkspaceDelta(res);
-            toast(
-              isUndo
-                ? `↩ Đã hoàn tác 1 lượt "${giftName}" cho ${customerName}`
-                : `✅ Đã tích sử dụng "${giftName}" (${res.usedCount}/${res.totalUses}) cho ${customerName}!`,
-            );
-          } catch (err: any) {
-            btn.disabled = false;
-            btn.textContent = orig;
-            toast(`❌ ${err?.message || 'Lỗi cập nhật quà tặng tay'}`);
-          }
-        });
+    /** Form hồ sơ đang mở mà quầy vừa tích quà của chính khách đó -> cập nhật số lượt trong form, không để số cũ ghi đè. */
+    function syncCrmGiftUsageFromWorkspace() {
+      if (!crmState.customerCode || crmState.customGifts.length === 0) return;
+      const prof = buildProfileLookupMap().get(`code:${crmState.customerCode}`);
+      if (!prof) return;
+      let changed = false;
+      crmState.customGifts.forEach((g) => {
+        const srv = (prof.customGifts || []).find((x: any) => String(x.id) === g.id);
+        if (!srv || g.usedCountBase === undefined || g.usedCount !== g.usedCountBase) return;
+        const srvUsed = resolveCustomGiftClient(srv).usedCount;
+        if (srvUsed === g.usedCountBase) return;
+        g.usedCount = Math.min(g.totalUses, srvUsed);
+        g.usedCountBase = srvUsed;
+        changed = true;
       });
+      if (changed && !crmCustomGiftsListEl?.contains(document.activeElement)) renderCrmCustomGiftsEditor();
     }
 
     function setCrmSavePill(
@@ -4870,10 +4959,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const isAlready = crmState.alreadyCampaignIds.has(c.id);
           const isChecked = isAlready || crmState.selectedCampaignIds.has(c.id);
           const isAct = c.id === activeId || c.status === 'active';
-          const giftsPreview =
-            isAct && Array.isArray(workspace?.config?.internalGifts) && workspace.config.internalGifts.length > 0
-              ? workspace.config.internalGifts.map((g: any) => `${g.name}${g.quantity > 1 ? ` ×${g.quantity}` : ''}`).join(' + ')
-              : '';
+          const campGifts: any[] = (isAct ? workspace?.config?.internalGifts : c.configSnapshot?.internalGifts) || [];
+          const giftsPreview = Array.isArray(campGifts)
+            ? campGifts.map((g: any) => `${g.name}${g.quantity > 1 ? ` ×${g.quantity}` : ''}`).join(' + ')
+            : '';
           return `
             <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border ${isAlready ? 'border-emerald-500/45 bg-emerald-500/8' : isAct ? 'border-amber-400/45 bg-amber-400/8' : 'border-rule bg-paper/80'} p-2.5 text-xs transition-colors hover:border-amber-400/70">
               <input
@@ -5094,6 +5183,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             totalUses: Math.max(1, Math.min(99, Number(g.totalUses) || 1)),
             usedCount: Math.max(0, Math.min(Number(g.totalUses) || 1, Number(g.usedCount) || 0)),
             isComplaint: Boolean(g.isComplaint),
+            usedCountBase: g.usedCountBase,
+            validUntil: g.validUntil || '',
+            source: g.source || '',
           })),
         removedCustomGiftIds: crmState.removedCustomGiftIds.slice(),
         selectedCampaignId,
@@ -5218,13 +5310,27 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (res.totalAmountSpent !== undefined) {
           crmState.baseAmount = Math.max(0, Number(res.totalAmountSpent) - payload.newOrderAmount);
         }
+        let giftUsageChanged = false;
         if (savedCode && Array.isArray(res.customerProfiles)) {
-          const savedProf = res.customerProfiles.find((p: any) => String(p.customerCode || '').toUpperCase() === savedCode);
+          const savedProf = res.customerProfiles.find(
+            (p: any) => String(p.customerCode || '').toUpperCase() === savedCode || (p.allCodes || []).includes(savedCode),
+          );
           if (savedProf) {
             if (Array.isArray(savedProf.purchaseHistory)) {
               crmState.existingPurchaseHistory = savedProf.purchaseHistory.slice();
               renderCrmPurchaseHistory();
             }
+            // Nhận lại số lượt đã dùng mới nhất từ Sheet, giữ nguyên thao tác nhân viên bấm thêm trong lúc đang lưu
+            crmState.customGifts.forEach((g) => {
+              const sent = payload.customGifts.find((x) => x.id === g.id);
+              const srv = (savedProf.customGifts || []).find((x: any) => String(x.id) === g.id);
+              if (!sent || !srv) return;
+              const srvUsed = resolveCustomGiftClient(srv).usedCount;
+              const nextUsed = Math.max(0, Math.min(g.totalUses, srvUsed + (g.usedCount - sent.usedCount)));
+              if (nextUsed !== g.usedCount) giftUsageChanged = true;
+              g.usedCount = nextUsed;
+              g.usedCountBase = srvUsed;
+            });
             if (Array.isArray(savedProf.campaigns)) {
               savedProf.campaigns.forEach((c: any) => {
                 if (c?.campaignId) crmState.alreadyCampaignIds.add(String(c.campaignId));
@@ -5234,7 +5340,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           }
         }
         updateCrmPurchasePreview();
-        crmState.removedCustomGiftIds = [];
+        if (giftUsageChanged && !crmCustomGiftsListEl?.contains(document.activeElement)) renderCrmCustomGiftsEditor();
+        // Chỉ bỏ những mã đã gửi đi; món vừa xóa trong lúc đang lưu thì lần lưu sau vẫn xóa tiếp
+        crmState.removedCustomGiftIds = crmState.removedCustomGiftIds.filter((id) => !payload.removedCustomGiftIds.includes(id));
         crmState.lastSavedAt = formatNowHms();
         clearCrmLocalDraft();
 
@@ -5311,6 +5419,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               note: String(cg.note || cg.criteria || ''),
               createdAt: cg.createdAt || '',
               updatedAt: cg.updatedAt || '',
+              usedCountBase: Math.max(0, Number(cg.usedCount ?? cg.claimedCount ?? 0) || 0),
+              validUntil: String(cg.validUntil || ''),
+              source: String(cg.source || ''),
             }))
           : [],
         removedCustomGiftIds: [],
@@ -5477,6 +5588,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             usedCount: Math.max(0, Number(g.usedCount) || 0),
             isComplaint: Boolean(g.isComplaint),
             note: g.note || g.criteria || '',
+            usedCountBase: typeof g.usedCountBase === 'number' ? g.usedCountBase : undefined,
+            validUntil: g.validUntil || '',
+            source: g.source || '',
           }));
         }
         if (p.orderDraftId) crmState.orderDraftId = p.orderDraftId;
