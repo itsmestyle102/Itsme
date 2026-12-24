@@ -199,8 +199,8 @@ const { BASE_URL } = import.meta.env;
       };
       const onEsc = (ev: KeyboardEvent) => {
         if (ev.key !== 'Escape') return;
-        const tag = (document.activeElement?.tagName || '').toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        // A slider is not typing: ESC still leads back
+        if (document.activeElement?.matches('input:not([type="range"]), textarea, select')) return;
         exitBack();
       };
       (mainEl || root).addEventListener('click', onBgClick);

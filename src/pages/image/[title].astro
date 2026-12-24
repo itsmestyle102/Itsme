@@ -11,7 +11,7 @@ import {
   withBase,
   resolveInitialImage,
 } from '../../utils/url';
-import { formatReadableCopyHtml } from '../../utils/readable-copy';
+import { formatReadableCopyHtml, formatVietnameseInlineHtml } from '../../utils/readable-copy';
 
 export async function getStaticPaths() {
   const RELATED_LIMIT = 8;
@@ -342,7 +342,7 @@ const productSchema = {
               <span class="lang-en">Styles:</span>
             </span>
             <span class="font-light text-ink/85">
-              <span class="lang-vi">{imageCats.map((c) => c.vi).join(' · ')}</span>
+              <span class="lang-vi" set:html={formatVietnameseInlineHtml(imageCats.map((c) => c.vi).join(' · '))} />
               <span class="lang-en">{imageCats.map((c) => c.en).join(' · ')}</span>
             </span>
           </div>
@@ -578,8 +578,8 @@ const productSchema = {
 
       const onKeyDown = (ev: KeyboardEvent) => {
         if (ev.key !== 'Escape') return;
-        const activeTag = (document.activeElement?.tagName || '').toLowerCase();
-        if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+        // A slider is not typing: ESC still leads back
+        if (document.activeElement?.matches('input:not([type="range"]), textarea, select')) return;
         exitToGallery();
       };
 

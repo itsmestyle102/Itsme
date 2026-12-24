@@ -68,9 +68,9 @@ const sliders = [
         id="dps-search"
         type="search"
         autocomplete="off"
-        data-placeholder-vi="Tìm mã hoặc từ khóa…"
+        data-placeholder-vi="Tìm mã, từ khóa…"
         data-placeholder-en="Search code or keyword…"
-        placeholder="Tìm mã hoặc từ khóa…"
+        placeholder="Tìm mã, từ khóa…"
         aria-label="Tìm hình in / Search prints"
         class="min-h-10 min-w-0 flex-[2_1_9rem] rounded-xl border border-rule bg-paper px-3 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none lg:text-sm"
       />
@@ -195,11 +195,23 @@ const sliders = [
   .detail-grid:has(#studio-print-swap-dock) .detail-stage.itsme-print-stage-active {
     padding-top: 3.4rem; /* room for .dps-stage-note */
   }
+  /* The picture gives up that room, so the box below does not slide under the shirt */
+  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
+    max-height: calc(38vh - 2.8rem);
+  }
+  @media (min-width: 64rem) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
+      max-height: calc(46vh - 2.8rem);
+    }
+  }
 
-  /* On phones the floating shop widgets would cover the box. They come back when it is closed; their pop-ups still work. */
+  /* The floating shop widgets would cover the box. They come back when it is closed; their pop-ups still work. */
+  body:has(#studio-print-swap-dock:not(.hidden)) :is(#itsme-survey-dock, #itsme-promo-dock, #itsme-promo-toast, #itsme-promo-toast-tab) {
+    display: none !important;
+  }
   @media (max-width: 63.99rem) {
     body:has(#studio-print-swap-dock:not(.hidden))
-      :is(#itsme-survey-dock, #itsme-promo-dock, #itsme-promo-toast, #itsme-promo-toast-tab, #lucky-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #itsme-tone-dots) {
+      :is(#lucky-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #itsme-tone-dots) {
       display: none !important;
     }
   }

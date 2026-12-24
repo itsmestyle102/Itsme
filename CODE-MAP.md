@@ -19,18 +19,29 @@
 
 ### Thư viện sản phẩm, Trang chi tiết & Trang công cụ
 - `Itsme/src/pages/index.astro` (1 KB) — Trang chủ (gọi `Layout` + `GalleryMasonry` + `CategoryFilters`).
-- `Itsme/src/components/GalleryMasonry.astro` (1,341 dòng, 56 KB) — Lưới sản phẩm masonry, tìm kiếm, sắp xếp, ghim đầu trang.
+- `Itsme/src/components/GalleryMasonry.astro` (1,459 dòng, 64 KB) — Lưới sản phẩm masonry, tìm kiếm, sắp xếp, ghim đầu trang.
 - `Itsme/src/components/CategoryFilters.astro` (291 dòng, 10 KB) — Bộ lọc danh mục & style.
-- `Itsme/src/pages/image/[title].astro` (722 dòng, 28 KB) — Trang chi tiết 1 mẫu áo (gọi `ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
+- `Itsme/src/pages/image/[title].astro` (724 dòng, 29 KB) — Trang chi tiết 1 mẫu áo (gọi `ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
 - `Itsme/src/components/SubPicGallery.astro` (9 KB) & `ImageZoom.astro` (10 KB) — Thư viện ảnh phụ & zoom ảnh.
 - `Itsme/src/pages/bo-suu-tap.astro` (283 dòng, 13 KB) — Trang bộ sưu tập theo chủ đề.
-- `Itsme/src/pages/xem.astro` (368 dòng, 16 KB) — Trang xem nhanh theo mã / link ngắn.
+- `Itsme/src/pages/xem.astro` (371 dòng, 17 KB) — Trang xem nhanh theo mã / link ngắn.
 - `Itsme/src/pages/ql.astro` (325 dòng, 13 KB) — Trang quầy `/ql` (gọi `SurveyManagerSection` + `CounterCrmInlineForm`).
 - `Itsme/src/components/CounterCrmInlineForm.astro` (406 dòng, 23 KB) — Form CRM nhập khách mua hàng trực tiếp tại quầy.
 - `Itsme/src/pages/admin.astro` & `admin1.astro` (0.1 KB) — Cổng Admin chính & phụ (cùng render `AdminDashboard.astro`).
 
+### Xưởng hình in & Áo phôi 3D (mặc định ẨN, bật trong `/admin` → tab Kho 3 CDN → Mục 2B)
+- `Itsme/src/pages/tu-thiet-ke.astro` (920 dòng, 40 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, 4 vùng in, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
+- `Itsme/src/components/DetailPrintSwapDock.astro` (848 dòng, 35 KB) — Hộp Đổi hình in / Áo phôi trong trang chi tiết áo & `/xem`.
+- `Itsme/src/components/GalleryMasonry.astro` — Thẻ #1 góc trên bên trái: `#gallery-custom-studio-card` + hàm `syncCustomStudioCard`.
+- `Itsme/src/components/AdminPrintStudioPanel.astro` (368 dòng) + `Itsme/src/utils/admin-print-studio.ts` (492 dòng, 24 KB) — Mục 2B của `/admin` & `/admin1`.
+- `Itsme/src/utils/garment-3d-studio.ts` (1,809 dòng, 70 KB) — Áo phôi 3D (Three.js): dựng 6 form áo từ dòng `400`, class `ItsmeGarment3DStudio` từ dòng `976`.
+- `Itsme/src/utils/print-fabric-blender.ts` (1,227 dòng, 47 KB) — Hòa hình in vào vải 2D, làm sạch hình in cũ, vẽ áo phôi 2D.
+- `Itsme/src/utils/print-studio.ts` (đọc cấu hình live, xem thử Admin, link quay lại), `print-library.ts` (kho hình in dùng chung), `prints.ts` (gộp `prints.json` + chỉnh sửa Admin), `print-swap-bridge.ts` (nối `ShirtInteractiveStudio` với hộp đổi hình), `print-code.mjs` (đọc mã `C1`, `51-C1`), `styles/print-studio.css`, `components/BlankGarmentIcons.astro`.
+- Dữ liệu: `Itsme/src/data/prints.json`; mặc định `DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG` trong `site.ts` (dòng `748`).
+- PC: `Upload-Tools/lib/print-graphics.mjs` — phân loại ảnh chính / ảnh phụ `P` / ảnh in `C`.
+
 ### Cấu hình, Logic & Tiện ích (`Itsme/src/config/`, `data/`, `utils/`)
-- `Itsme/src/config/site.ts` (26 KB) — Cấu hình trung tâm website (URL webhook Apps Script, R2 CDN, email `itsmestyle102@gmail.com`, Zalo, địa chỉ).
+- `Itsme/src/config/site.ts` (33 KB) — Cấu hình trung tâm website (URL webhook Apps Script, R2 CDN, email `itsmestyle102@gmail.com`, Zalo, địa chỉ).
 - `Itsme/src/data/styles.ts` (19 KB) — Danh sách style / danh mục sản phẩm.
 - `Itsme/src/utils/readable-copy.ts` (9 KB) — **Chuẩn hóa xuống dòng tiếng Việt** (`formatReadableCopyHtml`, `formatVietnameseInlineHtml`, `protectVietnamesePhrasesHtml`).
 - `Itsme/src/utils/shirt-recolor-engine.ts` (36 KB) — Engine đổi màu vải áo trên Canvas (CHỈ GitHub + Cloudflare).
@@ -41,35 +52,35 @@
 
 ### Cloudflare Worker & Công cụ Upload PC
 - `Cloudflare-CDN/worker-gdrive-cache.js` (19 KB) & `wrangler.toml` — Cloudflare Worker proxy Drive/Edge API.
-- `Upload-Tools/sync-storage-providers.mjs` (29 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
-- `Upload-Tools/upload-and-publish.mjs` (50 KB), `sync-folders.mjs` (7 KB), `process-images.py` (13 KB), `app/ItsmeManager.cs` (48 KB).
+- `Upload-Tools/sync-storage-providers.mjs` (34 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
+- `Upload-Tools/upload-and-publish.mjs` (65 KB), `sync-folders.mjs` (7 KB), `process-images.py` (14 KB), `app/ItsmeManager.cs` (48 KB).
 
 ---
 
 ## 2. SÁU FILE LỚN (> 100 KB — ĐỌC THEO VÙNG <= 350 DÒNG/LẦN, TRA ĐÚNG DÒNG BÊN DƯỚI)
 
-### A. `Itsme/src/layouts/Layout.astro` (~2,532 dòng, 115 KB)
-- `1–196`: Frontmatter, SEO/JSON-LD, `<html data-tone="sunny">`.
-- `197–351`: Inline `<script>` khởi tạo theme/tone sớm chống nháy sáng (chỉnh logic màu giao diện ở đây + `global.css`).
-- `352–561`: `<style is:global>` (keyframes Zalo/ticker, layout CSS chung).
-- `570–727`: `#itsme-announcement-bar` (Flash Sale bar) + `<header>` + `HeaderCategoryNav` + nút Theme.
-- `734–857`: `<footer>` `#itsme-site-footer` (email `itsmestyle102@gmail.com`, Zalo, địa chỉ — giữ hiển thị mọi màn hình).
-- `990–1105`: `#itsme-promo-toast` (Flash Sale toast nổi) + `#itsme-trust-ticker` (dòng thông báo tin cậy).
-- `1108–2532`: `<script>` xử lý live Edge Config, Flash Sale countdown, promo toast auto-tuck trên mobile, tracking, đổi theme/ngôn ngữ.
+### A. `Itsme/src/layouts/Layout.astro` (~2,511 dòng, 117 KB)
+- `1–197`: Frontmatter, SEO/JSON-LD, `<html data-tone="sunny">`.
+- `198–352`: Inline `<script>` khởi tạo theme/tone sớm chống nháy sáng (chỉnh logic màu giao diện ở đây + `global.css`).
+- `353–543`: `<style is:global>` (keyframes Zalo/ticker, layout CSS chung).
+- `552–709`: `#itsme-announcement-bar` (Flash Sale bar) + `<header>` + `HeaderCategoryNav` + nút Theme.
+- `716–839`: `<footer>` `#itsme-site-footer` (email `itsmestyle102@gmail.com`, Zalo, địa chỉ — giữ hiển thị mọi màn hình).
+- `972–1087`: `#itsme-promo-toast` (Flash Sale toast nổi) + `#itsme-trust-ticker` (dòng thông báo tin cậy).
+- `1090–2511`: `<script>` xử lý live Edge Config, Flash Sale countdown, promo toast auto-tuck trên mobile, tracking, đổi theme/ngôn ngữ.
 
-### B. `Itsme/src/components/AdminDashboard.astro` (~10,835 dòng, 612 KB) — Dùng chung cho `/admin` & `/admin1`
-- `83–218`: Màn hình khóa mật khẩu (`#admin-login-screen`).
-- `219–676`: Khung Dashboard + **Tab 1: Tổng quan**.
-- `677–884`: **Tab 1A** (Khảo sát 230K & check-in) + **Tab 1B** (Ghim mẫu đầu trang & Tim Admin).
-- `885–1311`: **Tab 1C** (Công tắc 3 kho ảnh R2/Cloudinary/Drive + Studio 3D/AR & Màu vải).
-- `1312–1524`: **Tab 1D** (Upload nhanh từ web lên Drive).
-- `1525–2145`: **Tab 2** (Quay số Lucky Draw, khóa `allowWinPublished`, bảng mẫu Email khách).
-- `2146–2750`: **Tab 3** (Marketing, SEO 3 tầng, từ đồng nghĩa) + **Tab 3B** (Link nổi Affiliate/KOL/Shopee/TikTok).
-- `2751–3022`: **Tab 3C** (Thống kê thông minh, AI Marketing Coach, UTM Builder).
-- `3023–3257`: **Tab 4** (Khách hàng & Archive) + **Tab 5** (Lịch sử quay số & Danh sách trúng thưởng).
-- `3258–3915`: **Tab 6** (Change-Pic, thay ảnh trên web, sửa style hàng loạt) + **Tab 7** (Sổ tay chủ shop).
-- `3916–4209`: Modals (Re-auth an toàn, Thêm/Sửa khách) + `<style>`.
-- `4210–10835`: `<script>` (`4712` Login, `4745` Render, `4884` Quick Upload, `5448` Pinned, `5755` 3-CDN/Studio, `5823` Health Check, `6302` Recolor History, `7823` Promo Links, `8225` Analytics/UTM, `8628` SEO, `8875` Customers, `9705` Save Handlers, `10064` Web Replace Image, `10359` Sub-Pics, `10547` Batch Style, `10712` Customer Modal).
+### B. `Itsme/src/components/AdminDashboard.astro` (~10,860 dòng, 629 KB) — Dùng chung cho `/admin` & `/admin1`
+- `84–219`: Màn hình khóa mật khẩu (`#admin-login-screen`).
+- `220–677`: Khung Dashboard + **Tab 1: Tổng quan**.
+- `678–885`: **Tab 1A** (Khảo sát 230K & check-in) + **Tab 1B** (Ghim mẫu đầu trang & Tim Admin).
+- `886–1315`: **Tab 1C** (Công tắc 3 kho ảnh R2/Cloudinary/Drive + Studio 3D/AR & Màu vải). Mục 2B "Xưởng hình in & Áo phôi 3D" nằm ở file riêng `AdminPrintStudioPanel.astro` + `utils/admin-print-studio.ts`.
+- `1316–1528`: **Tab 1D** (Upload nhanh từ web lên Drive).
+- `1529–2149`: **Tab 2** (Quay số Lucky Draw, khóa `allowWinPublished`, bảng mẫu Email khách).
+- `2150–2754`: **Tab 3** (Marketing, SEO 3 tầng, từ đồng nghĩa) + **Tab 3B** (Link nổi Affiliate/KOL/Shopee/TikTok).
+- `2755–3026`: **Tab 3C** (Thống kê thông minh, AI Marketing Coach, UTM Builder).
+- `3027–3261`: **Tab 4** (Khách hàng & Archive) + **Tab 5** (Lịch sử quay số & Danh sách trúng thưởng).
+- `3262–3919`: **Tab 6** (Change-Pic, thay ảnh trên web, sửa style hàng loạt) + **Tab 7** (Sổ tay chủ shop).
+- `3920–4213`: Modals (Re-auth an toàn, Thêm/Sửa khách) + `<style>`.
+- `4214–10860`: `<script>` (`4719` Login, `4752` Render, `4892` Quick Upload, `5456` Pinned, `5763` 3-CDN/Studio, `5831` Health Check, `6326` Recolor History, `7848` Promo Links, `8250` Analytics/UTM, `8653` SEO, `8900` Customers, `9730` Save Handlers, `10089` Web Replace Image, `10384` Sub-Pics, `10572` Batch Style, `10737` Customer Modal).
 
 ### C. `Itsme/src/components/SurveyManagerSection.astro` (~6,300 dòng, 303 KB)
 - `30–119`: Giao diện quầy `/ql` mặc định (bảo mật thông tin khách).
@@ -79,28 +90,28 @@
 - `1233–1506`: **Subtab 3** (Lịch sử chiến dịch), **Subtab 4** (Nguồn tracking & sinh nhật), **Subtab 5** (Link & QR).
 - `1630–6300`: `<script>` (`1738` open/close Management Modal, `2727` Dòng quà + nút xác nhận từng món / tất cả, `3204` Thẻ khách, `4142` Dynamic Questions Editor, `5266` Phase 4 Inline Counter CRM & Auto-Save).
 
-### D. `Itsme/src/components/ShirtInteractiveStudio.astro` (~2,603 dòng, 116 KB)
-- `16–148`: Thanh chọn màu vải & nút mở Studio.
-- `149–246`: Bộ 3 bút chỉnh tay / Blur / Giữ hình in.
-- `247–344`: Thanh lưu/khôi phục màu vĩnh viễn (Admin).
-- `345–614`: Modal 3D Catwalk + Live Camera AR.
-- `615–2603`: `<script>` (`1213` Brush/Blur Studio, `1466` Admin Recolor Save, `1829` Three.js 3D Runway, `2313` MediaPipe Camera AR).
+### D. `Itsme/src/components/ShirtInteractiveStudio.astro` (~2,687 dòng, 123 KB)
+- `19–166`: Thanh chọn màu vải & nút mở Studio + nút Đổi hình in (`#studio-open-print-swap-btn`).
+- `167–264`: Bộ 3 bút chỉnh tay / Blur / Giữ hình in.
+- `265–364`: Thanh lưu/khôi phục màu vĩnh viễn (Admin) + gọi `<DetailPrintSwapDock />`.
+- `365–634`: Modal 3D Catwalk + Live Camera AR.
+- `635–2687`: `<script>` (`1258` Brush/Blur Studio, `1512` Admin Recolor Save, `1628` cầu nối `printSwapBridge` với hộp Đổi hình in, `1916` Three.js 3D Runway, `2398` MediaPipe Camera AR).
 
-### E. `Google-Apps-Script/Code.gs` (~14,438 dòng, 639 KB) — Backend Google Sheets
-- `1–618`: Hằng số, tên các Sheet, cấu hình mặc định.
-- `619–1045`: Menu Google Sheets (`onOpen`) & hàm khởi tạo/nâng cấp hệ thống.
-- `1046–1485`: **`doGet(e)` (`1050`) & `doPost(e)` (`1082`)** — bảng điều hướng mọi API!
-- `1486–2543`: Xác thực Admin (`1537`) & Admin API handlers (`1634`).
-- `2544–3132`: Cầu nối PC Change-Pic (`2544`), Đăng ký khách + mã (`2699`), Quay số hàng tuần (`2915`).
-- `3133–3905`: Đọc cấu hình công khai (`3133`), Tự tách file chống nặng (`3558`), Quét khách đa file (`3632`).
-- `3906–4836`: Gửi Email mã dự thưởng, sinh nhật, trúng thưởng, test email.
-- `4837–6550`: Khởi tạo Sheet, Quick Upload Drive (`5196`), Replace Image (`5402`), Recolor (`5738`), Categories (`6018`).
-- `6551–7527`: Promo/KOL Links (`6612`), Flash Sale (`6834`), Web Copy (`6884`), Analytics Tracking (`7011`).
-- `7528–8363`: Ghim đầu trang (`8008`), 5 folder Drive, Sub-Pic (`7590–7900`), nút menu Sheet (`7906`).
-- `8364–9181`: Đẩy Cloudflare R2 Edge Config (`8487`), Lưu Storage (`8585`), Health Check 3 CDN (`8624`), Studio Config (`9088`).
-- `9182–9496`: Hàm tiện ích chung.
-- `9497–13677`: Toàn bộ hệ thống **Khảo sát 230K**, đa chiến dịch, `/ql`, `handleSurveySubmission_` (`12399`), claim quà từng món / tất cả (`12913`), chốt quà theo khách (`10424`), lưu cấu hình khảo sát (`13550`).
-- `13678–14438`: Giai đoạn 4 — CRM khách tại quầy, quà tặng tay nhiều lần & Auto-Save.
+### E. `Google-Apps-Script/Code.gs` (~14,630 dòng, 673 KB) — Backend Google Sheets
+- `1–624`: Hằng số, tên các Sheet, ô cấu hình `ADMIN_SYNC_CELLS`, cấu hình mặc định.
+- `625–1051`: Menu Google Sheets (`onOpen` `629`) & hàm khởi tạo/nâng cấp hệ thống.
+- `1052–1501`: **`doGet(e)` (`1056`) & `doPost(e)` (`1088`)** — bảng điều hướng mọi API!
+- `1502–2560`: Xác thực Admin (`1553`) & Admin API handlers (`1654` `buildAdminFullState_`).
+- `2561–3149`: Cầu nối PC Change-Pic (`2561`), Đăng ký khách + mã (`2716`), Quay số hàng tuần (`2932`).
+- `3150–3942`: Đọc cấu hình công khai (`3150`), Tự tách file chống nặng (`3595`), Quét khách đa file (`3669`).
+- `3943–4873`: Gửi Email mã dự thưởng, sinh nhật, trúng thưởng, test email.
+- `4874–6598`: Khởi tạo Sheet, Quick Upload Drive (`5233`), Replace Image (`5439`), Recolor (`5775`), Categories (`6055`).
+- `6599–7575`: Promo/KOL Links (`6660`), Flash Sale (`6882`), Web Copy (`6932`), Analytics Tracking (`7059`).
+- `7576–8411`: Ghim đầu trang (`8056`), 5 folder Drive, Sub-Pic (`7638–7955`, đọc tên file `7652`), nút menu Sheet.
+- `8412–9371`: Đẩy Cloudflare R2 Edge Config (`8619`), Lưu Storage (`8633`), Health Check 3 CDN (`8672`), Upload từ PC lên Drive (`9037`), Studio Config (`9106`), **Xưởng hình in & Áo phôi 3D (`9166–9300`, ô `B65:B69`)**.
+- `9372–9688`: Hàm tiện ích chung.
+- `9689–13869`: Toàn bộ hệ thống **Khảo sát 230K**, đa chiến dịch, `/ql`, `handleSurveySubmission_` (`12591`), claim quà từng món / tất cả (`13105`, `13407`), chốt quà theo khách (`10616`), lưu cấu hình khảo sát (`13742`).
+- `13870–14630`: Giai đoạn 4 — CRM khách tại quầy, quà tặng tay nhiều lần & Auto-Save.
 
 ### F. `Itsme/src/data/gallery.json` (6,464 dòng, 196 KB)
 - Dữ liệu danh sách sản phẩm JSON. Tra cứu nhanh bằng 1 dòng `node -e` hoặc `Grep` (`head_limit<=30`), hoặc đọc từng đoạn `<= 120` dòng.
