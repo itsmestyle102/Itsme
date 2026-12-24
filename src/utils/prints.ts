@@ -81,14 +81,17 @@ export function mergePrintsWithLiveOverrides(
   for (const print of [...uploadedFromAdmin, ...staticPrints]) {
     const meta = overrides.get(normalizePrintCode(print.code));
     if (meta?.hidden) continue;
+    // The newest upload wins, wherever it came from. All three addresses change together: a fallback must not show the old picture.
+    const uploaded = meta?.r2Key || meta?.src || meta?.driveId;
+    const picture = uploaded && (meta!.uploadedAt || '') >= (print.uploadedAt || '') ? meta! : print;
     merged.push({
       ...print,
       title: meta?.title || print.title,
       categories: meta?.categories?.length ? meta.categories : print.categories,
       parentCode: meta?.parentCode ? normalizeDesignCode(meta.parentCode) : print.parentCode,
-      src: meta?.src || print.src,
-      r2Key: meta?.r2Key || print.r2Key,
-      driveId: meta?.driveId || print.driveId,
+      src: picture.src || '',
+      r2Key: picture.r2Key || '',
+      driveId: picture.driveId || '',
       pinned: Boolean(meta?.pinned),
     });
   }

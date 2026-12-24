@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
 import AdminTooltip from './AdminTooltip.astro';
 import SurveyManagerSection from './SurveyManagerSection.astro';
 import {
@@ -1199,6 +1200,9 @@ const catalogItems = sortGalleryNewestFirst(
             </button>
           </div>
         </div>
+
+        <!-- 2B. PRINT LIBRARY & 3D BLANK GARMENT STUDIO -->
+        <AdminPrintStudioPanel sampleShirtPath={withBase(BASE_URL, 'image', catalogItems[0].id)} />
 
         <!-- 3. RECOLOR HISTORY, STATS & 1-CLICK RESTORE TABLE (SYNCED WITH SHEET 13 & SHEET 09!) -->
         <div id="recolor-stats" class="rounded-2xl border border-cyan-400/45 bg-paper-2/85 p-5 space-y-4">
@@ -4211,6 +4215,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { DEFAULT_STORAGE_CONFIG, DEFAULT_WEBSITE_COPY } from '../config/site';
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
+  import { mountAdminPrintStudio } from '../utils/admin-print-studio';
   import { listSubPics, parseSubPicName, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
@@ -4395,6 +4400,7 @@ const catalogItems = sortGalleryNewestFirst(
           mediaMap: overrideMap,
         },
         studio: state.studio || {},
+        customPrintStudio: state.customPrintStudio,
         survey: state.survey?.config || null,
       };
     }
@@ -4760,6 +4766,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderSurveyAdminTab();
       renderPinnedPanel();
       renderStorageAndStudioPanel();
+      printStudio.render(state.customPrintStudio);
       renderRecolorHistoryPanel();
       renderQuickUploadsPanel();
       renderLuckyForm();
@@ -5899,7 +5906,8 @@ const catalogItems = sortGalleryNewestFirst(
       const quickUploads = (Array.isArray(state?.quickUploads) ? state.quickUploads : [])
         .filter((q: any) => !q?.cloudinaryUrl)
         .map((q: any) => q?.r2Key);
-      mirrorToCloudinary([...overrides, ...quickUploads].filter(Boolean), st.r2PublicUrl);
+      const prints = Object.values(state?.customPrintStudio?.printOverrides || {}).map((p: any) => p?.r2Key);
+      mirrorToCloudinary([...overrides, ...quickUploads, ...prints].filter(Boolean), st.r2PublicUrl);
     }
 
     async function refreshStorageReport(manual = false) {
@@ -6298,6 +6306,21 @@ const catalogItems = sortGalleryNewestFirst(
       } finally {
         btn.disabled = false;
       }
+    });
+
+    // ==================== PRINT LIBRARY & 3D BLANK GARMENT STUDIO (utils/admin-print-studio.ts) ====================
+    const printStudio = mountAdminPrintStudio({
+      api: apiPost,
+      toast,
+      storage: () => state?.storage || null,
+      shirtStyles: (code) => (code && getAllKnownDesigns().find((d) => d.code === code)?.categories) || [],
+      async onStored(stored, edgePublished) {
+        state.customPrintStudio = stored;
+        clearPublicSiteCaches();
+        saveAdminStateCache(state);
+        if (!edgePublished) await publishEdgeConfig(true);
+        mirrorNewPictures();
+      },
     });
 
     // ==================== RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL ====================

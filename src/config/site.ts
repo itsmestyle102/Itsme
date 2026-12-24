@@ -625,6 +625,8 @@ export interface PrintOverrideMeta {
   driveId?: string;
   src?: string;
   parentCode?: string;
+  /** When the picture was uploaded from /admin */
+  uploadedAt?: string;
 }
 
 /** Print library + 3D blank garment studio. Every public switch stays false until the owner turns it on in /admin. */

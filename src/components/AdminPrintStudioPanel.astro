@@ -1,0 +1,368 @@
+---
+/**
+ * Section 2B of the storage tab in /admin and /admin1: print library and 3D blank garment studio.
+ * Behaviour: utils/admin-print-studio.ts, mounted by AdminDashboard.astro. Settings live in cells B65:B69 of Sheet 05.
+ */
+import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG } from '../config/site';
+import { STYLE_GROUPS } from '../data/styles';
+import { PREVIEW_PARAM, STUDIO_PATH } from '../utils/print-studio';
+import { withBase } from '../utils/url';
+import AdminTooltip from './AdminTooltip.astro';
+import '../styles/print-studio.css';
+
+interface Props {
+  /** A shirt page to test the print swap button on */
+  sampleShirtPath: string;
+}
+
+const { sampleShirtPath } = Astro.props;
+const { BASE_URL } = import.meta.env;
+const defaults = DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as Record<string, any>;
+
+const previews = [
+  { path: withBase(BASE_URL), vi: 'Xem thử Trang chủ (có Thẻ #1)', en: 'Preview home page (card #1)' },
+  { path: withBase(BASE_URL, STUDIO_PATH), vi: 'Xem thử Xưởng 3D', en: 'Preview 3D studio' },
+  { path: sampleShirtPath, vi: 'Xem thử trang chi tiết áo', en: 'Preview shirt page' },
+];
+
+const switches = [
+  {
+    key: 'galleryCardEnabled',
+    vi: 'Thẻ áo phôi #1 ở trang chủ',
+    en: 'Card #1 on the home page',
+    tipVi: 'Hiện chiếc áo phôi "Tự chọn hình in ấn" ở góc trên bên trái kho mẫu, đứng trước mọi mẫu ghim. Khách bấm vào là mở Xưởng 3D, nên hãy bật cùng công tắc "Trang Xưởng 3D".',
+    tipEn: 'Shows the blank garment card in the top left corner of the gallery. It opens the 3D studio, so turn the studio page on too.',
+  },
+  {
+    key: 'studioPageEnabled',
+    vi: 'Trang Xưởng 3D (/tu-thiet-ke)',
+    en: '3D studio page (/tu-thiet-ke)',
+    tipVi: 'Khi tắt, khách mở trang này chỉ thấy lời mời quay lại kho mẫu. Bạn đang đăng nhập Admin nên vẫn vào xem thử được.',
+    tipEn: 'While off, customers only see an invitation back to the gallery. You can still test it while signed in.',
+  },
+  {
+    key: 'detailPrintSwapEnabled',
+    vi: 'Nút Đổi hình in trong trang chi tiết áo',
+    en: 'Print swap button on shirt pages',
+    tipVi: 'Khách đang xem 1 mẫu áo có thể thử hình in khác hoặc đổi sang áo phôi ngay tại chỗ.',
+    tipEn: 'Lets shoppers try another print or a blank garment right on the shirt page.',
+  },
+  {
+    key: 'showCardOnCategoryPages',
+    vi: 'Hiện thẻ #1 ở cả trang danh mục',
+    en: 'Card #1 on category pages too',
+    tipVi: 'Chỉ có tác dụng khi công tắc "Thẻ áo phôi #1" đang bật.',
+    tipEn: 'Only works while card #1 is on.',
+  },
+];
+
+const textGroups = [
+  {
+    vi: 'Thẻ #1 góc trên bên trái',
+    en: 'Card #1',
+    fields: [
+      { key: 'cardTitle', vi: 'Tiêu đề thẻ', en: 'Title' },
+      { key: 'cardSub', vi: 'Phụ đề thẻ', en: 'Subtitle' },
+      { key: 'cardBadge', vi: 'Nhãn góc', en: 'Badge' },
+    ],
+  },
+  {
+    vi: 'Trang Xưởng 3D',
+    en: '3D studio page',
+    fields: [
+      { key: 'pageTitle', vi: 'Tiêu đề trang', en: 'Title' },
+      { key: 'pageSubtitle', vi: 'Dòng giới thiệu', en: 'Introduction' },
+      { key: 'backBtn', vi: 'Chữ nút mũi tên quay lại', en: 'Back button' },
+    ],
+  },
+  {
+    vi: 'Nút trong trang chi tiết áo',
+    en: 'Shirt page button',
+    fields: [
+      { key: 'detailBtnTitle', vi: 'Chữ chính của nút', en: 'Button title' },
+      { key: 'detailBtnSub', vi: 'Dòng nhỏ dưới nút', en: 'Button subtitle' },
+    ],
+  },
+];
+---
+
+<div id="adm-print-studio" class="aps rounded-2xl border border-emerald-500/45 bg-paper-2/85 p-4 space-y-4 sm:p-5">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0 space-y-2">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-emerald-300">
+        🎨🧊 <span class="lang-vi">2B. Xưởng Tự Chọn Hình In Ấn &amp; Áo Phôi Cotton 3D</span>
+        <span class="lang-en">2B. Print Library &amp; 3D Blank Garment Studio</span>
+        <AdminTooltip
+          align="left"
+          vi="Xem thử bằng các nút bên phải trước. Thấy ưng ý thì bật công tắc rồi bấm Lưu ở cuối mục này, khách sẽ thấy ngay."
+          en="Test with the preview buttons first. When you are happy, turn the switches on and press Save at the end of this section."
+        />
+      </h2>
+      <p id="aps-status" class="inline-block rounded-full border px-3 py-1 text-xs font-semibold"></p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {
+        previews.map((p) => (
+          <a href={`${p.path}?${PREVIEW_PARAM}=1`} target="_blank" rel="noopener noreferrer" class="aps-btn">
+            👁️ <span class="lang-vi">{p.vi}</span>
+            <span class="lang-en">{p.en}</span>
+          </a>
+        ))
+      }
+    </div>
+  </div>
+
+  <p id="aps-old-script" class="hidden rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-xs leading-relaxed text-amber-300">
+    ⚠️ <span class="lang-vi">Chưa lưu được mục này: Google Sheet đang chạy bản Code.gs cũ. Hãy dán file Google-Apps-Script/Code.gs vào Apps Script và triển khai phiên bản mới, rồi bấm Làm mới.</span>
+    <span class="lang-en">Saving is not possible yet: the Google Sheet runs an old Code.gs. Paste the new file into Apps Script, deploy a new version, then refresh.</span>
+  </p>
+
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+    {
+      switches.map((s) => (
+        <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs">
+          <span class="font-semibold text-ink">
+            <span class="lang-vi">{s.vi}</span>
+            <span class="lang-en">{s.en}</span>
+            <AdminTooltip vi={s.tipVi} en={s.tipEn} align="left" />
+          </span>
+          <input type="checkbox" data-aps={s.key} class="h-5 w-5 shrink-0 accent-emerald-400" />
+        </label>
+      ))
+    }
+  </div>
+
+  <details class="aps-box">
+    <summary>
+      ✍️ <span class="lang-vi">Sửa chữ, ảnh thẻ &amp; tin nhắn Zalo</span><span class="lang-en">Texts, card picture &amp; Zalo message</span>
+    </summary>
+    <div class="space-y-5 pt-4">
+      <p class="text-xs text-muted">
+        <span class="lang-vi">Xóa trống một ô rồi lưu là ô đó trở về chữ gốc của ITSME.</span>
+        <span class="lang-en">Clear a field and save to get its original text back.</span>
+      </p>
+      {
+        textGroups.map((group) => (
+          <div class="space-y-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-accent">
+              <span class="lang-vi">{group.vi}</span>
+              <span class="lang-en">{group.en}</span>
+            </h3>
+            {group.fields.map((f) => (
+              <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {['Vi', 'En'].map((lang) => (
+                  <label>
+                    <span class="aps-label">
+                      <span class="lang-vi">{f.vi}</span>
+                      <span class="lang-en">{f.en}</span> ({lang === 'Vi' ? 'Tiếng Việt' : 'English'})
+                    </span>
+                    <input type="text" data-aps={f.key + lang} placeholder={defaults[f.key + lang]} class="aps-input" />
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+        ))
+      }
+      <label class="block">
+        <span class="aps-label">
+          <span class="lang-vi">Link ảnh riêng cho Thẻ #1 (để trống = hình áo phôi có sẵn; dán được link chia sẻ Google Drive)</span>
+          <span class="lang-en">Own picture for card #1 (empty = built-in garment; Google Drive share links work)</span>
+        </span>
+        <input type="url" data-aps="cardPreviewImageUrl" placeholder="https://" class="aps-input" />
+      </label>
+      <label class="block">
+        <span class="aps-label">
+          <span class="lang-vi">Mẫu tin nhắn Zalo khách gửi khi đặt in</span><span class="lang-en">Zalo order message</span>
+        </span>
+        <textarea data-aps="zaloOrderTemplateVi" rows="8" placeholder={defaults.zaloOrderTemplateVi} class="aps-input"></textarea>
+        <span class="mt-1 block text-[11px] leading-relaxed text-muted">
+          <span class="lang-vi">Web tự điền vào chỗ ngoặc nhọn:</span><span class="lang-en">Filled in by the website:</span>
+          {'{blank}'} áo phôi, {'{color}'} màu vải, {'{front}'} mặt trước, {'{back}'} lưng áo, {'{leftSleeve}'} tay trái, {'{rightSleeve}'} tay phải.
+        </span>
+      </label>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label class="rounded-xl border border-rule bg-paper px-4 py-3">
+          <span class="aps-label">
+            <span class="lang-vi">Độ hòa vải thật ban đầu:</span><span class="lang-en">Starting fabric blend:</span>
+            <strong id="aps-blend-value" class="text-ink"></strong>
+          </span>
+          <input type="range" data-aps="realisticBlendStrength" min="0.35" max="1" step="0.01" class="w-full accent-emerald-400" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs">
+          <span class="font-semibold text-ink">
+            <span class="lang-vi">Cho khách thử ảnh từ máy của họ</span><span class="lang-en">Customers may try their own picture</span>
+            <AdminTooltip
+              vi="Ảnh của khách chỉ hiện trên máy họ, không tải lên web và không tốn dung lượng của shop."
+              en="Their picture stays in their browser and is never uploaded."
+            />
+          </span>
+          <input type="checkbox" data-aps="allowCustomerUploadPreview" class="h-5 w-5 shrink-0 accent-emerald-400" />
+        </label>
+      </div>
+    </div>
+  </details>
+
+  <details class="aps-box">
+    <summary>
+      👕 <span class="lang-vi">Danh sách áo phôi cotton</span><span class="lang-en">Cotton blanks</span>
+      <span id="aps-blank-count" class="ml-1 text-muted"></span>
+    </summary>
+    <div class="space-y-3 pt-4">
+      <div id="aps-blanks" class="grid grid-cols-1 gap-3 xl:grid-cols-2"></div>
+      <div class="flex flex-wrap gap-2">
+        <button id="aps-add-blank" type="button" class="aps-btn">
+          + <span class="lang-vi">Thêm mẫu phôi</span><span class="lang-en">Add blank</span>
+        </button>
+        <button id="aps-reset-blanks" type="button" class="aps-btn">
+          ↺ <span class="lang-vi">Về 6 phôi gốc</span><span class="lang-en">Back to the 6 built-in blanks</span>
+        </button>
+      </div>
+    </div>
+  </details>
+
+  <details class="aps-box" open>
+    <summary>
+      🖼️ <span class="lang-vi">Kho hình in ấn</span><span class="lang-en">Print library</span>
+      <span id="aps-print-count" class="ml-1 text-muted"></span>
+    </summary>
+    <div class="space-y-4 pt-4">
+      <div class="space-y-3 rounded-xl border border-rule bg-paper p-4">
+        <h3 class="text-xs font-semibold text-ink">
+          📤 <span class="lang-vi">Upload nhanh hình in đã tách nền sẵn (PNG / WebP)</span><span class="lang-en">Quick upload of cut-out prints (PNG / WebP)</span>
+          <AdminTooltip
+            align="left"
+            vi="Hình được giữ nguyên nền trong suốt, không chạy AI tách nền. File tên C1 hoặc 51-C1 nhận đúng mã như khi làm trên máy tính; tên khác thì web tự đánh số từ 501 để không trùng với C1, C2... của bạn. Tải xong là lưu ngay, không cần bấm Lưu."
+            en="Transparency is kept, no background removal runs. Files named C1 or 51-C1 get the same code as on the PC; others are numbered from 501. Uploads are stored right away."
+          />
+        </h3>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+          <label>
+            <span class="aps-label"><span class="lang-vi">Gắn với áo số (không bắt buộc)</span><span class="lang-en">Shirt number (optional)</span></span>
+            <input id="aps-up-shirt" type="text" placeholder="51" class="aps-input" />
+          </label>
+          <label>
+            <span class="aps-label"><span class="lang-vi">Phong cách</span><span class="lang-en">Style</span></span>
+            <select id="aps-up-style" class="aps-input">
+              <option value="">Tự lấy theo áo đã gắn</option>
+              {
+                STYLE_GROUPS.map((group) => (
+                  <optgroup label={`${group.vi} (${group.en})`}>
+                    {group.items.map((s) => (
+                      <option value={s.en}>
+                        {s.vi} — {s.en}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+              }
+            </select>
+          </label>
+          <label class="aps-btn aps-main justify-center">
+            📤 <span class="lang-vi">Chọn hình để tải lên</span><span class="lang-en">Choose pictures</span>
+            <input id="aps-up-files" type="file" accept="image/png,image/webp" multiple class="sr-only" />
+          </label>
+        </div>
+        <p id="aps-up-log" role="status" class="whitespace-pre-line text-xs leading-relaxed text-accent"></p>
+      </div>
+
+      <input id="aps-print-search" type="search" placeholder="🔍 Tìm mã, tên, phong cách..." class="aps-input" />
+      <p id="aps-print-empty" class="text-xs text-muted empty:hidden"></p>
+      <div id="aps-prints" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"></div>
+      <button id="aps-print-more" type="button" class="aps-btn hidden">
+        <span class="lang-vi">Xem thêm hình</span><span class="lang-en">Show more</span>
+      </button>
+    </div>
+  </details>
+
+  <div class="flex flex-wrap items-center justify-end gap-3 border-t border-rule/60 pt-3">
+    <span id="aps-unsaved" class="hidden text-xs font-semibold text-amber-300">
+      <span class="lang-vi">Có thay đổi chưa lưu</span><span class="lang-en">Unsaved changes</span>
+    </span>
+    <button id="aps-save" type="button" class="aps-btn aps-main">
+      💾 <span class="lang-vi">Lưu Cấu Hình Xưởng Hình In &amp; Áo Phôi 3D</span><span class="lang-en">Save Print Studio Settings</span>
+    </button>
+  </div>
+</div>
+
+<style is:global>
+  /* Global because the lists of blanks and prints are built by script */
+  .aps .aps-label {
+    display: block;
+    margin-bottom: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-muted);
+  }
+  .aps .aps-input {
+    width: 100%;
+    min-width: 0;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-paper);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
+    color: var(--color-ink);
+  }
+  .aps .aps-input:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+  .aps .aps-btn {
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    background-color: var(--color-paper);
+    padding: 0.4rem 0.85rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .aps .aps-btn.hidden {
+    display: none;
+  }
+  .aps .aps-btn:hover,
+  .aps .aps-btn:focus-within,
+  .aps .aps-btn.is-on {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+  .aps .aps-btn.aps-main {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    padding: 0.6rem 1.25rem;
+    color: var(--color-on-accent);
+  }
+  .aps .aps-btn:disabled,
+  .aps .aps-btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .aps .aps-box {
+    border: 1px solid var(--color-rule);
+    border-radius: 0.9rem;
+    padding: 0.85rem 1rem;
+  }
+  .aps .aps-box > summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .aps .aps-item {
+    min-width: 0;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.9rem;
+    background-color: var(--color-paper);
+    padding: 0.75rem;
+  }
+  .aps .aps-item.is-off {
+    border-style: dashed;
+  }
+  .aps .aps-item.is-off .cps-print-pic {
+    opacity: 0.35;
+  }
+</style>
