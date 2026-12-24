@@ -1,0 +1,1155 @@
+---
+/**
+ * /tu-thiet-ke: full-screen 3D studio. Pick a cotton blank, a fabric color and prints for 4 areas of the garment.
+ * Closed to customers until studioPageEnabled is on in /admin; the owner can always test it (see isStudioPreview).
+ */
+import Layout from '../layouts/Layout.astro';
+import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as defaults, SITE_CONFIG } from '../config/site';
+import { formatReadableCopyHtml, formatVietnameseInlineHtml } from '../utils/readable-copy';
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+const home = withBase(BASE_URL);
+
+const t = (vi: string, en: string) =>
+  `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
+
+const zones = [
+  { id: 'front', icon: '👕', vi: 'Mặt trước', en: 'Front', shortVi: 'Trước', shortEn: 'Front' },
+  { id: 'back', icon: '🔙', vi: 'Lưng áo', en: 'Back', shortVi: 'Lưng', shortEn: 'Back' },
+  { id: 'left-sleeve', icon: '💪', vi: 'Tay trái', en: 'Left sleeve', shortVi: 'Tay trái', shortEn: 'L. sleeve' },
+  { id: 'right-sleeve', icon: '💪', vi: 'Tay phải', en: 'Right sleeve', shortVi: 'Tay phải', shortEn: 'R. sleeve' },
+];
+const tabs = [
+  { id: 'blank', icon: '👕', vi: 'Phôi áo', en: 'Blank' },
+  { id: 'color', icon: '🎨', vi: 'Màu vải', en: 'Color' },
+  { id: 'prints', icon: '🖼️', vi: 'Kho hình in', en: 'Prints' },
+  { id: 'adjust', icon: '🎛️', vi: 'Chỉnh vị trí', en: 'Adjust' },
+];
+const presets = [
+  { position: 'center', zones: 'front', vi: 'Giữa ngực', en: 'Center chest' },
+  { position: 'left-chest', zones: 'front', vi: 'Logo ngực trái', en: 'Left chest logo' },
+  { position: 'center', zones: 'back', vi: 'Giữa lưng', en: 'Center back' },
+  { position: 'full-back', zones: 'back', vi: 'Full lưng', en: 'Full back' },
+  { position: 'sleeve-center', zones: 'left-sleeve right-sleeve', vi: 'Giữa tay áo', en: 'Center of sleeve' },
+];
+const sliders = [
+  { id: 'scale', vi: 'Kích thước', en: 'Size', min: 4, max: 120 },
+  { id: 'rotation', vi: 'Xoay góc', en: 'Rotate', min: -180, max: 180 },
+  { id: 'blend', vi: 'Độ hòa vải thật', en: 'Fabric blend', min: 0, max: 100 },
+];
+
+/** Garment icons, 64 x 64. The body takes the chosen fabric color. */
+const longBody = 'M24 9C27 14 37 14 40 9L48 12L59 47L51 50L46 31V56H18V31L13 50L5 47L16 12Z';
+const teeBody = 'M24 9C27 14 37 14 40 9L48 12L58 25L49 31L46 27V56H18V27L15 31L6 25L16 12Z';
+const icons = [
+  { id: 'oversize-tee', body: 'M23 9C26 14 38 14 41 9L50 12L62 28L53 35L50 31V56H14V31L11 35L2 28L14 12Z', lines: 'M21 10C25 18 39 18 43 10' },
+  { id: 'regular-tee', body: teeBody, lines: 'M22 10C26 17 38 17 42 10' },
+  { id: 'long-sleeve', body: longBody, lines: 'M22 10C26 17 38 17 42 10M6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'polo', body: teeBody, lines: 'M24 9L20 15L29 21L32 15L35 21L44 15L40 9M32 15V31M32 22V22.1M32 27V27.1' },
+  { id: 'hoodie', body: longBody, lines: 'M23 11C19 0 45 0 41 11C39 19 25 19 23 11ZM29 17V25M35 17V25M25 41H39L43 51H21ZM6 43.5L14 46.5M58 43.5L50 46.5' },
+  { id: 'sweater', body: longBody, lines: 'M22 10C26 18 38 18 42 10M18 52H46M6 43.5L14 46.5M58 43.5L50 46.5M8 40L15 43M56 40L49 43' },
+];
+---
+
+<Layout
+  title={`${defaults.pageTitleVi} | ITSME DTG Huế`}
+  description="Tự thiết kế áo in DTG tại ITSME Huế: chọn áo phôi cotton, đổi màu vải, xoay áo 3D 360° và đặt hình in lên mặt trước, lưng áo hoặc tay áo."
+  keywords={['tự thiết kế áo', 'áo phôi cotton', 'thiết kế áo 3D', 'in áo DTG Huế', 'in áo theo yêu cầu']}
+  canonicalPath="/tu-thiet-ke"
+  hideCategoryNav={true}
+>
+  <svg class="hidden" aria-hidden="true">
+    {
+      icons.map(({ id, body, lines }) => (
+        <symbol id={`cps-icon-${id}`} viewBox="0 0 64 64">
+          <path d={body} fill="var(--cps-fabric)" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          <path d={lines} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </symbol>
+      ))
+    }
+  </svg>
+
+  <div
+    id="cps-root"
+    data-state="loading"
+    data-stage="loading"
+    data-tab="prints"
+    data-home={home}
+    data-zalo-url={SITE_CONFIG.zaloUrl}
+    class="w-full max-w-none text-ink"
+  >
+    <!-- ==================== TOP BAR ==================== -->
+    <div class="cps-topbar flex items-center justify-between gap-2 border-b border-rule/80 bg-paper-2/95 px-2 py-1.5 backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2">
+      <a
+        id="cps-back-btn"
+        data-cps-back
+        href={home}
+        class="group inline-flex min-w-0 items-center gap-2 rounded-2xl border-2 border-accent bg-paper px-3 py-2 text-left text-sm font-bold leading-tight text-ink shadow-md transition-colors hover:bg-accent hover:text-on-accent sm:gap-2.5 sm:px-5 sm:py-2.5 sm:text-base"
+      >
+        <svg class="h-6 w-6 shrink-0 transition-transform group-hover:-translate-x-0.5 sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 12H4M11 5l-7 7 7 7"></path>
+        </svg>
+        <span data-cps-copy="backBtn" set:html={t(defaults.backBtnVi, defaults.backBtnEn)} />
+        <kbd class="hidden shrink-0 rounded-md border border-current px-1.5 py-0.5 font-sans text-[11px] font-semibold opacity-75 lg:inline">ESC</kbd>
+      </a>
+
+      <div class="min-w-0 flex-1 text-center max-lg:sr-only">
+        <h1 data-cps-copy="pageTitle" class="truncate text-lg font-semibold xl:text-xl" set:html={t(defaults.pageTitleVi, defaults.pageTitleEn)} />
+        <p data-cps-copy="pageSubtitle" class="truncate text-xs text-muted" set:html={t(defaults.pageSubtitleVi, defaults.pageSubtitleEn)} />
+      </div>
+
+      <div class="cps-open-only flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <button id="cps-save-btn" type="button" class="cps-btn min-h-11 px-2.5 text-xs font-semibold sm:px-4 sm:text-sm" title="Lưu ảnh thiết kế (Trước + Sau) / Save design picture">
+          <span class="max-[389px]:hidden" aria-hidden="true">📸</span>
+          <span class="xl:hidden" set:html={t('Lưu ảnh', 'Save')} />
+          <span class="hidden xl:inline" set:html={t('Lưu ảnh thiết kế (Trước + Sau)', 'Save picture (Front + Back)')} />
+        </button>
+        <button id="cps-zalo-btn" type="button" class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-2.5 text-xs font-bold text-on-accent transition-opacity hover:opacity-90 sm:px-4 sm:text-sm" title="Gửi Zalo đặt in mẫu này / Order on Zalo">
+          <span class="max-[389px]:hidden" aria-hidden="true">💬</span>
+          <span class="xl:hidden" set:html={t('Đặt in', 'Order')} />
+          <span class="hidden xl:inline" set:html={t('Gửi Zalo đặt in mẫu này', 'Order this design on Zalo')} />
+        </button>
+      </div>
+    </div>
+
+    <p id="cps-preview-note" class="hidden border-b border-amber-500/50 bg-amber-400 px-3 py-1 text-center text-[11px] font-semibold leading-snug text-stone-950 sm:text-xs">
+      🔒 Chế&nbsp;độ xem&nbsp;thử Admin <span class="max-sm:hidden">— Khách&nbsp;hàng chưa thấy trang&nbsp;này cho tới khi bạn bật trong&nbsp;/admin</span><span class="sm:hidden">(khách chưa&nbsp;thấy)</span>
+    </p>
+
+    <!-- ==================== CLOSED / WAITING FOR SETTINGS ==================== -->
+    <section class="cps-closed-only items-center justify-center px-4 py-10">
+      <div class="w-full max-w-lg rounded-3xl border border-rule bg-paper-2 px-5 py-8 text-center shadow-xl sm:px-8">
+        <svg class="mx-auto h-24 w-24" aria-hidden="true"><use href="#cps-icon-oversize-tee"></use></svg>
+        <p class="mt-4 space-y-1.5 text-base font-medium leading-relaxed sm:text-lg">
+          <span class="lang-vi" set:html={formatReadableCopyHtml('Xưởng tự thiết kế 3D đang được ITSME nâng cấp — Mời bạn quay lại kho mẫu sẵn nhé!')} />
+          <span class="lang-en" set:html={formatReadableCopyHtml('Our 3D design studio is getting an upgrade — Please enjoy our ready-made designs meanwhile!')} />
+        </p>
+        <a
+          data-cps-back
+          href={home}
+          class="mt-6 inline-flex items-center gap-2.5 rounded-2xl bg-accent px-6 py-3.5 text-base font-bold text-on-accent shadow-lg transition-opacity hover:opacity-90"
+        >
+          <svg class="h-7 w-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 12H4M11 5l-7 7 7 7"></path>
+          </svg>
+          <span data-cps-copy="backBtn" set:html={t(defaults.backBtnVi, defaults.backBtnEn)} />
+        </a>
+      </div>
+    </section>
+    <div class="cps-loading-only items-center justify-center py-20">
+      <span class="cps-spinner" role="status" aria-label="Đang mở / Loading"></span>
+    </div>
+
+    <!-- ==================== WORKSPACE ==================== -->
+    <div class="cps-work">
+      <!-- Left (desktop): blank, color, print area -->
+      <div class="cps-col cps-left">
+        <section class="cps-panel" data-cps-panel="blank">
+          <h2 class="cps-heading" set:html={t('1. Mẫu áo phôi cotton', '1. Cotton blank')} />
+          <div id="cps-blanks" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1"></div>
+        </section>
+
+        <section class="cps-panel" data-cps-panel="color">
+          <h2 class="cps-heading" set:html={t('2. Màu vải áo', '2. Fabric color')} />
+          <div id="cps-colors" class="flex flex-wrap gap-1.5"></div>
+          <label class="cps-btn mt-2 w-full justify-between px-3 py-2 text-xs font-medium">
+            <span set:html={t('🎨 Tự chọn màu khác', '🎨 Pick any color')} />
+            <input id="cps-color-input" type="color" value="#f4f5f7" class="h-7 w-12 cursor-pointer rounded border border-rule bg-transparent" aria-label="Tự chọn màu vải / Pick any fabric color" />
+          </label>
+        </section>
+
+        <section class="cps-panel cps-zones">
+          <h2 class="cps-heading" set:html={t('3. Vùng in trên áo', '3. Print area')} />
+          <div class="grid grid-cols-2 gap-2">
+            {
+              zones.map((z) => (
+                <button type="button" data-cps-zone={z.id} class="cps-btn cps-zone relative justify-start px-2 py-2.5 text-[13px] font-medium">
+                  <span aria-hidden="true">{z.icon}</span>
+                  <span set:html={t(z.vi, z.en)} />
+                  <span class="cps-dot" title="Đã có hình in / Has a print" />
+                </button>
+              ))
+            }
+          </div>
+        </section>
+      </div>
+
+      <!-- Center: 3D stage + position tools -->
+      <div class="cps-col cps-center">
+        <div class="cps-stage-box">
+          <div id="cps-stage" class="absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+          <div class="cps-stage-loading pointer-events-none absolute inset-0 flex-col items-center justify-center gap-3 text-stone-800">
+            <span class="cps-spinner" aria-hidden="true"></span>
+            <p class="text-sm font-medium" role="status" set:html={t('Đang dựng áo phôi 3D…', 'Building your 3D garment…')} />
+          </div>
+          <div class="cps-stage-failed absolute inset-0 flex-col items-center justify-center gap-3 px-6 text-center text-stone-800">
+            <p class="max-w-xs text-sm font-medium" set:html={t('Áo 3D chưa mở được trên máy này, bạn bấm thử lại giúp ITSME nhé!', 'The 3D garment did not open on this device yet. Please try again!')} />
+            <button id="cps-retry-btn" type="button" class="cps-btn px-5 py-2.5 text-sm font-semibold" set:html={t('↻ Thử lại', '↻ Try again')} />
+          </div>
+
+          <div class="pointer-events-none absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-2">
+            <div class="pointer-events-auto inline-flex gap-1 rounded-xl bg-paper-2/90 p-1 shadow-md" role="group" aria-label="Chế độ thao tác / Interaction mode">
+              <button type="button" data-cps-mode="orbit" class="cps-btn is-active px-2.5 py-1.5 text-xs font-medium">
+                <span aria-hidden="true">🔄</span><span class="sm:hidden" set:html={t('Xoay 3D', 'Rotate')} /><span class="max-sm:hidden" set:html={t('Xoay áo 360°', 'Rotate 360°')} />
+              </button>
+              <button type="button" data-cps-mode="drag-print" class="cps-btn px-2.5 py-1.5 text-xs font-medium">
+                <span aria-hidden="true">✋</span><span class="sm:hidden" set:html={t('Kéo hình', 'Move')} /><span class="max-sm:hidden" set:html={t('Kéo di chuyển hình in', 'Move the print')} />
+              </button>
+            </div>
+            <button id="cps-spin-btn" type="button" aria-pressed="false" class="cps-btn pointer-events-auto px-2.5 py-2 text-xs font-medium shadow-md">
+              <span aria-hidden="true">🔁</span><span set:html={t('Tự xoay', 'Auto spin')} />
+            </button>
+          </div>
+
+          <div class="absolute inset-x-1.5 bottom-1.5 grid grid-cols-4 gap-1 lg:hidden">
+            {
+              zones.map((z) => (
+                <button type="button" data-cps-zone={z.id} class="cps-btn cps-zone relative min-h-10 justify-center px-1 text-[11px] font-semibold shadow-md sm:text-sm">
+                  <span set:html={t(z.shortVi, z.shortEn)} />
+                  <span class="cps-dot" />
+                </button>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="cps-tabs grid grid-cols-4 gap-1 lg:hidden" role="group" aria-label="Công cụ / Tools">
+          {
+            tabs.map((tab) => (
+              <button type="button" data-cps-tab={tab.id} class="cps-btn min-h-12 flex-col justify-center gap-0 px-0.5 py-1 text-[11px] font-semibold leading-tight sm:text-sm">
+                <span class="text-base leading-none" aria-hidden="true">{tab.icon}</span>
+                <span set:html={t(tab.vi, tab.en)} />
+              </button>
+            ))
+          }
+        </div>
+
+        <section class="cps-panel cps-adjust" data-cps-panel="adjust">
+          <p id="cps-adjust-hint" class="mb-2 text-xs text-muted" set:html={t('Chọn một hình trong kho để đặt lên vùng in đang chọn.', 'Pick a print from the library to place it on this area.')} />
+          <fieldset id="cps-adjust" class="min-w-0" disabled>
+            <div class="flex flex-wrap gap-1.5">
+              {
+                presets.map((p) => (
+                  <button type="button" data-cps-preset={p.position} data-for={p.zones} class="cps-btn px-3 py-2 text-xs font-medium" set:html={t(p.vi, p.en)} />
+                ))
+              }
+              <button id="cps-clear-btn" type="button" class="cps-btn px-3 py-2 text-xs font-medium text-rose-400" set:html={t('✕ Xóa hình vùng này', '✕ Remove print here')} />
+            </div>
+            <div class="mt-2.5 grid gap-x-5 gap-y-2 sm:grid-cols-3">
+              {
+                sliders.map((s) => (
+                  <label class="block text-xs font-medium">
+                    <span class="flex justify-between gap-2">
+                      <span set:html={t(s.vi, s.en)} />
+                      <output id={`cps-${s.id}-out`} class="tabular-nums text-muted" />
+                    </span>
+                    <input id={`cps-${s.id}`} type="range" min={s.min} max={s.max} step="1" class="cps-range" />
+                  </label>
+                ))
+              }
+            </div>
+          </fieldset>
+        </section>
+      </div>
+
+      <!-- Right: print library -->
+      <section class="cps-col cps-panel cps-library" data-cps-panel="prints">
+        <h2 class="cps-heading flex items-baseline justify-between gap-2">
+          <span set:html={t('Kho hình in ấn', 'Print library')} />
+          <span id="cps-print-count" class="text-xs font-normal text-muted"></span>
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          <input
+            id="cps-search"
+            type="search"
+            autocomplete="off"
+            data-placeholder-vi="Tìm mã hoặc từ khóa…"
+            data-placeholder-en="Search code or keyword…"
+            placeholder="Tìm mã hoặc từ khóa…"
+            aria-label="Tìm hình in / Search prints"
+            class="min-h-10 min-w-0 flex-[1_1_9rem] rounded-xl border border-rule bg-paper px-3 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none lg:text-sm"
+          />
+          <select
+            id="cps-style"
+            aria-label="Lọc phong cách / Filter by style"
+            class="min-h-10 min-w-0 flex-[1_1_8rem] cursor-pointer rounded-xl border border-rule bg-paper px-2 text-base text-ink focus:border-accent focus:outline-none lg:text-sm"
+          ></select>
+        </div>
+        <label id="cps-upload" class="cps-btn mt-2 hidden w-full justify-center border-dashed px-3 py-2 text-center text-xs font-semibold">
+          <span set:html={t('📤 Thử ảnh từ máy bạn (chỉ xem trên máy)', '📤 Try your own picture (stays on your device)')} />
+          <input id="cps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
+        </label>
+        <div id="cps-prints" class="cps-print-grid mt-2.5"></div>
+        <p id="cps-prints-empty" class="hidden px-3 py-6 text-center text-sm text-muted"></p>
+      </section>
+    </div>
+  </div>
+</Layout>
+
+<style is:global>
+  #cps-root {
+    --cps-head: 3.6rem; /* site header, measured by the script */
+    --cps-fabric: #f4f5f7;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--cps-head));
+  }
+  #cps-root[data-state='open'] {
+    height: max(37rem, calc(100dvh - var(--cps-head)));
+  }
+  .cps-topbar {
+    position: sticky;
+    top: var(--cps-head);
+    z-index: 20;
+  }
+
+  #cps-root .cps-open-only,
+  #cps-root .cps-closed-only,
+  #cps-root .cps-loading-only,
+  #cps-root .cps-work,
+  #cps-root .cps-stage-loading,
+  #cps-root .cps-stage-failed {
+    display: none;
+  }
+  #cps-root[data-state='open'] .cps-open-only,
+  #cps-root[data-state='closed'] .cps-closed-only,
+  #cps-root[data-state='loading'] .cps-loading-only,
+  #cps-root[data-stage='loading'] .cps-stage-loading,
+  #cps-root[data-stage='failed'] .cps-stage-failed {
+    display: flex;
+  }
+  #cps-root .cps-closed-only,
+  #cps-root .cps-loading-only {
+    flex: 1;
+  }
+
+  /* A full-screen tool: the floating promo widgets of the shop would cover it. Their pop-ups still work. */
+  body:has(#cps-root[data-state='open'])
+    :is(#itsme-survey-dock, #itsme-promo-dock, #itsme-promo-toast, #itsme-promo-toast-tab, #lucky-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #itsme-tone-dots) {
+    display: none !important;
+  }
+
+  /* ---------- Phones and tablets: garment on top, one tool at a time below ---------- */
+  #cps-root[data-state='open'] .cps-work {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-height: 0;
+    padding: 0.4rem;
+  }
+  .cps-left,
+  .cps-center {
+    display: contents;
+  }
+  .cps-stage-box {
+    position: relative;
+    order: 1;
+    flex: 0 0 auto;
+    height: 48dvh;
+    min-height: 300px;
+    overflow: hidden;
+    border: 1px solid var(--color-rule);
+    border-radius: 1rem;
+    /* Mid gray in every color mode, so black and white fabric both stand out */
+    background: radial-gradient(circle at 50% 38%, #dbe0e7, #a9b2bf);
+  }
+  .cps-tabs {
+    order: 2;
+  }
+  .cps-panel {
+    order: 3;
+    border: 1px solid var(--color-rule);
+    border-radius: 1rem;
+    background-color: var(--color-paper-2);
+    padding: 0.75rem;
+  }
+  .cps-heading {
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  @media (max-width: 1023.98px) {
+    .cps-panel {
+      display: none;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    #cps-root[data-tab='blank'] [data-cps-panel='blank'],
+    #cps-root[data-tab='color'] [data-cps-panel='color'],
+    #cps-root[data-tab='prints'] [data-cps-panel='prints'],
+    #cps-root[data-tab='adjust'] [data-cps-panel='adjust'] {
+      display: block;
+    }
+    .cps-panel .cps-heading {
+      display: none;
+    }
+  }
+
+  /* ---------- Computers: 3 columns, each scrolls on its own ---------- */
+  @media (min-width: 1024px) {
+    #cps-root[data-state='open'] .cps-work {
+      display: grid;
+      grid-template-columns: clamp(16.5rem, 17vw, 24rem) minmax(0, 1fr) clamp(18.5rem, 21vw, 38rem);
+      gap: 0.75rem;
+      padding: 0.75rem;
+    }
+    .cps-left,
+    .cps-center {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-height: 0;
+    }
+    .cps-left,
+    .cps-library {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    /* Always in view, however long the lists above it are */
+    .cps-zones {
+      position: sticky;
+      bottom: 0;
+      box-shadow: 0 -8px 18px rgb(15 23 42 / 0.14);
+    }
+    .cps-left > *,
+    .cps-adjust {
+      flex-shrink: 0;
+    }
+    .cps-stage-box {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+    }
+  }
+
+  /* ---------- Controls ---------- */
+  .cps-btn {
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.75rem;
+    background-color: var(--color-paper);
+    transition:
+      border-color 150ms,
+      background-color 150ms;
+  }
+  .cps-btn.hidden {
+    display: none;
+  }
+  .cps-btn.flex-col {
+    gap: 0.15rem;
+  }
+  .cps-btn:hover,
+  .cps-btn:focus-within {
+    border-color: var(--color-accent);
+  }
+  .cps-btn.is-active {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .cps-btn:disabled,
+  fieldset:disabled .cps-btn,
+  .cps-print[aria-busy='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .cps-swatch {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex-shrink: 0;
+    border: 1px solid rgb(120 130 145 / 0.6);
+    border-radius: 999px;
+  }
+  .cps-dot {
+    display: none;
+    width: 0.55rem;
+    height: 0.55rem;
+    flex-shrink: 0;
+    margin-left: auto;
+    border-radius: 999px;
+    background-color: #22c55e;
+    box-shadow: 0 0 0 2px #ffffff;
+  }
+  .cps-zone.has-print .cps-dot {
+    display: block;
+  }
+  .cps-zone.relative .cps-dot {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+  }
+  .cps-range {
+    width: 100%;
+    height: 1.75rem;
+    cursor: pointer;
+    accent-color: var(--color-accent);
+  }
+  .cps-print-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: 0.5rem;
+  }
+  .cps-print {
+    cursor: pointer;
+    overflow: hidden;
+    border: 2px solid var(--color-rule);
+    border-radius: 0.75rem;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    text-align: center;
+  }
+  .cps-print:hover,
+  .cps-print.is-active {
+    border-color: var(--color-accent);
+  }
+  .cps-print.is-active {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+  /* Two mid grays: white prints and black prints are both visible on them */
+  .cps-print-pic {
+    display: block;
+    aspect-ratio: 1;
+    padding: 0.35rem;
+    background: repeating-conic-gradient(#b3bac4 0% 25%, #c9ced6 0% 50%) 0 0 / 1rem 1rem;
+  }
+  .cps-print-pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .cps-print-name {
+    display: block;
+    overflow: hidden;
+    padding: 0.25rem 0.3rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cps-spinner {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 4px solid rgb(100 116 139 / 0.35);
+    border-top-color: var(--color-accent);
+    border-radius: 999px;
+    animation: cpsSpin 0.9s linear infinite;
+  }
+  @keyframes cpsSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>
+
+<script>
+  import printsData from '../data/prints.json';
+  import { DEFAULT_SHIRT_COLORS, type PrintZoneId, type ShirtColorOption } from '../config/site';
+  import { findStyleMeta, getStyleSlug } from '../data/styles';
+  import type { PrintGraphicItem } from '../types';
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import type {
+    ItsmeGarment3DStudio,
+    PrintAsset3D,
+    PrintPresetPosition,
+    PrintTransform3D,
+  } from '../utils/garment-3d-studio';
+  import {
+    applyStudioCopy,
+    bilingualHtml,
+    isStudioPreview,
+    loadPrintImage,
+    resolveStudioConfig,
+    resolveStudioReturnUrl,
+  } from '../utils/print-studio';
+  import {
+    getPrintImageCandidates,
+    mergePrintsWithLiveOverrides,
+    normalizePrintCode,
+    type PrintLibraryItem,
+  } from '../utils/prints';
+  import { providerOfUrl } from '../utils/url';
+
+  const OWN_CODE = 'OWN';
+  /** How long to wait for the live settings before treating the studio as closed */
+  const SETTINGS_WAIT_MS = 5000;
+  const HEX = /^#[0-9a-f]{6}$/i;
+
+  const plain = (s: string) =>
+    String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
+  const isEn = () => document.documentElement.dataset.lang === 'en';
+  const say = (vi: string, en: string) => (window as any).__ITSME_SHOW_TOAST__?.(isEn() ? en : vi);
+
+  function setupPrintStudio() {
+    const page = document.getElementById('cps-root');
+    if (!page || page.dataset.bound === 'true') return;
+    page.dataset.bound = 'true';
+    const root = page;
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const all = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
+
+    const params = new URLSearchParams(window.location.search);
+    const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__;
+    const storage = () => liveConfig()?.storage || null;
+
+    let cfg = resolveStudioConfig(liveConfig());
+    let colors: ShirtColorOption[] = DEFAULT_SHIRT_COLORS;
+    let library: PrintLibraryItem[] = [];
+    let shownSettings = '';
+
+    // What the customer chose; empty = follow the settings
+    let pickedBlank = params.get('blank') || '';
+    let pickedColor = '';
+    let pendingPrint = normalizePrintCode(params.get('print'));
+    let zone: PrintZoneId = 'front';
+    let mode: 'orbit' | 'drag-print' = 'orbit';
+
+    let engine: ItsmeGarment3DStudio | null = null;
+    let engineStarting = false;
+    let gone = false;
+    const ownPrints: Array<{ asset: PrintAsset3D; thumb: string }> = [];
+    const loadedImages = new Map<string, HTMLImageElement>();
+    const requests: Partial<Record<PrintZoneId, number>> = {};
+
+    const currentBlank = () =>
+      cfg.blanks.find((b) => b.id === pickedBlank) ||
+      cfg.blanks.find((b) => b.shapeType === pickedBlank) ||
+      cfg.blanks.find((b) => b.id === cfg.defaultBlankId) ||
+      cfg.blanks[0];
+    const currentHex = () => {
+      const hex = pickedColor || currentBlank().defaultColorHex;
+      return HEX.test(hex) ? hex.toLowerCase() : '#f4f5f7';
+    };
+    const paletteColor = () => colors.find((c) => c.hex.toLowerCase() === currentHex());
+    const colorName = () => paletteColor()?.nameVi || `Tự chọn (${currentHex().toUpperCase()})`;
+
+    // ==================== The way back ====================
+
+    const backLinks = all('[data-cps-back]') as HTMLAnchorElement[];
+    const updateBackLinks = () => {
+      const url = resolveStudioReturnUrl(root.dataset.home);
+      backLinks.forEach((link) => (link.href = url));
+    };
+    updateBackLinks();
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || ev.isComposing) return;
+      const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal'];
+      if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el?.matches('textarea, select, input:not([type="range"]):not([type="file"])')) {
+        el.blur(); // the next ESC leaves the page
+        return;
+      }
+      updateBackLinks();
+      backLinks[0]?.click();
+    };
+    // Capture phase: seen before a pop-up closes itself on the same key press
+    window.addEventListener('keydown', onKeyDown, true);
+
+    const measureHeader = () => {
+      const header = document.querySelector<HTMLElement>('header');
+      if (header?.offsetHeight) root.style.setProperty('--cps-head', `${header.offsetHeight}px`);
+    };
+    measureHeader();
+    window.addEventListener('resize', measureHeader);
+
+    // ==================== 3D garment ====================
+
+    async function startEngine() {
+      if (engine || engineStarting || gone) return;
+      engineStarting = true;
+      root.dataset.stage = 'loading';
+      try {
+        const { ItsmeGarment3DStudio } = await import('../utils/garment-3d-studio');
+        if (gone) return;
+        engine = new ItsmeGarment3DStudio($('cps-stage'), {
+          blendStrength: cfg.realisticBlendStrength,
+          onTransformChange: () => syncControls(),
+          onActiveZoneChange: (next) => {
+            zone = next;
+            syncControls();
+          },
+        });
+        void engine.setBlankType(currentBlank());
+        engine.setFabricColor(currentHex());
+        engine.setInteractionMode(mode);
+        await engine.init();
+        if (gone) return;
+        root.dataset.stage = 'ready';
+        engine.focusZone(zone);
+        placePendingPrint();
+      } catch (err) {
+        console.warn('[print-studio] 3D is unavailable', err);
+        engine?.dispose();
+        engine = null;
+        root.dataset.stage = 'failed';
+      } finally {
+        engineStarting = false;
+        syncControls();
+      }
+    }
+    $('cps-retry-btn').addEventListener('click', startEngine);
+
+    function setMode(next: typeof mode) {
+      mode = next;
+      engine?.setInteractionMode(mode);
+      all('[data-cps-mode]').forEach((b) => setActive(b, b.dataset.cpsMode === mode));
+      if (mode === 'drag-print') setSpin(false);
+    }
+
+    function setSpin(on: boolean) {
+      engine?.setAutoSpin(on);
+      setActive($('cps-spin-btn'), on);
+    }
+
+    function setActive(btn: HTMLElement, on: boolean) {
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+
+    function selectZone(next: PrintZoneId) {
+      zone = next;
+      setSpin(false);
+      engine?.focusZone(next);
+      syncControls();
+    }
+
+    // ==================== Prints ====================
+
+    function placePrint(target: PrintZoneId, asset: PrintAsset3D) {
+      if (!engine) {
+        say('Áo 3D đang mở, bạn chờ một chút rồi chọn lại hình nhé!', 'The 3D garment is still opening, please pick the print again in a moment!');
+        return;
+      }
+      engine.setZonePrint(target, asset, { blendStrength: cfg.realisticBlendStrength });
+      setMode('drag-print');
+      selectZone(target);
+    }
+
+    async function usePrint(print: PrintLibraryItem) {
+      const target = zone;
+      const request = (requests[target] = (requests[target] || 0) + 1);
+      const tile = root.querySelector(`[data-cps-print="${print.code}"]`);
+      tile?.setAttribute('aria-busy', 'true');
+      try {
+        const image = loadedImages.get(print.code) || (await loadPrintImage(print, storage()));
+        loadedImages.set(print.code, image);
+        // A later tap on the same area wins
+        if (!gone && request === requests[target]) placePrint(target, { code: print.code, title: print.title, image });
+      } catch {
+        if (!gone) say('Hình này đang tải hơi lâu, bạn thử lại hoặc chọn hình khác nhé!', 'This print is slow to load, please try again or pick another one!');
+      } finally {
+        tile?.removeAttribute('aria-busy');
+      }
+    }
+
+    /** The print named in ?print=, once both the garment and the library have it */
+    function placePendingPrint() {
+      if (!pendingPrint || root.dataset.stage !== 'ready') return;
+      const print = library.find((p) => normalizePrintCode(p.code) === pendingPrint);
+      if (!print) return;
+      pendingPrint = '';
+      zone = 'front';
+      void usePrint(print);
+    }
+
+    async function useOwnPicture(file: File) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const draw = (maxSide: number) => {
+          const ratio = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+          canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return canvas;
+        };
+        const asset: PrintAsset3D = { code: `${OWN_CODE}-${ownPrints.length + 1}`, title: file.name, image: draw(1600) };
+        ownPrints.unshift({ asset, thumb: draw(240).toDataURL('image/png') });
+        requests[zone] = (requests[zone] || 0) + 1; // a library print still loading must not replace this one
+        renderLibrary();
+        placePrint(zone, asset);
+      } catch {
+        say('Ảnh này chưa mở được, bạn chọn ảnh PNG, JPG hoặc WebP nhé!', 'This picture could not be opened, please choose a PNG, JPG or WebP!');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    // ==================== Lists ====================
+
+    function renderBlanks() {
+      const current = currentBlank();
+      $('cps-blanks').replaceChildren(
+        ...cfg.blanks.map((blank) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cps-btn w-full px-2 py-1.5 text-left';
+          setActive(btn, blank === current);
+          btn.innerHTML = `
+            <svg class="h-10 w-10 shrink-0" aria-hidden="true"><use></use></svg>
+            <span class="min-w-0">
+              <span class="block text-xs font-semibold leading-tight sm:text-sm">${bilingualHtml(blank.nameVi, blank.nameEn)}</span>
+              <span class="mt-0.5 block text-[10.5px] leading-snug opacity-80 max-lg:line-clamp-2">${bilingualHtml(blank.fabricNoteVi, blank.fabricNoteEn)}</span>
+            </span>`;
+          btn.querySelector('use')!.setAttribute('href', `#cps-icon-${blank.shapeType}`);
+          if (/^https?:\/\//i.test(blank.previewImageUrl || '')) {
+            const img = new Image();
+            img.alt = '';
+            img.className = 'h-10 w-10 shrink-0 object-contain';
+            img.onload = () => btn.querySelector('svg')?.replaceWith(img);
+            img.src = blank.previewImageUrl!;
+          }
+          btn.addEventListener('click', () => {
+            pickedBlank = blank.id;
+            applyGarment();
+          });
+          return btn;
+        }),
+      );
+    }
+
+    function renderColors() {
+      const active = paletteColor();
+      $('cps-colors').replaceChildren(
+        ...colors.map((color) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cps-btn px-2 py-1.5 text-xs font-medium';
+          setActive(btn, color === active);
+          btn.innerHTML = `<span class="cps-swatch"></span>${bilingualHtml(color.nameVi, color.nameEn)}`;
+          btn.querySelector<HTMLElement>('.cps-swatch')!.style.backgroundColor = color.hex;
+          btn.addEventListener('click', () => {
+            pickedColor = color.hex;
+            applyGarment();
+          });
+          return btn;
+        }),
+      );
+      $<HTMLInputElement>('cps-color-input').value = currentHex();
+    }
+
+    /** Shows the chosen garment and color everywhere: 3D, icons and lists. */
+    function applyGarment() {
+      const blank = currentBlank();
+      root.style.setProperty('--cps-fabric', currentHex());
+      engine?.setFabricColor(currentHex());
+      void engine?.setBlankType(blank);
+      all('[data-cps-zone]').forEach((btn) => {
+        const id = btn.dataset.cpsZone as PrintZoneId;
+        const allowed = blank.zones.includes(id);
+        (btn as HTMLButtonElement).disabled = !allowed;
+        if (!allowed) engine?.clearZonePrint(id);
+      });
+      if (!blank.zones.includes(zone)) selectZone(blank.zones[0]);
+      renderBlanks();
+      renderColors();
+      syncControls();
+    }
+
+    const searchInput = $<HTMLInputElement>('cps-search');
+    const styleSelect = $<HTMLSelectElement>('cps-style');
+
+    function renderStyleFilter() {
+      const chosen = styleSelect.value;
+      const styles = new Map(library.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
+      const label = (raw: string) => (isEn() ? findStyleMeta(raw)?.en : findStyleMeta(raw)?.vi) || raw;
+      styleSelect.replaceChildren(
+        new Option(isEn() ? 'All styles' : 'Mọi phong cách', ''),
+        ...[...styles].map(([slug, raw]) => new Option(label(raw), slug)),
+      );
+      styleSelect.value = styles.has(chosen) ? chosen : '';
+      styleSelect.classList.toggle('hidden', styles.size < 2);
+      searchInput.placeholder = (isEn() ? searchInput.dataset.placeholderEn : searchInput.dataset.placeholderVi) || '';
+    }
+
+    const searchText = (p: PrintLibraryItem) => {
+      const styles = p.categories.flatMap((c) => [c, findStyleMeta(c)?.vi || '', findStyleMeta(c)?.en || '']);
+      const codes = `${p.code} ${p.parentCode}`;
+      return plain([codes, codes.replace(/-0+(?=\d)/g, '-'), p.title, ...(p.keywords || []), ...styles].join(' '));
+    };
+
+    function printTile(code: string, name: string, img: HTMLImageElement, onPick: () => void) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cps-print';
+      btn.dataset.cpsPrint = code;
+      btn.title = name;
+      const pic = document.createElement('span');
+      pic.className = 'cps-print-pic';
+      img.alt = name;
+      pic.append(img);
+      const caption = document.createElement('span');
+      caption.className = 'cps-print-name';
+      caption.textContent = name;
+      btn.append(pic, caption);
+      btn.addEventListener('click', onPick);
+      return btn;
+    }
+
+    function renderLibrary() {
+      const words = plain(searchInput.value).split(/\s+/).filter(Boolean);
+      const style = styleSelect.value;
+      const found = library.filter((p) => {
+        if (style && !p.categories.some((c) => getStyleSlug(c) === style)) return false;
+        const text = words.length ? searchText(p) : '';
+        return words.every((w) => text.includes(w));
+      });
+
+      const own = ownPrints.map(({ asset, thumb }) => {
+        const img = new Image();
+        img.src = thumb;
+        return printTile(asset.code, isEn() ? 'Your picture' : 'Ảnh của bạn', img, () => placePrint(zone, asset));
+      });
+      const tiles = found.map((p) => {
+        const first = getPrintImageCandidates(p, storage(), 360)[0];
+        const img = new Image();
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.dataset.multiCdnImg = '';
+        img.dataset.width = '360';
+        img.dataset.cldSrc = providerOfUrl(p.src) === 'cloudinary' ? p.src : '';
+        img.dataset.driveId = p.driveId || '';
+        img.dataset.r2Key = p.r2Key || '';
+        if (first) img.src = first.url;
+        return printTile(p.code, p.code, img, () => void usePrint(p));
+      });
+      const grid = $('cps-prints');
+      grid.replaceChildren(...own, ...tiles);
+      applyMultiCdnToContainer(grid, storage());
+
+      $('cps-print-count').innerHTML = found.length ? bilingualHtml(`${found.length} hình`, `${found.length} prints`) : '';
+      const empty = $('cps-prints-empty');
+      empty.classList.toggle('hidden', found.length > 0 || (own.length > 0 && !library.length));
+      empty.innerHTML = library.length
+        ? bilingualHtml('Chưa có hình khớp, bạn thử từ khóa khác nhé!', 'No match yet, please try another keyword!')
+        : bilingualHtml('Kho hình in đang được ITSME cập nhật, bạn ghé lại sau ít hôm nhé!', 'ITSME is filling the print library, please check back soon!');
+      syncControls();
+    }
+
+    // ==================== Controls ====================
+
+    const sliders = {
+      scale: $<HTMLInputElement>('cps-scale'),
+      rotation: $<HTMLInputElement>('cps-rotation'),
+      blend: $<HTMLInputElement>('cps-blend'),
+    };
+
+    /** Buttons, dots and sliders follow the 3D garment. */
+    function syncControls() {
+      const design = engine?.getDesign();
+      all('[data-cps-zone]').forEach((btn) => {
+        const id = btn.dataset.cpsZone as PrintZoneId;
+        setActive(btn, id === zone);
+        btn.classList.toggle('has-print', Boolean(design?.[id].length));
+      });
+      all('[data-cps-preset]').forEach((btn) => btn.classList.toggle('hidden', !btn.dataset.for!.split(' ').includes(zone)));
+
+      const layer = design?.[zone].length ? engine!.getActiveLayer() : null;
+      $<HTMLFieldSetElement>('cps-adjust').disabled = !layer;
+      $('cps-adjust-hint').classList.toggle('hidden', Boolean(layer));
+      const values = {
+        scale: Math.round((layer?.transform.scale ?? 0.4) * 100),
+        rotation: Math.round(layer?.transform.rotationDeg ?? 0),
+        blend: Math.round((layer?.transform.blendStrength ?? cfg.realisticBlendStrength) * 100),
+      };
+      for (const key of ['scale', 'rotation', 'blend'] as const) {
+        sliders[key].value = String(values[key]);
+        $(`cps-${key}-out`).textContent = `${values[key]}${key === 'rotation' ? '°' : '%'}`;
+      }
+      const placed = new Set(design?.[zone].map((l) => l.asset.code));
+      all('[data-cps-print]').forEach((tile) => setActive(tile, placed.has(tile.dataset.cpsPrint!)));
+    }
+
+    const bindSlider = (key: keyof typeof sliders, toTransform: (value: number) => Partial<PrintTransform3D>) =>
+      sliders[key].addEventListener('input', () => {
+        engine?.updateActiveTransform(toTransform(Number(sliders[key].value)));
+        syncControls();
+      });
+    bindSlider('scale', (v) => ({ scale: v / 100 }));
+    bindSlider('rotation', (v) => ({ rotationDeg: v }));
+    bindSlider('blend', (v) => ({ blendStrength: v / 100 }));
+
+    all('[data-cps-zone]').forEach((b) => b.addEventListener('click', () => selectZone(b.dataset.cpsZone as PrintZoneId)));
+    all('[data-cps-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.cpsMode as typeof mode)));
+    all('[data-cps-preset]').forEach((b) =>
+      b.addEventListener('click', () => {
+        engine?.applyPresetPosition(zone, b.dataset.cpsPreset as PrintPresetPosition);
+        selectZone(zone);
+      }),
+    );
+    const showTab = (tab: string) => {
+      root.dataset.tab = tab;
+      all('[data-cps-tab]').forEach((b) => setActive(b, b.dataset.cpsTab === tab));
+    };
+    all('[data-cps-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.cpsTab!)));
+    showTab('prints');
+
+    $('cps-spin-btn').addEventListener('click', () => {
+      const on = $('cps-spin-btn').getAttribute('aria-pressed') !== 'true';
+      if (on) setMode('orbit');
+      setSpin(on);
+    });
+    $('cps-clear-btn').addEventListener('click', () => {
+      requests[zone] = (requests[zone] || 0) + 1;
+      engine?.clearZonePrint(zone);
+      syncControls();
+    });
+
+    const colorInput = $<HTMLInputElement>('cps-color-input');
+    colorInput.addEventListener('input', () => {
+      pickedColor = colorInput.value;
+      root.style.setProperty('--cps-fabric', currentHex());
+      engine?.setFabricColor(currentHex());
+    });
+    colorInput.addEventListener('change', () => {
+      pickedColor = colorInput.value;
+      applyGarment();
+      colorInput.blur();
+    });
+
+    searchInput.addEventListener('input', renderLibrary);
+    styleSelect.addEventListener('change', renderLibrary);
+    const uploadInput = $<HTMLInputElement>('cps-upload-input');
+    uploadInput.addEventListener('change', () => {
+      const file = uploadInput.files?.[0];
+      uploadInput.value = '';
+      if (file) void useOwnPicture(file);
+    });
+
+    // ==================== Save and order ====================
+
+    const saveBtn = $<HTMLButtonElement>('cps-save-btn');
+    saveBtn.addEventListener('click', async () => {
+      if (!engine || root.dataset.stage !== 'ready') return;
+      saveBtn.disabled = true;
+      try {
+        const dataUrl = await engine.captureSnapshotDataUrl(
+          'front-back-collage',
+          `itsme.style  •  ${currentBlank().nameVi}  •  ${colorName()}`,
+        );
+        const blobUrl = URL.createObjectURL(await (await fetch(dataUrl)).blob());
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = `ITSME-thiet-ke-${currentBlank().id}.jpg`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+        say('✓ Đã lưu ảnh thiết kế, bạn gửi kèm ảnh này qua Zalo nhé!', '✓ Picture saved, please attach it in Zalo!');
+      } catch {
+        say('Ảnh chưa lưu được, bạn thử lại giúp ITSME nhé!', 'The picture was not saved, please try again!');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    $('cps-zalo-btn').addEventListener('click', async () => {
+      const design = engine?.getDesign();
+      const printsOf = (id: PrintZoneId) =>
+        design?.[id].map((l) => (l.asset.code.startsWith(OWN_CODE) ? 'Ảnh riêng của mình (gửi kèm)' : l.asset.code)).join(' + ') || 'Không in';
+      const values: Record<string, string> = {
+        blank: currentBlank().nameVi,
+        color: colorName(),
+        front: printsOf('front'),
+        back: printsOf('back'),
+        leftSleeve: printsOf('left-sleeve'),
+        rightSleeve: printsOf('right-sleeve'),
+      };
+      const message = cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+      (window as any).__ITSME_TRACK__?.('zalo_click', { label: 'Xưởng tự thiết kế 3D' });
+      try {
+        await navigator.clipboard.writeText(message);
+        say('✓ Đã chép sẵn mẫu thiết kế — bạn chỉ cần dán vào Zalo!', '✓ Your design is copied — just paste it into Zalo!');
+      } catch {
+        // Zalo still opens
+      }
+      const zaloUrl = liveConfig()?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl;
+      window.setTimeout(() => window.open(zaloUrl, '_blank', 'noopener,noreferrer'), 350);
+    });
+
+    // ==================== Settings from /admin ====================
+
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const robotsWhenOpen = robots?.content || '';
+
+    function setState(state: 'loading' | 'open' | 'closed') {
+      root.dataset.state = state;
+      // Search engines must not list a page that only says "being upgraded".
+      if (robots) robots.content = state === 'closed' ? 'noindex' : robotsWhenOpen;
+      $('cps-preview-note').classList.toggle('hidden', state !== 'open' || cfg.studioPageEnabled);
+      if (state === 'open') void startEngine();
+    }
+
+    let settingsWaitOver = false;
+    function applySettings() {
+      const live = liveConfig();
+      cfg = resolveStudioConfig(live);
+      const liveColors = live?.studio?.colors;
+      colors = (Array.isArray(liveColors) ? liveColors : []).filter((c: any) => HEX.test(c?.hex) && c.nameVi);
+      if (!colors.length) colors = DEFAULT_SHIRT_COLORS;
+
+      // The same settings are broadcast several times: lists are rebuilt only when something changed.
+      const settings = JSON.stringify([cfg, colors]);
+      if (settings !== shownSettings) {
+        shownSettings = settings;
+        const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
+        library = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode }).filter(
+          (p) => p.r2Key || p.src || p.driveId,
+        );
+        applyStudioCopy(root, cfg);
+        $('cps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
+        const wanted = params.get('color') || '';
+        const wantedHex = HEX.test(`#${wanted.replace(/^#/, '')}`) ? `#${wanted.replace(/^#/, '')}` : '';
+        pickedColor ||= colors.find((c) => c.id === wanted)?.hex || wantedHex;
+        applyGarment();
+        renderStyleFilter();
+        renderLibrary();
+        placePendingPrint();
+      } else {
+        applyMultiCdnToContainer($('cps-prints'), storage());
+      }
+
+      const known = Boolean(live?.fetchedAt) || settingsWaitOver;
+      setState(cfg.studioPageEnabled || isStudioPreview() ? 'open' : known ? 'closed' : 'loading');
+    }
+
+    const onLangChange = () => {
+      renderStyleFilter();
+      renderLibrary();
+    };
+    window.addEventListener('itsme:config-updated', applySettings);
+    window.addEventListener('itsme:lang-change', onLangChange);
+    const settingsTimer = window.setTimeout(() => {
+      settingsWaitOver = true;
+      applySettings();
+    }, SETTINGS_WAIT_MS);
+    applySettings();
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        gone = true;
+        window.clearTimeout(settingsTimer);
+        window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('resize', measureHeader);
+        window.removeEventListener('itsme:config-updated', applySettings);
+        window.removeEventListener('itsme:lang-change', onLangChange);
+        engine?.dispose();
+        engine = null;
+      },
+      { once: true },
+    );
+  }
+
+  setupPrintStudio();
+  document.addEventListener('astro:page-load', setupPrintStudio);
+</script>

@@ -1,0 +1,119 @@
+/**
+ * Shared by everything that belongs to the print studio (page /tu-thiet-ke, card #1 of the home page, shirt detail page):
+ * live settings, admin preview, texts edited in /admin, the way back, and loading a print for a canvas.
+ */
+import {
+  DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG,
+  type BlankGarmentPreset,
+  type CustomPrintStudioConfig,
+  type PrintZoneId,
+} from '../config/site';
+import type { PrintGraphicItem } from '../types';
+import { loadImageWithCorsFailover } from './cdn-failover';
+import { getPrintImageCandidates } from './prints';
+import { formatVietnameseInlineHtml } from './readable-copy';
+import type { StorageRuntimeConfig } from './url';
+
+export const STUDIO_PATH = '/tu-thiet-ke';
+export const PREVIEW_PARAM = 'previewStudio';
+
+const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
+const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
+const ALL_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
+
+/** Live settings on top of the defaults. A missing, empty or mistyped value never replaces its default, so switches stay off. */
+export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
+  const live = liveConfig?.customPrintStudio;
+  const merged: any = { ...DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG };
+  if (live && typeof live === 'object') {
+    for (const [key, fallback] of Object.entries(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG)) {
+      const value = live[key];
+      if (value && typeof value === typeof fallback) merged[key] = value;
+      else if (value === false && typeof fallback === 'boolean') merged[key] = false;
+    }
+  }
+  const usable = (list: unknown): BlankGarmentPreset[] =>
+    (Array.isArray(list) ? list : [])
+      .filter((b) => b?.id && b.shapeType && b.enabled !== false)
+      .map((b) => ({ ...b, zones: b.zones?.length ? b.zones : ALL_ZONES }));
+  const blanks = usable(merged.blanks);
+  merged.blanks = blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks);
+  return merged;
+}
+
+/** The owner tests the hidden studio: logged in to /admin on this browser, or ?previewStudio=1 in the address. */
+export function isStudioPreview(): boolean {
+  if (new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1') return true;
+  try {
+    return Boolean(localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY));
+  } catch {
+    return false;
+  }
+}
+
+/** Both languages as safe HTML; the page shows the one in use. Vietnamese compound words never break across lines. */
+export function bilingualHtml(vi: string, en: string): string {
+  return `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en || vi)}</span>`;
+}
+
+/** Fills every [data-cps-copy="cardTitle"] with cardTitleVi / cardTitleEn of the settings. */
+export function applyStudioCopy(container: ParentNode, cfg: CustomPrintStudioConfig): void {
+  container.querySelectorAll<HTMLElement>('[data-cps-copy]').forEach((el) => {
+    const key = el.dataset.cpsCopy;
+    const { [`${key}Vi`]: vi, [`${key}En`]: en } = cfg as any;
+    const html = bilingualHtml(vi, en);
+    if (vi && el.innerHTML !== html) el.innerHTML = html;
+  });
+}
+
+/** Address on this site as a path, or '' for anything that leads elsewhere (or back to the studio itself). */
+function safeLocalPath(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.startsWith('/')) return '';
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.origin !== window.location.origin || url.pathname.startsWith(STUDIO_PATH)) return '';
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return '';
+  }
+}
+
+/** Where "back" leads: ?from= first, then the gallery page the visitor came from, then the home page. */
+export function resolveStudioReturnUrl(home = '/'): string {
+  const from = safeLocalPath(new URLSearchParams(window.location.search).get('from'));
+  if (from) return from;
+  try {
+    const state = JSON.parse(sessionStorage.getItem(RETURN_STATE_KEY) || 'null');
+    return safeLocalPath(state?.returnUrl) || safeLocalPath(sessionStorage.getItem(LAST_GALLERY_URL_KEY)) || home;
+  } catch {
+    return home;
+  }
+}
+
+/** A print ready for canvas and WebGL (CORS), from the first storage that answers. */
+export async function loadPrintImage(
+  print: Pick<PrintGraphicItem, 'src' | 'r2Key' | 'driveId'>,
+  storage?: StorageRuntimeConfig | null,
+): Promise<HTMLImageElement> {
+  const candidates = getPrintImageCandidates(print, storage, 1600);
+  // Only an address the storage failover cannot build by itself (no key, not Cloudinary)
+  const plainUrl = candidates.find((c) => c.url === print.src && c.provider !== 'cloudinary')?.url;
+  try {
+    const { img } = await loadImageWithCorsFailover({
+      cloudinaryUrl: plainUrl ? '' : print.src,
+      driveId: print.driveId,
+      r2Key: print.r2Key,
+      width: 1600,
+      storage,
+    });
+    return img;
+  } catch (err) {
+    if (!plainUrl) throw err;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = plainUrl;
+    await img.decode();
+    return img;
+  }
+}
