@@ -1,0 +1,91 @@
+---
+/**
+ * Moving violet-pink background of the studio card and of its pinned copy. The shirt cards change between cyan, black
+ * and orange (global.css), so this one stays between violet and pink: it never looks like its neighbours.
+ * Only transform and opacity move, which spares phones.
+ */
+---
+
+<span class="backdrop" aria-hidden="true">
+  <span class="rays"></span>
+  <span class="glow glow-a"></span>
+  <span class="glow glow-b"></span>
+  <span class="sweep"></span>
+</span>
+
+<style>
+  .backdrop,
+  .backdrop > span {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+  }
+  .backdrop {
+    inset: 0;
+    overflow: hidden;
+    background: linear-gradient(150deg, #6d28d9 0%, #a21caf 55%, #db2777 100%);
+  }
+  .backdrop > .rays {
+    inset: -40%;
+    background: repeating-conic-gradient(rgb(255 255 255 / 0.13) 0deg 12deg, transparent 12deg 30deg);
+    animation: studioSpin 48s linear infinite;
+  }
+  .backdrop > .glow {
+    width: 90%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+  }
+  .backdrop > .glow-a {
+    top: 2%;
+    left: 5%;
+    background: radial-gradient(closest-side, rgb(255 214 250 / 0.6), transparent);
+    animation: studioGlowA 7s ease-in-out infinite alternate;
+  }
+  .backdrop > .glow-b {
+    right: -35%;
+    bottom: -35%;
+    background: radial-gradient(closest-side, rgb(76 29 149 / 0.85), transparent);
+    animation: studioGlowB 9s ease-in-out infinite alternate;
+  }
+  .backdrop > .sweep {
+    inset: -20% 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.32), transparent);
+    transform: translateX(-160%) skewX(-18deg);
+    animation: studioSweep 5s ease-in-out infinite;
+  }
+  @keyframes studioSpin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes studioGlowA {
+    from {
+      opacity: 0.7;
+      transform: scale(0.85);
+    }
+    to {
+      transform: scale(1.12);
+    }
+  }
+  @keyframes studioGlowB {
+    to {
+      transform: translate(-70%, -25%);
+    }
+  }
+  @keyframes studioSweep {
+    0%,
+    45% {
+      transform: translateX(-160%) skewX(-18deg);
+    }
+    75%,
+    100% {
+      transform: translateX(320%) skewX(-18deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .backdrop > span {
+      animation: none;
+    }
+  }
+</style>

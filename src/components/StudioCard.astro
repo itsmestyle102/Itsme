@@ -6,6 +6,7 @@
 import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as studioDefaults } from '../config/site';
 import { formatVietnameseInlineHtml } from '../utils/readable-copy';
 import { withBase } from '../utils/url';
+import StudioBackdrop from './StudioBackdrop.astro';
 import StudioTeeArt from './StudioTeeArt.astro';
 
 const { BASE_URL } = import.meta.env;
@@ -18,8 +19,9 @@ const studioCopy = (vi: string, en: string) =>
     href={withBase(BASE_URL, 'tu-thiet-ke')}
     class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
   >
+    <StudioBackdrop />
     <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
-      <StudioTeeArt uid="card" class="product-cutout-img h-full w-full transition-transform duration-500 group-hover:-rotate-2 group-hover:scale-105" />
+      <StudioTeeArt uid="card" swatches class="h-full w-full transition-transform duration-500 group-hover:scale-105" />
       <img data-studio-picture alt="" width="720" height="720" class="product-cutout-img hidden h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105" />
       <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
         <h3
@@ -38,9 +40,31 @@ const studioCopy = (vi: string, en: string) =>
   <span class="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
     <span
       data-cps-copy="cardBadge"
-      class="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-on-accent shadow-sm"
+      class="studio-badge rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm"
       set:html={studioCopy(studioDefaults.cardBadgeVi, studioDefaults.cardBadgeEn)}
     />
     <span data-studio-draft class="hidden rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-sm">🔒 Nháp&nbsp;Admin</span>
   </span>
 </div>
+
+<style>
+  /* The id wins over the changing colours of the shirt cards (global.css): this card keeps its own in every mode */
+  #gallery-custom-studio-card > a {
+    border-color: #f0abfc;
+    background: #a21caf;
+    box-shadow: 0 6px 22px rgb(162 28 175 / 0.38);
+  }
+  #gallery-custom-studio-card .gallery-caption {
+    background: linear-gradient(to top, rgb(59 7 100 / 0.94) 0%, rgb(59 7 100 / 0.72) 65%, transparent 100%);
+  }
+  #gallery-custom-studio-card .gallery-caption-title {
+    color: #ffffff;
+  }
+  #gallery-custom-studio-card .gallery-caption-sub {
+    color: #f5e8ff;
+  }
+  .studio-badge {
+    background-color: #ffffff;
+    color: #6d28d9;
+  }
+</style>

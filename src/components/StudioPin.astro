@@ -7,6 +7,7 @@
 import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as studioDefaults } from '../config/site';
 import { formatVietnameseInlineHtml } from '../utils/readable-copy';
 import { withBase } from '../utils/url';
+import StudioBackdrop from './StudioBackdrop.astro';
 import StudioTeeArt from './StudioTeeArt.astro';
 
 interface Props {
@@ -19,6 +20,7 @@ const { BASE_URL } = import.meta.env;
 
 <div id="itsme-studio-pin" data-in-margin={inMargin ? '1' : undefined}>
   <a href={withBase(BASE_URL, 'tu-thiet-ke')}>
+    <StudioBackdrop />
     <span class="pin-picture">
       <StudioTeeArt uid="pin" class="h-full w-full" viewBox="0 20 240 200" />
       <img data-studio-picture alt="" width="720" height="720" class="hidden h-full w-full object-contain" />
@@ -48,9 +50,9 @@ const { BASE_URL } = import.meta.env;
     width: var(--pin-width);
     overflow: hidden;
     visibility: hidden;
-    border: 2px solid var(--color-accent);
+    border: 2px solid #f0abfc;
     border-radius: 0.8rem;
-    background-color: var(--color-paper-2);
+    background-color: #a21caf;
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.32);
     opacity: 0;
     transform: translateY(-0.6rem) scale(0.92);
@@ -71,7 +73,12 @@ const { BASE_URL } = import.meta.env;
     outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* Nothing moves while the pin is hidden */
+  #itsme-studio-pin:not([data-on='1']) :global(*) {
+    animation-play-state: paused !important;
+  }
   .pin-picture {
+    position: relative;
     display: block;
     aspect-ratio: 6 / 5;
     padding: 0.3rem 0.3rem 0.15rem;
@@ -80,9 +87,9 @@ const { BASE_URL } = import.meta.env;
   .pin-label {
     position: relative;
     display: block;
-    background-color: var(--color-accent);
+    background-color: #581c87;
     padding: 0.25rem 0.1rem;
-    color: var(--color-on-accent);
+    color: #ffffff;
     font-size: 0.625rem; /* the sizes keep "✨ Tự thiết kế 3D" on one line */
     font-weight: 700;
     line-height: 1.25;

@@ -1,48 +1,335 @@
 ---
-/** The drawn shirt of the 3D studio, shown until the owner sets a picture in /admin. uid keeps the gradient ids apart. */
+/**
+ * The animated shirt of the 3D studio, shown until the owner sets a picture in /admin. The shirt turns, comes back in
+ * another colour, and the next print flies in and lands on it. uid keeps the gradient ids apart.
+ */
 interface Props {
   uid: string;
   class?: string;
   viewBox?: string;
+  swatches?: boolean;
 }
 
-const { uid, class: className, viewBox = '0 0 240 240' } = Astro.props;
+const { uid, class: className, viewBox = '0 0 240 240', swatches = false } = Astro.props;
+const LOOKS = [0, 1, 2, 3];
 ---
 
-<svg
-  data-studio-art
-  viewBox={viewBox}
-  class={className}
-  aria-hidden="true"
->
-  <defs>
-    <linearGradient id={`studio-tee-cloth-${uid}`} x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffffff" />
-      <stop offset="0.55" stop-color="#eef0f3" />
-      <stop offset="1" stop-color="#cfd5dd" />
-    </linearGradient>
-    <linearGradient id={`studio-tee-print-${uid}`} x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#22b8cf" />
-      <stop offset="0.5" stop-color="#7c3aed" />
-      <stop offset="1" stop-color="#f59e0b" />
-    </linearGradient>
-    <filter id={`studio-tee-soft-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="3" />
-    </filter>
-  </defs>
-  <path
-    d="M88 30C100 47 140 47 152 30L186 42C198 47 208 60 215 76L230 112L195 128L185 107L187 208C160 215 80 215 53 208L55 107L45 128L10 112L25 76C32 60 42 47 54 42Z"
-    fill={`url(#studio-tee-cloth-${uid})`}
-    stroke="#b4bcc7"
-    stroke-width="1.5"
-    stroke-linejoin="round"
-  />
-  <g fill="none" stroke="#8e99a8" stroke-width="5" stroke-linecap="round" opacity="0.4" filter={`url(#studio-tee-soft-${uid})`}>
-    <path d="M57 108C66 96 70 84 68 68M183 108C174 96 170 84 172 68M66 200C74 178 70 160 78 146M174 200C166 180 170 162 163 148" />
-  </g>
-  <path d="M84 32C98 57 142 57 156 32" fill="none" stroke="#c3cad3" stroke-width="7" />
-  <path d="M88 30C100 47 140 47 152 30" fill="none" stroke="#a7b0bc" stroke-width="1.5" />
-  <path d="M58 202C84 208 156 208 182 202M16 109L45 122M224 109L195 122" fill="none" stroke="#a7b0bc" stroke-width="1.5" stroke-dasharray="4 3" />
-  <rect x="83" y="78" width="74" height="78" rx="8" fill="#ffffff" fill-opacity="0.55" stroke={`url(#studio-tee-print-${uid})`} stroke-width="2.5" stroke-dasharray="7 5" />
-  <path d="M120 90L127.5 108.5L147 110L132 122.5L137 142L120 131.5L103 142L108 122.5L93 110L112.5 108.5Z" fill={`url(#studio-tee-print-${uid})`} />
-</svg>
+<div data-studio-art data-look="0" class:list={['tee', className]} aria-hidden="true">
+  <span class="floor"></span>
+  <span class="ring ring-back"><i></i></span>
+  <div class="float">
+    <div class="turn">
+      <svg viewBox={viewBox}>
+        <defs>
+          <linearGradient id={`studio-tee-shade-${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="0.4" />
+            <stop offset="0.45" stop-color="#ffffff" stop-opacity="0" />
+            <stop offset="1" stop-color="#1e1240" stop-opacity="0.32" />
+          </linearGradient>
+          <filter id={`studio-tee-soft-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3" />
+          </filter>
+        </defs>
+        {['cloth', 'shade'].map((layer) => (
+          <path
+            class={layer}
+            d="M88 30C100 47 140 47 152 30L186 42C198 47 208 60 215 76L230 112L195 128L185 107L187 208C160 215 80 215 53 208L55 107L45 128L10 112L25 76C32 60 42 47 54 42Z"
+            fill={layer === 'shade' ? `url(#studio-tee-shade-${uid})` : undefined}
+          />
+        ))}
+        <g fill="none" stroke="#1e1240" stroke-width="5" stroke-linecap="round" opacity="0.28" filter={`url(#studio-tee-soft-${uid})`}>
+          <path d="M57 108C66 96 70 84 68 68M183 108C174 96 170 84 172 68M66 200C74 178 70 160 78 146M174 200C166 180 170 162 163 148" />
+        </g>
+        <g fill="none" stroke="#1e1240" stroke-opacity="0.3">
+          <path d="M84 32C98 57 142 57 156 32" stroke-width="7" stroke-opacity="0.14" />
+          <path d="M88 30C100 47 140 47 152 30" stroke-width="1.5" />
+          <path d="M58 202C84 208 156 208 182 202M16 109L45 122M224 109L195 122" stroke-width="1.5" stroke-dasharray="4 3" />
+        </g>
+      </svg>
+      <svg viewBox={viewBox} class="burst">
+        <circle cx="120" cy="116" r="46" fill="none" stroke="#ffffff" stroke-width="4" />
+        <path d="M120 52V40M120 192V180M56 116H44M196 116H184M75 71L66 62M174 170L165 161M165 71L174 62M66 170L75 161" stroke="#fde047" stroke-width="5" stroke-linecap="round" />
+      </svg>
+      <svg viewBox={viewBox} class="print">
+        <defs>
+          <linearGradient id={`studio-tee-print-${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#06b6d4" />
+            <stop offset="0.5" stop-color="#7c3aed" />
+            <stop offset="1" stop-color="#f43f5e" />
+          </linearGradient>
+          <linearGradient id={`studio-tee-sun-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fde047" />
+            <stop offset="1" stop-color="#fb3b7c" />
+          </linearGradient>
+        </defs>
+        <g class="look look-0" fill={`url(#studio-tee-print-${uid})`}>
+          <path d="M120 78L131 104L159 106.500L137.500 125L144 152.500L120 138L96 152.500L102.500 125L81 106.500L109 104Z" stroke={`url(#studio-tee-print-${uid})`} stroke-width="4" stroke-linejoin="round" />
+        </g>
+        <g class="look look-1">
+          <path d="M130 76L90 122H115L106 156L150 107H124Z" fill="#7c3aed" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" />
+        </g>
+        <g class="look look-2" fill={`url(#studio-tee-sun-${uid})`}>
+          <path d="M82 114a38 38 0 0 1 76 0ZM82.500 119H157.500L156 127H84ZM86.500 133H153.500L149 140H91ZM97 146H143Q133 153 120 153T97 146Z" />
+        </g>
+        <g class="look look-3">
+          <path d="M120 152C100 137 82 122 82 102C82 80 110 74 120 94C130 74 158 80 158 102C158 122 140 137 120 152Z" fill="#e11d74" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" />
+          <path d="M93 101C93 94 97 90 103 89" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />
+        </g>
+        <g class="frame" stroke="#ffffff" stroke-width="2.5">
+          <rect x="72" y="68" width="96" height="96" rx="6" fill="none" stroke-dasharray="7 5" />
+          <path d="M67 63h10v10h-10ZM163 63h10v10h-10ZM67 159h10v10h-10ZM163 159h10v10h-10Z" fill="#7c3aed" />
+        </g>
+      </svg>
+    </div>
+  </div>
+  <span class="ring ring-front"><i></i></span>
+  {swatches && <span class="swatches">{LOOKS.map((look) => <i class={`swatch-${look}`} />)}</span>}
+</div>
+
+<style>
+  /* No display here: the class "hidden" of print-studio.ts has to win */
+  .tee {
+    --cloth-0: #ffffff;
+    --cloth-1: #ffd43b;
+    --cloth-2: #262a56;
+    --cloth-3: #5eead4;
+    --cloth: var(--cloth-0);
+    --cycle: 5s;
+    position: relative;
+    container-type: inline-size;
+  }
+  .tee[data-look='1'] {
+    --cloth: var(--cloth-1);
+  }
+  .tee[data-look='2'] {
+    --cloth: var(--cloth-2);
+  }
+  .tee[data-look='3'] {
+    --cloth: var(--cloth-3);
+  }
+  .float,
+  .turn,
+  .turn > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .float {
+    perspective: 130cqw;
+    animation: teeFloat 3.4s ease-in-out infinite alternate;
+  }
+  /* These start 3 seconds in, so the first thing a visitor sees is the shirt from the front */
+  .turn {
+    transform-style: preserve-3d;
+    animation: teeTurn var(--cycle) -3s infinite;
+  }
+  .cloth {
+    fill: var(--cloth);
+  }
+  .print,
+  .burst {
+    transform-origin: 50% 48%;
+  }
+  .print {
+    transform: translateZ(0.6cqw);
+    animation: teePrint var(--cycle) -3s infinite;
+  }
+  .frame {
+    opacity: 0;
+    animation: teeFrame var(--cycle) -3s infinite;
+  }
+  .burst {
+    opacity: 0;
+    animation: teeBurst var(--cycle) -3s infinite;
+  }
+  .look {
+    display: none;
+  }
+  .tee[data-look='0'] .look-0,
+  .tee[data-look='1'] .look-1,
+  .tee[data-look='2'] .look-2,
+  .tee[data-look='3'] .look-3 {
+    display: inline;
+  }
+
+  /* A ring of light around the shirt: one half behind it, one half in front */
+  .ring {
+    position: absolute;
+    top: 68%;
+    left: 50%;
+    width: 108%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%) rotate(-9deg) scaleY(0.27);
+  }
+  .ring-back {
+    clip-path: inset(0 0 50% 0);
+  }
+  .ring-front {
+    clip-path: inset(50% 0 0 0);
+  }
+  .ring > i {
+    display: block;
+    height: 100%;
+    border-radius: 50%;
+    background: conic-gradient(
+      rgb(255 255 255 / 0.12) 0 15%,
+      #fde047 32%,
+      #ffffff 34%,
+      rgb(255 255 255 / 0.12) 34.5% 65%,
+      #67e8f9 82%,
+      #ffffff 84%,
+      rgb(255 255 255 / 0.12) 84.5%
+    );
+    mask: radial-gradient(closest-side, transparent 88%, #000 89.5% 95.5%, transparent 97%);
+    animation: teeRing 4.5s linear infinite;
+  }
+  .floor {
+    position: absolute;
+    bottom: -3%;
+    left: 15%;
+    width: 70%;
+    height: 14%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(30 6 60 / 0.55), transparent);
+  }
+
+  .swatches {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    display: grid;
+    gap: 3cqw;
+    transform: translateY(-50%);
+  }
+  .swatches > i {
+    width: 5.5cqw;
+    aspect-ratio: 1;
+    border: 1.5px solid #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgb(30 6 60 / 0.4);
+    transition: scale 300ms ease;
+  }
+  .swatch-0 {
+    background: var(--cloth-0);
+  }
+  .swatch-1 {
+    background: var(--cloth-1);
+  }
+  .swatch-2 {
+    background: var(--cloth-2);
+  }
+  .swatch-3 {
+    background: var(--cloth-3);
+  }
+  .tee[data-look='0'] .swatch-0,
+  .tee[data-look='1'] .swatch-1,
+  .tee[data-look='2'] .swatch-2,
+  .tee[data-look='3'] .swatch-3 {
+    scale: 1.55;
+  }
+
+  @keyframes teeFloat {
+    from {
+      transform: translateY(1.5%);
+    }
+    to {
+      transform: translateY(-2.5%);
+    }
+  }
+  /* The cycle starts and ends edge-on, when the shirt cannot be seen: the script changes the look there */
+  @keyframes teeTurn {
+    0% {
+      transform: rotateY(-90deg);
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    16% {
+      transform: rotateY(16deg);
+      animation-timing-function: ease-in-out;
+    }
+    36% {
+      transform: rotateY(-20deg) rotateX(4deg);
+      animation-timing-function: ease-in-out;
+    }
+    54% {
+      transform: rotateY(0deg);
+      animation-timing-function: ease-in-out;
+    }
+    72% {
+      transform: rotateY(20deg) rotateX(-3deg);
+      animation-timing-function: ease-in-out;
+    }
+    86% {
+      transform: rotateY(-12deg);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+    }
+    100% {
+      transform: rotateY(90deg);
+    }
+  }
+  @keyframes teePrint {
+    0%,
+    10% {
+      opacity: 0;
+      transform: translateZ(48cqw) rotate(-16deg);
+    }
+    22% {
+      opacity: 1;
+      transform: translateZ(30cqw) rotate(7deg);
+    }
+    38% {
+      opacity: 1;
+      transform: translateZ(26cqw) rotate(-4deg);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    47%,
+    100% {
+      opacity: 1;
+      transform: translateZ(0.6cqw);
+    }
+  }
+  @keyframes teeFrame {
+    0%,
+    50% {
+      opacity: 1;
+    }
+    58%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes teeBurst {
+    0%,
+    46% {
+      opacity: 0;
+      transform: translateZ(0.3cqw) scale(0.5);
+    }
+    49% {
+      opacity: 1;
+    }
+    62%,
+    100% {
+      opacity: 0;
+      transform: translateZ(0.3cqw) scale(1.35);
+    }
+  }
+  @keyframes teeRing {
+    to {
+      transform: rotate(-1turn);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tee * {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  // Next colour and print each time a shirt is edge-on
+  document.addEventListener('animationiteration', (ev) => {
+    if (ev.animationName !== 'teeTurn') return;
+    const art = (ev.target as Element).closest<HTMLElement>('[data-studio-art]');
+    if (art) art.dataset.look = String((Number(art.dataset.look) + 1) % 4);
+  });
+</script>
