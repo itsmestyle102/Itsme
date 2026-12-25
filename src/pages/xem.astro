@@ -196,7 +196,7 @@ const { BASE_URL } = import.meta.env;
       const onBgClick = (ev: MouseEvent) => {
         if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
         const t = ev.target as HTMLElement | null;
-        if (!t) return;
+        if (!t || !t.isConnected) return; // a button that redrew itself is not the background
         if (t.closest('[data-detail-keep-open], header, footer, nav, a, button, input, select, textarea, label, canvas, video, [role="dialog"], [popover], #itsme-promo-toast, #itsme-promo-toast-tab, #itsme-survey-dock, #itsme-promo-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #lucky-dock, #lucky-fab')) return;
         exitBack();
       };
