@@ -13,6 +13,8 @@ import {
 import printsData from '../data/prints.json';
 import { ALL_STYLES, findStyleMeta } from '../data/styles';
 import type { PrintGraphicItem } from '../types';
+import { BLANK_ORDER_KEY } from './blank-arrange';
+import { blankToolsHtml, moveBlank, sortBlanks, type BlankMove } from './blank-order';
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from './prints';
@@ -182,10 +184,13 @@ export function mountAdminPrintStudio(options: {
     $('aps-blank-count').textContent = `(${cfg.blanks.filter((b) => b.enabled).length}/${cfg.blanks.length} đang bật)`;
     const text = (blank: BlankGarmentPreset, key: keyof BlankGarmentPreset, label: string, type = 'text') =>
       `<label class="min-w-0"><span class="aps-label">${label}</span><input type="${type}" data-key="${key}" class="aps-input" value="${esc(blank[key])}" /></label>`;
-    $('aps-blanks').innerHTML = cfg.blanks
+    const sorted = sortBlanks(cfg.blanks, cfg);
+    const order = sorted.map((b) => b.id);
+    $('aps-blanks').innerHTML = sorted
       .map(
-        (b, i) => `
-        <div class="aps-item space-y-3 ${b.enabled ? '' : 'is-off'}" data-blank="${i}">
+        (b, at) => `
+        <div class="aps-item space-y-3 ${b.enabled ? '' : 'is-off'}" data-blank="${cfg.blanks.indexOf(b)}">
+          <div class="flex items-center gap-2 text-xs font-semibold text-muted"><span class="w-7 shrink-0">#${at + 1}</span>${blankToolsHtml(order, cfg.pinnedBlanks, b.id)}</div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-ink">
             <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" data-key="enabled" class="h-4 w-4 accent-emerald-400" ${b.enabled ? 'checked' : ''} /> Đang bán</label>
             <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="aps-default-blank" data-default-blank class="h-4 w-4 accent-emerald-400" ${b.id === cfg.defaultBlankId ? 'checked' : ''} /> Mở sẵn đầu tiên</label>
@@ -218,6 +223,15 @@ export function mountAdminPrintStudio(options: {
     markUnsaved();
   });
   $('aps-blanks').addEventListener('click', (ev) => {
+    const tool = (ev.target as HTMLElement).closest<HTMLElement>('[data-blank-move]');
+    if (tool) {
+      const { id } = cfg.blanks[Number(tool.closest<HTMLElement>('[data-blank]')!.dataset.blank)];
+      const all = sortBlanks(cfg.blanks, cfg).map((b) => b.id);
+      Object.assign(cfg, moveBlank(all, cfg.pinnedBlanks, id, tool.dataset.blankMove as BlankMove));
+      renderBlanks();
+      markUnsaved();
+      return;
+    }
     const btn = (ev.target as HTMLElement).closest('[data-remove-blank]');
     if (!btn) return;
     cfg.blanks.splice(Number(btn.closest<HTMLElement>('[data-blank]')!.dataset.blank), 1);
@@ -241,8 +255,18 @@ export function mountAdminPrintStudio(options: {
     if (!window.confirm(`Bỏ mọi chỉnh sửa về áo phôi và trở lại ${DEFAULTS.blanks.length} phôi gốc?`)) return;
     cfg.blanks = structuredClone(DEFAULTS.blanks);
     cfg.defaultBlankId = DEFAULTS.defaultBlankId;
+    cfg.blankOrder = [];
+    cfg.pinnedBlanks = [];
     renderBlanks();
     markUnsaved();
+  });
+  // Arranged on the website in another tab: a later save here must not bring the old order back
+  window.addEventListener('storage', (ev) => {
+    if (ev.key !== BLANK_ORDER_KEY || !ev.newValue || stored === undefined) return;
+    const order = JSON.parse(ev.newValue);
+    Object.assign(stored, order);
+    Object.assign(cfg, structuredClone(order));
+    renderBlanks();
   });
 
   /* ---------- Print library ---------- */

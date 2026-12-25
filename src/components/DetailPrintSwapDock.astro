@@ -51,7 +51,9 @@ const sliders = [
     }
   </div>
 
-  <div id="dps-blanks" class="dps-strip hidden"></div>
+  <div id="dps-blank-box" class="hidden min-w-0">
+    <div id="dps-blanks" class="dps-strip"></div>
+  </div>
 
   <div id="dps-colors">
     <p class="mb-1.5 text-xs font-medium text-muted" set:html={t('🎨 Màu vải áo', '🎨 Fabric color')} />
@@ -255,6 +257,7 @@ const sliders = [
     type PrintImage,
     type PrintPlacement2D,
   } from '../utils/print-fabric-blender';
+  import { mountBlankArranger } from '../utils/blank-arrange';
   import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
@@ -556,7 +559,7 @@ const sliders = [
       });
       all('[data-dps-blank]').forEach((b) => setActive(b, b.dataset.dpsBlank === blank().id));
       all('[data-dps-spot]').forEach((b) => setActive(b, Boolean(print) && b.dataset.dpsSpot === spot));
-      $('dps-blanks').classList.toggle('hidden', !onBlank);
+      $('dps-blank-box').classList.toggle('hidden', !onBlank);
       dock!.style.setProperty('--cps-fabric', blankHex());
       library.setActive(print ? [print.code] : []);
 
@@ -630,6 +633,8 @@ const sliders = [
       link.href = `${STUDIO_PATH}?${params}`;
     }
 
+    const arranger = mountBlankArranger({ list: $('dps-blanks'), render: () => (renderBlanks(), syncControls()) });
+
     function renderBlanks() {
       $('dps-blanks').replaceChildren(
         ...cfg.blanks.map((b) => {
@@ -645,7 +650,7 @@ const sliders = [
             garmentChosen = true;
             void apply();
           });
-          return btn;
+          return arranger.wrap(btn, b);
         }),
       );
     }

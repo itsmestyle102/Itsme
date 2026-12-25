@@ -451,6 +451,7 @@ const sliders = [
   import { DEFAULT_SHIRT_COLORS, type ShirtColorOption } from '../config/site';
   import type { PrintGraphicItem } from '../types';
   import type { GarmentArea, ItsmeGarment3DStudio, PrintAsset3D, PrintLook, PrintSpot } from '../utils/garment-3d-studio';
+  import { mountBlankArranger } from '../utils/blank-arrange';
   import { GARMENT_MODELS } from '../utils/garment-models';
   import {
     applyStudioCopy,
@@ -487,6 +488,7 @@ const sliders = [
     let cfg = resolveStudioConfig(liveConfig());
     let colors: ShirtColorOption[] = DEFAULT_SHIRT_COLORS;
     let shownSettings = '';
+    let shownOrder = '';
 
     // What the customer chose; empty = follow the settings
     let pickedBlank = params.get('blank') || '';
@@ -683,6 +685,8 @@ const sliders = [
 
     // ==================== Lists ====================
 
+    const arranger = mountBlankArranger({ list: $('cps-blanks'), render: renderBlanks });
+
     function renderBlanks() {
       const current = currentBlank();
       const countEl = document.getElementById('cps-blank-count');
@@ -712,7 +716,7 @@ const sliders = [
             trackHabit('studio_pick', `blank:${blank.id}`, `Mẫu áo: ${blank.nameVi}`);
             applyGarment();
           });
-          return btn;
+          return arranger.wrap(btn, blank);
         }),
       );
     }
@@ -982,7 +986,10 @@ const sliders = [
       colors = fabricPalette(live);
 
       // The same settings are broadcast several times: lists are rebuilt only when something changed.
-      const settings = JSON.stringify([cfg, colors, live?.pinnedDesigns, live?.demotedDesigns]);
+      // A new order of the blanks alone only redraws their list, the 3D garment stays as it is.
+      const order = JSON.stringify([cfg.blanks.map((b) => b.id), cfg.pinnedBlanks]);
+      const unordered = { ...cfg, blankOrder: [], pinnedBlanks: [], blanks: [...cfg.blanks].sort((a, b) => (a.id < b.id ? -1 : 1)) };
+      const settings = JSON.stringify([unordered, colors, live?.pinnedDesigns, live?.demotedDesigns]);
       if (settings !== shownSettings) {
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
@@ -995,8 +1002,10 @@ const sliders = [
         applyGarment();
         placePendingPrint();
       } else {
+        if (order !== shownOrder) renderBlanks();
         library.refreshPictures();
       }
+      shownOrder = order;
 
       const known = Boolean(live?.fetchedAt) || settingsWaitOver;
       setState(cfg.studioPageEnabled || isStudioPreview() ? 'open' : known ? 'closed' : 'loading');

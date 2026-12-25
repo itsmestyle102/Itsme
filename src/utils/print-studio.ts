@@ -11,6 +11,7 @@ import {
   type ShirtColorOption,
 } from '../config/site';
 import type { PrintGraphicItem } from '../types';
+import { sortBlanks } from './blank-order';
 import { loadImageWithCorsFailover } from './cdn-failover';
 import { getPrintImageCandidates } from './prints';
 import { formatVietnameseInlineHtml } from './readable-copy';
@@ -40,7 +41,7 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
       .filter((b) => b?.id && b.shapeType && b.enabled !== false)
       .map((b) => ({ ...b, zones: b.zones?.length ? b.zones : ALL_ZONES }));
   const blanks = usable(merged.blanks);
-  merged.blanks = blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks);
+  merged.blanks = sortBlanks(blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks), merged);
   return merged;
 }
 

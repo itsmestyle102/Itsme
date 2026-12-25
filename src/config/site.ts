@@ -701,6 +701,10 @@ export interface CustomPrintStudioConfig {
   allowCustomerUploadPreview: boolean;
 
   blanks: BlankGarmentPreset[];
+  /** Ids of the blanks as arranged by the admin; empty = order of the list above. See utils/blank-order.ts */
+  blankOrder: string[];
+  /** Ids of the blanks that always stand first */
+  pinnedBlanks: string[];
   /** Keyed by print code, e.g. PRINT-051-1 */
   printOverrides: Record<string, PrintOverrideMeta>;
 }
@@ -1096,5 +1100,7 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   allowCustomerUploadPreview: true,
 
   blanks: DEFAULT_BLANK_GARMENTS,
+  blankOrder: [],
+  pinnedBlanks: [],
   printOverrides: {},
 };
