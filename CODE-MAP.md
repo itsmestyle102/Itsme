@@ -25,7 +25,7 @@
 - `Itsme/src/pages/image/[title].astro` (724 dòng, 29 KB) — Trang chi tiết 1 mẫu áo (gọi `ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
 - `Itsme/src/components/SubPicGallery.astro` (9 KB) & `ImageZoom.astro` (10 KB) — Thư viện ảnh phụ & zoom ảnh.
 - `Itsme/src/pages/bo-suu-tap.astro` (283 dòng, 13 KB) — Trang bộ sưu tập theo chủ đề.
-- `Itsme/src/pages/kho-hinh-in-2d.astro` (560 dòng, 23 KB) — **Trang Kho hình in 2D**: chỉ hình in tách riêng (`prints.json` + hình tải ở `/admin` Mục 2B), KHÔNG hiện ảnh áo; thẻ đầu tiên là `StudioCard`.
+- `Itsme/src/pages/kho-hinh-in-2d.astro` (560 dòng, 23 KB) — **Trang Kho hình in 2D**: chỉ hình in tách riêng (`prints.json` + hình tải ở `/admin` Mục 2B), KHÔNG hiện ảnh áo; thẻ đầu tiên là `StudioCard`. Tim ghim / lùi cuối dùng chung danh sách ô B32 với trang chủ (`src/utils/pins.ts`), mở thẳng 1 hình bằng `?print=PRINT-015`.
 - `Itsme/src/pages/xem.astro` (371 dòng, 17 KB) — Trang xem nhanh theo mã / link ngắn.
 - `Itsme/src/pages/ql.astro` (325 dòng, 13 KB) — Trang quầy `/ql` (gọi `SurveyManagerSection` + `CounterCrmInlineForm`).
 - `Itsme/src/components/CounterCrmInlineForm.astro` (406 dòng, 23 KB) — Form CRM nhập khách mua hàng trực tiếp tại quầy.

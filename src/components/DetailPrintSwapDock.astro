@@ -881,7 +881,7 @@ const sliders = [
       }
 
       const parentCode = studioRoot!.dataset.code?.match(/ITSME-\d+/i)?.[0];
-      const settings = JSON.stringify([cfg, live?.studio, parentCode, studioRoot!.dataset.categories]);
+      const settings = JSON.stringify([cfg, live?.pinnedDesigns, live?.demotedDesigns, live?.studio, parentCode, studioRoot!.dataset.categories]);
       if (settings === shownSettings) {
         library.refreshPictures();
         return;
@@ -892,7 +892,7 @@ const sliders = [
       $('dps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
       if (!print) placement.blendStrength = cfg.realisticBlendStrength;
       const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
-      library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories }));
+      library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live }));
       renderBlanks();
       void refresh();
     }

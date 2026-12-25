@@ -322,14 +322,6 @@ function formatLocalizedCategories(img: ImageItem) {
                   </div>
                 </a>
 
-                <!-- Subtle Priority Top Badge (auto-shown when pinned by Admin / Sheet!) -->
-                <span
-                  data-pin-badge
-                  class="pointer-events-none hidden absolute top-2 left-2 z-10 items-center gap-0.5 rounded-full border border-amber-300/60 bg-amber-400/90 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-sm"
-                >
-                  ⭐ <span class="lang-vi">Nổi bật</span><span class="lang-en">Top</span>
-                </span>
-
                 <!-- Admin-Only Silent Demote-to-Bottom Toggle (100% hidden for normal customers!) -->
                 <button
                   type="button"
@@ -434,25 +426,6 @@ function formatLocalizedCategories(img: ImageItem) {
     border-color: var(--color-accent);
     color: var(--color-on-accent);
     font-weight: 600;
-  }
-
-  .fav-btn.is-saved {
-    background-color: #f43f5e;
-    border-color: #fda4af;
-    color: #ffffff;
-  }
-
-  .fav-btn.is-admin-pinned {
-    background-color: #f59e0b;
-    border-color: #fde68a;
-    color: #1c1917;
-    box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
-  }
-
-  .demote-btn.is-admin-demoted {
-    background-color: #475569;
-    border-color: #cbd5e1;
-    color: #f8fafc;
   }
 
   .page-size-btn {
@@ -560,7 +533,7 @@ function formatLocalizedCategories(img: ImageItem) {
         }
       });
 
-      // 3 tầng hiển thị: [0] Ghim đầu trang ⭐ -> [1] Mẫu thường (mới nhất trước) -> [2] Nhóm lùi sau cùng (ÂM THẦM, KHÔNG GẮN SAO!)
+      // 3 tầng hiển thị: [0] Ghim đầu trang (khách không thấy nhãn nào, chỉ Admin thấy nút ★) -> [1] Mẫu thường (mới nhất trước) -> [2] Nhóm lùi sau cùng (ÂM THẦM, KHÔNG GẮN SAO!)
       orderedItems = [...baseItems].sort((a, b) => {
         const codeA = normalizeDesignCode(a.dataset.title || '');
         const codeB = normalizeDesignCode(b.dataset.title || '');
@@ -570,16 +543,6 @@ function formatLocalizedCategories(img: ImageItem) {
         if (tierA === 0) return pinRankMap.get(codeA)! - pinRankMap.get(codeB)!;
         if (tierA === 2) return demoteRankMap.get(codeA)! - demoteRankMap.get(codeB)!;
         return Number(a.dataset.baseOrder || 0) - Number(b.dataset.baseOrder || 0);
-      });
-
-      orderedItems.forEach((card) => {
-        const code = normalizeDesignCode(card.dataset.title || '');
-        const isPinned = pinRankMap.has(code);
-        const badge = card.querySelector<HTMLElement>('[data-pin-badge]');
-        if (badge) {
-          badge.classList.toggle('hidden', !isPinned);
-          badge.classList.toggle('inline-flex', isPinned);
-        }
       });
 
       runSearch(false);
@@ -1090,9 +1053,6 @@ function formatLocalizedCategories(img: ImageItem) {
               </div>
             </div>
           </a>
-          <span data-pin-badge class="pointer-events-none hidden absolute top-2 left-2 z-10 items-center gap-0.5 rounded-full border border-amber-300/60 bg-amber-400/90 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-sm">
-            ⭐ <span class="lang-vi">Nổi bật</span><span class="lang-en">Top</span>
-          </span>
           <span class="pointer-events-none absolute top-2 left-2 z-[5] rounded-full border border-emerald-400/50 bg-emerald-500/85 px-2 py-0.5 text-[9px] font-bold text-stone-950">✨ Mới</span>
           <button
             type="button"

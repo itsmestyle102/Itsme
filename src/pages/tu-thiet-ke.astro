@@ -982,11 +982,11 @@ const sliders = [
       colors = fabricPalette(live);
 
       // The same settings are broadcast several times: lists are rebuilt only when something changed.
-      const settings = JSON.stringify([cfg, colors]);
+      const settings = JSON.stringify([cfg, colors, live?.pinnedDesigns, live?.demotedDesigns]);
       if (settings !== shownSettings) {
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
-        library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode }));
+        library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, live }));
         applyStudioCopy(root, cfg);
         $('cps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
         const wanted = params.get('color') || '';

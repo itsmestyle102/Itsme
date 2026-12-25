@@ -650,7 +650,6 @@ export interface BlankGarmentPreset {
 export interface PrintOverrideMeta {
   code: string;
   hidden?: boolean;
-  pinned?: boolean;
   title?: string;
   categories?: string[];
   r2Key?: string;

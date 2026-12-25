@@ -1,6 +1,7 @@
 import type { CustomPrintStudioConfig } from '../config/site';
 import type { PrintGraphicItem } from '../types';
 import { normalizePrintCode, parsePrintCode } from './print-code.mjs';
+import { normalizePinCode } from './pins';
 import { slugify } from './slug';
 import {
   buildStorageCandidates,
@@ -15,12 +16,16 @@ export { normalizePrintCode };
 /** A print as shown to customers: catalog entry + what the admin changed. */
 export interface PrintLibraryItem extends PrintGraphicItem {
   pinned?: boolean;
+  /** Order given by the admin: pinned prints first (0, 1, 2...), then all others, then those moved to the end */
+  place: number;
 }
 
 /** The shirt being viewed: its own prints come first, then prints of the same style. */
 export interface PrintSortContext {
   parentCode?: string;
   categories?: string[];
+  /** Live settings with the codes pinned to the top and moved to the end (hearts of the admin) */
+  live?: { pinnedDesigns?: string[]; demotedDesigns?: string[] } | null;
 }
 
 /**
@@ -77,6 +82,13 @@ export function mergePrintsWithLiveOverrides(
     });
   }
 
+  const pins = (context.live?.pinnedDesigns || []).map(normalizePinCode);
+  const demoted = (context.live?.demotedDesigns || []).map(normalizePinCode);
+  const placeOf = (code: string) => {
+    if (pins.includes(code)) return pins.indexOf(code);
+    return demoted.includes(code) ? pins.length + 1 + demoted.indexOf(code) : pins.length;
+  };
+
   const merged: PrintLibraryItem[] = [];
   for (const print of [...uploadedFromAdmin, ...staticPrints]) {
     const meta = overrides.get(normalizePrintCode(print.code));
@@ -93,7 +105,8 @@ export function mergePrintsWithLiveOverrides(
       r2Key: picture.r2Key || '',
       driveId: picture.driveId || '',
       uploadedAt: picture.uploadedAt || print.uploadedAt || '',
-      pinned: Boolean(meta?.pinned),
+      pinned: pins.includes(normalizePrintCode(print.code)),
+      place: placeOf(normalizePrintCode(print.code)),
     });
   }
 
@@ -101,7 +114,6 @@ export function mergePrintsWithLiveOverrides(
   const styles = new Set((context.categories || []).map(slugify));
   const rank = (p: PrintLibraryItem) =>
     (parentCode && p.parentCode === parentCode ? 4 : 0) +
-    (p.categories.some((c) => styles.has(slugify(c))) ? 2 : 0) +
-    (p.pinned ? 1 : 0);
-  return merged.sort((a, b) => rank(b) - rank(a));
+    (p.categories.some((c) => styles.has(slugify(c))) ? 2 : 0);
+  return merged.sort((a, b) => rank(b) - rank(a) || a.place - b.place);
 }

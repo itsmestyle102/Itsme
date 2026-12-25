@@ -100,6 +100,9 @@ export function mountAdminPrintStudio(options: {
   storage: () => StorageRuntimeConfig | null;
   /** Styles of a shirt on the website, [] when there is no such shirt */
   shirtStyles: (code: string) => string[];
+  /** The one list of pinned codes, shared with the heart buttons on the website */
+  pins: () => { codes?: string[]; demotedCodes?: string[] };
+  togglePin: (code: string) => Promise<void>;
   /** The Sheet holds new settings: pass them on to the website */
   onStored: (stored: any, edgePublished: boolean) => Promise<void>;
 }) {
@@ -249,7 +252,9 @@ export function mountAdminPrintStudio(options: {
   /** Every print, hidden ones included. */
   function allPrints(): PrintLibraryItem[] {
     const shown = Object.entries(cfg.printOverrides).map(([code, meta]) => [code, { ...meta, hidden: false }]);
-    return mergePrintsWithLiveOverrides(CATALOG, { printOverrides: Object.fromEntries(shown) });
+    const { codes, demotedCodes } = options.pins();
+    const live = { pinnedDesigns: codes, demotedDesigns: demotedCodes };
+    return mergePrintsWithLiveOverrides(CATALOG, { printOverrides: Object.fromEntries(shown) }, { live });
   }
 
   /** Records a change of one print and forgets whatever equals the original again. */
@@ -258,7 +263,6 @@ export function mountAdminPrintStudio(options: {
     const original = CATALOG_BY_CODE.get(code);
     if (!meta.title || meta.title === original?.title) delete meta.title;
     if (!meta.categories?.length || same(meta.categories, original?.categories)) delete meta.categories;
-    if (!meta.pinned) delete meta.pinned;
     if (!meta.hidden) delete meta.hidden;
     if (Object.keys(meta).length > 1) cfg.printOverrides[code] = meta;
     else delete cfg.printOverrides[code];
@@ -333,13 +337,18 @@ export function mountAdminPrintStudio(options: {
     }
     renderPrints();
   });
-  $('aps-prints').addEventListener('click', (ev) => {
+  $('aps-prints').addEventListener('click', async (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!btn) return;
     const code = btn.closest<HTMLElement>('[data-print]')!.dataset.print!;
     const meta = cfg.printOverrides[code];
     if ('pin' in btn.dataset) {
-      editPrint(code, { pinned: !meta?.pinned });
+      btn.disabled = true; // saved at once, unlike the other edits
+      try {
+        await options.togglePin(code);
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Chưa ghim được, hãy thử lại.'}`);
+      }
     } else if ('hide' in btn.dataset) {
       editPrint(code, { hidden: !meta?.hidden });
     } else if (btn.dataset.dropStyle) {
@@ -488,5 +497,5 @@ export function mountAdminPrintStudio(options: {
     renderPrints();
   }
 
-  return { render };
+  return { render, renderPrints, findPrint: (code: string) => allPrints().find((p) => p.code === code) };
 }

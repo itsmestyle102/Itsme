@@ -243,7 +243,8 @@ const pickSelect =
     STUDIO_PATH,
     updateStudioCard,
   } from '../utils/print-studio';
-  import { getPrintImageCandidates, mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
+  import { printPageUrl } from '../utils/pins';
+  import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { countStyles, smartSearch, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest } from '../utils/style-suggest';
   import { flushSearch, trackHabit, trackSearch } from '../utils/track';
@@ -294,6 +295,8 @@ const pickSelect =
     let shown = STEP;
     let found: Entry[] = [];
     let shownSettings = '';
+    /** ?print=PRINT-015: opens this print as soon as it is known */
+    let wanted = normalizePrintCode(new URLSearchParams(window.location.search).get('print'));
 
     // ==================== Coming back from the 3D studio ====================
 
@@ -333,13 +336,13 @@ const pickSelect =
     // ==================== List ====================
 
     function readPrints() {
-      prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg)
+      prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live: liveConfig() })
         .filter((p) => p.r2Key || p.src || p.driveId)
         .map((print) => {
           const doc = printDoc(print);
           return { print, doc, slugs: doc.slugs, time: Date.parse(print.uploadedAt || print.date || '') || 0 };
         });
-      prints.sort((a, b) => Number(Boolean(b.print.pinned)) - Number(Boolean(a.print.pinned)) || b.time - a.time);
+      prints.sort((a, b) => a.print.place - b.print.place || b.time - a.time);
     }
 
     function picture(print: PrintLibraryItem, width: number): HTMLImageElement {
@@ -368,8 +371,19 @@ const pickSelect =
               <span class="gallery-caption-sub mt-0.5 line-clamp-1 text-[11px] font-light tracking-wide sm:text-xs">${stylesHtml(print.categories)}</span>
             </span>
           </span>
-        </button>`;
+        </button>
+        <button type="button" data-demote-toggle="${escapeHtml(print.code)}" aria-label="Lùi hình ${escapeHtml(print.code)} về nhóm sau cùng" class="on-dark demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"><span data-demote-icon>⬇</span></button>
+        <button type="button" data-fav-toggle="${escapeHtml(print.code)}" aria-label="Lưu hình yêu thích ${escapeHtml(print.code)}" class="fav-btn absolute top-2 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"><span data-fav-icon>♡</span></button>`;
       const img = picture(print, 720);
+      // Read by the heart button (Layout.astro): customers save the print, the admin pins it
+      Object.assign(card.querySelector<HTMLElement>('[data-fav-toggle]')!.dataset, {
+        favId: print.id,
+        favSrc: img.src,
+        favCldSrc: img.dataset.cldSrc,
+        favDriveId: img.dataset.driveId,
+        favR2Key: img.dataset.r2Key,
+        favUrl: printPageUrl(base, print.code),
+      });
       img.loading = 'lazy';
       img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
       card.querySelector('[data-pic]')!.prepend(img);
@@ -453,6 +467,7 @@ const pickSelect =
 
     function afterTiles() {
       applyMultiCdnToContainer(grid, storage());
+      window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
       const now = Math.min(shown, found.length);
       const left = found.length - now;
       const prefix = (lang: 'vi' | 'en') => (style ? `${escapeHtml(styleName(style, lang))}: ` : '');
@@ -566,11 +581,21 @@ const pickSelect =
 
     // ==================== Settings from /admin and language ====================
 
+    function openWanted() {
+      const entry = wanted && prints.find((e) => e.print.code === wanted);
+      if (!entry) return;
+      wanted = '';
+      const url = new URL(window.location.href);
+      url.searchParams.delete('print');
+      window.history.replaceState(window.history.state, '', url);
+      openViewer(entry);
+    }
+
     function applySettings() {
       cfg = resolveStudioConfig(liveConfig());
       studioCard.classList.toggle('hidden', !updateStudioCard(studioCard, cfg, here));
       // The same settings are broadcast several times: the list is rebuilt only when a print changed.
-      const settings = JSON.stringify(cfg.printOverrides);
+      const settings = JSON.stringify([cfg.printOverrides, liveConfig()?.pinnedDesigns, liveConfig()?.demotedDesigns]);
       if (settings === shownSettings) {
         applyMultiCdnToContainer(grid, storage());
         return;
@@ -580,6 +605,7 @@ const pickSelect =
       $('p2d-tools').classList.toggle('hidden', !prints.length);
       renderStyles();
       filter(true);
+      openWanted();
     }
 
     function applyLanguage() {
@@ -590,6 +616,8 @@ const pickSelect =
     }
 
     window.addEventListener('itsme:config-updated', applySettings);
+    window.addEventListener('itsme:pinned-updated', applySettings);
+    window.addEventListener('itsme:demoted-updated', applySettings);
     window.addEventListener('itsme:lang-change', applyLanguage);
     applyLanguage();
     applySettings();
@@ -608,6 +636,8 @@ const pickSelect =
         window.clearTimeout(typing);
         if (viewer.open) viewer.close();
         window.removeEventListener('itsme:config-updated', applySettings);
+        window.removeEventListener('itsme:pinned-updated', applySettings);
+        window.removeEventListener('itsme:demoted-updated', applySettings);
         window.removeEventListener('itsme:lang-change', applyLanguage);
       },
       { once: true },
