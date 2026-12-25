@@ -135,6 +135,28 @@ export function resolveStudioReturnUrl(home = '/'): string {
   }
 }
 
+/** Clean a label shown on the UI menu so it stays readable and valid in Windows/macOS/iOS/Android filenames. */
+export function sanitizeDownloadPart(raw: string): string {
+  return String(raw || '')
+    .normalize('NFC')
+    .replace(/\s*\/\s*/g, '-')
+    .replace(/[\\:*?"<>|#\x00-\x1f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s-]+|[.\s-]+$/g, '');
+}
+
+/** Joins visible menu labels into a clean, cross-platform download filename without exceeding OS path limits. */
+export function buildDownloadFileName(
+  parts: Array<string | null | undefined>,
+  ext = 'jpg',
+  maxBaseLen = 140,
+): string {
+  const clean = parts.map((p) => sanitizeDownloadPart(p || '')).filter(Boolean);
+  let base = clean.join(' - ') || 'ITSME';
+  if (base.length > maxBaseLen) base = base.slice(0, maxBaseLen).replace(/[.\s,-]+$/g, '');
+  return `${base}.${ext.replace(/^\./, '')}`;
+}
+
 /** A print ready for canvas and WebGL (CORS), from the first storage that answers. */
 export async function loadPrintImage(
   print: Pick<PrintGraphicItem, 'src' | 'r2Key' | 'driveId'>,

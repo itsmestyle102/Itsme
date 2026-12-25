@@ -450,12 +450,13 @@ const sliders = [
   import printsData from '../data/prints.json';
   import { DEFAULT_SHIRT_COLORS, type ShirtColorOption } from '../config/site';
   import type { PrintGraphicItem } from '../types';
-  import type { GarmentArea, ItsmeGarment3DStudio, PrintAsset3D, PrintLook, PrintSpot } from '../utils/garment-3d-studio';
+  import { GARMENT_AREAS, type GarmentArea, type ItsmeGarment3DStudio, type PrintAsset3D, type PrintLayer3D, type PrintLook, type PrintSpot } from '../utils/garment-3d-studio';
   import { mountBlankArranger } from '../utils/blank-arrange';
   import { GARMENT_MODELS } from '../utils/garment-models';
   import {
     applyStudioCopy,
     bilingualHtml,
+    buildDownloadFileName,
     fabricPalette,
     isStudioPreview,
     resolveStudioConfig,
@@ -501,6 +502,7 @@ const sliders = [
 
     let engine: ItsmeGarment3DStudio | null = null;
     let engineStarting = false;
+    let loadedBlankId = '';
     let gone = false;
     const requests: Partial<Record<GarmentArea, number>> = {};
 
@@ -515,6 +517,30 @@ const sliders = [
     };
     const paletteColor = () => colors.find((c) => c.hex.toLowerCase() === currentHex());
     const colorName = () => paletteColor()?.nameVi || `Tự chọn (${currentHex().toUpperCase()})`;
+    const blankDisplayName = (b = currentBlank()) => (isEn() ? b.nameEn || b.nameVi : b.nameVi || b.nameEn);
+    const colorDisplayName = () => {
+      const c = paletteColor();
+      if (c) return isEn() ? c.nameEn || c.nameVi : c.nameVi;
+      return isEn() ? `Custom (${currentHex().toUpperCase()})` : `Tự chọn (${currentHex().toUpperCase()})`;
+    };
+    const colorFileLabel = () => {
+      const c = paletteColor();
+      if (c) return isEn() ? c.nameEn || c.nameVi : c.nameVi;
+      const hexCode = currentHex().toUpperCase().replace('#', '');
+      return isEn() ? `Color ${hexCode}` : `Màu ${hexCode}`;
+    };
+    const printLabelOf = (layer: PrintLayer3D) => {
+      if (!isOwnPicture(layer.asset.code)) return layer.asset.code;
+      const stem = String(layer.asset.title || '').replace(/\.[^./\\]+$/, '').trim();
+      return stem || (isEn() ? 'Own picture' : 'Ảnh riêng');
+    };
+    const AREA_LABELS: Record<GarmentArea, { vi: string; en: string }> = {
+      front: { vi: 'Trước', en: 'Front' },
+      back: { vi: 'Lưng', en: 'Back' },
+      'left-sleeve': { vi: 'Tay trái', en: 'L. sleeve' },
+      'right-sleeve': { vi: 'Tay phải', en: 'R. sleeve' },
+      hood: { vi: 'Mũ', en: 'Hood' },
+    };
 
     // ==================== The way back ====================
 
@@ -568,8 +594,10 @@ const sliders = [
         engine.setFabricColor(currentHex());
         engine.setInteractionMode(mode);
         await engine.init();
-        await engine.setBlankType(currentBlank()); // may have been changed during the download
+        const activeBlank = currentBlank();
+        await engine.setBlankType(activeBlank); // may have been changed during the download
         if (gone) return;
+        loadedBlankId = activeBlank.id;
         root.dataset.stage = 'ready';
         engine.focusArea(zone);
         placePendingPrint();
@@ -622,11 +650,20 @@ const sliders = [
       root.dataset.stage = 'loading';
       try {
         await engine.setBlankType(wanted);
+        if (!gone && wanted.id === currentBlank().id) loadedBlankId = wanted.id;
       } catch (err) {
         console.warn('[print-studio] garment not loaded', err);
-        if (!gone) say('Mẫu áo này đang tải hơi lâu, bạn bấm chọn lại giúp ITSME nhé!', 'This garment is slow to load, please pick it again!');
+        if (!gone) {
+          say('Mẫu áo này đang tải hơi lâu, bạn bấm chọn lại giúp ITSME nhé!', 'This garment is slow to load, please pick it again!');
+          if (wanted.id === currentBlank().id && loadedBlankId && loadedBlankId !== wanted.id) {
+            pickedBlank = loadedBlankId;
+            renderCredit();
+            renderBlanks();
+            renderColors();
+          }
+        }
       }
-      if (!gone && wanted === currentBlank()) {
+      if (!gone && (wanted.id === currentBlank().id || loadedBlankId === currentBlank().id)) {
         root.dataset.stage = 'ready';
         syncControls();
       }
@@ -920,15 +957,46 @@ const sliders = [
       if (!engine || root.dataset.stage !== 'ready') return;
       saveBtn.disabled = true;
       try {
-        const dataUrl = await engine.captureSnapshotDataUrl(
-          'collage',
-          `itsme.style  •  ${currentBlank().nameVi}  •  ${colorName()}`,
-        );
+        const blankTitle = blankDisplayName();
+        const colorTitle = colorDisplayName();
+        const uniquePrints: string[] = [];
+        const seenPrints = new Set<string>();
+        const areaSummary: string[] = [];
+        for (const area of GARMENT_AREAS) {
+          const layers = engine.printsOn(area);
+          if (!layers.length) continue;
+          const labels = layers.map(printLabelOf);
+          for (const label of labels) {
+            const key = label.toLowerCase();
+            if (!seenPrints.has(key)) {
+              seenPrints.add(key);
+              uniquePrints.push(label);
+            }
+          }
+          const areaName = isEn() ? AREA_LABELS[area].en : AREA_LABELS[area].vi;
+          areaSummary.push(`${areaName}: ${labels.join(' + ')}`);
+        }
+
+        const headerLine = `itsme.style  •  ${blankTitle}  •  ${colorTitle}`;
+        const printsLine = areaSummary.length
+          ? `${isEn() ? 'Prints' : 'Hình in'}: ${areaSummary.join('  •  ')}`
+          : '';
+        const watermark = printsLine ? `${headerLine}\n${printsLine}` : headerLine;
+
+        const filePrints =
+          uniquePrints.length > 4
+            ? `${uniquePrints.slice(0, 4).join(', ')} (+${uniquePrints.length - 4})`
+            : uniquePrints.join(', ');
+        const fileName = buildDownloadFileName(['ITSME', filePrints, blankTitle, colorFileLabel()], 'jpg');
+
+        const dataUrl = await engine.captureSnapshotDataUrl('collage', watermark);
         const blobUrl = URL.createObjectURL(await (await fetch(dataUrl)).blob());
         const link = document.createElement('a');
         link.href = blobUrl;
-        link.download = `ITSME-thiet-ke-${currentBlank().id}.jpg`;
+        link.download = fileName;
+        document.body.appendChild(link);
         link.click();
+        link.remove();
         trackHabit('studio_pick', 'save', 'Lưu ảnh thiết kế về máy');
         window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
         say('✓ Đã lưu ảnh thiết kế, bạn gửi kèm ảnh này qua Zalo nhé!', '✓ Picture saved, please attach it in Zalo!');

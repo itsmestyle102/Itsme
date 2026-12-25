@@ -47,6 +47,10 @@ export interface SelectedPrintSwap {
   title: string;
   /** '' when the print sits on the shirt of the page */
   blankNameVi: string;
+  /** Clean visible blank name shown on the UI menu (without trailing color notes) */
+  blankLabel?: string;
+  /** Clean visible print name shown on the UI menu (code or uploaded filename stem) */
+  printLabel?: string;
 }
 
 export function setSelectedPrintSwap(swap: SelectedPrintSwap | null): void {

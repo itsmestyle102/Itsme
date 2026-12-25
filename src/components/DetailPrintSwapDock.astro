@@ -579,12 +579,17 @@ const sliders = [
       syncStage();
       syncStudioLink();
       const colorNote = shirtColor.hex ? '' : photoHex() ? ' cùng màu áo trong ảnh' : ` màu ${nearestColor(blankHex()).nameVi}`;
+      const ownStem = print && isOwnPicture(print.code) ? String(print.title || '').replace(/\.[^./\\]+$/, '').trim() : '';
+      const printLabel = !print ? '' : isOwnPicture(print.code) ? ownStem || (isEn() ? 'Own picture' : 'Ảnh riêng') : print.code;
+      const blankLabel = onBlank ? (isEn() ? blank().nameEn || blank().nameVi : blank().nameVi) : '';
       setSelectedPrintSwap(
         swapped()
           ? {
               code: !print ? '' : isOwnPicture(print.code) ? 'ảnh riêng của mình (gửi kèm)' : print.code,
               title: print?.title || '',
               blankNameVi: onBlank ? blank().nameVi + colorNote : '',
+              blankLabel,
+              printLabel,
             }
           : null,
       );
@@ -902,10 +907,14 @@ const sliders = [
       void refresh();
     }
 
+    const onLangChange = () => {
+      library.render();
+      syncControls();
+    };
     window.addEventListener(SHIRT_COLOR_EVENT, onShirtColor);
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
     window.addEventListener('itsme:config-updated', applySettings);
-    window.addEventListener('itsme:lang-change', library.render);
+    window.addEventListener('itsme:lang-change', onLangChange);
     setStatus();
     applySettings();
 
@@ -919,7 +928,7 @@ const sliders = [
         window.removeEventListener(SHIRT_COLOR_EVENT, onShirtColor);
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:config-updated', applySettings);
-        window.removeEventListener('itsme:lang-change', library.render);
+        window.removeEventListener('itsme:lang-change', onLangChange);
         delete printSwapBridge.swap;
         delete printSwapBridge.studio;
         document.body.dataset.itsmePrintDragActive = 'false';

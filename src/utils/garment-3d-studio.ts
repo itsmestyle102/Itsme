@@ -604,10 +604,22 @@ export class ItsmeGarment3DStudio {
    * shape when they were moved by hand. Rejects when the model could not be downloaded; the old garment stays.
    */
   async setBlankType(preset: BlankGarmentPreset): Promise<void> {
+    const prevPreset = this.preset;
+    const prevAreas = this.areas;
     this.preset = preset;
     const hasHood = Boolean(GARMENT_MODELS[preset.shapeType]?.hoodFrom);
     this.areas = GARMENT_AREAS.filter((area) => (area === 'hood' ? hasHood && preset.zones.includes('back') : preset.zones.includes(area)));
-    if (this.renderer) await this.buildGarment();
+    if (this.renderer) {
+      try {
+        await this.buildGarment();
+      } catch (err) {
+        if (this.preset === preset) {
+          this.preset = prevPreset;
+          this.areas = prevAreas;
+        }
+        throw err;
+      }
+    }
   }
 
   /** Areas of this garment that take prints */
@@ -775,10 +787,23 @@ export class ItsmeGarment3DStudio {
     this.draw();
 
     if (watermarkText) {
-      ctx.font = '600 30px system-ui, sans-serif';
+      const lines = watermarkText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const maxTextWidth = Math.max(200, canvas.width - 80);
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(15,23,42,0.7)';
-      ctx.fillText(watermarkText, canvas.width / 2, height - 34);
+      ctx.fillStyle = 'rgba(15,23,42,0.75)';
+      if (lines.length === 1) {
+        ctx.font = '600 30px system-ui, sans-serif';
+        ctx.fillText(lines[0], canvas.width / 2, height - 34, maxTextWidth);
+      } else if (lines.length >= 2) {
+        ctx.font = '600 28px system-ui, sans-serif';
+        ctx.fillText(lines[0], canvas.width / 2, height - 58, maxTextWidth);
+        ctx.font = '600 24px system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(15,23,42,0.68)';
+        ctx.fillText(lines[1], canvas.width / 2, height - 22, maxTextWidth);
+      }
     }
     return canvas.toDataURL('image/jpeg', 0.92);
   }

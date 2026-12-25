@@ -626,7 +626,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
   import { bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import { trackHabit } from '../utils/track';
   import { normalizeDesignCode } from '../utils/url';
-  import { describePrintSwap, printSwapBridge, SHIRT_COLOR_EVENT, type ShirtColorDetail, type ShirtSource } from '../utils/print-swap-bridge';
+  import { describePrintSwap, printSwapBridge, SHIRT_COLOR_EVENT, type SelectedPrintSwap, type ShirtColorDetail, type ShirtSource } from '../utils/print-swap-bridge';
+  import { buildDownloadFileName } from '../utils/print-studio';
   import {
     analyzeShirtImage,
     buildFabricMask,
@@ -1196,7 +1197,28 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
       ctx.font = '15px system-ui, -apple-system, sans-serif';
       ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${getZaloPhone()}`, 28, outH - 14);
 
-      const fileName = `${curCode.toLowerCase()}-${suffix}-itsme-style.png`;
+      const en = document.documentElement.dataset.lang === 'en';
+      const swap: SelectedPrintSwap | null = (window as any).__ITSME_SELECTED_PRINT__ || null;
+      const modeTag = suffix === '3d-runway' ? '3D' : suffix === 'ar-tryon' ? 'AR' : '';
+      const colorLabel = selectedColor
+        ? selectedColor.id === 'custom'
+          ? `${en ? 'Color' : 'Màu'} ${normalizeHexColor(selectedColor.hex).replace('#', '').toUpperCase()}`
+          : en
+            ? selectedColor.nameEn || selectedColor.nameVi
+            : selectedColor.nameVi
+        : '';
+      const fileName = swap
+        ? buildDownloadFileName(
+            [
+              swap.blankLabel ? 'ITSME' : curCode,
+              swap.printLabel || '',
+              swap.blankLabel || '',
+              colorLabel,
+              modeTag,
+            ],
+            'png',
+          )
+        : buildDownloadFileName([curCode, colorLabel, modeTag], 'png');
       const triggerHref = (href: string, revoke?: () => void) => {
         const a = document.createElement('a');
         a.download = fileName;
