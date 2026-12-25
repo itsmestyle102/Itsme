@@ -1,54 +1,47 @@
 ---
 /**
  * Sub-pictures ("ảnh phụ") of the picture shown on a detail page. Must be the last child of `.detail-grid`.
- * Without sub-pictures nothing is rendered and the page keeps its normal layout; with them the grid gets
- * `has-sub-pics`: info on the left, picture in the middle, sub-pictures on the right.
+ * Without sub-pictures nothing is rendered; with them the grid gets `has-sub-pics`:
+ * Desktop = slim vertical rail on the left of the main picture (right side stays open for color/print studio);
+ * Mobile = ultra-compact horizontal strip tucked neatly under the picture to save vertical space.
  */
 ---
 
 <section id="sub-pic-gallery" data-detail-keep-open class="sub-pic-gallery hidden" aria-labelledby="sub-pic-heading">
-  <h2 id="sub-pic-heading" class="mb-3 text-sm font-semibold text-ink">
-    <span class="lang-vi">Ảnh&nbsp;khác của&nbsp;mẫu&nbsp;này</span>
-    <span class="lang-en">More photos</span>
-  </h2>
-  <ul id="sub-pic-list" class="sub-pic-list"></ul>
+  <div class="sub-pic-bar">
+    <h2 id="sub-pic-heading" class="sub-pic-heading text-[10px] font-semibold tracking-wide text-muted lg:mb-1.5 lg:text-[11px]">
+      <span class="lang-vi">Ảnh&nbsp;khác</span>
+      <span class="lang-en">Photos</span>
+    </h2>
+    <ul id="sub-pic-list" class="sub-pic-list"></ul>
+  </div>
 </section>
 
 <style is:global>
-  .detail-grid.has-sub-pics > .detail-stage-col {
-    display: contents;
+  .sub-pic-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
   }
-  .detail-grid.has-sub-pics .detail-stage {
-    order: 1;
-    min-width: 0;
-  }
-  .detail-grid.has-sub-pics > .sub-pic-gallery {
-    order: 2;
-    min-width: 0;
-  }
-  .detail-grid.has-sub-pics .detail-studio {
-    order: 3;
-    min-width: 0;
-  }
-  .detail-grid.has-sub-pics > .detail-info {
-    order: 4;
+  .sub-pic-heading {
+    flex-shrink: 0;
   }
 
   .sub-pic-list {
     display: flex;
-    gap: 0.625rem;
-    padding: 3px;
+    gap: 0.375rem;
+    padding: 2px;
     overflow-x: auto;
     scrollbar-width: thin;
   }
   .sub-pic-list > li {
-    flex: 0 0 5.75rem;
+    flex: 0 0 3.1rem;
   }
   .sub-pic-thumb {
     display: block;
     width: 100%;
     cursor: pointer !important;
-    border-radius: 0.875rem;
+    border-radius: 0.625rem;
     outline: 2px solid transparent;
     outline-offset: 1px;
     text-align: center;
@@ -68,33 +61,13 @@
   }
 
   @media (min-width: 64rem) {
-    .container:has(> .detail-grid.has-sub-pics) {
-      --detail-width: min(96vw, 106rem);
-      max-width: var(--detail-width);
-      /* keeps the sub-pictures clear of the Lucky Draw buttons fixed at the right edge of the screen */
-      padding-right: max(1.5rem, calc(7rem - (100vw - var(--detail-width)) / 2));
-    }
-    .detail-grid.has-sub-pics {
-      grid-template: 'info stage subs' auto 'info studio subs' 1fr / minmax(16rem, 1fr) minmax(0, 2.2fr) minmax(8rem, 0.5fr);
-      gap: 0 2rem;
-    }
-    .detail-grid.has-sub-pics .detail-stage {
-      grid-area: stage;
-    }
-    .detail-grid.has-sub-pics .detail-studio {
-      grid-area: studio;
-    }
-    .detail-grid.has-sub-pics > .detail-info {
-      grid-area: info;
-    }
-    .detail-grid.has-sub-pics > .sub-pic-gallery {
-      grid-area: subs;
-      position: sticky;
-      top: 5rem;
+    .sub-pic-bar {
+      display: block;
     }
     .detail-grid.has-sub-pics .sub-pic-list {
       flex-direction: column;
-      max-height: calc(100vh - 9rem);
+      gap: 0.45rem;
+      max-height: calc(100vh - 8.5rem);
       overflow: hidden auto;
     }
     .detail-grid.has-sub-pics .sub-pic-list > li {
@@ -201,17 +174,17 @@
       btn.dataset.index = String(pic.index);
       btn.setAttribute('aria-pressed', String(pic.index === selected));
       const img = document.createElement('img');
-      img.className = 'product-card-stage rounded-xl p-1';
+      img.className = 'product-card-stage rounded-lg p-0.5';
       img.alt = '';
       img.decoding = 'async';
       img.dataset.multiCdnImg = '';
       img.dataset.width = '420';
       describe(img, pic);
       const caption = document.createElement('span');
-      caption.className = 'block py-1 text-xs text-muted';
+      caption.className = 'block pt-0.5 text-[9.5px] leading-tight text-muted lg:text-[10.5px]';
       caption.innerHTML = pic.index
-        ? `<span class="lang-vi">Ảnh&nbsp;phụ&nbsp;${pic.index}</span><span class="lang-en">Photo&nbsp;${pic.index}</span>`
-        : '<span class="lang-vi">Ảnh&nbsp;chính</span><span class="lang-en">Main&nbsp;photo</span>';
+        ? `<span class="lang-vi">Phụ&nbsp;${pic.index}</span><span class="lang-en">Pic&nbsp;${pic.index}</span>`
+        : '<span class="lang-vi">Chính</span><span class="lang-en">Main</span>';
       btn.append(img, caption);
       btn.addEventListener('click', () => choose(pic.index));
       li.append(btn);

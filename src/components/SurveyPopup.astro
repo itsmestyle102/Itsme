@@ -653,6 +653,11 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       defaultCfg = JSON.parse(dock.dataset.defaultConfig || '{}');
     } catch {}
 
+    const isDetailPage = Boolean(
+      document.getElementById('detail-page-shell') || document.getElementById('live-detail-root'),
+    );
+    let surveyAutoTuckedForDetail = isDetailPage && window.innerWidth < 768;
+
     const expandedWrap = document.getElementById('survey-dock-expanded')!;
     const tuckedBtn = document.getElementById('survey-dock-tucked')!;
     const openBtn = document.getElementById('survey-open-btn')!;
@@ -828,10 +833,11 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       }
 
       if (shouldShow) {
-        expandedWrap.classList.toggle('hidden', surveyTuckedInMemory);
-        expandedWrap.classList.toggle('inline-flex', !surveyTuckedInMemory);
-        tuckedBtn.classList.toggle('hidden', !surveyTuckedInMemory);
-        tuckedBtn.classList.toggle('inline-flex', surveyTuckedInMemory);
+        const isTucked = surveyTuckedInMemory || surveyAutoTuckedForDetail;
+        expandedWrap.classList.toggle('hidden', isTucked);
+        expandedWrap.classList.toggle('inline-flex', !isTucked);
+        tuckedBtn.classList.toggle('hidden', !isTucked);
+        tuckedBtn.classList.toggle('inline-flex', isTucked);
       }
 
       const showCd = sched.dailyCountdownEnabled && Boolean(sched.dockCountdownText);
@@ -1087,10 +1093,13 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       e.stopPropagation();
       surveyTuckedInMemory = true;
       applyDockVisibility();
+      window.dispatchEvent(new CustomEvent('itsme:floating-layout-sync'));
     });
     tuckedBtn.addEventListener('click', () => {
       surveyTuckedInMemory = false;
+      surveyAutoTuckedForDetail = false;
       applyDockVisibility();
+      window.dispatchEvent(new CustomEvent('itsme:floating-layout-sync'));
       openModal('web_icon');
     });
 

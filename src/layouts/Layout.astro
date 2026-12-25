@@ -725,10 +725,10 @@ const siteGraphSchema = {
       <slot />
     </main>
 
-    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (generous mobile bottom clearance so floating docks NEVER cover footer or company email!) -->
+    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (generous bottom clearance so floating docks NEVER cover footer or company email!) -->
     <footer
       id="itsme-site-footer"
-      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2.5 pb-24 backdrop-blur-sm sm:mt-5 sm:py-2.5 sm:pb-16 lg:pb-3"
+      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2.5 pb-24 backdrop-blur-sm sm:mt-5 sm:py-2.5 sm:pb-16 lg:pb-12"
       transition:name="footer"
     >
       <div class="mx-auto w-full px-3 text-center sm:px-6 lg:px-8">
@@ -1041,7 +1041,7 @@ const siteGraphSchema = {
         id="itsme-trust-ticker"
         data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
         data-default-en={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.en)}
-        class="fixed right-4 bottom-2.5 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent bg-paper-2 px-3 py-1.5 text-xs font-medium text-ink shadow-lg transition-all duration-300 hover:border-accent sm:inline-flex"
+        class="fixed right-3 bottom-12 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent bg-paper-2 px-3 py-1.5 text-xs font-medium text-ink shadow-lg transition-all duration-300 hover:border-accent sm:inline-flex"
         role="status"
         aria-live="polite"
       >
@@ -1082,7 +1082,7 @@ const siteGraphSchema = {
         id="itsme-trust-ticker-tab"
         type="button"
         aria-label="Mở lại thông điệp ưu điểm ITSME"
-        class="fixed right-0 bottom-2.5 z-30 hidden cursor-pointer items-center gap-1 rounded-l-full border border-r-0 border-accent/50 bg-paper/92 py-1.5 pl-2.5 pr-2 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:-translate-x-0.5"
+        class="fixed right-0 bottom-12 z-30 hidden cursor-pointer items-center gap-1 rounded-l-full border border-r-0 border-accent/50 bg-paper/92 py-1.5 pl-2.5 pr-2 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:-translate-x-0.5"
       >
         <span aria-hidden="true">✨</span>
         <span class="lang-vi">Ưu điểm</span>
@@ -1216,6 +1216,7 @@ const siteGraphSchema = {
       let annDismissedInMemory = false;
       let promoTuckedInMemory = false;
       let promoAutoTuckedForFooter = false;
+      let promoAutoTuckedForDetail = false;
       let promoToastEnabledLive = false;
       let tickerTuckedInMemory = false;
       let footerObserver: IntersectionObserver | null = null;
@@ -1552,32 +1553,31 @@ const siteGraphSchema = {
         const promoTab = document.getElementById('itsme-promo-toast-tab');
         const surveyDock = document.getElementById('itsme-survey-dock');
 
-        // 1. Flash Sale base bottom offset (on mobile, sits cleanly above Lucky Draw row or tucks out of footer!)
-        const flashBottomPx = isMobile ? (promoAutoTuckedForFooter ? 52 : 58) : 14;
+        // 1. Flash Sale base bottom offset (on mobile, sits cleanly above bottom-hugging Lucky Draw row!)
+        const flashBottomPx = isMobile ? (promoAutoTuckedForFooter || promoAutoTuckedForDetail ? 46 : 50) : 14;
         rootStyle.setProperty('--itsme-flash-bottom', `${flashBottomPx}px`);
 
-        let activeFlashTopPx = isMobile ? 10 : 14;
+        let activeFlashTopPx = isMobile ? 46 : 14;
         if (promoEl && !promoEl.classList.contains('hidden')) {
           const rect = promoEl.getBoundingClientRect();
-          activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 108) + 12;
+          activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 108) + 10;
         } else if (promoTab && !promoTab.classList.contains('hidden')) {
           const rect = promoTab.getBoundingClientRect();
-          activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 34) + 10;
+          activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 30) + 8;
         }
 
         // 2. Survey Dock ALWAYS sits strictly ABOVE Flash Sale Toast!
-        // When mobile footer is visible & Flash Sale auto-tucked, keep Survey neatly at bottom-left safe corner so footer stays 100% visible!
         const surveyBottomPx =
           isMobile && promoAutoTuckedForFooter
             ? 10
-            : Math.max(isMobile ? 10 : 14, activeFlashTopPx);
+            : Math.max(isMobile ? 46 : 14, activeFlashTopPx);
         rootStyle.setProperty('--itsme-survey-bottom', `${surveyBottomPx}px`);
 
         // 3. Affiliate / KOL Dock sits cleanly ABOVE Survey Dock!
         let promoDockBottomPx = surveyBottomPx;
         if (surveyDock && !surveyDock.classList.contains('hidden')) {
           const sRect = surveyDock.getBoundingClientRect();
-          promoDockBottomPx = surveyBottomPx + Math.ceil(sRect.height || 54) + 12;
+          promoDockBottomPx = surveyBottomPx + Math.ceil(sRect.height || 44) + 10;
         }
         rootStyle.setProperty('--itsme-promo-dock-bottom', `${promoDockBottomPx}px`);
       }
@@ -1586,7 +1586,7 @@ const siteGraphSchema = {
         const promoEl = document.getElementById('itsme-promo-toast');
         const promoTab = document.getElementById('itsme-promo-toast-tab');
         if (!promoEl) return;
-        const isTucked = promoTuckedInMemory || promoAutoTuckedForFooter;
+        const isTucked = promoTuckedInMemory || promoAutoTuckedForFooter || promoAutoTuckedForDetail;
         const showFull = promoToastEnabledLive && !isTucked;
         const showTab = promoToastEnabledLive && isTucked;
         promoEl.classList.toggle('hidden', !showFull);
@@ -2118,7 +2118,11 @@ const siteGraphSchema = {
           });
         }
 
-        // Promo Toast tuck-to-left (in-memory only — clicking ✕ tucks to left edge, F5 restores!)
+        // Promo Toast tuck-to-left (in-memory only — clicking ✕ tucks to left edge; on mobile detail pages auto-tucks by default!)
+        const isDetailPage = Boolean(
+          document.getElementById('detail-page-shell') || document.getElementById('live-detail-root'),
+        );
+        promoAutoTuckedForDetail = isDetailPage && window.innerWidth < 768;
         const promoClose = document.getElementById('itsme-promo-toast-close');
         const promoTab = document.getElementById('itsme-promo-toast-tab');
         if (promoClose && promoClose.dataset.bound !== 'true') {
@@ -2133,9 +2137,11 @@ const siteGraphSchema = {
           promoTab.addEventListener('click', () => {
             promoTuckedInMemory = false;
             promoAutoTuckedForFooter = false;
+            promoAutoTuckedForDetail = false;
             renderPromoToastVisibility();
           });
         }
+        renderPromoToastVisibility();
 
         // Auto-tuck Flash Sale Toast on Mobile when Footer enters viewport so Footer & company email are NEVER covered!
         const siteFooter = document.getElementById('itsme-site-footer');
@@ -2514,12 +2520,50 @@ const siteGraphSchema = {
         syncWishlistUI();
       });
       window.addEventListener('itsme:dynamic-cards-added', () => {
-        setupLayoutControls();
+        // Global fallback: double-clicking ANY unbound range slider (or its label) resets it cleanly to default / 0
+      if (!(window as any).__ITSME_RANGE_DBL_INIT__) {
+        (window as any).__ITSME_RANGE_DBL_INIT__ = true;
+        document.addEventListener('dblclick', (ev) => {
+          const target = ev.target as HTMLElement | null;
+          const input = target?.matches('input[type="range"]')
+            ? (target as HTMLInputElement)
+            : target?.closest('label')?.querySelector<HTMLInputElement>('input[type="range"]') || null;
+          if (!input || input.dataset.dblResetBound === 'true' || input.disabled || input.closest('fieldset')?.disabled) {
+            return;
+          }
+          const def = input.dataset.resetDefault ?? input.getAttribute('value') ?? '0';
+          input.value = def;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          showToast(document.documentElement.dataset.lang === 'en' ? '↺ Reset to default' : '↺ Đã trả về mặc định');
+        });
+      }
+
+      setupLayoutControls();
         syncWishlistUI();
       });
       window.addEventListener('itsme:cdn-status-change', () => {
         updateAdminCdnPill();
       });
+
+      // Global fallback: double-clicking ANY unbound range slider (or its label) resets it cleanly to default / 0
+      if (!(window as any).__ITSME_RANGE_DBL_INIT__) {
+        (window as any).__ITSME_RANGE_DBL_INIT__ = true;
+        document.addEventListener('dblclick', (ev) => {
+          const target = ev.target as HTMLElement | null;
+          const input = target?.matches('input[type="range"]')
+            ? (target as HTMLInputElement)
+            : target?.closest('label')?.querySelector<HTMLInputElement>('input[type="range"]') || null;
+          if (!input || input.dataset.dblResetBound === 'true' || input.disabled || input.closest('fieldset')?.disabled) {
+            return;
+          }
+          const def = input.dataset.resetDefault ?? input.getAttribute('value') ?? '0';
+          input.value = def;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          showToast(document.documentElement.dataset.lang === 'en' ? '↺ Reset to default' : '↺ Đã trả về mặc định');
+        });
+      }
 
       setupLayoutControls();
       document.addEventListener('astro:page-load', setupLayoutControls);

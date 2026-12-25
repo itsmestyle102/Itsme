@@ -28,22 +28,22 @@ const sliders = [
 
 <div
   id="studio-print-swap-dock"
-  class="hidden min-w-0 space-y-3 rounded-2xl border border-emerald-400/45 bg-paper-2/90 p-3 text-ink shadow-xl backdrop-blur-md sm:p-4"
+  class="hidden min-w-0 space-y-2.5 rounded-2xl border border-emerald-400/45 bg-paper-2/90 p-2.5 text-ink shadow-xl backdrop-blur-md sm:p-3"
 >
   <BlankGarmentIcons />
 
-  <div class="flex items-start justify-between gap-2">
+  <div class="flex items-center justify-between gap-2">
     <div class="min-w-0">
-      <p class="text-sm font-semibold" set:html={t('🖼️ Đổi hình in / Áo phôi', '🖼️ Swap print / Blank tee')} />
-      <p id="dps-status" role="status" class="mt-0.5 text-[11px] leading-relaxed text-muted"></p>
+      <p class="text-xs font-semibold sm:text-sm" set:html={t('🖼️ Đổi hình in / Áo phôi', '🖼️ Swap print / Blank tee')} />
+      <p id="dps-status" role="status" class="truncate text-[10px] leading-snug text-muted/85"></p>
     </div>
-    <button id="dps-close" type="button" class="cps-btn h-9 w-9 shrink-0 justify-center text-sm" aria-label="Đóng / Close">✕</button>
+    <button id="dps-close" type="button" class="cps-btn h-7 w-7 shrink-0 justify-center text-xs" aria-label="Đóng / Close">✕</button>
   </div>
 
-  <div class="grid gap-2 sm:grid-cols-2">
+  <div class="grid grid-cols-2 gap-1.5">
     {
       garments.map((g) => (
-        <button type="button" data-dps-garment={g.id} class="cps-btn min-h-11 justify-center px-3 py-2 text-xs font-semibold sm:text-[13px]">
+        <button type="button" data-dps-garment={g.id} class="cps-btn min-h-9 justify-center px-2 py-1.5 text-[11px] font-semibold leading-tight sm:px-2.5 sm:text-xs">
           <span aria-hidden="true">{g.icon}</span>
           <span set:html={t(g.vi, g.en)} />
         </button>
@@ -97,10 +97,10 @@ const sliders = [
         ))
       }
     </div>
-    <div class="mt-2.5 grid gap-x-5 gap-y-1.5 sm:grid-cols-3">
+    <div class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-3">
       {
         sliders.map((s) => (
-          <label class="block text-xs font-medium">
+          <label class="block text-[11px] font-medium" title="Nhấp đúp để trả về mặc định / Double-click to reset">
             <span class="flex justify-between gap-2">
               <span set:html={t(s.vi, s.en)} />
               <output id={`dps-${s.id}-out`} class="tabular-nums text-muted" />
@@ -110,6 +110,7 @@ const sliders = [
         ))
       }
     </div>
+    <p class="mt-1 text-[10px] text-muted/80" set:html={t('💡 Nhấp đúp nút kéo hoặc thanh trượt để trả về mặc định (0).', '💡 Double-click drag button or sliders to reset to default (0).')} />
   </fieldset>
 
   <div class="flex flex-wrap gap-2">
@@ -159,28 +160,26 @@ const sliders = [
     }
   }
 
-  /* While the box is open the shirt is smaller and stays on screen, so every choice is seen at once. */
-  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage {
-    position: sticky;
-    top: calc(var(--dps-head, 3.6rem) + 0.35rem);
-    z-index: 10;
-    padding: 0.6rem;
-    background-color: var(--color-paper-2);
-  }
-  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage :is(img, canvas) {
-    max-height: 38vh;
-  }
-  @media (min-width: 64rem) {
-    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage :is(img, canvas) {
-      max-height: 46vh;
-    }
-  }
-  /* With sub-pictures every part is its own grid row, and a sticky part cannot leave its row. */
+  /* On mobile/tablet (< 64rem), stick the shirt compactly above the swap dock so every choice is seen at once.
+     On desktop (>= 64rem), stage is ALREADY full-size & sticky beside the right-hand studio column! */
   @media (max-width: 63.99rem) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage {
+      position: sticky;
+      top: calc(var(--dps-head, 3.6rem) + 0.25rem);
+      z-index: 10;
+      padding: 0.45rem;
+      background-color: var(--color-paper-2);
+    }
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage :is(img, canvas) {
+      max-height: 34vh;
+    }
     .detail-grid.has-sub-pics:has(#studio-print-swap-dock:not(.hidden)) {
       display: flex;
       flex-direction: column;
       align-items: stretch;
+    }
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
+      max-height: calc(34vh - 2.6rem);
     }
   }
 
@@ -189,19 +188,12 @@ const sliders = [
     outline: 2px dashed color-mix(in srgb, var(--color-accent) 75%, transparent);
     outline-offset: -3px;
   }
-  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active {
-    position: sticky;
-  }
   .detail-grid:has(#studio-print-swap-dock) .detail-stage.itsme-print-stage-active {
-    padding-top: 3.4rem; /* room for .dps-stage-note */
-  }
-  /* The picture gives up that room, so the box below does not slide under the shirt */
-  .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
-    max-height: calc(38vh - 2.8rem);
+    padding-top: 3.1rem; /* room for .dps-stage-note */
   }
   @media (min-width: 64rem) {
     .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
-      max-height: calc(46vh - 2.8rem);
+      max-height: calc(100vh - 12rem);
     }
   }
 
@@ -264,6 +256,7 @@ const sliders = [
     type PrintPlacement2D,
   } from '../utils/print-fabric-blender';
   import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
+  import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     applyStudioCopy,
     bilingualHtml,
@@ -685,7 +678,41 @@ const sliders = [
     bindSlider('rotation', (v) => (placement.rotationDeg = v));
     bindSlider('blend', (v) => (placement.blendStrength = v / 100));
 
+    bindSliderDoubleClickReset(sliders.scale, () => 40, {
+      labelVi: 'Kích thước hình in',
+      labelEn: 'Print size',
+      onReset: () => {
+        if (print && base) {
+          const def = placeAt(spot || 'center', print.image, base, onBlank && blank().shapeType === 'hoodie');
+          placement.scale = def.scale;
+        } else {
+          placement.scale = 0.4;
+        }
+        syncControls();
+        paintSoon();
+        settle();
+      },
+    });
+    bindSliderDoubleClickReset(sliders.rotation, () => 0, {
+      labelVi: 'Góc xoay (0°)',
+      labelEn: 'Rotation (0°)',
+    });
+    bindSliderDoubleClickReset(sliders.blend, () => Math.round(cfg.realisticBlendStrength * 100), {
+      labelVi: 'Độ hòa vải',
+      labelEn: 'Fabric blend',
+    });
+
     $('dps-drag').addEventListener('click', () => setDragWanted(!dragWanted));
+    bindButtonDoubleClickReset(
+      $('dps-drag'),
+      () => {
+        if (!print) return;
+        spot = 'center';
+        placement.rotationDeg = 0;
+        void refresh();
+      },
+      { labelVi: 'vị trí hình in về mặc định', labelEn: 'print position' },
+    );
     $('dps-reset').addEventListener('click', () => void reset());
     const uploadInput = $<HTMLInputElement>('dps-upload-input');
     uploadInput.addEventListener('change', async () => {
@@ -757,6 +784,7 @@ const sliders = [
     const openBtn = $<HTMLButtonElement>('studio-open-print-swap-btn');
     function setOpen(open: boolean) {
       dock!.classList.toggle('hidden', !open);
+      openBtn.classList.toggle('is-studio-tab-active', open);
       if (!open) {
         setDragWanted(false);
         // Only looked around: the page shows its own shirt again
@@ -767,9 +795,12 @@ const sliders = [
       const header = document.querySelector<HTMLElement>('header');
       if (header?.offsetHeight) document.documentElement.style.setProperty('--dps-head', `${header.offsetHeight}px`);
       $('studio-color-dock').classList.add('hidden'); // one box at a time; fabric colors are in both
-      // The top of the box goes right below the header and the shirt that stays on screen
-      dock!.style.scrollMarginTop = `${(header?.offsetHeight || 0) + stage!.offsetHeight + 14}px`;
-      dock!.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('studio-open-color-btn')?.classList.remove('is-studio-tab-active');
+      // Only scroll on mobile/tablet where the swap dock stacks below the shirt
+      if (window.innerWidth < 1024) {
+        dock!.style.scrollMarginTop = `${(header?.offsetHeight || 0) + stage!.offsetHeight + 10}px`;
+        dock!.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       if (!swapped()) {
         onBlank = true;
         garmentChosen = false;
@@ -839,10 +870,10 @@ const sliders = [
       openBtn.classList.toggle('hidden', !visible);
       openBtn.classList.toggle('inline-flex', visible);
       const grid = $('studio-action-grid');
-      grid.classList.toggle('sm:grid-cols-3', visible);
-      grid.classList.toggle('sm:grid-cols-2', !visible);
+      grid.classList.toggle('grid-cols-3', visible);
+      grid.classList.toggle('grid-cols-2', !visible);
       $('studio-print-swap-draft').classList.toggle('hidden', cfg.detailPrintSwapEnabled);
-      $('studio-print-swap-draft').classList.toggle('block', !cfg.detailPrintSwapEnabled);
+      $('studio-print-swap-draft').classList.toggle('inline-flex', !cfg.detailPrintSwapEnabled);
       if (!visible) {
         setOpen(false);
         if (swapped()) void reset();

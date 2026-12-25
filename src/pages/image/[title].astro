@@ -166,16 +166,16 @@ const productSchema = {
   canonicalPath={`/image/${image.id}`}
   jsonLd={productSchema}
 >
-  <div id="detail-page-shell" data-default-home={withBase(BASE_URL)} class="detail-backdrop-zone container mx-auto px-4 py-8 sm:px-6 sm:py-12">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-2 sm:mb-8">
+  <div id="detail-page-shell" data-default-home={withBase(BASE_URL)} class="detail-backdrop-zone container mx-auto px-2.5 pt-2 pb-6 sm:px-4 sm:pt-2.5 sm:pb-8">
+    <div class="detail-topbar mb-2 sm:mb-2.5">
       <a
         id="detail-back-link"
         href={withBase(BASE_URL)}
-        class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2/90 px-3.5 py-1.5 text-xs font-medium text-ink shadow-sm transition-colors duration-200 hover:border-accent hover:text-accent sm:text-sm"
+        class="detail-topbar-back inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-rule bg-paper-2/90 px-2.5 py-1 text-[11px] font-medium text-ink shadow-sm transition-colors duration-200 hover:border-accent hover:text-accent sm:px-3 sm:py-1 sm:text-xs"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          class="h-4 w-4 shrink-0"
+          class="h-3.5 w-3.5 shrink-0"
           viewBox="0 0 20 20"
           fill="currentColor"
         >
@@ -186,19 +186,42 @@ const productSchema = {
           />
         </svg>
         <span class="lang-vi">Quay lại kho&nbsp;mẫu ITSME</span>
-        <span class="lang-en">Back to ITSME Gallery</span>
+        <span class="lang-en">Back to Gallery</span>
       </a>
-      <span class="pointer-events-none text-[11px] text-muted/85">
-        <span class="lang-vi">💡 Mẹo: Chạm khoảng&nbsp;trống bên ngoài (hoặc phím&nbsp;ESC) để quay&nbsp;về đúng vị&nbsp;trí cũ</span>
-        <span class="lang-en">💡 Tip: Click any empty space outside (or press ESC) to return to your spot</span>
+
+      <div data-detail-keep-open class="detail-topbar-title">
+        <h1 class="font-display truncate text-sm font-semibold tracking-wide text-ink sm:text-lg lg:text-xl">
+          {image.title}
+        </h1>
+        <button
+          type="button"
+          data-fav-toggle={image.title}
+          data-fav-id={image.id}
+          data-fav-src={thumbSrc}
+          data-fav-cld-src={image.src}
+          data-fav-drive-id={image.driveId || ''}
+          data-fav-r2-key={image.r2Key || ''}
+          data-fav-url={detailUrl}
+          aria-label={`Lưu mẫu yêu thích ${image.title}`}
+          class="fav-btn inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper-2 px-2 text-[11px] font-medium text-ink transition-colors hover:border-accent sm:h-7 sm:px-2.5"
+        >
+          <span data-fav-icon>♡</span>
+          <span class="lang-vi">Lưu</span>
+          <span class="lang-en">Save</span>
+        </button>
+      </div>
+
+      <span class="detail-topbar-tip pointer-events-none truncate text-[10px] leading-tight text-muted/85 sm:text-[11px]">
+        <span class="lang-vi">💡 <span class="sm:hidden">Chạm ngoài / ESC quay&nbsp;lại</span><span class="hidden sm:inline">Chạm khoảng&nbsp;trống / phím&nbsp;ESC để quay&nbsp;lại</span></span>
+        <span class="lang-en">💡 <span class="sm:hidden">Tap outside / ESC</span><span class="hidden sm:inline">Click outside / ESC to go back</span></span>
       </span>
     </div>
 
-    <div class="detail-grid grid grid-cols-1 items-start gap-8 lg:grid-cols-3 lg:gap-12">
-      <div class="detail-stage-col lg:col-span-2">
+    <div class="detail-grid">
+      <div class="detail-stage-col">
         <div
           data-detail-keep-open
-          class="detail-stage product-card-stage flex max-h-[82vh] items-center justify-center overflow-hidden rounded-2xl p-4 sm:p-6"
+          class="detail-stage product-card-stage flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]"
           transition:name={`image-${image.id}`}
         >
           <button
@@ -211,7 +234,7 @@ const productSchema = {
               id="detail-main-img"
               src={detailSrc}
               srcset={detailSrcSet}
-              sizes={detailSrcSet ? '(max-width: 1024px) 95vw, 65vw' : undefined}
+              sizes={detailSrcSet ? '(max-width: 1024px) 95vw, 55vw' : undefined}
               alt={image.alt}
               crossorigin="anonymous"
               data-multi-cdn-img
@@ -221,13 +244,13 @@ const productSchema = {
               data-drive-id={image.driveId || ''}
               data-r2-key={image.r2Key || ''}
               data-width="1200"
-              class="product-cutout-img h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
+              class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
               loading="eager"
               decoding="async"
             />
             <canvas
               id="detail-recolor-canvas"
-              class="product-cutout-img hidden h-auto max-h-[76vh] w-auto max-w-full rounded-xl object-contain"
+              class="product-cutout-img hidden h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
             ></canvas>
           </button>
         </div>
@@ -244,156 +267,110 @@ const productSchema = {
         </div>
       </div>
 
-      <div data-detail-keep-open class="detail-info py-1 lg:sticky lg:top-20 lg:col-span-1">
-        <div class="mb-3 flex items-center justify-between gap-2">
-          <h1 class="font-display text-3xl font-semibold tracking-wide text-ink">
-            {image.title}
-          </h1>
-
-          <button
-            type="button"
-            data-fav-toggle={image.title}
-            data-fav-id={image.id}
-            data-fav-src={thumbSrc}
-            data-fav-cld-src={image.src}
-            data-fav-drive-id={image.driveId || ''}
-            data-fav-r2-key={image.r2Key || ''}
-            data-fav-url={detailUrl}
-            aria-label={`Lưu mẫu yêu thích ${image.title}`}
-            class="fav-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3 text-xs font-medium text-ink transition-colors hover:border-accent"
-          >
-            <span data-fav-icon>♡</span>
-            <span class="lang-vi">Lưu</span>
-            <span class="lang-en">Save</span>
-          </button>
-        </div>
-
-        <div
-          id="detail-cats-wrap"
-          data-code={image.title}
-          data-base-url={BASE_URL}
-          class="mb-5 flex flex-wrap gap-1.5"
-        >
-          {
-            imageCats.map((cat) => (
-              <a
-                href={withBase(BASE_URL, 'category', cat.slug)}
-                class="rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs text-muted transition-colors hover:border-accent hover:text-ink"
-              >
-                <span class="lang-vi">{cat.vi}</span>
-                <span class="lang-en">{cat.en}</span>
-              </a>
-            ))
-          }
-        </div>
-
-        <div class="mb-6">
-          <div class="copy-readable space-y-1 font-light leading-relaxed text-ink" set:html={formatReadableCopyHtml(image.description || '')} />
-        </div>
-
-        <!-- Smart Order, Copy Code & Share Buttons -->
-        <div class="mb-7 flex flex-col gap-2.5">
-          <button
-            type="button"
-            id="smart-order-zalo"
-            data-code={image.title}
-            data-link={canonicalFullUrl}
-            data-zalo-url={orderLink}
-            class="zalo-cta-btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-paper shadow-md transition-transform duration-200 hover:scale-[1.02]"
-          >
-            <span class="zalo-shimmer-mask" aria-hidden="true"></span>
-            <span class="zalo-phone-icon relative z-10" aria-hidden="true">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
-              </svg>
-            </span>
-            <span class="lang-vi relative z-10">Đặt in mẫu&nbsp;này <span class="whitespace-nowrap">qua Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
-            <span class="lang-en relative z-10">Order this design <span class="whitespace-nowrap">on Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
-          </button>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              id="copy-design-code"
+      <div data-detail-keep-open class="detail-info rounded-2xl border border-rule/70 bg-paper-2/65 p-3 sm:p-4">
+        <div class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)] lg:items-start lg:gap-6">
+          <div class="space-y-2.5 min-w-0">
+            <div
+              id="detail-cats-wrap"
               data-code={image.title}
-              class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3.5 py-2 text-xs font-normal text-ink transition-colors hover:border-accent sm:text-sm"
+              data-base-url={BASE_URL}
+              class="flex flex-wrap items-center gap-1.5"
             >
-              <span class="lang-vi" data-copy-vi>Sao chép mã</span>
-              <span class="lang-en" data-copy-en>Copy code</span>
-            </button>
+              {
+                imageCats.map((cat) => (
+                  <a
+                    href={withBase(BASE_URL, 'category', cat.slug)}
+                    class="rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] text-muted transition-colors hover:border-accent hover:text-ink"
+                  >
+                    <span class="lang-vi">{cat.vi}</span>
+                    <span class="lang-en">{cat.en}</span>
+                  </a>
+                ))
+              }
+            </div>
 
-            <button
-              type="button"
-              id="share-design-link"
-              data-code={image.title}
-              data-link={canonicalFullUrl}
-              class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3.5 py-2 text-xs font-normal text-ink transition-colors hover:border-accent sm:text-sm"
-            >
-              <span class="lang-vi" data-share-vi>Chia sẻ link</span>
-              <span class="lang-en" data-share-en>Share link</span>
-            </button>
-          </div>
-        </div>
+            <div class="copy-readable space-y-0.5 text-xs font-light leading-relaxed text-muted" set:html={formatReadableCopyHtml(image.description || '')} />
 
-        <div class="space-y-3 border-t border-rule pt-5 text-sm">
-          <div class="flex gap-2">
-            <span class="w-28 shrink-0 font-medium text-muted">
-              <span class="lang-vi">Phong cách:</span>
-              <span class="lang-en">Styles:</span>
-            </span>
-            <span class="font-light text-ink/85">
-              <span class="lang-vi" set:html={formatVietnameseInlineHtml(imageCats.map((c) => c.vi).join(' · '))} />
-              <span class="lang-en">{imageCats.map((c) => c.en).join(' · ')}</span>
-            </span>
-          </div>
-
-          <div class="flex gap-2">
-            <span class="w-28 shrink-0 font-medium text-muted">
-              <span class="lang-vi">Cập nhật:</span>
-              <span class="lang-en">Updated:</span>
-            </span>
-            <span class="font-light text-ink/85">
-              <span class="lang-vi">
-                {new Date(image.date).toLocaleDateString('vi-VN')}
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule/60 pt-2 text-[11px] text-muted">
+              <span>
+                <strong class="font-medium text-ink/85"><span class="lang-vi">Phong cách:</span><span class="lang-en">Styles:</span></strong>{' '}
+                <span class="lang-vi" set:html={formatVietnameseInlineHtml(imageCats.map((c) => c.vi).join(' · '))} />
+                <span class="lang-en">{imageCats.map((c) => c.en).join(' · ')}</span>
               </span>
-              <span class="lang-en">
-                {new Date(image.date).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
+              <span>
+                <strong class="font-medium text-ink/85"><span class="lang-vi">Cập nhật:</span><span class="lang-en">Updated:</span></strong>{' '}
+                <span class="lang-vi">{new Date(image.date).toLocaleDateString('vi-VN')}</span>
+                <span class="lang-en">
+                  {new Date(image.date).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
               </span>
-            </span>
-          </div>
+              <span>
+                <strong class="font-medium text-ink/85"><span class="lang-vi">Cửa hàng:</span><span class="lang-en">Studio:</span></strong>{' '}
+                <span class="lang-vi">ITSME — {SITE_CONFIG.addressVi}</span>
+                <span class="lang-en">ITSME — {SITE_CONFIG.addressEn}</span>
+              </span>
+            </div>
 
-          <div class="flex gap-2">
-            <span class="w-28 shrink-0 font-medium text-muted">
-              <span class="lang-vi">Cửa hàng:</span>
-              <span class="lang-en">Studio:</span>
-            </span>
-            <span class="font-light text-ink/85">
-              <span class="lang-vi">ITSME — {SITE_CONFIG.addressVi}</span>
-              <span class="lang-en">ITSME — {SITE_CONFIG.addressEn}</span>
-            </span>
-          </div>
-
-          {
-            itemKeywords.length > 0 && (
-              <div class="pt-2">
-                <p class="mb-1.5 text-xs font-medium text-muted">
-                  <span class="lang-vi">Từ khóa liên quan:</span>
-                  <span class="lang-en">Related keywords:</span>
-                </p>
-                <div class="flex flex-wrap gap-1">
+            {
+              itemKeywords.length > 0 && (
+                <div class="flex flex-wrap items-center gap-1 pt-0.5">
                   {itemKeywords.slice(0, 10).map((kw) => (
-                    <span class="rounded-full border border-rule/60 bg-paper-2/60 px-2 py-0.5 text-[11px] text-muted">
+                    <span class="rounded-full border border-rule/55 bg-paper/70 px-2 py-0.5 text-[10px] text-muted">
                       #{kw}
                     </span>
                   ))}
                 </div>
-              </div>
-            )
-          }
+              )
+            }
+          </div>
+
+          <!-- Smart Order, Copy Code & Share Buttons -->
+          <div class="flex flex-col gap-2">
+            <button
+              type="button"
+              id="smart-order-zalo"
+              data-code={image.title}
+              data-link={canonicalFullUrl}
+              data-zalo-url={orderLink}
+              class="zalo-cta-btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-xs font-semibold text-paper shadow-md transition-transform duration-200 hover:scale-[1.01] sm:text-sm"
+            >
+              <span class="zalo-shimmer-mask" aria-hidden="true"></span>
+              <span class="zalo-phone-icon relative z-10" aria-hidden="true">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
+                </svg>
+              </span>
+              <span class="lang-vi relative z-10">Đặt in mẫu&nbsp;này <span class="whitespace-nowrap">qua Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
+              <span class="lang-en relative z-10">Order this design <span class="whitespace-nowrap">on Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                id="copy-design-code"
+                data-code={image.title}
+                class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-normal text-ink transition-colors hover:border-accent"
+              >
+                <span class="lang-vi" data-copy-vi>Sao chép mã</span>
+                <span class="lang-en" data-copy-en>Copy code</span>
+              </button>
+
+              <button
+                type="button"
+                id="share-design-link"
+                data-code={image.title}
+                data-link={canonicalFullUrl}
+                class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-normal text-ink transition-colors hover:border-accent"
+              >
+                <span class="lang-vi" data-share-vi>Chia sẻ link</span>
+                <span class="lang-en" data-share-en>Share link</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

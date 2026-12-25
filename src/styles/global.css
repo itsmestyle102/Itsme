@@ -402,21 +402,114 @@ html:has(#image-zoom:popover-open) body {
   text-wrap: balance;
 }
 
-/* Shirt detail pages: keeps the text and the Zalo order button clear of the floating dots and Lucky Draw buttons
-   at the right edge of the screen (SubPicGallery.astro does the same for shirts with sub-pictures). */
+/* Shirt detail pages (both single-photo A & sub-pic B):
+   Maximize space for viewing & interacting with 2D/3D product controls; keep intro copy & tags compact below. */
+.detail-topbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'back tip'
+    'title title';
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+.detail-topbar-back {
+  grid-area: back;
+  justify-self: start;
+}
+.detail-topbar-tip {
+  grid-area: tip;
+  justify-self: end;
+  text-align: right;
+}
+.detail-topbar-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.detail-topbar-title.hidden {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .detail-topbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'back title tip';
+    gap: 0.75rem;
+  }
+  .detail-topbar-title {
+    justify-self: center;
+    justify-content: center;
+  }
+}
+
+.detail-grid:not(.hidden) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+}
+.detail-grid > .detail-stage-col {
+  display: contents;
+}
+.detail-grid .detail-stage {
+  order: 1;
+  min-width: 0;
+}
+.detail-grid > .sub-pic-gallery {
+  order: 2;
+  min-width: 0;
+}
+.detail-grid .detail-studio {
+  order: 3;
+  min-width: 0;
+}
+.detail-grid > .detail-info {
+  order: 4;
+  min-width: 0;
+}
+
 @media (min-width: 64rem) {
   .container:has(> .detail-grid) {
-    --detail-width: 64rem;
-    padding-right: max(1.5rem, calc(7.5rem - (100vw - var(--detail-width)) / 2));
+    --detail-width: min(96vw, 102rem);
+    max-width: var(--detail-width);
+    padding-left: 1.25rem;
+    padding-right: 1.75rem;
   }
-}
-@media (min-width: 80rem) {
-  .container:has(> .detail-grid) {
-    --detail-width: 80rem;
+  .detail-grid:not(.hidden) {
+    grid-template:
+      'stage studio' auto
+      'info info' auto / minmax(0, 1.18fr) minmax(22rem, 1fr);
+    gap: 0.875rem 1.25rem;
   }
-}
-@media (min-width: 96rem) {
-  .container:has(> .detail-grid) {
-    --detail-width: 96rem;
+  .detail-grid.has-sub-pics:not(.hidden) {
+    grid-template:
+      'subs stage studio' auto
+      'info info info' auto / 5.5rem minmax(0, 1.22fr) minmax(21.5rem, 1fr);
+    gap: 0.875rem 1rem;
+  }
+  .detail-grid .detail-stage {
+    grid-area: stage;
+    position: sticky;
+    top: 4.35rem;
+    order: unset;
+  }
+  .detail-grid .detail-studio {
+    grid-area: studio;
+    order: unset;
+  }
+  .detail-grid > .detail-info {
+    grid-area: info;
+    position: static;
+    order: unset;
+  }
+  .detail-grid.has-sub-pics > .sub-pic-gallery {
+    grid-area: subs;
+    position: sticky;
+    top: 4.35rem;
+    order: unset;
   }
 }
