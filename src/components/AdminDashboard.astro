@@ -1340,22 +1340,22 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </div>
 
-      <!-- ==================== TAB 1D: QUICK UPLOAD (FILES / FOLDER -> GOOGLE DRIVE -> LIVE WEB!) ==================== -->
+      <!-- ==================== TAB 1D: QUICK UPLOAD (AUTO-ROUTES MAIN + SUB-PIC + 2D PRINT!) ==================== -->
       <div data-adm-panel="quickupload" class="hidden space-y-5">
         <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 class="text-sm font-semibold uppercase tracking-wider text-emerald-300">
-                📤 <span class="lang-vi">Upload nhanh ảnh mới (1 file hoặc cả Folder → Lưu Google Drive → Bấm hiện lên Web ngay!)</span>
-                <span class="lang-en">Quick Batch Upload (Files / Folder → Google Drive → Publish Live!)</span>
+                📤 <span class="lang-vi">Upload nhanh ảnh mới (Trang chính • Ảnh phụ • Kho hình in 2D — tự phân loại theo tên file!)</span>
+                <span class="lang-en">Quick Batch Upload (Main • Sub-Pic • 2D Print — Auto-Routed by Filename!)</span>
                 <AdminTooltip
-                  vi="Chỉ tải đúng nhóm ảnh bạn chọn lên thư mục Google Drive '01-Kho-Anh-San-Pham' mà KHÔNG phải kiểm kê lại hàng nghìn ảnh cũ! Ảnh trùng tên hoặc trùng mã sẽ tự động bỏ qua an toàn (vì đã có Change-Pic riêng cho việc thay ảnh)."
-                  en="Uploads only selected files or folders straight to Google Drive without re-scanning thousands of existing files! Duplicate filenames/codes are automatically skipped."
+                  vi="Đặt tên giống hệt trên máy tính: 51.png → Trang chính; 51-P1.png hoặc 51-1.png → Ảnh phụ của áo 51; C1.png, C2.png, C3.png hoặc 51-C1.png → Kho hình in 2D (giữ nguyên nền trong suốt, KHÔNG tách nền!). Thả chung nhiều loại trong 1 lần đều tự đi đúng kho!"
+                  en="Same filename rules as PC: 51.png -> Main gallery; 51-P1.png / 51-1.png -> Sub-pic; C1.png, C2.png, C3.png / 51-C1.png -> 2D Print Library (keeps transparency)."
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Tự nén WebP siêu nhẹ ngay trên trình duyệt, tự bỏ qua ảnh trùng tên/mã đã có, lưu thẳng Google Drive &amp; đồng bộ Sheet <code>10. Quick Uploads</code> — bấm 1 nút là hiện lên Web cho khách xem ngay!</span>
-                <span class="lang-en">Auto-compresses to WebP in-browser, skips duplicates, saves to Google Drive, and publishes live in 1 click!</span>
+                <span class="lang-vi">Tự nén WebP nhẹ giữ nguyên nền trong suốt, tự phân loại <strong>Ảnh chính / Ảnh phụ / Hình in 2D (C1, C2, C3...)</strong> theo đúng tên file, tự chặn ảnh trùng tên — tải xong lên thẳng Web ngay!</span>
+                <span class="lang-en">Auto-compresses to transparent WebP, routes Main / Sub-Pic / 2D Print (C1, C2, C3...) by filename, blocks duplicates, and publishes live!</span>
               </p>
             </div>
             <button
@@ -1450,15 +1450,21 @@ const catalogItems = sortGalleryNewestFirst(
                 <div id="qu-selected-styles-preview" class="flex flex-wrap gap-1 pt-0.5"></div>
               </div>
 
-              <!-- Exact Filename Rule Notice (Replaces removed custom batch name input) -->
-              <div class="rounded-xl border border-cyan-400/35 bg-cyan-500/8 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                <strong class="text-accent">📌 Quy tắc đặt tên tự động theo file ảnh:</strong> Tên mẫu trên Web sẽ lấy <strong>theo đúng tên file ảnh</strong> bạn upload lên (vd: <code>ITSME-053.webp</code> → <strong>ITSME-053</strong>). Ảnh <strong>bị trùng tên</strong> sẽ bị chặn upload để bảo vệ ảnh cũ — muốn thay ảnh cũ hãy chuyển sang tab <strong>🖼️ Change-Pic &amp; Thay ảnh</strong>!
+              <!-- Exact Filename Rule Notice (Synced 100% with PC Upload Rules!) -->
+              <div class="rounded-xl border border-cyan-400/35 bg-cyan-500/8 px-3 py-2 text-[11px] leading-relaxed text-muted space-y-1">
+                <p><strong class="text-accent">📌 Tên file tự quyết định kho đích (giống hệt App PC):</strong></p>
+                <ul class="list-disc pl-4 space-y-0.5">
+                  <li><code>51.png</code> / <code>ITSME-051.webp</code> → <strong class="text-ink">Trang chính</strong> (Kho mẫu áo)</li>
+                  <li><code>51-P1.png</code> / <code>51-1.png</code> → <strong class="text-violet-300">Ảnh phụ</strong> của mẫu <code>ITSME-051</code></li>
+                  <li><code>C1.png, C2.png, C3.png</code> / <code>51-C1.png</code> → <strong class="text-emerald-300">Kho hình in 2D</strong> (<code>PRINT-001...</code>, giữ nguyên nền trong suốt!)</li>
+                </ul>
+                <p>Ảnh <strong>bị trùng tên</strong> sẽ bị chặn để bảo vệ ảnh cũ — muốn thay ảnh cũ hãy dùng tab <strong>🖼️ Thay ảnh &amp; App PC</strong>!</p>
               </div>
 
               <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-rule/80 bg-paper-2/70 p-2.5 text-xs">
-                <input id="qu-auto-publish" type="checkbox" class="mt-0.5 h-4 w-4 accent-emerald-400" />
+                <input id="qu-auto-publish" type="checkbox" checked class="mt-0.5 h-4 w-4 accent-emerald-400" />
                 <span class="leading-snug text-muted">
-                  <strong class="text-ink">Tự động hiện lên Web ngay khi tải xong</strong> (bỏ tick nếu bạn muốn lưu vào Google Drive trước rồi tự bấm nút <em>"Cập nhật ảnh ra giao diện Web"</em> sau khi kiểm tra!)
+                  <strong class="text-ink">Tự động hiện ảnh chính lên Web ngay khi tải xong</strong> (bỏ tick nếu bạn muốn lưu vào Google Drive trước rồi tự bấm nút <em>"Cập nhật ảnh ra giao diện Web"</em> sau khi kiểm tra! Hình in 2D &amp; Ảnh phụ tự lên Web ngay.)
                 </span>
               </label>
             </div>
@@ -1539,14 +1545,24 @@ const catalogItems = sortGalleryNewestFirst(
                 </h3>
                 <p id="qu-stats-line" class="mt-0.5 text-[11px] text-muted">--</p>
               </div>
-              <a
-                href={withBase(BASE_URL)}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-accent"
-              >
-                🌐 Mở trang chủ kiểm tra ↗
-              </a>
+              <div class="flex flex-wrap items-center gap-2">
+                <a
+                  href={withBase(BASE_URL)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-accent"
+                >
+                  🌐 Mở trang chủ kiểm tra ↗
+                </a>
+                <a
+                  href={withBase(BASE_URL, 'kho-hinh-in-2d')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="rounded-full border border-emerald-500/45 bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  🎨 Mở Kho hình in 2D ↗
+                </a>
+              </div>
             </div>
             <div id="qu-uploaded-list" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
           </div>
@@ -3349,8 +3365,8 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Cách nhanh: thả 1 hoặc nhiều ảnh <strong>trùng tên</strong> (vd: <code>ITSME-012.png</code>) để tự khớp, HOẶC chọn đích danh mã ảnh cũ bên phải rồi tải file ảnh mới bất kỳ!</span>
-                <span class="lang-en">Drop matching filenames or select a target design code below to replace its image while keeping all metadata intact.</span>
+                <span class="lang-vi">Cách nhanh: thả 1 hoặc nhiều ảnh <strong>trùng tên</strong> (vd: <code>ITSME-012.png</code>, ảnh phụ <code>51-P1.png</code>, hoặc hình in 2D <code>C1.png, C2.png</code>) để tự khớp, HOẶC chọn đích danh mã cũ bên phải rồi tải ảnh mới bất kỳ!</span>
+                <span class="lang-en">Drop matching filenames (main shirts, sub-pics like 51-P1, or 2D prints like C1, C2) or pick a target code on the right.</span>
               </p>
             </div>
             <span class="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-300">
@@ -3375,8 +3391,8 @@ const catalogItems = sortGalleryNewestFirst(
               class="lg:col-span-7 flex flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-amber-400/50 bg-paper/75 p-5 text-center transition-colors hover:border-amber-400"
             >
               <div class="text-2xl">🔄🖼️</div>
-              <p class="text-xs font-semibold text-ink">Cách A: Kéo thả hoặc chọn 1 / nhiều ảnh trùng tên mẫu cần thay (vd: <code>ITSME-012.png</code>)</p>
-              <p class="text-[11px] text-muted">Hệ thống tự so khớp tên file với mẫu đang có và cho xem đối chiếu Ảnh cũ ➜ Ảnh mới trước khi thay!</p>
+              <p class="text-xs font-semibold text-ink">Cách A: Kéo thả hoặc chọn 1 / nhiều ảnh trùng tên cần thay (vd: <code>51.png</code>, <code>51-P1.png</code>, <code>C1.png</code>)</p>
+              <p class="text-[11px] text-muted">Tự khớp cả <strong>Ảnh chính</strong>, <strong>Ảnh phụ</strong> và <strong>Hình in 2D (C1, C2, C3...)</strong> — đối chiếu Ảnh cũ ➜ Ảnh mới trước khi thay!</p>
               <button
                 id="rep-pick-files-btn"
                 type="button"
@@ -3463,13 +3479,13 @@ const catalogItems = sortGalleryNewestFirst(
           </p>
 
           <!-- Way 1: right here -->
-          <div class="rounded-2xl border border-rule bg-paper/80 p-4 space-y-3">
+          <div id="sub-pic-way1" class="rounded-2xl border border-rule bg-paper/80 p-4 space-y-3 transition-colors">
             <p class="text-xs font-semibold text-ink">
-              Cách 1: Làm ngay tại đây
+              Cách 1: Làm ngay tại đây (chọn mã hoặc kéo thả thẳng file <code>51-P1.png, 51-1.png...</code> vào khung này)
               <AdminTooltip
                 align="left"
-                vi="Bước 1: gõ mã ảnh chính. Bước 2: bấm Thêm ảnh phụ và chọn ảnh trong máy (chọn được nhiều ảnh). Muốn đổi hoặc xóa ảnh phụ đang có, bấm nút ngay dưới ảnh đó. Ảnh được giữ nguyên, không tách nền."
-                en="1: type the main code. 2: press Add and pick one or more photos. Use the buttons under a sub-picture to replace or delete it. Backgrounds are not removed here."
+                vi="Bước 1: gõ mã ảnh chính. Bước 2: bấm Thêm ảnh phụ và chọn ảnh trong máy (chọn được nhiều ảnh). Hoặc kéo thả thẳng các file đặt tên sẵn như 51-P1.png, 51-1.png vào khung này! Muốn đổi hoặc xóa ảnh phụ đang có, bấm nút ngay dưới ảnh đó. Ảnh được giữ nguyên, không tách nền."
+                en="1: type the main code. 2: press Add and pick one or more photos. Or drag & drop files named 51-P1.png, 51-1.png directly here! Backgrounds are not removed."
               />
             </p>
             <div class="flex flex-wrap items-end gap-2.5">
@@ -4287,10 +4303,11 @@ const catalogItems = sortGalleryNewestFirst(
   import type { WebsiteDisplayCopyConfig } from '../config/site';
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
-  import { mountAdminPrintStudio } from '../utils/admin-print-studio';
+  import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
   import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
+  import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
   import { getPrintImageCandidates } from '../utils/prints';
-  import { listSubPics, parseSubPicName, splitSubPicCode } from '../utils/sub-pics.mjs';
+  import { isSubPicCode, listSubPics, parseExplicitSubPicName, parseSubPicName, shirtCodeOfFolder, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
     checkDomainEmailDns,
@@ -4426,7 +4443,7 @@ const catalogItems = sortGalleryNewestFirst(
         if (!v || typeof v !== 'object') continue;
         const item = v as any;
         const expectedR2 = `designs/${k.toLowerCase()}.webp`;
-        if (item.o || item.p || (item.r && item.r !== expectedR2)) {
+        if (isSubPicCode(k) || item.o || item.p || (item.r && item.r !== expectedR2)) {
           overrideMap[k] = {
             ...(item.d ? { d: item.d } : {}),
             ...(item.r ? { r: item.r } : {}),
@@ -4547,8 +4564,8 @@ const catalogItems = sortGalleryNewestFirst(
         }
       }
 
-      // Cách B (Mặc định 1-chạm KHÔNG cần Worker hay PC!): Gọi Google Apps Script đẩy thẳng lên Cloudflare R2 bằng khóa riêng ở Sheet 05 (ô B58:B61)!
-      if (silent && !state?.storage?.r2DirectReady) {
+      // Cách B (Mặc định 1-chạm KHÔNG cần Worker hay PC!): Gọi Google Apps Script đẩy thẳng lên Cloudflare R2 bằng khóa riêng ở Sheet 05 (ô B58:B61) hoặc qua Worker server-side!
+      if (silent && !state?.storage?.r2DirectReady && !workerUrl) {
         return false;
       }
 
@@ -4966,17 +4983,21 @@ const catalogItems = sortGalleryNewestFirst(
       switchTab('pcsync');
     });
 
-    // ==================== QUICK UPLOAD PANEL (FILES / FOLDER -> GOOGLE DRIVE -> LIVE WEB) ====================
+    // ==================== QUICK UPLOAD PANEL (AUTO-ROUTED: MAIN / SUB-PIC / 2D PRINT) ====================
+    type QuickUploadKind = 'main' | 'sub-pic' | 'print' | 'invalid';
     interface QuickQueueItem {
       id: string;
       file: File;
       fileName: string;
+      kind: QuickUploadKind;
       targetName: string;
+      parentCode: string;
+      subIndex: number;
       relPath: string;
       previewUrl: string;
       categories: string[];
       duplicateOf: string | null;
-      status: 'ready' | 'duplicate' | 'uploading' | 'done' | 'skipped' | 'error';
+      status: 'ready' | 'duplicate' | 'missing-main' | 'invalid' | 'uploading' | 'done' | 'skipped' | 'error';
       note?: string;
     }
 
@@ -5016,6 +5037,64 @@ const catalogItems = sortGalleryNewestFirst(
         .replace(/^-|-$/g, '');
     }
 
+    /** Same 3-way filename classifier as PC (Upload-Tools/lib/print-graphics.mjs): C1/51-C1 -> print, 51-P1/51-1 -> sub-pic, else main. */
+    function classifyWebUploadFile(fileName: string, relPath = ''): {
+      kind: QuickUploadKind;
+      targetName: string;
+      parentCode: string;
+      subIndex: number;
+      reason?: string;
+    } {
+      const parts = String(relPath || fileName).split(/[\\/]+/).filter(Boolean);
+      const folderMain = parts.length >= 2 ? shirtCodeOfFolder(parts[parts.length - 2]) : '';
+      const stem = String(fileName || '').trim().replace(/\.[^.]+$/, '').trim();
+
+      const print = parsePrintCode(stem, folderMain);
+      if (print) {
+        return { kind: 'print', targetName: print.code, parentCode: print.parentCode, subIndex: print.subIndex };
+      }
+
+      const subPic = parseExplicitSubPicName(fileName, folderMain);
+      if (subPic) {
+        return {
+          kind: 'sub-pic',
+          targetName: `${subPic.main}-P${subPic.index}`,
+          parentCode: subPic.main,
+          subIndex: subPic.index,
+        };
+      }
+
+      if (/^p[-_\s]*\d{1,3}$/i.test(stem)) {
+        return {
+          kind: 'invalid',
+          targetName: stem,
+          parentCode: '',
+          subIndex: 0,
+          reason: `Tên "${fileName}" chưa rõ ảnh phụ của áo số mấy — hãy đặt kiểu 51-P1.png hoặc tải ở mục 🧩 Ảnh phụ!`,
+        };
+      }
+
+      const looksLikeCodedName =
+        /^(?:(?:itsme)?[-_\s#]*\d+[-_\s]*)?[cp][-_\s]*\d+(?![a-z0-9])/i.test(stem) ||
+        /^\d+[-_]\d+\s*\(\d+\)$/.test(stem);
+      if (looksLikeCodedName) {
+        return {
+          kind: 'invalid',
+          targetName: stem,
+          parentCode: '',
+          subIndex: 0,
+          reason: `Tên "${fileName}" gần giống mã hình in / ảnh phụ — hãy sửa gọn thành C1.png, 51-C1.png hoặc 51-P1.png!`,
+        };
+      }
+
+      return {
+        kind: 'main',
+        targetName: sanitizeCleanCodeFromFilename(fileName) || stem,
+        parentCode: '',
+        subIndex: 0,
+      };
+    }
+
     function detectCategoryFromRelPath(relPath: string): string {
       const parts = String(relPath || '').split(/[\\/]+/).filter(Boolean);
       for (let i = parts.length - 2; i >= 0; i--) {
@@ -5034,11 +5113,16 @@ const catalogItems = sortGalleryNewestFirst(
     function buildExistingDuplicateSets() {
       const codes = new Map<string, string>();
       const stems = new Map<string, string>();
+      const subCodes = new Set<string>();
       let maxNum = 0;
 
       const trackCode = (raw: string) => {
         const norm = normalizeCode(raw);
         if (norm) {
+          if (isSubPicCode(norm)) {
+            subCodes.add(norm.toUpperCase());
+            return;
+          }
           codes.set(norm.toUpperCase(), norm);
           stems.set(extractStemSimple(norm), norm);
           const m = norm.match(/^ITSME-(\d+)$/i);
@@ -5057,14 +5141,98 @@ const catalogItems = sortGalleryNewestFirst(
       const uploaded: any[] = Array.isArray(state?.quickUploads) ? state.quickUploads : [];
       for (const u of uploaded) {
         trackCode(u.title);
-        if (u.originalFileName) stems.set(extractStemSimple(u.originalFileName), u.title);
+        if (u.originalFileName && !parsePrintCode(extractStemSimple(u.originalFileName))) {
+          stems.set(extractStemSimple(u.originalFileName), u.title);
+        }
       }
       const mediaMap = state?.storage?.compactMap || {};
       for (const k of Object.keys(mediaMap)) {
         trackCode(k);
       }
 
-      return { codes, stems, maxNum };
+      return { codes, stems, subCodes, maxNum };
+    }
+
+    /** Re-evaluates ready / duplicate / missing-main status for all pending items in the queue (handles mixed main + sub-pic batches). */
+    function revalidateQuickQueue() {
+      const existing = buildExistingDuplicateSets();
+      const pendingMains = new Set<string>();
+      for (const item of quQueue) {
+        if (item.kind === 'main' && (item.status === 'ready' || item.status === 'done' || item.status === 'uploading')) {
+          pendingMains.add(item.targetName.toUpperCase());
+        }
+      }
+
+      const seenTargets = new Set<string>();
+      for (const item of quQueue) {
+        if (item.status === 'done' || item.status === 'uploading' || item.status === 'error') {
+          if (item.targetName) seenTargets.add(`${item.kind}:${item.targetName.toUpperCase()}`);
+          continue;
+        }
+        if (item.kind === 'invalid') {
+          item.status = 'invalid';
+          continue;
+        }
+
+        const key = `${item.kind}:${item.targetName.toUpperCase()}`;
+        if (seenTargets.has(key)) {
+          item.status = 'duplicate';
+          item.duplicateOf = `${item.targetName} (trùng ngay trong danh sách vừa chọn)`;
+          item.note = `Trùng mã ${item.targetName} trong cùng đợt chọn`;
+          continue;
+        }
+        seenTargets.add(key);
+
+        if (item.kind === 'print') {
+          const exists = printStudio.hasPrint(item.targetName);
+          if (exists) {
+            item.status = 'duplicate';
+            item.duplicateOf = `${item.targetName} (Kho hình in 2D)`;
+            item.note = `Đã có ${item.targetName} trong Kho hình in 2D — dùng Tab Thay ảnh (hoặc Mục 2B) để thay!`;
+          } else {
+            item.status = 'ready';
+            item.duplicateOf = null;
+            item.note = `🎨 Kho hình in 2D${item.parentCode ? ` (của ${item.parentCode})` : ''} • ${item.categories.join(', ')}`;
+          }
+          continue;
+        }
+
+        if (item.kind === 'sub-pic') {
+          const upperSub = item.targetName.toUpperCase();
+          const upperParent = item.parentCode.toUpperCase();
+          if (existing.subCodes.has(upperSub)) {
+            item.status = 'duplicate';
+            item.duplicateOf = `${item.targetName} (Ảnh phụ)`;
+            item.note = `Ảnh phụ ${item.targetName} đã có — dùng Tab Thay ảnh hoặc mục 🧩 Ảnh phụ để thay!`;
+          } else if (!existing.codes.has(upperParent) && !pendingMains.has(upperParent)) {
+            item.status = 'missing-main';
+            item.duplicateOf = null;
+            item.note = `Chưa thấy ảnh chính ${item.parentCode} — chọn kèm ảnh chính ${item.parentCode.replace('ITSME-', '')}.png hoặc đăng ảnh chính trước!`;
+          } else {
+            item.status = 'ready';
+            item.duplicateOf = null;
+            item.note = `🧩 Ảnh phụ số ${item.subIndex} của ${item.parentCode}`;
+          }
+          continue;
+        }
+
+        // kind === 'main'
+        const stem = extractStemSimple(item.fileName);
+        const dupHit =
+          existing.stems.get(stem) ||
+          existing.codes.get(item.targetName.toUpperCase()) ||
+          existing.stems.get(extractStemSimple(item.targetName)) ||
+          null;
+        if (dupHit) {
+          item.status = 'duplicate';
+          item.duplicateOf = dupHit;
+          item.note = `Trùng tên với ${dupHit} — dùng Change-Pic để thay!`;
+        } else {
+          item.status = 'ready';
+          item.duplicateOf = null;
+          item.note = `👕 Trang chính • Phong cách: ${item.categories.join(', ')}`;
+        }
+      }
     }
 
     function showDuplicateAlertBanner(dups: Array<{ fileName: string; existing: string }>) {
@@ -5149,42 +5317,75 @@ const catalogItems = sortGalleryNewestFirst(
         return;
       }
 
-      const readyCount = quQueue.filter((x) => x.status === 'ready').length;
+      const readyItems = quQueue.filter((x) => x.status === 'ready');
+      const readyMain = readyItems.filter((x) => x.kind === 'main').length;
+      const readySub = readyItems.filter((x) => x.kind === 'sub-pic').length;
+      const readyPrint = readyItems.filter((x) => x.kind === 'print').length;
       const dupItems = quQueue.filter((x) => x.status === 'duplicate' || x.status === 'skipped');
       const dupCount = dupItems.length;
+      const warnCount = quQueue.filter((x) => x.status === 'missing-main' || x.status === 'invalid').length;
       const doneCount = quQueue.filter((x) => x.status === 'done').length;
 
       showDuplicateAlertBanner(
         dupItems.map((x) => ({ fileName: x.fileName, existing: x.duplicateOf || x.targetName })),
       );
 
-      sumEl.textContent = `Đã chọn ${quQueue.length} ảnh: ${readyCount} ảnh mới sẵn sàng tải • ${dupCount} ảnh trùng tên bị chặn upload${doneCount > 0 ? ` • ${doneCount} đã tải lên Drive` : ''}`;
+      const readyParts = [
+        readyMain ? `${readyMain} trang chính` : '',
+        readySub ? `${readySub} ảnh phụ` : '',
+        readyPrint ? `${readyPrint} hình in 2D` : '',
+      ].filter(Boolean);
+      sumEl.textContent =
+        `Đã chọn ${quQueue.length} ảnh: ${readyItems.length} sẵn sàng${readyParts.length ? ` (${readyParts.join(' • ')})` : ''}` +
+        `${dupCount > 0 ? ` • ${dupCount} trùng tên` : ''}` +
+        `${warnCount > 0 ? ` • ${warnCount} cần kiểm tra tên` : ''}` +
+        `${doneCount > 0 ? ` • ${doneCount} đã tải xong` : ''}`;
       if (startBtn) {
-        startBtn.disabled = quUploading || readyCount === 0;
+        startBtn.disabled = quUploading || readyItems.length === 0;
         startBtn.textContent = quUploading
-          ? '⏳ Đang tải lên Google Drive...'
-          : `⬆️ Tải ${readyCount} ảnh mới lên Google Drive`;
+          ? '⏳ Đang tải ảnh lên hệ thống...'
+          : `⬆️ Tải ${readyItems.length} ảnh mới lên Web`;
       }
 
       listEl.innerHTML = quQueue
         .map((q) => {
+          const kindPill =
+            q.kind === 'print'
+              ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">🎨 Hình in 2D</span>'
+              : q.kind === 'sub-pic'
+                ? '<span class="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-300">🧩 Ảnh phụ</span>'
+                : q.kind === 'invalid'
+                  ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">⚠️ Sai tên</span>'
+                  : '<span class="rounded bg-cyan-500/18 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">👕 Trang chính</span>';
           const badge =
             q.status === 'duplicate' || q.status === 'skipped'
-              ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">🚫 Trùng tên — Chặn upload</span>'
-              : q.status === 'done'
-                ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">✅ Đã lưu Drive</span>'
-                : q.status === 'uploading'
-                  ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">⏳ Đang tải...</span>'
-                  : q.status === 'error'
-                    ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">❌ Lỗi</span>'
-                    : '<span class="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent">🆕 Sẵn sàng</span>';
+              ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">🚫 Trùng tên</span>'
+              : q.status === 'missing-main' || q.status === 'invalid'
+                ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">⚠️ Cần sửa</span>'
+                : q.status === 'done'
+                  ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">✅ Đã xong</span>'
+                  : q.status === 'uploading'
+                    ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">⏳ Đang tải...</span>'
+                    : q.status === 'error'
+                      ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">❌ Lỗi</span>'
+                      : '<span class="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent">🆕 Sẵn sàng</span>';
+          const borderCls =
+            q.status === 'duplicate' || q.status === 'skipped'
+              ? 'border-red-500/45 bg-red-500/8'
+              : q.status === 'missing-main' || q.status === 'invalid'
+                ? 'border-amber-400/50 bg-amber-500/8'
+                : q.kind === 'print'
+                  ? 'border-emerald-500/40 bg-emerald-500/6'
+                  : q.kind === 'sub-pic'
+                    ? 'border-violet-400/40 bg-violet-500/6'
+                    : 'border-rule bg-paper-2/70';
           return `
-            <div class="flex items-center gap-2 rounded-xl border ${q.status === 'duplicate' || q.status === 'skipped' ? 'border-red-500/45 bg-red-500/8' : 'border-rule bg-paper-2/70'} p-2 text-xs">
-              <img src="${esc(q.previewUrl)}" alt="" class="h-11 w-11 shrink-0 rounded-lg border border-rule bg-paper object-contain p-0.5" />
+            <div class="flex items-center gap-2 rounded-xl border ${borderCls} p-2 text-xs">
+              <img src="${esc(q.previewUrl)}" alt="" class="h-11 w-11 shrink-0 rounded-lg border border-rule ${q.kind === 'print' ? 'bg-[#a9b2bf]' : 'bg-paper'} object-contain p-0.5" />
               <div class="min-w-0 flex-1">
                 <p class="truncate font-semibold text-ink" title="${esc(q.relPath)}">${esc(q.targetName || q.fileName)}</p>
-                <p class="truncate text-[10px] text-muted">${esc(q.note || q.categories.join(', '))}</p>
-                <div class="mt-0.5">${badge}</div>
+                <p class="truncate text-[10px] text-muted" title="${esc(q.note || '')}">${esc(q.note || q.categories.join(', '))}</p>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1">${kindPill}${badge}</div>
               </div>
               ${!quUploading ? `<button type="button" data-qu-rem="${esc(q.id)}" class="cursor-pointer px-1 text-xs text-muted hover:text-red-400">✕</button>` : ''}
             </div>
@@ -5198,37 +5399,30 @@ const catalogItems = sortGalleryNewestFirst(
           const found = quQueue.find((x) => x.id === id);
           if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl);
           quQueue = quQueue.filter((x) => x.id !== id);
+          revalidateQuickQueue();
           renderQuickQueue();
         });
       });
     }
 
     function addFilesToQuickQueue(fileList: FileList | File[]) {
-      const files = Array.from(fileList).filter(
-        (f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif|jfif)$/i.test(f.name),
-      );
+      const files = Array.from(fileList)
+        .filter((f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif|jfif)$/i.test(f.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       if (files.length === 0) {
         toast('⚠️ Không tìm thấy file ảnh hợp lệ (PNG/JPG/WebP/AVIF)!');
         return;
       }
 
       const chosenStyles = getSelectedStylesFromContainer('qu-styles-rows', false);
-      const existing = buildExistingDuplicateSets();
-      const batchStems = new Set(quQueue.map((x) => extractStemSimple(x.fileName)));
+      const batchPaths = new Set(quQueue.map((x) => String(x.relPath || x.fileName).toLowerCase()));
 
       for (const f of files) {
-        const stem = extractStemSimple(f.name);
-        if (batchStems.has(stem)) continue;
-        batchStems.add(stem);
+        const relPath = String((f as any).webkitRelativePath || f.name);
+        if (batchPaths.has(relPath.toLowerCase())) continue;
+        batchPaths.add(relPath.toLowerCase());
 
-        const targetName = sanitizeCleanCodeFromFilename(f.name);
-        const dupHit =
-          existing.stems.get(stem) ||
-          existing.codes.get(targetName.toUpperCase()) ||
-          existing.stems.get(extractStemSimple(targetName)) ||
-          null;
-
-        const relPath = (f as any).webkitRelativePath || f.name;
+        const classified = classifyWebUploadFile(f.name, relPath);
         const folderCat = detectCategoryFromRelPath(relPath);
         const mergedCats = Array.from(
           new Set<string>([...chosenStyles, ...(folderCat ? [folderCat] : [])]),
@@ -5238,18 +5432,20 @@ const catalogItems = sortGalleryNewestFirst(
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           file: f,
           fileName: f.name,
-          targetName: targetName || f.name,
+          kind: classified.kind,
+          targetName: classified.targetName || f.name,
+          parentCode: classified.parentCode,
+          subIndex: classified.subIndex,
           relPath,
           previewUrl: URL.createObjectURL(f),
           categories: mergedCats.length > 0 ? mergedCats : ['Unisex'],
-          duplicateOf: dupHit,
-          status: dupHit ? 'duplicate' : 'ready',
-          note: dupHit
-            ? `Trùng tên với ${dupHit} — dùng Change-Pic để thay!`
-            : `Phong cách: ${mergedCats.join(', ')}`,
+          duplicateOf: null,
+          status: classified.kind === 'invalid' ? 'invalid' : 'ready',
+          note: classified.reason || '',
         });
       }
 
+      revalidateQuickQueue();
       renderQuickQueue();
     }
 
@@ -5342,6 +5538,8 @@ const catalogItems = sortGalleryNewestFirst(
             clearPublicSiteCaches();
             saveAdminStateCache(state);
             renderQuickUploadsPanel();
+            renderReplaceTargetSelect();
+            renderSubPics();
             if (!res.edgePublished) await publishEdgeConfig(true);
             toast(
               op === 'publish'
@@ -5397,7 +5595,15 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     document.getElementById('qu-start-upload-btn')?.addEventListener('click', async () => {
-      const readyItems = quQueue.filter((x) => x.status === 'ready');
+      revalidateQuickQueue();
+      const kindOrder: Record<QuickUploadKind, number> = { main: 0, 'sub-pic': 1, print: 2, invalid: 3 };
+      const readyItems = quQueue
+        .filter((x) => x.status === 'ready')
+        .sort(
+          (a, b) =>
+            kindOrder[a.kind] - kindOrder[b.kind] ||
+            a.fileName.localeCompare(b.fileName, undefined, { numeric: true }),
+        );
       if (readyItems.length === 0 || quUploading) return;
 
       quUploading = true;
@@ -5412,8 +5618,12 @@ const catalogItems = sortGalleryNewestFirst(
       const knownCodes = Array.from(existing.codes.values());
       const tier1Kws = workingSeoTiers.tier1.slice(0, 4);
       const autoDesc = state?.marketing?.autoDescTemplate || '';
+      const edgeWorker = getValidEdgeWorkerUrl();
+      const failedMains = new Set<string>();
 
-      let uploaded = 0;
+      let uploadedMain = 0;
+      let uploadedSub = 0;
+      let uploadedPrint = 0;
       let skipped = 0;
       let failed = 0;
 
@@ -5421,10 +5631,8 @@ const catalogItems = sortGalleryNewestFirst(
         const item = readyItems[i];
         item.status = 'uploading';
         renderQuickQueue();
-        if (progTxt) progTxt.textContent = `⏳ Đang nén & lưu lên Google Drive (${i + 1}/${readyItems.length}): ${item.fileName}...`;
         if (barEl) barEl.style.width = `${Math.round((i / readyItems.length) * 100)}%`;
 
-        // Luôn lấy mới nhất các phong cách người dùng chọn ở hàng Phong cách 1, 2, 3... (kết hợp tên folder con nếu có)
         const folderCat = detectCategoryFromRelPath(item.relPath);
         const finalCats = Array.from(
           new Set<string>([...liveChosenStyles, ...(folderCat ? [folderCat] : [])]),
@@ -5432,61 +5640,141 @@ const catalogItems = sortGalleryNewestFirst(
         item.categories = finalCats.length > 0 ? finalCats : ['Unisex'];
 
         try {
-          const compressed = await compressImageToWebpBase64(item.file);
-          const res = await apiPost({
-            action: 'adminQuickUploadToDrive',
-            fileName: item.fileName,
-            mimeType: compressed.mimeType,
-            base64: compressed.base64,
-            categories: item.categories,
-            keywords: Array.from(new Set([...tier1Kws, ...item.categories])),
-            description: autoDesc,
-            autoPublish,
-            knownCodes,
-            minBaseCounter: existing.maxNum,
-          });
-
-          if (res.skipped) {
-            item.status = 'skipped';
-            item.duplicateOf = res.existingCode || item.targetName;
-            item.note = res.message || 'Bị trùng tên — vui lòng chuyển sang Change-Pic để thay!';
-            skipped++;
-          } else if (res.item) {
-            item.status = 'done';
-            let r2Suffix = res.r2Synced ? ' + Cloudflare R2 ⚡' : '';
-            // Nếu chưa đồng bộ R2 trực tiếp từ Apps Script nhưng đã gắn Cloudflare Edge Worker -> nhân bản song song lên R2!
-            const edgeWorker = getValidEdgeWorkerUrl();
-            if (!res.r2Synced && edgeWorker && inMemoryEdgeKey && res.item.title) {
-              try {
-                const slug = String(res.item.title).toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
-                const r2Res = await fetch(`${edgeWorker}/api/upload-r2`, {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'X-ITSME-Admin-Key': inMemoryEdgeKey,
-                  },
-                  body: JSON.stringify({
-                    key: `designs/${slug}.webp`,
-                    base64: compressed.base64,
-                    contentType: compressed.mimeType,
-                    skipIfExists: true,
-                  }),
-                });
-                const r2Data = await r2Res.json();
-                if (r2Res.ok && r2Data?.ok && !r2Data.skipped) {
-                  r2Suffix = ' + Cloudflare R2 ⚡';
-                }
-              } catch {}
+          if (item.kind === 'print') {
+            if (progTxt) progTxt.textContent = `🎨 Đang tải hình in 2D (${i + 1}/${readyItems.length}): ${item.fileName} → ${item.targetName}...`;
+            if (!printStudio.isReady()) {
+              throw new Error('Google Sheet đang chạy Code.gs cũ chưa hỗ trợ Kho hình in 2D. Hãy dán bản Code.gs mới và triển khai lại!');
             }
-            item.note = `Đã lưu ${res.item.title} (${compressed.kb} KB) lên Google Drive${r2Suffix}`;
-            knownCodes.push(res.item.title);
-            if (!Array.isArray(state.quickUploads)) state.quickUploads = [];
-            state.quickUploads.unshift(res.item);
-            uploaded++;
+            const picture = await encodePrintFile(item.file);
+            if (
+              picture.hasBackground &&
+              !window.confirm(`"${item.fileName}" có vẻ chưa tách nền trong suốt: khách sẽ thấy khung nền quanh hình in. Vẫn đưa lên Kho hình in 2D?`)
+            ) {
+              item.status = 'skipped';
+              item.note = 'Đã bỏ qua vì chưa tách nền trong suốt';
+              skipped++;
+              renderQuickQueue();
+              continue;
+            }
+            const shirtCats = item.parentCode
+              ? getAllKnownDesigns().find((d) => d.code === item.parentCode)?.categories || []
+              : [];
+            const hasExplicitStyle =
+              folderCat !== '' || liveChosenStyles.some((s) => s.toLowerCase() !== 'unisex');
+            const printCats = hasExplicitStyle
+              ? item.categories
+              : shirtCats.length > 0
+                ? shirtCats
+                : item.categories;
+
+            const res = await apiPost({
+              action: 'adminQuickUploadPrint',
+              code: item.targetName,
+              replace: false,
+              parentCode: item.parentCode,
+              categories: printCats,
+              title: `Hình in ${item.targetName.replace('PRINT-', '')}`,
+              base64: picture.base64,
+              mimeType: picture.mimeType,
+            });
+            state.customPrintStudio = state.customPrintStudio || { printOverrides: {} };
+            state.customPrintStudio.printOverrides = {
+              ...(state.customPrintStudio.printOverrides || {}),
+              [res.code]: res.print,
+            };
+            printStudio.syncUploadedPrint(res.code, res.print);
+            item.status = 'done';
+            item.note = `🎨 Đã lên Kho hình in 2D: ${res.code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
+            uploadedPrint++;
+          } else if (item.kind === 'sub-pic') {
+            if (progTxt) progTxt.textContent = `🧩 Đang tải ảnh phụ (${i + 1}/${readyItems.length}): ${item.fileName} → ${item.targetName}...`;
+            if (failedMains.has(item.parentCode.toUpperCase())) {
+              throw new Error(`Ảnh chính ${item.parentCode} vừa tải lỗi nên chưa gắn được ảnh phụ.`);
+            }
+            const compressed = await compressImageToWebpBase64(item.file, true);
+            const res = await apiPost({
+              action: 'adminUploadSubPic',
+              mainCode: item.parentCode,
+              index: item.subIndex,
+              allowCatalogMain: catalogMap.has(item.parentCode.toUpperCase()),
+              deferEdgePublish: true,
+              fileName: item.fileName,
+              mimeType: compressed.mimeType,
+              base64: compressed.base64,
+            });
+            if (res.storage) state.storage = res.storage;
+            if (res.r2Updated && res.r2Key) mirrorToCloudinary([res.r2Key], state.storage?.r2PublicUrl);
+            item.status = 'done';
+            item.note = `🧩 Đã gắn ảnh phụ ${res.code} (${compressed.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
+            uploadedSub++;
+          } else {
+            if (progTxt) progTxt.textContent = `👕 Đang tải ảnh chính (${i + 1}/${readyItems.length}): ${item.fileName}...`;
+            const compressed = await compressImageToWebpBase64(item.file);
+            const res = await apiPost({
+              action: 'adminQuickUploadToDrive',
+              fileName: item.fileName,
+              mimeType: compressed.mimeType,
+              base64: compressed.base64,
+              categories: item.categories,
+              keywords: Array.from(new Set([...tier1Kws, ...item.categories])),
+              description: autoDesc,
+              autoPublish,
+              deferEdgePublish: true,
+              knownCodes,
+              minBaseCounter: existing.maxNum,
+            });
+
+            if (res.skipped) {
+              item.status = 'skipped';
+              item.duplicateOf = res.existingCode || item.targetName;
+              item.note = res.message || 'Bị trùng tên — vui lòng chuyển sang Change-Pic để thay!';
+              skipped++;
+            } else if (res.item) {
+              item.status = 'done';
+              let r2Suffix = res.r2Synced ? ' + Cloudflare R2 ⚡' : '';
+              if (!res.r2Synced && edgeWorker && inMemoryEdgeKey && res.item.title) {
+                try {
+                  const slug = String(res.item.title).toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+                  const ext = compressed.mimeType.includes('png') ? '.png' : '.webp';
+                  const r2Key = `designs/${slug}${ext}`;
+                  const r2Res = await fetch(`${edgeWorker}/api/upload-r2`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'X-ITSME-Admin-Key': inMemoryEdgeKey,
+                    },
+                    body: JSON.stringify({
+                      key: r2Key,
+                      base64: compressed.base64,
+                      contentType: compressed.mimeType,
+                      skipIfExists: true,
+                    }),
+                  });
+                  const r2Data = await r2Res.json();
+                  if (r2Res.ok && r2Data?.ok && !r2Data.skipped) {
+                    res.item.r2Key = r2Key;
+                    r2Suffix = ' + Cloudflare R2 ⚡';
+                  }
+                } catch {}
+              }
+              item.note = `👕 Đã lưu ${res.item.title} (${compressed.kb} KB)${r2Suffix || ' lên Drive'}`;
+              knownCodes.push(res.item.title);
+              if (!Array.isArray(state.quickUploads)) state.quickUploads = [];
+              state.quickUploads.unshift(res.item);
+              if (state?.storage?.compactMap) {
+                state.storage.compactMap[res.item.title] = {
+                  ...(state.storage.compactMap[res.item.title] || {}),
+                  ...(res.item.driveId ? { d: res.item.driveId } : {}),
+                  ...(res.item.r2Key ? { r: res.item.r2Key } : {}),
+                };
+              }
+              uploadedMain++;
+            }
           }
         } catch (err: any) {
           item.status = 'error';
           item.note = err?.message || 'Lỗi kết nối';
+          if (item.kind === 'main') failedMains.add(item.targetName.toUpperCase());
           failed++;
         }
         renderQuickQueue();
@@ -5494,22 +5782,40 @@ const catalogItems = sortGalleryNewestFirst(
 
       if (barEl) barEl.style.width = '100%';
       quUploading = false;
+      const uploadedTotal = uploadedMain + uploadedSub + uploadedPrint;
       clearPublicSiteCaches();
       saveAdminStateCache(state);
+      revalidateQuickQueue();
       renderQuickQueue();
       renderQuickUploadsPanel();
       renderReplaceTargetSelect();
       renderCatPickerGrid();
-      if (autoPublish && uploaded > 0) publishEdgeConfig(true);
+      renderSubPics();
+      renderPinPage();
+
+      let edgePushed = false;
+      if ((autoPublish && uploadedMain > 0) || uploadedSub > 0 || uploadedPrint > 0) {
+        edgePushed = await publishEdgeConfig(true);
+        mirrorNewPictures();
+      }
+
+      const doneParts = [
+        uploadedMain ? `${uploadedMain} ảnh chính` : '',
+        uploadedSub ? `${uploadedSub} ảnh phụ` : '',
+        uploadedPrint ? `${uploadedPrint} hình in 2D` : '',
+      ].filter(Boolean);
+      const summary = doneParts.length ? doneParts.join(' • ') : '0 ảnh mới';
 
       if (progTxt) {
-        progTxt.textContent = `✅ Hoàn tất: +${uploaded} ảnh đã lưu Google Drive • ${skipped} trùng tên bỏ qua${failed > 0 ? ` • ${failed} lỗi` : ''}`;
+        progTxt.textContent = `✅ Hoàn tất: +${summary}${skipped ? ` • ${skipped} bỏ qua` : ''}${failed ? ` • ${failed} lỗi` : ''}${edgePushed ? ' (⚡ Đã đồng bộ Cloudflare Edge)' : ''}`;
       }
-      toast(
-        autoPublish
-          ? `🚀 Đã tải ${uploaded} ảnh lên Google Drive và bật hiển thị ngay lên Web! (${skipped} trùng tên bỏ qua)`
-          : `✅ Đã lưu ${uploaded} ảnh mới vào Google Drive! Bấm nút xanh "Cập nhật ảnh ra giao diện Web" để hiện lên màn hình khách xem.`,
-      );
+      if (uploadedTotal > 0) {
+        toast(
+          `🚀 Đã tải xong ${summary} lên Web!${edgePushed ? ' (⚡ Cloudflare Edge đã cập nhật tức thì)' : !autoPublish && uploadedMain > 0 ? ' (Bấm nút xanh để hiện ảnh chính lên trang chủ)' : ''}`,
+        );
+      } else if (failed > 0) {
+        toast(`❌ Có ${failed} ảnh chưa tải được — xem ghi chú ở từng thẻ bên dưới.`);
+      }
     });
 
     document.getElementById('qu-publish-all-btn')?.addEventListener('click', async () => {
@@ -6470,8 +6776,10 @@ const catalogItems = sortGalleryNewestFirst(
         clearPublicSiteCaches();
         saveAdminStateCache(state);
         renderPinPage(); // new, hidden or deleted prints
-        if (!edgePublished) await publishEdgeConfig(true);
+        renderReplaceTargetSelect();
+        const pushed = edgePublished ? true : await publishEdgeConfig(true);
         mirrorNewPictures();
+        return pushed;
       },
     });
 
@@ -10326,11 +10634,12 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('pc-poll-refresh-btn')?.addEventListener('click', () => refreshStateFromServer(false));
     document.getElementById('adm-logout-btn')?.addEventListener('click', () => handleLogout(true));
 
-    // ==================== WEB REPLACE IMAGE (PRESERVES KEYWORDS & STYLES 100%) ====================
+    // ==================== WEB REPLACE IMAGE (PRESERVES KEYWORDS & STYLES 100% — MAIN + SUB-PIC + 2D PRINT!) ====================
     interface ReplaceQueueItem {
       id: string;
       file: File;
       fileName: string;
+      kind: 'design' | 'sub-pic' | 'print';
       targetCode: string;
       oldThumb: string;
       oldCats: string[];
@@ -10384,13 +10693,37 @@ const catalogItems = sortGalleryNewestFirst(
       if (!sel) return;
       const curVal = sel.value;
       const all = getAllKnownDesigns();
-      sel.innerHTML = all
-        .map(
-          (d) =>
-            `<option value="${esc(d.code)}">${esc(d.code)} — ${esc(d.categories.slice(0, 2).join(', '))}${d.source === 'quick' ? ' (Upload nhanh)' : ''}</option>`,
-        )
-        .join('');
-      if (curVal && all.some((x) => x.code === curVal)) sel.value = curVal;
+      const prints = printStudio.listPrints();
+      const subCodes = Object.keys(state?.storage?.compactMap || {})
+        .filter((k) => isSubPicCode(k))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      const parts: string[] = [];
+      parts.push(
+        `<optgroup label="👕 Mẫu áo trang chính (${all.length})">${all
+          .map(
+            (d) =>
+              `<option value="${esc(d.code)}">${esc(d.code)} — ${esc(d.categories.slice(0, 2).join(', '))}${d.source === 'quick' ? ' (Upload nhanh)' : ''}</option>`,
+          )
+          .join('')}</optgroup>`,
+      );
+      if (prints.length > 0) {
+        parts.push(
+          `<optgroup label="🎨 Kho hình in 2D (${prints.length})">${prints
+            .map((p) => `<option value="${esc(p.code)}">${esc(p.code)} — ${esc(p.categories.slice(0, 2).join(', ') || 'Hình in 2D')}</option>`)
+            .join('')}</optgroup>`,
+        );
+      }
+      if (subCodes.length > 0) {
+        parts.push(
+          `<optgroup label="🧩 Ảnh phụ (${subCodes.length})">${subCodes
+            .map((code) => `<option value="${esc(code)}">${esc(code)} (Ảnh phụ)</option>`)
+            .join('')}</optgroup>`,
+        );
+      }
+      sel.innerHTML = parts.join('');
+      const allValues = new Set([...all.map((x) => x.code), ...prints.map((p) => p.code), ...subCodes]);
+      if (curVal && allValues.has(curVal)) sel.value = curVal;
     }
 
     function renderReplaceQueue() {
@@ -10470,9 +10803,9 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function addFilesToReplaceQueue(fileList: FileList | File[], forcedTargetCode = '') {
-      const files = Array.from(fileList).filter(
-        (f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif|jfif)$/i.test(f.name),
-      );
+      const files = Array.from(fileList)
+        .filter((f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif|jfif)$/i.test(f.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       if (files.length === 0) {
         toast('⚠️ Không tìm thấy file ảnh hợp lệ!');
         return;
@@ -10481,23 +10814,68 @@ const catalogItems = sortGalleryNewestFirst(
       const known = getAllKnownDesigns();
       const byCode = new Map(known.map((d) => [d.code.toUpperCase(), d]));
       const byStem = new Map(known.map((d) => [extractStemSimple(d.code), d]));
+      const r2Base = (state?.storage?.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl).replace(/\/+$/, '');
+      const subThumb = (sub: any) =>
+        sub?.o ||
+        (sub?.r ? `${r2Base}/${String(sub.r).replace(/^\/+/, '')}` : '') ||
+        (sub?.d ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(sub.d)}=w240` : '');
 
       for (const f of files) {
-        let matched = forcedTargetCode ? byCode.get(normalizeCode(forcedTargetCode).toUpperCase()) : undefined;
-        if (!matched) {
-          const cleanName = sanitizeCleanCodeFromFilename(f.name);
-          matched = byCode.get(cleanName.toUpperCase()) || byStem.get(extractStemSimple(f.name));
-          const named = parseSubPicName(f.name);
-          const subCode = `${named.main}-P${named.index}`;
-          const sub = !matched && named.index ? state?.storage?.compactMap?.[subCode] : null;
-          if (sub) {
-            const thumb = sub.o || (sub.r ? `${state.storage.r2PublicUrl || 'https://img.itsme.style'}/${sub.r}` : '');
-            matched = { code: subCode, thumb, categories: [], source: 'catalog' };
+        let matched: { code: string; thumb: string; categories: string[]; kind: 'design' | 'sub-pic' | 'print' } | undefined;
+
+        if (forcedTargetCode) {
+          const printCode = normalizePrintCode(forcedTargetCode);
+          if (printCode) {
+            const p = printStudio.findPrint(printCode);
+            if (p) {
+              matched = {
+                code: p.code,
+                thumb: getPrintImageCandidates(p, state?.storage || null, 240)[0]?.url || '',
+                categories: p.categories || [],
+                kind: 'print',
+              };
+            }
+          } else if (isSubPicCode(forcedTargetCode)) {
+            const normSub = normalizeCode(forcedTargetCode);
+            const sub = state?.storage?.compactMap?.[normSub];
+            if (sub) {
+              matched = { code: normSub, thumb: subThumb(sub), categories: [], kind: 'sub-pic' };
+            }
+          } else {
+            const d = byCode.get(normalizeCode(forcedTargetCode).toUpperCase());
+            if (d) matched = { code: d.code, thumb: d.thumb, categories: d.categories, kind: 'design' };
+          }
+        } else {
+          // 1. Hình in 2D (C1.png, C2.png, 51-C1.png, PRINT-001.png)
+          const stem = f.name.replace(/\.[^.]+$/, '').trim();
+          const parsedPrint = parsePrintCode(stem);
+          if (parsedPrint && printStudio.hasPrint(parsedPrint.code)) {
+            const p = printStudio.findPrint(parsedPrint.code);
+            matched = {
+              code: parsedPrint.code,
+              thumb: p ? getPrintImageCandidates(p, state?.storage || null, 240)[0]?.url || '' : '',
+              categories: p?.categories || [],
+              kind: 'print',
+            };
+          }
+          // 2. Ảnh chính (51.png, ITSME-051.webp)
+          if (!matched) {
+            const cleanName = sanitizeCleanCodeFromFilename(f.name);
+            const d = byCode.get(cleanName.toUpperCase()) || byStem.get(extractStemSimple(f.name));
+            if (d) matched = { code: d.code, thumb: d.thumb, categories: d.categories, kind: 'design' };
+          }
+          // 3. Ảnh phụ (51-P1.png, 51-1.png)
+          if (!matched) {
+            const named = parseSubPicName(f.name);
+            const subCode = `${named.main}-P${named.index}`;
+            const sub = named.index ? state?.storage?.compactMap?.[subCode] : null;
+            if (sub) {
+              matched = { code: subCode, thumb: subThumb(sub), categories: [], kind: 'sub-pic' };
+            }
           }
         }
 
-        const code = matched?.code || (forcedTargetCode ? normalizeCode(forcedTargetCode) : '');
-        // Nếu đã có cùng mã trong hàng chờ thay, thay bằng file mới chọn
+        const code = matched?.code || (forcedTargetCode ? normalizePrintCode(forcedTargetCode) || normalizeCode(forcedTargetCode) : '');
         if (code) {
           repQueue = repQueue.filter((x) => x.targetCode !== code);
         }
@@ -10506,15 +10884,18 @@ const catalogItems = sortGalleryNewestFirst(
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           file: f,
           fileName: f.name,
+          kind: matched?.kind || 'design',
           targetCode: code,
           oldThumb: matched?.thumb || '',
           oldCats: matched?.categories || [],
           newPreviewUrl: URL.createObjectURL(f),
           status: matched ? 'matched' : 'unmatched',
           note: matched
-            ? matched.categories.length > 0
-              ? `Khớp ${matched.code} • Giữ phong cách: ${matched.categories.join(', ')}`
-              : `Thay ảnh phụ ${matched.code}`
+            ? matched.kind === 'print'
+              ? `🎨 Thay hình in 2D ${matched.code} (giữ nguyên nền trong suốt & phong cách)`
+              : matched.kind === 'sub-pic'
+                ? `🧩 Thay ảnh phụ ${matched.code}`
+                : `Khớp ${matched.code} • Giữ phong cách: ${matched.categories.join(', ')}`
             : `Không thấy mẫu cũ tên "${f.name}" — hãy chọn mã ở Cách B hoặc đăng mới ở tab Upload nhanh!`,
         });
       }
@@ -10579,24 +10960,61 @@ const catalogItems = sortGalleryNewestFirst(
         if (barEl) barEl.style.width = `${Math.round((i / ready.length) * 100)}%`;
 
         try {
-          const preserveCanva = Boolean(
-            (document.getElementById('rep-preserve-canva-chk') as HTMLInputElement | null)?.checked,
-          );
-          const compressed = await compressImageToWebpBase64(item.file, preserveCanva);
-          const res = await apiPost({
-            action: 'adminReplaceImage',
-            targetCode: item.targetCode,
-            fileName: item.fileName,
-            mimeType: compressed.mimeType,
-            base64: compressed.base64,
-            preserveCanva,
-          });
-          if (res.storage) state.storage = res.storage;
-          if (res.quickUploads) state.quickUploads = res.quickUploads;
-          item.status = 'done';
-          item.oldThumb = res.overrideUrl || item.newPreviewUrl;
-          item.note = `✅ Đã thay ${item.targetCode} (${compressed.kb} KB${preserveCanva ? ' • Giữ nguyên Canva' : ''})${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên 100% Keyword & Phong cách!`;
-          okCount++;
+          if (item.kind === 'print') {
+            if (!printStudio.isReady()) {
+              throw new Error('Google Sheet đang chạy Code.gs cũ chưa hỗ trợ Kho hình in 2D.');
+            }
+            const pic = await encodePrintFile(item.file);
+            if (
+              pic.hasBackground &&
+              !window.confirm(`"${item.fileName}" có vẻ chưa tách nền trong suốt. Vẫn thay cho ${item.targetCode}?`)
+            ) {
+              item.status = 'matched';
+              item.note = 'Đã giữ hình in cũ vì file mới chưa tách nền';
+              renderReplaceQueue();
+              continue;
+            }
+            const oldPrint = printStudio.findPrint(item.targetCode);
+            const res = await apiPost({
+              action: 'adminQuickUploadPrint',
+              code: item.targetCode,
+              replace: true,
+              parentCode: oldPrint?.parentCode || '',
+              categories: [],
+              title: '',
+              base64: pic.base64,
+              mimeType: pic.mimeType,
+            });
+            state.customPrintStudio = state.customPrintStudio || { printOverrides: {} };
+            state.customPrintStudio.printOverrides = {
+              ...(state.customPrintStudio.printOverrides || {}),
+              [res.code]: res.print,
+            };
+            printStudio.syncUploadedPrint(res.code, res.print);
+            item.status = 'done';
+            item.oldThumb = item.newPreviewUrl;
+            item.note = `✅ Đã thay hình in 2D ${res.code} (${pic.kb} KB)${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên phong cách & nền trong suốt!`;
+            okCount++;
+          } else {
+            const preserveCanva = Boolean(
+              (document.getElementById('rep-preserve-canva-chk') as HTMLInputElement | null)?.checked,
+            );
+            const compressed = await compressImageToWebpBase64(item.file, preserveCanva);
+            const res = await apiPost({
+              action: 'adminReplaceImage',
+              targetCode: item.targetCode,
+              fileName: item.fileName,
+              mimeType: compressed.mimeType,
+              base64: compressed.base64,
+              preserveCanva,
+            });
+            if (res.storage) state.storage = res.storage;
+            if (res.quickUploads) state.quickUploads = res.quickUploads;
+            item.status = 'done';
+            item.oldThumb = res.overrideUrl || item.newPreviewUrl;
+            item.note = `✅ Đã thay ${item.targetCode} (${compressed.kb} KB${preserveCanva ? ' • Giữ nguyên Canva' : ''})${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên 100% Keyword & Phong cách!`;
+            okCount++;
+          }
         } catch (err: any) {
           item.status = 'error';
           item.note = err?.message || 'Lỗi thay ảnh';
@@ -10612,9 +11030,13 @@ const catalogItems = sortGalleryNewestFirst(
       renderReplaceQueue();
       renderQuickUploadsPanel();
       renderReplaceTargetSelect();
+      renderSubPics();
       renderCatPickerGrid();
-      renderPinnedCards();
-      if (okCount > 0) publishEdgeConfig(true);
+      renderPinPage();
+      if (okCount > 0) {
+        await publishEdgeConfig(true);
+        mirrorNewPictures();
+      }
       if (progTxt) {
         progTxt.textContent = `✅ Hoàn tất thay thế: ${okCount} ảnh thành công${errCount > 0 ? ` • ${errCount} lỗi` : ''} (giữ nguyên toàn bộ SEO & Phong cách cũ!).`;
       }
@@ -10753,19 +11175,68 @@ const catalogItems = sortGalleryNewestFirst(
       }
     }
 
+    async function uploadSubPicFiles(files: File[], fallbackMain = '') {
+      const sorted = files
+        .filter((f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif)$/i.test(f.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (sorted.length === 0) return;
+      const knownMains = new Set(getAllKnownDesigns().map((d) => d.code.toUpperCase()));
+      await runSubPicJob(async (log) => {
+        for (const file of sorted) {
+          const explicit = parseExplicitSubPicName(file.name, '');
+          const parsed = explicit || parseExplicitSubPicName(file.name, fallbackMain);
+          const mainCode =
+            explicit && knownMains.has(explicit.main.toUpperCase())
+              ? explicit.main
+              : fallbackMain || (parsed && knownMains.has(parsed.main.toUpperCase()) ? parsed.main : '');
+          if (!mainCode) {
+            log(`⚠️ ${file.name}: chưa rõ thuộc ảnh chính nào — hãy nhập Bước 1 hoặc đặt tên kiểu 51-P1.png.`);
+            continue;
+          }
+          const desiredIndex =
+            parsed && parsed.main === mainCode && parsed.index > 0 && !subPicMap()[`${mainCode}-P${parsed.index}`]
+              ? parsed.index
+              : 0;
+          await sendSubPic(
+            file,
+            {
+              action: 'adminUploadSubPic',
+              mainCode,
+              index: desiredIndex,
+              allowCatalogMain: catalogMap.has(mainCode.toUpperCase()),
+              deferEdgePublish: sorted.length > 1,
+            },
+            log,
+          );
+        }
+      });
+    }
+
     subMainInput?.addEventListener('input', renderSubPics);
     document.getElementById('sub-add-btn')?.addEventListener('click', () => subAddInput?.click());
     subAddInput?.addEventListener('change', () => {
-      const files = Array.from(subAddInput.files || []).sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true }),
-      );
+      const files = Array.from(subAddInput.files || []);
       subAddInput.value = '';
       const mainCode = selectedSubMain();
       if (!mainCode || files.length === 0) return;
-      void runSubPicJob(async (log) => {
-        for (const file of files) await sendSubPic(file, { action: 'adminUploadSubPic', mainCode }, log);
-      });
+      void uploadSubPicFiles(files, mainCode);
     });
+    const subWay1Box = document.getElementById('sub-pic-way1');
+    if (subWay1Box) {
+      subWay1Box.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (!subBusy) subWay1Box.classList.add('border-violet-400', 'bg-violet-500/10');
+      });
+      subWay1Box.addEventListener('dragleave', () => {
+        subWay1Box.classList.remove('border-violet-400', 'bg-violet-500/10');
+      });
+      subWay1Box.addEventListener('drop', (e) => {
+        e.preventDefault();
+        subWay1Box.classList.remove('border-violet-400', 'bg-violet-500/10');
+        if (subBusy || !e.dataTransfer?.files?.length) return;
+        void uploadSubPicFiles(Array.from(e.dataTransfer.files), selectedSubMain());
+      });
+    }
     subReplaceInput?.addEventListener('change', () => {
       const file = subReplaceInput.files?.[0];
       subReplaceInput.value = '';

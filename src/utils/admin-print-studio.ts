@@ -18,6 +18,7 @@ import { blankToolsHtml, moveBlank, sortBlanks, type BlankMove } from './blank-o
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from './prints';
+import { shirtCodeOfFolder } from './sub-pics.mjs';
 import { normalizeDesignCode, providerOfUrl, type StorageRuntimeConfig } from './url';
 
 const DEFAULTS = DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG;
@@ -67,17 +68,18 @@ function toPictureUrl(raw: string): string {
 }
 
 /** Light WebP with its transparency untouched (PNG where the browser cannot write WebP). */
-async function encodePrint(file: File): Promise<{ base64: string; mimeType: string; hasBackground: boolean }> {
+export async function encodePrintFile(file: File): Promise<{ base64: string; mimeType: string; hasBackground: boolean; kb: number }> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const ratio = Math.min(1, PICTURE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const ratio = Math.min(1, PICTURE_MAX_SIDE / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+    canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
+    canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
     const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -87,13 +89,36 @@ async function encodePrint(file: File): Promise<{ base64: string; mimeType: stri
     let dataUrl = '';
     for (const quality of [0.9, 0.86, 0.82]) {
       dataUrl = canvas.toDataURL('image/webp', quality);
-      if (dataUrl.length * 0.75 <= PICTURE_MAX_BYTES) break;
+      if (!dataUrl.startsWith('data:image/webp') || dataUrl.length * 0.75 <= PICTURE_MAX_BYTES) break;
+    }
+    if (!dataUrl.startsWith('data:image/webp') && !dataUrl.startsWith('data:image/png')) {
+      dataUrl = canvas.toDataURL('image/png');
     }
     const [head, base64] = dataUrl.split(',');
-    return { base64, mimeType: head.includes('image/webp') ? 'image/webp' : 'image/png', hasBackground };
+    return {
+      base64,
+      mimeType: head.includes('image/webp') ? 'image/webp' : 'image/png',
+      hasBackground,
+      kb: Math.max(1, Math.round((base64.length * 0.75) / 1024)),
+    };
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+function detectStyleFromRelPath(relPath: string): string {
+  const parts = String(relPath || '').split(/[\\/]+/).filter(Boolean);
+  for (let i = parts.length - 2; i >= 0; i--) {
+    const bracket = parts[i].match(/\[([^\]]+)\]/);
+    if (bracket) {
+      const bySlug = findStyleMeta(bracket[1]);
+      if (bySlug) return bySlug.en;
+    }
+    const seg = parts[i].replace(/\[([^\]]+)\]/g, ' $1 ').trim();
+    const byName = findStyleMeta(seg);
+    if (byName) return byName.en;
+  }
+  return '';
 }
 
 export function mountAdminPrintStudio(options: {
@@ -106,13 +131,15 @@ export function mountAdminPrintStudio(options: {
   pins: () => { codes?: string[]; demotedCodes?: string[] };
   togglePin: (code: string) => Promise<void>;
   /** The Sheet holds new settings: pass them on to the website */
-  onStored: (stored: any, edgePublished: boolean) => Promise<void>;
+  onStored: (stored: any, edgePublished: boolean) => Promise<boolean | void>;
 }) {
   const { api, toast, storage } = options;
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const root = $('adm-print-studio');
   const saveBtn = $<HTMLButtonElement>('aps-save');
   const filesInput = $<HTMLInputElement>('aps-up-files');
+  const folderInput = document.getElementById('aps-up-folder') as HTMLInputElement | null;
+  const dropzone = document.getElementById('aps-up-dropzone');
   const searchInput = $<HTMLInputElement>('aps-print-search');
 
   let stored: any;
@@ -135,6 +162,10 @@ export function mountAdminPrintStudio(options: {
     saveBtn.disabled = !ready;
     filesInput.disabled = !ready;
     filesInput.closest('label')!.setAttribute('aria-disabled', String(!ready));
+    if (folderInput) {
+      folderInput.disabled = !ready;
+      folderInput.closest('label')?.setAttribute('aria-disabled', String(!ready));
+    }
   }
 
   function setBusy(on: boolean) {
@@ -405,13 +436,21 @@ export function mountAdminPrintStudio(options: {
     }
   }
 
-  async function uploadFiles(files: File[]) {
+  async function uploadFiles(rawFiles: File[]) {
     const log = $('aps-up-log');
     const lines: string[] = [];
     const say = (line: string) => {
       lines.push(line);
       log.textContent = lines.join('\n');
     };
+    if (stored === undefined) {
+      return say('⚠️ Chưa tải xong cấu hình Xưởng hình in từ Google Sheet. Hãy bấm "Tải lại Sheet" rồi thử lại.');
+    }
+    const files = rawFiles
+      .filter((f) => f.type.startsWith('image/') || /\.(png|webp|jpe?g|avif|gif)$/i.test(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!files.length) return say('⚠️ Không tìm thấy file ảnh hợp lệ (PNG / WebP).');
+
     const typedShirt = normalizeDesignCode($<HTMLInputElement>('aps-up-shirt').value);
     if (typedShirt && !/^ITSME-\d+$/.test(typedShirt)) return say('⚠️ Số áo chưa đúng, hãy nhập số như 51 hoặc để trống.');
     const typedStyle = $<HTMLSelectElement>('aps-up-style').value;
@@ -421,22 +460,28 @@ export function mountAdminPrintStudio(options: {
     for (const [i, file] of files.entries()) {
       const step = `(${i + 1}/${files.length}) ${file.name}`;
       try {
+        const relPath = String((file as any).webkitRelativePath || file.name);
+        const relParts = relPath.split(/[\\/]+/).filter(Boolean);
+        const folderShirt = relParts.length >= 2 ? shirtCodeOfFolder(relParts[relParts.length - 2]) : '';
+        const folderStyle = detectStyleFromRelPath(relPath);
+        const effectiveShirt = typedShirt || folderShirt;
         const stem = file.name.replace(/\.[^.]+$/, '');
-        const named = parsePrintCode(stem, typedShirt);
-        const code = named?.code || nextFreeCode(typedShirt);
-        const parentCode = named ? named.parentCode : typedShirt;
+        const named = parsePrintCode(stem, effectiveShirt);
+        const code = named?.code || nextFreeCode(effectiveShirt);
+        const parentCode = named ? named.parentCode : effectiveShirt;
         const replace = CATALOG_BY_CODE.has(code) || isUpload(cfg.printOverrides[code]);
         if (replace && !window.confirm(`${code} đã có hình. Thay bằng "${file.name}"?`)) {
           say(`⏭️ ${step}: giữ hình cũ.`);
           continue;
         }
-        const picture = await encodePrint(file);
+        const picture = await encodePrintFile(file);
         if (picture.hasBackground && !window.confirm(`"${file.name}" chưa tách nền: khách sẽ thấy cả khung nền quanh hình. Vẫn tải lên?`)) {
           say(`⏭️ ${step}: bỏ qua vì chưa tách nền.`);
           continue;
         }
-        say(`⏳ ${step}: đang tải lên thành ${code}...`);
-        const inherited = typedStyle ? [typedStyle] : options.shirtStyles(parentCode);
+        say(`⏳ ${step}: đang tải lên Kho hình in 2D thành ${code}...`);
+        const stylePick = typedStyle || folderStyle;
+        const inherited = stylePick ? [stylePick] : options.shirtStyles(parentCode);
         const res = await api({
           action: 'adminQuickUploadPrint',
           code,
@@ -449,10 +494,10 @@ export function mountAdminPrintStudio(options: {
         });
         // Edits of other prints that are not saved yet stay as they are
         cfg.printOverrides[code] = res.print;
-        stored.printOverrides = { ...stored.printOverrides, [code]: res.print };
+        stored.printOverrides = { ...(stored.printOverrides || {}), [code]: res.print };
         removedPrints = removedPrints.filter((c) => c !== code);
         lines.pop();
-        say(`✅ ${step}: đã lên kho với mã ${code}${res.r2Updated ? '' : ' (tạm dùng bản trên Google Drive vì chưa ghi được lên Cloudflare)'}.`);
+        say(`✅ ${step}: đã lên Kho hình in 2D với mã ${code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Google Drive)'}.`);
         done++;
         renderPrints();
       } catch (err: any) {
@@ -461,7 +506,10 @@ export function mountAdminPrintStudio(options: {
       }
     }
     try {
-      if (done) await options.onStored(stored, false);
+      if (done) {
+        const edgePushed = await options.onStored(stored, false);
+        say(`🚀 Hoàn tất ${done} hình in 2D đã lên trang /kho-hinh-in-2d${edgePushed ? ' (⚡ đã đồng bộ Cloudflare Edge tức thì!)' : '!'}`);
+      }
     } finally {
       setBusy(false);
     }
@@ -472,6 +520,27 @@ export function mountAdminPrintStudio(options: {
     filesInput.value = '';
     if (files.length) void uploadFiles(files);
   });
+  folderInput?.addEventListener('change', () => {
+    const files = Array.from(folderInput.files || []);
+    folderInput.value = '';
+    if (files.length) void uploadFiles(files);
+  });
+  if (dropzone) {
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (stored !== undefined && !busy) dropzone.classList.add('border-emerald-300', 'bg-emerald-500/10');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-emerald-300', 'bg-emerald-500/10');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-emerald-300', 'bg-emerald-500/10');
+      if (stored === undefined || busy) return;
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) void uploadFiles(files);
+    });
+  }
 
   /* ---------- Save ---------- */
 
@@ -529,5 +598,21 @@ export function mountAdminPrintStudio(options: {
     renderPrints();
   }
 
-  return { render, renderPrints, listPrints, findPrint: (code: string) => allPrints().find((p) => p.code === code) };
+  return {
+    render,
+    renderPrints,
+    listPrints,
+    findPrint: (code: string) => allPrints().find((p) => p.code === normalizePrintCode(code)),
+    hasPrint: (code: string) => {
+      const c = normalizePrintCode(code);
+      return Boolean(c && (CATALOG_BY_CODE.has(c) || isUpload(cfg.printOverrides[c]) || isUpload(stored?.printOverrides?.[c])));
+    },
+    isReady: () => stored !== undefined,
+    syncUploadedPrint(code: string, print: PrintOverrideMeta) {
+      cfg.printOverrides[code] = print;
+      if (stored) stored.printOverrides = { ...(stored.printOverrides || {}), [code]: print };
+      removedPrints = removedPrints.filter((c) => c !== code);
+      renderPrints();
+    },
+  };
 }
