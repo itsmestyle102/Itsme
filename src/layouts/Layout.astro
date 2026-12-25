@@ -12,6 +12,7 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import printsData from '../data/prints.json';
 import { getCategoryCounts } from '../data/styles';
+import { printPageUrl } from '../utils/pins';
 import { withBase, resolveInitialImage } from '../utils/url';
 import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
 import '../styles/global.css';
@@ -81,6 +82,19 @@ if (!hideCategoryNav) {
       driveId: img.driveId || '',
       r2Key: img.r2Key || '',
       url: withBase(BASE_URL, 'image', img.id),
+    };
+  }
+  for (const print of printsData) {
+    const init = resolveInitialImage({ src: print.src, r2Key: print.r2Key, driveId: print.driveId, width: 240 });
+    navCatalogLookup[print.code] = {
+      id: print.id,
+      code: print.code,
+      thumb: init.src,
+      provider: init.provider,
+      cldSrc: print.src,
+      driveId: print.driveId || '',
+      r2Key: print.r2Key || '',
+      url: printPageUrl(BASE_URL, print.code),
     };
   }
 }
@@ -725,10 +739,10 @@ const siteGraphSchema = {
       <slot />
     </main>
 
-    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (generous bottom clearance so floating docks NEVER cover footer or company email!) -->
+    <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (compact height while keeping company email clear of bottom mobile pills) -->
     <footer
       id="itsme-site-footer"
-      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2.5 pb-24 backdrop-blur-sm sm:mt-5 sm:py-2.5 sm:pb-16 lg:pb-12"
+      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2 pb-12 backdrop-blur-sm sm:mt-5 sm:py-2 sm:pb-2.5"
       transition:name="footer"
     >
       <div class="mx-auto w-full px-3 text-center sm:px-6 lg:px-8">
@@ -1041,7 +1055,7 @@ const siteGraphSchema = {
         id="itsme-trust-ticker"
         data-default-vi={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.vi)}
         data-default-en={JSON.stringify(DEFAULT_MARKETING_CONFIG.trustBar.en)}
-        class="fixed right-3 bottom-12 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent bg-paper-2 px-3 py-1.5 text-xs font-medium text-ink shadow-lg transition-all duration-300 hover:border-accent sm:inline-flex"
+        class="fixed right-4 bottom-2.5 z-30 hidden max-w-xs items-center gap-2 rounded-full border border-accent bg-paper-2 px-3 py-1.5 text-xs font-medium text-ink shadow-lg transition-all duration-300 hover:border-accent sm:inline-flex"
         role="status"
         aria-live="polite"
       >
@@ -1082,7 +1096,7 @@ const siteGraphSchema = {
         id="itsme-trust-ticker-tab"
         type="button"
         aria-label="Mở lại thông điệp ưu điểm ITSME"
-        class="fixed right-0 bottom-12 z-30 hidden cursor-pointer items-center gap-1 rounded-l-full border border-r-0 border-accent/50 bg-paper/92 py-1.5 pl-2.5 pr-2 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:-translate-x-0.5"
+        class="fixed right-0 bottom-2.5 z-30 hidden cursor-pointer items-center gap-1 rounded-l-full border border-r-0 border-accent/50 bg-paper/92 py-1.5 pl-2.5 pr-2 text-[11px] font-semibold text-accent shadow-lg backdrop-blur-md transition-transform hover:-translate-x-0.5"
       >
         <span aria-hidden="true">✨</span>
         <span class="lang-vi">Ưu điểm</span>
@@ -1175,6 +1189,8 @@ const siteGraphSchema = {
 
     <script>
       import { applyMultiCdnToContainer, describeOutage, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
+      import { groupPins, isPrintPin, normalizePinCode, printPageUrl, swapPins } from '../utils/pins';
+      import { getPrintImageCandidates } from '../utils/prints';
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
@@ -1259,14 +1275,27 @@ const siteGraphSchema = {
             url: `/xem?code=${encodeURIComponent(code)}`,
           };
         }
+        // Prints uploaded straight from /admin
+        const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
+        for (const [code, meta] of Object.entries<any>(liveCfg?.customPrintStudio?.printOverrides || {})) {
+          if (catalogLookupCache[code] || !(meta?.r2Key || meta?.driveId)) continue;
+          const picture = getPrintImageCandidates({ src: '', ...meta }, liveCfg.storage, 240)[0];
+          catalogLookupCache[code] = {
+            id: code.toLowerCase(),
+            code,
+            thumb: picture?.url || '',
+            provider: picture?.provider || 'r2',
+            cldSrc: '',
+            driveId: meta.driveId || '',
+            r2Key: meta.r2Key || '',
+            url: printPageUrl('/', code),
+          };
+        }
         return catalogLookupCache;
       }
 
       function normalizeCodeSimple(raw: string): string {
-        const s = String(raw || '').trim().toUpperCase().replace(/^#/, '');
-        const m = s.match(/^(?:ITSME[-_\s]*)?0*(\d+)$/i);
-        if (m) return `ITSME-${String(Number.parseInt(m[1], 10)).padStart(3, '0')}`;
-        return s;
+        return normalizePinCode(raw);
       }
 
       function getAdminHeartSession() {
@@ -1779,66 +1808,62 @@ const siteGraphSchema = {
             titleEl.innerHTML = `<span class="lang-vi">👑 Mẫu đã ghim đầu trang (${pinnedList.length})</span><span class="lang-en">👑 Pinned Top Designs (${pinnedList.length})</span>`;
           }
           if (subtitleEl) {
-            subtitleEl.innerHTML = `<span class="lang-vi">Chế độ Admin — <strong>không giới hạn số lượng</strong>! Bấm <strong>⤒ ↑ ↓</strong> để sắp xếp thứ tự hiển thị từ #1 lên đầu trang.</span><span class="lang-en">Admin mode — unlimited pins! Use <strong>⤒ ↑ ↓</strong> to arrange priority order.</span>`;
+            subtitleEl.innerHTML = `<span class="lang-vi">Chế độ Admin — <strong>không giới hạn số lượng</strong>! Bấm <strong>⤒ ↑ ↓</strong> để xếp thứ tự từ #1, riêng cho áo và riêng cho hình in.</span><span class="lang-en">Admin mode — unlimited pins! Use <strong>⤒ ↑ ↓</strong> to arrange priority order.</span>`;
           }
           if (clearLblVi) clearLblVi.textContent = 'Bỏ ghim toàn bộ danh sách ưu tiên';
           if (clearLblEn) clearLblEn.textContent = 'Unpin all designs';
 
-          emptyEl.innerHTML = `<span class="lang-vi">Chưa có mẫu nào được ghim đầu trang. Bấm ♡ trên bất kỳ mẫu áo nào để ghim ngay (không giới hạn)!</span><span class="lang-en">No pinned designs yet. Tap ♡ on any design to pin it!</span>`;
+          emptyEl.innerHTML = `<span class="lang-vi">Chưa có mẫu nào được ghim đầu trang. Bấm ♡ trên mẫu áo hoặc hình in 2D để ghim ngay (không giới hạn)!</span><span class="lang-en">No pinned designs yet. Tap ♡ on any design to pin it!</span>`;
           emptyEl.classList.toggle('hidden', pinnedList.length > 0);
           actionsEl.classList.toggle('hidden', pinnedList.length === 0);
           actionsEl.classList.toggle('flex', pinnedList.length > 0);
 
-          pinnedList.forEach((code, idx) => {
-            const meta = catalogMap[code.toUpperCase()];
-            const href = meta?.url || `/image/${code.toLowerCase()}`;
-            const thumbHtml = meta
-              ? `<img src="${meta.thumb}" alt="${code}" data-multi-cdn-img data-cdn-provider="${meta.provider}" data-code="${code}" data-cld-src="${meta.cldSrc}" data-drive-id="${meta.driveId}" data-r2-key="${meta.r2Key}" data-width="240" class="h-full w-full object-contain p-0.5" loading="lazy" />`
-              : `<div class="flex h-full w-full items-center justify-center text-[10px] font-bold text-amber-300">#${idx + 1}</div>`;
+          for (const group of groupPins(pinnedList)) {
+            const heading = document.createElement('p');
+            heading.className = 'pt-1 text-xs font-bold text-amber-300';
+            heading.innerHTML = `<span class="lang-vi">${group.vi} (${group.codes.length})</span><span class="lang-en">${group.en} (${group.codes.length})</span>`;
+            listEl.appendChild(heading);
+            group.codes.forEach((code, idx) => {
+              const meta = catalogMap[code.toUpperCase()];
+              const href = meta?.url || (isPrintPin(code) ? printPageUrl('/', code) : `/image/${code.toLowerCase()}`);
+              const thumbHtml = meta
+                ? `<img src="${meta.thumb}" alt="${code}" data-multi-cdn-img data-cdn-provider="${meta.provider}" data-code="${code}" data-cld-src="${meta.cldSrc}" data-drive-id="${meta.driveId}" data-r2-key="${meta.r2Key}" data-width="240" class="h-full w-full object-contain p-0.5" loading="lazy" />`
+                : `<div class="flex h-full w-full items-center justify-center text-[10px] font-bold text-amber-300">#${idx + 1}</div>`;
 
-            const row = document.createElement('div');
-            row.className =
-              'flex items-center gap-2.5 rounded-xl border border-amber-400/35 bg-paper-2/75 p-2';
-            row.innerHTML = `
-              <span class="w-7 shrink-0 text-center font-mono text-[11px] font-bold text-amber-300">#${idx + 1}</span>
-              <a href="${href}" class="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60 bg-paper">
-                ${thumbHtml}
-              </a>
-              <a href="${href}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${code}</a>
-              <div class="flex shrink-0 items-center gap-1">
-                <button type="button" data-wl-top="${idx}" title="Đưa lên vị trí #1" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-amber-300 hover:border-amber-400 disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>⤒</button>
-                <button type="button" data-wl-up="${idx}" title="Đẩy lên 1 bậc" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-ink hover:border-accent disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                <button type="button" data-wl-down="${idx}" title="Hạ xuống 1 bậc" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-ink hover:border-accent disabled:opacity-30" ${idx === pinnedList.length - 1 ? 'disabled' : ''}>↓</button>
-                <button type="button" data-wl-unpin="${code}" title="Bỏ ghim" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-1.5 py-1 text-[11px] text-red-400 hover:bg-red-500/20">✕</button>
-              </div>
-            `;
+              const row = document.createElement('div');
+              row.className =
+                'flex items-center gap-2.5 rounded-xl border border-amber-400/35 bg-paper-2/75 p-2';
+              row.innerHTML = `
+                <span class="w-7 shrink-0 text-center font-mono text-[11px] font-bold text-amber-300">#${idx + 1}</span>
+                <a href="${href}" class="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60 bg-paper">
+                  ${thumbHtml}
+                </a>
+                <a href="${href}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${code}</a>
+                <div class="flex shrink-0 items-center gap-1">
+                  <button type="button" data-wl-top="${idx}" title="Đưa lên vị trí #1" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-amber-300 hover:border-amber-400 disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>⤒</button>
+                  <button type="button" data-wl-up="${idx}" title="Đẩy lên 1 bậc" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-ink hover:border-accent disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" data-wl-down="${idx}" title="Hạ xuống 1 bậc" class="cursor-pointer rounded-lg border border-rule bg-paper px-1.5 py-1 text-[11px] text-ink hover:border-accent disabled:opacity-30" ${idx === group.codes.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button type="button" data-wl-unpin="${code}" title="Bỏ ghim" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-1.5 py-1 text-[11px] text-red-400 hover:bg-red-500/20">✕</button>
+                </div>
+              `;
 
-            row.querySelector('[data-wl-top]')?.addEventListener('click', () => {
-              const cur = getLivePinnedList();
-              const target = cur[idx];
-              if (!target || idx === 0) return;
-              const next = [target, ...cur.filter((x) => x !== target)];
-              commitAdminPinnedList(next, `📌 Đã đưa ${target} lên vị trí #1!`);
-            });
-            row.querySelector('[data-wl-up]')?.addEventListener('click', () => {
-              const cur = getLivePinnedList();
-              if (idx <= 0 || idx >= cur.length) return;
-              [cur[idx - 1], cur[idx]] = [cur[idx], cur[idx - 1]];
-              commitAdminPinnedList(cur);
-            });
-            row.querySelector('[data-wl-down]')?.addEventListener('click', () => {
-              const cur = getLivePinnedList();
-              if (idx < 0 || idx >= cur.length - 1) return;
-              [cur[idx + 1], cur[idx]] = [cur[idx], cur[idx + 1]];
-              commitAdminPinnedList(cur);
-            });
-            row.querySelector('[data-wl-unpin]')?.addEventListener('click', () => {
-              const next = getLivePinnedList().filter((x) => x !== code);
-              commitAdminPinnedList(next, `Đã bỏ ghim ${code}`);
-            });
+              row.querySelector('[data-wl-top]')?.addEventListener('click', () => {
+                commitAdminPinnedList([code, ...getLivePinnedList().filter((x) => x !== code)], `📌 Đã đưa ${code} lên vị trí #1!`);
+              });
+              row.querySelector('[data-wl-up]')?.addEventListener('click', () => {
+                commitAdminPinnedList(swapPins(getLivePinnedList(), code, group.codes[idx - 1]));
+              });
+              row.querySelector('[data-wl-down]')?.addEventListener('click', () => {
+                commitAdminPinnedList(swapPins(getLivePinnedList(), code, group.codes[idx + 1]));
+              });
+              row.querySelector('[data-wl-unpin]')?.addEventListener('click', () => {
+                const next = getLivePinnedList().filter((x) => x !== code);
+                commitAdminPinnedList(next, `Đã bỏ ghim ${code}`);
+              });
 
-            listEl.appendChild(row);
-          });
+              listEl.appendChild(row);
+            });
+          }
 
           // Show guest localStorage items neatly as an optional secondary box so nothing is hidden/confusing
           if (guestBox && guestCountEl && guestListEl) {
@@ -2098,6 +2123,120 @@ const siteGraphSchema = {
         }
       }
 
+      /** Heart and "move to the end" buttons of all cards on the page */
+      function bindCardButtons() {
+        // Wishlist & Unlimited Admin Heart-Pin Bindings (Optimistic + Debounced Batch Sync — ZERO lock cap!)
+        document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
+          if (btn.dataset.favBound === 'true') return;
+          btn.dataset.favBound = 'true';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const code = btn.dataset.favToggle || '';
+            if (!code) return;
+
+            const adminSess = getAdminHeartSession();
+            if (adminSess.active) {
+              // Without the current list, one heart would overwrite every other pin
+              if (!Array.isArray((window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns)) {
+                showToast('⏳ Đang tải danh sách ghim, bạn bấm lại sau vài giây nhé!');
+                return;
+              }
+              const normCode = normalizeCodeSimple(code);
+              const cur = getLivePinnedList();
+              const exists = cur.includes(normCode);
+              const next = exists
+                ? cur.filter((x) => x !== normCode)
+                : [normCode, ...cur];
+              const kind = isPrintPin(normCode) ? 'hình in' : 'mẫu áo';
+              const total = next.filter((x) => isPrintPin(x) === isPrintPin(normCode)).length;
+              commitAdminPinnedList(
+                next,
+                exists
+                  ? `Đã bỏ ghim ${normCode} (còn ${total} ${kind} đang ghim)`
+                  : `👑 Đã ghim ${normCode} lên vị trí #1 (tổng ${total} ${kind} — không giới hạn!)`,
+              );
+              return;
+            }
+
+            const list = getWishlist();
+            const exists = list.some((x) => x.code === code);
+            const next = exists
+              ? list.filter((x) => x.code !== code)
+              : [
+                  ...list,
+                  {
+                    code,
+                    id: btn.dataset.favId || '',
+                    src: btn.dataset.favSrc || '',
+                    cldSrc: btn.dataset.favCldSrc || '',
+                    driveId: btn.dataset.favDriveId || '',
+                    r2Key: btn.dataset.favR2Key || '',
+                    url: btn.dataset.favUrl || '',
+                  },
+                ];
+            saveWishlist(next);
+            syncWishlistUI();
+            // Track customer Save/Like count (session-deduplicated so 1 visitor toggling doesn't inflate stats!)
+            if (!exists && typeof (window as any).__ITSME_TRACK__ === 'function') {
+              try {
+                const normCode = normalizeCodeSimple(code);
+                const rawTracked = sessionStorage.getItem('itsme-liked-tracked-v1') || '[]';
+                const trackedArr: string[] = JSON.parse(rawTracked);
+                if (!trackedArr.includes(normCode)) {
+                  trackedArr.push(normCode);
+                  sessionStorage.setItem('itsme-liked-tracked-v1', JSON.stringify(trackedArr.slice(-200)));
+                  (window as any).__ITSME_TRACK__('design_like', {
+                    targetId: normCode,
+                    label: normCode,
+                  });
+                }
+              } catch {}
+            }
+            const isEn = document.documentElement.dataset.lang === 'en';
+            showToast(
+              exists
+                ? isEn
+                  ? `Removed ${code} from saved list`
+                  : `Đã bỏ lưu ${code}`
+                : isEn
+                  ? `♥ Saved ${code} to your list`
+                  : `♥ Đã lưu mẫu ${code} vào danh sách yêu thích`,
+            );
+          });
+        });
+
+        // Admin-Only Silent Demote-to-Bottom Quick Toggle on Storefront Cards
+        document.querySelectorAll<HTMLElement>('[data-demote-toggle]').forEach((btn) => {
+          if (btn.dataset.demoteBound === 'true') return;
+          btn.dataset.demoteBound = 'true';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const adminSess = getAdminHeartSession();
+            if (!adminSess.active) return;
+            const normCode = normalizeCodeSimple(btn.dataset.demoteToggle || '');
+            if (!normCode) return;
+            const curDem = getLiveDemotedList();
+            const exists = curDem.includes(normCode);
+            const nextDem = exists
+              ? curDem.filter((x) => x !== normCode)
+              : [...curDem, normCode];
+            const curPin = getLivePinnedList();
+            const nextPin = !exists && curPin.includes(normCode)
+              ? curPin.filter((x) => x !== normCode)
+              : undefined;
+            commitAdminDemotedList(
+              nextDem,
+              nextPin,
+              exists
+                ? `↩️ Đã đưa ${normCode} trở lại vị trí bình thường`
+                : `⬇️ Đã đẩy âm thầm ${normCode} lùi về nhóm sau cùng (tổng ${nextDem.length} mẫu, không gắn sao!)`,
+            );
+          });
+        });
+      }
+
       function setupLayoutControls() {
         const current = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         applyLang(document.documentElement, current);
@@ -2242,109 +2381,7 @@ const siteGraphSchema = {
           });
         }
 
-        // Wishlist & Unlimited Admin Heart-Pin Bindings (Optimistic + Debounced Batch Sync — ZERO lock cap!)
-        document.querySelectorAll<HTMLElement>('[data-fav-toggle]').forEach((btn) => {
-          if (btn.dataset.favBound === 'true') return;
-          btn.dataset.favBound = 'true';
-          btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const code = btn.dataset.favToggle || '';
-            if (!code) return;
-
-            const adminSess = getAdminHeartSession();
-            if (adminSess.active) {
-              const normCode = normalizeCodeSimple(code);
-              const cur = getLivePinnedList();
-              const exists = cur.includes(normCode);
-              const next = exists
-                ? cur.filter((x) => x !== normCode)
-                : [normCode, ...cur];
-              commitAdminPinnedList(
-                next,
-                exists
-                  ? `Đã bỏ ghim ${normCode} (còn ${next.length} mẫu ghim)`
-                  : `👑 Đã ghim ${normCode} lên vị trí #1 (tổng ${next.length} mẫu — không giới hạn!)`,
-              );
-              return;
-            }
-
-            const list = getWishlist();
-            const exists = list.some((x) => x.code === code);
-            const next = exists
-              ? list.filter((x) => x.code !== code)
-              : [
-                  ...list,
-                  {
-                    code,
-                    id: btn.dataset.favId || '',
-                    src: btn.dataset.favSrc || '',
-                    cldSrc: btn.dataset.favCldSrc || '',
-                    driveId: btn.dataset.favDriveId || '',
-                    r2Key: btn.dataset.favR2Key || '',
-                    url: btn.dataset.favUrl || '',
-                  },
-                ];
-            saveWishlist(next);
-            syncWishlistUI();
-            // Track customer Save/Like count (session-deduplicated so 1 visitor toggling doesn't inflate stats!)
-            if (!exists && typeof (window as any).__ITSME_TRACK__ === 'function') {
-              try {
-                const normCode = normalizeCodeSimple(code);
-                const rawTracked = sessionStorage.getItem('itsme-liked-tracked-v1') || '[]';
-                const trackedArr: string[] = JSON.parse(rawTracked);
-                if (!trackedArr.includes(normCode)) {
-                  trackedArr.push(normCode);
-                  sessionStorage.setItem('itsme-liked-tracked-v1', JSON.stringify(trackedArr.slice(-200)));
-                  (window as any).__ITSME_TRACK__('design_like', {
-                    targetId: normCode,
-                    label: normCode,
-                  });
-                }
-              } catch {}
-            }
-            const isEn = document.documentElement.dataset.lang === 'en';
-            showToast(
-              exists
-                ? isEn
-                  ? `Removed ${code} from saved list`
-                  : `Đã bỏ lưu ${code}`
-                : isEn
-                  ? `♥ Saved ${code} to your list`
-                  : `♥ Đã lưu mẫu ${code} vào danh sách yêu thích`,
-            );
-          });
-        });
-
-        // Admin-Only Silent Demote-to-Bottom Quick Toggle on Storefront Cards
-        document.querySelectorAll<HTMLElement>('[data-demote-toggle]').forEach((btn) => {
-          if (btn.dataset.demoteBound === 'true') return;
-          btn.dataset.demoteBound = 'true';
-          btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const adminSess = getAdminHeartSession();
-            if (!adminSess.active) return;
-            const normCode = normalizeCodeSimple(btn.dataset.demoteToggle || '');
-            if (!normCode) return;
-            const curDem = getLiveDemotedList();
-            const exists = curDem.includes(normCode);
-            const nextDem = exists
-              ? curDem.filter((x) => x !== normCode)
-              : [...curDem, normCode];
-            const curPin = getLivePinnedList();
-            const nextPin = !exists && curPin.includes(normCode)
-              ? curPin.filter((x) => x !== normCode)
-              : undefined;
-            commitAdminDemotedList(
-              nextDem,
-              nextPin,
-              exists
-                ? `↩️ Đã đưa ${normCode} trở lại vị trí bình thường`
-                : `⬇️ Đã đẩy âm thầm ${normCode} lùi về nhóm sau cùng (tổng ${nextDem.length} mẫu, không gắn sao!)`,
-            );
-          });
-        });
+        bindCardButtons();
 
         // Admin Heart-Pin Sign-in Form inside Wishlist Modal
         const wlAdmToggle = document.getElementById('wl-admin-toggle-btn');
@@ -2461,7 +2498,7 @@ const siteGraphSchema = {
           wlClear?.addEventListener('click', () => {
             const adminSess = getAdminHeartSession();
             if (adminSess.active) {
-              if (!confirm('Bỏ ghim toàn bộ các mẫu ưu tiên đầu trang trên Website & Google Sheet?')) return;
+              if (!confirm('Bỏ ghim toàn bộ mẫu áo VÀ hình in 2D ưu tiên đầu trang trên Website & Google Sheet?')) return;
               commitAdminPinnedList([], 'Đã xóa toàn bộ danh sách ghim ưu tiên đầu trang');
             } else {
               saveWishlist([]);
@@ -2517,6 +2554,11 @@ const siteGraphSchema = {
         syncWishlistUI();
       });
       window.addEventListener('itsme:demoted-updated', () => {
+        syncWishlistUI();
+      });
+      // Cards drawn by a page itself (/kho-hinh-in-2d): only their buttons need care
+      window.addEventListener('itsme:cards-rendered', () => {
+        bindCardButtons();
         syncWishlistUI();
       });
       window.addEventListener('itsme:dynamic-cards-added', () => {

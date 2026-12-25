@@ -477,7 +477,8 @@ html:has(#image-zoom:popover-open) body {
     --detail-width: min(96vw, 102rem);
     max-width: var(--detail-width);
     padding-left: 1.25rem;
-    padding-right: 1.75rem;
+    /* Keep right studio buttons clear of the Lucky Draw dock centered on the right edge on PC/laptop */
+    padding-right: max(1.5rem, calc(6.75rem - (100vw - var(--detail-width)) / 2));
   }
   .detail-grid:not(.hidden) {
     grid-template:
@@ -512,4 +513,24 @@ html:has(#image-zoom:popover-open) body {
     top: 4.35rem;
     order: unset;
   }
+}
+
+/* Heart and "move to the end" buttons on the cards of the home page and of /kho-hinh-in-2d */
+.fav-btn.is-saved {
+  background-color: #f43f5e;
+  border-color: #fda4af;
+  color: #ffffff;
+}
+
+.fav-btn.is-admin-pinned {
+  background-color: #f59e0b;
+  border-color: #fde68a;
+  color: #1c1917;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+}
+
+.demote-btn.is-admin-demoted {
+  background-color: #475569;
+  border-color: #cbd5e1;
+  color: #f8fafc;
 }
