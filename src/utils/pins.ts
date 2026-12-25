@@ -10,6 +10,19 @@ export const isPrintPin = (code: string) => code.startsWith('PRINT-');
 /** "51" -> ITSME-051, "C15" -> PRINT-015 */
 export const normalizePinCode = (raw: unknown): string => normalizePrintCode(raw) || normalizeDesignCode(String(raw ?? ''));
 
+/** The two pages whose order the admin arranges in the tab "Ghim & Lùi cuối" */
+export type PinPage = 'shirts' | 'prints';
+
+export const pinPageOf = (code: string): PinPage => (isPrintPin(code) ? 'prints' : 'shirts');
+
+/** Codes typed while arranging one page: on the print page a bare "15" means PRINT-015 and "51-1" means PRINT-051-1 */
+export const readTypedPin = (raw: string, page: PinPage): string =>
+  (page === 'prints' && normalizePrintCode(`C${raw.trim()}`)) || normalizePinCode(raw);
+
+/** Codes as stored in the Sheet, where the owner may have typed "C15" */
+export const readStoredPins = (codes: unknown): string[] =>
+  Array.isArray(codes) ? [...new Set(codes.map(normalizePinCode).filter(Boolean))] : [];
+
 export function groupPins(codes: string[]) {
   return [
     { vi: '👕 Áo ở trang chủ', en: '👕 Shirts on the home page', codes: codes.filter((c) => !isPrintPin(c)) },

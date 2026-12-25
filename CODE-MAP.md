@@ -76,7 +76,7 @@
 ### B. `Itsme/src/components/AdminDashboard.astro` (~10,860 dòng, 629 KB) — Dùng chung cho `/admin` & `/admin1`
 - `84–219`: Màn hình khóa mật khẩu (`#admin-login-screen`).
 - `220–677`: Khung Dashboard + **Tab 1: Tổng quan**.
-- `678–885`: **Tab 1A** (Khảo sát 230K & check-in) + **Tab 1B** (Ghim mẫu đầu trang & Tim Admin).
+- `678–885`: **Tab 1A** (Khảo sát 230K & check-in) + **Tab 1B** (Ghim & Lùi cuối: 2 nút chọn trang `data-pin-page` = Trang chủ | Kho hình in 2D, vẽ bởi `renderPinPage`).
 - `886–1315`: **Tab 1C** (Công tắc 3 kho ảnh R2/Cloudinary/Drive + Studio 3D/AR & Màu vải). Mục 2B "Xưởng hình in & Áo phôi 3D" nằm ở file riêng `AdminPrintStudioPanel.astro` + `utils/admin-print-studio.ts`.
 - `1316–1528`: **Tab 1D** (Upload nhanh từ web lên Drive).
 - `1529–2149`: **Tab 2** (Quay số Lucky Draw, khóa `allowWinPublished`, bảng mẫu Email khách).

@@ -683,14 +683,33 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 1B: PINNED TOP DESIGNS & ADMIN HEART (SHEET 05 B32:B33) ==================== -->
       <div data-adm-panel="pinned" class="hidden space-y-5">
         <div class="rounded-xl border border-amber-400/35 bg-amber-400/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-amber-300">💡 Tab Ghim đầu trang dùng để làm gì?</strong> Chọn không giới hạn số lượng mẫu áo đẹp / bán chạy đưa lên đứng đầu tiên trên Website (vị trí #1, #2, #3...). Bạn có thể nhập mã ngay ở đây, hoặc ra trang chủ / trang Kho hình in 2D bấm thả tim (♡) không giới hạn rồi mở bảng <em>♥ Đã lưu</em> để sắp xếp lại thứ tự bất cứ lúc nào!
+          <strong class="text-amber-300">💡 Tab Ghim &amp; Lùi cuối dùng để làm gì?</strong> Đưa mẫu đẹp / bán chạy lên đứng đầu (#1, #2, #3...) hoặc âm thầm lùi mẫu kém hơn về cuối, riêng cho từng trang: <strong>Trang chủ</strong> (mẫu áo) và <strong>Kho hình in 2D</strong> (hình in). Chọn trang cần sắp xếp ở 2 nút dưới đây. Bạn cũng có thể ra Web bấm thả tim (♡) rồi mở bảng <em>♥ Đã lưu</em> để sắp xếp.
+        </div>
+
+        <!-- Which page is being arranged: everything below follows this choice -->
+        <div class="grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label="Trang cần sắp xếp / Page to arrange">
+          {[
+            { page: 'shirts', icon: '👕', vi: 'Trang chủ', en: 'Home page', noteVi: 'Sắp xếp mẫu áo', noteEn: 'Arrange shirts' },
+            { page: 'prints', icon: '🖼️', vi: 'Kho hình in 2D', en: '2D Print Library', noteVi: 'Sắp xếp hình in', noteEn: 'Arrange prints' },
+          ].map((p) => (
+            <button
+              type="button"
+              data-pin-page={p.page}
+              aria-pressed={p.page === 'shirts' ? 'true' : 'false'}
+              class="cursor-pointer rounded-2xl border border-rule bg-paper-2/85 px-3 py-3 text-left text-ink transition-colors hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent/15 aria-pressed:ring-2 aria-pressed:ring-accent sm:px-5"
+            >
+              <span class="block text-sm font-bold sm:text-base">{p.icon} <span class="lang-vi">{p.vi}</span><span class="lang-en">{p.en}</span></span>
+              <span class="mt-0.5 block text-[11px] text-muted sm:text-xs">
+                <span class="lang-vi">{p.noteVi}</span><span class="lang-en">{p.noteEn}</span> • ⭐ <strong data-pin-page-top={p.page}>0</strong> • ⬇️ <strong data-pin-page-bottom={p.page}>0</strong>
+              </span>
+            </button>
+          ))}
         </div>
         <div class="rounded-2xl border border-rule bg-paper-2/85 p-5 space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-400">
-                📌 <span class="lang-vi">Ưu tiên hiển thị sản phẩm lên đầu trang (Trang chủ &amp; Danh mục)</span>
-                <span class="lang-en">Priority Pinned Top Designs (Home &amp; Categories)</span>
+                📌 <span data-pin-only="shirts"><span class="lang-vi">Ghim mẫu áo lên đầu trang (Trang chủ &amp; Danh mục)</span><span class="lang-en">Pin shirts to the top (Home &amp; Categories)</span></span><span data-pin-only="prints" class="hidden"><span class="lang-vi">Ghim hình in lên đầu trang Kho hình in 2D</span><span class="lang-en">Pin prints to the top of the 2D Print Library</span></span>
                 <AdminTooltip
                   vi="Các mẫu trong danh sách này luôn đứng ở vị trí #1, #2, #3... đầu tiên trên Website! Bạn có thể nhập nhanh số thứ tự (vd: 051 hoặc 51), tên đầy đủ (ITSME-051), sửa trực tiếp tại Sheet 05 ô B32, HOẶC bấm nút Trái tim (♡) ngay trên trang chủ khi đang đăng nhập tài khoản Admin!"
                   en="Designs listed here always appear first (#1, #2, #3...) on the storefront! Enter short numbers (051) or full codes (ITSME-051), edit Sheet 05 B32, or simply tap the Heart button on the website while logged in as Admin."
@@ -702,7 +721,10 @@ const catalogItems = sortGalleryNewestFirst(
               </p>
             </div>
             <a
+              id="pin-open-page"
               href={withBase(BASE_URL)}
+              data-shirts={withBase(BASE_URL)}
+              data-prints={withBase(BASE_URL, 'kho-hinh-in-2d')}
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-500/12 px-3.5 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
@@ -715,8 +737,7 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div class="lg:col-span-7 space-y-2">
               <label class="adm-label">
-                ⚡ <span class="lang-vi">Nhập nhanh mã SP cần đưa lên đầu (vd: <code>051</code>, <code>12</code> hoặc <code>ITSME-051, ITSME-048</code>)</span>
-                <span class="lang-en">Quick Add Codes (e.g. 051, 12 or ITSME-051)</span>
+                ⚡ <span data-pin-only="shirts"><span class="lang-vi">Nhập nhanh mã áo cần đưa lên đầu (vd: <code>051</code>, <code>12</code> hoặc <code>ITSME-051, ITSME-048</code>)</span><span class="lang-en">Quick Add Codes (e.g. 051, 12 or ITSME-051)</span></span><span data-pin-only="prints" class="hidden"><span class="lang-vi">Nhập nhanh mã hình in cần đưa lên đầu (vd: <code>15</code>, <code>C15</code> hoặc <code>PRINT-015</code>)</span><span class="lang-en">Quick Add Prints (e.g. 15, C15 or PRINT-015)</span></span>
                 <AdminTooltip
                   vi="Gõ số ngắn như 051, 12 hoặc mã đầy đủ cách nhau bằng dấu phẩy rồi bấm '+ Thêm lên đầu' để đưa ngay mẫu đó lên vị trí #1 trên Website."
                   en="Type short numbers (051, 12) or full codes separated by commas, then click Pin to Top to place them at #1."
@@ -726,7 +747,9 @@ const catalogItems = sortGalleryNewestFirst(
                 <input
                   id="pin-quick-input"
                   type="text"
-                  placeholder="Gõ 051, ITSME-051, hoặc C15 (hình in 2D)..."
+                  placeholder="Gõ 051 hoặc ITSME-051..."
+                  data-shirts="Gõ 051 hoặc ITSME-051..."
+                  data-prints="Gõ 15, C15 hoặc PRINT-015..."
                   class="adm-input flex-1 min-w-[200px]"
                 />
                 <button
@@ -744,7 +767,7 @@ const catalogItems = sortGalleryNewestFirst(
                   type="button"
                   class="cursor-pointer rounded-xl border border-rule bg-paper px-3.5 py-2 text-xs font-medium text-ink hover:border-accent"
                 >
-                  📌 <span class="lang-vi">Chọn từ kho mẫu</span><span class="lang-en">Pick from Catalog</span>
+                  📌 <span class="lang-vi">Ghim mẫu này</span><span class="lang-en">Pin this one</span>
                 </button>
               </div>
             </div>
@@ -796,7 +819,7 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-200">
-                ⬇️ <span class="lang-vi">Nhóm "Lùi về sau cùng" (Âm thầm — KHÔNG gắn sao hay nhãn trên Web khách)</span>
+                ⬇️ <span data-pin-only="shirts">👕</span><span data-pin-only="prints" class="hidden">🖼️</span> <span class="lang-vi">Nhóm "Lùi về sau cùng" (Âm thầm — KHÔNG gắn sao hay nhãn trên Web khách)</span>
                 <span class="lang-en">Silent "Push to Bottom Group" (Zero Stars / Hidden Priority)</span>
                 <AdminTooltip
                   vi="Dùng cho những mẫu đang nằm ở giữa nhưng kém hấp dẫn hơn các mẫu còn lại: bấm 1 chạm để đẩy âm thầm về nhóm cuối cùng sau tất cả mẫu thường. Trên giao diện khách hàng tuyệt đối KHÔNG hiển thị sao hay bất kỳ ký hiệu xấu nào!"
@@ -818,7 +841,9 @@ const catalogItems = sortGalleryNewestFirst(
             <input
               id="demote-quick-input"
               type="text"
-              placeholder="Nhập nhanh mã cần lùi về sau cùng (vd: 019, 042, ITSME-077)..."
+              placeholder="Nhập nhanh mã áo cần lùi về sau cùng (vd: 019, ITSME-077)..."
+              data-shirts="Nhập nhanh mã áo cần lùi về sau cùng (vd: 019, ITSME-077)..."
+              data-prints="Nhập nhanh mã hình in cần lùi về sau cùng (vd: 15, C15)..."
               class="adm-input flex-1 min-w-[240px] text-xs"
             />
             <button
@@ -858,11 +883,13 @@ const catalogItems = sortGalleryNewestFirst(
                   id="demote-browser-search"
                   type="text"
                   placeholder="🔍 Tìm mã áo (vd: 088, anime)..."
+                  data-shirts="🔍 Tìm mã áo (vd: 088, anime)..."
+                  data-prints="🔍 Tìm hình in (vd: 015, anime)..."
                   class="adm-input w-48 py-1.5 text-xs"
                 />
                 <select id="demote-browser-filter" class="adm-input w-auto py-1.5 text-xs">
                   <option value="middle">Đang nằm ở giữa (Chưa ghim / Chưa lùi)</option>
-                  <option value="all">Tất cả mẫu áo</option>
+                  <option value="all">Tất cả</option>
                   <option value="demoted">Chỉ xem nhóm đang lùi sau cùng</option>
                   <option value="pinned">Chỉ xem nhóm đang ghim ⭐</option>
                 </select>
@@ -4261,7 +4288,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { mountAdminPrintStudio } from '../utils/admin-print-studio';
-  import { groupPins, isPrintPin, normalizePinCode, printPageUrl, swapPins } from '../utils/pins';
+  import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
   import { getPrintImageCandidates } from '../utils/prints';
   import { listSubPics, parseSubPicName, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { computeVoucherValidity } from '../utils/survey-schedule';
@@ -4349,6 +4376,8 @@ const catalogItems = sortGalleryNewestFirst(
     let state: any = null;
     let workingPinnedCodes: string[] = [];
     let workingDemotedCodes: string[] = [];
+    /** Page arranged in the tab "Ghim & Lùi cuối" */
+    let pinPage: PinPage = 'shirts';
     let workingSeoTiers: { tier1: string[]; tier2: string[]; tier3: string[] } = {
       tier1: [],
       tier2: [],
@@ -5502,23 +5531,88 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     // ==================== PINNED TOP DESIGNS PANEL ====================
+    const ofPinPage = (codes: string[], page = pinPage) => codes.filter((c) => pinPageOf(c) === page);
+
+    /** Address data of a print picture, in the shape of the shirt catalog */
+    function printPicture(print: Parameters<typeof getPrintImageCandidates>[0]) {
+      return {
+        thumb: getPrintImageCandidates(print, state?.storage || null, 220)[0]?.url || '',
+        provider: '',
+        cldSrc: providerOfUrl(print.src) === 'cloudinary' ? print.src : '',
+        driveId: print.driveId,
+        r2Key: print.r2Key,
+      };
+    }
+
+    /** Everything customers can see on the page being arranged */
+    function getPinPageItems() {
+      if (pinPage === 'prints') {
+        return printStudio.listPrints().map((p) => ({ code: p.code, title: p.title, categories: p.categories, ...printPicture(p) }));
+      }
+      return getAllKnownDesigns().map((d) => {
+        const item = catalogMap.get(d.code.toUpperCase());
+        return { code: d.code, title: '', categories: d.categories, thumb: d.thumb, provider: item?.provider, cldSrc: item?.cldSrc, driveId: item?.driveId, r2Key: item?.r2Key };
+      });
+    }
+
+    function renderPinPageCounts() {
+      for (const page of ['shirts', 'prints'] as const) {
+        document.querySelector(`[data-pin-page-top="${page}"]`)!.textContent = String(ofPinPage(workingPinnedCodes, page).length);
+        document.querySelector(`[data-pin-page-bottom="${page}"]`)!.textContent = String(ofPinPage(workingDemotedCodes, page).length);
+      }
+    }
+
+    /** Shows the chosen page: its words, its codes to pick from, its two lists */
+    function renderPinPage() {
+      const panel = document.querySelector<HTMLElement>('[data-adm-panel="pinned"]')!;
+      panel.querySelectorAll<HTMLElement>('[data-pin-page]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pinPage === pinPage)));
+      panel.querySelectorAll<HTMLElement>('[data-pin-only]').forEach((el) => el.classList.toggle('hidden', el.dataset.pinOnly !== pinPage));
+      panel.querySelectorAll<HTMLInputElement>('input[data-prints]').forEach((el) => (el.placeholder = el.dataset[pinPage]!));
+      const link = document.getElementById('pin-open-page') as HTMLAnchorElement;
+      link.href = link.dataset[pinPage]!;
+
+      const sel = document.getElementById('pin-catalog-select') as HTMLSelectElement;
+      const chosen = sel.value;
+      const codes = getPinPageItems().map((d) => d.code);
+      sel.innerHTML = codes.map((code) => `<option value="${esc(code)}">${esc(code)}</option>`).join('');
+      if (codes.includes(chosen)) sel.value = chosen;
+
+      renderPinnedCards();
+      renderDemotedSection();
+    }
+
+    function showPinPage(page: PinPage) {
+      if (page === pinPage) return;
+      pinPage = page;
+      (document.getElementById('demote-browser-search') as HTMLInputElement).value = '';
+      renderPinPage();
+    }
+
+    document.querySelectorAll<HTMLElement>('[data-pin-page]').forEach((b) =>
+      b.addEventListener('click', () => showPinPage(b.dataset.pinPage as PinPage)),
+    );
+
     function renderPinnedCards() {
       const wrap = document.getElementById('pin-cards-list');
       const badge = document.getElementById('adm-tab-pin-count');
       if (badge) badge.textContent = String(workingPinnedCodes.length);
+      renderPinPageCounts();
       if (!wrap) return;
-      if (workingPinnedCodes.length === 0) {
-        wrap.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-rule bg-paper/60 p-5 text-center text-xs text-muted">Chưa có mẫu nào được ghim đầu trang (Website đang xếp theo thứ tự mới đăng lên trước). Hãy nhập mã <code>051</code> ở trên hoặc bấm nút ♡ trên trang chủ để ghim!</div>`;
+      const codes = ofPinPage(workingPinnedCodes);
+      if (codes.length === 0) {
+        wrap.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-rule bg-paper/60 p-5 text-center text-xs text-muted">${
+          pinPage === 'prints'
+            ? 'Chưa có hình in nào được ghim (Kho hình in 2D đang xếp hình mới đăng lên trước). Hãy nhập mã <code>C15</code> ở trên hoặc bấm nút ♡ ở trang Kho hình in 2D để ghim!'
+            : 'Chưa có mẫu nào được ghim đầu trang (Website đang xếp theo thứ tự mới đăng lên trước). Hãy nhập mã <code>051</code> ở trên hoặc bấm nút ♡ trên trang chủ để ghim!'
+        }</div>`;
         return;
       }
-      wrap.innerHTML = groupPins(workingPinnedCodes)
-        .map((group) => `<h4 class="col-span-full text-xs font-bold text-amber-300">${group.vi} (${group.codes.length})</h4>` + group.codes.map((code, idx) => {
+      wrap.innerHTML = codes
+        .map((code, idx) => {
           const print = isPrintPin(code) ? printStudio.findPrint(code) : undefined;
-          const item = print
-            ? { thumb: getPrintImageCandidates(print, state?.storage || null, 220)[0]?.url, provider: '', cldSrc: providerOfUrl(print.src) === 'cloudinary' ? print.src : '', driveId: print.driveId, r2Key: print.r2Key }
-            : catalogMap.get(code.toUpperCase());
+          const item = print ? printPicture(print) : catalogMap.get(code.toUpperCase());
           const thumbHtml = item?.thumb
-            ? `<img src="${esc(item.thumb)}" alt="${esc(code)}" data-multi-cdn-img data-cdn-provider="${esc(item.provider || 'r2')}" data-code="${esc(code)}" data-cld-src="${esc(item.cldSrc || '')}" data-drive-id="${esc(item.driveId || '')}" data-r2-key="${esc(item.r2Key || '')}" data-width="220" class="h-12 w-12 shrink-0 rounded-lg border border-rule bg-paper-2 object-contain p-1" />`
+            ? `<img src="${esc(item.thumb)}" alt="${esc(code)}" data-multi-cdn-img data-cdn-provider="${esc(item.provider || 'r2')}" data-code="${esc(code)}" data-cld-src="${esc(item.cldSrc || '')}" data-drive-id="${esc(item.driveId || '')}" data-r2-key="${esc(item.r2Key || '')}" data-width="220" class="h-12 w-12 shrink-0 rounded-lg border border-rule ${print ? 'bg-[#a9b2bf]' : 'bg-paper-2'} object-contain p-1" />`
             : `<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-rule bg-paper-2 text-xs font-bold text-accent">#${idx + 1}</div>`;
           return `
             <div class="flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-paper p-2.5">
@@ -5531,13 +5625,13 @@ const catalogItems = sortGalleryNewestFirst(
                 <p class="mt-0.5 text-[10px] text-muted">${item ? 'Khớp kho mẫu Web' : 'Mã nhập tay'}</p>
               </div>
               <div class="flex items-center gap-1">
-                <button type="button" data-pin-swap="${esc(code)}" data-with="${esc(group.codes[idx - 1] || '')}" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-1.5 py-1 text-[11px] hover:border-accent disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                <button type="button" data-pin-swap="${esc(code)}" data-with="${esc(group.codes[idx + 1] || '')}" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-1.5 py-1 text-[11px] hover:border-accent disabled:opacity-30" ${idx === group.codes.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" data-pin-swap="${esc(code)}" data-with="${esc(codes[idx - 1] || '')}" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-1.5 py-1 text-[11px] hover:border-accent disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" data-pin-swap="${esc(code)}" data-with="${esc(codes[idx + 1] || '')}" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-1.5 py-1 text-[11px] hover:border-accent disabled:opacity-30" ${idx === codes.length - 1 ? 'disabled' : ''}>↓</button>
                 <button type="button" data-pin-del="${esc(code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-1.5 py-1 text-[11px] text-red-400 hover:bg-red-500/20">✕</button>
               </div>
             </div>
           `;
-        }).join(''))
+        })
         .join('');
 
       wrap.querySelectorAll<HTMLButtonElement>('[data-pin-swap]').forEach((b) => {
@@ -5557,14 +5651,16 @@ const catalogItems = sortGalleryNewestFirst(
 
     function renderDemotedSection() {
       const badge = document.getElementById('demote-count-badge');
-      if (badge) badge.textContent = String(workingDemotedCodes.length);
+      const demotedHere = ofPinPage(workingDemotedCodes);
+      if (badge) badge.textContent = String(demotedHere.length);
+      renderPinPageCounts();
 
       const listEl = document.getElementById('demote-cards-list');
       if (listEl) {
-        if (workingDemotedCodes.length === 0) {
+        if (demotedHere.length === 0) {
           listEl.innerHTML = `<p class="text-xs text-muted">Chưa có mẫu nào bị đẩy lùi về nhóm sau cùng. Bấm trực tiếp nút <strong>⬇ Lùi về cuối</strong> ở lưới ảnh phía dưới để chọn nhanh!</p>`;
         } else {
-          listEl.innerHTML = workingDemotedCodes
+          listEl.innerHTML = demotedHere
             .map(
               (code) => `
               <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-500/50 bg-paper px-2.5 py-1 font-mono text-xs text-ink">
@@ -5591,8 +5687,7 @@ const catalogItems = sortGalleryNewestFirst(
       const pinSet = new Set(workingPinnedCodes.map((x) => x.toUpperCase()));
       const demSet = new Set(workingDemotedCodes.map((x) => x.toUpperCase()));
 
-      const allItems = getAllKnownDesigns();
-      const visible = allItems.filter((d) => {
+      const visible = getPinPageItems().filter((d) => {
         const up = d.code.toUpperCase();
         const isPin = pinSet.has(up);
         const isDem = demSet.has(up);
@@ -5600,8 +5695,9 @@ const catalogItems = sortGalleryNewestFirst(
         if (filterMode === 'demoted' && !isDem) return false;
         if (filterMode === 'pinned' && !isPin) return false;
         if (q) {
-          const hay = `${d.code} ${(d.categories || []).join(' ')}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+          const styles = d.categories.map((c) => `${c} ${findStyleMeta(c)?.vi || ''}`).join(' ');
+          const hay = `${d.code} ${d.title} ${styles}`.toLowerCase();
+          if (!hay.includes(q) && readTypedPin(q, pinPage) !== d.code) return false;
         }
         return true;
       });
@@ -5616,9 +5712,8 @@ const catalogItems = sortGalleryNewestFirst(
           const up = d.code.toUpperCase();
           const isPin = pinSet.has(up);
           const isDem = demSet.has(up);
-          const item = catalogMap.get(up);
           const imgHtml = d.thumb
-            ? `<img src="${esc(d.thumb)}" alt="${esc(d.code)}" data-multi-cdn-img data-cdn-provider="${esc(item?.provider || 'r2')}" data-code="${esc(d.code)}" data-cld-src="${esc(item?.cldSrc || '')}" data-drive-id="${esc(item?.driveId || '')}" data-r2-key="${esc(item?.r2Key || '')}" data-width="220" class="h-20 w-full object-contain" loading="lazy" />`
+            ? `<img src="${esc(d.thumb)}" alt="${esc(d.code)}" data-multi-cdn-img data-cdn-provider="${esc(d.provider || 'r2')}" data-code="${esc(d.code)}" data-cld-src="${esc(d.cldSrc || '')}" data-drive-id="${esc(d.driveId || '')}" data-r2-key="${esc(d.r2Key || '')}" data-width="220" class="h-20 w-full object-contain" loading="lazy" />`
             : `<div class="flex h-20 items-center justify-center text-[10px] text-muted">${esc(d.code)}</div>`;
 
           const statusBadge = isPin
@@ -5633,7 +5728,7 @@ const catalogItems = sortGalleryNewestFirst(
 
           return `
             <div class="flex flex-col justify-between gap-1.5 rounded-xl border ${isDem ? 'border-slate-500/70 bg-slate-800/45' : 'border-rule bg-paper'} p-2">
-              <div class="overflow-hidden rounded-lg bg-paper-2/60 p-1">${imgHtml}</div>
+              <div class="overflow-hidden rounded-lg ${pinPage === 'prints' ? 'bg-[#a9b2bf]' : 'bg-paper-2/60'} p-1">${imgHtml}</div>
               <div class="flex items-center justify-between gap-1">
                 <span class="truncate font-mono text-[11px] font-bold text-ink">${esc(d.code)}</span>
                 ${statusBadge}
@@ -5654,8 +5749,8 @@ const catalogItems = sortGalleryNewestFirst(
           try {
             const res = await apiPost({ action: 'adminToggleDemoteDesign', code });
             state.pinned = res.pinned || state.pinned;
-            workingPinnedCodes = Array.isArray(res.pinned?.codes) ? [...res.pinned.codes] : workingPinnedCodes.filter((x) => x !== code);
-            workingDemotedCodes = Array.isArray(res.pinned?.demotedCodes) ? [...res.pinned.demotedCodes] : workingDemotedCodes;
+            workingPinnedCodes = Array.isArray(res.pinned?.codes) ? readStoredPins(res.pinned.codes) : workingPinnedCodes.filter((x) => x !== code);
+            workingDemotedCodes = Array.isArray(res.pinned?.demotedCodes) ? readStoredPins(res.pinned.demotedCodes) : workingDemotedCodes;
             clearPublicSiteCaches();
             saveAdminStateCache(state);
             renderPinnedCards();
@@ -5679,31 +5774,34 @@ const catalogItems = sortGalleryNewestFirst(
 
     function renderPinnedPanel() {
       const pin = state.pinned || {};
-      workingPinnedCodes = Array.isArray(pin.codes) ? [...pin.codes] : [];
-      workingDemotedCodes = Array.isArray(pin.demotedCodes) ? [...pin.demotedCodes] : [];
+      workingPinnedCodes = readStoredPins(pin.codes);
+      workingDemotedCodes = readStoredPins(pin.demotedCodes);
       const emailEl = document.getElementById('pin-heart-email') as HTMLInputElement | null;
       if (emailEl) emailEl.value = pin.adminHeartEmail || 'itsmestyle102@gmail.com';
 
-      const sel = document.getElementById('pin-catalog-select') as HTMLSelectElement | null;
-      if (sel && sel.options.length === 0) {
-        sel.innerHTML = catalog
-          .map((c) => `<option value="${esc(c.title)}">${esc(c.title)}</option>`)
-          .join('');
-      }
-      renderPinnedCards();
-      renderDemotedSection();
+      renderPinPage();
       printStudio.renderPrints();
     }
 
+    const readTypedPins = (text: string) =>
+      text.split(/[,;\s]+/).filter(Boolean).map((part) => readTypedPin(part, pinPage));
+
+    /** A shirt code typed on the print page (or the other way round) opens the page it belongs to */
+    function showAddedPins(codes: string[]) {
+      if (codes.some((c) => pinPageOf(c) === pinPage)) {
+        renderPinnedCards();
+        renderDemotedSection();
+      } else showPinPage(pinPageOf(codes[0]));
+    }
+
     function addCodesToDemoted(rawStr: string) {
-      const parts = rawStr.split(/[,;\s\n]+/).map(normalizePinCode).filter(Boolean);
+      const parts = readTypedPins(rawStr);
       if (parts.length === 0) return;
       for (const c of parts) {
         if (!workingDemotedCodes.includes(c)) workingDemotedCodes.push(c);
         workingPinnedCodes = workingPinnedCodes.filter((x) => x !== c);
       }
-      renderPinnedCards();
-      renderDemotedSection();
+      showAddedPins(parts);
     }
 
     document.getElementById('demote-quick-add-btn')?.addEventListener('click', () => {
@@ -5720,7 +5818,7 @@ const catalogItems = sortGalleryNewestFirst(
       }
     });
     document.getElementById('demote-clear-all-btn')?.addEventListener('click', () => {
-      workingDemotedCodes = [];
+      workingDemotedCodes = workingDemotedCodes.filter((c) => pinPageOf(c) !== pinPage);
       renderDemotedSection();
     });
     document.getElementById('demote-browser-search')?.addEventListener('input', () => renderDemotedSection());
@@ -5738,7 +5836,7 @@ const catalogItems = sortGalleryNewestFirst(
         saveAdminStateCache(state);
         renderPinnedPanel();
         const edgePushed = res.edgePublished || (await publishEdgeConfig(true));
-        toast(`⬇️ Đã lưu ${workingDemotedCodes.length} mẫu lùi về nhóm sau cùng (âm thầm, không gắn sao)!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`⬇️ Đã lưu nhóm lùi cuối (${describePinPages(workingDemotedCodes)}), âm thầm, không gắn sao!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -5746,14 +5844,17 @@ const catalogItems = sortGalleryNewestFirst(
       }
     });
 
+    /** Saving stores both pages together */
+    const describePinPages = (codes: string[]) => `${ofPinPage(codes, 'shirts').length} áo ở Trang chủ, ${ofPinPage(codes, 'prints').length} hình ở Kho hình in 2D`;
+
     function addCodesToPinned(rawStr: string) {
-      const parts = rawStr.split(/[,;\s\n]+/).map(normalizePinCode).filter(Boolean);
+      const parts = readTypedPins(rawStr);
       if (parts.length === 0) return;
       for (let i = parts.length - 1; i >= 0; i--) {
         const c = parts[i];
         workingPinnedCodes = [c, ...workingPinnedCodes.filter((x) => x !== c)];
       }
-      renderPinnedCards();
+      showAddedPins(parts);
     }
 
     document.getElementById('pin-quick-add-btn')?.addEventListener('click', () => {
@@ -5774,7 +5875,7 @@ const catalogItems = sortGalleryNewestFirst(
       if (sel?.value) addCodesToPinned(sel.value);
     });
     document.getElementById('pin-clear-all-btn')?.addEventListener('click', () => {
-      workingPinnedCodes = [];
+      workingPinnedCodes = workingPinnedCodes.filter((c) => pinPageOf(c) !== pinPage);
       renderPinnedCards();
     });
     document.getElementById('pin-save-btn')?.addEventListener('click', async () => {
@@ -5792,7 +5893,7 @@ const catalogItems = sortGalleryNewestFirst(
         saveAdminStateCache(state);
         renderPinnedPanel();
         const edgePushed = await publishEdgeConfig(true);
-        toast(`✅ Đã lưu ${workingPinnedCodes.length} mẫu ưu tiên đầu trang lên Google Sheet & Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã lưu thứ tự ghim (${describePinPages(workingPinnedCodes)}) lên Google Sheet & Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -6368,6 +6469,7 @@ const catalogItems = sortGalleryNewestFirst(
         state.customPrintStudio = stored;
         clearPublicSiteCaches();
         saveAdminStateCache(state);
+        renderPinPage(); // new, hidden or deleted prints
         if (!edgePublished) await publishEdgeConfig(true);
         mirrorNewPictures();
       },

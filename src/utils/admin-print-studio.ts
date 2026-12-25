@@ -257,6 +257,14 @@ export function mountAdminPrintStudio(options: {
     return mergePrintsWithLiveOverrides(CATALOG, { printOverrides: Object.fromEntries(shown) }, { live });
   }
 
+  /** The prints customers see, in the order of /kho-hinh-in-2d */
+  function listPrints(): PrintLibraryItem[] {
+    const time = (p: PrintLibraryItem) => Date.parse(p.uploadedAt || p.date || '') || 0;
+    return allPrints()
+      .filter((p) => !cfg.printOverrides[p.code]?.hidden && (p.r2Key || p.src || p.driveId))
+      .sort((a, b) => a.place - b.place || time(b) - time(a));
+  }
+
   /** Records a change of one print and forgets whatever equals the original again. */
   function editPrint(code: string, patch: Partial<PrintOverrideMeta>) {
     const meta: PrintOverrideMeta = { ...cfg.printOverrides[code], ...patch, code };
@@ -497,5 +505,5 @@ export function mountAdminPrintStudio(options: {
     renderPrints();
   }
 
-  return { render, renderPrints, findPrint: (code: string) => allPrints().find((p) => p.code === code) };
+  return { render, renderPrints, listPrints, findPrint: (code: string) => allPrints().find((p) => p.code === code) };
 }
