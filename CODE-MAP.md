@@ -16,6 +16,7 @@
 - `Itsme/src/components/LuckyDraw.astro` (1,506 dòng, 66 KB) — Nút nổi + Modal Quay số trúng thưởng & tra cứu mã.
 - `Itsme/src/components/SurveyPopup.astro` (1,349 dòng, 55 KB) — Nút nổi `#itsme-survey-dock` + Popup Khảo sát khách hàng `#itsme-survey-modal`.
 - `Itsme/src/components/HeaderCategoryNav.astro` (335 dòng, 12 KB) — Thanh menu danh mục trên Header.
+- `Itsme/src/components/HeaderBrand.astro` (6 KB) — **Logo Itsme động + slogan đổi màu mỗi 5 giây** ở góc trên bên trái Header, bấm vào ra trang chủ.
 - `Itsme/src/components/SideArrow.astro` (180 dòng, 6 KB) — **Mũi tên mép trái** (luôn chỉ sang trái, nền trong suốt, mặc định cỡ mini 50% diện tích, bấm dấu cộng mới to) sang `/kho-hinh-in-2d` và quay về kho mẫu áo. Bật bằng prop `sideArrow="prints" | "shirts"` của `Layout.astro`; tự né các hộp nổi góc dưới trái.
 
 ### Thư viện sản phẩm, Trang chi tiết & Trang công cụ
