@@ -367,7 +367,18 @@ const productCodes = galleryCol
 
           <!-- 2B. Số SP, Tổng tiền, Tiền đã đặt cọc & Số tiền còn lại -->
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div class="space-y-1.5">
+            <!-- Khách trả đủ: chỉ còn 1 ô tóm tắt này, các ô giá / cọc / còn lại bên dưới ẩn đi -->
+            <div id="svm-crm-paid-summary" class="hidden space-y-2 rounded-xl border-2 border-emerald-500/60 bg-emerald-500/12 p-3.5 sm:col-span-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <p class="text-sm font-bold text-ink">Số tiền cần thanh&nbsp;toán</p>
+                <p id="svm-crm-paid-total" class="font-mono text-2xl font-extrabold text-emerald-300">0 đ</p>
+              </div>
+              <div id="svm-crm-paid-items" class="flex flex-wrap items-center gap-1.5 text-xs text-ink"></div>
+              <p id="svm-crm-paid-warn" class="copy-readable hidden text-xs font-semibold text-amber-300"></p>
+              <button id="svm-crm-paid-edit-btn" type="button" class="cursor-pointer text-xs font-semibold text-sky-300 underline hover:opacity-80">Sửa số&nbsp;tiền</button>
+            </div>
+
+            <div data-crm-price-block class="space-y-1.5">
               <label for="svm-crm-order-items" class="block text-xs font-semibold text-ink">
                 Tổng số sản&nbsp;phẩm (SP)
               </label>
@@ -389,7 +400,7 @@ const productCodes = galleryCol
               </div>
             </div>
 
-            <div class="space-y-1.5">
+            <div data-crm-price-block class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <label for="svm-crm-order-amount" class="block text-xs font-semibold text-ink">
@@ -425,9 +436,9 @@ const productCodes = galleryCol
             </div>
 
             <!-- Tiền đã đặt cọc -->
-            <div class="space-y-1.5">
+            <div data-crm-deposit-block class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label id="svm-crm-order-deposit-label" for="svm-crm-order-deposit" class="block text-xs font-bold text-emerald-300">
+                <label for="svm-crm-order-deposit" class="block text-xs font-bold text-emerald-300">
                   💵 Tiền đã đặt&nbsp;cọc (VNĐ)
                 </label>
                 <span id="svm-crm-order-deposit-fmt" class="font-mono text-xs font-bold text-emerald-300">0 đ</span>
@@ -453,7 +464,7 @@ const productCodes = galleryCol
             </div>
 
             <!-- Số tiền còn lại thanh toán khi nhận hàng -->
-            <div class="space-y-1.5">
+            <div data-crm-deposit-block class="space-y-1.5">
               <label class="block text-xs font-bold text-amber-300">
                 💳 Còn thanh&nbsp;toán khi nhận&nbsp;hàng
               </label>
@@ -515,7 +526,7 @@ const productCodes = galleryCol
                 id="svm-crm-order-note"
                 type="text"
                 autocomplete="off"
-                placeholder="VD: Đã cọc chuyển khoản VCB 200K • In lưng to + ngực trái • Lấy tại 80 Bà Triệu"
+                placeholder="VD: Chuyển khoản VCB • In lưng to + ngực trái • Lấy tại 80 Bà Triệu"
                 class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
               />
             </div>

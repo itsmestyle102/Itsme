@@ -5508,7 +5508,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmOrderStatusEl = crmScope.querySelector('#svm-crm-order-status') as HTMLSelectElement | null;
     const crmOrderMethodEl = crmScope.querySelector('#svm-crm-order-method') as HTMLSelectElement | null;
     const crmPayModeEls = Array.from(crmScope.querySelectorAll<HTMLInputElement>('[data-crm-pay-mode]'));
-    const crmDepositLabel = crmScope.querySelector('#svm-crm-order-deposit-label');
+    const crmPaidSummary = crmScope.querySelector('#svm-crm-paid-summary');
+    const crmPaidTotal = crmScope.querySelector('#svm-crm-paid-total');
+    const crmPaidItems = crmScope.querySelector('#svm-crm-paid-items');
+    const crmPaidWarn = crmScope.querySelector('#svm-crm-paid-warn');
+    const crmPaidEditBtn = crmScope.querySelector('#svm-crm-paid-edit-btn');
+    const crmPriceBlocks = Array.from(crmScope.querySelectorAll<HTMLElement>('[data-crm-price-block]'));
+    const crmDepositBlocks = Array.from(crmScope.querySelectorAll<HTMLElement>('[data-crm-deposit-block]'));
     const crmDepositQuick = crmScope.querySelector('#svm-crm-deposit-quick');
     const crmOrderDueDateEl = crmScope.querySelector('#svm-crm-order-due-date') as HTMLInputElement | null;
     const crmOrderNoteEl = crmScope.querySelector('#svm-crm-order-note') as HTMLInputElement | null;
@@ -5606,6 +5612,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       paidTotal: null as number | null,
       /** Tiền cọc trước khi chọn trả đủ, để bấm nhầm thì chọn lại là về số cũ. */
       depositBeforePaid: 0,
+      /** Trả đủ: nhân viên đang mở ô số SP / tổng tiền để sửa tay. */
+      paidEditOpen: false,
       isEditMode: false,
       /** Hồ sơ khách cũ đã nạp vào form (null = khách mới, kể cả khi vừa tự lưu xong). */
       profile: null as any,
@@ -5843,6 +5851,41 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         else if (crmOrderMethodEl.value === METHOD_UNPAID) crmOrderMethodEl.value = METHOD_DEFAULT;
       }
       crmState.payMode = next;
+      crmState.paidEditOpen = false;
+    }
+
+    /** Trả đủ: chỉ hiện số tiền cần thanh toán + số SP, mã SP. Ô giá chỉ mở khi sản phẩm chưa có giá hoặc nhân viên bấm Sửa. */
+    function renderCrmPaidSummary(totalQty: number, total: number) {
+      const paid = crmState.payMode === 'paid';
+      const items = getFilledCrmOrderItems();
+      const itemsTotal = items.reduce((a, x) => a + x.qty * x.unitPrice, 0);
+      const mustType = itemsTotal === 0;
+      crmPaidSummary?.classList.toggle('hidden', !paid);
+      crmDepositBlocks.forEach((el) => el.classList.toggle('hidden', paid));
+      crmPriceBlocks.forEach((el) => el.classList.toggle('hidden', paid && !mustType && !crmState.paidEditOpen));
+      if (!paid) return;
+      if (crmPaidTotal) crmPaidTotal.textContent = formatVnd(total);
+      if (crmPaidItems) {
+        crmPaidItems.innerHTML =
+          `<strong>${totalQty} sản&nbsp;phẩm</strong>` +
+          items
+            .map((x) => `<span class="rounded-lg border border-rule bg-paper px-2 py-0.5 font-mono font-bold">${esc(x.code.trim() || x.name.trim() || 'Chưa có mã')} ×${x.qty}</span>`)
+            .join('');
+      }
+      if (crmPaidWarn) {
+        const warn =
+          total === 0
+            ? 'Nhập đơn giá ở dòng sản phẩm, hoặc gõ tổng tiền bên dưới.'
+            : itemsTotal > 0 && itemsTotal !== total
+              ? `Các dòng sản phẩm cộng lại là ${formatVnd(itemsTotal)}, khác số tiền này.`
+              : '';
+        crmPaidWarn.textContent = warn;
+        crmPaidWarn.classList.toggle('hidden', !warn);
+      }
+      if (crmPaidEditBtn) {
+        crmPaidEditBtn.textContent = crmState.paidEditOpen ? 'Thu gọn' : 'Sửa số tiền';
+        crmPaidEditBtn.classList.toggle('hidden', mustType);
+      }
     }
 
     /** Nhân viên tự gõ số tiền đã trả: chuyển sang "đặt cọc" và giữ đúng số vừa gõ. */
@@ -5986,8 +6029,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmOrderAmountFmt) crmOrderAmountFmt.textContent = formatVnd(addAmt);
       if (crmOrderDepositFmt) crmOrderDepositFmt.textContent = formatVnd(depAmt);
       crmPayModeEls.forEach((el) => (el.checked = el.value === payMode));
-      if (crmDepositLabel) crmDepositLabel.textContent = payMode === 'paid' && crmState.paidTotal !== null ? '💵 Tiền khách đã trả (VNĐ)' : '💵 Tiền đã đặt cọc (VNĐ)';
-      crmDepositQuick?.classList.toggle('hidden', payMode === 'paid' || payMode === 'unpaid');
+      crmDepositQuick?.classList.toggle('hidden', payMode === 'unpaid');
+      renderCrmPaidSummary(addItems, addAmt);
       const depositedOpt = Array.from(crmOrderStatusEl?.options || []).find((o) => o.value === ORDER_DEPOSITED);
       if (depositedOpt) depositedOpt.textContent = depAmt > 0 || payMode === 'deposit' ? '💰 Đã đặt cọc' : '⏳ Mới nhận đơn, chưa trả tiền';
       if (crmOrderRemainingFmt) crmOrderRemainingFmt.textContent = formatVnd(remAmt);
@@ -6001,10 +6044,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmOrderRemainingHint.textContent =
           ordStatus === ORDER_CANCELLED
             ? 'Đơn đã hủy, không còn phải thu'
-            : payMode === 'paid' && addAmt === 0
-            ? 'Nhập tổng giá trị đơn, số tiền đã trả tự điền theo'
-            : payMode === 'paid' && ordStatus === ORDER_PAID
-            ? '✅ Đã trả đủ. Áo chưa làm xong thì đổi Trạng thái đơn bên dưới'
             : remAmt <= 0 && addAmt > 0
             ? '✅ Khách đã trả đủ'
             : payMode === '' && addAmt > 0
@@ -7200,6 +7239,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         payMode: '',
         paidTotal: null,
         depositBeforePaid: 0,
+        paidEditOpen: false,
         isEditMode: Boolean(prof),
         profile: prof,
         customerCode: String(prof?.customerCode || '').trim().toUpperCase(),
@@ -7410,6 +7450,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     crmRecalcFromItemsBtn?.addEventListener('click', () => {
       crmState.itemsManuallyEdited = false;
       crmState.amountManuallyEdited = false;
+      crmState.paidEditOpen = false;
       const filled = getFilledCrmOrderItems();
       const sumQty = filled.reduce((a, x) => a + x.qty, 0);
       const sumAmt = filled.reduce((a, x) => a + x.qty * x.unitPrice, 0);
@@ -7502,6 +7543,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       });
     });
     crmOrderDepositEl?.addEventListener('input', onCrmDepositTyped);
+    crmPaidEditBtn?.addEventListener('click', () => {
+      crmState.paidEditOpen = !crmState.paidEditOpen;
+      updateCrmPurchasePreview();
+      if (crmState.paidEditOpen) crmOrderAmountEl?.focus();
+    });
+    // Đang gõ trong ô giá thì giữ ô đó mở, không tự ẩn giữa chừng
+    crmPriceBlocks.forEach((el) => el.addEventListener('focusin', () => (crmState.paidEditOpen = true)));
     crmOrderStatusEl?.addEventListener('change', () => {
       const status = crmOrderStatusEl.value;
       if (status === ORDER_PAID) setCrmPayMode('paid');
