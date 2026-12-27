@@ -5175,6 +5175,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderConfigFormFromObject(workspace?.config);
       renderCrmCampaignCheckboxes();
       syncCrmGiftUsageFromWorkspace();
+      syncCrmNotesFromWorkspace();
       checkLiveExistingCustomerMatch();
       renderCrmOverview();
       syncCrmBirthday();
@@ -5528,7 +5529,20 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmNewBtnLabel = crmScope.querySelector('#svm-crm-new-btn-label');
     const crmTopDivider = document.getElementById('svm-crm-top-divider');
     const crmNoteNewEl = crmScope.querySelector('#svm-crm-note-new') as HTMLInputElement | null;
-    const crmNoteAddBtn = crmScope.querySelector('#svm-crm-note-add-btn');
+    const crmNoteAddBtn = crmScope.querySelector('#svm-crm-note-add-btn') as HTMLButtonElement | null;
+    const crmNoteStatusEl = crmScope.querySelector('#svm-crm-note-status');
+    // Trang /ql chỉ được ghi thêm ghi chú; xóa / sửa dòng cũ là việc của /admin (máy chủ cũng chặn)
+    if (crmComplaintEl && mode === 'ql') {
+      crmComplaintEl.readOnly = true;
+      crmComplaintEl.classList.add('opacity-85');
+    }
+    const crmNoteLabelEl = crmScope.querySelector('#svm-crm-note-label');
+    if (crmNoteLabelEl) {
+      crmNoteLabelEl.textContent =
+        mode === 'ql'
+          ? '🔒 Các ghi chú đã lưu (mới nhất ở trên). Chỉ Admin mới xóa hoặc sửa được.'
+          : 'Các ghi chú đã lưu (mới nhất ở trên). Admin sửa hoặc xóa trực tiếp được, máy tự lưu.';
+    }
     const crmNoteKindBtns = Array.from(crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-note-kind]'));
     const crmHeldStrip = document.getElementById('svm-crm-held-strip');
     const crmHeldList = document.getElementById('svm-crm-held-list');
@@ -5632,6 +5646,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderQlCounterResults();
       renderReports();
       syncCrmGiftUsageFromWorkspace();
+      syncCrmNotesFromWorkspace();
       renderCrmOverview();
       if (onConfigChangedCb) onConfigChangedCb(workspace);
       window.dispatchEvent(
@@ -5661,6 +5676,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         changed = true;
       });
       if (changed && !crmCustomGiftsListEl?.contains(document.activeElement)) renderCrmCustomGiftsEditor();
+    }
+
+    /** Trang khác (/admin hoặc /ql) vừa ghi thêm / xóa ghi chú của khách đang mở: hiện luôn, trừ khi ở đây đang sửa dở. */
+    function syncCrmNotesFromWorkspace() {
+      if (!crmState.customerCode || !crmComplaintEl) return;
+      if (crmComplaintEl.value.trim() !== crmState.complaintBase) return;
+      if (!crmComplaintEl.readOnly && document.activeElement === crmComplaintEl) return;
+      const prof = buildProfileLookupMap().get(`code:${crmState.customerCode}`);
+      if (!prof) return;
+      const serverNote = splitCustomerNotes(prof.complaintNote).join('\n');
+      if (serverNote === crmState.complaintBase) return;
+      crmComplaintEl.value = serverNote;
+      crmState.complaintBase = serverNote;
     }
 
     function setCrmSavePill(
@@ -6135,6 +6163,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         enrollCampaignIds: Array.from(crmState.selectedCampaignIds).filter((cid) => !crmState.alreadyCampaignIds.has(cid)),
         complaintNote: (crmComplaintEl?.value || '').trim(),
         complaintNoteBase: crmState.complaintBase,
+        fromPage: mode,
         customGifts: crmState.customGifts
           .filter((g) => String(g.name || '').trim().length > 0)
           .map((g) => ({
@@ -6343,12 +6372,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmState.removedCustomGiftIds = crmState.removedCustomGiftIds.filter((id) => !payload.removedCustomGiftIds.includes(id));
         crmState.lastSavedAt = formatNowHms();
         if (!crmState.isDirty) clearCrmLocalDraft();
-        // Quầy khác vừa ghi thêm vào sổ ghi chú: hiện luôn, trừ khi nhân viên đang gõ dở trong ô đó
+        // Dòng quầy khác vừa ghi thêm sẽ hiện ra khi applyWorkspaceDelta chạy syncCrmNotesFromWorkspace
         crmState.complaintBase = payload.complaintNote;
-        const serverNote = res.customerProfiles?.find?.((p: any) => (p.allCodes || []).includes(savedCode))?.complaintNote;
-        if (crmComplaintEl && typeof serverNote === 'string' && document.activeElement !== crmComplaintEl && crmComplaintEl.value.trim() === payload.complaintNote) {
-          crmComplaintEl.value = serverNote;
-          crmState.complaintBase = serverNote.trim();
+        if (crmNoteStatusEl && !crmNoteStatusEl.classList.contains('hidden') && isCrmNoteSaved()) {
+          setCrmNoteStatus('ok', `✅ Đã lưu lúc ${crmState.lastSavedAt}, trang Admin và Quầy đều thấy.`);
         }
 
         // Hide live match banner once saved under its lifelong code
@@ -6895,6 +6922,41 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       void flushHeldCustomers();
     }
 
+    function setCrmNoteStatus(tone: 'saving' | 'ok' | 'warn', text: string) {
+      if (!crmNoteStatusEl) return;
+      const color = { saving: 'text-sky-300', ok: 'text-emerald-300', warn: 'text-amber-300' }[tone];
+      crmNoteStatusEl.className = `text-xs font-bold ${color}`;
+      crmNoteStatusEl.textContent = text;
+    }
+
+    /** complaintBase chỉ đổi khi Google Sheet đã nhận, nên trùng nhau nghĩa là mọi ghi chú đang thấy đều đã lưu. */
+    function isCrmNoteSaved(): boolean {
+      return (crmComplaintEl?.value || '').trim() === crmState.complaintBase;
+    }
+
+    /** Nút "Ghi lại": đưa ghi chú lên Google Sheet ngay (cả /admin và /ql cùng thấy), không cần bấm Lưu ở đầu form, không gửi Email. */
+    async function saveNoteNow() {
+      commitPendingNote();
+      if (isCrmNoteSaved()) {
+        crmNoteNewEl?.focus();
+        return;
+      }
+      const check = canSyncCrmToCloud(collectCrmPayload(false));
+      if (!check.ok) {
+        setCrmNoteStatus('warn', `⚠️ Ghi chú chưa lên Google Sheet. ${check.reason} Có đủ là máy tự lưu.`);
+        return;
+      }
+      const st = crmState;
+      setCrmNoteStatus('saving', '⏳ Đang lưu ghi chú...');
+      if (crmNoteAddBtn) crmNoteAddBtn.disabled = true;
+      await ensureCrmSaved();
+      if (crmNoteAddBtn) crmNoteAddBtn.disabled = false;
+      // Lưu được thì triggerCrmSaveNow đã báo ✅. Đã chuyển sang khách khác thì phần này nằm ở "Khách đang lưu tạm".
+      if (crmState === st && !isCrmNoteSaved()) {
+        setCrmNoteStatus('warn', '⚠️ Chưa lưu được lên Google Sheet, chữ vẫn còn đây. Bấm "Ghi lại" để thử lại.');
+      }
+    }
+
     /** Thêm dòng ghi chú có ngày giờ + loại vào đầu sổ. Cũng tự chạy khi lưu / đổi khách để không rơi chữ đang gõ. */
     function commitPendingNote(): boolean {
       const text = (crmNoteNewEl?.value || '').replace(/\s*[|\n]\s*/g, ' / ').trim();
@@ -7018,6 +7080,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmComplaintEl) crmComplaintEl.value = splitCustomerNotes(prof?.complaintNote).join('\n');
       crmState.complaintBase = (crmComplaintEl?.value || '').trim();
       if (crmNoteNewEl) crmNoteNewEl.value = '';
+      crmNoteStatusEl?.classList.add('hidden');
 
       if (crmEnrollLuckyEl) {
         crmEnrollLuckyEl.checked = crmState.alreadyLucky;
@@ -7119,13 +7182,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmNoteNewEl?.focus();
       });
     });
-    crmNoteAddBtn?.addEventListener('click', () => {
-      if (!commitPendingNote()) crmNoteNewEl?.focus();
-    });
+    crmNoteAddBtn?.addEventListener('click', () => void saveNoteNow());
     crmNoteNewEl?.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing) return;
       e.preventDefault();
-      commitPendingNote();
+      void saveNoteNow();
     });
 
     // Vừa mở tab Khách hàng: ô tìm kiếm nháy viền và nhận con trỏ ngay
