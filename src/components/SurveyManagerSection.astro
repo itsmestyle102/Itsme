@@ -346,49 +346,59 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     </button>
   </div>
 
-  <!-- Sub-Navigation Pills (5 Clear Sections — Spread Full Width Edge-to-Edge across all screens!); wide top gap sets them apart from the KPI cards -->
-  <div class="mt-10 sm:mt-12 grid w-full grid-cols-2 gap-1.5 rounded-xl border border-rule bg-paper-2/85 p-1.5 sm:grid-cols-3 lg:grid-cols-5">
-    <button
-      type="button"
-      data-svm-subtab="checkin"
-      class="svm-subtab is-active flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
-    >
-      <span>🎯</span>
-      <span>Đối chiếu 1&nbsp;chạm &amp; Danh&nbsp;sách KH</span>
-    </button>
-    <button
-      type="button"
-      data-svm-subtab="config"
-      class="svm-subtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
-    >
-      <span>✏️</span>
-      <span>{isAdmin ? 'Sửa câu hỏi, Bắt buộc & Chiến dịch' : 'Xem cấu hình Form hiện tại'}</span>
-    </button>
-    <button
-      type="button"
-      data-svm-subtab="campaigns"
-      class="svm-subtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
-    >
-      <span>📅</span>
-      <span>Lịch sử Chiến&nbsp;dịch</span>
-      <span id="svm-camp-count-pill" class="rounded-full bg-paper/70 px-1.5 py-0.5 text-[10px]">1</span>
-    </button>
-    <button
-      type="button"
-      data-svm-subtab="report"
-      class="svm-subtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
-    >
-      <span>📊</span>
-      <span>Báo cáo Nguồn &amp; Sinh&nbsp;nhật</span>
-    </button>
-    <button
-      type="button"
-      data-svm-subtab="links"
-      class="svm-subtab col-span-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:col-span-2 sm:text-sm lg:col-span-1"
-    >
-      <span>🔗</span>
-      <span>Link Cố&nbsp;định &amp; Mã&nbsp;QR</span>
-    </button>
+  <!-- Sub-Navigation: 2 colour groups, same colours as the /admin tabs (styles: .adm-tab-group in global.css); wide top gap sets them apart from the KPI cards -->
+  <div class="mt-10 sm:mt-12 grid w-full grid-cols-1 gap-2 rounded-2xl border border-rule bg-paper-2/85 p-2 lg:grid-cols-5">
+    <div class="adm-tab-group adm-bar-emerald lg:col-span-2">
+      <p class="adm-tab-group-label">Khách&nbsp;hàng &amp; Thống&nbsp;kê</p>
+      <div class="grid w-full grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          data-svm-subtab="checkin"
+          class="adm-gtab is-active flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
+        >
+          <span>🎯</span>
+          <span>Đối chiếu 1&nbsp;chạm &amp; Danh&nbsp;sách&nbsp;KH</span>
+        </button>
+        <button
+          type="button"
+          data-svm-subtab="report"
+          class="adm-gtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
+        >
+          <span>📊</span>
+          <span>Báo cáo Nguồn &amp; Sinh&nbsp;nhật</span>
+        </button>
+      </div>
+    </div>
+    <div class="adm-tab-group adm-bar-amber lg:col-span-3">
+      <p class="adm-tab-group-label">Khảo&nbsp;sát &amp; Quà&nbsp;tặng</p>
+      <div class="grid w-full grid-cols-2 sm:grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          data-svm-subtab="config"
+          class="adm-gtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
+        >
+          <span>✏️</span>
+          <span>{isAdmin ? 'Sửa câu hỏi, Bắt buộc & Chiến dịch' : 'Xem cấu hình Form hiện tại'}</span>
+        </button>
+        <button
+          type="button"
+          data-svm-subtab="campaigns"
+          class="adm-gtab flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:text-sm"
+        >
+          <span>📅</span>
+          <span>Lịch sử Chiến&nbsp;dịch</span>
+          <span id="svm-camp-count-pill" class="rounded-full bg-paper/70 px-1.5 py-0.5 text-[10px]">1</span>
+        </button>
+        <button
+          type="button"
+          data-svm-subtab="links"
+          class="adm-gtab col-span-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:col-span-1 sm:text-sm"
+        >
+          <span>🔗</span>
+          <span>Link Cố&nbsp;định &amp; Mã&nbsp;QR</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== SUBTAB 1: CAMPAIGN RESPONSES & FILTERS ==================== -->
@@ -1522,19 +1532,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     </div>
   </div>
 </div>
-
-<style>
-  .svm-subtab {
-    color: var(--color-muted);
-  }
-  .svm-subtab:hover {
-    color: var(--color-ink);
-  }
-  .svm-subtab.is-active {
-    background-color: var(--color-accent);
-    color: var(--color-paper);
-  }
-</style>
 
 <!-- Global: cards and the corner notice are built by the script below -->
 <style is:global>
