@@ -118,7 +118,7 @@ _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **API `action` gọi sang Apps Script (45):** `adminAddCustomer`, `adminApplyRecolorHistory`, `adminCheckStorageHealth`, `adminDeleteCustomer`, `adminDeleteRecolorLog`, `adminDeleteSubPic`, `adminGetAll`, `adminLogin`, `adminManageQuickUpload`, `adminProcessSubPics`, `adminPublishEdgeConfig`, `adminPublishQuickUploads`, `adminQuickUploadPrint`, `adminQuickUploadToDrive`, `adminReplaceImage`, `adminRestoreOriginalImage`, `adminRotateFile`, `adminRunDraw`, `adminSaveDemoted`, `adminSaveDrawCycle`, `adminSaveFlashSale`, `adminSaveLuckyControl`, `adminSaveMarketing`, `adminSavePinned`, `adminSavePromoLinks`, `adminSaveStorage`, `adminSaveStudioConfig`, `adminScanDriveProducts`, `adminScanDrivePromos`, `adminSendBirthdayEmails`, `adminSendTestEmail`, `adminToggleDemoteDesign`, `adminTogglePinDesign`, `adminTouchUpdated`, `adminTriggerPcCommand`, `adminUpdateCustomer`, `adminUpdateDesignCategories`, `adminUpdateSiteMeta`, `adminUploadPromoMedia`, `adminUploadSubPic`, `luckyClaimWinnerPrize`, `qlUseCustomGift`, `surveyClaimGift`, `surveyClaimGiftItem`, `surveyGetAll`
 
-## `src/components/SurveyManagerSection.astro` (7493 dòng, 395.8 KB)
+## `src/components/SurveyManagerSection.astro` (7640 dòng, 403.3 KB)
 _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà_
 
 **Mốc khung HTML / Tab / Script:**
@@ -138,11 +138,11 @@ _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà
 - `1650: <script>`
 - `1793: [Subtab data-svm-panel="config"]`
 - `3124: [Route] SINH NHẬT KHÁCH`
-- `4472: [Route] DYNAMIC QUESTIONS EDITOR`
-- `5597: [Route] PHASE 4: ALWAYS-OPEN INLINE COUNTER CRM ENTRY, MULTI-USE MANUAL GIFTS & SILENT AUTO-SAVE`
-- `6540: [Route] KHÁCH LƯU TẠM: cất khách đang nhập dở, phục vụ khách khác, quay lại nhập tiếp`
+- `4563: [Route] DYNAMIC QUESTIONS EDITOR`
+- `5689: [Route] PHASE 4: ALWAYS-OPEN INLINE COUNTER CRM ENTRY, MULTI-USE MANUAL GIFTS & SILENT AUTO-SAVE`
+- `6642: [Route] KHÁCH LƯU TẠM: cất khách đang nhập dở, phục vụ khách khác, quay lại nhập tiếp`
 
-**Hàm JS/TS (126 hàm — `dòng:tênHàm`):**
+**Hàm JS/TS (132 hàm — `dòng:tênHàm`):**
 - `1671:setupSurveyManagerSection` · `1754:isMgmtModalOpen` · `1758:isCrmSectionVisible` · `1765:openManagementModal` · `1773:closeManagementModal` · `1855:toast`
 - `1861:esc` · `1869:normSearch` · `1879:getAuth` · `1889:canEditSurvey` · `1894:callApi` · `1916:reportClaimError`
 - `1922:switchSubtab` · `1959:getSiteBase` · `1963:normalizePhoneDigits` · `1969:formatPhoneHighlight` · `1985:buildSocialHref` · `1993:matchesFlexibleQuery`
@@ -151,19 +151,20 @@ _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà
 - `2674:formatVnd` · `2680:splitOfferAndCriteria` · `2702:resolveCampaignGiftsClient` · `2748:isPastVnDate` · `2754:surveyRowPayload` · `2771:renderGiftRowsHtml`
 - `2868:bindGiftButtons` · `2918:setWholeCampaignClaim` · `2947:resolveCustomGiftClient` · `2964:computeProfileBenefitSummary` · `3051:customGiftRef` · `3062:claimEverythingForProfile`
 - `3127:profileKey` · `3132:findBirthdayGift` · `3137:birthdayGiftText` · `3147:giveBirthdayGift` · `3189:openBirthdayProfile` · `3205:toBirthdayAlertItem`
-- `3223:announceSearchBirthdays` · `3229:syncCrmBirthday` · `3256:splitCustomerNotes` · `3260:createProfileCardElement` · `3680:applyResultsCollapse` · `3703:collapseSearchResults`
-- `3709:renderQlCounterResults` · `3797:renderAdminCrmSearchResults` · `3890:renderList` · `4105:firstSourceOf` · `4112:renderBirthdayReport` · `4285:renderReports`
-- `4376:getCurrentCustomQrContext` · `4385:updateCustomQrPreview` · `4403:renderPresetLinks` · `4473:flushQuestionsFromDom` · `4500:renderQuestionsEditor` · `4620:updateInternalGiftsSummary`
-- `4632:flushInternalGiftsFromDom` · `4649:renderInternalGiftsEditor` · `4768:renderConfigFormFromObject` · `4911:updateOfferPreviewPill` · `4933:refreshLockedVoucherText` · `4949:updateScheduleAndVoucherPreviews`
-- `5093:renderSurveyEmailImagePills` · `5205:collectConfigPayload` · `5291:setWorkspace` · `5311:refreshFromServer` · `5728:makeOrderDraftId` · `5732:makeCustomGiftId`
-- `5736:formatNowHms` · `5742:applyWorkspaceDelta` · `5770:syncCrmGiftUsageFromWorkspace` · `5787:setCrmSavePill` · `5809:getFilledCrmOrderItems` · `5815:updateCrmEmailHint`
-- `5841:renderCrmOrderItemsEditor` · `5922:updateCrmPurchasePreview` · `5955:syncMonthFromDobInput` · `5968:renderCrmPurchaseHistory` · `6019:renderCrmCampaignCheckboxes` · `6071:renderCrmCustomGiftsEditor`
-- `6200:checkLiveExistingCustomerMatch` · `6230:collectCrmPayload` · `6275:saveCrmLocalDraft` · `6290:clearCrmLocalDraft` · `6296:canSyncCrmToCloud` · `6308:onCrmFieldChanged`
-- `6334:triggerCrmSaveNow` · `6517:runQueuedCrmSaves` · `6531:recomputeCrmBaseTotals` · `6555:readHeld` · `6564:writeHeld` · `6575:addHeld`
-- `6579:payloadHasContent` · `6585:snapshotCurrentCustomer` · `6598:leaveCurrentCustomer` · `6613:linkSavedIds` · `6636:flushHeldCustomers` · `6671:renderHeldCustomers`
-- `6715:resumeHeldCustomer` · `6727:restoreCustomerToForm` · `6789:refreshCrmFormViews` · `6801:applyCrmFormHeader` · `6826:formHasOrder` · `6832:loadOrderIntoForm`
-- `6869:ensureCrmSaved` · `6880:switchOrderSameCustomer` · `6900:scrollToCrm` · `6921:openCustomerForWork` · `6934:openBlankCrmForm` · `6941:holdCurrentCustomer`
-- `6957:commitPendingNote` · `6971:stashRecoverableDraft` · `6979:readLocalDraft` · `6999:resetCrmFormState` · `7120:openCrmModal` · `7148:closeCrmModal`
+- `3223:announceSearchBirthdays` · `3229:syncCrmBirthday` · `3256:splitCustomerNotes` · `3260:createProfileCardElement` · `3709:applyResultsCollapse` · `3733:collapseSearchResults`
+- `3739:cancelAutoOpen` · `3744:clearCustomerSearch` · `3753:queueAutoOpen` · `3769:createSearchHitRow` · `3793:renderQlCounterResults` · `3884:renderAdminCrmSearchResults`
+- `3981:renderList` · `4196:firstSourceOf` · `4203:renderBirthdayReport` · `4376:renderReports` · `4467:getCurrentCustomQrContext` · `4476:updateCustomQrPreview`
+- `4494:renderPresetLinks` · `4564:flushQuestionsFromDom` · `4591:renderQuestionsEditor` · `4711:updateInternalGiftsSummary` · `4723:flushInternalGiftsFromDom` · `4740:renderInternalGiftsEditor`
+- `4859:renderConfigFormFromObject` · `5002:updateOfferPreviewPill` · `5024:refreshLockedVoucherText` · `5040:updateScheduleAndVoucherPreviews` · `5184:renderSurveyEmailImagePills` · `5296:collectConfigPayload`
+- `5382:setWorkspace` · `5403:refreshFromServer` · `5828:makeOrderDraftId` · `5832:makeCustomGiftId` · `5836:formatNowHms` · `5842:applyWorkspaceDelta`
+- `5871:syncCrmGiftUsageFromWorkspace` · `5888:setCrmSavePill` · `5910:getFilledCrmOrderItems` · `5916:updateCrmEmailHint` · `5942:renderCrmOrderItemsEditor` · `6023:updateCrmPurchasePreview`
+- `6056:syncMonthFromDobInput` · `6069:renderCrmPurchaseHistory` · `6121:renderCrmCampaignCheckboxes` · `6173:renderCrmCustomGiftsEditor` · `6302:checkLiveExistingCustomerMatch` · `6332:collectCrmPayload`
+- `6377:saveCrmLocalDraft` · `6392:clearCrmLocalDraft` · `6398:canSyncCrmToCloud` · `6410:onCrmFieldChanged` · `6436:triggerCrmSaveNow` · `6619:runQueuedCrmSaves`
+- `6633:recomputeCrmBaseTotals` · `6657:readHeld` · `6666:writeHeld` · `6677:addHeld` · `6681:payloadHasContent` · `6687:snapshotCurrentCustomer`
+- `6700:leaveCurrentCustomer` · `6715:linkSavedIds` · `6738:flushHeldCustomers` · `6773:renderHeldCustomers` · `6817:resumeHeldCustomer` · `6830:restoreCustomerToForm`
+- `6892:renderCrmOverview` · `6914:refreshCrmFormViews` · `6927:applyCrmFormHeader` · `6961:formHasOrder` · `6967:loadOrderIntoForm` · `7004:ensureCrmSaved`
+- `7015:switchOrderSameCustomer` · `7035:scrollToCrm` · `7056:openCustomerForWork` · `7069:openBlankCrmForm` · `7078:closeCurrentCustomer` · `7086:holdCurrentCustomer`
+- `7103:commitPendingNote` · `7117:stashRecoverableDraft` · `7125:readLocalDraft` · `7145:resetCrmFormState` · `7267:openCrmModal` · `7295:closeCrmModal`
 
 ## `src/components/ShirtInteractiveStudio.astro` (2717 dòng, 120.7 KB)
 _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Camera AR_

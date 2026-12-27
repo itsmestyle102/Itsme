@@ -23,7 +23,7 @@ const productCodes = galleryCol
 
 <!-- Wide gap + labelled divider: keeps "nhập KH mới" clearly apart from the "tra cứu KH" block above (/ql) -->
 {showTopDivider && (
-  <div class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
+  <div id="svm-crm-top-divider" class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
     <span class="h-px flex-1 bg-emerald-500/50"></span>
     <span class="rounded-full border-2 border-emerald-400/65 bg-emerald-500/18 px-4 py-1.5 text-center text-xs font-extrabold text-emerald-300 shadow sm:text-sm">
       🛍️ Nhập khách&nbsp;mới hoặc sửa khách&nbsp;cũ
@@ -63,7 +63,7 @@ const productCodes = galleryCol
         ></span>
       </div>
       <p id="svm-crm-form-desc" class="copy-readable text-[11.5px] text-muted">
-        Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên rồi bấm nút trên thẻ khách để nạp vào đây.
+        Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên, hồ&nbsp;sơ tự hiện ra ngay trong bảng này.
       </p>
     </div>
 
@@ -113,8 +113,8 @@ const productCodes = galleryCol
         title="Mở form trống để nhập khách mới"
         class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-amber-400 hover:text-amber-300"
       >
-        <span>➕</span>
-        <span>Khách&nbsp;mới</span>
+        <span id="svm-crm-new-btn-ico">➕</span>
+        <span id="svm-crm-new-btn-label">Khách&nbsp;mới</span>
       </button>
 
       <button
@@ -199,10 +199,8 @@ const productCodes = galleryCol
 
     <!-- Main Full-Width 2-Column Responsive Workspace (Generous group spacing + Prominent colored headers) -->
     <form id="svm-crm-form" class="grid grid-cols-1 gap-6 xl:grid-cols-12" novalidate>
-      <!-- LEFT COLUMN: Customer Info + Product Order & Deposit Entry -->
-      <div class="space-y-6 xl:col-span-7">
         <!-- Card 1: Thông tin Khách hàng (chuyển xanh nhấp nháy khi hôm nay là sinh nhật khách) -->
-        <div id="svm-crm-info-card" class="rounded-2xl border-2 border-sky-400/40 bg-paper/80 p-4 sm:p-5 space-y-3.5 shadow-sm">
+        <div id="svm-crm-info-card" class="xl:col-span-12 rounded-2xl border-2 border-sky-400/40 bg-paper/80 p-4 sm:p-5 space-y-3.5 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-sky">
             <h3 class="adm-sec-bar-title font-display">
               👤 1. Thông&nbsp;tin Khách&nbsp;hàng
@@ -213,7 +211,7 @@ const productCodes = galleryCol
           </div>
           <p id="svm-crm-bday-ribbon" class="svm-bday-ribbon copy-readable" hidden>🎂 Hôm nay là sinh&nbsp;nhật khách — chúc&nbsp;mừng khách nhé!</p>
 
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <label for="svm-crm-name" class="mb-1 block text-xs font-semibold text-ink">
                 Họ và tên <span class="text-rose-400">*</span>
@@ -292,7 +290,7 @@ const productCodes = galleryCol
               </div>
             </div>
 
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-2 xl:col-span-4">
               <label for="svm-crm-address" class="mb-1 block text-xs font-semibold text-ink">
                 Địa&nbsp;chỉ nhận / giao&nbsp;hàng
               </label>
@@ -307,6 +305,16 @@ const productCodes = galleryCol
           </div>
         </div>
 
+        <!-- Khách cũ: quà, đơn hàng, bốc thăm đã có — nằm chung bảng với phần nhập mới, cuộn theo trang (không ghim) -->
+        <div id="svm-crm-overview" class="hidden xl:col-span-12 rounded-2xl border-2 border-emerald-400/45 bg-paper/80 p-4 sm:p-5 space-y-3.5 shadow-sm">
+          <div class="adm-sec-bar is-sub adm-bar-emerald">
+            <h3 class="adm-sec-bar-title font-display">📋 Hồ&nbsp;sơ đã&nbsp;có: quà, đơn&nbsp;hàng, bốc&nbsp;thăm</h3>
+          </div>
+          <div id="svm-crm-overview-body"></div>
+        </div>
+
+      <!-- LEFT COLUMN: Product Order & Deposit Entry -->
+      <div class="space-y-6 xl:col-span-7">
         <!-- Card 2: Ghi nhận Sản phẩm, Đơn hàng & Tiền đặt cọc lần này -->
         <div id="svm-crm-order-card" class="rounded-2xl border-2 border-amber-400/55 bg-amber-400/6 p-4 sm:p-5 space-y-4 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-amber">

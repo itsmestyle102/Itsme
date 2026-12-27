@@ -89,8 +89,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           </button>
         </div>
 
-        <!-- Expanded Parallel Customer Profile Results (ONLY matching customer(s); scrollable up to 62dvh right under search bar!) -->
-        <div id="svm-ql-results-container" class="hidden max-h-[62dvh] space-y-3 overflow-y-auto pt-1 pr-0.5"></div>
+        <!-- Danh sách khách khớp, mỗi khách 1 dòng; hồ sơ đầy đủ mở trong bảng nhập bên dưới -->
+        <div id="svm-ql-results-container" class="hidden max-h-[40dvh] space-y-2 overflow-y-auto pt-1 pr-0.5"></div>
       </div>
 
       <div data-svm-data-warnings class="copy-readable hidden rounded-2xl border-2 border-red-500/60 bg-red-500/12 px-4 py-3 text-xs text-red-200 sm:text-sm"></div>
@@ -3232,7 +3232,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const isToday = isBirthdayToday(typedDob) || Boolean(matched && isBirthdayToday(matched.dob));
       document.getElementById('svm-crm-info-card')?.classList.toggle('svm-bday-card', isToday);
       const ribbon = document.getElementById('svm-crm-bday-ribbon');
-      if (ribbon) ribbon.hidden = !isToday;
+      if (ribbon) ribbon.hidden = !isToday || Boolean(crmOverviewBody?.querySelector('.svm-bday-ribbon'));
 
       let prof: any = null;
       if (isToday && matched) {
@@ -3262,7 +3262,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       idx: number,
       qDigits: string,
       canDelete: boolean,
-      isCounterMode: boolean,
+      /** true = phần "Hồ sơ đã có" nằm trong form khách: bỏ khung, tên và SĐT vì form đã hiện sẵn. */
+      embedded: boolean,
     ): HTMLElement {
       const summary = computeProfileBenefitSummary(prof);
       const hasUnclaimedWin = summary.winUnclaimed > 0;
@@ -3270,14 +3271,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
 
       const card = document.createElement('div');
-      card.className = hasUnclaimedWin
-        ? `rounded-2xl border-2 border-yellow-400/75 bg-yellow-400/8 ${isCounterMode ? 'p-4 sm:p-5 shadow-lg' : 'p-3.5 sm:p-4'} transition-all`
-        : hasRemaining
-          ? `rounded-2xl border border-rule bg-paper-2/95 ${isCounterMode ? 'p-4 sm:p-5 shadow-lg hover:border-amber-400/75' : 'p-3.5 sm:p-4 hover:border-amber-400/60'} transition-all`
-          : `rounded-2xl border border-emerald-500/35 bg-emerald-500/6 ${isCounterMode ? 'p-4 sm:p-5 shadow-md' : 'p-3.5 sm:p-4'} transition-all`;
+      if (!embedded) {
+        card.className = `rounded-2xl p-3.5 sm:p-4 transition-all ${
+          hasUnclaimedWin
+            ? 'border-2 border-yellow-400/75 bg-yellow-400/8'
+            : hasRemaining
+              ? 'border border-rule bg-paper-2/95 hover:border-amber-400/60'
+              : 'border border-emerald-500/35 bg-emerald-500/6'
+        }`;
+      }
 
       const isBday = isBirthdayToday(prof.dob);
-      if (isBday) card.classList.add('svm-bday-card');
+      if (isBday && !embedded) card.classList.add('svm-bday-card');
       const bdayRibbonHtml = isBday
         ? `<div class="svm-bday-ribbon"><span>🎂 HÔM NAY SINH&nbsp;NHẬT KHÁCH — ${birthdayGiftText(prof)}</span>${findBirthdayGift(prof, getVnNowParts().year) ? '' : '<button type="button" data-prof-bday-gift>🎁 Tặng quà sinh&nbsp;nhật</button>'}</div>`
         : '';
@@ -3388,7 +3393,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                   }
                 </div>
               </div>
-              <div class="space-y-1.5">
+              <div class="space-y-1.5${embedded ? ' max-h-[26rem] overflow-y-auto' : ''}">
                 ${summary.orders
                   .map((o: any) => {
                     const rem = Number(o.remainingAmount || 0);
@@ -3498,6 +3503,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               .join('')
           : `<p class="rounded-xl border border-rule/70 bg-paper/70 px-3 py-2 text-xs text-muted">Khách chưa tham gia chiến dịch Khảo sát (có hồ sơ từ chương trình Bốc thăm hoặc tại quầy).</p>`;
 
+      const notes = splitCustomerNotes(prof.complaintNote);
+      const shownNotes = embedded ? notes.slice(0, 2) : notes;
       const customGiftsHtml =
         summary.customGifts.length > 0 || prof.complaintNote
           ? `
@@ -3505,9 +3512,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <p class="text-[11px] font-bold uppercase tracking-wider ${prof.complaintNote ? 'text-rose-200' : 'text-purple-300'}">✨ Quà&nbsp;tặng riêng &amp;&nbsp;Ghi&nbsp;chú chăm&nbsp;sóc đặc&nbsp;biệt</p>
               </div>
-              ${splitCustomerNotes(prof.complaintNote)
+              ${shownNotes
                 .map((line) => `<div class="rounded-lg border border-rose-400/45 bg-rose-500/12 px-3 py-2 text-xs text-rose-200">📝 ${esc(line)}</div>`)
                 .join('')}
+              ${notes.length > shownNotes.length ? `<p class="text-[11px] text-muted">Còn ${notes.length - shownNotes.length} ghi&nbsp;chú cũ hơn, xem ở ô Sổ ghi&nbsp;chú bên&nbsp;dưới.</p>` : ''}
               ${summary.customGifts
                 .map((cg: any, cgIdx: number) => {
                   const late = isPastVnDate(cg.validUntil);
@@ -3535,15 +3543,32 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         ? `<p class="text-[11px] text-muted">🛍️ Đơn gần&nbsp;nhất (${esc(latestOrder.date || '--')}): <strong class="text-ink">${Number(latestOrder.items || 0)} SP</strong> • <strong class="text-accent">${esc(formatVnd(latestOrder.amount || 0))}</strong>${latestOrder.note ? ` — ${esc(latestOrder.note)}` : ''}${purchaseHistoryArr.length > 1 ? ` <span class="text-muted/80">(Tổng ${purchaseHistoryArr.length} lượt mua)</span>` : ''}</p>`
         : '';
 
-      card.innerHTML = `
+      const embeddedCols = [
+        [ordersSectionHtml, latestOrderHtml, customGiftsHtml],
+        [summary.winTotal > 0 ? renderLuckyDrawAlertHtml(prof.luckyDraw) : '', benefitSummaryHtml, camps.length > 0 ? campRowsHtml : ''],
+      ]
+        .map((parts) => parts.filter(Boolean).join(''))
+        .filter(Boolean)
+        .map((html) => `<div class="min-w-0 space-y-3 xl:only:col-span-2">${html}</div>`)
+        .join('');
+
+      card.innerHTML = embedded
+        ? `
+        <div class="space-y-3">
+          ${bdayRibbonHtml}
+          ${metricsStripHtml}
+          ${embeddedCols ? `<div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">${embeddedCols}</div>` : ''}
+        </div>
+      `
+        : `
         <div class="space-y-3">
           ${bdayRibbonHtml}
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="rounded bg-paper px-1.5 py-0.5 font-mono text-[10.5px] text-muted">#${idx + 1}</span>
-                <strong class="${isCounterMode ? 'text-base sm:text-lg' : 'text-sm sm:text-base'} font-bold text-ink">${esc(prof.name || '(Chưa có tên)')}</strong>
-                <span class="${isCounterMode ? 'text-base sm:text-lg' : 'text-sm sm:text-base'}">${formatPhoneHighlight(prof.phone, prof.phoneLast4, qDigits)}</span>
+                <strong class="text-sm font-bold text-ink sm:text-base">${esc(prof.name || '(Chưa có tên)')}</strong>
+                <span class="text-sm sm:text-base">${formatPhoneHighlight(prof.phone, prof.phoneLast4, qDigits)}</span>
                 ${prof.customerCode ? `<span class="rounded-full border border-accent/50 bg-accent/15 px-2.5 py-0.5 font-mono text-xs font-bold text-accent">🪪 ${esc(prof.customerCode)}</span>` : ''}
                 ${remainPill}
               </div>
@@ -3674,8 +3699,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       return card;
     }
 
-    /** Từ khóa đang được thu gọn thẻ kết quả (khách đã nạp xuống form) — gõ từ khóa khác là thẻ tự hiện lại. */
+    /** Từ khóa đang được thu gọn (khách đã mở ở bảng bên dưới) — gõ từ khóa khác là danh sách tự hiện lại. */
     let collapsedQuery = '';
+    let searchHits: any[] = [];
+    let autoOpenTimer: number | null = null;
+
+    const profCode = (prof: any) => String(prof?.customerCode || '').toUpperCase();
 
     function applyResultsCollapse(wrap: HTMLElement, meta: HTMLElement | null, qRaw: string) {
       if (!collapsedQuery) return;
@@ -3686,12 +3715,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (wrap.classList.contains('hidden')) return;
       wrap.classList.add('hidden');
       if (!meta) return;
-      meta.className = 'copy-readable flex flex-wrap items-center gap-2 font-semibold text-amber-300';
-      meta.textContent = 'Khách đang mở ở form bên dưới.';
+      meta.className = 'copy-readable flex flex-wrap items-center gap-2 font-semibold text-emerald-300';
+      meta.textContent = `✅ Đang mở hồ sơ ${(crmNameEl?.value || '').trim() || crmState.customerCode || 'khách'} ở bảng bên dưới.`;
+      if (!searchHits.some((p) => !crmState.customerCode || profCode(p) !== crmState.customerCode)) return;
       const showBtn = document.createElement('button');
       showBtn.type = 'button';
       showBtn.className = 'cursor-pointer rounded-full border border-amber-400/60 bg-paper px-3 py-1 text-xs font-bold text-amber-300 hover:bg-amber-400/20';
-      showBtn.textContent = 'Hiện lại thẻ khách';
+      showBtn.textContent = `Hiện lại ${searchHits.length} khách khớp`;
       showBtn.addEventListener('click', () => {
         collapsedQuery = '';
         renderQlCounterResults();
@@ -3706,6 +3736,60 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderAdminCrmSearchResults();
     }
 
+    function cancelAutoOpen() {
+      if (autoOpenTimer !== null) window.clearTimeout(autoOpenTimer);
+      autoOpenTimer = null;
+    }
+
+    function clearCustomerSearch() {
+      cancelAutoOpen();
+      const input = mode === 'ql' ? qlSearchInput : admCrmSearchInput;
+      if (input) input.value = '';
+      renderQlCounterResults();
+      renderAdminCrmSearchResults();
+    }
+
+    /** Gõ xong mà chỉ khớp đúng 1 khách: mở luôn hồ sơ ở bảng bên dưới, con trỏ vẫn ở ô tìm. Form còn dữ liệu chưa lưu thì chờ nhân viên tự bấm. */
+    function queueAutoOpen(qRaw: string) {
+      cancelAutoOpen();
+      if (qRaw.length < (/^[\d\s.+()-]+$/.test(qRaw) ? 4 : 3)) return;
+      autoOpenTimer = window.setTimeout(() => {
+        autoOpenTimer = null;
+        if (searchHits.length !== 1) return;
+        const prof = searchHits[0];
+        if (!profCode(prof) || crmState.customerCode !== profCode(prof)) {
+          if (crmState.isDirty || crmState.isSaving || (crmNoteNewEl?.value || '').trim()) return;
+          resetCrmFormState({ profile: prof, checkDraft: false });
+        }
+        collapseSearchResults();
+      }, 500);
+    }
+
+    /** 1 khách khớp = 1 dòng gọn, bấm vào là mở hồ sơ ở bảng bên dưới. */
+    function createSearchHitRow(prof: any, qDigits: string): HTMLElement {
+      const summary = computeProfileBenefitSummary(prof);
+      const pill = (cls: string, text: string) => `<span class="rounded-full border ${cls} px-2.5 py-0.5 text-[11px] font-bold">${text}</span>`;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className =
+        'flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-left transition-colors hover:border-amber-400';
+      row.innerHTML = `
+        <span class="flex min-w-0 flex-wrap items-center gap-2">
+          <strong class="text-sm font-bold text-ink sm:text-base">${isBirthdayToday(prof.dob) ? '🎂 ' : ''}${esc(prof.name || '(Chưa có tên)')}</strong>
+          <span class="text-sm sm:text-base">${formatPhoneHighlight(prof.phone, prof.phoneLast4, qDigits)}</span>
+          ${prof.customerCode ? `<span class="font-mono text-xs font-bold text-accent">${esc(prof.customerCode)}</span>` : ''}
+          ${summary.winUnclaimed > 0 ? pill('border-yellow-400/60 bg-yellow-400/15 text-yellow-300', `🏆 ${summary.winUnclaimed} giải chưa&nbsp;trao`) : ''}
+          ${summary.remainingBenefits > 0 ? pill('border-amber-400/60 bg-amber-400/15 text-amber-300', `🎁 Còn ${summary.remainingBenefits} quà`) : ''}
+          ${summary.totalRemainingBalance > 0 ? pill('border-sky-400/50 bg-sky-500/12 text-sky-300', `Còn thu ${esc(formatVnd(summary.totalRemainingBalance))}`) : ''}
+        </span>
+        <span class="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-stone-950">Mở hồ&nbsp;sơ</span>`;
+      row.addEventListener('click', () => {
+        cancelAutoOpen();
+        void openCustomerForWork(prof, 'top');
+      });
+      return row;
+    }
+
     function renderQlCounterResults() {
       if (mode !== 'ql' || !qlSearchInput || !qlResultsWrap) return;
       const qRaw = (qlSearchInput.value || '').trim();
@@ -3718,6 +3802,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (!qRaw) {
         if (!isMgmtModalOpen()) announceSearchBirthdays([], '');
         collapsedQuery = '';
+        searchHits = [];
         qlResultsWrap.innerHTML = '';
         qlResultsWrap.classList.add('hidden');
         qlResultsEmpty?.classList.add('hidden');
@@ -3772,21 +3857,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           ? 'copy-readable font-semibold text-amber-300'
           : 'copy-readable font-medium text-rose-300';
         qlSearchMeta.textContent = matches.length > 0
-          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — chỉ hiển thị đúng khách đang tra cứu`
+          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm vào khách để mở hồ sơ ở bảng bên dưới`
           : `Không tìm thấy khách nào khớp "${qRaw}"`;
       }
 
       if (!isMgmtModalOpen()) announceSearchBirthdays(matches, qRaw);
-      const canDelete = canEditSurvey();
-      matches.slice(0, 50).forEach((prof, idx) => {
-        qlResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
+      searchHits = matches;
+      matches.slice(0, 50).forEach((prof) => {
+        qlResultsWrap.appendChild(createSearchHitRow(prof, qDigits));
       });
-      // Tích xong 1 món trong danh sách dài thì đứng yên tại chỗ, không nhảy lên đầu
       if (keepScrollTop > 0) qlResultsWrap.scrollTop = keepScrollTop;
       applyResultsCollapse(qlResultsWrap, qlSearchMeta, qRaw);
     }
 
-    qlSearchInput?.addEventListener('input', renderQlCounterResults);
+    qlSearchInput?.addEventListener('input', () => {
+      renderQlCounterResults();
+      queueAutoOpen(qlSearchInput.value.trim());
+    });
     qlSearchClear?.addEventListener('click', () => {
       if (!qlSearchInput) return;
       qlSearchInput.value = '';
@@ -3805,6 +3892,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       if (!qRaw) {
         collapsedQuery = '';
+        searchHits = [];
         admCrmResultsWrap.innerHTML = '';
         admCrmResultsWrap.classList.add('hidden');
         admCrmResultsEmpty?.classList.add('hidden');
@@ -3812,7 +3900,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (admCrmSearchCount) admCrmSearchCount.textContent = `${allProfs.length} hồ sơ CRM`;
         if (admCrmSearchMeta) {
           admCrmSearchMeta.className = 'copy-readable font-medium text-amber-300/95';
-          admCrmSearchMeta.textContent = 'Tìm được cả theo mã KH, mã đơn, Email. Bấm nút trên thẻ khách để sửa, ghi chú, thêm đơn.';
+          admCrmSearchMeta.textContent = 'Tìm được cả theo mã KH, mã đơn, Email. Hồ sơ khách hiện ngay ở bảng bên dưới.';
         }
         return;
       }
@@ -3860,20 +3948,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           ? 'copy-readable font-semibold text-emerald-300'
           : 'copy-readable font-medium text-rose-300';
         admCrmSearchMeta.textContent = matches.length > 0
-          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm nút trên thẻ để sửa, ghi chú, thêm đơn hoặc trao quà`
+          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm vào khách để mở hồ sơ ở bảng bên dưới`
           : `Không tìm thấy khách nào khớp "${qRaw}"`;
       }
 
       if (isCrmSectionVisible()) announceSearchBirthdays(matches, qRaw);
-      const canDelete = canEditSurvey();
-      matches.slice(0, 50).forEach((prof, idx) => {
-        admCrmResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
+      searchHits = matches;
+      matches.slice(0, 50).forEach((prof) => {
+        admCrmResultsWrap.appendChild(createSearchHitRow(prof, qDigits));
       });
       if (keepScrollTop > 0) admCrmResultsWrap.scrollTop = keepScrollTop;
       applyResultsCollapse(admCrmResultsWrap, admCrmSearchMeta, qRaw);
     }
 
-    admCrmSearchInput?.addEventListener('input', renderAdminCrmSearchResults);
+    admCrmSearchInput?.addEventListener('input', () => {
+      renderAdminCrmSearchResults();
+      queueAutoOpen(admCrmSearchInput.value.trim());
+    });
     admCrmSearchClear?.addEventListener('click', () => {
       if (!admCrmSearchInput) return;
       admCrmSearchInput.value = '';
@@ -5305,6 +5396,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderCrmCampaignCheckboxes();
       syncCrmGiftUsageFromWorkspace();
       checkLiveExistingCustomerMatch();
+      renderCrmOverview();
       syncCrmBirthday();
     }
 
@@ -5650,6 +5742,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmNewOrderBtn = crmScope.querySelector('#svm-crm-new-order-btn') as HTMLButtonElement | null;
     const crmFormDesc = crmScope.querySelector('#svm-crm-form-desc');
     const crmEditNav = crmScope.querySelector('#svm-crm-edit-nav');
+    const crmOverview = crmScope.querySelector('#svm-crm-overview');
+    const crmOverviewBody = crmScope.querySelector('#svm-crm-overview-body');
+    const crmNewBtnIco = crmScope.querySelector('#svm-crm-new-btn-ico');
+    const crmNewBtnLabel = crmScope.querySelector('#svm-crm-new-btn-label');
+    const crmTopDivider = document.getElementById('svm-crm-top-divider');
+    const qlSearchBox = document.getElementById('svm-ql-search-box');
     const crmNoteNewEl = crmScope.querySelector('#svm-crm-note-new') as HTMLInputElement | null;
     const crmNoteAddBtn = crmScope.querySelector('#svm-crm-note-add-btn');
     const crmNoteKindBtns = Array.from(crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-note-kind]'));
@@ -5695,6 +5793,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     let crmState = {
       isEditMode: false,
+      /** Hồ sơ khách cũ đã nạp vào form (null = khách mới, kể cả khi vừa tự lưu xong). */
+      profile: null as any,
       customerCode: '',
       baseItems: 0,
       baseAmount: 0,
@@ -5754,6 +5854,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderAdminCrmSearchResults();
       renderReports();
       syncCrmGiftUsageFromWorkspace();
+      renderCrmOverview();
       if (onConfigChangedCb) onConfigChangedCb(workspace);
       window.dispatchEvent(
         new CustomEvent('itsme:crm-workspace-updated', {
@@ -5968,7 +6069,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     function renderCrmPurchaseHistory() {
       if (!crmHistWrap || !crmHistList) return;
       const pastCrm = crmState.existingPurchaseHistory.filter((o) => o && o.id !== crmState.orderDraftId);
-      const pastOrders = (crmState.existingOrders || []).filter((o) => o && o.orderId !== crmState.orderId);
+      // Khách cũ: các đơn đặt cọc đã nằm ở phần "Hồ sơ đã có" phía trên, không liệt kê lại
+      const pastOrders = crmState.profile ? [] : (crmState.existingOrders || []).filter((o) => o && o.orderId !== crmState.orderId);
       if (pastCrm.length === 0 && pastOrders.length === 0) {
         crmHistWrap.classList.add('hidden');
         crmHistList.innerHTML = '';
@@ -6715,6 +6817,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     function resumeHeldCustomer(draftId: string) {
       const held = readHeld().find((h) => h.payload.orderDraftId === draftId);
       if (!held || !leaveCurrentCustomer()) return;
+      clearCustomerSearch();
       restoreCustomerToForm(held);
       heldSyncFailed.delete(draftId);
       writeHeld(readHeld().filter((h) => h.payload.orderDraftId !== draftId));
@@ -6785,8 +6888,31 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (held.needsSync) onCrmFieldChanged();
     }
 
+    /** Phần "Hồ sơ đã có" của khách cũ, nằm ngay trong form. Vẽ lại lúc nhân viên đang gõ thì giữ nguyên vị trí ô đang gõ. */
+    function renderCrmOverview() {
+      if (!crmOverview || !crmOverviewBody) return;
+      const active = document.activeElement;
+      const anchor = active && crmForm?.contains(active) && !crmOverviewBody.contains(active) ? active : null;
+      const before = anchor?.getBoundingClientRect().top ?? 0;
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('overflow-anchor', 'none');
+
+      crmOverviewBody.innerHTML = '';
+      crmOverview.classList.toggle('hidden', !crmState.profile);
+      if (crmState.profile) {
+        const latest = findProfileForItem(crmState.profile, buildProfileLookupMap());
+        if (latest) crmState.profile = latest;
+        crmOverviewBody.appendChild(createProfileCardElement(crmState.profile, 0, '', canEditSurvey(), true));
+      }
+
+      const shift = anchor ? anchor.getBoundingClientRect().top - before : 0;
+      if (Math.abs(shift) > 1) window.scrollBy({ top: shift, behavior: 'instant' });
+      rootStyle.removeProperty('overflow-anchor');
+    }
+
     /** Vẽ lại toàn bộ phần động của form theo crmState hiện tại. */
     function refreshCrmFormViews() {
+      renderCrmOverview();
       renderCrmOrderItemsEditor();
       renderCrmCampaignCheckboxes();
       renderCrmCustomGiftsEditor();
@@ -6804,13 +6930,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const who = nameHint || (crmNameEl?.value || '').trim() || crmState.customerCode;
       crmSection?.classList.toggle('adm-bar-emerald', !isOld);
       crmSection?.classList.toggle('adm-bar-indigo', isOld);
-      if (crmTitleEl) crmTitleEl.textContent = isOld ? `${prefix}Đang sửa khách: ${who}` : `${prefix}Thêm khách hàng mới`;
+      if (crmTitleEl) crmTitleEl.textContent = isOld ? `${prefix}Thông tin khách: ${who}` : `${prefix}Thêm khách hàng mới`;
       if (crmFormDesc) {
         crmFormDesc.textContent = isOld
           ? crmState.orderId
             ? 'Đang mở đơn có sẵn của khách. Sửa tới đâu tự lưu tới đó. Muốn ghi thêm đơn khác thì bấm "Thêm đơn mới cho khách này".'
-            : 'Thông tin cũ đã nạp sẵn. Sửa, ghi chú, thêm quà hoặc nhập đơn mua mới rồi để máy tự lưu.'
-          : 'Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên rồi bấm nút trên thẻ khách để nạp vào đây.';
+            : 'Thông tin cũ đã hiện sẵn. Chỉ cần nhập thêm phần mới phát sinh, máy tự lưu.'
+          : 'Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên, hồ sơ tự hiện ra ngay trong bảng này.';
       }
       if (crmCodePill) crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';
       if (crmOrderIdPill) {
@@ -6821,6 +6947,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       crmNewOrderBtn?.classList.toggle('inline-flex', isOld);
       crmEditNav?.classList.toggle('hidden', !isOld);
       crmEditNav?.classList.toggle('flex', isOld);
+
+      const hasProfile = Boolean(crmState.profile);
+      if (crmNewBtnIco) crmNewBtnIco.textContent = hasProfile ? '✕' : '➕';
+      if (crmNewBtnLabel) crmNewBtnLabel.textContent = hasProfile ? 'Đóng khách này' : 'Khách mới';
+      crmNewBtn?.setAttribute('title', hasProfile ? 'Lưu và đóng khách này, quay lại ô tìm khách' : 'Mở form trống để nhập khách mới');
+      crmTopDivider?.classList.toggle('hidden', hasProfile);
+      crmTopDivider?.classList.toggle('flex', !hasProfile);
+      // Đang mở khách cũ thì bỏ ghim ô tìm kiếm, dành trọn màn hình cho phần nhập
+      qlSearchBox?.classList.toggle('sm:sticky', !hasProfile);
     }
 
     function formHasOrder(): boolean {
@@ -6910,14 +7045,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         const el = document.getElementById(id);
         if (!el) return;
         // /ql ghim ô tìm kiếm ở đầu màn hình: chừa đúng chiều cao của nó để không che mất phần cần nhập
-        const qlBox = mode === 'ql' && window.matchMedia('(min-width: 640px)').matches ? document.getElementById('svm-ql-search-box') : null;
+        const qlBox = mode === 'ql' && window.matchMedia('(min-width: 640px)').matches && qlSearchBox?.classList.contains('sm:sticky') ? qlSearchBox : null;
         const offset = qlBox ? 64 + qlBox.offsetHeight + 14 : 88;
         window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset), behavior: 'smooth' });
         if (focus) field?.focus({ preventScroll: true });
       }, mode === 'admin' ? 60 : 20);
     }
 
-    /** Bấm 1 trong 4 nút trên thẻ khách. Khách đó đang mở sẵn thì chỉ nhảy tới đúng phần, không nạp lại làm mất chữ đang gõ. */
+    /** Bấm vào khách trong kết quả tìm, hoặc 1 trong 4 nút trên thẻ khách. Khách đó đang mở sẵn thì chỉ nhảy tới đúng phần, không nạp lại làm mất chữ đang gõ. */
     async function openCustomerForWork(prof: any, target: CrmTarget) {
       const code = String(prof?.customerCode || '').toUpperCase();
       if (code && crmState.customerCode === code) {
@@ -6934,7 +7069,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     function openBlankCrmForm() {
       if (!leaveCurrentCustomer()) return;
       resetCrmFormState({ checkDraft: false });
+      clearCustomerSearch();
       scrollToCrm('info');
+      void flushHeldCustomers();
+    }
+
+    /** Xong việc với khách cũ: cất phần chưa lưu, xóa hồ sơ khỏi màn hình, quay lại ô tìm khách. */
+    function closeCurrentCustomer() {
+      if (!leaveCurrentCustomer()) return;
+      resetCrmFormState({ checkDraft: false });
+      clearCustomerSearch();
+      closeCrmModal();
       void flushHeldCustomers();
     }
 
@@ -6947,6 +7092,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
       if (!leaveCurrentCustomer(true)) return;
       resetCrmFormState({ checkDraft: false });
+      clearCustomerSearch();
       crmHeldStrip?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       crmNameEl?.focus({ preventScroll: true });
       toast(`⏸️ Đã lưu tạm ${name}. Xong khách khác thì bấm "Tiếp tục" để nhập tiếp.`);
@@ -7010,6 +7156,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       crmState = {
         isEditMode: Boolean(prof),
+        profile: prof,
         customerCode: String(prof?.customerCode || '').trim().toUpperCase(),
         baseItems: Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0) + Math.max(0, Number(prof?.totalOrderItems ?? 0) || 0),
         baseAmount: Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0) + Math.max(0, Number(prof?.totalOrderAmount ?? 0) || 0),
@@ -7240,7 +7387,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const lastCode = crmOrderItemsListEl?.querySelector<HTMLInputElement>('[data-crm-oi-row]:last-child [data-crm-oi-f="code"]');
       lastCode?.focus();
     });
-    crmNewBtn?.addEventListener('click', openBlankCrmForm);
+    crmNewBtn?.addEventListener('click', () => (crmState.profile ? closeCurrentCustomer() : openBlankCrmForm()));
 
     crmDraftRestoreBtn?.addEventListener('click', () => {
       const draft = readLocalDraft();
