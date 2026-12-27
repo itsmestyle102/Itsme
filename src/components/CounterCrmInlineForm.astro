@@ -26,19 +26,25 @@ const productCodes = galleryCol
   <div class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
     <span class="h-px flex-1 bg-emerald-500/50"></span>
     <span class="rounded-full border-2 border-emerald-400/65 bg-emerald-500/18 px-4 py-1.5 text-center text-xs font-extrabold text-emerald-300 shadow sm:text-sm">
-      ➕ Thêm khách&nbsp;hàng&nbsp;mới
+      🛍️ Nhập khách&nbsp;mới hoặc sửa khách&nbsp;cũ
     </span>
     <span class="h-px flex-1 bg-emerald-500/50"></span>
   </div>
 )}
 
+<!-- Khách đang nhập dở được giữ lại (chỉ hiện khi có) -->
+<div id="svm-crm-held-strip" class="adm-strip adm-bar-cyan hidden space-y-2.5" aria-live="polite">
+  <p class="adm-sec-bar-title">⏸️ Khách đang lưu&nbsp;tạm (<span id="svm-crm-held-count">0</span>)</p>
+  <div id="svm-crm-held-list" class="flex flex-wrap gap-2.5"></div>
+</div>
+
 <section
   id="svm-crm-section"
   aria-label="Nhập thông tin khách hàng mới mua hàng, đặt cọc và quà tặng tay"
-  class="w-full max-w-none scroll-mt-24 rounded-2xl border-2 border-emerald-400/55 bg-paper-2/95 shadow-xl overflow-hidden"
+  class="crm-form-shell adm-bar-emerald w-full max-w-none scroll-mt-24 rounded-2xl border-2 bg-paper-2/95 shadow-xl overflow-hidden"
 >
   <!-- Top Action & Green Auto-Save Status Bar (Prominent Colored Header Bar) -->
-  <div class="adm-sec-bar is-flush adm-bar-emerald px-3.5 py-3.5 sm:px-5">
+  <div class="adm-sec-bar is-flush px-3.5 py-3.5 sm:px-5">
     <div class="min-w-0 space-y-1">
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/55 bg-emerald-500/20 text-lg" aria-hidden="true">🛍️</span>
@@ -56,8 +62,8 @@ const productCodes = galleryCol
           class="hidden rounded-full border border-sky-400/55 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-sky-300"
         ></span>
       </div>
-      <p class="copy-readable text-[11.5px] text-muted">
-        Nhập thông&nbsp;tin khách, sản&nbsp;phẩm (mã&nbsp;SP, màu&nbsp;sắc, size, giá), tiền đặt&nbsp;cọc &amp; số tiền còn&nbsp;lại — tự gửi Email xác&nbsp;nhận cọc &amp; tự tổng&nbsp;hợp vào hồ&nbsp;sơ khách&nbsp;hàng.
+      <p id="svm-crm-form-desc" class="copy-readable text-[11.5px] text-muted">
+        Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên rồi bấm nút trên thẻ khách để nạp vào đây.
       </p>
     </div>
 
@@ -82,13 +88,33 @@ const productCodes = galleryCol
       </button>
 
       <button
+        id="svm-crm-hold-btn"
+        type="button"
+        title="Cất khách đang nhập dở vào danh sách lưu tạm để phục vụ khách khác, lát nữa bấm Tiếp tục để nhập tiếp"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-cyan-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-90 sm:text-sm"
+      >
+        <span>⏸️</span>
+        <span>Lưu tạm, phục&nbsp;vụ khách&nbsp;khác</span>
+      </button>
+
+      <button
+        id="svm-crm-new-order-btn"
+        type="button"
+        title="Giữ nguyên khách này, mở thêm một đơn mua mới"
+        class="hidden cursor-pointer items-center gap-1 rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/30"
+      >
+        <span>🛒</span>
+        <span>Thêm đơn&nbsp;mới cho khách&nbsp;này</span>
+      </button>
+
+      <button
         id="svm-crm-new-btn"
         type="button"
-        title="Xóa form để nhập vị khách hoặc đơn mua hàng mới tiếp theo"
+        title="Mở form trống để nhập khách mới"
         class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-amber-400 hover:text-amber-300"
       >
         <span>➕</span>
-        <span>Khách / Đơn mới</span>
+        <span>Khách&nbsp;mới</span>
       </button>
 
       <button
@@ -101,6 +127,14 @@ const productCodes = galleryCol
         <span class="hidden sm:inline">Ô tìm&nbsp;kiếm</span>
       </button>
     </div>
+  </div>
+
+  <!-- Chỉ hiện khi đang mở hồ sơ khách cũ: nhảy nhanh tới đúng phần cần nhập -->
+  <div id="svm-crm-edit-nav" class="hidden flex-wrap items-center gap-2 border-b border-rule bg-paper/70 px-3.5 py-2.5 sm:px-5">
+    <button type="button" data-crm-goto="info" class="crm-act-btn adm-bar-sky">✏️ Thông&nbsp;tin</button>
+    <button type="button" data-crm-goto="order" class="crm-act-btn adm-bar-amber">🛒 Đơn &amp;&nbsp;tiền cọc</button>
+    <button type="button" data-crm-goto="note" class="crm-act-btn adm-bar-rose">📝 Ghi&nbsp;chú, khiếu&nbsp;nại</button>
+    <button type="button" data-crm-goto="gift" class="crm-act-btn adm-bar-purple">🎁 Quà&nbsp;tặng</button>
   </div>
 
   <!-- Shared Datalists for Product Codes & ITSME Fabric Colors -->
@@ -274,7 +308,7 @@ const productCodes = galleryCol
         </div>
 
         <!-- Card 2: Ghi nhận Sản phẩm, Đơn hàng & Tiền đặt cọc lần này -->
-        <div class="rounded-2xl border-2 border-amber-400/55 bg-amber-400/6 p-4 sm:p-5 space-y-4 shadow-sm">
+        <div id="svm-crm-order-card" class="rounded-2xl border-2 border-amber-400/55 bg-amber-400/6 p-4 sm:p-5 space-y-4 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-amber">
             <div>
               <h3 class="adm-sec-bar-title font-display">
@@ -524,22 +558,47 @@ const productCodes = galleryCol
         </div>
 
         <!-- Card 4: Ghi chú Khiếu nại / Lưu ý CSKH Đặc biệt -->
-        <div class="rounded-2xl border-2 border-rose-400/45 bg-rose-500/6 p-4 sm:p-5 space-y-2.5 shadow-sm">
+        <div id="svm-crm-note-card" class="rounded-2xl border-2 border-rose-400/45 bg-rose-500/6 p-4 sm:p-5 space-y-3 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-rose">
-            <label for="svm-crm-complaint-note" class="adm-sec-bar-title block font-display">
-              ⚠️ 4. Ghi&nbsp;chú Khiếu&nbsp;nại / Lưu&nbsp;ý CSKH đặc&nbsp;biệt
-            </label>
+            <h3 class="adm-sec-bar-title font-display">
+              📝 4. Sổ ghi&nbsp;chú: góp&nbsp;ý, phàn&nbsp;nàn, khiếu&nbsp;nại
+            </h3>
           </div>
+          <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Loại ghi chú">
+            {['Khiếu nại', 'Phàn nàn', 'Góp ý', 'Quay lại mua', 'Ghi chú'].map((kind, i) => (
+              <button type="button" role="radio" aria-checked={i === 4 ? 'true' : 'false'} data-crm-note-kind={kind} class="crm-note-kind">{kind}</button>
+            ))}
+          </div>
+          <div class="flex gap-2">
+            <input
+              id="svm-crm-note-new"
+              type="text"
+              autocomplete="off"
+              aria-label="Nội dung ghi chú mới"
+              placeholder="VD: Áo size L lỗi đường may, hẹn đổi áo mới"
+              class="min-w-0 flex-1 rounded-xl border border-rose-400/45 bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-rose-400 focus:outline-none"
+            />
+            <button
+              id="svm-crm-note-add-btn"
+              type="button"
+              class="shrink-0 cursor-pointer rounded-xl bg-rose-400 px-4 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-90 sm:text-sm"
+            >
+              Ghi lại
+            </button>
+          </div>
+          <label for="svm-crm-complaint-note" class="block text-[11px] text-muted">
+            Các ghi&nbsp;chú đã lưu (mới nhất ở trên, sửa trực&nbsp;tiếp được):
+          </label>
           <textarea
             id="svm-crm-complaint-note"
-            rows="2"
-            placeholder="VD: Khách từng gặp lỗi đường may áo size L ngày 15/12 — ưu tiên phục vụ & tặng kèm voucher đền bù 100%..."
+            rows="4"
+            placeholder="Chưa có ghi chú nào"
             class="w-full rounded-xl border border-rose-400/40 bg-paper px-3.5 py-2 text-xs leading-relaxed text-ink placeholder:text-muted/60 focus:border-rose-400 focus:outline-none sm:text-sm"
           ></textarea>
         </div>
 
         <!-- Card 5: Quà tặng riêng thêm bằng tay (kèm số lần sử dụng!) -->
-        <div class="rounded-2xl border-2 border-purple-400/50 bg-purple-500/8 p-4 sm:p-5 space-y-3 shadow-sm">
+        <div id="svm-crm-gift-card" class="rounded-2xl border-2 border-purple-400/50 bg-purple-500/8 p-4 sm:p-5 space-y-3 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-purple">
             <div>
               <h3 class="adm-sec-bar-title font-display">

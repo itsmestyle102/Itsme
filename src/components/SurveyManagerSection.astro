@@ -33,44 +33,41 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <!-- Sticky Top Parallel Counter Search Box + Live Parallel Results (ALWAYS unobstructed while scrolling down to enter a new customer!) -->
       <div
         id="svm-ql-search-box"
-        class="sm:sticky sm:top-[64px] z-20 rounded-2xl border-2 border-amber-400/65 bg-paper-2/96 p-3.5 shadow-xl backdrop-blur-md sm:p-4 space-y-2.5 [--adm-pad:0.875rem] sm:[--adm-pad:1rem]"
+        class="crm-hero sm:sticky sm:top-[64px] z-20 rounded-2xl p-3.5 sm:p-4 space-y-2.5 [--adm-pad:0.875rem] sm:[--adm-pad:1rem]"
       >
-        <div class="adm-sec-bar adm-bar-amber !mb-2 !py-2">
-          <span class="adm-sec-bar-title text-xs sm:text-sm">🔎 Tra cứu Khách&nbsp;hàng 1&nbsp;chạm tại&nbsp;Quầy</span>
+        <div class="adm-sec-bar adm-bar-amber !mb-2.5 !py-2">
+          <span class="adm-sec-bar-title font-display !text-base sm:!text-xl">Tìm khách&nbsp;hàng nhanh</span>
           <span class="rounded-full border border-emerald-500/45 bg-paper/85 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">🛡️ Bảo&nbsp;mật Quầy</span>
         </div>
-        <div class="relative">
-          <span
-            class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl sm:text-2xl"
-            aria-hidden="true"
-          >
-            🔎
-          </span>
+        <label for="svm-ql-search-input" class="crm-hero-field">
+          <span class="crm-hero-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>
+            </span>
           <input
             id="svm-ql-search-input"
             type="text"
             inputmode="search"
             autocomplete="off"
-            placeholder="Tra cứu song song: Nhập SĐT, 4 số cuối, Họ tên, Mã KH (ITSME-...) hoặc Email..."
-            class="w-full rounded-2xl border-2 border-amber-400/70 bg-paper py-3 pl-12 pr-24 text-base font-bold text-ink shadow-inner placeholder:font-normal placeholder:text-muted/70 focus:border-amber-400 focus:outline-none sm:py-3.5 sm:pl-14 sm:pr-28 sm:text-lg"
+            placeholder="Nhập SĐT, 4 số cuối hoặc tên khách..."
+            class="crm-hero-input"
           />
           <button
             id="svm-ql-search-clear"
             type="button"
             aria-label="Xóa nhanh ô tìm kiếm"
-            class="hidden absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer items-center gap-1 rounded-xl border border-rule bg-paper-2 px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-amber-400 hover:text-ink"
+            class="hidden shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm font-bold text-ink transition-colors hover:border-amber-400"
           >
             <span>✕</span>
             <span class="hidden sm:inline">Xóa</span>
           </button>
-        </div>
+        </label>
 
         <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
           <p id="svm-ql-search-meta" class="copy-readable font-medium text-emerald-300/90">
-            🛡️ Bảo&nbsp;mật Quầy đang&nbsp;BẬT — ẩn danh&nbsp;sách &amp; thống&nbsp;kê tổng • <span class="text-amber-300">👇 Lăn chuột xuống dưới để nhập KH mới</span>
+            Tìm được cả theo mã&nbsp;KH, mã&nbsp;đơn, Email. Chỉ hiện đúng khách đang hỏi.
           </p>
           <span class="text-[11px] text-muted">
-            💡 <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> xóa nhanh kết&nbsp;quả tìm • <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Ctrl+S</kbd> lưu ngay KH mới
+            <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> xóa ô tìm • <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Ctrl+S</kbd> lưu form
           </span>
         </div>
 
@@ -3155,6 +3152,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         (crmMatchLoadBtn as HTMLButtonElement | null)?.click(); // giữ lại đơn hàng nhân viên vừa gõ dở
       } else if (!isOpenInForm) {
         openCrmModal({ profile: prof, focusField: false });
+        if (code && crmState.customerCode !== code) return;
       }
       if (!findBirthdayGift({ customGifts: crmState.customGifts }, now.year)) {
         const mm = String(now.month).padStart(2, '0');
@@ -3254,6 +3252,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       birthdayAlert.set('form', prof ? [toBirthdayAlertItem(prof)] : []);
     }
 
+    /** Sổ ghi chú lưu trong 1 ô Sheet: mỗi dòng 1 ghi chú (dữ liệu cũ ngăn bằng " | "). */
+    function splitCustomerNotes(raw: any): string[] {
+      return String(raw || '').split(/\n| \| /).map((x) => x.trim()).filter(Boolean);
+    }
+
     function createProfileCardElement(
       prof: any,
       idx: number,
@@ -3325,7 +3328,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                }
              </div>`
           : '';
-      const editCrmBtnHtml = `<button type="button" data-prof-edit-crm class="cursor-pointer rounded-full border border-sky-400/55 bg-sky-500/15 px-3 py-1.5 text-[11px] font-bold text-sky-300 transition-colors hover:bg-sky-500/25">🛍️ + Đơn&nbsp;mua / Sửa &amp;&nbsp;Quà&nbsp;tay</button>`;
+      // 4 việc hay làm nhất với khách cũ: bấm là nạp hồ sơ vào form bên dưới và nhảy tới đúng phần
+      const editActionsHtml = `
+        <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <button type="button" data-prof-act="info" class="crm-act-btn adm-bar-sky">✏️ Sửa thông&nbsp;tin</button>
+          <button type="button" data-prof-act="order" class="crm-act-btn adm-bar-emerald">🛒 Thêm đơn / đặt&nbsp;cọc</button>
+          <button type="button" data-prof-act="note" class="crm-act-btn adm-bar-rose">📝 Ghi&nbsp;chú / khiếu&nbsp;nại</button>
+          <button type="button" data-prof-act="gift" class="crm-act-btn adm-bar-purple">🎁 Tặng thêm quà</button>
+        </div>`;
 
       const luckyMetricTxt =
         summary.winUnclaimed > 0
@@ -3402,6 +3412,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                         <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
                           <span class="text-[10px] ${String(o.emailStatus || '').includes('Đã gửi') ? 'text-emerald-300' : 'text-muted'}">${o.emailStatus ? `✉️ ${esc(o.emailStatus)}` : (o.email ? '✉️ Chưa gửi xác nhận' : '')}</span>
                           <div class="flex flex-wrap gap-1">
+                            ${
+                              o.orderId && o.status !== 'Đã hủy'
+                                ? `<button type="button" data-prof-ord-edit="${esc(o.orderId)}" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/12 px-2 py-0.5 text-[10.5px] font-bold text-amber-300 hover:bg-amber-400/25">✏️ Sửa đơn</button>`
+                                : ''
+                            }
                             ${
                               o.status !== 'Đã thanh toán đủ & Giao' && o.status !== 'Đã hủy'
                                 ? `<button type="button" data-prof-ord-paid="${esc(o.orderId)}" data-prof-ord-row="${Number(o.rowIndex || 0)}" data-prof-ord-rem="${rem}" class="cursor-pointer rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300 hover:bg-emerald-500/30">✅ Thu đủ &amp; Giao</button>`
@@ -3490,7 +3505,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <p class="text-[11px] font-bold uppercase tracking-wider ${prof.complaintNote ? 'text-rose-200' : 'text-purple-300'}">✨ Quà&nbsp;tặng riêng &amp;&nbsp;Ghi&nbsp;chú chăm&nbsp;sóc đặc&nbsp;biệt</p>
               </div>
-              ${prof.complaintNote ? `<div class="rounded-lg border border-rose-400/45 bg-rose-500/12 px-3 py-2 text-xs text-rose-200"><strong>⚠️ Ghi&nbsp;chú khiếu&nbsp;nại / CSKH:</strong> ${esc(prof.complaintNote)}</div>` : ''}
+              ${splitCustomerNotes(prof.complaintNote)
+                .map((line) => `<div class="rounded-lg border border-rose-400/45 bg-rose-500/12 px-3 py-2 text-xs text-rose-200">📝 ${esc(line)}</div>`)
+                .join('')}
               ${summary.customGifts
                 .map((cg: any, cgIdx: number) => {
                   const late = isPastVnDate(cg.validUntil);
@@ -3537,8 +3554,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               </div>
               ${latestOrderHtml}
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">${editCrmBtnHtml}</div>
           </div>
+          ${editActionsHtml}
 
           <!-- Tổng kết quà + nút xác nhận TẤT CẢ -->
           ${benefitSummaryHtml}
@@ -3562,8 +3579,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       bindGiftButtons(card);
 
-      card.querySelector<HTMLButtonElement>('[data-prof-edit-crm]')?.addEventListener('click', () => {
-        openCrmModal({ profile: prof });
+      card.querySelectorAll<HTMLButtonElement>('[data-prof-act]').forEach((btn) => {
+        btn.addEventListener('click', () => void openCustomerForWork(prof, btn.dataset.profAct as CrmTarget));
+      });
+      card.querySelectorAll<HTMLButtonElement>('[data-prof-ord-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const order = summary.orders.find((o: any) => o.orderId === btn.dataset.profOrdEdit);
+          if (order) openCrmModal({ profile: prof, order });
+        });
       });
       card.querySelector<HTMLButtonElement>('[data-prof-bday-gift]')?.addEventListener('click', () => giveBirthdayGift(prof));
 
@@ -3607,6 +3630,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             const res = await callApi('qlUpdateOrderStatus', {
               data: { orderId, rowIndex, status: 'Đã thanh toán đủ & Giao' },
             });
+            // Đơn này đang mở trên form hoặc nằm trong khách lưu tạm: đổi trạng thái theo, để lần tự lưu sau không lật ngược lại
+            if (crmState.orderId === orderId && crmOrderStatusEl) {
+              crmOrderStatusEl.value = 'Đã thanh toán đủ & Giao';
+              updateCrmPurchasePreview();
+            }
+            const heldNow = readHeld();
+            const heldOrder = heldNow.find((h) => h.payload.orderId === orderId);
+            if (heldOrder) {
+              heldOrder.payload.orderStatus = 'Đã thanh toán đủ & Giao';
+              writeHeld(heldNow);
+            }
             applyWorkspaceDelta(res);
             toast(`✅ Đã chốt đơn ${orderId} — Thanh toán đủ & Giao hàng!`);
           } catch (err: any) {
@@ -3640,6 +3674,38 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       return card;
     }
 
+    /** Từ khóa đang được thu gọn thẻ kết quả (khách đã nạp xuống form) — gõ từ khóa khác là thẻ tự hiện lại. */
+    let collapsedQuery = '';
+
+    function applyResultsCollapse(wrap: HTMLElement, meta: HTMLElement | null, qRaw: string) {
+      if (!collapsedQuery) return;
+      if (collapsedQuery !== qRaw) {
+        collapsedQuery = '';
+        return;
+      }
+      if (wrap.classList.contains('hidden')) return;
+      wrap.classList.add('hidden');
+      if (!meta) return;
+      meta.className = 'copy-readable flex flex-wrap items-center gap-2 font-semibold text-amber-300';
+      meta.textContent = 'Khách đang mở ở form bên dưới.';
+      const showBtn = document.createElement('button');
+      showBtn.type = 'button';
+      showBtn.className = 'cursor-pointer rounded-full border border-amber-400/60 bg-paper px-3 py-1 text-xs font-bold text-amber-300 hover:bg-amber-400/20';
+      showBtn.textContent = 'Hiện lại thẻ khách';
+      showBtn.addEventListener('click', () => {
+        collapsedQuery = '';
+        renderQlCounterResults();
+        renderAdminCrmSearchResults();
+      });
+      meta.appendChild(showBtn);
+    }
+
+    function collapseSearchResults() {
+      collapsedQuery = ((mode === 'ql' ? qlSearchInput : admCrmSearchInput)?.value || '').trim();
+      renderQlCounterResults();
+      renderAdminCrmSearchResults();
+    }
+
     function renderQlCounterResults() {
       if (mode !== 'ql' || !qlSearchInput || !qlResultsWrap) return;
       const qRaw = (qlSearchInput.value || '').trim();
@@ -3651,6 +3717,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       // PRIVACY RULE: When search is empty, NEVER show any customer list or summary totals!
       if (!qRaw) {
         if (!isMgmtModalOpen()) announceSearchBirthdays([], '');
+        collapsedQuery = '';
         qlResultsWrap.innerHTML = '';
         qlResultsWrap.classList.add('hidden');
         qlResultsEmpty?.classList.add('hidden');
@@ -3658,7 +3725,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         qlPrivacyIdle?.classList.remove('hidden');
         if (qlSearchMeta) {
           qlSearchMeta.className = 'copy-readable font-medium text-emerald-300/90';
-          qlSearchMeta.innerHTML = '🛡️ Bảo&nbsp;mật Quầy đang&nbsp;BẬT — ẩn danh&nbsp;sách &amp; thống&nbsp;kê tổng • <span class="text-amber-300">👇 Lăn chuột xuống dưới để nhập KH mới</span>';
+          qlSearchMeta.innerHTML = 'Tìm được cả theo mã&nbsp;KH, mã&nbsp;đơn, Email. Chỉ hiện đúng khách đang hỏi.';
         }
         return;
       }
@@ -3716,6 +3783,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       });
       // Tích xong 1 món trong danh sách dài thì đứng yên tại chỗ, không nhảy lên đầu
       if (keepScrollTop > 0) qlResultsWrap.scrollTop = keepScrollTop;
+      applyResultsCollapse(qlResultsWrap, qlSearchMeta, qRaw);
     }
 
     qlSearchInput?.addEventListener('input', renderQlCounterResults);
@@ -3736,6 +3804,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       admCrmSearchClear?.classList.toggle('inline-flex', Boolean(qRaw));
 
       if (!qRaw) {
+        collapsedQuery = '';
         admCrmResultsWrap.innerHTML = '';
         admCrmResultsWrap.classList.add('hidden');
         admCrmResultsEmpty?.classList.add('hidden');
@@ -3743,7 +3812,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (admCrmSearchCount) admCrmSearchCount.textContent = `${allProfs.length} hồ sơ CRM`;
         if (admCrmSearchMeta) {
           admCrmSearchMeta.className = 'copy-readable font-medium text-amber-300/95';
-          admCrmSearchMeta.textContent = '⚡ Gõ bất kỳ thông tin khách hàng để mở thẻ hồ sơ đầy đủ ngay tại chỗ (hoặc lăn xuống dưới để Thêm KH mới).';
+          admCrmSearchMeta.textContent = 'Tìm được cả theo mã KH, mã đơn, Email. Bấm nút trên thẻ khách để sửa, ghi chú, thêm đơn.';
         }
         return;
       }
@@ -3791,7 +3860,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           ? 'copy-readable font-semibold text-emerald-300'
           : 'copy-readable font-medium text-rose-300';
         admCrmSearchMeta.textContent = matches.length > 0
-          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm trao quà, chốt thu đủ hoặc cập nhật đơn ngay tại đây!`
+          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm nút trên thẻ để sửa, ghi chú, thêm đơn hoặc trao quà`
           : `Không tìm thấy khách nào khớp "${qRaw}"`;
       }
 
@@ -3801,6 +3870,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         admCrmResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
       });
       if (keepScrollTop > 0) admCrmResultsWrap.scrollTop = keepScrollTop;
+      applyResultsCollapse(admCrmResultsWrap, admCrmSearchMeta, qRaw);
     }
 
     admCrmSearchInput?.addEventListener('input', renderAdminCrmSearchResults);
@@ -3814,7 +3884,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       openCrmModal({ prefillQuery: admCrmSearchInput?.value || '' });
     });
     admCrmJumpFormBtn?.addEventListener('click', () => {
-      openCrmModal({ prefillQuery: admCrmSearchInput?.value || '' });
+      openBlankCrmForm();
     });
 
     function renderList() {
@@ -5576,6 +5646,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmComplaintEl = crmScope.querySelector('#svm-crm-complaint-note') as HTMLTextAreaElement | null;
     const crmCustomGiftsListEl = crmScope.querySelector('#svm-crm-custom-gifts-list');
     const crmAddGiftBtn = crmScope.querySelector('#svm-crm-add-gift-btn');
+    const crmHoldBtn = crmScope.querySelector('#svm-crm-hold-btn');
+    const crmNewOrderBtn = crmScope.querySelector('#svm-crm-new-order-btn') as HTMLButtonElement | null;
+    const crmFormDesc = crmScope.querySelector('#svm-crm-form-desc');
+    const crmEditNav = crmScope.querySelector('#svm-crm-edit-nav');
+    const crmNoteNewEl = crmScope.querySelector('#svm-crm-note-new') as HTMLInputElement | null;
+    const crmNoteAddBtn = crmScope.querySelector('#svm-crm-note-add-btn');
+    const crmNoteKindBtns = Array.from(crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-note-kind]'));
+    const crmHeldStrip = document.getElementById('svm-crm-held-strip');
+    const crmHeldList = document.getElementById('svm-crm-held-list');
+    const crmHeldCount = document.getElementById('svm-crm-held-count');
 
     type CrmOrderItemDraft = {
       code: string;
@@ -5632,12 +5712,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       customGifts: [] as CrmCustomGiftDraft[],
       removedCustomGiftIds: [] as string[],
       matchedExistingProf: null as any,
+      /** Nội dung sổ ghi chú lúc nạp hồ sơ, để máy chủ biết dòng nào do quầy khác vừa ghi thêm. */
+      complaintBase: '',
       isDirty: false,
       isSaving: false,
       dirtyWhileSaving: false,
+      queuedManual: false,
+      queuedEmail: false,
       lastSavedAt: '',
     };
     let crmAutoSaveTimer: number | null = null;
+    /** Mỗi lúc chỉ gửi 1 lần lưu lên Sheet, tính cả lần lưu của khách đang được giữ tạm. */
+    let crmSaveInFlight = false;
 
     function makeOrderDraftId(): string {
       return `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -5889,6 +5975,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         return;
       }
       crmHistWrap.classList.remove('hidden');
+      const historyEditBtn = (kind: string, id: string) =>
+        `<button type="button" data-crm-hist-kind="${kind}" data-crm-hist-id="${esc(id)}" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/12 px-2 py-0.5 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25">✏️ Sửa</button>`;
       const ordHtml = pastOrders
         .slice(0, 12)
         .map((o) => {
@@ -5896,7 +5984,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           return `<div class="rounded-lg border ${rem > 0 ? 'border-amber-400/45 bg-amber-400/8' : 'border-sky-400/35 bg-paper-2/70'} px-2.5 py-1.5 space-y-0.5">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <span><strong class="font-mono text-sky-300">${esc(o.orderId)}</strong> • <strong class="text-ink">${esc(formatVnd(o.totalAmount || 0))}</strong> • Cọc <strong class="text-emerald-300">${esc(formatVnd(o.depositAmount || 0))}</strong>${rem > 0 ? ` • <strong class="text-amber-300">Còn ${esc(formatVnd(rem))}</strong>` : ' • ✅ Đủ'}</span>
-              <span class="font-mono text-[10px] text-muted">${esc(o.createdAt || '--')}</span>
+              <span class="flex items-center gap-2 font-mono text-[10px] text-muted">${esc(o.createdAt || '--')}${o.orderId && o.status !== 'Đã hủy' ? historyEditBtn('order', o.orderId) : ''}</span>
             </div>
             <p class="text-[11px] text-muted">${esc(o.itemsSummary || o.status || '')}</p>
           </div>`;
@@ -5909,11 +5997,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         .map(
           (o) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule/60 bg-paper-2/70 px-2.5 py-1.5">
             <span><strong class="text-ink">${Number(o.items || 0)} SP</strong> • <strong class="text-accent">${esc(formatVnd(o.amount || 0))}</strong>${o.note ? ` <span class="text-muted">— ${esc(o.note)}</span>` : ''}</span>
-            <span class="font-mono text-[10px] text-muted">${esc(o.date || '--')}</span>
+            <span class="flex items-center gap-2 font-mono text-[10px] text-muted">${esc(o.date || '--')}${o.id ? historyEditBtn('purchase', o.id) : ''}</span>
           </div>`,
         )
         .join('');
       crmHistList.innerHTML = ordHtml + crmHtml;
+      crmHistList.querySelectorAll<HTMLButtonElement>('[data-crm-hist-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.crmHistId;
+          if (btn.dataset.crmHistKind === 'order') {
+            const order = pastOrders.find((o) => o.orderId === id);
+            if (order) void switchOrderSameCustomer({ order });
+          } else {
+            const purchase = pastCrm.find((o) => o.id === id);
+            if (purchase) void switchOrderSameCustomer({ purchase });
+          }
+        });
+      });
     }
 
     function renderCrmCampaignCheckboxes() {
@@ -6152,6 +6252,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         enrollLuckyDraw: Boolean(crmEnrollLuckyEl?.checked && !crmState.alreadyLucky),
         enrollCampaignIds: Array.from(crmState.selectedCampaignIds).filter((cid) => !crmState.alreadyCampaignIds.has(cid)),
         complaintNote: (crmComplaintEl?.value || '').trim(),
+        complaintNoteBase: crmState.complaintBase,
         customGifts: crmState.customGifts
           .filter((g) => String(g.name || '').trim().length > 0)
           .map((g) => ({
@@ -6181,6 +6282,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           localStorage.removeItem(CRM_DRAFT_KEY);
           return;
         }
+        stashRecoverableDraft();
         localStorage.setItem(CRM_DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), payload: p }));
       } catch {}
     }
@@ -6235,6 +6337,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmAutoSaveTimer = null;
       }
 
+      if (isManual) commitPendingNote();
+      const st = crmState;
+      const isCurrent = () => crmState === st;
       const preCheckPayload = collectCrmPayload(false);
       const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(preCheckPayload.email);
       const hasOrderContent = Boolean(
@@ -6260,14 +6365,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         toast('⚠️ Khách chưa có địa chỉ Email hợp lệ — hệ thống vẫn sẽ lưu đơn vào hồ sơ khách hàng!');
       }
 
-      if (crmState.isSaving) {
-        crmState.dirtyWhileSaving = true;
+      if (crmSaveInFlight) {
+        st.dirtyWhileSaving = true;
+        st.queuedManual = st.queuedManual || isManual;
+        st.queuedEmail = st.queuedEmail || forceSendEmail;
         return;
       }
 
-      crmState.isSaving = true;
-      crmState.dirtyWhileSaving = false;
-      crmState.isDirty = false;
+      crmSaveInFlight = true;
+      st.isSaving = true;
+      st.dirtyWhileSaving = false;
+      st.queuedManual = false;
+      st.queuedEmail = false;
+      st.isDirty = false;
       setCrmSavePill('saving', shouldSendEmail ? '⏳ Đang lưu đơn & gửi Email xác nhận...' : undefined);
       if (crmSaveNowBtn) crmSaveNowBtn.disabled = true;
       if (crmSaveSendEmailBtn) crmSaveSendEmailBtn.disabled = true;
@@ -6275,21 +6385,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       try {
         const res = await callApi('qlUpsertCustomer', { data: payload });
         const savedCode = String(res.customerCode || '').trim().toUpperCase();
+        const savedOrderId = String(res.orderId || res.order?.orderId || '').trim();
         if (savedCode) {
-          crmState.customerCode = savedCode;
-          crmState.isEditMode = true;
-          if (crmCodePill) crmCodePill.textContent = `🪪 ${savedCode}`;
-          if (crmTitleEl) crmTitleEl.textContent = `${mode === 'admin' ? '2. ' : ''}Hồ sơ & Đơn mua — ${payload.name || savedCode}`;
+          st.customerCode = savedCode;
+          st.isEditMode = true;
         }
-        if (res.orderId || res.order?.orderId) {
-          crmState.orderId = String(res.orderId || res.order?.orderId || '').trim();
-          if (crmOrderIdPill && crmState.orderId) {
-            crmOrderIdPill.textContent = `📦 ${crmState.orderId}`;
-            crmOrderIdPill.classList.remove('hidden');
-          }
+        if (savedOrderId) st.orderId = savedOrderId;
+        if (res.orderEmailSent) st.orderEmailAlreadySent = true;
+        if (!isCurrent()) {
+          // Nhân viên đã chuyển sang khách khác trong lúc chờ: chỉ ghi mã vào bản đang giữ, KHÔNG đụng tới form
+          linkSavedIds(st.orderDraftId, savedCode, savedOrderId, Boolean(res.orderEmailSent));
+          applyWorkspaceDelta(res);
+          return;
         }
+        applyCrmFormHeader(payload.name);
         if (res.orderEmailSent) {
-          crmState.orderEmailAlreadySent = true;
           if (crmEmailSentBadge) {
             crmEmailSentBadge.textContent = `✅ Đã gửi Email xác nhận lúc ${formatNowHms()}`;
             crmEmailSentBadge.classList.remove('hidden');
@@ -6324,17 +6434,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             if (Array.isArray(savedProf.orders)) {
               crmState.existingOrders = savedProf.orders.slice();
             }
-            // Tính chuẩn tích lũy cũ (trừ đúng đơn hiện đang soạn trên form) cho cả Sheet 15 & Sheet 16
-            const pastS15 = crmState.existingPurchaseHistory.filter((o: any) => o && o.id !== crmState.orderDraftId);
-            const pastS16 = crmState.existingOrders.filter(
-              (o: any) => o && o.status !== 'Đã hủy' && o.orderId !== crmState.orderId,
-            );
-            crmState.baseItems =
-              pastS15.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.items || 0) || 0), 0) +
-              pastS16.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.totalQty || 0) || 0), 0);
-            crmState.baseAmount =
-              pastS15.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.amount || 0) || 0), 0) +
-              pastS16.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.totalAmount || 0) || 0), 0);
+            recomputeCrmBaseTotals();
             renderCrmPurchaseHistory();
             // Nhận lại số lượt đã dùng mới nhất từ Sheet, giữ nguyên thao tác nhân viên bấm thêm trong lúc đang lưu
             crmState.customGifts.forEach((g) => {
@@ -6360,7 +6460,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         // Chỉ bỏ những mã đã gửi đi; món vừa xóa trong lúc đang lưu thì lần lưu sau vẫn xóa tiếp
         crmState.removedCustomGiftIds = crmState.removedCustomGiftIds.filter((id) => !payload.removedCustomGiftIds.includes(id));
         crmState.lastSavedAt = formatNowHms();
-        clearCrmLocalDraft();
+        if (!crmState.isDirty) clearCrmLocalDraft();
+        // Quầy khác vừa ghi thêm vào sổ ghi chú: hiện luôn, trừ khi nhân viên đang gõ dở trong ô đó
+        crmState.complaintBase = payload.complaintNote;
+        const serverNote = res.customerProfiles?.find?.((p: any) => (p.allCodes || []).includes(savedCode))?.complaintNote;
+        if (crmComplaintEl && typeof serverNote === 'string' && document.activeElement !== crmComplaintEl && crmComplaintEl.value.trim() === payload.complaintNote) {
+          crmComplaintEl.value = serverNote;
+          crmState.complaintBase = serverNote.trim();
+        }
 
         // Hide live match banner once saved under its lifelong code
         if (crmMatchBanner) {
@@ -6389,21 +6496,503 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           toast(`🟢 Đã lưu hồ sơ ${payload.name || savedCode} (${savedCode})${crmState.orderId ? ` • Đơn ${crmState.orderId}` : ''}${mailNote}`);
         }
       } catch (err: any) {
-        crmState.isDirty = true;
+        st.isDirty = true;
+        if (!isCurrent()) return; // bản giữ tạm vẫn còn nguyên và sẽ tự gửi lại
         saveCrmLocalDraft();
         setCrmSavePill('error');
         if (isManual) {
           toast(`❌ ${err?.message || 'Chưa đồng bộ được Google Sheet — đã giữ nháp trên máy!'}`);
         }
       } finally {
-        crmState.isSaving = false;
+        st.isSaving = false;
+        crmSaveInFlight = false;
         if (crmSaveNowBtn) crmSaveNowBtn.disabled = false;
         if (crmSaveSendEmailBtn) crmSaveSendEmailBtn.disabled = false;
         updateCrmEmailHint();
-        if (crmState.dirtyWhileSaving) {
-          crmState.dirtyWhileSaving = false;
-          window.setTimeout(() => void triggerCrmSaveNow(false), 350);
+        runQueuedCrmSaves();
+      }
+    }
+
+    /** Lưu xong 1 lượt: ưu tiên phần đang chờ của khách trên form, sau đó tới các khách đang giữ tạm. */
+    function runQueuedCrmSaves() {
+      if (!crmState.dirtyWhileSaving) {
+        void flushHeldCustomers();
+        return;
+      }
+      const { queuedManual, queuedEmail } = crmState;
+      crmState.dirtyWhileSaving = false;
+      const st = crmState;
+      window.setTimeout(() => {
+        if (crmState === st) void triggerCrmSaveNow(queuedManual, queuedEmail);
+        else void flushHeldCustomers();
+      }, 350);
+    }
+
+    function recomputeCrmBaseTotals() {
+      const sum = (list: any[], key: string) => list.reduce((acc: number, o: any) => acc + Math.max(0, Number(o[key] || 0) || 0), 0);
+      // Tích lũy cũ = Sheet 15 + Sheet 16, trừ đúng đơn đang soạn trên form
+      const pastS15 = crmState.existingPurchaseHistory.filter((o: any) => o && o.id !== crmState.orderDraftId);
+      const pastS16 = crmState.existingOrders.filter((o: any) => o && o.status !== 'Đã hủy' && o.orderId !== crmState.orderId);
+      crmState.baseItems = sum(pastS15, 'items') + sum(pastS16, 'totalQty');
+      crmState.baseAmount = sum(pastS15, 'amount') + sum(pastS16, 'totalAmount');
+    }
+
+    // ==================== KHÁCH LƯU TẠM: cất khách đang nhập dở, phục vụ khách khác, quay lại nhập tiếp ====================
+    const CRM_HELD_KEY = 'itsme-crm-held-customers-v1';
+    type CrmPayload = ReturnType<typeof collectCrmPayload>;
+    type HeldCustomer = {
+      heldAt: number;
+      /** Tự cất khi chuyển khách: lưu lên Sheet xong thì tự biến mất. Bấm nút Lưu tạm thì ở lại tới khi quay lại. */
+      auto: boolean;
+      needsSync: boolean;
+      payload: CrmPayload;
+      amountManuallyEdited: boolean;
+      itemsManuallyEdited: boolean;
+      orderEmailAlreadySent: boolean;
+    };
+    const heldSyncFailed = new Set<string>();
+
+    function readHeld(): HeldCustomer[] {
+      try {
+        const list = JSON.parse(localStorage.getItem(CRM_HELD_KEY) || '[]');
+        return Array.isArray(list) ? list.filter((h) => h?.payload?.orderDraftId) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function writeHeld(list: HeldCustomer[]): boolean {
+      try {
+        if (list.length > 0) localStorage.setItem(CRM_HELD_KEY, JSON.stringify(list));
+        else localStorage.removeItem(CRM_HELD_KEY);
+        renderHeldCustomers();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function addHeld(item: HeldCustomer): boolean {
+      return writeHeld([item, ...readHeld().filter((h) => h.payload.orderDraftId !== item.payload.orderDraftId)]);
+    }
+
+    function payloadHasContent(p: CrmPayload): boolean {
+      return Boolean(
+        p.customerCode || p.name || p.phone || p.email || p.address || p.orderItems.length > 0 || p.newOrderItems > 0 || p.newOrderAmount > 0 || p.depositAmount > 0 || p.newOrderNote || p.complaintNote || p.customGifts.length > 0,
+      );
+    }
+
+    function snapshotCurrentCustomer(auto: boolean): HeldCustomer {
+      return {
+        heldAt: Date.now(),
+        auto,
+        needsSync: crmState.isDirty || crmState.isSaving,
+        payload: collectCrmPayload(false),
+        amountManuallyEdited: crmState.amountManuallyEdited,
+        itemsManuallyEdited: crmState.itemsManuallyEdited,
+        orderEmailAlreadySent: crmState.orderEmailAlreadySent,
+      };
+    }
+
+    /** Gọi trước khi form nhận khách khác. Trả về false nếu không giữ lại được (khi đó phải đứng yên, không xóa form). */
+    function leaveCurrentCustomer(explicit = false): boolean {
+      commitPendingNote();
+      if (!explicit && !crmState.isDirty && !crmState.isSaving) return true;
+      const snap = snapshotCurrentCustomer(!explicit);
+      if (!payloadHasContent(snap.payload)) return true;
+      if (!canSyncCrmToCloud(snap.payload).ok) snap.auto = false; // thiếu tên / SĐT thì chưa lên Sheet được, phải giữ lại
+      if (!addHeld(snap)) {
+        toast('❌ Máy này không lưu tạm được — hãy bấm "Lưu ngay" trước khi đổi khách!');
+        return false;
+      }
+      clearCrmLocalDraft();
+      return true;
+    }
+
+    /** Lần lưu của khách đã rời form vừa trả về mã KH / mã đơn: gắn vào đúng bản giữ tạm để không tạo đơn trùng. */
+    function linkSavedIds(draftId: string, code: string, orderId: string, emailSent: boolean) {
+      if (crmState.orderDraftId === draftId) {
+        if (code) {
+          crmState.customerCode = code;
+          crmState.isEditMode = true;
         }
+        if (orderId) crmState.orderId = orderId;
+        if (emailSent) crmState.orderEmailAlreadySent = true;
+        applyCrmFormHeader();
+      }
+      const list = readHeld();
+      const held = list.find((h) => h.payload.orderDraftId === draftId);
+      if (!held) return;
+      if (code) {
+        held.payload.customerCode = code;
+        held.payload.isEditMode = true;
+      }
+      if (orderId) held.payload.orderId = orderId;
+      if (emailSent) held.orderEmailAlreadySent = true;
+      writeHeld(list);
+    }
+
+    /** Đưa lần lượt các khách giữ tạm còn dữ liệu chưa lên Sheet lên Google Sheet. */
+    async function flushHeldCustomers() {
+      if (crmSaveInFlight) return;
+      const next = readHeld().find(
+        (h) => h.needsSync && !heldSyncFailed.has(h.payload.orderDraftId) && canSyncCrmToCloud(h.payload).ok,
+      );
+      if (!next) return;
+      const draftId = next.payload.orderDraftId;
+      crmSaveInFlight = true;
+      try {
+        const res = await callApi('qlUpsertCustomer', { data: { ...next.payload, sendOrderEmail: false } });
+        const code = String(res.customerCode || '').trim().toUpperCase();
+        linkSavedIds(draftId, code, String(res.orderId || res.order?.orderId || '').trim(), false);
+        const list = readHeld();
+        const held = list.find((h) => h.payload.orderDraftId === draftId);
+        if (held && held.heldAt === next.heldAt) {
+          held.needsSync = false;
+          held.payload.complaintNoteBase = held.payload.complaintNote;
+          held.payload.removedCustomGiftIds = [];
+          held.payload.customGifts.forEach((g) => (g.usedCountBase = g.usedCount));
+          writeHeld(held.auto ? list.filter((h) => h !== held) : list);
+        }
+        applyWorkspaceDelta(res);
+      } catch {
+        heldSyncFailed.add(draftId);
+        const list = readHeld();
+        const held = list.find((h) => h.payload.orderDraftId === draftId);
+        if (held) held.auto = false;
+        writeHeld(list);
+        toast(`⚠️ Chưa lưu được ${next.payload.name || 'khách vừa rồi'} lên Google Sheet — vẫn giữ trong ô "Khách đang lưu tạm".`);
+      } finally {
+        crmSaveInFlight = false;
+        runQueuedCrmSaves();
+      }
+    }
+
+    function renderHeldCustomers() {
+      if (!crmHeldStrip || !crmHeldList) return;
+      const list = readHeld();
+      crmHeldStrip.classList.toggle('hidden', list.length === 0);
+      if (crmHeldCount) crmHeldCount.textContent = String(list.length);
+      crmHeldList.innerHTML = list
+        .map((h) => {
+          const p = h.payload;
+          const digits = normalizePhoneDigits(p.phone);
+          const d = new Date(h.heldAt);
+          const pad = (n: number) => String(n).padStart(2, '0');
+          const sameDay = d.toDateString() === new Date().toDateString();
+          const when = `${pad(d.getHours())}:${pad(d.getMinutes())}${sameDay ? '' : ` ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`}`;
+          const status = !h.needsSync
+            ? 'đã lưu lên Sheet'
+            : !canSyncCrmToCloud(p).ok
+              ? 'thiếu tên hoặc SĐT, chỉ giữ trên máy này'
+              : heldSyncFailed.has(p.orderDraftId)
+                ? 'chưa lên được Sheet'
+                : 'đang lưu lên Sheet...';
+          return `
+            <div class="flex flex-wrap items-center gap-2.5 rounded-xl border border-cyan-400/45 bg-paper px-3 py-2">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-ink">${esc(p.name || 'Khách chưa có tên')}${digits.length >= 4 ? ` <span class="font-mono text-xs text-amber-300">…${esc(digits.slice(-4))}</span>` : ''}${p.newOrderAmount > 0 ? ` <span class="text-xs font-semibold text-accent">${esc(formatVnd(p.newOrderAmount))}</span>` : ''}</p>
+                <p class="text-[11px] text-muted">Giữ lúc ${when}, ${status}</p>
+              </div>
+              <button type="button" data-held-resume="${esc(p.orderDraftId)}" class="cursor-pointer rounded-lg bg-cyan-400 px-3 py-1.5 text-xs font-extrabold text-stone-950 hover:opacity-90">▶ Tiếp tục</button>
+              <button type="button" data-held-drop="${esc(p.orderDraftId)}" aria-label="Bỏ khỏi danh sách lưu tạm" title="Bỏ khỏi danh sách lưu tạm" class="cursor-pointer rounded-lg border border-rule bg-paper-2 px-2 py-1.5 text-xs text-muted hover:text-ink">✕</button>
+            </div>`;
+        })
+        .join('');
+      crmHeldList.querySelectorAll<HTMLButtonElement>('[data-held-resume]').forEach((b) => {
+        b.addEventListener('click', () => resumeHeldCustomer(b.dataset.heldResume || ''));
+      });
+      crmHeldList.querySelectorAll<HTMLButtonElement>('[data-held-drop]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.heldDrop || '';
+          const held = readHeld().find((h) => h.payload.orderDraftId === id);
+          if (held?.needsSync && !confirm(`Dữ liệu của "${held.payload.name || 'khách này'}" chưa lên Google Sheet. Bỏ luôn?`)) return;
+          writeHeld(readHeld().filter((h) => h.payload.orderDraftId !== id));
+        });
+      });
+    }
+
+    function resumeHeldCustomer(draftId: string) {
+      const held = readHeld().find((h) => h.payload.orderDraftId === draftId);
+      if (!held || !leaveCurrentCustomer()) return;
+      restoreCustomerToForm(held);
+      heldSyncFailed.delete(draftId);
+      writeHeld(readHeld().filter((h) => h.payload.orderDraftId !== draftId));
+      scrollToCrm('top');
+      toast(`▶ Tiếp tục nhập cho ${held.payload.name || 'khách này'}`);
+      void flushHeldCustomers();
+    }
+
+    /** Nạp lại nguyên trạng 1 khách đã cất (hoặc bản nháp sau khi tắt máy) lên trên hồ sơ mới nhất của khách đó. */
+    function restoreCustomerToForm(held: HeldCustomer) {
+      const p = held.payload;
+      const prof = p.customerCode ? buildProfileLookupMap().get(`code:${p.customerCode}`) || null : null;
+      resetCrmFormState({ profile: prof, checkDraft: false });
+      const setVal = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null, v: any) => {
+        if (el) el.value = String(v ?? '');
+      };
+      if (held.needsSync || !prof) {
+        setVal(crmNameEl, p.name);
+        setVal(crmPhoneEl, p.phone);
+        setVal(crmEmailEl, p.email);
+        setVal(crmDobEl, p.dob);
+        setVal(crmBirthMonthEl, p.birthMonth);
+        setVal(crmAddressEl, p.address);
+        if (!prof || p.complaintNote !== p.complaintNoteBase) {
+          setVal(crmComplaintEl, p.complaintNote);
+          crmState.complaintBase = p.complaintNoteBase || '';
+        }
+        const removed: string[] = Array.isArray(p.removedCustomGiftIds) ? p.removedCustomGiftIds : [];
+        const typedGifts = (Array.isArray(p.customGifts) ? p.customGifts : []).map((g: any) => ({
+          id: g.id || makeCustomGiftId(),
+          name: g.name || '',
+          criteria: g.criteria || g.note || '',
+          totalUses: Math.max(1, Number(g.totalUses) || 1),
+          usedCount: Math.max(0, Number(g.usedCount) || 0),
+          isComplaint: Boolean(g.isComplaint),
+          note: g.note || g.criteria || '',
+          usedCountBase: typeof g.usedCountBase === 'number' ? g.usedCountBase : undefined,
+          validUntil: g.validUntil || '',
+          source: g.source || '',
+        }));
+        const typedIds = new Set(typedGifts.map((g) => g.id));
+        crmState.customGifts = [
+          ...typedGifts,
+          ...crmState.customGifts.filter((g) => !typedIds.has(g.id) && !removed.includes(g.id)),
+        ];
+        crmState.removedCustomGiftIds = removed.slice();
+      }
+      crmState.customerCode = p.customerCode || crmState.customerCode;
+      crmState.isEditMode = Boolean(p.isEditMode || prof);
+      crmState.orderDraftId = p.orderDraftId || crmState.orderDraftId;
+      crmState.orderId = p.orderId || '';
+      crmState.amountManuallyEdited = held.amountManuallyEdited;
+      crmState.itemsManuallyEdited = held.itemsManuallyEdited;
+      crmState.orderEmailAlreadySent = held.orderEmailAlreadySent;
+      if (p.orderItems?.length) crmState.orderItems = p.orderItems.map((it: any) => makeEmptyCrmOrderItem(it));
+      setVal(crmOrderItemsEl, p.newOrderItems || 0);
+      setVal(crmOrderAmountEl, p.newOrderAmount || 0);
+      setVal(crmOrderDepositEl, p.depositAmount || 0);
+      if (p.orderStatus) setVal(crmOrderStatusEl, p.orderStatus);
+      if (p.depositMethod) setVal(crmOrderMethodEl, p.depositMethod);
+      setVal(crmOrderDueDateEl, p.dueDate);
+      setVal(crmOrderNoteEl, p.newOrderNote);
+      if (crmEnrollLuckyEl && !crmState.alreadyLucky) crmEnrollLuckyEl.checked = Boolean(p.enrollLuckyDraw);
+      crmState.selectedCampaignIds = new Set(Array.isArray(p.enrollCampaignIds) ? p.enrollCampaignIds : []);
+      if (prof) recomputeCrmBaseTotals();
+      refreshCrmFormViews();
+      syncCrmGiftUsageFromWorkspace();
+      if (held.needsSync) onCrmFieldChanged();
+    }
+
+    /** Vẽ lại toàn bộ phần động của form theo crmState hiện tại. */
+    function refreshCrmFormViews() {
+      renderCrmOrderItemsEditor();
+      renderCrmCampaignCheckboxes();
+      renderCrmCustomGiftsEditor();
+      renderCrmPurchaseHistory();
+      updateCrmPurchasePreview();
+      checkLiveExistingCustomerMatch();
+      syncCrmBirthday();
+      applyCrmFormHeader();
+    }
+
+    /** Form xanh lá = khách mới, xanh tím = đang mở khách cũ. */
+    function applyCrmFormHeader(nameHint = '') {
+      const isOld = crmState.isEditMode;
+      const prefix = mode === 'admin' ? '2. ' : '';
+      const who = nameHint || (crmNameEl?.value || '').trim() || crmState.customerCode;
+      crmSection?.classList.toggle('adm-bar-emerald', !isOld);
+      crmSection?.classList.toggle('adm-bar-indigo', isOld);
+      if (crmTitleEl) crmTitleEl.textContent = isOld ? `${prefix}Đang sửa khách: ${who}` : `${prefix}Thêm khách hàng mới`;
+      if (crmFormDesc) {
+        crmFormDesc.textContent = isOld
+          ? crmState.orderId
+            ? 'Đang mở đơn có sẵn của khách. Sửa tới đâu tự lưu tới đó. Muốn ghi thêm đơn khác thì bấm "Thêm đơn mới cho khách này".'
+            : 'Thông tin cũ đã nạp sẵn. Sửa, ghi chú, thêm quà hoặc nhập đơn mua mới rồi để máy tự lưu.'
+          : 'Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên rồi bấm nút trên thẻ khách để nạp vào đây.';
+      }
+      if (crmCodePill) crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';
+      if (crmOrderIdPill) {
+        crmOrderIdPill.textContent = crmState.orderId ? `📦 ${crmState.orderId}` : '';
+        crmOrderIdPill.classList.toggle('hidden', !crmState.orderId);
+      }
+      crmNewOrderBtn?.classList.toggle('hidden', !isOld);
+      crmNewOrderBtn?.classList.toggle('inline-flex', isOld);
+      crmEditNav?.classList.toggle('hidden', !isOld);
+      crmEditNav?.classList.toggle('flex', isOld);
+    }
+
+    function formHasOrder(): boolean {
+      const p = collectCrmPayload(false);
+      return Boolean(p.orderId || p.orderItems.length > 0 || p.newOrderItems > 0 || p.newOrderAmount > 0 || p.depositAmount > 0 || p.newOrderNote);
+    }
+
+    /** Mở 1 đơn có sẵn lên form để sửa; máy chủ ghi đè đúng đơn đó, không tạo đơn mới. */
+    function loadOrderIntoForm(src: { order?: any; purchase?: any }) {
+      const o = src.order;
+      if (o) {
+        crmState.orderId = String(o.orderId || '');
+        const items: any[] = Array.isArray(o.items) ? o.items : [];
+        if (items.length > 0) crmState.orderItems = items.map((it) => makeEmptyCrmOrderItem(it));
+        const qty = Math.max(0, Number(o.totalQty) || 0);
+        const total = Math.max(0, Number(o.totalAmount) || 0);
+        crmState.itemsManuallyEdited = items.length === 0 || crmState.orderItems.reduce((a, x) => a + x.qty, 0) !== qty;
+        crmState.amountManuallyEdited = crmState.orderItems.reduce((a, x) => a + x.qty * x.unitPrice, 0) !== total;
+        crmState.orderEmailAlreadySent = String(o.emailStatus || '').includes('Đã gửi');
+        if (crmOrderItemsEl) crmOrderItemsEl.value = String(qty);
+        if (crmOrderAmountEl) crmOrderAmountEl.value = String(total);
+        if (crmOrderDepositEl) crmOrderDepositEl.value = String(Math.max(0, Number(o.depositAmount) || 0));
+        if (crmOrderStatusEl) crmOrderStatusEl.value = o.status || 'Đã đặt cọc';
+        if (crmOrderMethodEl) {
+          const method = String(o.depositMethod || '');
+          if (method && !Array.from(crmOrderMethodEl.options).some((opt) => opt.value === method)) crmOrderMethodEl.add(new Option(method, method));
+          if (method) crmOrderMethodEl.value = method;
+        }
+        if (crmOrderDueDateEl) crmOrderDueDateEl.value = /^\d{4}-\d{2}-\d{2}$/.test(o.dueDate || '') ? o.dueDate : '';
+        if (crmOrderNoteEl) crmOrderNoteEl.value = o.depositNote || '';
+      } else if (src.purchase) {
+        const ph = src.purchase;
+        crmState.orderDraftId = String(ph.id);
+        crmState.itemsManuallyEdited = true;
+        crmState.amountManuallyEdited = true;
+        if (crmOrderItemsEl) crmOrderItemsEl.value = String(Math.max(0, Number(ph.items) || 0));
+        if (crmOrderAmountEl) crmOrderAmountEl.value = String(Math.max(0, Number(ph.amount) || 0));
+        if (crmOrderStatusEl) crmOrderStatusEl.value = 'Đã thanh toán đủ & Giao';
+        if (crmOrderNoteEl) crmOrderNoteEl.value = ph.note || '';
+      }
+      recomputeCrmBaseTotals();
+      refreshCrmFormViews();
+    }
+
+    /** Chờ mọi thay đổi trên form lên Sheet xong. false = chưa lưu được. */
+    async function ensureCrmSaved(): Promise<boolean> {
+      commitPendingNote();
+      const st = crmState;
+      for (let i = 0; i < 240 && crmState === st && (crmSaveInFlight || st.dirtyWhileSaving); i++) {
+        await new Promise((r) => window.setTimeout(r, 250));
+      }
+      if (crmState === st && st.isDirty) await triggerCrmSaveNow(false);
+      return crmState === st && !st.isDirty && !st.isSaving;
+    }
+
+    /** Giữ nguyên khách, đổi sang đơn khác (hoặc đơn trống nếu không truyền gì). */
+    async function switchOrderSameCustomer(src: { order?: any; purchase?: any } = {}) {
+      const code = crmState.customerCode;
+      if (crmNewOrderBtn) crmNewOrderBtn.disabled = true;
+      const saved = await ensureCrmSaved();
+      if (crmNewOrderBtn) crmNewOrderBtn.disabled = false;
+      if (crmState.customerCode !== code) return;
+      const prof = buildProfileLookupMap().get(`code:${code}`);
+      if (!saved || !prof) {
+        toast('⚠️ Đơn đang mở chưa lưu xong lên Google Sheet — bấm "Lưu ngay" rồi thử lại nhé!');
+        return;
+      }
+      resetCrmFormState({ profile: prof, checkDraft: false });
+      if (src.order) loadOrderIntoForm({ order: (prof.orders || []).find((o: any) => o.orderId === src.order.orderId) || src.order });
+      else if (src.purchase) loadOrderIntoForm({ purchase: (prof.purchaseHistory || []).find((o: any) => o.id === src.purchase.id) || src.purchase });
+      scrollToCrm('order');
+      toast(src.order || src.purchase ? '✏️ Đã mở đơn cũ, sửa tới đâu tự lưu tới đó' : '🛒 Đơn mới cho khách này, đơn trước đã lưu');
+    }
+
+    type CrmTarget = 'top' | 'info' | 'order' | 'note' | 'gift';
+
+    function scrollToCrm(target: CrmTarget, focus = true) {
+      const spots: Record<CrmTarget, [string, HTMLElement | null]> = {
+        top: ['svm-crm-section', null],
+        info: ['svm-crm-section', crmNameEl],
+        order: ['svm-crm-order-card', crmOrderItemsListEl?.querySelector<HTMLElement>('[data-crm-oi-f="code"]') || null],
+        note: ['svm-crm-note-card', crmNoteNewEl],
+        gift: ['svm-crm-gift-card', null],
+      };
+      const [id, field] = spots[target];
+      window.setTimeout(() => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        // /ql ghim ô tìm kiếm ở đầu màn hình: chừa đúng chiều cao của nó để không che mất phần cần nhập
+        const qlBox = mode === 'ql' && window.matchMedia('(min-width: 640px)').matches ? document.getElementById('svm-ql-search-box') : null;
+        const offset = qlBox ? 64 + qlBox.offsetHeight + 14 : 88;
+        window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset), behavior: 'smooth' });
+        if (focus) field?.focus({ preventScroll: true });
+      }, mode === 'admin' ? 60 : 20);
+    }
+
+    /** Bấm 1 trong 4 nút trên thẻ khách. Khách đó đang mở sẵn thì chỉ nhảy tới đúng phần, không nạp lại làm mất chữ đang gõ. */
+    async function openCustomerForWork(prof: any, target: CrmTarget) {
+      const code = String(prof?.customerCode || '').toUpperCase();
+      if (code && crmState.customerCode === code) {
+        if (mode === 'ql' && isMgmtModalOpen()) closeManagementModal();
+        if (mode === 'admin') window.dispatchEvent(new CustomEvent('itsme:open-crm-tab'));
+        collapseSearchResults();
+        if (target === 'order' && formHasOrder()) await switchOrderSameCustomer();
+        else scrollToCrm(target);
+        return;
+      }
+      openCrmModal({ profile: prof, target });
+    }
+
+    function openBlankCrmForm() {
+      if (!leaveCurrentCustomer()) return;
+      resetCrmFormState({ checkDraft: false });
+      scrollToCrm('info');
+      void flushHeldCustomers();
+    }
+
+    function holdCurrentCustomer() {
+      commitPendingNote();
+      const name = (crmNameEl?.value || '').trim() || 'khách này';
+      if (!payloadHasContent(collectCrmPayload(false))) {
+        toast('Form đang trống, chưa có khách nào để lưu tạm.');
+        return;
+      }
+      if (!leaveCurrentCustomer(true)) return;
+      resetCrmFormState({ checkDraft: false });
+      crmHeldStrip?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      crmNameEl?.focus({ preventScroll: true });
+      toast(`⏸️ Đã lưu tạm ${name}. Xong khách khác thì bấm "Tiếp tục" để nhập tiếp.`);
+      void flushHeldCustomers();
+    }
+
+    /** Thêm dòng ghi chú có ngày giờ + loại vào đầu sổ. Cũng tự chạy khi lưu / đổi khách để không rơi chữ đang gõ. */
+    function commitPendingNote(): boolean {
+      const text = (crmNoteNewEl?.value || '').replace(/\s*[|\n]\s*/g, ' / ').trim();
+      if (!text || !crmNoteNewEl || !crmComplaintEl) return false;
+      const kind = crmNoteKindBtns.find((b) => b.getAttribute('aria-checked') === 'true')?.dataset.crmNoteKind || 'Ghi chú';
+      const d = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const line = `[${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}] ${kind}: ${text}`;
+      crmComplaintEl.value = [line, crmComplaintEl.value.trim()].filter(Boolean).join('\n');
+      crmNoteNewEl.value = '';
+      onCrmFieldChanged();
+      return true;
+    }
+
+    /** Bản nháp còn sót sau khi tắt máy mà nhân viên nhập khách khác luôn: chuyển sang danh sách lưu tạm, không ghi đè mất. */
+    function stashRecoverableDraft() {
+      if (!crmDraftBanner || crmDraftBanner.classList.contains('hidden')) return;
+      const draft = readLocalDraft();
+      crmDraftBanner.classList.add('hidden');
+      crmDraftBanner.classList.remove('flex');
+      if (draft && addHeld(draft)) clearCrmLocalDraft();
+    }
+
+    function readLocalDraft(): HeldCustomer | null {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(CRM_DRAFT_KEY) || 'null');
+        const p = parsed?.payload;
+        if (!p) return null;
+        const items: any[] = Array.isArray(p.orderItems) ? p.orderItems : [];
+        return {
+          heldAt: Number(parsed.savedAt) || Date.now(),
+          auto: false,
+          needsSync: true,
+          payload: { ...p, complaintNoteBase: p.complaintNoteBase ?? '', orderItems: items, orderDraftId: p.orderDraftId || makeOrderDraftId() },
+          itemsManuallyEdited: items.reduce((a, x) => a + (Number(x.qty) || 1), 0) !== Number(p.newOrderItems || 0),
+          amountManuallyEdited: items.reduce((a, x) => a + (Number(x.qty) || 1) * (Number(x.unitPrice) || 0), 0) !== Number(p.newOrderAmount || 0),
+          orderEmailAlreadySent: false,
+        };
+      } catch {
+        return null;
       }
     }
 
@@ -6455,25 +7044,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           : [],
         removedCustomGiftIds: [],
         matchedExistingProf: null,
+        complaintBase: '',
         isDirty: false,
         isSaving: false,
         dirtyWhileSaving: false,
+        queuedManual: false,
+        queuedEmail: false,
         lastSavedAt: '',
       };
 
-      if (crmTitleEl) {
-        const prefix = mode === 'admin' ? '2. ' : '';
-        crmTitleEl.textContent = prof
-          ? `${prefix}Cập nhật hồ sơ & Đơn đặt cọc — ${prof.name || prof.customerCode}`
-          : `${prefix}Thêm khách hàng mới — Mua hàng, Đặt cọc & Quà tặng`;
-      }
-      if (crmCodePill) {
-        crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';
-      }
-      if (crmOrderIdPill) {
-        crmOrderIdPill.textContent = '';
-        crmOrderIdPill.classList.add('hidden');
-      }
       if (crmEmailSentBadge) {
         crmEmailSentBadge.textContent = '';
         crmEmailSentBadge.classList.add('hidden');
@@ -6493,7 +7072,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmOrderDueDateEl) crmOrderDueDateEl.value = '';
       if (crmOrderNoteEl) crmOrderNoteEl.value = '';
       if (crmSendEmailEl) crmSendEmailEl.checked = true;
-      if (crmComplaintEl) crmComplaintEl.value = prof?.complaintNote || '';
+      if (crmComplaintEl) crmComplaintEl.value = splitCustomerNotes(prof?.complaintNote).join('\n');
+      crmState.complaintBase = (crmComplaintEl?.value || '').trim();
+      if (crmNoteNewEl) crmNoteNewEl.value = '';
 
       if (crmEnrollLuckyEl) {
         crmEnrollLuckyEl.checked = crmState.alreadyLucky;
@@ -6514,6 +7095,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
 
       // Check local draft recovery when opening a fresh new-customer form
+      if (!opts?.checkDraft) stashRecoverableDraft();
       if (crmDraftBanner) {
         let hasRecoverable = false;
         if (opts?.checkDraft && !prof && !q) {
@@ -6531,18 +7113,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmDraftBanner.classList.toggle('flex', hasRecoverable);
       }
 
-      renderCrmOrderItemsEditor();
-      renderCrmCampaignCheckboxes();
-      renderCrmCustomGiftsEditor();
-      renderCrmPurchaseHistory();
-      updateCrmPurchasePreview();
-      checkLiveExistingCustomerMatch();
-      syncCrmBirthday();
+      refreshCrmFormViews();
       setCrmSavePill(prof ? 'idle' : 'idle', prof ? '⚪ Đang xem hồ sơ • Sửa là tự động lưu' : '⚪ Tự động lưu khi nhập');
     }
 
-    function openCrmModal(opts?: { profile?: any; prefillQuery?: string; focusField?: boolean }) {
+    function openCrmModal(opts?: { profile?: any; prefillQuery?: string; focusField?: boolean; order?: any; target?: CrmTarget }) {
       if (!crmSection) return;
+      const code = String(opts?.profile?.customerCode || '').toUpperCase();
+      const alreadyOpen = Boolean(code && crmState.customerCode === code);
+      const wantsLoad = Boolean(opts?.profile || opts?.prefillQuery);
+      if (wantsLoad && !alreadyOpen && !leaveCurrentCustomer()) return;
       // If triggered from /ql separate Management Modal, close Management Modal so inline form & search bar are unobstructed
       if (mode === 'ql' && isMgmtModalOpen()) {
         closeManagementModal();
@@ -6550,19 +7130,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (mode === 'admin') {
         window.dispatchEvent(new CustomEvent('itsme:open-crm-tab'));
       }
-      if (opts?.profile || opts?.prefillQuery) {
+      if (alreadyOpen) {
+        if (opts?.order && opts.order.orderId !== crmState.orderId) {
+          collapseSearchResults();
+          void switchOrderSameCustomer({ order: opts.order });
+          return;
+        }
+      } else if (wantsLoad) {
         resetCrmFormState({ profile: opts?.profile, prefillQuery: opts?.prefillQuery, checkDraft: false });
+        if (opts?.order) loadOrderIntoForm({ order: opts.order });
       }
-      window.setTimeout(() => {
-        crmSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, mode === 'admin' ? 40 : 0);
-      if (opts?.focusField !== false) {
-        window.setTimeout(() => {
-          if (opts?.profile) crmOrderItemsEl?.focus({ preventScroll: true });
-          else if (crmNameEl && !crmNameEl.value) crmNameEl.focus({ preventScroll: true });
-          else crmPhoneEl?.focus({ preventScroll: true });
-        }, 280);
-      }
+      if (opts?.profile) collapseSearchResults();
+      scrollToCrm(opts?.target || (opts?.order ? 'order' : opts?.profile ? 'top' : 'info'), opts?.focusField !== false);
+      void flushHeldCustomers();
     }
 
     function closeCrmModal() {
@@ -6574,6 +7154,49 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     // Initialize the always-open inline CRM section immediately so staff can simply scroll down and type!
     resetCrmFormState({ checkDraft: true });
+    renderHeldCustomers();
+
+    crmHoldBtn?.addEventListener('click', holdCurrentCustomer);
+    crmNewOrderBtn?.addEventListener('click', () => {
+      if (formHasOrder()) void switchOrderSameCustomer();
+      else scrollToCrm('order');
+    });
+    crmEditNav?.querySelectorAll<HTMLButtonElement>('[data-crm-goto]').forEach((b) => {
+      b.addEventListener('click', () => scrollToCrm(b.dataset.crmGoto as CrmTarget));
+    });
+    crmNoteKindBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        crmNoteKindBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        crmNoteNewEl?.focus();
+      });
+    });
+    crmNoteAddBtn?.addEventListener('click', () => {
+      if (!commitPendingNote()) crmNoteNewEl?.focus();
+    });
+    crmNoteNewEl?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      commitPendingNote();
+    });
+
+    // Vừa mở tab Khách hàng: ô tìm kiếm nháy viền và nhận con trỏ ngay
+    const searchHero = mode === 'ql' ? document.getElementById('svm-ql-search-box') : admCrmSearchBox;
+    const callSearchHero = () => {
+      if (!searchHero) return;
+      searchHero.classList.remove('is-calling');
+      void searchHero.offsetWidth;
+      searchHero.classList.add('is-calling');
+    };
+    const onCrmTabOpened = () => {
+      callSearchHero();
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) admCrmSearchInput?.focus({ preventScroll: true });
+    };
+    const onHeldStorage = (e: StorageEvent) => {
+      if (e.key === CRM_HELD_KEY) renderHeldCustomers();
+    };
+    window.addEventListener('itsme:crm-tab-opened', onCrmTabOpened);
+    window.addEventListener('storage', onHeldStorage);
+    if (mode === 'ql') callSearchHero();
 
     // Optional quick-fill / smooth-scroll helpers (ZERO popup overlay!)
     document.getElementById('svm-ql-empty-create-btn')?.addEventListener('click', () => {
@@ -6617,65 +7240,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const lastCode = crmOrderItemsListEl?.querySelector<HTMLInputElement>('[data-crm-oi-row]:last-child [data-crm-oi-f="code"]');
       lastCode?.focus();
     });
-    crmNewBtn?.addEventListener('click', () => {
-      clearCrmLocalDraft();
-      resetCrmFormState({ checkDraft: false });
-      crmNameEl?.focus();
-      toast('➕ Đã tạo form trống sẵn sàng nhập khách / đơn mua mới!');
-    });
+    crmNewBtn?.addEventListener('click', openBlankCrmForm);
 
     crmDraftRestoreBtn?.addEventListener('click', () => {
-      try {
-        const raw = localStorage.getItem(CRM_DRAFT_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        const p = parsed?.payload;
-        if (!p) return;
-        if (crmNameEl) crmNameEl.value = p.name || '';
-        if (crmPhoneEl) crmPhoneEl.value = p.phone || '';
-        if (crmEmailEl) crmEmailEl.value = p.email || '';
-        if (crmDobEl) crmDobEl.value = p.dob || '';
-        if (crmBirthMonthEl) crmBirthMonthEl.value = p.birthMonth || '';
-        if (crmAddressEl) crmAddressEl.value = p.address || '';
-        if (Array.isArray(p.orderItems) && p.orderItems.length > 0) {
-          crmState.orderItems = p.orderItems.map((it: any) => makeEmptyCrmOrderItem(it));
-        }
-        if (p.orderId) crmState.orderId = p.orderId;
-        if (crmOrderItemsEl) crmOrderItemsEl.value = String(p.newOrderItems || 0);
-        if (crmOrderAmountEl) crmOrderAmountEl.value = String(p.newOrderAmount || 0);
-        if (crmOrderDepositEl) crmOrderDepositEl.value = String(p.depositAmount || 0);
-        if (crmOrderStatusEl && p.orderStatus) crmOrderStatusEl.value = p.orderStatus;
-        if (crmOrderMethodEl && p.depositMethod) crmOrderMethodEl.value = p.depositMethod;
-        if (crmOrderDueDateEl && p.dueDate) crmOrderDueDateEl.value = p.dueDate;
-        if (crmOrderNoteEl) crmOrderNoteEl.value = p.newOrderNote || '';
-        if (crmComplaintEl) crmComplaintEl.value = p.complaintNote || '';
-        renderCrmOrderItemsEditor();
-        if (crmEnrollLuckyEl && !crmState.alreadyLucky) crmEnrollLuckyEl.checked = Boolean(p.enrollLuckyDraw);
-        if (Array.isArray(p.enrollCampaignIds)) {
-          crmState.selectedCampaignIds = new Set(p.enrollCampaignIds);
-        }
-        if (Array.isArray(p.customGifts)) {
-          crmState.customGifts = p.customGifts.map((g: any) => ({
-            id: g.id || makeCustomGiftId(),
-            name: g.name || '',
-            criteria: g.criteria || g.note || '',
-            totalUses: Math.max(1, Number(g.totalUses) || 1),
-            usedCount: Math.max(0, Number(g.usedCount) || 0),
-            isComplaint: Boolean(g.isComplaint),
-            note: g.note || g.criteria || '',
-            usedCountBase: typeof g.usedCountBase === 'number' ? g.usedCountBase : undefined,
-            validUntil: g.validUntil || '',
-            source: g.source || '',
-          }));
-        }
-        if (p.orderDraftId) crmState.orderDraftId = p.orderDraftId;
-        crmDraftBanner?.classList.add('hidden');
-        crmDraftBanner?.classList.remove('flex');
-        renderCrmCampaignCheckboxes();
-        renderCrmCustomGiftsEditor();
-        onCrmFieldChanged();
-        toast('↺ Đã khôi phục bản nháp chưa lưu!');
-      } catch {}
+      const draft = readLocalDraft();
+      crmDraftBanner?.classList.add('hidden');
+      crmDraftBanner?.classList.remove('flex');
+      if (!draft) return;
+      restoreCustomerToForm(draft);
+      toast('↺ Đã khôi phục bản nháp chưa lưu!');
     });
 
     crmDraftDiscardBtn?.addEventListener('click', () => {
@@ -6694,8 +7267,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const typedNote = crmOrderNoteEl?.value || '';
       const typedComplaint = crmComplaintEl?.value || '';
       const typedGifts = crmState.customGifts.slice();
+      const hadTyped = crmState.isDirty || crmState.isSaving;
+      const { orderDraftId, orderId } = crmState;
 
       resetCrmFormState({ profile: hit, checkDraft: false });
+      // Cùng 1 đơn đang gõ dở: giữ mã nháp để lần lưu đang chạy không sinh thêm đơn trùng
+      crmState.orderDraftId = orderDraftId;
+      crmState.orderId = orderId;
       // Giữ lại đơn mua mới / sản phẩm / tiền cọc / quà tay vừa kịp gõ nếu có!
       if (typedOrderItems.some((x) => x.code || x.name || x.color || x.unitPrice > 0)) {
         crmState.orderItems = typedOrderItems;
@@ -6706,7 +7284,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmOrderDepositEl && Number(typedDep) > 0) crmOrderDepositEl.value = typedDep;
       if (crmOrderNoteEl && typedNote) crmOrderNoteEl.value = typedNote;
       if (crmComplaintEl && typedComplaint && !crmComplaintEl.value.includes(typedComplaint)) {
-        crmComplaintEl.value = crmComplaintEl.value ? `${crmComplaintEl.value} | ${typedComplaint}` : typedComplaint;
+        crmComplaintEl.value = crmComplaintEl.value ? `${typedComplaint}\n${crmComplaintEl.value}` : typedComplaint;
       }
       if (typedGifts.length > 0) {
         typedGifts.forEach((tg) => {
@@ -6715,6 +7293,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         renderCrmCustomGiftsEditor();
       }
       updateCrmPurchasePreview();
+      if (hadTyped) onCrmFieldChanged();
       toast(`📥 Đã nạp hồ sơ ${hit.name} (${hit.customerCode}) — tiếp tục cộng dồn đơn mua & quà tặng!`);
     });
 
@@ -6896,6 +7475,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (scheduleTickTimer !== null) window.clearInterval(scheduleTickTimer);
         if (crmAutoSaveTimer !== null) window.clearTimeout(crmAutoSaveTimer);
         document.removeEventListener('keydown', onGlobalKeyDown);
+        window.removeEventListener('itsme:crm-tab-opened', onCrmTabOpened);
+        window.removeEventListener('storage', onHeldStorage);
         birthdayAlert.destroy();
         document.body.style.overflow = '';
         if (mode === 'ql' && mgmtShell && mgmtShell.dataset.portaled === 'true') {
