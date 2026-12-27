@@ -60,6 +60,7 @@
 ### Cloudflare Worker & Công cụ Upload PC
 - `Cloudflare-CDN/worker-gdrive-cache.js` (19 KB) & `wrangler.toml` — Cloudflare Worker proxy Drive/Edge API.
 - `Upload-Tools/sync-storage-providers.mjs` (34 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
+- `Upload-Tools/deploy-apps-script.mjs` — Tự kiểm tra cú pháp `Google-Apps-Script/Code.gs`, đẩy qua `clasp` (`Google-Apps-Script/.clasp.json` + `clasp-deploy.json`), cập nhật đúng URL Web App cũ và tự test API sống (`--check-only`, `--test-only`, `--pull-check`).
 - `Upload-Tools/upload-and-publish.mjs` (65 KB), `sync-folders.mjs` (7 KB), `process-images.py` (14 KB), `app/ItsmeManager.cs` (48 KB).
 
 ---
