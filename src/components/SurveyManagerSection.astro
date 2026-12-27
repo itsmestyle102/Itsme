@@ -5176,6 +5176,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderCrmCampaignCheckboxes();
       syncCrmGiftUsageFromWorkspace();
       syncCrmNotesFromWorkspace();
+      syncCrmContactFromWorkspace();
       checkLiveExistingCustomerMatch();
       renderCrmOverview();
       syncCrmBirthday();
@@ -5584,6 +5585,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       source?: string;
     };
 
+    type CrmContact = { name: string; phone: string; email: string; address: string };
+
     let crmState = {
       isEditMode: false,
       /** Hồ sơ khách cũ đã nạp vào form (null = khách mới, kể cả khi vừa tự lưu xong). */
@@ -5605,6 +5608,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       customGifts: [] as CrmCustomGiftDraft[],
       removedCustomGiftIds: [] as string[],
       matchedExistingProf: null as any,
+      /** Tên / SĐT / Email / địa chỉ lúc nạp hồ sơ, để máy chủ biết nhân viên có thật sự sửa ô nào. */
+      contactBase: { name: '', phone: '', email: '', address: '' } as CrmContact,
+      /** SĐT / Email trùng khách khác mà nhân viên đã bấm đồng ý dùng. */
+      acceptedContacts: new Set<string>(),
       /** Nội dung sổ ghi chú lúc nạp hồ sơ, để máy chủ biết dòng nào do quầy khác vừa ghi thêm. */
       complaintBase: '',
       isDirty: false,
@@ -5647,6 +5654,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderReports();
       syncCrmGiftUsageFromWorkspace();
       syncCrmNotesFromWorkspace();
+      syncCrmContactFromWorkspace();
       renderCrmOverview();
       if (onConfigChangedCb) onConfigChangedCb(workspace);
       window.dispatchEvent(
@@ -5689,6 +5697,80 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (serverNote === crmState.complaintBase) return;
       crmComplaintEl.value = serverNote;
       crmState.complaintBase = serverNote;
+    }
+
+    function readCrmContact(): CrmContact {
+      return {
+        name: (crmNameEl?.value || '').trim(),
+        phone: (crmPhoneEl?.value || '').trim(),
+        email: (crmEmailEl?.value || '').trim(),
+        address: (crmAddressEl?.value || '').trim(),
+      };
+    }
+
+    function normContact(key: keyof CrmContact, v: any): string {
+      const s = String(v || '').trim();
+      return key === 'phone' ? normalizePhoneDigits(s) : key === 'email' ? s.toLowerCase() : s;
+    }
+
+    /** Google Sheet vừa nhận bản này: lấy làm mốc mới. Email gõ dở / tên trống không được máy chủ nhận nên giữ mốc cũ. */
+    function contactBaseAfterSave(sent: CrmContact, prev: CrmContact): CrmContact {
+      return {
+        name: sent.name || prev.name,
+        phone: sent.phone,
+        email: !sent.email || sent.email.includes('@') ? sent.email : prev.email,
+        address: sent.address,
+      };
+    }
+
+    /** Trang khác vừa sửa tên / SĐT / Email / địa chỉ của khách đang mở: hiện bản mới, trừ ô đang được sửa ở đây. */
+    function syncCrmContactFromWorkspace() {
+      if (!crmState.customerCode) return;
+      const prof = buildProfileLookupMap().get(`code:${crmState.customerCode}`);
+      if (!prof) return;
+      const fields: Array<[keyof CrmContact, HTMLInputElement | null, any]> = [
+        ['name', crmNameEl, prof.name],
+        ['phone', crmPhoneEl, prof.phoneNorm || prof.phone],
+        ['email', crmEmailEl, prof.email],
+        ['address', crmAddressEl, prof.address],
+      ];
+      let changed = false;
+      fields.forEach(([key, el, raw]) => {
+        const server = String(raw || '').trim();
+        const base = normContact(key, crmState.contactBase[key]);
+        if (!el || document.activeElement === el || normContact(key, el.value) !== base || normContact(key, server) === base) return;
+        el.value = server;
+        crmState.contactBase[key] = server;
+        changed = true;
+      });
+      if (changed) applyCrmFormHeader();
+    }
+
+    /** Đang sửa khách A mà gõ SĐT / Email của khách B: hỏi lại, vì hệ thống sẽ gộp 2 hồ sơ làm một. */
+    function confirmContactOwner(key: 'phone' | 'email', el: HTMLInputElement | null) {
+      const code = crmState.customerCode;
+      const val = normContact(key, el?.value);
+      if (!el || !code || !val || val === normContact(key, crmState.contactBase[key]) || crmState.acceptedContacts.has(`${key}:${val}`)) return;
+      const owner = buildProfileLookupMap().get(`${key}:${val}`);
+      if (!owner || String(owner.customerCode || '').toUpperCase() === code || (owner.allCodes || []).includes(code)) return;
+      const label = key === 'phone' ? 'Số điện thoại' : 'Email';
+      if (confirm(`${label} ${val} đang là của khách "${owner.name || 'chưa có tên'}" (${owner.customerCode || '--'}).\n\nBấm OK nếu hai hồ sơ là cùng một người (sẽ hiện gộp làm một).\nBấm Hủy để giữ lại ${label.toLowerCase()} cũ.`)) {
+        crmState.acceptedContacts.add(`${key}:${val}`);
+      } else {
+        el.value = crmState.contactBase[key];
+      }
+    }
+
+    /** Vừa xóa trống SĐT / Email / địa chỉ và con trỏ còn trong ô: có thể sắp gõ lại số đúng, khoan lưu bản trống. */
+    function isRetypingContact(): boolean {
+      const active = document.activeElement;
+      const base = crmState.contactBase;
+      const pairs: Array<[HTMLInputElement | null, string]> = [
+        [crmPhoneEl, base.phone],
+        [crmEmailEl, base.email],
+        [crmAddressEl, base.address],
+      ];
+      return Boolean(crmState.customerCode) && pairs.some(([el, old]) => el && el === active && !el.value.trim() && old);
     }
 
     function setCrmSavePill(
@@ -6164,6 +6246,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         complaintNote: (crmComplaintEl?.value || '').trim(),
         complaintNoteBase: crmState.complaintBase,
         fromPage: mode,
+        contactBase: { ...crmState.contactBase },
         customGifts: crmState.customGifts
           .filter((g) => String(g.name || '').trim().length > 0)
           .map((g) => ({
@@ -6207,6 +6290,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     function canSyncCrmToCloud(p: ReturnType<typeof collectCrmPayload>): { ok: boolean; reason?: string } {
       const pDigits = normalizePhoneDigits(p.phone);
       const hasEmail = p.email.includes('@') && p.email.includes('.');
+      const old = p.contactBase || { name: '', phone: '', email: '', address: '' };
+      if (p.customerCode && !p.name && old.name) {
+        return { ok: false, reason: 'Họ tên không được để trống.' };
+      }
+      if (p.phone && pDigits !== normalizePhoneDigits(old.phone) && pDigits.length < (pDigits.startsWith('0') ? 10 : 8)) {
+        return { ok: false, reason: 'Số điện thoại chưa đủ số.' };
+      }
+      if (p.customerCode && !p.phone && !p.email && (old.phone || old.email)) {
+        return { ok: false, reason: 'Cần giữ lại ít nhất Số điện thoại hoặc Email.' };
+      }
       if (p.name.length < 2 && !p.customerCode) {
         return { ok: false, reason: 'Vui lòng nhập Họ và tên khách hàng (ít nhất 2 ký tự).' };
       }
@@ -6217,6 +6310,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     function onCrmFieldChanged() {
+      confirmContactOwner('phone', crmPhoneEl);
+      confirmContactOwner('email', crmEmailEl);
       crmState.isDirty = true;
       updateCrmPurchasePreview();
       checkLiveExistingCustomerMatch();
@@ -6225,8 +6320,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       const p = collectCrmPayload();
       const check = canSyncCrmToCloud(p);
-      if (!check.ok) {
-        setCrmSavePill('local_only');
+      const retyping = isRetypingContact();
+      if (!check.ok || retyping) {
+        setCrmSavePill('local_only', !p.customerCode ? '' : retyping ? '🟡 Đang sửa, rời khỏi ô là tự lưu' : `🟡 Chưa lưu: ${check.reason}`);
         if (crmAutoSaveTimer !== null) {
           window.clearTimeout(crmAutoSaveTimer);
           crmAutoSaveTimer = null;
@@ -6264,7 +6360,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const payload = collectCrmPayload(shouldSendEmail);
       const check = canSyncCrmToCloud(payload);
       if (!check.ok) {
-        setCrmSavePill('local_only');
+        setCrmSavePill('local_only', payload.customerCode ? `🟡 Chưa lưu: ${check.reason}` : '');
         if (isManual) {
           toast(`⚠️ ${check.reason}`);
           if (payload.name.length < 2) crmNameEl?.focus();
@@ -6374,6 +6470,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (!crmState.isDirty) clearCrmLocalDraft();
         // Dòng quầy khác vừa ghi thêm sẽ hiện ra khi applyWorkspaceDelta chạy syncCrmNotesFromWorkspace
         crmState.complaintBase = payload.complaintNote;
+        crmState.contactBase = contactBaseAfterSave(payload, crmState.contactBase);
+        if (res.contactSyncOk === false) {
+          toast('⚠️ Hồ sơ đã lưu, nhưng có Google Sheet chưa đổi được tên / SĐT mới. Báo Admin kiểm tra lại giúp.');
+        }
         if (crmNoteStatusEl && !crmNoteStatusEl.classList.contains('hidden') && isCrmNoteSaved()) {
           setCrmNoteStatus('ok', `✅ Đã lưu lúc ${crmState.lastSavedAt}, trang Admin và Quầy đều thấy.`);
         }
@@ -6554,6 +6654,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (held && held.heldAt === next.heldAt) {
           held.needsSync = false;
           held.payload.complaintNoteBase = held.payload.complaintNote;
+          if (held.payload.contactBase) held.payload.contactBase = contactBaseAfterSave(held.payload, held.payload.contactBase);
           held.payload.removedCustomGiftIds = [];
           held.payload.customGifts.forEach((g) => (g.usedCountBase = g.usedCount));
           writeHeld(held.auto ? list.filter((h) => h !== held) : list);
@@ -6588,7 +6689,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const status = !h.needsSync
             ? 'đã lưu lên Sheet'
             : !canSyncCrmToCloud(p).ok
-              ? 'thiếu tên hoặc SĐT, chỉ giữ trên máy này'
+              ? 'thiếu hoặc sai tên / SĐT, chỉ giữ trên máy này'
               : heldSyncFailed.has(p.orderDraftId)
                 ? 'chưa lên được Sheet'
                 : 'đang lưu lên Sheet...';
@@ -6643,6 +6744,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         setVal(crmDobEl, p.dob);
         setVal(crmBirthMonthEl, p.birthMonth);
         setVal(crmAddressEl, p.address);
+        if (p.contactBase) crmState.contactBase = { ...p.contactBase };
         if (!prof || p.complaintNote !== p.complaintNoteBase) {
           setVal(crmComplaintEl, p.complaintNote);
           crmState.complaintBase = p.complaintNoteBase || '';
@@ -6736,7 +6838,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmFormDesc.textContent = isOld
           ? crmState.orderId
             ? 'Đang mở đơn có sẵn của khách. Sửa tới đâu tự lưu tới đó. Muốn ghi thêm đơn khác thì bấm "Thêm đơn mới cho khách này".'
-            : 'Thông tin cũ đã hiện sẵn. Chỉ cần nhập thêm phần mới phát sinh, máy tự lưu.'
+            : 'Thông tin cũ đã hiện sẵn, tên hoặc SĐT nhập sai thì sửa thẳng vào ô. Máy tự lưu và cập nhật cả đơn hàng, quà của khách.'
           : 'Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên, hồ sơ tự hiện ra ngay trong bảng này.';
       }
       if (crmCodePill) crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';
@@ -7049,6 +7151,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           : [],
         removedCustomGiftIds: [],
         matchedExistingProf: null,
+        contactBase: { name: '', phone: '', email: '', address: '' },
+        acceptedContacts: new Set<string>(),
         complaintBase: '',
         isDirty: false,
         isSaving: false,
@@ -7069,6 +7173,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmDobEl) crmDobEl.value = prof?.dob || '';
       if (crmBirthMonthEl) crmBirthMonthEl.value = prof?.birthMonth || '';
       if (crmAddressEl) crmAddressEl.value = prof?.address || '';
+      if (prof) crmState.contactBase = readCrmContact();
       if (crmOrderItemsEl) crmOrderItemsEl.value = '0';
       if (crmOrderAmountEl) crmOrderAmountEl.value = '0';
       if (crmOrderDepositEl) crmOrderDepositEl.value = '0';
@@ -7300,6 +7405,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     [crmNameEl, crmPhoneEl, crmEmailEl, crmAddressEl, crmOrderDepositEl, crmOrderNoteEl, crmComplaintEl].forEach((el) => {
       el?.addEventListener('input', onCrmFieldChanged);
+    });
+    [crmPhoneEl, crmEmailEl, crmAddressEl].forEach((el) => {
+      el?.addEventListener('blur', () => {
+        window.setTimeout(() => {
+          if (crmState.isDirty && !crmState.isSaving && crmAutoSaveTimer === null && crmState.customerCode) onCrmFieldChanged();
+        }, 0);
+      });
     });
     crmOrderItemsEl?.addEventListener('input', () => {
       crmState.itemsManuallyEdited = true;
