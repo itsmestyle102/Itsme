@@ -6846,6 +6846,25 @@ const catalogItems = sortGalleryNewestFirst(
       },
     });
 
+    // Đồng bộ ngay đơn hàng, tiền cọc & hồ sơ KH vừa cập nhật từ khối "➕ Thêm khách hàng mới" sang Tab Đơn hàng & CRM!
+    window.addEventListener('itsme:crm-workspace-updated', (ev: any) => {
+      if (!state || !ev?.detail) return;
+      const d = ev.detail;
+      const ws = d.workspace || d;
+      if (ws && typeof ws === 'object') {
+        state.survey = ws;
+        if (Array.isArray(ws.winners)) state.winners = ws.winners;
+      }
+      if (Array.isArray(d.orders)) {
+        state.orders = d.orders;
+        if (d.orderStats) state.orderStats = d.orderStats;
+        ordersPanel.render(state.orders, state.orderStats);
+      }
+      saveAdminStateCache(state);
+      renderOverview();
+      renderCustomers();
+    });
+
     // ==================== RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL ====================
     let rcFilterMode: 'all' | 'active' | 'archived' = 'all';
 
@@ -7314,16 +7333,6 @@ const catalogItems = sortGalleryNewestFirst(
     window.addEventListener('itsme:survey-sync-requested', () => {
       clearPublicSiteCaches();
       publishEdgeConfig(true);
-    });
-
-    window.addEventListener('itsme:crm-workspace-updated', (ev: any) => {
-      if (state && ev?.detail) {
-        state.survey = ev.detail;
-        if (Array.isArray(ev.detail.winners)) state.winners = ev.detail.winners;
-        saveAdminStateCache(state);
-        renderOverview();
-        renderCustomers();
-      }
     });
 
     type EmailTplKey = 'regVi' | 'regEn' | 'winVi' | 'surveyVi' | 'birthdayVi' | 'orderDepositVi';
@@ -8480,6 +8489,178 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function updateFlashSalePreview() {
+      const prev = document.getElementById('fs-live-preview');
+      if (!prev) return;
+      const lbl = ((document.getElementById('fs-label-vi') as HTMLInputElement | null)?.value || 'Ưu đãi kết thúc sau').trim();
+      const endRaw = ((document.getElementById('fs-end-raw') as HTMLInputElement | null)?.value || '').trim();
+      const endIso = endRaw ? (endRaw.includes('T') ? endRaw : endRaw.replace(' ', 'T') + '+07:00') : '';
+      const diff = endIso ? Date.parse(endIso) - Date.now() : NaN;
+      let d = 2, h = 12, m = 34, s = 56;
+      if (!isNaN(diff) && diff > 0) {
+        d = Math.floor(diff / 86400000);
+        h = Math.floor((diff % 86400000) / 3600000);
+        m = Math.floor((diff % 3600000) / 60000);
+        s = Math.floor((diff % 60000) / 1000);
+      }
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const hms = `${pad(h)}:${pad(m)}:${pad(s)}`;
+      prev.textContent = /\{hms\}|\{days\}/i.test(lbl)
+        ? lbl.replace(/\{days\}/gi, String(d)).replace(/\{hms\}/gi, hms)
+        : `⏳ ${lbl}: ${d > 0 ? `${d} ngày ` : ''}${hms}`;
+    }
+
+    // ==================== FLOATING PROMO / KOL LINKS (SHEET 07) ====================
+    function normalizePromoTargetUrl(raw: string): string {
+      const clean = String(raw || '').trim();
+      if (!clean) return '';
+      if (/^javascript:/i.test(clean)) return '';
+      if (/^https?:\/\//i.test(clean)) return clean;
+      if (/^\/\//.test(clean)) return `https:${clean}`;
+      return `https://${clean}`;
+    }
+
+    function normalizePromoMediaUrl(raw: string, mediaType: string): string {
+      const clean = String(raw || '').trim();
+      if (!clean) return '';
+      const m = clean.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]{15,})/i);
+      if (m && m[1]) {
+        return mediaType === 'video'
+          ? `https://drive.google.com/uc?export=download&id=${m[1]}`
+          : `https://lh3.googleusercontent.com/d/${m[1]}=w720`;
+      }
+      return clean;
+    }
+
+    function collectPromoRowsFromDom() {
+      const items: any[] = [];
+      document.querySelectorAll<HTMLElement>('#promo-links-list .promo-row').forEach((row) => {
+        const mediaType = (row.querySelector('[data-pr-type]') as HTMLSelectElement)?.value || 'image';
+        const rawMedia = (row.querySelector('[data-pr-media]') as HTMLInputElement)?.value || '';
+        const rawTarget = (row.querySelector('[data-pr-target]') as HTMLInputElement)?.value || '';
+        items.push({
+          id: row.dataset.promoId || '',
+          enabled: (row.querySelector('[data-pr-enabled]') as HTMLInputElement)?.checked || false,
+          title: ((row.querySelector('[data-pr-title]') as HTMLInputElement)?.value || '').trim(),
+          badge: ((row.querySelector('[data-pr-badge]') as HTMLInputElement)?.value || 'HOT').trim(),
+          mediaType,
+          mediaUrl: normalizePromoMediaUrl(rawMedia, mediaType),
+          targetUrl: normalizePromoTargetUrl(rawTarget),
+          partner: ((row.querySelector('[data-pr-partner]') as HTMLInputElement)?.value || '').trim(),
+          displayMode: (row.querySelector('[data-pr-mode]') as HTMLSelectElement)?.value || 'window',
+          position: (row.querySelector('[data-pr-position]') as HTMLSelectElement)?.value === 'right' ? 'right' : 'left',
+          clicks: Number(row.dataset.promoClicks || 0),
+          note: ((row.querySelector('[data-pr-note]') as HTMLInputElement)?.value || '').trim(),
+        });
+      });
+      return items;
+    }
+
+    function promoBadgeClass(badge: string): string {
+      const b = String(badge || '').toLowerCase();
+      if (b.includes('shopee')) return 'bg-[#ee4d2d] text-white';
+      if (b.includes('tiktok')) return 'bg-zinc-900 text-white border border-pink-500/70';
+      if (b.includes('kol')) return 'bg-violet-600 text-white';
+      if (b.includes('fb') || b.includes('facebook')) return 'bg-blue-600 text-white';
+      if (b.includes('sale') || b.includes('hot')) return 'bg-rose-500 text-white';
+      return 'bg-accent text-paper';
+    }
+
+    function renderPromoLivePreview() {
+      const box = document.getElementById('promo-live-preview-box');
+      const meta = document.getElementById('promo-preview-meta');
+      if (!box) return;
+      const items = collectPromoRowsFromDom();
+      const liveReady = items.filter((p) => p.enabled && p.mediaUrl && p.targetUrl);
+      const previewItem = liveReady[0] || items[0] || null;
+
+      if (meta) {
+        if (liveReady.length > 0) {
+          meta.className = 'text-[11px] font-semibold text-emerald-300';
+          meta.textContent = `🟢 Đang có ${liveReady.length} khung sẵn sàng hiển thị nổi trên Website (xoay vòng mỗi 7,5s)`;
+        } else if (items.length > 0) {
+          meta.className = 'text-[11px] font-medium text-amber-300';
+          meta.textContent = '⚠️ Chưa có thẻ nào đủ điều kiện hiện trên Web (cần bật Hiển thị nổi + có Ảnh/Video + có Link bán hàng)';
+        } else {
+          meta.className = 'text-[11px] text-muted';
+          meta.textContent = 'Chưa có link quảng bá nào — bấm "📤 Tải ảnh/video từ máy" hoặc "+ Thêm link mới"!';
+        }
+      }
+
+      if (!previewItem) {
+        box.innerHTML = `<div class="rounded-xl border border-dashed border-rule bg-paper-2/50 px-4 py-3 text-xs text-muted">Khi bạn thêm ảnh/video và dán link Shopee/TikTok/KOL, bản xem trước đúng kích thước thật sẽ xuất hiện ngay tại đây!</div>`;
+        return;
+      }
+
+      const isVid = previewItem.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(previewItem.mediaUrl || '');
+      const posText = previewItem.position === 'right' ? 'Góc phải màn hình' : 'Góc trái màn hình';
+      const modeText = previewItem.displayMode === 'bubble' ? 'Thu gọn thành Bong bóng Ưu đãi' : 'Khung cửa sổ mini (PC) • Bong bóng gọn (Mobile)';
+      const mediaPreview = previewItem.mediaUrl
+        ? isVid
+          ? `<video src="${esc(previewItem.mediaUrl)}" muted loop autoplay playsinline class="h-full w-full object-cover"></video>`
+          : `<img src="${esc(previewItem.mediaUrl)}" alt="" class="h-full w-full object-cover" />`
+        : `<div class="flex h-full w-full flex-col items-center justify-center bg-paper-2 text-muted text-[11px]">🖼️ Chưa có ảnh</div>`;
+
+      box.innerHTML = `
+        <div class="relative w-[176px] shrink-0 overflow-hidden rounded-2xl border border-accent/55 bg-paper shadow-xl">
+          <div class="absolute top-1.5 left-1.5 right-1.5 z-10 flex items-center justify-between">
+            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${promoBadgeClass(previewItem.badge || 'HOT')}">${esc(previewItem.badge || 'HOT')}</span>
+            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-[10px] text-white">✕</span>
+          </div>
+          <div class="relative aspect-[4/4.3] w-full overflow-hidden bg-paper-2">
+            ${mediaPreview}
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/80 to-transparent"></div>
+            ${previewItem.partner ? `<span class="absolute bottom-1.5 left-2 max-w-[88%] truncate rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">${esc(previewItem.partner)}</span>` : ''}
+          </div>
+          <div class="p-2.5">
+            <p class="line-clamp-2 text-[11.5px] font-semibold leading-snug text-ink">${esc(previewItem.title || 'Tiêu đề sản phẩm nổi bật')}</p>
+            <div class="mt-1.5 flex items-center justify-between">
+              <span class="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-paper">Xem ngay ↗</span>
+              ${liveReady.length > 1 ? `<span class="text-[10px] text-muted">1/${liveReady.length}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="min-w-[220px] flex-1 space-y-1.5 text-xs text-muted">
+          <p class="font-semibold text-ink">📍 Vị trí &amp; Kiểu hiển thị đang chọn:</p>
+          <p>• <strong class="text-accent">${posText}</strong> — ${modeText}</p>
+          <p>• Đích mở khi khách bấm: <code class="break-all text-[11px] text-ink">${esc(previewItem.targetUrl || '(Chưa dán Link Shopee / TikTok / KOL)')}</code></p>
+          <p>• Bộ đếm click thật: <strong class="text-amber-300">👆 ${esc(previewItem.clicks || 0)} lượt</strong> (cộng tự động cả chế độ Khung cửa sổ &amp; Bong bóng).</p>
+        </div>
+      `;
+    }
+
+    async function encodePromoFileForUpload(file: File): Promise<{ base64: string; mimeType: string; mediaType: 'image' | 'video'; fileName: string }> {
+      const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
+      if (isVideo) {
+        if (file.size > 6 * 1024 * 1024) {
+          throw new Error('Video nặng quá 6MB! Hãy cắt video ngắn dưới 15 giây (<6MB) hoặc thả vào thư mục Google Drive Add-Link-pic-video rồi bấm Quét Drive.');
+        }
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || ''));
+          r.onerror = () => reject(new Error('Không đọc được file video'));
+          r.readAsDataURL(file);
+        });
+        const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        return {
+          mimeType: m ? m[1] : 'video/mp4',
+          base64: m ? m[2] : '',
+          mediaType: 'video',
+          fileName: file.name,
+        };
+      }
+
+      // Compress image to sharp lightweight WebP (<= 720px) right in browser
+      const objUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('Không đọc được ảnh đã chọn'));
+          im.src = objUrl;
+        });
+        const maxDim = 720;
+        const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || 600) * ratio));
         const h = Math.max(1, Math.round((img.naturalHeight || 600) * ratio));
         const c = document.createElement('canvas');
         c.width = w;

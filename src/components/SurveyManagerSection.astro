@@ -3355,6 +3355,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                         </div>
                         <p class="text-[11px] text-ink">${esc(o.itemsSummary || 'Đơn đặt hàng')}</p>
                         ${o.depositNote || o.depositMethod ? `<p class="text-[10.5px] text-muted">📝 ${[o.depositMethod, o.depositNote].filter(Boolean).map((x) => esc(x)).join(' — ')}</p>` : ''}
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                          <span class="text-[10px] ${String(o.emailStatus || '').includes('Đã gửi') ? 'text-emerald-300' : 'text-muted'}">${o.emailStatus ? `✉️ ${esc(o.emailStatus)}` : (o.email ? '✉️ Chưa gửi xác nhận' : '')}</span>
+                          <div class="flex flex-wrap gap-1">
+                            ${
+                              o.status !== 'Đã thanh toán đủ & Giao' && o.status !== 'Đã hủy'
+                                ? `<button type="button" data-prof-ord-paid="${esc(o.orderId)}" data-prof-ord-row="${Number(o.rowIndex || 0)}" data-prof-ord-rem="${rem}" class="cursor-pointer rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300 hover:bg-emerald-500/30">✅ Thu đủ &amp; Giao</button>`
+                                : ''
+                            }
+                            ${
+                              o.email
+                                ? `<button type="button" data-prof-ord-mail="${esc(o.orderId)}" data-prof-ord-row="${Number(o.rowIndex || 0)}" data-prof-ord-to="${esc(o.email)}" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-sky-300 hover:bg-sky-500/25">📧 Gửi Email</button>`
+                                : ''
+                            }
+                          </div>
+                        </div>
                       </div>
                     `;
                   })
@@ -3536,6 +3551,48 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       });
 
       bindLuckyWinnerButtons(card);
+
+      card.querySelectorAll<HTMLButtonElement>('[data-prof-ord-paid]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const orderId = btn.dataset.profOrdPaid || '';
+          const rowIndex = Number(btn.dataset.profOrdRow || '0');
+          const remAmt = Number(btn.dataset.profOrdRem || '0');
+          if (!confirm(`Xác nhận đơn ${orderId} đã thu đủ ${formatVnd(remAmt)} còn lại & giao hàng?`)) return;
+          btn.disabled = true;
+          try {
+            const res = await callApi('qlUpdateOrderStatus', {
+              data: { orderId, rowIndex, status: 'Đã thanh toán đủ & Giao' },
+            });
+            applyWorkspaceDelta(res);
+            toast(`✅ Đã chốt đơn ${orderId} — Thanh toán đủ & Giao hàng!`);
+          } catch (err: any) {
+            btn.disabled = false;
+            toast(`❌ ${err?.message || 'Không cập nhật được đơn hàng'}`);
+          }
+        });
+      });
+
+      card.querySelectorAll<HTMLButtonElement>('[data-prof-ord-mail]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const orderId = btn.dataset.profOrdMail || '';
+          const rowIndex = Number(btn.dataset.profOrdRow || '0');
+          const to = btn.dataset.profOrdTo || '';
+          if (!confirm(`Gửi Email xác nhận đặt cọc đơn ${orderId} tới ${to}?`)) return;
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = '⏳ Đang gửi...';
+          try {
+            const res = await callApi('qlSendOrderEmail', { data: { orderId, rowIndex } });
+            applyWorkspaceDelta(res);
+            toast(`📧 Đã gửi Email xác nhận đơn ${orderId} tới ${to}!`);
+          } catch (err: any) {
+            btn.disabled = false;
+            btn.textContent = orig;
+            toast(`❌ ${err?.message || 'Không gửi được Email'}`);
+          }
+        });
+      });
+
       return card;
     }
 
@@ -5336,6 +5393,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmScope: ParentNode = crmSection || root;
     const crmTitleEl = crmScope.querySelector('#svm-crm-modal-title');
     const crmCodePill = crmScope.querySelector('#svm-crm-code-pill');
+    const crmOrderIdPill = crmScope.querySelector('#svm-crm-order-id-pill');
     const crmSaveStatusEl = crmScope.querySelector('#svm-crm-save-status');
     const crmSaveNowBtn = crmScope.querySelector('#svm-crm-save-now-btn') as HTMLButtonElement | null;
     const crmNewBtn = crmScope.querySelector('#svm-crm-new-btn') as HTMLButtonElement | null;
@@ -5354,10 +5412,24 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmDobEl = crmScope.querySelector('#svm-crm-dob') as HTMLInputElement | null;
     const crmBirthMonthEl = crmScope.querySelector('#svm-crm-birth-month') as HTMLSelectElement | null;
     const crmAddressEl = crmScope.querySelector('#svm-crm-address') as HTMLInputElement | null;
+    const crmOrderItemsListEl = crmScope.querySelector('#svm-crm-order-items-list');
+    const crmAddOrderItemBtn = crmScope.querySelector('#svm-crm-add-order-item-btn') as HTMLButtonElement | null;
     const crmOrderItemsEl = crmScope.querySelector('#svm-crm-order-items') as HTMLInputElement | null;
     const crmOrderAmountEl = crmScope.querySelector('#svm-crm-order-amount') as HTMLInputElement | null;
     const crmOrderAmountFmt = crmScope.querySelector('#svm-crm-order-amount-fmt');
+    const crmOrderDepositEl = crmScope.querySelector('#svm-crm-order-deposit') as HTMLInputElement | null;
+    const crmOrderDepositFmt = crmScope.querySelector('#svm-crm-order-deposit-fmt');
+    const crmOrderRemainingBox = crmScope.querySelector('#svm-crm-order-remaining-box');
+    const crmOrderRemainingFmt = crmScope.querySelector('#svm-crm-order-remaining-fmt');
+    const crmOrderRemainingHint = crmScope.querySelector('#svm-crm-order-remaining-hint');
+    const crmOrderStatusEl = crmScope.querySelector('#svm-crm-order-status') as HTMLSelectElement | null;
+    const crmOrderMethodEl = crmScope.querySelector('#svm-crm-order-method') as HTMLSelectElement | null;
+    const crmOrderDueDateEl = crmScope.querySelector('#svm-crm-order-due-date') as HTMLInputElement | null;
     const crmOrderNoteEl = crmScope.querySelector('#svm-crm-order-note') as HTMLInputElement | null;
+    const crmSendEmailEl = crmScope.querySelector('#svm-crm-send-email') as HTMLInputElement | null;
+    const crmEmailHintEl = crmScope.querySelector('#svm-crm-email-hint');
+    const crmSaveSendEmailBtn = crmScope.querySelector('#svm-crm-save-send-email-btn') as HTMLButtonElement | null;
+    const crmEmailSentBadge = crmScope.querySelector('#svm-crm-email-sent-badge');
     const crmCumulativeEl = crmScope.querySelector('#svm-crm-cumulative-preview');
     const crmHistWrap = crmScope.querySelector('#svm-crm-purchase-history-wrap');
     const crmHistList = crmScope.querySelector('#svm-crm-purchase-history-list');
@@ -5367,6 +5439,26 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmComplaintEl = crmScope.querySelector('#svm-crm-complaint-note') as HTMLTextAreaElement | null;
     const crmCustomGiftsListEl = crmScope.querySelector('#svm-crm-custom-gifts-list');
     const crmAddGiftBtn = crmScope.querySelector('#svm-crm-add-gift-btn');
+
+    type CrmOrderItemDraft = {
+      code: string;
+      name: string;
+      color: string;
+      size: string;
+      qty: number;
+      unitPrice: number;
+      note: string;
+    };
+
+    const makeEmptyCrmOrderItem = (seed?: Partial<CrmOrderItemDraft>): CrmOrderItemDraft => ({
+      code: String(seed?.code || ''),
+      name: String(seed?.name || ''),
+      color: String(seed?.color || ''),
+      size: String(seed?.size || ''),
+      qty: Math.max(1, parseInt(String(seed?.qty ?? 1), 10) || 1),
+      unitPrice: Math.max(0, Math.round(Number(seed?.unitPrice ?? 0) || 0)),
+      note: String(seed?.note || ''),
+    });
 
     type CrmCustomGiftDraft = {
       id: string;
@@ -5390,7 +5482,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       baseItems: 0,
       baseAmount: 0,
       orderDraftId: '',
+      orderId: '',
+      orderItems: [makeEmptyCrmOrderItem()] as CrmOrderItemDraft[],
+      amountManuallyEdited: false,
+      itemsManuallyEdited: false,
+      orderEmailAlreadySent: false,
       existingPurchaseHistory: [] as any[],
+      existingOrders: [] as any[],
       alreadyLucky: false,
       alreadyCampaignIds: new Set<string>(),
       selectedCampaignIds: new Set<string>(),
@@ -5433,7 +5531,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderReports();
       syncCrmGiftUsageFromWorkspace();
       if (onConfigChangedCb) onConfigChangedCb(workspace);
-      window.dispatchEvent(new CustomEvent('itsme:crm-workspace-updated', { detail: workspace }));
+      window.dispatchEvent(
+        new CustomEvent('itsme:crm-workspace-updated', {
+          detail: {
+            workspace,
+            orders: Array.isArray(res.orders) ? res.orders : undefined,
+            orderStats: res.orderStats || undefined,
+          },
+        }),
+      );
     }
 
     /** Form hồ sơ đang mở mà quầy vừa tích quà của chính khách đó -> cập nhật số lượt trong form, không để số cũ ghi đè. */
@@ -5476,10 +5582,141 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       else if (kind === 'error') crmSaveStatusEl.textContent = extraText || '🔴 Lỗi mạng — đã giữ nháp (Bấm Ctrl+S thử lại)';
     }
 
+    function getFilledCrmOrderItems(): CrmOrderItemDraft[] {
+      return crmState.orderItems.filter(
+        (it) => it.code.trim() || it.name.trim() || it.color.trim() || it.unitPrice > 0,
+      );
+    }
+
+    function updateCrmEmailHint() {
+      const em = (crmEmailEl?.value || '').trim();
+      const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em);
+      const want = Boolean(crmSendEmailEl?.checked);
+      if (crmEmailHintEl) {
+        if (valid && want) {
+          crmEmailHintEl.className = 'mt-0.5 text-[11px] font-semibold leading-relaxed text-emerald-300';
+          crmEmailHintEl.textContent = `✅ Sẽ gửi Email xác nhận đặt cọc (mã SP, màu sắc, giá, tổng tiền, đã cọc & còn lại) tới ${em} khi bấm Lưu!`;
+        } else if (valid && !want) {
+          crmEmailHintEl.className = 'mt-0.5 text-[11px] leading-relaxed text-amber-300';
+          crmEmailHintEl.textContent = '⏸️ Đang tắt tự động gửi Email — chỉ lưu vào hồ sơ khách hàng.';
+        } else if (em) {
+          crmEmailHintEl.className = 'mt-0.5 text-[11px] leading-relaxed text-rose-300';
+          crmEmailHintEl.textContent = '⚠️ Email chưa đúng định dạng — kiểm tra lại để gửi xác nhận được nhé.';
+        } else {
+          crmEmailHintEl.className = 'mt-0.5 text-[11px] leading-relaxed text-muted';
+          crmEmailHintEl.textContent = 'ℹ️ Khách chưa có Email — chỉ lưu đơn & tổng hợp vào hồ sơ khách (có thể bổ sung Email & gửi lại sau).';
+        }
+      }
+      if (crmSaveSendEmailBtn) {
+        crmSaveSendEmailBtn.textContent = crmState.orderEmailAlreadySent
+          ? '📧 Lưu cập nhật & Gửi lại Email xác nhận cọc'
+          : '📧 Lưu đơn & Gửi Email xác nhận đặt cọc';
+      }
+    }
+
+    function renderCrmOrderItemsEditor() {
+      if (!crmOrderItemsListEl) return;
+      if (crmState.orderItems.length === 0) crmState.orderItems = [makeEmptyCrmOrderItem()];
+      crmOrderItemsListEl.innerHTML = crmState.orderItems
+        .map((it, idx) => {
+          const lineTotal = Math.max(1, it.qty) * Math.max(0, it.unitPrice);
+          return `
+            <div data-crm-oi-row="${idx}" class="rounded-xl border border-rule/80 bg-paper-2/85 p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-sky-300">SP #${idx + 1}</span>
+                <div class="flex items-center gap-2">
+                  <span data-crm-oi-total="${idx}" class="font-mono text-xs font-extrabold text-ink">${esc(formatVnd(lineTotal))}</span>
+                  ${
+                    crmState.orderItems.length > 1
+                      ? `<button type="button" data-crm-oi-del="${idx}" class="cursor-pointer rounded-md border border-rose-500/40 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/25">✕</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-12">
+                <div class="col-span-1 sm:col-span-3">
+                  <input type="text" list="svm-crm-catalog-codes" data-crm-oi-f="code" data-idx="${idx}" value="${esc(it.code)}" placeholder="Mã SP (ITSME-051)" class="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 font-mono text-xs font-bold text-accent placeholder:font-sans placeholder:font-normal placeholder:text-muted/60 focus:border-sky-400 focus:outline-none" />
+                </div>
+                <div class="col-span-1 sm:col-span-3">
+                  <input type="text" data-crm-oi-f="name" data-idx="${idx}" value="${esc(it.name)}" placeholder="Tên / Kiểu áo" class="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 text-xs text-ink placeholder:text-muted/60 focus:border-sky-400 focus:outline-none" />
+                </div>
+                <div class="col-span-1 sm:col-span-2">
+                  <input type="text" list="svm-crm-fabric-colors" data-crm-oi-f="color" data-idx="${idx}" value="${esc(it.color)}" placeholder="Màu sắc" class="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 text-xs text-ink placeholder:text-muted/60 focus:border-sky-400 focus:outline-none" />
+                </div>
+                <div class="col-span-1 sm:col-span-1">
+                  <input type="text" data-crm-oi-f="size" data-idx="${idx}" value="${esc(it.size)}" placeholder="Size" class="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 text-xs text-ink placeholder:text-muted/60 focus:border-sky-400 focus:outline-none" />
+                </div>
+                <div class="col-span-1 sm:col-span-1">
+                  <input type="number" min="1" max="999" step="1" data-crm-oi-f="qty" data-idx="${idx}" value="${it.qty}" title="Số lượng" class="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 font-mono text-xs font-bold text-ink focus:border-sky-400 focus:outline-none" />
+                </div>
+                <div class="col-span-1 sm:col-span-2">
+                  <input type="number" min="0" step="1000" data-crm-oi-f="unitPrice" data-idx="${idx}" value="${it.unitPrice || ''}" placeholder="Đơn giá (đ)" class="w-full rounded-lg border border-rule bg-paper px-2 py-1.5 font-mono text-xs font-bold text-ink placeholder:font-sans placeholder:font-normal placeholder:text-muted/60 focus:border-sky-400 focus:outline-none" />
+                </div>
+              </div>
+              <input type="text" data-crm-oi-f="note" data-idx="${idx}" value="${esc(it.note)}" placeholder="Ghi chú in ấn cho SP này (tùy chọn: in lưng, thêm chữ ngực trái...)" class="w-full rounded-lg border border-rule/70 bg-paper px-2 py-1 text-[11px] text-ink placeholder:text-muted/60 focus:border-sky-400 focus:outline-none" />
+            </div>
+          `;
+        })
+        .join('');
+
+      crmOrderItemsListEl.querySelectorAll<HTMLInputElement>('[data-crm-oi-f]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const idx = Number(inp.dataset.idx);
+          const field = inp.dataset.crmOiF as keyof CrmOrderItemDraft;
+          const row = crmState.orderItems[idx];
+          if (!row) return;
+          if (field === 'qty') row.qty = Math.max(1, parseInt(inp.value, 10) || 1);
+          else if (field === 'unitPrice') row.unitPrice = Math.max(0, Math.round(Number(inp.value) || 0));
+          else (row as any)[field] = inp.value;
+
+          const totEl = crmOrderItemsListEl.querySelector(`[data-crm-oi-total="${idx}"]`);
+          if (totEl) totEl.textContent = formatVnd(row.qty * row.unitPrice);
+
+          const filled = getFilledCrmOrderItems();
+          const sumQty = filled.reduce((a, x) => a + x.qty, 0);
+          const sumAmt = filled.reduce((a, x) => a + x.qty * x.unitPrice, 0);
+          if (crmOrderItemsEl && !crmState.itemsManuallyEdited && sumQty > 0) crmOrderItemsEl.value = String(sumQty);
+          if (crmOrderAmountEl && !crmState.amountManuallyEdited && sumAmt > 0) crmOrderAmountEl.value = String(sumAmt);
+          onCrmFieldChanged();
+        });
+      });
+
+      crmOrderItemsListEl.querySelectorAll<HTMLButtonElement>('[data-crm-oi-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          crmState.orderItems.splice(Number(btn.dataset.crmOiDel), 1);
+          renderCrmOrderItemsEditor();
+          const filled = getFilledCrmOrderItems();
+          const sumQty = filled.reduce((a, x) => a + x.qty, 0);
+          const sumAmt = filled.reduce((a, x) => a + x.qty * x.unitPrice, 0);
+          if (crmOrderItemsEl && !crmState.itemsManuallyEdited) crmOrderItemsEl.value = String(sumQty);
+          if (crmOrderAmountEl && !crmState.amountManuallyEdited) crmOrderAmountEl.value = String(sumAmt);
+          onCrmFieldChanged();
+        });
+      });
+    }
+
     function updateCrmPurchasePreview() {
       const addItems = Math.max(0, parseInt(crmOrderItemsEl?.value || '0', 10) || 0);
       const addAmt = Math.max(0, Math.round(Number(crmOrderAmountEl?.value || '0') || 0));
+      const depAmt = Math.max(0, Math.round(Number(crmOrderDepositEl?.value || '0') || 0));
+      const ordStatus = crmOrderStatusEl?.value || 'Đã đặt cọc';
+      const remAmt = ordStatus === 'Đã thanh toán đủ & Giao' ? 0 : Math.max(0, addAmt - depAmt);
+
       if (crmOrderAmountFmt) crmOrderAmountFmt.textContent = formatVnd(addAmt);
+      if (crmOrderDepositFmt) crmOrderDepositFmt.textContent = formatVnd(depAmt);
+      if (crmOrderRemainingFmt) crmOrderRemainingFmt.textContent = formatVnd(remAmt);
+      if (crmOrderRemainingBox) {
+        crmOrderRemainingBox.className =
+          remAmt <= 0 && addAmt > 0
+            ? 'flex min-h-[44px] items-center justify-between rounded-xl border-2 border-emerald-500/60 bg-emerald-500/12 px-3.5 py-2 font-mono text-lg font-extrabold text-emerald-300'
+            : 'flex min-h-[44px] items-center justify-between rounded-xl border-2 border-amber-400/55 bg-paper px-3.5 py-2 font-mono text-lg font-extrabold text-amber-300';
+      }
+      if (crmOrderRemainingHint) {
+        crmOrderRemainingHint.textContent =
+          remAmt <= 0 && addAmt > 0
+            ? '✅ Đã thanh toán đủ 100% (0 đ còn lại)'
+            : 'Khách thanh toán số này khi nhận hàng';
+      }
       if (crmCumulativeEl) {
         const nextItems = crmState.baseItems + addItems;
         const nextAmt = crmState.baseAmount + addAmt;
@@ -5488,6 +5725,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             ? `Cũ: ${crmState.baseItems} SP (${formatVnd(crmState.baseAmount)}) → Mới: ${nextItems} SP • ${formatVnd(nextAmt)}`
             : `Tích lũy sau lưu: ${nextItems} SP • ${formatVnd(nextAmt)}`;
       }
+      updateCrmEmailHint();
     }
 
     function syncMonthFromDobInput() {
@@ -5505,17 +5743,31 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     function renderCrmPurchaseHistory() {
       if (!crmHistWrap || !crmHistList) return;
-      const past = crmState.existingPurchaseHistory.filter((o) => o && o.id !== crmState.orderDraftId);
-      if (past.length === 0) {
+      const pastCrm = crmState.existingPurchaseHistory.filter((o) => o && o.id !== crmState.orderDraftId);
+      const pastOrders = (crmState.existingOrders || []).filter((o) => o && o.orderId !== crmState.orderId);
+      if (pastCrm.length === 0 && pastOrders.length === 0) {
         crmHistWrap.classList.add('hidden');
         crmHistList.innerHTML = '';
         return;
       }
       crmHistWrap.classList.remove('hidden');
-      crmHistList.innerHTML = past
+      const ordHtml = pastOrders
+        .slice(0, 12)
+        .map((o) => {
+          const rem = Number(o.remainingAmount || 0);
+          return `<div class="rounded-lg border ${rem > 0 ? 'border-amber-400/45 bg-amber-400/8' : 'border-sky-400/35 bg-paper-2/70'} px-2.5 py-1.5 space-y-0.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span><strong class="font-mono text-sky-300">${esc(o.orderId)}</strong> • <strong class="text-ink">${esc(formatVnd(o.totalAmount || 0))}</strong> • Cọc <strong class="text-emerald-300">${esc(formatVnd(o.depositAmount || 0))}</strong>${rem > 0 ? ` • <strong class="text-amber-300">Còn ${esc(formatVnd(rem))}</strong>` : ' • ✅ Đủ'}</span>
+              <span class="font-mono text-[10px] text-muted">${esc(o.createdAt || '--')}</span>
+            </div>
+            <p class="text-[11px] text-muted">${esc(o.itemsSummary || o.status || '')}</p>
+          </div>`;
+        })
+        .join('');
+      const crmHtml = pastCrm
         .slice()
         .reverse()
-        .slice(0, 15)
+        .slice(0, 10)
         .map(
           (o) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule/60 bg-paper-2/70 px-2.5 py-1.5">
             <span><strong class="text-ink">${Number(o.items || 0)} SP</strong> • <strong class="text-accent">${esc(formatVnd(o.amount || 0))}</strong>${o.note ? ` <span class="text-muted">— ${esc(o.note)}</span>` : ''}</span>
@@ -5523,6 +5775,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           </div>`,
         )
         .join('');
+      crmHistList.innerHTML = ordHtml + crmHtml;
     }
 
     function renderCrmCampaignCheckboxes() {
@@ -5736,7 +5989,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
     }
 
-    function collectCrmPayload() {
+    function collectCrmPayload(sendOrderEmail = false) {
+      const filledItems = getFilledCrmOrderItems();
       return {
         isEditMode: crmState.isEditMode,
         customerCode: crmState.customerCode,
@@ -5747,9 +6001,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         birthMonth: (crmBirthMonthEl?.value || '').trim(),
         address: (crmAddressEl?.value || '').trim(),
         orderDraftId: crmState.orderDraftId,
+        orderId: crmState.orderId,
+        orderItems: filledItems,
         newOrderItems: Math.max(0, parseInt(crmOrderItemsEl?.value || '0', 10) || 0),
         newOrderAmount: Math.max(0, Math.round(Number(crmOrderAmountEl?.value || '0') || 0)),
+        depositAmount: Math.max(0, Math.round(Number(crmOrderDepositEl?.value || '0') || 0)),
+        orderStatus: crmOrderStatusEl?.value || 'Đã đặt cọc',
+        depositMethod: crmOrderMethodEl?.value || '',
+        dueDate: crmOrderDueDateEl?.value || '',
         newOrderNote: (crmOrderNoteEl?.value || '').trim(),
+        sendOrderEmail: Boolean(sendOrderEmail),
         enrollLuckyDraw: Boolean(crmEnrollLuckyEl?.checked && !crmState.alreadyLucky),
         enrollCampaignIds: Array.from(crmState.selectedCampaignIds).filter((cid) => !crmState.alreadyCampaignIds.has(cid)),
         complaintNote: (crmComplaintEl?.value || '').trim(),
@@ -5774,9 +6035,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     function saveCrmLocalDraft() {
       try {
-        const p = collectCrmPayload();
+        const p = collectCrmPayload(false);
         const hasAnything = Boolean(
-          p.name || p.phone || p.email || p.address || p.newOrderItems > 0 || p.newOrderAmount > 0 || p.complaintNote || p.customGifts.length > 0,
+          p.name || p.phone || p.email || p.address || p.orderItems.length > 0 || p.newOrderItems > 0 || p.newOrderAmount > 0 || p.depositAmount > 0 || p.complaintNote || p.customGifts.length > 0,
         );
         if (!hasAnything) {
           localStorage.removeItem(CRM_DRAFT_KEY);
@@ -5830,13 +6091,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }, 1200);
     }
 
-    async function triggerCrmSaveNow(isManual: boolean) {
+    async function triggerCrmSaveNow(isManual: boolean, forceSendEmail = false) {
       if (crmAutoSaveTimer !== null) {
         window.clearTimeout(crmAutoSaveTimer);
         crmAutoSaveTimer = null;
       }
 
-      const payload = collectCrmPayload();
+      const preCheckPayload = collectCrmPayload(false);
+      const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(preCheckPayload.email);
+      const hasOrderContent = Boolean(
+        preCheckPayload.orderItems.length > 0 || preCheckPayload.newOrderAmount > 0 || preCheckPayload.depositAmount > 0 || preCheckPayload.newOrderItems > 0,
+      );
+      const shouldSendEmail = Boolean(
+        hasValidEmail &&
+          hasOrderContent &&
+          (forceSendEmail || (isManual && Boolean(crmSendEmailEl?.checked) && !crmState.orderEmailAlreadySent)),
+      );
+      const payload = collectCrmPayload(shouldSendEmail);
       const check = canSyncCrmToCloud(payload);
       if (!check.ok) {
         setCrmSavePill('local_only');
@@ -5847,6 +6118,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         }
         return;
       }
+      if (forceSendEmail && !hasValidEmail) {
+        toast('⚠️ Khách chưa có địa chỉ Email hợp lệ — hệ thống vẫn sẽ lưu đơn vào hồ sơ khách hàng!');
+      }
 
       if (crmState.isSaving) {
         crmState.dirtyWhileSaving = true;
@@ -5856,8 +6130,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       crmState.isSaving = true;
       crmState.dirtyWhileSaving = false;
       crmState.isDirty = false;
-      setCrmSavePill('saving');
+      setCrmSavePill('saving', shouldSendEmail ? '⏳ Đang lưu đơn & gửi Email xác nhận...' : undefined);
       if (crmSaveNowBtn) crmSaveNowBtn.disabled = true;
+      if (crmSaveSendEmailBtn) crmSaveSendEmailBtn.disabled = true;
 
       try {
         const res = await callApi('qlUpsertCustomer', { data: payload });
@@ -5867,6 +6142,20 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           crmState.isEditMode = true;
           if (crmCodePill) crmCodePill.textContent = `🪪 ${savedCode}`;
           if (crmTitleEl) crmTitleEl.textContent = `Hồ sơ & Đơn mua — ${payload.name || savedCode}`;
+        }
+        if (res.orderId || res.order?.orderId) {
+          crmState.orderId = String(res.orderId || res.order?.orderId || '').trim();
+          if (crmOrderIdPill && crmState.orderId) {
+            crmOrderIdPill.textContent = `📦 ${crmState.orderId}`;
+            crmOrderIdPill.classList.remove('hidden');
+          }
+        }
+        if (res.orderEmailSent) {
+          crmState.orderEmailAlreadySent = true;
+          if (crmEmailSentBadge) {
+            crmEmailSentBadge.textContent = `✅ Đã gửi Email xác nhận lúc ${formatNowHms()}`;
+            crmEmailSentBadge.classList.remove('hidden');
+          }
         }
         if (payload.enrollLuckyDraw) {
           crmState.alreadyLucky = true;
@@ -5899,8 +6188,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           if (savedProf) {
             if (Array.isArray(savedProf.purchaseHistory)) {
               crmState.existingPurchaseHistory = savedProf.purchaseHistory.slice();
-              renderCrmPurchaseHistory();
             }
+            if (Array.isArray(savedProf.orders)) {
+              crmState.existingOrders = savedProf.orders.slice();
+            }
+            renderCrmPurchaseHistory();
             // Nhận lại số lượt đã dùng mới nhất từ Sheet, giữ nguyên thao tác nhân viên bấm thêm trong lúc đang lưu
             crmState.customGifts.forEach((g) => {
               const sent = payload.customGifts.find((x) => x.id === g.id);
@@ -5946,7 +6238,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           setCrmSavePill('saved', `🟢 Đã lưu${isManual ? ' (Ctrl+S)' : ''} • ${crmState.lastSavedAt}`);
         }
         if (isManual) {
-          toast(`🟢 Đã lưu hồ sơ ${payload.name || savedCode} (${savedCode}) lên Google Sheet!`);
+          const mailNote = res.orderEmailSent
+            ? ` • 📧 Đã gửi Email xác nhận đặt cọc tới ${payload.email}!`
+            : shouldSendEmail && res.orderEmailDetail
+              ? ` • ⚠️ Email: ${res.orderEmailDetail}`
+              : '';
+          toast(`🟢 Đã lưu hồ sơ ${payload.name || savedCode} (${savedCode})${crmState.orderId ? ` • Đơn ${crmState.orderId}` : ''}${mailNote}`);
         }
       } catch (err: any) {
         crmState.isDirty = true;
@@ -5958,6 +6255,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       } finally {
         crmState.isSaving = false;
         if (crmSaveNowBtn) crmSaveNowBtn.disabled = false;
+        if (crmSaveSendEmailBtn) crmSaveSendEmailBtn.disabled = false;
+        updateCrmEmailHint();
         if (crmState.dirtyWhileSaving) {
           crmState.dirtyWhileSaving = false;
           window.setTimeout(() => void triggerCrmSaveNow(false), 350);
@@ -5980,10 +6279,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       crmState = {
         isEditMode: Boolean(prof),
         customerCode: String(prof?.customerCode || '').trim().toUpperCase(),
-        baseItems: Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0),
-        baseAmount: Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0),
+        baseItems: Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0) + Math.max(0, Number(prof?.totalOrderItems ?? 0) || 0),
+        baseAmount: Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0) + Math.max(0, Number(prof?.totalOrderAmount ?? 0) || 0),
         orderDraftId: makeOrderDraftId(),
+        orderId: '',
+        orderItems: [makeEmptyCrmOrderItem()],
+        amountManuallyEdited: false,
+        itemsManuallyEdited: false,
+        orderEmailAlreadySent: false,
         existingPurchaseHistory: Array.isArray(prof?.purchaseHistory) ? prof.purchaseHistory.slice() : [],
+        existingOrders: Array.isArray(prof?.orders) ? prof.orders.slice() : [],
         alreadyLucky: Boolean(prof?.luckyDraw?.registered && !prof?.luckyDraw?.isExpired),
         alreadyCampaignIds: new Set<string>(
           Array.isArray(prof?.campaigns) ? prof.campaigns.map((c: any) => String(c.campaignId || '')).filter(Boolean) : [],
@@ -6015,11 +6320,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       if (crmTitleEl) {
         crmTitleEl.textContent = prof
-          ? `Cập nhật hồ sơ & Đơn mua — ${prof.name || prof.customerCode}`
-          : 'Nhập KH mới mua hàng & Quà tặng';
+          ? `Cập nhật hồ sơ & Đơn đặt cọc — ${prof.name || prof.customerCode}`
+          : 'Nhập KH mới mua hàng, Đặt cọc & Quà tặng';
       }
       if (crmCodePill) {
         crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';
+      }
+      if (crmOrderIdPill) {
+        crmOrderIdPill.textContent = '';
+        crmOrderIdPill.classList.add('hidden');
+      }
+      if (crmEmailSentBadge) {
+        crmEmailSentBadge.textContent = '';
+        crmEmailSentBadge.classList.add('hidden');
       }
 
       if (crmNameEl) crmNameEl.value = prof?.name || (!prof && !qIsPhone && !qIsEmail ? q : '');
@@ -6030,7 +6343,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmAddressEl) crmAddressEl.value = prof?.address || '';
       if (crmOrderItemsEl) crmOrderItemsEl.value = '0';
       if (crmOrderAmountEl) crmOrderAmountEl.value = '0';
+      if (crmOrderDepositEl) crmOrderDepositEl.value = '0';
+      if (crmOrderStatusEl) crmOrderStatusEl.value = 'Đã đặt cọc';
+      if (crmOrderMethodEl) crmOrderMethodEl.value = 'Chuyển khoản ngân hàng';
+      if (crmOrderDueDateEl) crmOrderDueDateEl.value = '';
       if (crmOrderNoteEl) crmOrderNoteEl.value = '';
+      if (crmSendEmailEl) crmSendEmailEl.checked = true;
       if (crmComplaintEl) crmComplaintEl.value = prof?.complaintNote || '';
 
       if (crmEnrollLuckyEl) {
@@ -6069,6 +6387,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmDraftBanner.classList.toggle('flex', hasRecoverable);
       }
 
+      renderCrmOrderItemsEditor();
       renderCrmCampaignCheckboxes();
       renderCrmCustomGiftsEditor();
       renderCrmPurchaseHistory();
@@ -6128,10 +6447,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       window.setTimeout(() => targetSearch?.focus({ preventScroll: true }), 180);
     });
 
-    crmSaveNowBtn?.addEventListener('click', () => void triggerCrmSaveNow(true));
+    crmSaveNowBtn?.addEventListener('click', () => void triggerCrmSaveNow(true, false));
+    crmSaveSendEmailBtn?.addEventListener('click', () => void triggerCrmSaveNow(true, true));
     crmForm?.addEventListener('submit', (e) => {
       e.preventDefault();
-      void triggerCrmSaveNow(true);
+      void triggerCrmSaveNow(true, false);
+    });
+    crmAddOrderItemBtn?.addEventListener('click', () => {
+      crmState.orderItems.push(makeEmptyCrmOrderItem());
+      renderCrmOrderItemsEditor();
+      const lastCode = crmOrderItemsListEl?.querySelector<HTMLInputElement>('[data-crm-oi-row]:last-child [data-crm-oi-f="code"]');
+      lastCode?.focus();
     });
     crmNewBtn?.addEventListener('click', () => {
       clearCrmLocalDraft();
@@ -6153,10 +6479,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (crmDobEl) crmDobEl.value = p.dob || '';
         if (crmBirthMonthEl) crmBirthMonthEl.value = p.birthMonth || '';
         if (crmAddressEl) crmAddressEl.value = p.address || '';
+        if (Array.isArray(p.orderItems) && p.orderItems.length > 0) {
+          crmState.orderItems = p.orderItems.map((it: any) => makeEmptyCrmOrderItem(it));
+        }
+        if (p.orderId) crmState.orderId = p.orderId;
         if (crmOrderItemsEl) crmOrderItemsEl.value = String(p.newOrderItems || 0);
         if (crmOrderAmountEl) crmOrderAmountEl.value = String(p.newOrderAmount || 0);
+        if (crmOrderDepositEl) crmOrderDepositEl.value = String(p.depositAmount || 0);
+        if (crmOrderStatusEl && p.orderStatus) crmOrderStatusEl.value = p.orderStatus;
+        if (crmOrderMethodEl && p.depositMethod) crmOrderMethodEl.value = p.depositMethod;
+        if (crmOrderDueDateEl && p.dueDate) crmOrderDueDateEl.value = p.dueDate;
         if (crmOrderNoteEl) crmOrderNoteEl.value = p.newOrderNote || '';
         if (crmComplaintEl) crmComplaintEl.value = p.complaintNote || '';
+        renderCrmOrderItemsEditor();
         if (crmEnrollLuckyEl && !crmState.alreadyLucky) crmEnrollLuckyEl.checked = Boolean(p.enrollLuckyDraw);
         if (Array.isArray(p.enrollCampaignIds)) {
           crmState.selectedCampaignIds = new Set(p.enrollCampaignIds);
@@ -6196,14 +6531,21 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (!hit) return;
       const typedItems = crmOrderItemsEl?.value || '0';
       const typedAmt = crmOrderAmountEl?.value || '0';
+      const typedDep = crmOrderDepositEl?.value || '0';
+      const typedOrderItems = crmState.orderItems.map((x) => ({ ...x }));
       const typedNote = crmOrderNoteEl?.value || '';
       const typedComplaint = crmComplaintEl?.value || '';
       const typedGifts = crmState.customGifts.slice();
 
       resetCrmFormState({ profile: hit, checkDraft: false });
-      // Giữ lại đơn mua mới / quà tay vừa kịp gõ nếu có!
+      // Giữ lại đơn mua mới / sản phẩm / tiền cọc / quà tay vừa kịp gõ nếu có!
+      if (typedOrderItems.some((x) => x.code || x.name || x.color || x.unitPrice > 0)) {
+        crmState.orderItems = typedOrderItems;
+        renderCrmOrderItemsEditor();
+      }
       if (crmOrderItemsEl && Number(typedItems) > 0) crmOrderItemsEl.value = typedItems;
       if (crmOrderAmountEl && Number(typedAmt) > 0) crmOrderAmountEl.value = typedAmt;
+      if (crmOrderDepositEl && Number(typedDep) > 0) crmOrderDepositEl.value = typedDep;
       if (crmOrderNoteEl && typedNote) crmOrderNoteEl.value = typedNote;
       if (crmComplaintEl && typedComplaint && !crmComplaintEl.value.includes(typedComplaint)) {
         crmComplaintEl.value = crmComplaintEl.value ? `${crmComplaintEl.value} | ${typedComplaint}` : typedComplaint;
@@ -6218,8 +6560,19 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       toast(`📥 Đã nạp hồ sơ ${hit.name} (${hit.customerCode}) — tiếp tục cộng dồn đơn mua & quà tặng!`);
     });
 
-    [crmNameEl, crmPhoneEl, crmEmailEl, crmAddressEl, crmOrderItemsEl, crmOrderAmountEl, crmOrderNoteEl, crmComplaintEl].forEach((el) => {
+    [crmNameEl, crmPhoneEl, crmEmailEl, crmAddressEl, crmOrderDepositEl, crmOrderNoteEl, crmComplaintEl].forEach((el) => {
       el?.addEventListener('input', onCrmFieldChanged);
+    });
+    crmOrderItemsEl?.addEventListener('input', () => {
+      crmState.itemsManuallyEdited = true;
+      onCrmFieldChanged();
+    });
+    crmOrderAmountEl?.addEventListener('input', () => {
+      crmState.amountManuallyEdited = true;
+      onCrmFieldChanged();
+    });
+    [crmOrderStatusEl, crmOrderMethodEl, crmOrderDueDateEl, crmSendEmailEl].forEach((el) => {
+      el?.addEventListener('change', onCrmFieldChanged);
     });
     crmDobEl?.addEventListener('input', () => {
       syncMonthFromDobInput();
@@ -6231,6 +6584,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-items-add]').forEach((b) => {
       b.addEventListener('click', () => {
         if (!crmOrderItemsEl) return;
+        crmState.itemsManuallyEdited = true;
         const cur = Math.max(0, parseInt(crmOrderItemsEl.value || '0', 10) || 0);
         crmOrderItemsEl.value = String(cur + Number(b.dataset.crmItemsAdd || '1'));
         onCrmFieldChanged();
@@ -6239,6 +6593,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-items-set]').forEach((b) => {
       b.addEventListener('click', () => {
         if (!crmOrderItemsEl) return;
+        crmState.itemsManuallyEdited = true;
         crmOrderItemsEl.value = String(Number(b.dataset.crmItemsSet || '0'));
         onCrmFieldChanged();
       });
@@ -6246,6 +6601,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-amt-add]').forEach((b) => {
       b.addEventListener('click', () => {
         if (!crmOrderAmountEl) return;
+        crmState.amountManuallyEdited = true;
         const cur = Math.max(0, Math.round(Number(crmOrderAmountEl.value || '0') || 0));
         crmOrderAmountEl.value = String(cur + Number(b.dataset.crmAmtAdd || '0'));
         onCrmFieldChanged();
@@ -6254,7 +6610,34 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-amt-set]').forEach((b) => {
       b.addEventListener('click', () => {
         if (!crmOrderAmountEl) return;
+        crmState.amountManuallyEdited = true;
         crmOrderAmountEl.value = String(Number(b.dataset.crmAmtSet || '0'));
+        onCrmFieldChanged();
+      });
+    });
+    crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-dep-pct]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!crmOrderDepositEl) return;
+        const pct = Number(b.dataset.crmDepPct || '0');
+        const total = Math.max(0, Math.round(Number(crmOrderAmountEl?.value || '0') || 0));
+        crmOrderDepositEl.value = String(Math.round((total * pct) / 100));
+        if (pct === 100 && crmOrderStatusEl && total > 0) crmOrderStatusEl.value = 'Đã thanh toán đủ & Giao';
+        else if (pct < 100 && crmOrderStatusEl && crmOrderStatusEl.value === 'Đã thanh toán đủ & Giao') crmOrderStatusEl.value = 'Đã đặt cọc';
+        onCrmFieldChanged();
+      });
+    });
+    crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-dep-add]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!crmOrderDepositEl) return;
+        const cur = Math.max(0, Math.round(Number(crmOrderDepositEl.value || '0') || 0));
+        crmOrderDepositEl.value = String(cur + Number(b.dataset.crmDepAdd || '0'));
+        onCrmFieldChanged();
+      });
+    });
+    crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-dep-set]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!crmOrderDepositEl) return;
+        crmOrderDepositEl.value = String(Number(b.dataset.crmDepSet || '0'));
         onCrmFieldChanged();
       });
     });
