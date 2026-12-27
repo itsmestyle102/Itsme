@@ -1,130 +1,134 @@
-# ITSME DTG Studio — CODE MAP (Đọc bản đồ này trước để nhảy thẳng đúng file & dòng)
+# ITSME DTG Studio — CODE MAP (Bản trong `Itsme/` — đường dẫn tính từ `Itsme/`)
 
-> **Lưu ý đường dẫn:** Nếu đang mở AI ở thư mục `Website-Itsme/` thì đường dẫn bắt đầu bằng `Itsme/src/...`. Nếu đang mở trực tiếp trong `Itsme/` thì bắt đầu bằng `src/...`.
-> **Stack (`Itsme/package.json`):** Chỉ cài `astro@^7`, `tailwindcss@^4.3`, `@tailwindcss/vite`, `tsx`, `typescript` (**KHÔNG** có Playwright/Puppeteer trong `node_modules` — không cần `ls node_modules`).
+> **Lưu ý đường dẫn (`cwd = Itsme/`):** Mọi file web bắt đầu bằng **`src/...`** (KHÔNG thêm `Itsme/` ở đầu!). Các thư mục ngang hàng ở ngoài dùng `../Google-Apps-Script/...`, `../Cloudflare-CDN/...`, `../Upload-Tools/...`.
+> **Stack (`package.json`):** Chỉ cài `astro@^7`, `tailwindcss@^4.3`, `@tailwindcss/vite`, `tsx`, `typescript` (**KHÔNG** có Playwright, Puppeteer hay `@cloudflare/workers-types` trong `node_modules` — không `ls node_modules`).
 
 ## 0. BẢNG ĐỊNH TUYẾN TRỌNG TÂM 3 HOSTING + PC TOOL (CHỐNG ĐỌC LAN MAN / TỐN TOKEN)
 
-| Nhóm công việc cần sửa | Nơi lưu / Chạy code | **CHỈ ĐỌC ĐÚNG ĐỊA CHỈ NÀY** | **BỎ QUA HOÀN TOÀN (KHÔNG QUÉT)** |
+| Nhóm công việc cần sửa / rà soát | Nơi lưu / Chạy code | **CHỈ ĐỌC ĐÚNG ĐỊA CHỈ NÀY** | **BỎ QUA HOÀN TOÀN (KHÔNG QUÉT)** |
 | :--- | :--- | :--- | :--- |
-| Giao diện Web, màu sắc, nút, chữ, 2D/3D/AR, giao diện `/admin` & `/ql` | **1. GitHub + Cloudflare Pages** (`itsme.style`) | Tra mục 1–2 bên dưới → mở đúng file trong `src/...` | `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/` |
-| Proxy ảnh Drive/R2, tốc độ `/config`, API đẩy R2, Email Relay Edge | **2. Cloudflare Worker + R2 + Cloudinary** (`img.itsme.style`) | `../Cloudflare-CDN/worker-gdrive-cache.js` & `wrangler.toml` | `src/...`, `../Google-Apps-Script/`, `../Upload-Tools/` |
-| Google Sheet (cột/tab), Bốc thăm, Khảo sát 230K, CRM, Đơn cọc, Drive, Email backend | **3. Google Apps Script + Sheet + Drive** | Đọc **`../Google-Apps-Script/GAS_MAP.md`** → mở đúng 1 file `.gs` (`00`→`13`) | `../Cloudflare-CDN/`, `../Upload-Tools/`, `src/...` *(trừ khi cần đồng bộ UI `/admin`)* |
-| Tool upload ảnh PC, tách nền, đồng bộ 3 kho ảnh, script deploy | **Công cụ máy tính (Local PC)** | Mục Upload PC bên dưới → đúng file trong `../Upload-Tools/` | `src/...`, `../Google-Apps-Script/`, `../Cloudflare-CDN/` |
+| Giao diện Web, màu sắc, nút, chữ, 2D/3D/AR, UI `/admin` & `/ql`, Pages Functions | **1. GitHub + Cloudflare Pages** (`itsme.style`) | File nhỏ: Mục 1 bên dưới.<br>File lớn (>100 KB): tra **`FRONTEND-MAP.md`** để lấy đúng dòng hàm/Tab rồi `Read` (`limit<=350`) | `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/` |
+| Proxy ảnh Drive/R2, tốc độ `/config`, API đẩy R2, Email Relay Edge | **2. Cloudflare Worker + R2 + Cloudinary** (`img.itsme.style`) | `../Cloudflare-CDN/worker-gdrive-cache.js` (454 dòng, 19 KB) & `../Cloudflare-CDN/wrangler.toml` | `src/...`, `../Google-Apps-Script/`, `../Upload-Tools/` |
+| Google Sheet (17 tab `00`→`16`), Bốc thăm, Khảo sát 230K, CRM, Đơn cọc, Drive, Email backend | **3. Google Apps Script + Sheet + Drive** (14 file `.gs`, **không còn `Code.gs`**) | Đọc **`../Google-Apps-Script/GAS_MAP.md` dòng `1–185`** (toàn cảnh 14 file + `doPost` + 17 Sheet) → `Grep` tên hàm trong `GAS_MAP.md` → mở **đúng 1 file `.gs`** | `../Cloudflare-CDN/`, `../Upload-Tools/`, `../Google-Apps-Script/backup_original/`, `src/...` *(trừ khi đồng bộ UI)* |
+| Tool upload ảnh PC, tách nền, đồng bộ 3 kho ảnh, script deploy & bản đồ code | **Công cụ máy tính (Local PC)** | Mục Upload PC bên dưới → đúng file trong `../Upload-Tools/` | `src/...`, `../Google-Apps-Script/`, `../Cloudflare-CDN/` |
+
+> **Cập nhật bản đồ tự động (0 lệch dòng):** Sau khi thêm/sửa hàm hoặc Tab trong 4 file `.astro` lớn, chạy `node ../Upload-Tools/update-code-maps.mjs` (0.5 giây) để làm mới `FRONTEND-MAP.md`.
 
 ---
 
-## 1. FILE CODE NHỎ & VỪA (< 100 KB — ĐỌC THOẢI MÁI TOÀN BỘ FILE KHI CẦN RÀ SOÁT KẾ HOẠCH)
+## 1. FILE CODE NHỎ & VỪA (< 100 KB — ĐỌC TRỌN VẸN KHI CẦN)
 
 ### Giao diện, Màu sắc, Theme, Nút bấm & Thanh nổi (Floating Docks)
-- `Itsme/src/styles/global.css` (243 dòng, 7 KB) — **Màu giao diện (`data-tone`), CSS variables `--paper`, `--ink`, `--accent`, `--rule`, button & utility classes** (các bảng màu `data-tone` tập trung quanh dòng 60–150).
-- `Itsme/src/components/ThemeDots.astro` (77 dòng, 3 KB) — **Bảng/nút tròn chọn màu giao diện `#itsme-tone-dots`**.
-- `Itsme/src/components/ThemeToggle.astro` (45 dòng, 2 KB) — Nút chuyển chế độ Sáng/Tối `#theme-toggle`.
-- `Itsme/src/components/AmbientWaves.astro` (284 dòng, 8 KB) — Hiệu ứng sóng nền động SVG (`#itsmeWaveGradA/B`) ăn theo màu giao diện.
-- `Itsme/src/components/FloatingPromoDock.astro` (491 dòng, 17 KB) — Thanh nổi Affiliate / KOL / Shopee / TikTok bên cạnh màn hình.
-- `Itsme/src/components/LuckyDraw.astro` (1,506 dòng, 66 KB) — Nút nổi + Modal Quay số trúng thưởng & tra cứu mã.
-- `Itsme/src/components/SurveyPopup.astro` (1,349 dòng, 55 KB) — Nút nổi `#itsme-survey-dock` + Popup Khảo sát khách hàng `#itsme-survey-modal`.
-- `Itsme/src/components/HeaderCategoryNav.astro` (335 dòng, 12 KB) — Thanh menu danh mục trên Header.
-- `Itsme/src/components/HeaderBrand.astro` (6 KB) — **Logo Itsme động + slogan đổi màu mỗi 5 giây** ở góc trên bên trái Header, bấm vào ra trang chủ.
-- `Itsme/src/components/SideArrow.astro` (180 dòng, 6 KB) — **Mũi tên mép trái** (luôn chỉ sang trái, nền trong suốt, mặc định cỡ mini 50% diện tích, bấm dấu cộng mới to) sang `/kho-hinh-in-2d` và quay về kho mẫu áo. Bật bằng prop `sideArrow="prints" | "shirts"` của `Layout.astro`; tự né các hộp nổi góc dưới trái.
+- `src/styles/global.css` (766 dòng, 25.1 KB) — Màu giao diện (`data-tone`), CSS variables `--paper`, `--ink`, `--accent`, `--rule`, thanh tiêu đề phân nhóm nổi bật `.adm-sec-bar` / `.adm-bar-*` cho `/admin` & `/ql`.
+- `src/components/ThemeDots.astro` (162 dòng, 5.2 KB) — Bảng nút tròn chọn màu giao diện `#itsme-tone-dots`.
+- `src/components/ThemeToggle.astro` (42 dòng, 1.9 KB) — Nút chuyển Sáng/Tối `#theme-toggle`.
+- `src/components/AmbientWaves.astro` (330 dòng, 10.3 KB) — Hiệu ứng sóng nền động SVG ăn theo màu giao diện.
+- `src/components/FloatingPromoDock.astro` (443 dòng, 17 KB) — Thanh nổi Affiliate / KOL / Shopee / TikTok bên cạnh màn hình.
+- `src/components/LuckyDraw.astro` (1,389 dòng, 66.3 KB) — Nút nổi + Modal Quay số trúng thưởng & tra cứu mã dự thưởng.
+- `src/components/SurveyPopup.astro` (1,248 dòng, 55.9 KB) — Nút nổi `#itsme-survey-dock` + Popup Khảo sát `#itsme-survey-modal`.
+- `src/components/HeaderCategoryNav.astro` (313 dòng, 12.3 KB) — Thanh menu danh mục trên Header.
+- `src/components/HeaderBrand.astro` (184 dòng, 8.2 KB) — Logo Itsme động + slogan đổi màu mỗi 5 giây góc trên trái Header.
+- `src/components/SideArrow.astro` (208 dòng, 7 KB) — Mũi tên mép trái sang `/kho-hinh-in-2d` và quay về kho mẫu áo (`sideArrow="prints" | "shirts"`).
 
-### Thư viện sản phẩm, Trang chi tiết & Trang công cụ
-- `Itsme/src/pages/index.astro` (1 KB) — Trang chủ (gọi `Layout` + `GalleryMasonry` + `CategoryFilters`).
-- `Itsme/src/components/GalleryMasonry.astro` (1,459 dòng, 64 KB) — Lưới sản phẩm masonry, tìm kiếm, sắp xếp, ghim đầu trang.
-- `Itsme/src/components/CategoryFilters.astro` (291 dòng, 10 KB) — Bộ lọc danh mục & style.
-- `Itsme/src/pages/image/[title].astro` (724 dòng, 29 KB) — Trang chi tiết 1 mẫu áo (gọi `ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
-- `Itsme/src/components/SubPicGallery.astro` (9 KB) & `ImageZoom.astro` (10 KB) — Thư viện ảnh phụ & zoom ảnh.
-- `Itsme/src/pages/bo-suu-tap.astro` (283 dòng, 13 KB) — Trang bộ sưu tập theo chủ đề.
-- `Itsme/src/pages/kho-hinh-in-2d.astro` (560 dòng, 23 KB) — **Trang Kho hình in 2D**: chỉ hình in tách riêng (`prints.json` + hình tải ở `/admin` Mục 2B), KHÔNG hiện ảnh áo; thẻ đầu tiên là `StudioCard`. Tim ghim / lùi cuối dùng chung danh sách ô B32 với trang chủ (`src/utils/pins.ts`), mở thẳng 1 hình bằng `?print=PRINT-015`.
-- `Itsme/src/pages/xem.astro` (371 dòng, 17 KB) — Trang xem nhanh theo mã / link ngắn.
-- `Itsme/src/pages/ql.astro` (325 dòng, 13 KB) — Trang quầy `/ql` (gọi `SurveyManagerSection` + `CounterCrmInlineForm`).
-- `Itsme/src/components/CounterCrmInlineForm.astro` (406 dòng, 23 KB) — Form CRM nhập khách mua hàng trực tiếp tại quầy.
-- `Itsme/src/pages/admin.astro` & `admin1.astro` (0.1 KB) — Cổng Admin chính & phụ (cùng render `AdminDashboard.astro`).
+### Thư viện sản phẩm, Trang chi tiết, SEO & Quản trị Quầy / Đơn cọc
+- `src/pages/index.astro` (33 dòng, 1.1 KB) — Trang chủ (`Layout` + `GalleryMasonry` + `CategoryFilters`).
+- `src/pages/category/[category].astro` (146 dòng, 5.1 KB) — Trang danh mục mẫu áo theo từng chủ đề menu.
+- `src/components/GalleryMasonry.astro` (1,113 dòng, 53.1 KB) — Lưới sản phẩm masonry, tìm kiếm, sắp xếp, ghim đầu trang, nền thẻ đổi 12 màu êm.
+- `src/components/CategoryFilters.astro` (266 dòng, 10.2 KB) — Bộ lọc danh mục & style.
+- `src/pages/image/[title].astro` (654 dòng, 28 KB) — Trang chi tiết 1 mẫu áo (`ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
+- `src/components/SubPicGallery.astro` (206 dòng, 8 KB) & `src/components/ImageZoom.astro` (314 dòng, 9.7 KB) — Thư viện ảnh phụ & zoom ảnh.
+- `src/pages/bo-suu-tap.astro` (267 dòng, 12.6 KB) — Trang bộ sưu tập theo chủ đề SEO.
+- `src/pages/kho-hinh-in-2d.astro` (597 dòng, 29.5 KB) — Trang Kho hình in 2D tách riêng (`prints.json` + Mục 2B `/admin`), mở thẳng bằng `?print=PRINT-015`.
+- `src/pages/xem.astro` (339 dòng, 17.1 KB) — Trang xem nhanh mẫu mới đăng theo mã `?code=...`.
+- `src/pages/sitemap.xml.ts` (57 dòng, 2.7 KB) & `src/pages/404.astro` (29 dòng, 1.5 KB) — Sitemap XML động & trang 404.
+- `src/pages/ql.astro` (298 dòng, 13.1 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`).
+- `src/components/CounterCrmInlineForm.astro` (547 dòng, 34.1 KB) — Form CRM nhập khách mới, mã mẫu, màu, tiền đặt cọc, còn lại & tự gửi email xác nhận cọc trên `/ql` và Tab CRM `/admin`.
+- `src/components/AdminOrdersPanel.astro` (340 dòng, 21.7 KB) + `src/utils/admin-orders.ts` (902 dòng, 42.2 KB) — Tab **3D: Đơn hàng & Cọc** trong `/admin` & `/admin1`, đồng bộ trực tiếp với **Sheet 16 (`16. Orders & Deposits`)** và hồ sơ CRM **Sheet 15** (`../Google-Apps-Script/12_crm_and_orders.gs`).
+- `src/components/AdminTooltip.astro` (103 dòng, 4 KB) — Tooltip hướng dẫn song ngữ trong `/admin`.
+- `src/pages/admin.astro` & `src/pages/admin1.astro` (5 dòng, 0.1 KB) — Cổng Admin chính & dự phòng (cùng gọi `AdminDashboard.astro`).
 
-### Xưởng hình in & Áo phôi 3D (mặc định ẨN, bật trong `/admin` → tab Kho 3 CDN → Mục 2B)
-- `Itsme/src/pages/tu-thiet-ke.astro` (987 dòng, 44 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, vùng in (trước, lưng, 2 tay, mũ hoodie), tối đa 8 hình dán tự do, lưu ảnh, gửi Zalo, nút quay lại + `ESC`.
-- `Itsme/src/components/DetailPrintSwapDock.astro` (898 dòng, 38 KB) — Hộp Đổi hình in / Áo phôi (mở ra mặc định là áo phôi cùng màu áo trong ảnh) trong trang chi tiết áo & `/xem`.
-- `Itsme/src/components/StudioCard.astro` — Thẻ "Tự chọn hình in ấn" `#gallery-custom-studio-card`, dùng chung cho trang chủ (`syncCustomStudioCard` trong `GalleryMasonry.astro`) và `/kho-hinh-in-2d`; chữ/ảnh/link do `updateStudioCard` trong `print-studio.ts`.
-- `Itsme/src/components/StudioPin.astro` — Bản thu nhỏ `#itsme-studio-pin` của thẻ trên, ghim góc trên bên trái khi khách lướt qua thẻ (trang kho áo + `/kho-hinh-in-2d`). Hình áo vẽ sẵn dùng chung: `StudioTeeArt.astro`.
-- `Itsme/src/components/AdminPrintStudioPanel.astro` (368 dòng) + `Itsme/src/utils/admin-print-studio.ts` (492 dòng, 24 KB) — Mục 2B của `/admin` & `/admin1`.
-- `Itsme/src/utils/garment-3d-studio.ts` (1368 dòng, 55 KB) — Bộ máy áo 3D (Three.js): đọc mẫu áo từ dòng `244`, shader chiếu hình in lên mọi mảnh vải từ dòng `357`, class `ItsmeGarment3DStudio` từ dòng `465`.
-- `Itsme/src/utils/garment-models.ts` — 32 mẫu phôi 3D (6 phôi gốc + 26 mẫu mở rộng: áo thun, hoodie, sweater, áo khoác, sơ mi, polo, ba lỗ, váy, túi tote): file, tác giả & giấy phép CC, vị trí ngực / lưng / đường may tay. File `.glb` + `CREDITS.md` nằm ở `Itsme/src/assets/garments/`.
-- `Itsme/src/utils/blank-order.ts` (thứ tự & ghim áo phôi, dùng chung 2D / 3D / admin) + `blank-arrange.ts` (nút "Sắp xếp phôi (Admin)" ngay trên danh sách, tự lưu bằng `adminSaveCustomPrintStudio`).
-- `Itsme/src/utils/print-fabric-blender.ts` (1,537 dòng, 60 KB) — Hòa hình in vào vải 2D, làm sạch hình in cũ, vẽ áo phôi 2D.
-- `Itsme/src/utils/print-studio.ts` (đọc cấu hình live, xem thử Admin, link quay lại), `print-library.ts` (kho hình in dùng chung), `prints.ts` (gộp `prints.json` + chỉnh sửa Admin), `print-swap-bridge.ts` (nối `ShirtInteractiveStudio` với hộp đổi hình), `print-code.mjs` (đọc mã `C1`, `51-C1`), `styles/print-studio.css`, `components/BlankGarmentIcons.astro`.
-- **Tìm kiếm & thói quen khách:** `Itsme/src/utils/smart-search.ts` (bộ tìm kiếm chung cho kho áo, hình in 2D, xưởng 3D; hiểu tên phong cách trong `data/styles.ts`), `style-suggest.ts` (hộp gợi ý phong cách dưới ô tìm), `track.ts` (gửi `search`, `style_pick`, `print_view`, `print_try`, `studio_pick`). `Code.gs`: `statsCounterHits_` (7041) + `saveTrackEvents_` (7201, gồm hàng chờ khi Sheet bận) cộng vào Sheet 14, `buildAnalyticsSummary_` (7270); Admin: khối `an-areas` ở Tab 3C.
-- Dữ liệu: `Itsme/src/data/prints.json`; mặc định `DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG` trong `site.ts` (dòng `748`).
-- PC: `Upload-Tools/lib/print-graphics.mjs` — phân loại ảnh chính / ảnh phụ `P` / ảnh in `C`.
+### Xưởng hình in & Áo phôi 3D (mặc định ẨN, bật ở `/admin` → Tab 1C → Mục 2B)
+- `src/pages/tu-thiet-ke.astro` (1,024 dòng, 49.8 KB) — Trang `/tu-thiet-ke` toàn màn hình: chọn phôi, màu vải, vùng in, tối đa 8 hình dán, lưu ảnh, gửi Zalo.
+- `src/components/DetailPrintSwapDock.astro` (874 dòng, 38.4 KB) — Hộp Đổi hình in / Áo phôi trong trang chi tiết áo & `/xem`.
+- `src/components/StudioCard.astro` (67 dòng), `StudioPin.astro` (169 dòng), `StudioTeeArt.astro` (328 dòng), `StudioBackdrop.astro` (89 dòng), `BlankGarmentIcons.astro` (63 dòng), `src/styles/print-studio.css` (178 dòng).
+- `src/components/AdminPrintStudioPanel.astro` (378 dòng, 18.3 KB) + `src/utils/admin-print-studio.ts` (573 dòng, 29.3 KB) — Mục 2B quản trị kho hình in & phôi 3D.
+- `src/utils/garment-3d-studio.ts` (1,269 dòng, 56.1 KB) & `src/utils/garment-models.ts` (549 dòng, 16.9 KB) — Engine Three.js chiếu hình in lên 32 mẫu phôi `.glb` (`src/assets/garments/` — file nhị phân `.glb`, không đọc dạng text).
+- `src/utils/print-fabric-blender.ts` (1,429 dòng, 58.6 KB) — Hòa hình in vào vải 2D & làm sạch hình in cũ.
+- `src/utils/blank-order.ts` (63 dòng), `blank-arrange.ts` (196 dòng), `print-studio.ts` (169 dòng), `print-library.ts` (195 dòng), `prints.ts` (110 dòng), `print-swap-bridge.ts` (61 dòng), `print-code.mjs` (45 dòng), `src/data/prints.json` (643 dòng, 15.9 KB).
 
-### Cấu hình, Logic & Tiện ích (`Itsme/src/config/`, `data/`, `utils/`)
-- `Itsme/src/config/site.ts` (33 KB) — Cấu hình trung tâm website (URL webhook Apps Script, R2 CDN, email `itsmestyle102@gmail.com`, Zalo, địa chỉ).
-- `Itsme/src/data/styles.ts` (19 KB) — Danh sách style / danh mục sản phẩm.
-- `Itsme/src/utils/readable-copy.ts` (9 KB) — **Chuẩn hóa xuống dòng tiếng Việt** (`formatReadableCopyHtml`, `formatVietnameseInlineHtml`, `protectVietnamesePhrasesHtml`).
-- `Itsme/src/utils/shirt-recolor-engine.ts` (36 KB) — Engine đổi màu vải áo trên Canvas (CHỈ GitHub + Cloudflare).
-- `Itsme/src/utils/cdn-failover.ts` (28 KB) & `cdn-health.ts` (4 KB) — Tự chuyển nguồn ảnh 3 nền tảng (R2 / Cloudinary / Drive).
-- `Itsme/src/utils/survey-schedule.ts` (14 KB) — Lịch bật/tắt chiến dịch khảo sát.
-- `Itsme/src/utils/birthday.ts` & `birthday-alert.ts` — So ngày sinh khách với hôm nay + thông báo sinh nhật góc dưới trái (`/ql`, `/admin`). Thẻ xanh nhấp nháy: `.svm-bday-card` trong `SurveyManagerSection.astro`.
-- `Itsme/src/utils/qr-print.ts` (21 KB), `email-media.ts` (11 KB), `url.ts` (12 KB), `seo-keywords.ts` (5 KB), `categories.ts`, `slug.ts`, `sort.ts`, `sub-pics.mjs`.
+### Cấu hình, Tìm kiếm, Tracking & Tiện ích (`src/config/`, `data/`, `utils/`)
+- `src/config/site.ts` (1,117 dòng, 42.8 KB — đã có chỉ mục đầy đủ 31 `export` trong `FRONTEND-MAP.md`) — URL Apps Script, R2 CDN, email `itsmestyle102@gmail.com`, Zalo, cấu hình mặc định.
+- `src/data/styles.ts` (461 dòng, 18.5 KB), `src/types.ts` (38 dòng), `src/content.config.ts` (33 dòng).
+- **Tìm kiếm & Tracking hành vi:** `src/utils/smart-search.ts` (241 dòng, 11.7 KB), `style-suggest.ts` (95 dòng, 3.7 KB), `track.ts` (45 dòng, 2.2 KB). Backend tương ứng nằm ở **`../Google-Apps-Script/07_marketing_and_analytics.gs`**: `statsCounterHits_` (dòng `344`), `saveTrackEvents_` (dòng `500`), `buildAnalyticsSummary_` (dòng `569`).
+- `src/utils/readable-copy.ts` (320 dòng, 9.6 KB) — Chuẩn hóa chống ngắt đôi từ ghép tiếng Việt.
+- `src/utils/shirt-recolor-engine.ts` (964 dòng, 36.2 KB) — Engine đổi màu vải áo trên Canvas.
+- `src/utils/cdn-failover.ts` (667 dòng, 27.9 KB) & `cdn-health.ts` (92 dòng, 3.5 KB) — Tự chuyển nguồn ảnh 3 CDN (R2 / Cloudinary / Drive).
+- `src/utils/survey-schedule.ts` (393 dòng, 15.2 KB), `birthday.ts` (29 dòng), `birthday-alert.ts` (75 dòng).
+- `src/utils/dblclick-reset.ts` (116 dòng, 3.9 KB — double-click/double-tap reset thanh trượt), `pins.ts` (29 dòng), `store-contact.mjs` (28 dòng), `qr-print.ts` (611 dòng, 21 KB), `email-media.ts` (271 dòng, 10.8 KB), `url.ts` (300 dòng, 11.9 KB), `seo-keywords.ts` (149 dòng, 5.2 KB), `categories.ts`, `slug.ts`, `sort.ts`, `sub-pics.mjs`.
 
-### Cloudflare Worker & Công cụ Upload PC
-- `Cloudflare-CDN/worker-gdrive-cache.js` (19 KB) & `wrangler.toml` — Cloudflare Worker proxy Drive/Edge API.
-- `Upload-Tools/sync-storage-providers.mjs` (34 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
-- `Upload-Tools/deploy-apps-script.mjs` — Tự kiểm tra cú pháp `Google-Apps-Script/Code.gs`, đẩy qua `clasp` (`Google-Apps-Script/.clasp.json` + `clasp-deploy.json`), cập nhật đúng URL Web App cũ và tự test API sống (`--check-only`, `--test-only`, `--pull-check`).
-- `Upload-Tools/upload-and-publish.mjs` (65 KB), `sync-folders.mjs` (7 KB), `process-images.py` (14 KB), `app/ItsmeManager.cs` (48 KB).
-
----
-
-## 2. SÁU FILE LỚN (> 100 KB — ĐỌC THEO VÙNG <= 350 DÒNG/LẦN, TRA ĐÚNG DÒNG BÊN DƯỚI)
-
-### A. `Itsme/src/layouts/Layout.astro` (~2,511 dòng, 117 KB)
-- `1–197`: Frontmatter, SEO/JSON-LD, `<html data-tone="sunny">`.
-- `198–352`: Inline `<script>` khởi tạo theme/tone sớm chống nháy sáng (chỉnh logic màu giao diện ở đây + `global.css`).
-- `353–543`: `<style is:global>` (keyframes Zalo/ticker, layout CSS chung).
-- `552–709`: `#itsme-announcement-bar` (Flash Sale bar) + `<header>` + `HeaderCategoryNav` + nút Theme.
-- `716–839`: `<footer>` `#itsme-site-footer` (email `itsmestyle102@gmail.com`, Zalo, địa chỉ — giữ hiển thị mọi màn hình).
-- `972–1087`: `#itsme-promo-toast` (Flash Sale toast nổi) + `#itsme-trust-ticker` (dòng thông báo tin cậy).
-- `1090–2511`: `<script>` xử lý live Edge Config, Flash Sale countdown, promo toast auto-tuck trên mobile, tracking, đổi theme/ngôn ngữ.
-
-### B. `Itsme/src/components/AdminDashboard.astro` (~10,860 dòng, 629 KB) — Dùng chung cho `/admin` & `/admin1`
-- `84–219`: Màn hình khóa mật khẩu (`#admin-login-screen`).
-- `220–677`: Khung Dashboard + **Tab 1: Tổng quan**.
-- `678–885`: **Tab 1A** (Khảo sát 230K & check-in) + **Tab 1B** (Ghim & Lùi cuối: 2 nút chọn trang `data-pin-page` = Trang chủ | Kho hình in 2D, vẽ bởi `renderPinPage`).
-- `886–1315`: **Tab 1C** (Công tắc 3 kho ảnh R2/Cloudinary/Drive + Studio 3D/AR & Màu vải). Mục 2B "Xưởng hình in & Áo phôi 3D" nằm ở file riêng `AdminPrintStudioPanel.astro` + `utils/admin-print-studio.ts`.
-- `1316–1528`: **Tab 1D** (Upload nhanh từ web lên Drive).
-- `1529–2149`: **Tab 2** (Quay số Lucky Draw, khóa `allowWinPublished`, bảng mẫu Email khách).
-- `2150–2754`: **Tab 3** (Marketing, SEO 3 tầng, từ đồng nghĩa) + **Tab 3B** (Link nổi Affiliate/KOL/Shopee/TikTok).
-- `2755–3026`: **Tab 3C** (Thống kê thông minh, AI Marketing Coach, UTM Builder).
-- `3027–3261`: **Tab 4** (Khách hàng & Archive) + **Tab 5** (Lịch sử quay số & Danh sách trúng thưởng).
-- `3262–3919`: **Tab 6** (Change-Pic, thay ảnh trên web, sửa style hàng loạt) + **Tab 7** (Sổ tay chủ shop).
-- `3920–4213`: Modals (Re-auth an toàn, Thêm/Sửa khách) + `<style>`.
-- `4214–10860`: `<script>` (`4719` Login, `4752` Render, `4892` Quick Upload, `5456` Pinned, `5763` 3-CDN/Studio, `5831` Health Check, `6326` Recolor History, `7848` Promo Links, `8250` Analytics/UTM, `8653` SEO, `8900` Customers, `9730` Save Handlers, `10089` Web Replace Image, `10384` Sub-Pics, `10572` Batch Style, `10737` Customer Modal).
-
-### C. `Itsme/src/components/SurveyManagerSection.astro` (~6,300 dòng, 303 KB)
-- `30–119`: Giao diện quầy `/ql` mặc định (bảo mật thông tin khách).
-- `120–387`: Khung cửa sổ Quản trị & Thống kê toàn màn hình (inline trên `/admin`, portal ra `document.body` trên `/ql`).
-- `388–530`: **Subtab 1** (Check-in quầy 1 chạm & bộ lọc).
-- `531–1232`: **Subtab 2** (Trình sửa chiến dịch & câu hỏi khảo sát 2 chiều).
-- `1233–1506`: **Subtab 3** (Lịch sử chiến dịch), **Subtab 4** (Nguồn tracking & sinh nhật), **Subtab 5** (Link & QR).
-- `1630–6300`: `<script>` (`1738` open/close Management Modal, `2727` Dòng quà + nút xác nhận từng món / tất cả, `3204` Thẻ khách, `4142` Dynamic Questions Editor, `5266` Phase 4 Inline Counter CRM & Auto-Save).
-
-### D. `Itsme/src/components/ShirtInteractiveStudio.astro` (~2,687 dòng, 123 KB)
-- `19–166`: Thanh chọn màu vải & nút mở Studio + nút Đổi hình in (`#studio-open-print-swap-btn`).
-- `167–264`: Bộ 3 bút chỉnh tay / Blur / Giữ hình in.
-- `265–364`: Thanh lưu/khôi phục màu vĩnh viễn (Admin) + gọi `<DetailPrintSwapDock />`.
-- `365–634`: Modal 3D Catwalk + Live Camera AR.
-- `635–2687`: `<script>` (`1258` Brush/Blur Studio, `1512` Admin Recolor Save, `1628` cầu nối `printSwapBridge` với hộp Đổi hình in, `1916` Three.js 3D Runway, `2398` MediaPipe Camera AR).
-
-### E. `../Google-Apps-Script/` (Đã tách thành 14 file `.gs` nhỏ gọn `< 87 KB` — Đọc `../Google-Apps-Script/GAS_MAP.md` đầu tiên!)
-- **Khi chỉ sửa giao diện Web / Cloudflare / Cloudinary (không đụng Sheet/Drive):** BỎ QUA hoàn toàn thư mục `../Google-Apps-Script/`.
-- **Khi cần sửa Sheet / Drive / Apps Script:** Đọc **`../Google-Apps-Script/GAS_MAP.md`** đầu tiên để nhảy thẳng vào đúng 1 trong 14 file (`00_config.gs` → `13_utils.gs`) và đúng hàm (tuyệt đối không đọc `backup_original/`). Sửa hàm hoặc cột Sheet xong phải cập nhật lại `GAS_MAP.md`, đồng bộ qua `node ../Upload-Tools/deploy-apps-script.mjs` (giữ nguyên Deployment ID & URL Web App).
-
-### F. `Itsme/src/data/gallery.json` (6,464 dòng, 196 KB)
-- Dữ liệu danh sách sản phẩm JSON. Tra cứu nhanh bằng 1 dòng `node -e` hoặc `Grep` (`head_limit<=30`), hoặc đọc từng đoạn `<= 120` dòng.
+### Cloudflare Worker & Công cụ PC (`../Cloudflare-CDN/`, `../Upload-Tools/`)
+- `../Cloudflare-CDN/worker-gdrive-cache.js` (454 dòng, 19 KB — đã có chỉ mục route trong `FRONTEND-MAP.md`) & `../Cloudflare-CDN/wrangler.toml`.
+- `../Upload-Tools/sync-storage-providers.mjs` (32.8 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
+- `../Upload-Tools/deploy-apps-script.mjs` (16.1 KB) — Kiểm tra cú pháp V8 toàn bộ 14 file `../Google-Apps-Script/*.gs`, đẩy qua `clasp push` + `clasp redeploy` (giữ nguyên Deployment ID & URL Web App) và chạy smoke-test API sống.
+- `../Upload-Tools/update-code-maps.mjs` — Tự quét và cập nhật chỉ mục dòng chính xác ra `FRONTEND-MAP.md` & `../FRONTEND-MAP.md`.
+- `../Upload-Tools/backup-project-to-drive.mjs` (8.3 KB), `upload-and-publish.mjs` (64.5 KB), `sync-folders.mjs` (6.7 KB), `process-images.py` (13.5 KB), `lib/print-graphics.mjs` (3 KB), `app/ItsmeManager.cs` (49.1 KB).
 
 ---
 
-## 3. THƯ MỤC / FILE RÁC & BÍ MẬT BỊ KHÓA (KHÔNG ĐỌC / KHÔNG QUÉT)
-- Ảnh gốc/tạm: `Image-upload/`, `Change-pic/`, `Sub-Pic/`, `Sub-Pic-Change-pic/`, `Processed-WebP-Temp/`, `Add-Link-pic-video/`
-- Build/Thư viện/Cache: `Itsme/dist/`, `Itsme/.astro/`, `Itsme/node_modules/`, `Itsme/yarn.lock`, `Upload-Tools/upload-manifest.json`, `Upload-Tools/sheet-seo-cache.json`, `Upload-Tools/__pycache__/`, `ITSME-Manager.exe`
-- Bí mật: `Upload-Tools/cloudinary.env`, `Upload-Tools/storage.env`, `Upload-Tools/pc-bridge.dat`
-- *(Ảnh chụp màn hình để debug giao diện ở ngoài thư mục ảnh sản phẩm hoặc thư mục tạm luôn được phép đọc bình thường.)*
+## 2. NĂM FILE LỚN (> 100 KB — TRA `FRONTEND-MAP.md` TRƯỚC, ĐỌC `limit <= 350` DÒNG/LẦN)
+
+> **Mẹo chống tốn token:** Toàn bộ **309 hàm JS/TS**, các Panel/Modal và danh sách `action` API của 4 file `.astro` bên dưới đã được liệt kê kèm **số dòng chính xác 100%** trong **`FRONTEND-MAP.md`** (ngay cùng thư mục này, chỉ 18.6 KB). Hãy đọc hoặc `Grep` trong `FRONTEND-MAP.md` trước khi `Read` file lớn!
+
+### A. `src/layouts/Layout.astro` (2,619 dòng, 120.5 KB)
+- `1–223`: Frontmatter, SEO/JSON-LD, `<head>`, `GTM-5QNN3HFS` + `gtag` inline (`163–168`).
+- `224–378`: Inline `<script>` khởi tạo theme/tone sớm chống nháy sáng.
+- `379–604`: `<style is:inline>` & `<style is:global>` (keyframes, layout CSS chung).
+- `605–741`: `#itsme-announcement-bar` (`605`) + `<header>` (`638`, `HeaderBrand`, `HeaderCategoryNav`, nút Theme).
+- `742–1001`: `<footer id="itsme-site-footer">` (`742`, email `itsmestyle102@gmail.com`, Zalo, địa chỉ) + Wishlist Modal.
+- `1002–1117`: `#itsme-promo-toast` (`1002`, Flash Sale toast nổi) + `#itsme-trust-ticker` (`1054`).
+- `1118–1188`: `<script define:vars>` khởi tạo `__ITSME_TRACK_INIT__` & `getUtmSource`.
+- `1189–2619`: `<script>` xử lý Edge Config, ghim/lùi mẫu Admin (`1300–1535`), auto-tuck hộp nổi (`1577`), Wishlist/Zalo (`1692–1919`), Marketing live (`1920`), nút thẻ & điều khiển (`2126–2619`).
+
+### B. `src/components/AdminDashboard.astro` (11,947 dòng, 673.9 KB) — Dùng chung cho `/admin` & `/admin1`
+- `1–221`: Frontmatter + Màn hình khóa mật khẩu (`#admin-login-screen` dòng `88`).
+- `222–683`: Khung Dashboard + **Tab 1: Tổng quan** (`data-adm-panel="overview"` dòng `465`).
+- `684–918`: **Tab 1A** Khảo sát 230K (`685`, đã ẩn form nhập khách trùng) + **Tab 1B** Ghim đầu & Lùi cuối (`690`, section Lùi cuối `823`).
+- `919–1348`: **Tab 1C** Công tắc 3 kho ảnh + Studio 3D/AR & Màu vải (`920`) + nhúng `AdminPrintStudioPanel` (Mục 2B).
+- `1349–1577`: **Tab 1D** Upload nhanh từ web lên Drive (`1350`).
+- `1578–2216`: **Tab 2** Quay số Lucky Draw, khóa `allowWinPublished`, bảng mẫu Email khách (`1579`).
+- `2217–2825`: **Tab 3** Marketing, SEO 3 tầng, từ đồng nghĩa (`2218`) + **Tab 3B** Link nổi Affiliate/KOL/Shopee/TikTok (`2720`).
+- `2826–3137`: **Tab 3C** Thống kê thông minh, AI Marketing Coach, UTM Builder (`2827`).
+- `3138–3332`: **Tab 3D** Đơn hàng & Đặt cọc (`3138`, gọi `AdminOrdersPanel` / Sheet 16) + **Tab 4** Khách hàng CRM (`3142`, Tra cứu 1 chạm & Thêm khách mới ở đầu Tab + bảng CRM tổng hợp).
+- `3333–4135`: **Tab 5** Lịch sử quay & Trúng thưởng (`3334`) + **Tab 6** Change-Pic, Thay ảnh web, Sửa style hàng loạt (`3479`) + **Tab 7** Sổ tay chủ shop (`3952`).
+- `4136–4430`: Modal Re-auth an toàn (`4138`, `#reauth-pw-input` dòng `4155`) + Modal Thêm/Sửa khách (`4170`) + `<style>` (`4394`).
+- `4431–11947`: `<script>` (tra đủ 139 hàm trong `FRONTEND-MAP.md`).
+
+### C. `src/components/SurveyManagerSection.astro` (6,903 dòng, 366.3 KB)
+- `30–123`: Giao diện quầy `/ql` mặc định (bảo mật thông tin khách + nhúng `CounterCrmInlineForm`).
+- `124–393`: Khung cửa sổ Quản trị & Thống kê toàn màn hình (inline trên `/admin`, portal ra `document.body` trên `/ql`).
+- `394–543`: **Subtab 1** Check-in quầy 1 chạm & bộ lọc (`data-svm-panel="checkin"`).
+- `544–1245`: **Subtab 2** Trình sửa chiến dịch & câu hỏi khảo sát 2 chiều (`data-svm-panel="config"`).
+- `1246–1525`: **Subtab 3** Lịch sử chiến dịch (`1247`), **Subtab 4** Nguồn tracking & sinh nhật (`1280`), **Subtab 5** Link & QR (`1402`).
+- `1526–1648`: `<style>` & `<style is:global>`.
+- `1649–6903`: `<script>` (tra đủ 97 hàm trong `FRONTEND-MAP.md`).
+
+### D. `src/components/ShirtInteractiveStudio.astro` (2,717 dòng, 120.7 KB)
+- `1–155`: Thanh chọn màu vải, nút mở Studio & nút Đổi hình in (`#studio-open-print-swap-btn`).
+- `156–349`: Bộ 3 bút chỉnh tay / Blur / Giữ hình in (`156`) + Thanh Admin lưu/khôi phục màu vĩnh viễn (`250`) + `<DetailPrintSwapDock />`.
+- `350–623`: Modal 3D Catwalk + Live Camera AR (`350`) + `<style>` (`548`).
+- `624–2717`: `<script>` (tra đủ 44 hàm trong `FRONTEND-MAP.md`).
+
+### E. `src/data/gallery.json` (6,464 dòng, 195.8 KB)
+- Dữ liệu danh sách sản phẩm JSON. Tra cứu nhanh bằng 1 dòng `node -e`, `Grep` (`head_limit<=30`), hoặc `Read` từng đoạn `limit <= 120` dòng.
+
+---
+
+## 3. BACKEND GOOGLE APPS SCRIPT (`../Google-Apps-Script/` — 14 FILE NHỎ `< 87 KB`)
+- **Không còn file `Code.gs` gộp chung!** Đọc `../Google-Apps-Script/GAS_MAP.md` dòng `1–185` (~4 nghìn token) để xem đủ 14 file, bảng `doPost` action và 17 Google Sheets (`00` → `16`, trong đó **Sheet 16 đã là `16. Orders & Deposits`**); dùng `Grep` tên hàm ngay trên `GAS_MAP.md` để nhảy thẳng vào đúng 1 file `.gs` (không đọc `backup_original/`).
+
+---
+
+## 4. THƯ MỤC / FILE RÁC, NHỊ PHÂN & BÍ MẬT BỊ KHÓA (KHÔNG ĐỌC / KHÔNG QUÉT)
+- Ảnh gốc/tạm & 3D binary: `../Image-upload/`, `../Change-pic/`, `../Sub-Pic/`, `../Sub-Pic-Change-pic/`, `../Processed-WebP-Temp/`, `../Add-Link-pic-video/`, `src/assets/garments/*.glb`, `*.mp4`, `*.mov`, `*.avi`, `*.mkv`, `*.webm`, `*.zip`, `*.exe`.
+- Build/Thư viện/Cache/Backup: `dist/`, `.astro/`, `node_modules/`, `yarn.lock`, `../Upload-Tools/upload-manifest.json`, `../Upload-Tools/sheet-seo-cache.json`, `../Upload-Tools/__pycache__/`, `../Google-Apps-Script/backup_original/`, `../ITSME-Manager.exe`.
+- Bí mật: `../Upload-Tools/cloudinary.env`, `../Upload-Tools/storage.env`, `../Upload-Tools/pc-bridge.dat`, mọi file `.env`.
