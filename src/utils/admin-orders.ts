@@ -394,6 +394,18 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
     updateEmailHint();
   }
 
+  /** The order form stays closed inside the customers tab until an order is created or edited */
+  function showForm() {
+    const card = $('ord-form-card');
+    card?.classList.remove('hidden');
+    card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function hideForm() {
+    $('ord-form-card')?.classList.add('hidden');
+    $('adm-orders-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function resetForm(prefillCustomer?: any) {
     if (editRowEl) editRowEl.value = '';
     if (editIdEl) editIdEl.value = '';
@@ -469,7 +481,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
 
     renderItemsEditor();
     refreshMoneyDisplay(false);
-    $('ord-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showForm();
   }
 
   function computeLocalStats(list: OrderRecord[]): OrderStats {
@@ -555,7 +567,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
 
     if (filtered.length === 0) {
       tableBodyEl.innerHTML =
-        '<tr><td colspan="6" class="px-4 py-8 text-center text-muted">Chưa có đơn đặt hàng nào khớp bộ lọc. Hãy lên đơn mới ở biểu mẫu phía trên!</td></tr>';
+        '<tr><td colspan="6" class="px-4 py-8 text-center text-muted">Chưa có đơn đặt hàng nào khớp bộ lọc. Bấm “Lên đơn cho khách cũ” hoặc nhập khách mới ở mục 2 phía trên!</td></tr>';
       return;
     }
 
@@ -839,6 +851,12 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
 
   resetBtn?.addEventListener('click', () => resetForm());
   openEmailTplBtn?.addEventListener('click', () => deps.onOpenEmailTemplate());
+  $('ord-open-form-btn')?.addEventListener('click', () => {
+    if (editIdEl?.value) resetForm(); // a new order must never overwrite the one last opened for editing
+    showForm();
+    quickPickInput?.focus({ preventScroll: true });
+  });
+  $('ord-close-form-btn')?.addEventListener('click', hideForm);
   searchInput?.addEventListener('input', renderKpisAndTable);
   filterStatusEl?.addEventListener('change', renderKpisAndTable);
 
@@ -940,6 +958,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
           : '';
       deps.toast(`✅ Đã lưu đơn ${oid} (${formatVndOrder(res?.order?.depositAmount || depositAmount)} cọc • còn ${formatVndOrder(res?.order?.remainingAmount || 0)})${mailMsg}`);
       resetForm();
+      hideForm();
     } catch (err: any) {
       deps.toast(`❌ ${err?.message || 'Không lưu được đơn hàng'}`);
     } finally {
@@ -962,7 +981,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
     openNewOrderForCustomer(customer: any) {
       populateCatalogDatalist();
       resetForm(customer);
-      $('ord-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showForm();
     },
     getOrders() {
       return orders;

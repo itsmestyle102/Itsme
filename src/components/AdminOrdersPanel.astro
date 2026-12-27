@@ -1,6 +1,7 @@
 ---
 /**
- * Tab Quản lý Đơn đặt hàng & Ghi chú Tiền đặt cọc (/admin & /admin1).
+ * Mục "3. Đơn hàng & Đặt cọc" nằm trong Tab Khách hàng (/admin & /admin1).
+ * Biểu mẫu lên đơn đóng sẵn: mở khi bấm "Lên đơn cho khách cũ", "Sửa" đơn, hoặc nút lên đơn ở bảng CRM.
  * - Tạo / sửa đơn đặt hàng (1 hoặc nhiều sản phẩm: mã SP, tên SP, màu sắc, size, SL, đơn giá, ghi chú in).
  * - Ghi chú tiền đặt cọc, hình thức cọc, tự tính số tiền còn lại thanh toán khi nhận hàng.
  * - Tự động gửi Email xác nhận đặt cọc khi khách có Email (mẫu Email #6 chỉnh được ở Tab Bốc thăm & Email).
@@ -9,10 +10,28 @@
 import AdminTooltip from './AdminTooltip.astro';
 ---
 
-<div data-adm-panel="orders" class="hidden w-full max-w-none space-y-8">
-  <div class="rounded-xl border border-sky-400/35 bg-sky-500/8 px-4 py-2.5 text-xs leading-relaxed text-muted">
-    <strong class="text-ink">💡 Tab Đơn đặt&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc dùng để làm&nbsp;gì?</strong>
-    Lên đơn đặt&nbsp;hàng, ghi&nbsp;chú tiền đặt&nbsp;cọc và số tiền còn&nbsp;lại khách thanh&nbsp;toán khi nhận&nbsp;hàng. Khi khách có <strong>Email</strong>, hệ&nbsp;thống <strong>tự&nbsp;động gửi Email xác&nbsp;nhận đặt&nbsp;cọc</strong> đầy&nbsp;đủ mã&nbsp;SP, màu&nbsp;sắc, giá&nbsp;cả, tổng&nbsp;tiền &amp; tiền còn&nbsp;lại, đồng&nbsp;thời <strong>tự tổng&nbsp;hợp thẳng vào hồ&nbsp;sơ từng khách&nbsp;hàng</strong> (Tab CRM &amp;&nbsp;Quầy <code>/ql</code>). Đồng&nbsp;bộ 2&nbsp;chiều với <strong>Sheet 16</strong>.
+<section
+  id="adm-orders-section"
+  aria-label="Đơn hàng và đặt cọc"
+  class="w-full max-w-none scroll-mt-24 space-y-4 rounded-2xl border-2 border-sky-400/50 bg-paper-2/85 p-4 shadow-lg sm:p-5"
+>
+  <div class="adm-sec-bar is-compact adm-bar-sky">
+    <div class="min-w-0">
+      <h2 class="adm-sec-bar-title font-display">📦 3. Đơn&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc (Sheet&nbsp;16)</h2>
+      <p class="mt-0.5 text-[11px] text-muted">
+        Theo&nbsp;dõi tiền cọc và tiền còn phải&nbsp;thu, chốt thu&nbsp;đủ, sửa đơn, gửi lại Email xác&nbsp;nhận cọc. Khách mới thì nhập ở mục&nbsp;2 phía&nbsp;trên.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="ord-list-count" class="rounded-full border border-sky-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-sky-300">0 đơn</span>
+      <button
+        id="ord-open-form-btn"
+        type="button"
+        class="cursor-pointer rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+      >
+        ➕ Lên đơn cho khách&nbsp;cũ
+      </button>
+    </div>
   </div>
 
   <!-- KPI Summary Strip -->
@@ -40,7 +59,7 @@ import AdminTooltip from './AdminTooltip.astro';
   </div>
 
   <!-- Create / Edit Order Form Card -->
-  <section id="ord-form-card" class="rounded-2xl border-2 border-sky-400/50 bg-paper-2/90 p-4 sm:p-5 space-y-5 shadow-lg">
+  <section id="ord-form-card" class="hidden scroll-mt-24 rounded-2xl border-2 border-sky-400/50 bg-paper-2/90 p-4 sm:p-5 space-y-5 shadow-lg">
     <div class="adm-sec-bar is-compact adm-bar-sky">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
@@ -77,6 +96,13 @@ import AdminTooltip from './AdminTooltip.astro';
           class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-amber-400 hover:text-amber-300"
         >
           ↺ Tạo đơn mới
+        </button>
+        <button
+          id="ord-close-form-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-red-400 hover:text-red-300"
+        >
+          ✕ Đóng
         </button>
       </div>
     </div>
@@ -287,7 +313,7 @@ import AdminTooltip from './AdminTooltip.astro';
               <p class="font-semibold text-ink">📋 Nội&nbsp;dung gửi khách &amp; lưu vào hồ&nbsp;sơ tổng&nbsp;hợp:</p>
               <p>• Mã&nbsp;đơn, Mã&nbsp;KH trọn&nbsp;đời, danh&nbsp;sách sản&nbsp;phẩm (mã&nbsp;SP, màu&nbsp;sắc, size, SL, giá)</p>
               <p>• <strong>Tổng giá&nbsp;trị đơn</strong> • <strong>Đã đặt&nbsp;cọc</strong> • <strong>Còn thanh&nbsp;toán khi nhận&nbsp;hàng</strong></p>
-              <p>• Tự cộng&nbsp;dồn vào <strong>Tab Khách&nbsp;hàng (CRM)</strong> &amp;&nbsp;thẻ tra&nbsp;cứu <strong>Quầy <code>/ql</code></strong></p>
+              <p>• Tự cộng&nbsp;dồn vào <strong>bảng Khách&nbsp;hàng (CRM)</strong> &amp;&nbsp;thẻ tra&nbsp;cứu <strong>Quầy <code>/ql</code></strong></p>
             </div>
           </div>
 
@@ -306,17 +332,7 @@ import AdminTooltip from './AdminTooltip.astro';
   </section>
 
   <!-- Orders List & Filterable Table -->
-  <section class="rounded-2xl border-2 border-indigo-400/45 bg-paper-2/85 p-4 sm:p-5 space-y-4 shadow-lg">
-    <div class="adm-sec-bar is-compact adm-bar-indigo">
-      <div>
-        <h2 class="adm-sec-bar-title font-display">
-          📋 Danh&nbsp;sách Tổng Đơn đặt&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc (Sheet 16)
-        </h2>
-        <p class="mt-0.5 text-[11px] text-muted">Tìm theo Mã đơn, SĐT, Tên khách, Mã SP, màu sắc • Bấm chốt thu đủ hoặc gửi lại Email xác nhận cọc 1 chạm.</p>
-      </div>
-      <span id="ord-list-count" class="rounded-full border border-indigo-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-indigo-300">0 đơn</span>
-    </div>
-
+  <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
         <input
@@ -362,5 +378,5 @@ import AdminTooltip from './AdminTooltip.astro';
         <tbody id="ord-table-body" class="divide-y divide-rule/60 bg-paper-2/40"></tbody>
       </table>
     </div>
-  </section>
-</div>
+  </div>
+</section>

@@ -1780,6 +1780,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       // Ctrl + S / Cmd + S: Instant Save in Inline CRM Section (or Survey Config tab!)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (document.getElementById('ord-form-card')?.contains(document.activeElement)) {
+          e.preventDefault();
+          document.getElementById('ord-save-btn')?.click();
+          return;
+        }
         const focusInCrm = Boolean(crmSection && document.activeElement && crmSection.contains(document.activeElement));
         const cfgPanel = mgmtScope.querySelector<HTMLElement>('[data-svm-panel="config"]');
         const isCfgVisible = Boolean(cfgPanel && !cfgPanel.classList.contains('hidden'));
