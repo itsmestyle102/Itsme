@@ -105,21 +105,9 @@
 - `365–634`: Modal 3D Catwalk + Live Camera AR.
 - `635–2687`: `<script>` (`1258` Brush/Blur Studio, `1512` Admin Recolor Save, `1628` cầu nối `printSwapBridge` với hộp Đổi hình in, `1916` Three.js 3D Runway, `2398` MediaPipe Camera AR).
 
-### E. `Google-Apps-Script/Code.gs` (~14,630 dòng, 673 KB) — Backend Google Sheets
-- `1–624`: Hằng số, tên các Sheet, ô cấu hình `ADMIN_SYNC_CELLS`, cấu hình mặc định.
-- `625–1051`: Menu Google Sheets (`onOpen` `629`) & hàm khởi tạo/nâng cấp hệ thống.
-- `1052–1501`: **`doGet(e)` (`1056`) & `doPost(e)` (`1088`)** — bảng điều hướng mọi API!
-- `1502–2560`: Xác thực Admin (`1553`) & Admin API handlers (`1654` `buildAdminFullState_`).
-- `2561–3149`: Cầu nối PC Change-Pic (`2561`), Đăng ký khách + mã (`2716`), Quay số hàng tuần (`2932`).
-- `3150–3942`: Đọc cấu hình công khai (`3150`), Tự tách file chống nặng (`3595`), Quét khách đa file (`3669`).
-- `3943–4873`: Gửi Email mã dự thưởng, sinh nhật, trúng thưởng, test email.
-- `4874–6598`: Khởi tạo Sheet, Quick Upload Drive (`5233`), Replace Image (`5439`), Recolor (`5775`), Categories (`6055`).
-- `6599–7575`: Promo/KOL Links (`6660`), Flash Sale (`6882`), Web Copy (`6932`), Analytics Tracking (`6952–7540`; các số dòng phía sau trong bảng này lệch thêm khoảng 220).
-- `7576–8411`: Ghim đầu trang (`8056`), 5 folder Drive, Sub-Pic (`7638–7955`, đọc tên file `7652`), nút menu Sheet.
-- `8412–9371`: Đẩy Cloudflare R2 Edge Config (`8619`), Lưu Storage (`8633`), Health Check 3 CDN (`8672`), Upload từ PC lên Drive (`9037`), Studio Config (`9106`), **Xưởng hình in & Áo phôi 3D (`9166–9300`, ô `B65:B69`)**.
-- `9372–9688`: Hàm tiện ích chung.
-- `9689–13869`: Toàn bộ hệ thống **Khảo sát 230K**, đa chiến dịch, `/ql`, `handleSurveySubmission_` (`12591`), claim quà từng món / tất cả (`13105`, `13407`), chốt quà theo khách (`10616`), lưu cấu hình khảo sát (`13742`).
-- `13870–14630`: Giai đoạn 4 — CRM khách tại quầy, quà tặng tay nhiều lần & Auto-Save.
+### E. `../Google-Apps-Script/` (Đã tách thành 14 file `.gs` nhỏ gọn `< 87 KB` — Đọc `../Google-Apps-Script/GAS_MAP.md` đầu tiên!)
+- **Khi chỉ sửa giao diện Web / Cloudflare / Cloudinary (không đụng Sheet/Drive):** BỎ QUA hoàn toàn thư mục `../Google-Apps-Script/`.
+- **Khi cần sửa Sheet / Drive / Apps Script:** Đọc **`../Google-Apps-Script/GAS_MAP.md`** đầu tiên để nhảy thẳng vào đúng 1 trong 14 file (`00_config.gs` → `13_utils.gs`) và đúng hàm (tuyệt đối không đọc `backup_original/`). Sửa hàm hoặc cột Sheet xong phải cập nhật lại `GAS_MAP.md`, đồng bộ qua `node ../Upload-Tools/deploy-apps-script.mjs` (giữ nguyên Deployment ID & URL Web App).
 
 ### F. `Itsme/src/data/gallery.json` (6,464 dòng, 196 KB)
 - Dữ liệu danh sách sản phẩm JSON. Tra cứu nhanh bằng 1 dòng `node -e` hoặc `Grep` (`head_limit<=30`), hoặc đọc từng đoạn `<= 120` dòng.
