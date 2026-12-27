@@ -7,6 +7,13 @@
  */
 import { getCollection } from 'astro:content';
 
+interface Props {
+  showTopDivider?: boolean;
+  headingPrefix?: string;
+}
+
+const { showTopDivider = true, headingPrefix = '' } = Astro.props;
+
 const galleryCol = await getCollection('gallery');
 const productCodes = galleryCol
   .map((item) => item.data.title || item.id)
@@ -14,31 +21,33 @@ const productCodes = galleryCol
   .slice(0, 600);
 ---
 
-<!-- Wide gap + labelled divider: keeps "nhập KH mới" clearly apart from the "tra cứu KH" block above (/ql, /admin, /admin1) -->
-<div class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
-  <span class="h-px flex-1 bg-emerald-500/50"></span>
-  <span class="rounded-full border border-emerald-500/50 bg-emerald-500/12 px-4 py-1.5 text-center text-xs font-bold text-emerald-300 sm:text-sm">
-    ➕ Thêm khách&nbsp;hàng&nbsp;mới
-  </span>
-  <span class="h-px flex-1 bg-emerald-500/50"></span>
-</div>
+<!-- Wide gap + labelled divider: keeps "nhập KH mới" clearly apart from the "tra cứu KH" block above (/ql) -->
+{showTopDivider && (
+  <div class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
+    <span class="h-px flex-1 bg-emerald-500/50"></span>
+    <span class="rounded-full border-2 border-emerald-400/65 bg-emerald-500/18 px-4 py-1.5 text-center text-xs font-extrabold text-emerald-300 shadow sm:text-sm">
+      ➕ Thêm khách&nbsp;hàng&nbsp;mới
+    </span>
+    <span class="h-px flex-1 bg-emerald-500/50"></span>
+  </div>
+)}
 
 <section
   id="svm-crm-section"
   aria-label="Nhập thông tin khách hàng mới mua hàng, đặt cọc và quà tặng tay"
-  class="w-full max-w-none scroll-mt-24 rounded-2xl border-2 border-emerald-400/45 bg-paper-2/95 shadow-xl overflow-hidden"
+  class="w-full max-w-none scroll-mt-24 rounded-2xl border-2 border-emerald-400/55 bg-paper-2/95 shadow-xl overflow-hidden"
 >
-  <!-- Top Action & Green Auto-Save Status Bar -->
-  <div class="flex w-full flex-wrap items-center justify-between gap-2.5 border-b border-emerald-400/35 bg-emerald-500/8 px-3.5 py-3 sm:px-5">
-    <div class="min-w-0 space-y-0.5">
+  <!-- Top Action & Green Auto-Save Status Bar (Prominent Colored Header Bar) -->
+  <div class="adm-sec-bar is-flush adm-bar-emerald px-3.5 py-3.5 sm:px-5">
+    <div class="min-w-0 space-y-1">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-lg sm:text-xl" aria-hidden="true">🛍️</span>
-        <h2 id="svm-crm-modal-title" class="font-display text-base font-semibold text-ink sm:text-lg">
-          Nhập KH mới mua&nbsp;hàng, Đặt&nbsp;cọc &amp;&nbsp;Quà&nbsp;tặng tay
+        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/55 bg-emerald-500/20 text-lg" aria-hidden="true">🛍️</span>
+        <h2 id="svm-crm-modal-title" class="adm-sec-bar-title font-display">
+          {headingPrefix ? `${headingPrefix} ` : ''}Thêm khách&nbsp;hàng mới — Mua&nbsp;hàng, Đặt&nbsp;cọc &amp;&nbsp;Quà&nbsp;tặng
         </h2>
         <span
           id="svm-crm-code-pill"
-          class="rounded-full border border-accent/50 bg-accent/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-accent"
+          class="rounded-full border border-accent/55 bg-paper/90 px-2.5 py-0.5 font-mono text-[11px] font-bold text-accent"
         >
           🪪 Mã KH tạo tự&nbsp;động
         </span>
@@ -47,8 +56,8 @@ const productCodes = galleryCol
           class="hidden rounded-full border border-sky-400/55 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-sky-300"
         ></span>
       </div>
-      <p class="copy-readable text-[11px] text-muted">
-        Nhập thông&nbsp;tin khách, sản&nbsp;phẩm (mã&nbsp;SP, màu&nbsp;sắc, size, giá), tiền đặt&nbsp;cọc — tự gửi Email xác&nbsp;nhận cọc &amp; tự tổng&nbsp;hợp vào hồ&nbsp;sơ khách&nbsp;hàng.
+      <p class="copy-readable text-[11.5px] text-muted">
+        Nhập thông&nbsp;tin khách, sản&nbsp;phẩm (mã&nbsp;SP, màu&nbsp;sắc, size, giá), tiền đặt&nbsp;cọc &amp; số tiền còn&nbsp;lại — tự gửi Email xác&nbsp;nhận cọc &amp; tự tổng&nbsp;hợp vào hồ&nbsp;sơ khách&nbsp;hàng.
       </p>
     </div>
 
@@ -154,17 +163,17 @@ const productCodes = galleryCol
       </button>
     </div>
 
-    <!-- Main Full-Width 2-Column Responsive Workspace -->
-    <form id="svm-crm-form" class="grid grid-cols-1 gap-4 xl:grid-cols-12" novalidate>
+    <!-- Main Full-Width 2-Column Responsive Workspace (Generous group spacing + Prominent colored headers) -->
+    <form id="svm-crm-form" class="grid grid-cols-1 gap-6 xl:grid-cols-12" novalidate>
       <!-- LEFT COLUMN: Customer Info + Product Order & Deposit Entry -->
-      <div class="space-y-4 xl:col-span-7">
+      <div class="space-y-6 xl:col-span-7">
         <!-- Card 1: Thông tin Khách hàng (chuyển xanh nhấp nháy khi hôm nay là sinh nhật khách) -->
-        <div id="svm-crm-info-card" class="rounded-2xl border border-rule bg-paper/75 p-4 sm:p-5 space-y-3.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-display text-sm font-bold text-ink sm:text-base">
+        <div id="svm-crm-info-card" class="rounded-2xl border-2 border-sky-400/40 bg-paper/80 p-4 sm:p-5 space-y-3.5 shadow-sm">
+          <div class="adm-sec-bar is-sub adm-bar-sky">
+            <h3 class="adm-sec-bar-title font-display">
               👤 1. Thông&nbsp;tin Khách&nbsp;hàng
             </h3>
-            <span class="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+            <span class="rounded-full border border-emerald-500/45 bg-paper/85 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
               🛡️ Cộng&nbsp;dồn an&nbsp;toàn — không xóa data cũ
             </span>
           </div>
@@ -265,17 +274,17 @@ const productCodes = galleryCol
         </div>
 
         <!-- Card 2: Ghi nhận Sản phẩm, Đơn hàng & Tiền đặt cọc lần này -->
-        <div class="rounded-2xl border-2 border-amber-400/50 bg-amber-400/8 p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="rounded-2xl border-2 border-amber-400/55 bg-amber-400/6 p-4 sm:p-5 space-y-4 shadow-sm">
+          <div class="adm-sec-bar is-sub adm-bar-amber">
             <div>
-              <h3 class="font-display text-sm font-bold text-ink sm:text-base">
+              <h3 class="adm-sec-bar-title font-display">
                 🛒 2. Đơn mua&nbsp;hàng, Chi&nbsp;tiết Sản&nbsp;phẩm &amp;&nbsp;Tiền đặt&nbsp;cọc
               </h3>
-              <p class="text-[11px] text-muted">
+              <p class="mt-0.5 text-[11px] text-muted">
                 Điền mã&nbsp;SP, màu&nbsp;sắc, size, giá &amp;&nbsp;tiền cọc → tự tính số tiền còn&nbsp;lại khi nhận&nbsp;hàng &amp; tổng&nbsp;hợp vào hồ&nbsp;sơ khách.
               </p>
             </div>
-            <span id="svm-crm-cumulative-preview" class="rounded-full border border-amber-400/45 bg-paper px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+            <span id="svm-crm-cumulative-preview" class="rounded-full border border-amber-400/55 bg-paper px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
               Tích lũy: 0 SP • 0 đ
             </span>
           </div>
@@ -322,9 +331,19 @@ const productCodes = galleryCol
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label for="svm-crm-order-amount" class="block text-xs font-semibold text-ink">
-                  Tổng giá&nbsp;trị đơn (VNĐ)
-                </label>
+                <div class="flex items-center gap-2">
+                  <label for="svm-crm-order-amount" class="block text-xs font-semibold text-ink">
+                    Tổng giá&nbsp;trị đơn (VNĐ)
+                  </label>
+                  <button
+                    id="svm-crm-recalc-from-items-btn"
+                    type="button"
+                    title="Tính lại Tổng SP và Tổng tiền từ các dòng sản phẩm ở trên"
+                    class="cursor-pointer text-[10.5px] font-semibold text-sky-300 underline hover:opacity-80"
+                  >
+                    Tự cộng SP
+                  </button>
+                </div>
                 <span id="svm-crm-order-amount-fmt" class="font-mono text-xs font-bold text-accent">0 đ</span>
               </div>
               <input
@@ -472,12 +491,14 @@ const productCodes = galleryCol
       </div>
 
       <!-- RIGHT COLUMN: Campaign / Lucky Draw Checkboxes + Complaint Note + Manual Multi-Use Gifts -->
-      <div class="space-y-4 xl:col-span-5">
+      <div class="space-y-6 xl:col-span-5">
         <!-- Card 3: Tích chọn Quà Chiến dịch & Bốc thăm có sẵn -->
-        <div class="rounded-2xl border border-rule bg-paper/75 p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-sm font-bold text-ink sm:text-base">
-            🎟️ 3. Tích chọn Quà Chiến&nbsp;dịch &amp;&nbsp;Bốc&nbsp;thăm có&nbsp;sẵn
-          </h3>
+        <div class="rounded-2xl border-2 border-cyan-400/40 bg-paper/80 p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="adm-sec-bar is-sub adm-bar-cyan">
+            <h3 class="adm-sec-bar-title font-display">
+              🎟️ 3. Tích chọn Quà Chiến&nbsp;dịch &amp;&nbsp;Bốc&nbsp;thăm có&nbsp;sẵn
+            </h3>
+          </div>
 
           <!-- Lucky Draw Checkbox -->
           <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-sky-400/40 bg-sky-500/8 p-3 transition-colors hover:border-sky-400/70">
@@ -503,10 +524,12 @@ const productCodes = galleryCol
         </div>
 
         <!-- Card 4: Ghi chú Khiếu nại / Lưu ý CSKH Đặc biệt -->
-        <div class="rounded-2xl border border-rose-400/40 bg-rose-500/6 p-4 sm:p-5 space-y-2">
-          <label for="svm-crm-complaint-note" class="block font-display text-sm font-bold text-rose-200 sm:text-base">
-            ⚠️ 4. Ghi&nbsp;chú Khiếu&nbsp;nại / Lưu&nbsp;ý CSKH đặc&nbsp;biệt
-          </label>
+        <div class="rounded-2xl border-2 border-rose-400/45 bg-rose-500/6 p-4 sm:p-5 space-y-2.5 shadow-sm">
+          <div class="adm-sec-bar is-sub adm-bar-rose">
+            <label for="svm-crm-complaint-note" class="adm-sec-bar-title block font-display">
+              ⚠️ 4. Ghi&nbsp;chú Khiếu&nbsp;nại / Lưu&nbsp;ý CSKH đặc&nbsp;biệt
+            </label>
+          </div>
           <textarea
             id="svm-crm-complaint-note"
             rows="2"
@@ -516,13 +539,13 @@ const productCodes = galleryCol
         </div>
 
         <!-- Card 5: Quà tặng riêng thêm bằng tay (kèm số lần sử dụng!) -->
-        <div class="rounded-2xl border border-purple-400/45 bg-purple-500/8 p-4 sm:p-5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="rounded-2xl border-2 border-purple-400/50 bg-purple-500/8 p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="adm-sec-bar is-sub adm-bar-purple">
             <div>
-              <h3 class="font-display text-sm font-bold text-purple-200 sm:text-base">
+              <h3 class="adm-sec-bar-title font-display">
                 ✨ 5. Quà&nbsp;tặng riêng thêm bằng&nbsp;tay (Kèm số&nbsp;lần sử&nbsp;dụng)
               </h3>
-              <p class="copy-readable text-[11px] text-muted">
+              <p class="copy-readable mt-0.5 text-[11px] text-muted">
                 VD: <strong class="text-ink">Voucher giảm 100% × 2&nbsp;lần</strong> — lễ&nbsp;tân bấm trừ từng&nbsp;lần ngay trên thẻ khách (<code class="text-accent">0/2 → 1/2 → 2/2</code>).
               </p>
             </div>

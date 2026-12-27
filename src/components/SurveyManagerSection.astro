@@ -33,8 +33,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <!-- Sticky Top Parallel Counter Search Box + Live Parallel Results (ALWAYS unobstructed while scrolling down to enter a new customer!) -->
       <div
         id="svm-ql-search-box"
-        class="sm:sticky sm:top-[64px] z-20 rounded-2xl border-2 border-amber-400/60 bg-paper-2/96 p-3.5 shadow-xl backdrop-blur-md sm:p-4 space-y-2"
+        class="sm:sticky sm:top-[64px] z-20 rounded-2xl border-2 border-amber-400/65 bg-paper-2/96 p-3.5 shadow-xl backdrop-blur-md sm:p-4 space-y-2.5"
       >
+        <div class="adm-sec-bar is-compact adm-bar-amber !mb-2 !py-2">
+          <span class="adm-sec-bar-title text-xs sm:text-sm">🔎 Tra cứu Khách&nbsp;hàng 1&nbsp;chạm tại&nbsp;Quầy</span>
+          <span class="rounded-full border border-emerald-500/45 bg-paper/85 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">🛡️ Bảo&nbsp;mật Quầy</span>
+        </div>
         <div class="relative">
           <span
             class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl sm:text-2xl"
@@ -157,17 +161,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <div class={isQl ? 'w-full max-w-none flex-1 overflow-y-auto px-2.5 py-3 sm:px-4 lg:px-6 space-y-4' : 'w-full max-w-none space-y-4'}>
   <div data-svm-data-warnings class="copy-readable hidden rounded-2xl border-2 border-red-500/60 bg-red-500/12 px-4 py-3 text-xs text-red-200 sm:text-sm"></div>
 
-  <!-- Top Action, Campaign Selector & Status Strip -->
-  <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-400/8 p-3.5 sm:p-4">
-    <div class="min-w-0 flex-1 space-y-1.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="font-display text-lg font-semibold text-ink sm:text-xl">
-          🎁 Quản lý Khảo sát &amp; Đối chiếu Quầy
-          <AdminTooltip
-            vi="Quản lý toàn bộ chiến dịch khảo sát nhận quà, tra cứu 1 chạm khi khách ghé quầy (theo SĐT/Tên/Mã KH), sửa câu hỏi, chỉnh % giảm giá, tạo mã QR in Standee 300 DPI và kiểm tra khách trúng Bốc thăm!"
-            en="Manage survey campaigns, 1-tap counter check-in, edit questions & discounts, print 300 DPI QR codes, and cross-check Lucky Draw winners."
-          />
-        </h2>
+  <!-- Top Action, Campaign Selector & Status Strip (Prominent Colored Header Bar) -->
+  <div class="rounded-2xl border-2 border-amber-400/50 bg-paper-2/90 p-4 sm:p-5 space-y-3 shadow-md">
+    <div class="adm-sec-bar is-compact adm-bar-amber !mb-0 flex-wrap items-center justify-between gap-2.5">
+      <div class="min-w-0 flex-1 space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="adm-sec-bar-title font-display text-lg sm:text-xl">
+            🎁 Quản lý Khảo sát &amp; Chiến&nbsp;dịch Quà&nbsp;tặng
+            <AdminTooltip
+              vi="Quản lý toàn bộ chiến dịch khảo sát nhận quà, tra cứu & lọc danh sách khách tham gia từng chiến dịch, sửa câu hỏi, chỉnh % giảm giá, tạo mã QR in Standee 300 DPI và kiểm tra khách trúng Bốc thăm!"
+              en="Manage survey campaigns, filter campaign responses, edit questions & discounts, print 300 DPI QR codes, and cross-check Lucky Draw winners."
+            />
+          </h2>
         <span
           id="svm-live-status-pill"
           class="inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300"
@@ -285,6 +290,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </a>
       )}
     </div>
+    </div>
   </div>
 
   <!-- 5 Interactive KPI Summary Cards (Includes Lucky Draw Winners Cross-Check for BOTH /admin & /ql!) -->
@@ -385,9 +391,20 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     </button>
   </div>
 
-  <!-- ==================== SUBTAB 1: 1-TAP COUNTER CHECK-IN & FILTERS ==================== -->
-  <div data-svm-panel="checkin" class="space-y-3.5">
-    <div class="rounded-2xl border border-amber-400/45 bg-paper-2/90 p-3.5 sm:p-4 space-y-3">
+  <!-- ==================== SUBTAB 1: CAMPAIGN RESPONSES & FILTERS ==================== -->
+  <div data-svm-panel="checkin" class="space-y-5">
+    <div class="rounded-2xl border-2 border-amber-400/45 bg-paper-2/90 p-4 sm:p-5 space-y-3.5 shadow-md">
+      <div class="adm-sec-bar is-compact adm-bar-amber">
+        <h3 class="adm-sec-bar-title font-display">
+          🎯 Đối chiếu &amp; Lọc Danh&nbsp;sách Khách&nbsp;Khảo&nbsp;sát
+        </h3>
+        {isAdmin && (
+          <span class="rounded-full border border-emerald-400/45 bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+            💡 Tra cứu &amp; Thêm KH mới nằm ở tab Khách hàng (CRM)
+          </span>
+        )}
+      </div>
+
       <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
         <div class="relative flex-1">
           <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg" aria-hidden="true">🔎</span>
@@ -396,7 +413,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             type="text"
             inputmode="search"
             autocomplete="off"
-            placeholder="Tìm linh hoạt: SĐT đầy đủ, 4–5 số bất kỳ, Họ tên (có/không dấu), Mã KH (ITSME-...) hoặc Email..."
+            placeholder="Tìm trong chiến dịch: SĐT đầy đủ, 4–5 số bất kỳ, Họ tên (có/không dấu), Mã KH (ITSME-...) hoặc Email..."
             class="w-full rounded-xl border-2 border-amber-400/60 bg-paper py-2.5 pl-11 pr-10 text-sm font-semibold text-ink placeholder:font-normal placeholder:text-muted/70 focus:border-amber-400 focus:outline-none sm:text-base"
           />
           <button
@@ -410,15 +427,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button
-            id="svm-open-crm-btn"
-            type="button"
-            title="Cuộn thẳng xuống Form nhập KH mới mở sẵn bên dưới (hoặc chỉ cần lăn chuột xuống)"
-            class="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-400/55 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-extrabold text-emerald-300 transition-colors hover:bg-emerald-500/25"
-          >
-            <span>⬇️</span>
-            <span>Xuống Form nhập KH mới</span>
-          </button>
+          {isQl && (
+            <button
+              id="svm-open-crm-btn"
+              type="button"
+              title="Đóng cửa sổ quản lý & chuyển sang Form nhập KH mới tại quầy"
+              class="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-400/55 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-extrabold text-emerald-300 transition-colors hover:bg-emerald-500/25"
+            >
+              <span>⬇️</span>
+              <span>Về Form nhập KH mới</span>
+            </button>
+          )}
 
           <button
             id="svm-export-csv-btn"
@@ -520,20 +539,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       id="svm-list-container"
       class={isAdmin ? 'max-h-[60vh] space-y-2.5 overflow-y-auto pr-1' : 'space-y-2.5'}
     ></div>
-
-    {isAdmin && (
-      <div class="pt-2">
-        <CounterCrmInlineForm />
-      </div>
-    )}
   </div>
 
   <!-- ==================== SUBTAB 2: CAMPAIGN & QUESTIONS EDITOR (2-WAY SYNC) ==================== -->
-  <div data-svm-panel="config" class="hidden space-y-4">
-    <form id="svm-config-form" class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+  <div data-svm-panel="config" class="hidden space-y-6">
+    <form id="svm-config-form" class="rounded-2xl border-2 border-amber-400/45 bg-paper-2/85 p-4 sm:p-5 space-y-5 shadow-md">
+      <div class="adm-sec-bar is-compact adm-bar-amber items-start">
+        <div class="min-w-0 flex-1">
+          <h3 class="adm-sec-bar-title uppercase tracking-wider">
             ✏️ Trình Sửa Nội dung Câu hỏi, Trường Bắt buộc &amp; Quản lý Chiến dịch Khảo sát
             <AdminTooltip
               vi="Sửa câu hỏi, % ưu đãi, lịch chạy hoặc bấm 'Kết thúc chiến dịch cũ & Kích hoạt chiến dịch mới'. Đường link gửi khách & mã QR đã in luôn giữ nguyên cố định!"
@@ -1231,11 +1244,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   </div>
 
   <!-- ==================== SUBTAB 3: CAMPAIGN HISTORY TABLE (Point 1 & Point 3!) ==================== -->
-  <div data-svm-panel="campaigns" class="hidden space-y-4">
-    <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
+  <div data-svm-panel="campaigns" class="hidden space-y-6">
+    <div class="rounded-2xl border-2 border-sky-400/45 bg-paper-2/85 p-4 sm:p-5 space-y-3.5 shadow-md">
+      <div class="adm-sec-bar is-compact adm-bar-sky items-start">
+        <div class="min-w-0 flex-1">
+          <h3 class="adm-sec-bar-title uppercase tracking-wider">
             📅 Lịch sử tất cả các Chiến dịch Khảo sát đã từng làm
             <AdminTooltip
               vi="Lưu danh sách tất cả chiến dịch cũ và mới kèm ngày mở, ngày kết thúc, số khách tham gia, tab Google Sheet và nút Sao lưu tách Shard Cloudflare R2 chống tràn dung lượng."
@@ -1264,12 +1277,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   </div>
 
   <!-- ==================== SUBTAB 4: TRACKING SOURCE & BIRTHDAY ANALYTICS ==================== -->
-  <div data-svm-panel="report" class="hidden space-y-4">
+  <div data-svm-panel="report" class="hidden space-y-6">
     <!-- Báo cáo Sinh nhật: ai sinh nhật hôm nay / 7 ngày tới, đã gửi Email chưa, khách đến từ nguồn nào -->
-    <div class="rounded-2xl border-2 border-emerald-500/45 bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-300">
+    <div class="rounded-2xl border-2 border-emerald-500/45 bg-paper-2/85 p-4 sm:p-5 space-y-3.5 shadow-md">
+      <div class="adm-sec-bar is-compact adm-bar-emerald items-start">
+        <div class="min-w-0 flex-1">
+          <h3 class="adm-sec-bar-title uppercase tracking-wider">
             🎂 Báo&nbsp;cáo Sinh&nbsp;nhật khách&nbsp;hàng
             <AdminTooltip
               vi="Hệ thống tự so ngày sinh của mọi khách (Khảo sát, Bốc thăm, nhập tại quầy) với ngày hôm nay. Khách sinh nhật hôm nay đến mua: hồ sơ chuyển xanh nhấp nháy và có thông báo góc dưới bên trái để lễ tân chúc mừng & tặng quà."
@@ -1299,27 +1312,29 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>
       </div>
     </div>
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
-            📡 Báo cáo hiệu quả theo Nguồn Tracking (?src=...)
-            <AdminTooltip
-              vi="Đo chính xác bài đăng Facebook, video TikTok hay mã QR tại cửa hàng nào mang về nhiều khách khảo sát và tới quầy nhận quà nhất."
-              en="Measures which Facebook post, TikTok bio, or in-store QR code brings the most survey signups and redemptions."
-            />
-          </h3>
-          <p class="mt-0.5 text-xs text-muted">
-            Biết chính xác bài Facebook khung giờ nào hay mã QR tại shop kéo nhiều khách nhất. Bấm vào từng nguồn để lọc danh sách!
-          </p>
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div class="rounded-2xl border-2 border-amber-400/40 bg-paper-2/85 p-4 sm:p-5 space-y-3 shadow-md">
+        <div class="adm-sec-bar is-compact adm-bar-amber">
+          <div>
+            <h3 class="adm-sec-bar-title uppercase tracking-wider">
+              📡 Báo cáo hiệu quả theo Nguồn Tracking (?src=...)
+              <AdminTooltip
+                vi="Đo chính xác bài đăng Facebook, video TikTok hay mã QR tại cửa hàng nào mang về nhiều khách khảo sát và tới quầy nhận quà nhất."
+                en="Measures which Facebook post, TikTok bio, or in-store QR code brings the most survey signups and redemptions."
+              />
+            </h3>
+            <p class="mt-0.5 text-xs text-muted">
+              Biết chính xác bài Facebook khung giờ nào hay mã QR tại shop kéo nhiều khách nhất. Bấm vào từng nguồn để lọc danh sách!
+            </p>
+          </div>
         </div>
         <div id="svm-source-report" class="space-y-2.5"></div>
       </div>
 
-      <div class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-bold uppercase tracking-wider text-purple-300">
+      <div class="rounded-2xl border-2 border-purple-400/45 bg-paper-2/85 p-4 sm:p-5 space-y-3 shadow-md">
+        <div class="adm-sec-bar is-compact adm-bar-purple items-start">
+          <div class="min-w-0 flex-1">
+            <h3 class="adm-sec-bar-title uppercase tracking-wider">
               🎂 Tệp CRM theo 12 Tháng Sinh Nhật
               <AdminTooltip
                 vi="Phân nhóm toàn bộ khách hàng theo 12 tháng sinh nhật — bấm vào bất kỳ tháng nào để lọc ngay danh sách gửi lời chúc & ưu đãi tháng sinh nhật!"
@@ -1384,34 +1399,38 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   </div>
 
   <!-- ==================== SUBTAB 5: READY-TO-USE LINKS & LIVE QR GENERATOR ==================== -->
-  <div data-svm-panel="links" class="hidden space-y-4">
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      <div class="lg:col-span-7 rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-3">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-accent">
-            🔗 Link Khảo sát Cố định tự bật Form (kèm mã nguồn Tracking)
-            <AdminTooltip
-              vi="Dán các đường link này vào bài viết Facebook, Bio TikTok hoặc tin nhắn Zalo — khách bấm vào sẽ tự bật ngay Form Khảo sát mới nhất và tự ghi nguồn kênh!"
-              en="Paste these links into Facebook posts, TikTok bio, or Zalo messages to auto-open the active survey and record the traffic source."
-            />
-          </h3>
-          <p class="mt-1 text-xs text-muted leading-relaxed">
-            Link và mã QR dưới đây <strong>dùng cố định cho mọi chiến dịch</strong> — khi bạn đổi câu hỏi hoặc mở chiến dịch mới, link cũ đã in trên standee/bio vẫn tự mở đúng chiến dịch mới nhất!
-          </p>
+  <div data-svm-panel="links" class="hidden space-y-6">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="lg:col-span-7 rounded-2xl border-2 border-cyan-400/40 bg-paper-2/85 p-4 sm:p-5 space-y-3 shadow-md">
+        <div class="adm-sec-bar is-compact adm-bar-cyan">
+          <div>
+            <h3 class="adm-sec-bar-title uppercase tracking-wider">
+              🔗 Link Khảo sát Cố định tự bật Form (kèm mã nguồn Tracking)
+              <AdminTooltip
+                vi="Dán các đường link này vào bài viết Facebook, Bio TikTok hoặc tin nhắn Zalo — khách bấm vào sẽ tự bật ngay Form Khảo sát mới nhất và tự ghi nguồn kênh!"
+                en="Paste these links into Facebook posts, TikTok bio, or Zalo messages to auto-open the active survey and record the traffic source."
+              />
+            </h3>
+            <p class="mt-1 text-xs text-muted leading-relaxed">
+              Link và mã QR dưới đây <strong>dùng cố định cho mọi chiến dịch</strong> — khi bạn đổi câu hỏi hoặc mở chiến dịch mới, link cũ đã in trên standee/bio vẫn tự mở đúng chiến dịch mới nhất!
+            </p>
+          </div>
         </div>
         <div id="svm-preset-links-list" class="space-y-2"></div>
       </div>
 
-      <div class="lg:col-span-5 rounded-2xl border border-amber-400/40 bg-paper-2/85 p-4 sm:p-5 space-y-3.5">
-        <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">
-            📱 Tạo Link &amp; Mã QR In Ấn Siêu Nét (Standee / Banner / Backdrop)
-            <AdminTooltip
-              vi="Xuất mã QR độ phân giải 300 DPI (PNG 4096/6000px) hoặc Vector SVG chuẩn nhà in, mức sửa lỗi cao nhất Level H (30%) để in Standee 80x180cm hoặc Backdrop 1x2m cực nét không bao giờ vỡ!"
-              en="Generates print-grade 300 DPI PNG or infinite-resolution Vector SVG QR codes with Level H error correction for large banners & standees."
-            />
-          </h3>
-          <p class="mt-0.5 text-xs text-muted">Đặt tên nguồn bất kỳ (vd: <code>qr_cuahang</code>, <code>standee_80x180</code>, <code>backdrop_1x2m</code>).</p>
+      <div class="lg:col-span-5 rounded-2xl border-2 border-amber-400/45 bg-paper-2/85 p-4 sm:p-5 space-y-3.5 shadow-md">
+        <div class="adm-sec-bar is-compact adm-bar-amber">
+          <div>
+            <h3 class="adm-sec-bar-title uppercase tracking-wider">
+              📱 Tạo Link &amp; Mã QR In Ấn Siêu Nét (Standee / Banner / Backdrop)
+              <AdminTooltip
+                vi="Xuất mã QR độ phân giải 300 DPI (PNG 4096/6000px) hoặc Vector SVG chuẩn nhà in, mức sửa lỗi cao nhất Level H (30%) để in Standee 80x180cm hoặc Backdrop 1x2m cực nét không bao giờ vỡ!"
+                en="Generates print-grade 300 DPI PNG or infinite-resolution Vector SVG QR codes with Level H error correction for large banners & standees."
+              />
+            </h3>
+            <p class="mt-0.5 text-xs text-muted">Đặt tên nguồn bất kỳ (vd: <code>qr_cuahang</code>, <code>standee_80x180</code>, <code>backdrop_1x2m</code>).</p>
+          </div>
         </div>
 
         <div class="space-y-2">
@@ -1707,6 +1726,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const qlPrivacyIdle = document.getElementById('svm-ql-privacy-idle');
     const qlResultsEmpty = document.getElementById('svm-ql-results-empty');
     const qlResultsWrap = document.getElementById('svm-ql-results-container');
+    // /admin CRM Tab Top-Priority 1-Tap Search elements
+    const admCrmSearchBox = document.getElementById('adm-crm-search-box');
+    const admCrmSearchInput = document.getElementById('adm-crm-search-input') as HTMLInputElement | null;
+    const admCrmSearchClear = document.getElementById('adm-crm-search-clear');
+    const admCrmSearchMeta = document.getElementById('adm-crm-search-meta');
+    const admCrmSearchCount = document.getElementById('adm-crm-search-count');
+    const admCrmResultsEmpty = document.getElementById('adm-crm-results-empty');
+    const admCrmEmptyCreateBtn = document.getElementById('adm-crm-empty-create-btn');
+    const admCrmResultsWrap = document.getElementById('adm-crm-results-container');
+    const admCrmJumpFormBtn = document.getElementById('adm-crm-jump-form-btn');
     const mgmtShell = document.getElementById('svm-mgmt-shell');
     const qlMgmtCloseBtn = document.getElementById('svm-ql-mgmt-close');
     const crmSection = document.getElementById('svm-crm-section');
@@ -1728,11 +1757,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     function isCrmSectionVisible(): boolean {
       if (!crmSection) return false;
       if (mode === 'ql') return !isMgmtModalOpen();
-      const checkinPanel = mgmtScope.querySelector<HTMLElement>('[data-svm-panel="checkin"]');
-      const isCheckinVisible = !checkinPanel || !checkinPanel.classList.contains('hidden');
-      const admSurveyPanel = root.closest<HTMLElement>('[data-adm-panel="survey"]');
-      const isAdmSurveyVisible = !admSurveyPanel || !admSurveyPanel.classList.contains('hidden');
-      return isCheckinVisible && isAdmSurveyVisible;
+      const hostPanel = crmSection.closest<HTMLElement>('[data-adm-panel]');
+      return !hostPanel || !hostPanel.classList.contains('hidden');
     }
 
     function openManagementModal() {
@@ -1772,7 +1798,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         }
       }
 
-      if (e.key !== 'Escape' || mode !== 'ql') return;
+      if (e.key !== 'Escape') return;
+      if (mode === 'admin') {
+        if (isCrmSectionVisible() && admCrmSearchInput && admCrmSearchInput.value.trim()) {
+          e.preventDefault();
+          admCrmSearchInput.value = '';
+          renderAdminCrmSearchResults();
+          admCrmSearchInput.focus();
+        }
+        return;
+      }
       if (isMgmtModalOpen()) {
         e.preventDefault();
         closeManagementModal();
@@ -3682,6 +3717,97 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       qlSearchInput.focus();
     });
 
+    function renderAdminCrmSearchResults() {
+      if (mode !== 'admin' || !admCrmSearchInput || !admCrmResultsWrap) return;
+      const qRaw = (admCrmSearchInput.value || '').trim();
+      const qDigits = normalizePhoneDigits(qRaw) || qRaw.replace(/\D/g, '');
+      const allProfs: any[] = Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : [];
+
+      admCrmSearchClear?.classList.toggle('hidden', !qRaw);
+      admCrmSearchClear?.classList.toggle('inline-flex', Boolean(qRaw));
+
+      if (!qRaw) {
+        admCrmResultsWrap.innerHTML = '';
+        admCrmResultsWrap.classList.add('hidden');
+        admCrmResultsEmpty?.classList.add('hidden');
+        admCrmResultsEmpty?.classList.remove('flex');
+        if (admCrmSearchCount) admCrmSearchCount.textContent = `${allProfs.length} hồ sơ CRM`;
+        if (admCrmSearchMeta) {
+          admCrmSearchMeta.className = 'copy-readable font-medium text-amber-300/95';
+          admCrmSearchMeta.textContent = '⚡ Gõ bất kỳ thông tin khách hàng để mở thẻ hồ sơ đầy đủ ngay tại chỗ (hoặc lăn xuống dưới để Thêm KH mới).';
+        }
+        return;
+      }
+
+      const matches = allProfs.filter((prof) => {
+        const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
+        const campText = camps
+          .map((c) => {
+            const gTxt = Array.isArray(c.gifts) ? c.gifts.map((g: any) => `${g.name || ''} ${g.criteria || ''}`).join(' ') : '';
+            return `${c.campaignName} ${c.offerLabel} ${c.offerRule || ''} ${gTxt}`;
+          })
+          .join(' ');
+        const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
+        const customText = (prof.customGifts || []).map((g: any) => `${g.name} ${g.criteria || ''} ${g.note || ''}`).join(' ');
+        const ordersText = (prof.orders || []).map((o: any) => `${o.orderId || ''} ${o.itemsSummary || ''} ${o.depositNote || ''} ${o.status || ''}`).join(' ');
+        return matchesFlexibleQuery(
+          {
+            name: prof.name,
+            phone: prof.phone,
+            phoneNorm: prof.phoneNorm,
+            phoneLast4: prof.phoneLast4,
+            email: prof.email,
+            customerCode: prof.customerCode,
+            allPhones: prof.allPhones,
+            allEmails: prof.allEmails,
+            allCodes: prof.allCodes,
+            extraText: `${prof.dob || ''} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText} ${ordersText}`,
+          },
+          qRaw,
+        );
+      });
+
+      const keepScrollTop = admCrmResultsWrap.dataset.lastQuery === qRaw ? admCrmResultsWrap.scrollTop : 0;
+      admCrmResultsWrap.dataset.lastQuery = qRaw;
+      admCrmResultsWrap.innerHTML = '';
+      admCrmResultsWrap.classList.toggle('hidden', matches.length === 0);
+      admCrmResultsEmpty?.classList.toggle('hidden', matches.length > 0);
+      admCrmResultsEmpty?.classList.toggle('flex', matches.length === 0);
+
+      if (admCrmSearchCount) {
+        admCrmSearchCount.textContent = `Tìm thấy ${matches.length} / ${allProfs.length}`;
+      }
+      if (admCrmSearchMeta) {
+        admCrmSearchMeta.className = matches.length > 0
+          ? 'copy-readable font-semibold text-emerald-300'
+          : 'copy-readable font-medium text-rose-300';
+        admCrmSearchMeta.textContent = matches.length > 0
+          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm trao quà, chốt thu đủ hoặc cập nhật đơn ngay tại đây!`
+          : `Không tìm thấy khách nào khớp "${qRaw}"`;
+      }
+
+      if (isCrmSectionVisible()) announceSearchBirthdays(matches, qRaw);
+      const canDelete = canEditSurvey();
+      matches.slice(0, 50).forEach((prof, idx) => {
+        admCrmResultsWrap.appendChild(createProfileCardElement(prof, idx, qDigits, canDelete, true));
+      });
+      if (keepScrollTop > 0) admCrmResultsWrap.scrollTop = keepScrollTop;
+    }
+
+    admCrmSearchInput?.addEventListener('input', renderAdminCrmSearchResults);
+    admCrmSearchClear?.addEventListener('click', () => {
+      if (!admCrmSearchInput) return;
+      admCrmSearchInput.value = '';
+      renderAdminCrmSearchResults();
+      admCrmSearchInput.focus();
+    });
+    admCrmEmptyCreateBtn?.addEventListener('click', () => {
+      openCrmModal({ prefillQuery: admCrmSearchInput?.value || '' });
+    });
+    admCrmJumpFormBtn?.addEventListener('click', () => {
+      openCrmModal({ prefillQuery: admCrmSearchInput?.value || '' });
+    });
+
     function renderList() {
       const useGrouped = Boolean(groupedViewCb?.checked) && Array.isArray(workspace?.customerProfiles);
       const qRaw = (searchInput.value || '').trim();
@@ -5092,6 +5218,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       populateSourceFilterOptions();
       renderList();
       renderQlCounterResults();
+      renderAdminCrmSearchResults();
       renderReports();
       renderPresetLinks();
       refreshLockedVoucherText();
@@ -5416,6 +5543,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmAddOrderItemBtn = crmScope.querySelector('#svm-crm-add-order-item-btn') as HTMLButtonElement | null;
     const crmOrderItemsEl = crmScope.querySelector('#svm-crm-order-items') as HTMLInputElement | null;
     const crmOrderAmountEl = crmScope.querySelector('#svm-crm-order-amount') as HTMLInputElement | null;
+    const crmRecalcFromItemsBtn = crmScope.querySelector('#svm-crm-recalc-from-items-btn') as HTMLButtonElement | null;
     const crmOrderAmountFmt = crmScope.querySelector('#svm-crm-order-amount-fmt');
     const crmOrderDepositEl = crmScope.querySelector('#svm-crm-order-deposit') as HTMLInputElement | null;
     const crmOrderDepositFmt = crmScope.querySelector('#svm-crm-order-deposit-fmt');
@@ -5528,6 +5656,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderCampaignSelectorAndHistory();
       renderList();
       renderQlCounterResults();
+      renderAdminCrmSearchResults();
       renderReports();
       syncCrmGiftUsageFromWorkspace();
       if (onConfigChangedCb) onConfigChangedCb(workspace);
@@ -5675,8 +5804,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const filled = getFilledCrmOrderItems();
           const sumQty = filled.reduce((a, x) => a + x.qty, 0);
           const sumAmt = filled.reduce((a, x) => a + x.qty * x.unitPrice, 0);
-          if (crmOrderItemsEl && !crmState.itemsManuallyEdited && sumQty > 0) crmOrderItemsEl.value = String(sumQty);
-          if (crmOrderAmountEl && !crmState.amountManuallyEdited && sumAmt > 0) crmOrderAmountEl.value = String(sumAmt);
+          if (crmOrderItemsEl && !crmState.itemsManuallyEdited) crmOrderItemsEl.value = String(sumQty);
+          if (crmOrderAmountEl && !crmState.amountManuallyEdited) crmOrderAmountEl.value = String(sumAmt);
           onCrmFieldChanged();
         });
       });
@@ -6141,7 +6270,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           crmState.customerCode = savedCode;
           crmState.isEditMode = true;
           if (crmCodePill) crmCodePill.textContent = `🪪 ${savedCode}`;
-          if (crmTitleEl) crmTitleEl.textContent = `Hồ sơ & Đơn mua — ${payload.name || savedCode}`;
+          if (crmTitleEl) crmTitleEl.textContent = `${mode === 'admin' ? '2. ' : ''}Hồ sơ & Đơn mua — ${payload.name || savedCode}`;
         }
         if (res.orderId || res.order?.orderId) {
           crmState.orderId = String(res.orderId || res.order?.orderId || '').trim();
@@ -6174,12 +6303,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           });
           renderCrmCampaignCheckboxes();
         }
-        if (res.totalItemsPurchased !== undefined) {
-          crmState.baseItems = Math.max(0, Number(res.totalItemsPurchased) - payload.newOrderItems);
-        }
-        if (res.totalAmountSpent !== undefined) {
-          crmState.baseAmount = Math.max(0, Number(res.totalAmountSpent) - payload.newOrderAmount);
-        }
         let giftUsageChanged = false;
         if (savedCode && Array.isArray(res.customerProfiles)) {
           const savedProf = res.customerProfiles.find(
@@ -6192,6 +6315,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             if (Array.isArray(savedProf.orders)) {
               crmState.existingOrders = savedProf.orders.slice();
             }
+            // Tính chuẩn tích lũy cũ (trừ đúng đơn hiện đang soạn trên form) cho cả Sheet 15 & Sheet 16
+            const pastS15 = crmState.existingPurchaseHistory.filter((o: any) => o && o.id !== crmState.orderDraftId);
+            const pastS16 = crmState.existingOrders.filter(
+              (o: any) => o && o.status !== 'Đã hủy' && o.orderId !== crmState.orderId,
+            );
+            crmState.baseItems =
+              pastS15.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.items || 0) || 0), 0) +
+              pastS16.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.totalQty || 0) || 0), 0);
+            crmState.baseAmount =
+              pastS15.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.amount || 0) || 0), 0) +
+              pastS16.reduce((acc: number, o: any) => acc + Math.max(0, Number(o.totalAmount || 0) || 0), 0);
             renderCrmPurchaseHistory();
             // Nhận lại số lượt đã dùng mới nhất từ Sheet, giữ nguyên thao tác nhân viên bấm thêm trong lúc đang lưu
             crmState.customGifts.forEach((g) => {
@@ -6319,9 +6453,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       };
 
       if (crmTitleEl) {
+        const prefix = mode === 'admin' ? '2. ' : '';
         crmTitleEl.textContent = prof
-          ? `Cập nhật hồ sơ & Đơn đặt cọc — ${prof.name || prof.customerCode}`
-          : 'Nhập KH mới mua hàng, Đặt cọc & Quà tặng';
+          ? `${prefix}Cập nhật hồ sơ & Đơn đặt cọc — ${prof.name || prof.customerCode}`
+          : `${prefix}Thêm khách hàng mới — Mua hàng, Đặt cọc & Quà tặng`;
       }
       if (crmCodePill) {
         crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';
@@ -6404,12 +6539,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         closeManagementModal();
       }
       if (mode === 'admin') {
-        switchSubtab('checkin');
+        window.dispatchEvent(new CustomEvent('itsme:open-crm-tab'));
       }
       if (opts?.profile || opts?.prefillQuery) {
         resetCrmFormState({ profile: opts?.profile, prefillQuery: opts?.prefillQuery, checkDraft: false });
       }
-      crmSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.setTimeout(() => {
+        crmSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, mode === 'admin' ? 40 : 0);
       if (opts?.focusField !== false) {
         window.setTimeout(() => {
           if (opts?.profile) crmOrderItemsEl?.focus({ preventScroll: true });
@@ -6421,7 +6558,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     function closeCrmModal() {
       // Inline mode: no popup to close — just smoothly jump focus back up to search bar if called
-      const targetSearch = mode === 'ql' ? qlSearchInput : searchInput;
+      const targetSearch = mode === 'ql' ? qlSearchInput : (admCrmSearchInput || searchInput);
       targetSearch?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       targetSearch?.focus();
     }
@@ -6438,13 +6575,25 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     crmJumpSearchBtn?.addEventListener('click', () => {
-      const targetSearch = mode === 'ql' ? qlSearchInput : searchInput;
       if (mode === 'ql') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.setTimeout(() => qlSearchInput?.focus({ preventScroll: true }), 180);
       } else {
-        targetSearch?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        (admCrmSearchBox || admCrmSearchInput || searchInput)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.setTimeout(() => (admCrmSearchInput || searchInput)?.focus({ preventScroll: true }), 220);
       }
-      window.setTimeout(() => targetSearch?.focus({ preventScroll: true }), 180);
+    });
+
+    crmRecalcFromItemsBtn?.addEventListener('click', () => {
+      crmState.itemsManuallyEdited = false;
+      crmState.amountManuallyEdited = false;
+      const filled = getFilledCrmOrderItems();
+      const sumQty = filled.reduce((a, x) => a + x.qty, 0);
+      const sumAmt = filled.reduce((a, x) => a + x.qty * x.unitPrice, 0);
+      if (crmOrderItemsEl) crmOrderItemsEl.value = String(sumQty);
+      if (crmOrderAmountEl) crmOrderAmountEl.value = String(sumAmt);
+      onCrmFieldChanged();
+      toast(`🧮 Đã tính lại từ danh sách sản phẩm: ${sumQty} SP • ${formatVnd(sumAmt)}`);
     });
 
     crmSaveNowBtn?.addEventListener('click', () => void triggerCrmSaveNow(true, false));
@@ -6712,6 +6861,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       focusSearch() {
         if (mode === 'ql' && qlSearchInput) {
           qlSearchInput.focus();
+        } else if (isCrmSectionVisible() && admCrmSearchInput) {
+          admCrmSearchInput.focus();
         } else {
           searchInput?.focus();
         }

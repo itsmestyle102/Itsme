@@ -9,7 +9,7 @@
 import AdminTooltip from './AdminTooltip.astro';
 ---
 
-<div data-adm-panel="orders" class="hidden w-full max-w-none space-y-5">
+<div data-adm-panel="orders" class="hidden w-full max-w-none space-y-8">
   <div class="rounded-xl border border-sky-400/35 bg-sky-500/8 px-4 py-2.5 text-xs leading-relaxed text-muted">
     <strong class="text-ink">💡 Tab Đơn đặt&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc dùng để làm&nbsp;gì?</strong>
     Lên đơn đặt&nbsp;hàng, ghi&nbsp;chú tiền đặt&nbsp;cọc và số tiền còn&nbsp;lại khách thanh&nbsp;toán khi nhận&nbsp;hàng. Khi khách có <strong>Email</strong>, hệ&nbsp;thống <strong>tự&nbsp;động gửi Email xác&nbsp;nhận đặt&nbsp;cọc</strong> đầy&nbsp;đủ mã&nbsp;SP, màu&nbsp;sắc, giá&nbsp;cả, tổng&nbsp;tiền &amp; tiền còn&nbsp;lại, đồng&nbsp;thời <strong>tự tổng&nbsp;hợp thẳng vào hồ&nbsp;sơ từng khách&nbsp;hàng</strong> (Tab CRM &amp;&nbsp;Quầy <code>/ql</code>). Đồng&nbsp;bộ 2&nbsp;chiều với <strong>Sheet 16</strong>.
@@ -40,11 +40,11 @@ import AdminTooltip from './AdminTooltip.astro';
   </div>
 
   <!-- Create / Edit Order Form Card -->
-  <section id="ord-form-card" class="rounded-2xl border-2 border-sky-400/45 bg-paper-2/90 p-4 sm:p-5 space-y-4 shadow-lg">
-    <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-rule/80 pb-3">
+  <section id="ord-form-card" class="rounded-2xl border-2 border-sky-400/50 bg-paper-2/90 p-4 sm:p-5 space-y-5 shadow-lg">
+    <div class="adm-sec-bar is-compact adm-bar-sky">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 id="ord-form-title" class="font-display text-base font-bold text-ink sm:text-lg">
+          <h2 id="ord-form-title" class="adm-sec-bar-title font-display">
             ➕ Tạo đơn đặt&nbsp;hàng &amp;&nbsp;Ghi nhận đặt&nbsp;cọc mới
           </h2>
           <span
@@ -306,7 +306,17 @@ import AdminTooltip from './AdminTooltip.astro';
   </section>
 
   <!-- Orders List & Filterable Table -->
-  <section class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-4">
+  <section class="rounded-2xl border-2 border-indigo-400/45 bg-paper-2/85 p-4 sm:p-5 space-y-4 shadow-lg">
+    <div class="adm-sec-bar is-compact adm-bar-indigo">
+      <div>
+        <h2 class="adm-sec-bar-title font-display">
+          📋 Danh&nbsp;sách Tổng Đơn đặt&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc (Sheet 16)
+        </h2>
+        <p class="mt-0.5 text-[11px] text-muted">Tìm theo Mã đơn, SĐT, Tên khách, Mã SP, màu sắc • Bấm chốt thu đủ hoặc gửi lại Email xác nhận cọc 1 chạm.</p>
+      </div>
+      <span id="ord-list-count" class="rounded-full border border-indigo-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-indigo-300">0 đơn</span>
+    </div>
+
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
         <input
@@ -327,7 +337,6 @@ import AdminTooltip from './AdminTooltip.astro';
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <span id="ord-list-count" class="text-xs text-muted">0 đơn</span>
         <button
           id="ord-export-csv-btn"
           type="button"
