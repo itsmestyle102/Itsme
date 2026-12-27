@@ -30,7 +30,7 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 
 **API `action` gọi sang Apps Script (4):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`, `trackEvent`
 
-## `src/components/AdminDashboard.astro` (11961 dòng, 674.8 KB)
+## `src/components/AdminDashboard.astro` (11961 dòng, 670.2 KB)
 _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **Mốc khung HTML / Tab / Script:**
@@ -118,7 +118,7 @@ _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **API `action` gọi sang Apps Script (45):** `adminAddCustomer`, `adminApplyRecolorHistory`, `adminCheckStorageHealth`, `adminDeleteCustomer`, `adminDeleteRecolorLog`, `adminDeleteSubPic`, `adminGetAll`, `adminLogin`, `adminManageQuickUpload`, `adminProcessSubPics`, `adminPublishEdgeConfig`, `adminPublishQuickUploads`, `adminQuickUploadPrint`, `adminQuickUploadToDrive`, `adminReplaceImage`, `adminRestoreOriginalImage`, `adminRotateFile`, `adminRunDraw`, `adminSaveDemoted`, `adminSaveDrawCycle`, `adminSaveFlashSale`, `adminSaveLuckyControl`, `adminSaveMarketing`, `adminSavePinned`, `adminSavePromoLinks`, `adminSaveStorage`, `adminSaveStudioConfig`, `adminScanDriveProducts`, `adminScanDrivePromos`, `adminSendBirthdayEmails`, `adminSendTestEmail`, `adminToggleDemoteDesign`, `adminTogglePinDesign`, `adminTouchUpdated`, `adminTriggerPcCommand`, `adminUpdateCustomer`, `adminUpdateDesignCategories`, `adminUpdateSiteMeta`, `adminUploadPromoMedia`, `adminUploadSubPic`, `luckyClaimWinnerPrize`, `qlUseCustomGift`, `surveyClaimGift`, `surveyClaimGiftItem`, `surveyGetAll`
 
-## `src/components/SurveyManagerSection.astro` (6905 dòng, 366.8 KB)
+## `src/components/SurveyManagerSection.astro` (6912 dòng, 366.4 KB)
 _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà_
 
 **Mốc khung HTML / Tab / Script:**
@@ -128,37 +128,37 @@ _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà
 - `405: [Subtab data-svm-panel="checkin"]`
 - `554: [Mục] SUBTAB 2: CAMPAIGN & QUESTIONS EDITOR (2-WAY SYNC)`
 - `555: [Subtab data-svm-panel="config"]`
-- `1256: [Mục] SUBTAB 3: CAMPAIGN HISTORY TABLE (Point 1 & Point 3!)`
-- `1257: [Subtab data-svm-panel="campaigns"]`
-- `1289: [Mục] SUBTAB 4: TRACKING SOURCE & BIRTHDAY ANALYTICS`
-- `1290: [Subtab data-svm-panel="report"]`
-- `1411: [Mục] SUBTAB 5: READY-TO-USE LINKS & LIVE QR GENERATOR`
-- `1412: [Subtab data-svm-panel="links"]`
-- `1537: <style is:global>`
-- `1646: <script>`
-- `1789: [Subtab data-svm-panel="config"]`
-- `3120: [Route] SINH NHẬT KHÁCH`
-- `4395: [Route] DYNAMIC QUESTIONS EDITOR`
-- `5520: [Route] PHASE 4: ALWAYS-OPEN INLINE COUNTER CRM ENTRY, MULTI-USE MANUAL GIFTS & SILENT AUTO-SAVE`
+- `1263: [Mục] SUBTAB 3: CAMPAIGN HISTORY TABLE (Point 1 & Point 3!)`
+- `1264: [Subtab data-svm-panel="campaigns"]`
+- `1296: [Mục] SUBTAB 4: TRACKING SOURCE & BIRTHDAY ANALYTICS`
+- `1297: [Subtab data-svm-panel="report"]`
+- `1418: [Mục] SUBTAB 5: READY-TO-USE LINKS & LIVE QR GENERATOR`
+- `1419: [Subtab data-svm-panel="links"]`
+- `1544: <style is:global>`
+- `1653: <script>`
+- `1796: [Subtab data-svm-panel="config"]`
+- `3127: [Route] SINH NHẬT KHÁCH`
+- `4402: [Route] DYNAMIC QUESTIONS EDITOR`
+- `5527: [Route] PHASE 4: ALWAYS-OPEN INLINE COUNTER CRM ENTRY, MULTI-USE MANUAL GIFTS & SILENT AUTO-SAVE`
 
 **Hàm JS/TS (97 hàm — `dòng:tênHàm`):**
-- `1667:setupSurveyManagerSection` · `1750:isMgmtModalOpen` · `1754:isCrmSectionVisible` · `1761:openManagementModal` · `1769:closeManagementModal` · `1851:toast`
-- `1857:esc` · `1865:normSearch` · `1875:getAuth` · `1885:canEditSurvey` · `1890:callApi` · `1912:reportClaimError`
-- `1918:switchSubtab` · `1955:getSiteBase` · `1959:normalizePhoneDigits` · `1965:formatPhoneHighlight` · `1981:buildSocialHref` · `1989:matchesFlexibleQuery`
-- `2044:buildProfileLookupMap` · `2058:findProfileForItem` · `2065:getFilteredResponses` · `2106:getFilteredProfiles` · `2183:renderCampaignSelectorAndHistory` · `2414:buildGiftStatsByCampaign`
-- `2444:renderCampaignGiftStatsHtml` · `2468:renderDataWarnings` · `2480:renderKpis` · `2553:populateSourceFilterOptions` · `2570:renderLuckyDrawAlertHtml` · `2640:bindLuckyWinnerButtons`
-- `2670:formatVnd` · `2676:splitOfferAndCriteria` · `2698:resolveCampaignGiftsClient` · `2744:isPastVnDate` · `2750:surveyRowPayload` · `2767:renderGiftRowsHtml`
-- `2864:bindGiftButtons` · `2914:setWholeCampaignClaim` · `2943:resolveCustomGiftClient` · `2960:computeProfileBenefitSummary` · `3047:customGiftRef` · `3058:claimEverythingForProfile`
-- `3123:profileKey` · `3128:findBirthdayGift` · `3133:birthdayGiftText` · `3143:giveBirthdayGift` · `3184:openBirthdayProfile` · `3200:toBirthdayAlertItem`
-- `3218:announceSearchBirthdays` · `3224:syncCrmBirthday` · `3250:createProfileCardElement` · `3636:renderQlCounterResults` · `3722:renderAdminCrmSearchResults` · `3813:renderList`
-- `4028:firstSourceOf` · `4035:renderBirthdayReport` · `4208:renderReports` · `4299:getCurrentCustomQrContext` · `4308:updateCustomQrPreview` · `4326:renderPresetLinks`
-- `4396:flushQuestionsFromDom` · `4423:renderQuestionsEditor` · `4543:updateInternalGiftsSummary` · `4555:flushInternalGiftsFromDom` · `4572:renderInternalGiftsEditor` · `4691:renderConfigFormFromObject`
-- `4834:updateOfferPreviewPill` · `4856:refreshLockedVoucherText` · `4872:updateScheduleAndVoucherPreviews` · `5016:renderSurveyEmailImagePills` · `5128:collectConfigPayload` · `5214:setWorkspace`
-- `5234:refreshFromServer` · `5635:makeOrderDraftId` · `5639:makeCustomGiftId` · `5643:formatNowHms` · `5649:applyWorkspaceDelta` · `5677:syncCrmGiftUsageFromWorkspace`
-- `5694:setCrmSavePill` · `5716:getFilledCrmOrderItems` · `5722:updateCrmEmailHint` · `5748:renderCrmOrderItemsEditor` · `5829:updateCrmPurchasePreview` · `5862:syncMonthFromDobInput`
-- `5875:renderCrmPurchaseHistory` · `5912:renderCrmCampaignCheckboxes` · `5964:renderCrmCustomGiftsEditor` · `6093:checkLiveExistingCustomerMatch` · `6123:collectCrmPayload` · `6167:saveCrmLocalDraft`
-- `6181:clearCrmLocalDraft` · `6187:canSyncCrmToCloud` · `6199:onCrmFieldChanged` · `6225:triggerCrmSaveNow` · `6403:resetCrmFormState` · `6537:openCrmModal`
-- `6561:closeCrmModal`
+- `1674:setupSurveyManagerSection` · `1757:isMgmtModalOpen` · `1761:isCrmSectionVisible` · `1768:openManagementModal` · `1776:closeManagementModal` · `1858:toast`
+- `1864:esc` · `1872:normSearch` · `1882:getAuth` · `1892:canEditSurvey` · `1897:callApi` · `1919:reportClaimError`
+- `1925:switchSubtab` · `1962:getSiteBase` · `1966:normalizePhoneDigits` · `1972:formatPhoneHighlight` · `1988:buildSocialHref` · `1996:matchesFlexibleQuery`
+- `2051:buildProfileLookupMap` · `2065:findProfileForItem` · `2072:getFilteredResponses` · `2113:getFilteredProfiles` · `2190:renderCampaignSelectorAndHistory` · `2421:buildGiftStatsByCampaign`
+- `2451:renderCampaignGiftStatsHtml` · `2475:renderDataWarnings` · `2487:renderKpis` · `2560:populateSourceFilterOptions` · `2577:renderLuckyDrawAlertHtml` · `2647:bindLuckyWinnerButtons`
+- `2677:formatVnd` · `2683:splitOfferAndCriteria` · `2705:resolveCampaignGiftsClient` · `2751:isPastVnDate` · `2757:surveyRowPayload` · `2774:renderGiftRowsHtml`
+- `2871:bindGiftButtons` · `2921:setWholeCampaignClaim` · `2950:resolveCustomGiftClient` · `2967:computeProfileBenefitSummary` · `3054:customGiftRef` · `3065:claimEverythingForProfile`
+- `3130:profileKey` · `3135:findBirthdayGift` · `3140:birthdayGiftText` · `3150:giveBirthdayGift` · `3191:openBirthdayProfile` · `3207:toBirthdayAlertItem`
+- `3225:announceSearchBirthdays` · `3231:syncCrmBirthday` · `3257:createProfileCardElement` · `3643:renderQlCounterResults` · `3729:renderAdminCrmSearchResults` · `3820:renderList`
+- `4035:firstSourceOf` · `4042:renderBirthdayReport` · `4215:renderReports` · `4306:getCurrentCustomQrContext` · `4315:updateCustomQrPreview` · `4333:renderPresetLinks`
+- `4403:flushQuestionsFromDom` · `4430:renderQuestionsEditor` · `4550:updateInternalGiftsSummary` · `4562:flushInternalGiftsFromDom` · `4579:renderInternalGiftsEditor` · `4698:renderConfigFormFromObject`
+- `4841:updateOfferPreviewPill` · `4863:refreshLockedVoucherText` · `4879:updateScheduleAndVoucherPreviews` · `5023:renderSurveyEmailImagePills` · `5135:collectConfigPayload` · `5221:setWorkspace`
+- `5241:refreshFromServer` · `5642:makeOrderDraftId` · `5646:makeCustomGiftId` · `5650:formatNowHms` · `5656:applyWorkspaceDelta` · `5684:syncCrmGiftUsageFromWorkspace`
+- `5701:setCrmSavePill` · `5723:getFilledCrmOrderItems` · `5729:updateCrmEmailHint` · `5755:renderCrmOrderItemsEditor` · `5836:updateCrmPurchasePreview` · `5869:syncMonthFromDobInput`
+- `5882:renderCrmPurchaseHistory` · `5919:renderCrmCampaignCheckboxes` · `5971:renderCrmCustomGiftsEditor` · `6100:checkLiveExistingCustomerMatch` · `6130:collectCrmPayload` · `6174:saveCrmLocalDraft`
+- `6188:clearCrmLocalDraft` · `6194:canSyncCrmToCloud` · `6206:onCrmFieldChanged` · `6232:triggerCrmSaveNow` · `6410:resetCrmFormState` · `6544:openCrmModal`
+- `6568:closeCrmModal`
 
 ## `src/components/ShirtInteractiveStudio.astro` (2717 dòng, 120.7 KB)
 _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Camera AR_

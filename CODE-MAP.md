@@ -19,7 +19,7 @@
 ## 1. FILE CODE NHỎ & VỪA (< 100 KB — ĐỌC TRỌN VẸN KHI CẦN)
 
 ### Giao diện, Màu sắc, Theme, Nút bấm & Thanh nổi (Floating Docks)
-- `src/styles/global.css` (766 dòng, 25.1 KB) — Màu giao diện (`data-tone`), CSS variables `--paper`, `--ink`, `--accent`, `--rule`, thanh tiêu đề phân nhóm nổi bật `.adm-sec-bar` / `.adm-bar-*` cho `/admin` & `/ql`.
+- `src/styles/global.css` (766 dòng, 25.1 KB) — Màu giao diện (`data-tone`), CSS variables `--paper`, `--ink`, `--accent`, `--rule`, khung `.adm-box` / `.adm-sub`, thanh tiêu đề `.adm-sec-bar` / `.adm-bar-*` cho `/admin` & `/ql` (nguyên tắc bắt buộc: `ADMIN-UI-RULES.md`).
 - `src/components/ThemeDots.astro` (162 dòng, 5.2 KB) — Bảng nút tròn chọn màu giao diện `#itsme-tone-dots`.
 - `src/components/ThemeToggle.astro` (42 dòng, 1.9 KB) — Nút chuyển Sáng/Tối `#theme-toggle`.
 - `src/components/AmbientWaves.astro` (330 dòng, 10.3 KB) — Hiệu ứng sóng nền động SVG ăn theo màu giao diện.
