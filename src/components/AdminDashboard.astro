@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
 import AdminTooltip from './AdminTooltip.astro';
-import CounterCrmInlineForm from './CounterCrmInlineForm.astro';
+import CustomerCounterScreen from './CustomerCounterScreen.astro';
 import SurveyManagerSection from './SurveyManagerSection.astro';
 import {
   SITE_CONFIG,
@@ -3148,92 +3148,22 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 4: CUSTOMERS & ARCHIVES (SHEET 01, 06, 11, 12, 15, 16) ==================== -->
       <div data-adm-panel="customers" class="hidden space-y-8">
-        <!-- GROUP 1 (TOP PRIORITY): 1-TAP CUSTOMER LOOKUP -->
-        <section
-          id="adm-crm-search-box"
-          aria-label="Tra cứu khách hàng 1 chạm"
-          class="crm-hero w-full max-w-none scroll-mt-24 rounded-2xl p-4 sm:p-5 space-y-3.5"
-        >
-          <div class="adm-sec-bar is-compact adm-bar-amber">
-            <h2 class="adm-sec-bar-title font-display !text-lg sm:!text-2xl">
-              1. Tìm khách&nbsp;hàng nhanh
-            </h2>
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                id="adm-crm-search-count"
-                class="rounded-full border border-amber-400/55 bg-paper px-3 py-1 font-mono text-[11px] font-bold text-amber-300"
-              >
-                Sẵn sàng tra cứu
-              </span>
-              <button
-                id="adm-crm-jump-form-btn"
-                type="button"
-                class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
-              >
-                ➕ Thêm khách&nbsp;mới
-              </button>
-            </div>
-          </div>
+        <!-- Khu quầy: cùng một khối với trang /ql (tìm khách + form nhập mua hàng, thanh toán, đặt cọc, khiếu nại, quà) -->
+        <CustomerCounterScreen allowCancel />
 
-          <label for="adm-crm-search-input" class="crm-hero-field">
-            <span class="crm-hero-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>
-            </span>
-            <input
-              id="adm-crm-search-input"
-              type="text"
-              inputmode="search"
-              autocomplete="off"
-              placeholder="Nhập SĐT, 4 số cuối hoặc tên khách..."
-              class="crm-hero-input"
-            />
-            <button
-              id="adm-crm-search-clear"
-              type="button"
-              aria-label="Xóa nhanh ô tra cứu"
-              class="hidden shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm font-bold text-ink transition-colors hover:border-amber-400"
-            >
-              <span>✕</span>
-              <span class="hidden sm:inline">Xóa</span>
-            </button>
-          </label>
+        <!-- Phần dưới chỉ có ở /admin: các sổ tổng để xem và lọc -->
+        <div class="flex items-center gap-3" aria-hidden="true">
+          <span class="h-px flex-1 bg-sky-400/50"></span>
+          <span class="rounded-full border-2 border-sky-400/60 bg-sky-500/15 px-4 py-1.5 text-center text-xs font-extrabold text-sky-300 sm:text-sm">
+            📚 Sổ tổng dành cho quản&nbsp;lý
+          </span>
+          <span class="h-px flex-1 bg-sky-400/50"></span>
+        </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
-            <p id="adm-crm-search-meta" class="copy-readable font-medium text-amber-300/95">
-              Tìm được cả theo mã&nbsp;KH, mã&nbsp;đơn, Email. Hồ&nbsp;sơ khách hiện ngay ở bảng bên&nbsp;dưới.
-            </p>
-            <span class="text-[11px] text-muted">
-              <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> xóa ô tìm
-            </span>
-          </div>
-
-          <div
-            id="adm-crm-results-empty"
-            class="hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/45 bg-paper/90 px-4 py-3 text-xs sm:text-sm"
-          >
-            <p class="copy-readable text-muted">
-              Không tìm thấy khách&nbsp;hàng nào khớp thông&nbsp;tin vừa&nbsp;gõ.
-            </p>
-            <button
-              id="adm-crm-empty-create-btn"
-              type="button"
-              class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
-            >
-              <span>⬇️</span>
-              <span>Điền xuống Form Thêm KH mới bên&nbsp;dưới</span>
-            </button>
-          </div>
-
-          <div id="adm-crm-results-container" class="hidden max-h-[40dvh] space-y-2 overflow-y-auto pt-1 pr-0.5"></div>
-        </section>
-
-        <!-- GROUP 2 (SECOND PRIORITY): ADD NEW CUSTOMER + DEPOSIT + PRODUCT DETAILS + MANUAL GIFTS -->
-        <CounterCrmInlineForm showTopDivider={false} headingPrefix="2." />
-
-        <!-- GROUP 3: ORDERS & DEPOSITS (SHEET 16) -->
+        <!-- ORDERS & DEPOSITS (SHEET 16) -->
         <AdminOrdersPanel />
 
-        <!-- GROUP 4: FULL MASTER CRM CUSTOMER TABLE -->
+        <!-- FULL MASTER CRM CUSTOMER TABLE -->
         <section
           id="cust-master-section"
           aria-label="Danh sách tổng khách hàng CRM"
@@ -3242,7 +3172,7 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="adm-sec-bar is-compact adm-bar-indigo">
             <div class="min-w-0">
               <h2 class="adm-sec-bar-title font-display">
-                👥 4. Danh&nbsp;sách Tổng Khách&nbsp;hàng (CRM)
+                👥 Danh&nbsp;sách Tổng Khách&nbsp;hàng (CRM)
               </h2>
               <p class="mt-0.5 text-[11px] text-muted">
                 Bảng tổng&nbsp;hợp 100% khách hàng (Đơn đặt&nbsp;cọc, Mua tại quầy, Khảo&nbsp;sát &amp;&nbsp;Bốc&nbsp;thăm) — lọc trạng&nbsp;thái, trao quà trực&nbsp;tiếp &amp; xuất Excel.
@@ -3319,12 +3249,12 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </section>
 
-        <!-- GROUP 5 (BOTTOM): ARCHIVE FILES SECTION (SHEET 06) -->
+        <!-- ARCHIVE FILES SECTION (SHEET 06) -->
         <section class="rounded-2xl border-2 border-cyan-400/40 bg-paper-2/80 p-5 space-y-3 shadow-md">
           <div class="adm-sec-bar adm-bar-cyan">
             <h2 class="adm-sec-bar-title uppercase tracking-wider">
-              📦 <span class="lang-vi">5. Các file lưu trữ đã tách (Sheet 06. Archive Files)</span>
-              <span class="lang-en">5. Split Archive Spreadsheets (Sheet 06. Archive Files)</span>
+              📦 <span class="lang-vi">Các file lưu trữ đã tách (Sheet 06. Archive Files)</span>
+              <span class="lang-en">Split Archive Spreadsheets (Sheet 06. Archive Files)</span>
               <AdminTooltip
                 vi="Khi danh sách khách vượt ngưỡng tối đa (mặc định 10.000 dòng), dữ liệu cũ được tự động chuyển sang các file riêng trong cùng folder Google Drive để hệ thống luôn nhanh, nhưng vẫn được quét đầy đủ khi quay số!"
                 en="When rows exceed the limit (default 10,000), older customers are archived to separate Drive sheets while still included in weekly draws."
@@ -6929,11 +6859,26 @@ const catalogItems = sortGalleryNewestFirst(
       },
     });
 
+    const surveyMgr = () => (window as any).__ITSME_SURVEY_MGR__;
+
+    /** Hồ sơ khách của 1 đơn; khách chưa có hồ sơ tổng hợp thì dùng tạm thông tin ghi trên đơn. */
+    function profileOfOrder(o: any): any {
+      return (
+        lookupAdminProfile({ code: o.customerCode, phone: o.phone, email: o.email }, buildAdminProfileMap()) || {
+          customerCode: o.customerCode,
+          name: o.name,
+          phone: o.phone,
+          phoneNorm: o.phoneNorm,
+          email: o.email,
+          address: o.address,
+          orders: [o],
+        }
+      );
+    }
+
     const ordersPanel = mountAdminOrders({
       apiPost,
       toast,
-      getCatalog: () => catalog,
-      getAllProfiles: () => (Array.isArray(state?.survey?.customerProfiles) ? state.survey.customerProfiles : []),
       onOrdersSynced(res) {
         if (!state) return;
         if (Array.isArray(res.orders)) state.orders = res.orders;
@@ -6947,15 +6892,12 @@ const catalogItems = sortGalleryNewestFirst(
         renderCustomers();
         renderSurveyAdminTab();
       },
-      onJumpToCustomer(query) {
-        switchTab('customers');
-        const inp = document.getElementById('cust-search-input') as HTMLInputElement | null;
-        const sel = document.getElementById('cust-filter-select') as HTMLSelectElement | null;
-        if (sel) sel.value = 'all';
-        if (inp) inp.value = query;
-        custPage = 1;
-        renderCustomers();
-        document.getElementById('cust-master-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onNewOrder: () => surveyMgr()?.jumpToCustomerSearch?.(),
+      onEditOrder: (order) => surveyMgr()?.openCrmModal?.({ profile: profileOfOrder(order), order }),
+      onOpenCustomer: (order) => surveyMgr()?.openCustomerForWork?.(profileOfOrder(order), 'top'),
+      onOrderChanged(orderId, status) {
+        if (status) surveyMgr()?.syncOrderStatus?.(orderId, status);
+        else surveyMgr()?.forgetOrder?.(orderId);
       },
       onOpenEmailTemplate() {
         openEmailPreviewModal('orderDepositVi');
@@ -10143,11 +10085,11 @@ const catalogItems = sortGalleryNewestFirst(
               ${winBadges}
             </td>
             <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-              <button type="button" data-ord-new-cust="${esc(JSON.stringify({ customerCode: prof?.customerCode || (c.code !== '—' ? c.code : ''), name: prof?.name || c.name, phone: prof?.phone || c.phone, email: prof?.email || c.email, address: prof?.address || '' }))}" title="Tạo đơn đặt hàng & đặt cọc mới cho khách này" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25">📦 +Đơn</button>
-              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" title="Mở hồ sơ CRM mua hàng & quà tặng tay" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">🛍️ CRM</button>
+              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" data-crm-target="order" title="Lên đơn mua hàng / đặt cọc mới cho khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25">📦 +Đơn</button>
+              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" data-crm-target="top" title="Mở hồ sơ khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📋 Mở hồ sơ</button>
               ${
                 c.rowIndex > 0
-                  ? `<button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
+                  ? `<button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" title="Chỉ sửa dòng Bốc thăm của khách (Sheet 01): ghi chú, trạng thái trúng giải" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa vé</button>
                      <button type="button" data-del-row="${c.rowIndex}" data-del-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20">Xóa</button>`
                   : ''
               }
@@ -10258,16 +10200,6 @@ const catalogItems = sortGalleryNewestFirst(
         });
       });
 
-      tbody.querySelectorAll<HTMLButtonElement>('[data-ord-new-cust]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          try {
-            const seed = JSON.parse(btn.dataset.ordNewCust || '{}');
-            switchTab('customers');
-            ordersPanel.openNewOrderForCustomer(seed);
-          } catch {}
-        });
-      });
-
       tbody.querySelectorAll<HTMLButtonElement>('[data-crm-row]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const rowIdx = Number(btn.dataset.crmRow || '0');
@@ -10289,9 +10221,7 @@ const catalogItems = sortGalleryNewestFirst(
                 }
               : null);
           if (!prof) return;
-          switchTab('customers');
-          renderSurveyAdminTab();
-          (window as any).__ITSME_SURVEY_MGR__?.openCrmModal?.({ profile: prof });
+          surveyMgr()?.openCustomerForWork?.(prof, btn.dataset.crmTarget || 'top');
         });
       });
 
@@ -11857,7 +11787,7 @@ const catalogItems = sortGalleryNewestFirst(
         emailInput.required = true;
         winWrap.classList.add('hidden');
       } else {
-        titleEl.textContent = `${isEn() ? 'Edit Customer' : 'Sửa thông tin'} ${item?.code || ''}`;
+        titleEl.textContent = `${isEn() ? 'Edit draw entry' : 'Sửa vé Bốc thăm'} ${item?.code || ''}`;
         emailWrap.classList.add('hidden');
         emailInput.required = false;
         winWrap.classList.remove('hidden');

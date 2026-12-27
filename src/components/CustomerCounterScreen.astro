@@ -1,0 +1,103 @@
+---
+/**
+ * Khu quầy: ô tìm khách + form nhập mua hàng, thanh toán, đặt cọc, khiếu nại, quà tặng.
+ * MỘT khối duy nhất cho /ql và tab Khách hàng của /admin, /admin1: sửa ở đây là cả 3 trang đổi theo.
+ * Không viết bản riêng cho từng trang. Phần xử lý nằm trong script của SurveyManagerSection.astro.
+ */
+import CounterCrmInlineForm from './CounterCrmInlineForm.astro';
+
+interface Props {
+  /** Chỉ /admin: thêm trạng thái "Đã hủy" vào ô Trạng thái đơn. */
+  allowCancel?: boolean;
+}
+
+const { allowCancel = false } = Astro.props;
+---
+
+<section id="svm-ql-counter-screen" class="space-y-6">
+  <!-- Sticky Top Parallel Counter Search Box + Live Parallel Results (ALWAYS unobstructed while scrolling down to enter a new customer!) -->
+  <div
+    id="svm-ql-search-box"
+    class="crm-hero sm:sticky sm:top-[64px] z-20 rounded-2xl p-3.5 sm:p-4 space-y-2.5 [--adm-pad:0.875rem] sm:[--adm-pad:1rem]"
+  >
+    <div class="adm-sec-bar adm-bar-amber !mb-2.5 !py-2">
+      <span class="adm-sec-bar-title font-display !text-base sm:!text-xl">Tìm khách&nbsp;hàng nhanh</span>
+      <span class="rounded-full border border-emerald-500/45 bg-paper/85 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">🛡️ Bảo&nbsp;mật Quầy</span>
+    </div>
+    <label for="svm-ql-search-input" class="crm-hero-field">
+      <span class="crm-hero-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>
+        </span>
+      <input
+        id="svm-ql-search-input"
+        type="text"
+        inputmode="search"
+        autocomplete="off"
+        placeholder="Nhập SĐT, 4 số cuối hoặc tên khách..."
+        class="crm-hero-input"
+      />
+      <button
+        id="svm-ql-search-clear"
+        type="button"
+        aria-label="Xóa nhanh ô tìm kiếm"
+        class="hidden shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm font-bold text-ink transition-colors hover:border-amber-400"
+      >
+        <span>✕</span>
+        <span class="hidden sm:inline">Xóa</span>
+      </button>
+    </label>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
+      <p id="svm-ql-search-meta" class="copy-readable font-medium text-emerald-300/90">
+        Tìm được cả theo mã&nbsp;KH, mã&nbsp;đơn, Email. Chỉ hiện đúng khách đang hỏi.
+      </p>
+      <span class="text-[11px] text-muted">
+        <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> xóa ô tìm • <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Ctrl+S</kbd> lưu form
+      </span>
+    </div>
+
+    <!-- Empty Match Notice (Shows right under sticky search box!) -->
+    <div
+      id="svm-ql-results-empty"
+      class="hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-paper/90 px-3.5 py-2.5 text-xs sm:text-sm"
+    >
+      <p class="copy-readable text-muted">
+        Không tìm thấy khách&nbsp;hàng nào khớp thông&nbsp;tin vừa&nbsp;gõ.
+      </p>
+      <button
+        id="svm-ql-empty-create-btn"
+        type="button"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+      >
+        <span>⬇️</span>
+        <span>Điền xuống Form nhập KH mới bên&nbsp;dưới</span>
+      </button>
+    </div>
+
+    <!-- Danh sách khách khớp, mỗi khách 1 dòng; hồ sơ đầy đủ mở trong bảng nhập bên dưới -->
+    <div id="svm-ql-results-container" class="hidden max-h-[40dvh] space-y-2 overflow-y-auto pt-1 pr-0.5"></div>
+  </div>
+
+  <div data-svm-data-warnings class="copy-readable hidden rounded-2xl border-2 border-red-500/60 bg-red-500/12 px-4 py-3 text-xs text-red-200 sm:text-sm"></div>
+
+  <!-- Compact Privacy Shield Strip (Shown when search is empty — keeps the inline New Customer form immediately visible below!) -->
+  <div
+    id="svm-ql-privacy-idle"
+    class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-dashed border-emerald-500/40 bg-paper-2/60 px-4 py-3 text-xs text-muted"
+  >
+    <div class="flex items-center gap-2.5">
+      <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-base">🛡️</span>
+      <p class="copy-readable">
+        <strong class="text-ink">Sẵn&nbsp;sàng tra&nbsp;cứu song&nbsp;song tại&nbsp;quầy:</strong> Gõ 4&nbsp;số cuối SĐT, Họ&nbsp;tên hoặc Mã&nbsp;KH vào ô ghim phía&nbsp;trên — chỉ hiện đúng khách đang hỏi, ẩn toàn&nbsp;bộ danh&nbsp;sách khách khác.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+      <span class="rounded-full border border-rule bg-paper px-2.5 py-0.5">🎁 Quà&nbsp;tặng &amp;&nbsp;tiêu&nbsp;chí</span>
+      <span class="rounded-full border border-rule bg-paper px-2.5 py-0.5">🏆 Bốc&nbsp;thăm</span>
+      <span class="rounded-full border border-rule bg-paper px-2.5 py-0.5">🛍️ SP &amp;&nbsp;Tổng chi</span>
+    </div>
+  </div>
+
+  <!-- ALWAYS-OPEN INLINE NEW CUSTOMER & PURCHASE ENTRY SECTION (Just scroll down — never covers search bar!) -->
+  <CounterCrmInlineForm allowCancel={allowCancel} />
+</section>

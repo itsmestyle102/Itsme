@@ -1,7 +1,7 @@
 ---
 import { DEFAULT_EMAIL_TEMPLATES, DEFAULT_SURVEY_CONFIG, SITE_CONFIG, SURVEY_PRESET_SOURCES } from '../config/site';
 import AdminTooltip from './AdminTooltip.astro';
-import CounterCrmInlineForm from './CounterCrmInlineForm.astro';
+import CustomerCounterScreen from './CustomerCounterScreen.astro';
 
 interface Props {
   mode: 'admin' | 'ql';
@@ -29,93 +29,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 >
   <!-- ==================== /ql DEFAULT COUNTER PRIVACY-FIRST WORKSPACE ==================== -->
   {isQl && (
-    <section id="svm-ql-counter-screen" class="space-y-6">
-      <!-- Sticky Top Parallel Counter Search Box + Live Parallel Results (ALWAYS unobstructed while scrolling down to enter a new customer!) -->
-      <div
-        id="svm-ql-search-box"
-        class="crm-hero sm:sticky sm:top-[64px] z-20 rounded-2xl p-3.5 sm:p-4 space-y-2.5 [--adm-pad:0.875rem] sm:[--adm-pad:1rem]"
-      >
-        <div class="adm-sec-bar adm-bar-amber !mb-2.5 !py-2">
-          <span class="adm-sec-bar-title font-display !text-base sm:!text-xl">Tìm khách&nbsp;hàng nhanh</span>
-          <span class="rounded-full border border-emerald-500/45 bg-paper/85 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">🛡️ Bảo&nbsp;mật Quầy</span>
-        </div>
-        <label for="svm-ql-search-input" class="crm-hero-field">
-          <span class="crm-hero-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>
-            </span>
-          <input
-            id="svm-ql-search-input"
-            type="text"
-            inputmode="search"
-            autocomplete="off"
-            placeholder="Nhập SĐT, 4 số cuối hoặc tên khách..."
-            class="crm-hero-input"
-          />
-          <button
-            id="svm-ql-search-clear"
-            type="button"
-            aria-label="Xóa nhanh ô tìm kiếm"
-            class="hidden shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm font-bold text-ink transition-colors hover:border-amber-400"
-          >
-            <span>✕</span>
-            <span class="hidden sm:inline">Xóa</span>
-          </button>
-        </label>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
-          <p id="svm-ql-search-meta" class="copy-readable font-medium text-emerald-300/90">
-            Tìm được cả theo mã&nbsp;KH, mã&nbsp;đơn, Email. Chỉ hiện đúng khách đang hỏi.
-          </p>
-          <span class="text-[11px] text-muted">
-            <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Esc</kbd> xóa ô tìm • <kbd class="rounded border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">Ctrl+S</kbd> lưu form
-          </span>
-        </div>
-
-        <!-- Empty Match Notice (Shows right under sticky search box!) -->
-        <div
-          id="svm-ql-results-empty"
-          class="hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-paper/90 px-3.5 py-2.5 text-xs sm:text-sm"
-        >
-          <p class="copy-readable text-muted">
-            Không tìm thấy khách&nbsp;hàng nào khớp thông&nbsp;tin vừa&nbsp;gõ.
-          </p>
-          <button
-            id="svm-ql-empty-create-btn"
-            type="button"
-            class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
-          >
-            <span>⬇️</span>
-            <span>Điền xuống Form nhập KH mới bên&nbsp;dưới</span>
-          </button>
-        </div>
-
-        <!-- Danh sách khách khớp, mỗi khách 1 dòng; hồ sơ đầy đủ mở trong bảng nhập bên dưới -->
-        <div id="svm-ql-results-container" class="hidden max-h-[40dvh] space-y-2 overflow-y-auto pt-1 pr-0.5"></div>
-      </div>
-
-      <div data-svm-data-warnings class="copy-readable hidden rounded-2xl border-2 border-red-500/60 bg-red-500/12 px-4 py-3 text-xs text-red-200 sm:text-sm"></div>
-
-      <!-- Compact Privacy Shield Strip (Shown when search is empty — keeps the inline New Customer form immediately visible below!) -->
-      <div
-        id="svm-ql-privacy-idle"
-        class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-dashed border-emerald-500/40 bg-paper-2/60 px-4 py-3 text-xs text-muted"
-      >
-        <div class="flex items-center gap-2.5">
-          <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-base">🛡️</span>
-          <p class="copy-readable">
-            <strong class="text-ink">Sẵn&nbsp;sàng tra&nbsp;cứu song&nbsp;song tại&nbsp;quầy:</strong> Gõ 4&nbsp;số cuối SĐT, Họ&nbsp;tên hoặc Mã&nbsp;KH vào ô ghim phía&nbsp;trên — chỉ hiện đúng khách đang hỏi, ẩn toàn&nbsp;bộ danh&nbsp;sách khách khác.
-          </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span class="rounded-full border border-rule bg-paper px-2.5 py-0.5">🎁 Quà&nbsp;tặng &amp;&nbsp;tiêu&nbsp;chí</span>
-          <span class="rounded-full border border-rule bg-paper px-2.5 py-0.5">🏆 Bốc&nbsp;thăm</span>
-          <span class="rounded-full border border-rule bg-paper px-2.5 py-0.5">🛍️ SP &amp;&nbsp;Tổng chi</span>
-        </div>
-      </div>
-
-      <!-- ALWAYS-OPEN INLINE NEW CUSTOMER & PURCHASE ENTRY SECTION (Just scroll down — never covers search bar!) -->
-      <CounterCrmInlineForm />
-    </section>
+    <CustomerCounterScreen />
   )}
 
   <!-- ==================== MANAGEMENT & STATS WORKSPACE (Inline on /admin; True Full-Screen Window on /ql!) ==================== -->
@@ -1720,23 +1634,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const filteredCountEl = document.getElementById('svm-filtered-count')!;
     const totalCountEl = document.getElementById('svm-total-count')!;
 
-    // /ql Counter Privacy-First Search & Separate Management Window elements
+    // Ô tìm khách ở quầy (CustomerCounterScreen.astro, dùng chung /ql + /admin + /admin1) & cửa sổ Quản lý của /ql
+    const counterScreen = document.getElementById('svm-ql-counter-screen');
+    const qlSearchBox = document.getElementById('svm-ql-search-box');
     const qlSearchInput = document.getElementById('svm-ql-search-input') as HTMLInputElement | null;
     const qlSearchClear = document.getElementById('svm-ql-search-clear');
     const qlSearchMeta = document.getElementById('svm-ql-search-meta');
     const qlPrivacyIdle = document.getElementById('svm-ql-privacy-idle');
     const qlResultsEmpty = document.getElementById('svm-ql-results-empty');
     const qlResultsWrap = document.getElementById('svm-ql-results-container');
-    // /admin CRM Tab Top-Priority 1-Tap Search elements
-    const admCrmSearchBox = document.getElementById('adm-crm-search-box');
-    const admCrmSearchInput = document.getElementById('adm-crm-search-input') as HTMLInputElement | null;
-    const admCrmSearchClear = document.getElementById('adm-crm-search-clear');
-    const admCrmSearchMeta = document.getElementById('adm-crm-search-meta');
-    const admCrmSearchCount = document.getElementById('adm-crm-search-count');
-    const admCrmResultsEmpty = document.getElementById('adm-crm-results-empty');
-    const admCrmEmptyCreateBtn = document.getElementById('adm-crm-empty-create-btn');
-    const admCrmResultsWrap = document.getElementById('adm-crm-results-container');
-    const admCrmJumpFormBtn = document.getElementById('adm-crm-jump-form-btn');
     const mgmtShell = document.getElementById('svm-mgmt-shell');
     const qlMgmtCloseBtn = document.getElementById('svm-ql-mgmt-close');
     const crmSection = document.getElementById('svm-crm-section');
@@ -1784,11 +1690,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       // Ctrl + S / Cmd + S: Instant Save in Inline CRM Section (or Survey Config tab!)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        if (document.getElementById('ord-form-card')?.contains(document.activeElement)) {
-          e.preventDefault();
-          document.getElementById('ord-save-btn')?.click();
-          return;
-        }
         const focusInCrm = Boolean(crmSection && document.activeElement && crmSection.contains(document.activeElement));
         const cfgPanel = mgmtScope.querySelector<HTMLElement>('[data-svm-panel="config"]');
         const isCfgVisible = Boolean(cfgPanel && !cfgPanel.classList.contains('hidden'));
@@ -1805,21 +1706,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
 
       if (e.key !== 'Escape') return;
-      if (mode === 'admin') {
-        if (isCrmSectionVisible() && admCrmSearchInput && admCrmSearchInput.value.trim()) {
-          e.preventDefault();
-          admCrmSearchInput.value = '';
-          renderAdminCrmSearchResults();
-          admCrmSearchInput.focus();
-        }
-        return;
-      }
       if (isMgmtModalOpen()) {
         e.preventDefault();
         closeManagementModal();
         return;
       }
-      if (qlSearchInput && qlSearchInput.value.trim()) {
+      if (isCrmSectionVisible() && qlSearchInput && qlSearchInput.value.trim()) {
         e.preventDefault();
         qlSearchInput.value = '';
         renderQlCounterResults();
@@ -3191,7 +3083,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
-      const box = mode === 'ql' && !isMgmtModalOpen() ? qlSearchInput : searchInput;
+      const box = isCrmSectionVisible() ? qlSearchInput : searchInput;
       if (!box) return;
       if (box === searchInput) {
         [filterMonth, filterAnswer, filterGift, filterSource].forEach((sel) => { sel.value = 'all'; });
@@ -3655,17 +3547,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             const res = await callApi('qlUpdateOrderStatus', {
               data: { orderId, rowIndex, status: 'Đã thanh toán đủ & Giao' },
             });
-            // Đơn này đang mở trên form hoặc nằm trong khách lưu tạm: đổi trạng thái theo, để lần tự lưu sau không lật ngược lại
-            if (crmState.orderId === orderId && crmOrderStatusEl) {
-              crmOrderStatusEl.value = 'Đã thanh toán đủ & Giao';
-              updateCrmPurchasePreview();
-            }
-            const heldNow = readHeld();
-            const heldOrder = heldNow.find((h) => h.payload.orderId === orderId);
-            if (heldOrder) {
-              heldOrder.payload.orderStatus = 'Đã thanh toán đủ & Giao';
-              writeHeld(heldNow);
-            }
+            syncOrderStatus(orderId, 'Đã thanh toán đủ & Giao');
             applyWorkspaceDelta(res);
             toast(`✅ Đã chốt đơn ${orderId} — Thanh toán đủ & Giao hàng!`);
           } catch (err: any) {
@@ -3725,15 +3607,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       showBtn.addEventListener('click', () => {
         collapsedQuery = '';
         renderQlCounterResults();
-        renderAdminCrmSearchResults();
       });
       meta.appendChild(showBtn);
     }
 
     function collapseSearchResults() {
-      collapsedQuery = ((mode === 'ql' ? qlSearchInput : admCrmSearchInput)?.value || '').trim();
+      collapsedQuery = (qlSearchInput?.value || '').trim();
       renderQlCounterResults();
-      renderAdminCrmSearchResults();
     }
 
     function cancelAutoOpen() {
@@ -3743,10 +3623,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     function clearCustomerSearch() {
       cancelAutoOpen();
-      const input = mode === 'ql' ? qlSearchInput : admCrmSearchInput;
-      if (input) input.value = '';
+      if (qlSearchInput) qlSearchInput.value = '';
       renderQlCounterResults();
-      renderAdminCrmSearchResults();
     }
 
     /** Gõ xong mà chỉ khớp đúng 1 khách: mở luôn hồ sơ ở bảng bên dưới, con trỏ vẫn ở ô tìm. Form còn dữ liệu chưa lưu thì chờ nhân viên tự bấm. */
@@ -3791,7 +3669,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     function renderQlCounterResults() {
-      if (mode !== 'ql' || !qlSearchInput || !qlResultsWrap) return;
+      if (!qlSearchInput || !qlResultsWrap) return;
       const qRaw = (qlSearchInput.value || '').trim();
       const qDigits = normalizePhoneDigits(qRaw) || qRaw.replace(/\D/g, '');
 
@@ -3800,7 +3678,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       // PRIVACY RULE: When search is empty, NEVER show any customer list or summary totals!
       if (!qRaw) {
-        if (!isMgmtModalOpen()) announceSearchBirthdays([], '');
+        if (isCrmSectionVisible()) announceSearchBirthdays([], '');
         collapsedQuery = '';
         searchHits = [];
         qlResultsWrap.innerHTML = '';
@@ -3861,7 +3739,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           : `Không tìm thấy khách nào khớp "${qRaw}"`;
       }
 
-      if (!isMgmtModalOpen()) announceSearchBirthdays(matches, qRaw);
+      if (isCrmSectionVisible()) announceSearchBirthdays(matches, qRaw);
       searchHits = matches;
       matches.slice(0, 50).forEach((prof) => {
         qlResultsWrap.appendChild(createSearchHitRow(prof, qDigits));
@@ -3879,103 +3757,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       qlSearchInput.value = '';
       renderQlCounterResults();
       qlSearchInput.focus();
-    });
-
-    function renderAdminCrmSearchResults() {
-      if (mode !== 'admin' || !admCrmSearchInput || !admCrmResultsWrap) return;
-      const qRaw = (admCrmSearchInput.value || '').trim();
-      const qDigits = normalizePhoneDigits(qRaw) || qRaw.replace(/\D/g, '');
-      const allProfs: any[] = Array.isArray(workspace?.customerProfiles) ? workspace.customerProfiles : [];
-
-      admCrmSearchClear?.classList.toggle('hidden', !qRaw);
-      admCrmSearchClear?.classList.toggle('inline-flex', Boolean(qRaw));
-
-      if (!qRaw) {
-        collapsedQuery = '';
-        searchHits = [];
-        admCrmResultsWrap.innerHTML = '';
-        admCrmResultsWrap.classList.add('hidden');
-        admCrmResultsEmpty?.classList.add('hidden');
-        admCrmResultsEmpty?.classList.remove('flex');
-        if (admCrmSearchCount) admCrmSearchCount.textContent = `${allProfs.length} hồ sơ CRM`;
-        if (admCrmSearchMeta) {
-          admCrmSearchMeta.className = 'copy-readable font-medium text-amber-300/95';
-          admCrmSearchMeta.textContent = 'Tìm được cả theo mã KH, mã đơn, Email. Hồ sơ khách hiện ngay ở bảng bên dưới.';
-        }
-        return;
-      }
-
-      const matches = allProfs.filter((prof) => {
-        const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
-        const campText = camps
-          .map((c) => {
-            const gTxt = Array.isArray(c.gifts) ? c.gifts.map((g: any) => `${g.name || ''} ${g.criteria || ''}`).join(' ') : '';
-            return `${c.campaignName} ${c.offerLabel} ${c.offerRule || ''} ${gTxt}`;
-          })
-          .join(' ');
-        const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
-        const customText = (prof.customGifts || []).map((g: any) => `${g.name} ${g.criteria || ''} ${g.note || ''}`).join(' ');
-        const ordersText = (prof.orders || []).map((o: any) => `${o.orderId || ''} ${o.itemsSummary || ''} ${o.depositNote || ''} ${o.status || ''}`).join(' ');
-        return matchesFlexibleQuery(
-          {
-            name: prof.name,
-            phone: prof.phone,
-            phoneNorm: prof.phoneNorm,
-            phoneLast4: prof.phoneLast4,
-            email: prof.email,
-            customerCode: prof.customerCode,
-            allPhones: prof.allPhones,
-            allEmails: prof.allEmails,
-            allCodes: prof.allCodes,
-            extraText: `${prof.dob || ''} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText} ${ordersText}`,
-          },
-          qRaw,
-        );
-      });
-
-      const keepScrollTop = admCrmResultsWrap.dataset.lastQuery === qRaw ? admCrmResultsWrap.scrollTop : 0;
-      admCrmResultsWrap.dataset.lastQuery = qRaw;
-      admCrmResultsWrap.innerHTML = '';
-      admCrmResultsWrap.classList.toggle('hidden', matches.length === 0);
-      admCrmResultsEmpty?.classList.toggle('hidden', matches.length > 0);
-      admCrmResultsEmpty?.classList.toggle('flex', matches.length === 0);
-
-      if (admCrmSearchCount) {
-        admCrmSearchCount.textContent = `Tìm thấy ${matches.length} / ${allProfs.length}`;
-      }
-      if (admCrmSearchMeta) {
-        admCrmSearchMeta.className = matches.length > 0
-          ? 'copy-readable font-semibold text-emerald-300'
-          : 'copy-readable font-medium text-rose-300';
-        admCrmSearchMeta.textContent = matches.length > 0
-          ? `🎯 Tìm thấy ${matches.length} khách hàng khớp "${qRaw}" — bấm vào khách để mở hồ sơ ở bảng bên dưới`
-          : `Không tìm thấy khách nào khớp "${qRaw}"`;
-      }
-
-      if (isCrmSectionVisible()) announceSearchBirthdays(matches, qRaw);
-      searchHits = matches;
-      matches.slice(0, 50).forEach((prof) => {
-        admCrmResultsWrap.appendChild(createSearchHitRow(prof, qDigits));
-      });
-      if (keepScrollTop > 0) admCrmResultsWrap.scrollTop = keepScrollTop;
-      applyResultsCollapse(admCrmResultsWrap, admCrmSearchMeta, qRaw);
-    }
-
-    admCrmSearchInput?.addEventListener('input', () => {
-      renderAdminCrmSearchResults();
-      queueAutoOpen(admCrmSearchInput.value.trim());
-    });
-    admCrmSearchClear?.addEventListener('click', () => {
-      if (!admCrmSearchInput) return;
-      admCrmSearchInput.value = '';
-      renderAdminCrmSearchResults();
-      admCrmSearchInput.focus();
-    });
-    admCrmEmptyCreateBtn?.addEventListener('click', () => {
-      openCrmModal({ prefillQuery: admCrmSearchInput?.value || '' });
-    });
-    admCrmJumpFormBtn?.addEventListener('click', () => {
-      openBlankCrmForm();
     });
 
     function renderList() {
@@ -5388,7 +5169,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       populateSourceFilterOptions();
       renderList();
       renderQlCounterResults();
-      renderAdminCrmSearchResults();
       renderReports();
       renderPresetLinks();
       refreshLockedVoucherText();
@@ -5747,7 +5527,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     const crmNewBtnIco = crmScope.querySelector('#svm-crm-new-btn-ico');
     const crmNewBtnLabel = crmScope.querySelector('#svm-crm-new-btn-label');
     const crmTopDivider = document.getElementById('svm-crm-top-divider');
-    const qlSearchBox = document.getElementById('svm-ql-search-box');
     const crmNoteNewEl = crmScope.querySelector('#svm-crm-note-new') as HTMLInputElement | null;
     const crmNoteAddBtn = crmScope.querySelector('#svm-crm-note-add-btn');
     const crmNoteKindBtns = Array.from(crmScope.querySelectorAll<HTMLButtonElement>('[data-crm-note-kind]'));
@@ -5851,7 +5630,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       renderCampaignSelectorAndHistory();
       renderList();
       renderQlCounterResults();
-      renderAdminCrmSearchResults();
       renderReports();
       syncCrmGiftUsageFromWorkspace();
       renderCrmOverview();
@@ -6025,7 +5803,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const addAmt = Math.max(0, Math.round(Number(crmOrderAmountEl?.value || '0') || 0));
       const depAmt = Math.max(0, Math.round(Number(crmOrderDepositEl?.value || '0') || 0));
       const ordStatus = crmOrderStatusEl?.value || 'Đã đặt cọc';
-      const remAmt = ordStatus === 'Đã thanh toán đủ & Giao' ? 0 : Math.max(0, addAmt - depAmt);
+      const remAmt = ordStatus === 'Đã thanh toán đủ & Giao' || ordStatus === 'Đã hủy' ? 0 : Math.max(0, addAmt - depAmt);
 
       if (crmOrderAmountFmt) crmOrderAmountFmt.textContent = formatVnd(addAmt);
       if (crmOrderDepositFmt) crmOrderDepositFmt.textContent = formatVnd(depAmt);
@@ -6038,7 +5816,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
       if (crmOrderRemainingHint) {
         crmOrderRemainingHint.textContent =
-          remAmt <= 0 && addAmt > 0
+          ordStatus === 'Đã hủy'
+            ? 'Đơn đã hủy, không còn phải thu'
+            : remAmt <= 0 && addAmt > 0
             ? '✅ Đã thanh toán đủ 100% (0 đ còn lại)'
             : 'Khách thanh toán số này khi nhận hàng';
       }
@@ -6450,7 +6230,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const shouldSendEmail = Boolean(
         hasValidEmail &&
           hasOrderContent &&
-          (forceSendEmail || (isManual && Boolean(crmSendEmailEl?.checked) && !crmState.orderEmailAlreadySent)),
+          (forceSendEmail || (isManual && preCheckPayload.orderStatus !== 'Đã hủy' && Boolean(crmSendEmailEl?.checked) && !crmState.orderEmailAlreadySent)),
       );
       const payload = collectCrmPayload(shouldSendEmail);
       const check = canSyncCrmToCloud(payload);
@@ -6578,11 +6358,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         }
 
         applyWorkspaceDelta(res);
-
-        // Refresh /ql counter search automatically if the staff searched for this customer before opening!
-        if (mode === 'ql' && qlSearchInput && !qlSearchInput.value.trim() && savedCode) {
-          // Keep counter privacy intact while closed, no forced search change
-        }
 
         if (crmState.dirtyWhileSaving) {
           setCrmSavePill('typing', '🟡 Đang lưu tiếp thay đổi mới...');
@@ -6926,11 +6701,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     /** Form xanh lá = khách mới, xanh tím = đang mở khách cũ. */
     function applyCrmFormHeader(nameHint = '') {
       const isOld = crmState.isEditMode;
-      const prefix = mode === 'admin' ? '2. ' : '';
       const who = nameHint || (crmNameEl?.value || '').trim() || crmState.customerCode;
       crmSection?.classList.toggle('adm-bar-emerald', !isOld);
       crmSection?.classList.toggle('adm-bar-indigo', isOld);
-      if (crmTitleEl) crmTitleEl.textContent = isOld ? `${prefix}Thông tin khách: ${who}` : `${prefix}Thêm khách hàng mới`;
+      if (crmTitleEl) crmTitleEl.textContent = isOld ? `Thông tin khách: ${who}` : 'Thêm khách hàng mới';
       if (crmFormDesc) {
         crmFormDesc.textContent = isOld
           ? crmState.orderId
@@ -7000,6 +6774,28 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       refreshCrmFormViews();
     }
 
+    /** Trạng thái đơn vừa đổi ở nơi khác (nút "Thu đủ & Giao"): form đang mở và khách lưu tạm đổi theo, để lần tự lưu sau không lật ngược lại. */
+    function syncOrderStatus(orderId: string, status: string) {
+      if (crmState.orderId === orderId && crmOrderStatusEl) {
+        crmOrderStatusEl.value = status;
+        updateCrmPurchasePreview();
+      }
+      const heldNow = readHeld();
+      const heldOrder = heldNow.find((h) => h.payload.orderId === orderId);
+      if (heldOrder) {
+        heldOrder.payload.orderStatus = status;
+        writeHeld(heldNow);
+      }
+    }
+
+    /** Đơn vừa bị xóa mà đang mở trên form: gỡ khỏi form, nếu không lần tự lưu sau sẽ tạo lại đơn đó. */
+    function forgetOrder(orderId: string) {
+      if (!orderId || crmState.orderId !== orderId) return;
+      const prof = crmState.customerCode ? buildProfileLookupMap().get(`code:${crmState.customerCode}`) : null;
+      clearCrmLocalDraft();
+      resetCrmFormState({ profile: prof || undefined, checkDraft: false });
+    }
+
     /** Chờ mọi thay đổi trên form lên Sheet xong. false = chưa lưu được. */
     async function ensureCrmSaved(): Promise<boolean> {
       commitPendingNote();
@@ -7044,8 +6840,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       window.setTimeout(() => {
         const el = document.getElementById(id);
         if (!el) return;
-        // /ql ghim ô tìm kiếm ở đầu màn hình: chừa đúng chiều cao của nó để không che mất phần cần nhập
-        const qlBox = mode === 'ql' && window.matchMedia('(min-width: 640px)').matches && qlSearchBox?.classList.contains('sm:sticky') ? qlSearchBox : null;
+        // Ô tìm kiếm ghim ở đầu màn hình: chừa đúng chiều cao của nó để không che mất phần cần nhập
+        const qlBox = window.matchMedia('(min-width: 640px)').matches && qlSearchBox?.classList.contains('sm:sticky') ? qlSearchBox : null;
         const offset = qlBox ? 64 + qlBox.offsetHeight + 14 : 88;
         window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset), behavior: 'smooth' });
         if (focus) field?.focus({ preventScroll: true });
@@ -7293,10 +7089,16 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     function closeCrmModal() {
-      // Inline mode: no popup to close — just smoothly jump focus back up to search bar if called
-      const targetSearch = mode === 'ql' ? qlSearchInput : (admCrmSearchInput || searchInput);
-      targetSearch?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      targetSearch?.focus();
+      jumpToCustomerSearch();
+    }
+
+    /** Cuộn lên ô tìm khách. Cuộn theo khung ngoài, vì ô tìm đang ghim thì trình duyệt coi như đã nằm sẵn trong màn hình. */
+    function jumpToCustomerSearch() {
+      if (mode === 'admin') window.dispatchEvent(new CustomEvent('itsme:open-crm-tab'));
+      if (counterScreen) {
+        window.scrollTo({ top: Math.max(0, counterScreen.getBoundingClientRect().top + window.scrollY - 88), behavior: 'smooth' });
+      }
+      window.setTimeout(() => qlSearchInput?.focus({ preventScroll: true }), 200);
     }
 
     // Initialize the always-open inline CRM section immediately so staff can simply scroll down and type!
@@ -7327,16 +7129,15 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     // Vừa mở tab Khách hàng: ô tìm kiếm nháy viền và nhận con trỏ ngay
-    const searchHero = mode === 'ql' ? document.getElementById('svm-ql-search-box') : admCrmSearchBox;
     const callSearchHero = () => {
-      if (!searchHero) return;
-      searchHero.classList.remove('is-calling');
-      void searchHero.offsetWidth;
-      searchHero.classList.add('is-calling');
+      if (!qlSearchBox) return;
+      qlSearchBox.classList.remove('is-calling');
+      void qlSearchBox.offsetWidth;
+      qlSearchBox.classList.add('is-calling');
     };
     const onCrmTabOpened = () => {
       callSearchHero();
-      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) admCrmSearchInput?.focus({ preventScroll: true });
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) qlSearchInput?.focus({ preventScroll: true });
     };
     const onHeldStorage = (e: StorageEvent) => {
       if (e.key === CRM_HELD_KEY) renderHeldCustomers();
@@ -7353,15 +7154,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       openCrmModal({ prefillQuery: searchInput?.value || '' });
     });
 
-    crmJumpSearchBtn?.addEventListener('click', () => {
-      if (mode === 'ql') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        window.setTimeout(() => qlSearchInput?.focus({ preventScroll: true }), 180);
-      } else {
-        (admCrmSearchBox || admCrmSearchInput || searchInput)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        window.setTimeout(() => (admCrmSearchInput || searchInput)?.focus({ preventScroll: true }), 220);
-      }
-    });
+    crmJumpSearchBtn?.addEventListener('click', jumpToCustomerSearch);
 
     crmRecalcFromItemsBtn?.addEventListener('click', () => {
       crmState.itemsManuallyEdited = false;
@@ -7592,15 +7385,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       openManagementModal,
       closeManagementModal,
       openCrmModal,
+      openCustomerForWork,
+      jumpToCustomerSearch,
+      syncOrderStatus,
+      forgetOrder,
       closeCrmModal,
       focusSearch() {
-        if (mode === 'ql' && qlSearchInput) {
-          qlSearchInput.focus();
-        } else if (isCrmSectionVisible() && admCrmSearchInput) {
-          admCrmSearchInput.focus();
-        } else {
-          searchInput?.focus();
-        }
+        (isCrmSectionVisible() && qlSearchInput ? qlSearchInput : searchInput)?.focus();
       },
     };
     (window as any).__ITSME_SURVEY_MGR__ = api;

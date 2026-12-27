@@ -8,11 +8,10 @@
 import { getCollection } from 'astro:content';
 
 interface Props {
-  showTopDivider?: boolean;
-  headingPrefix?: string;
+  allowCancel?: boolean;
 }
 
-const { showTopDivider = true, headingPrefix = '' } = Astro.props;
+const { allowCancel = false } = Astro.props;
 
 const galleryCol = await getCollection('gallery');
 const productCodes = galleryCol
@@ -22,15 +21,13 @@ const productCodes = galleryCol
 ---
 
 <!-- Wide gap + labelled divider: keeps "nhập KH mới" clearly apart from the "tra cứu KH" block above (/ql) -->
-{showTopDivider && (
-  <div id="svm-crm-top-divider" class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
-    <span class="h-px flex-1 bg-emerald-500/50"></span>
-    <span class="rounded-full border-2 border-emerald-400/65 bg-emerald-500/18 px-4 py-1.5 text-center text-xs font-extrabold text-emerald-300 shadow sm:text-sm">
-      🛍️ Nhập khách&nbsp;mới hoặc sửa khách&nbsp;cũ
-    </span>
-    <span class="h-px flex-1 bg-emerald-500/50"></span>
-  </div>
-)}
+<div id="svm-crm-top-divider" class="flex items-center gap-3 pt-10 pb-5 sm:pt-14 sm:pb-6" aria-hidden="true">
+  <span class="h-px flex-1 bg-emerald-500/50"></span>
+  <span class="rounded-full border-2 border-emerald-400/65 bg-emerald-500/18 px-4 py-1.5 text-center text-xs font-extrabold text-emerald-300 shadow sm:text-sm">
+    🛍️ Nhập khách&nbsp;mới hoặc sửa khách&nbsp;cũ
+  </span>
+  <span class="h-px flex-1 bg-emerald-500/50"></span>
+</div>
 
 <!-- Khách đang nhập dở được giữ lại (chỉ hiện khi có) -->
 <div id="svm-crm-held-strip" class="adm-strip adm-bar-cyan hidden space-y-2.5" aria-live="polite">
@@ -49,7 +46,7 @@ const productCodes = galleryCol
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/55 bg-emerald-500/20 text-lg" aria-hidden="true">🛍️</span>
         <h2 id="svm-crm-modal-title" class="adm-sec-bar-title font-display">
-          {headingPrefix ? `${headingPrefix} ` : ''}Thêm khách&nbsp;hàng mới — Mua&nbsp;hàng, Đặt&nbsp;cọc &amp;&nbsp;Quà&nbsp;tặng
+          Thêm khách&nbsp;hàng mới — Mua&nbsp;hàng, Đặt&nbsp;cọc &amp;&nbsp;Quà&nbsp;tặng
         </h2>
         <span
           id="svm-crm-code-pill"
@@ -461,6 +458,7 @@ const productCodes = galleryCol
                 <option value="Đang thiết kế / In">🎨 Đang thiết kế / In</option>
                 <option value="Đã xong — Chờ giao">📦 Đã xong — Chờ giao</option>
                 <option value="Đã thanh toán đủ & Giao">✅ Đã thanh toán đủ &amp; Giao</option>
+                <option value="Đã hủy" hidden={!allowCancel}>❌ Đã hủy</option>
               </select>
             </div>
 

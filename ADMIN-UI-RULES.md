@@ -49,8 +49,13 @@ Kiểu dáng nằm trong `src/styles/global.css` (mục ADMIN & MANAGEMENT). Kh�
 - Bảng nào cũng có thanh tiêu đề: 1 biểu tượng + tên ngắn, nói rõ bảng dùng làm gì. Có thứ tự thì đánh số.
 - Không viết HOA cả câu. Nút chính của bảng nằm bên phải thanh tiêu đề hoặc cuối bảng.
 
-## 5. Tự kiểm tra trước khi đẩy lên web
+## 5. Khu quầy dùng chung (tìm khách + nhập liệu)
+
+- `/ql` và tab Khách hàng của `/admin`, `/admin1` dùng **một khối duy nhất**: `CustomerCounterScreen.astro` (bên trong là `CounterCrmInlineForm.astro`). Sửa một nơi là cả 3 trang đổi theo.
+- Không viết ô tìm khách, form đơn hàng / đặt cọc / khiếu nại riêng cho trang nào. Nút "Sửa đơn", "+Đơn", "Mở hồ sơ" ở các bảng chỉ gọi mở form chung (`__ITSME_SURVEY_MGR__`).
+
+## 6. Tự kiểm tra trước khi đẩy lên web
 
 1. Mọi chức năng đều có thanh màu, không có hai khung cạnh nhau trùng màu.
 2. Đọc rõ ở cả nền sáng và nền tối, trên máy tính và điện thoại.
-3. `/admin` và `/admin1` dùng chung `AdminDashboard.astro` nên sửa một nơi là đủ; kiểm tra thêm `/ql` nếu sửa `SurveyManagerSection.astro` hoặc `CounterCrmInlineForm.astro`.
+3. `/admin` và `/admin1` dùng chung `AdminDashboard.astro` nên sửa một nơi là đủ; kiểm tra thêm `/ql` nếu sửa `SurveyManagerSection.astro`, `CustomerCounterScreen.astro` hoặc `CounterCrmInlineForm.astro`.
