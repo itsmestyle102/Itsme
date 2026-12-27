@@ -43,7 +43,8 @@
 - `src/pages/sitemap.xml.ts` (57 dòng, 2.7 KB) & `src/pages/404.astro` (29 dòng, 1.5 KB) — Sitemap XML động & trang 404.
 - `src/pages/ql.astro` (298 dòng, 13.1 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`).
 - `src/components/CustomerCounterScreen.astro` — **Khu quầy dùng chung** cho `/ql` và Tab Khách hàng `/admin`, `/admin1` (ô tìm khách `#svm-ql-search-box` + `CounterCrmInlineForm`). Sửa 1 nơi là cả 3 trang đổi theo; script nằm ở `SurveyManagerSection.astro`.
-- `src/components/CounterCrmInlineForm.astro` (547 dòng, 34.1 KB) — Form CRM nhập khách mới, mã mẫu, màu, tiền đặt cọc, còn lại & tự gửi email xác nhận cọc.
+- `src/components/CounterCrmInlineForm.astro` — Form CRM khu quầy: khách, sản phẩm, 3 kiểu trả tiền (trả đủ / đặt cọc / chưa trả), quà tay & Email xác nhận đơn.
+- `src/utils/counter-quick-picks.ts` — Các nút bấm nhanh tự sửa được (số SP, mức tiền, % cọc, tiền cọc, quà), lưu riêng từng máy.
 - `src/components/AdminOrdersPanel.astro` + `src/utils/admin-orders.ts` — Sổ **Đơn hàng & Đặt cọc** trong Tab Khách hàng `/admin` & `/admin1` (lọc, chốt thu đủ, gửi lại Email, xóa, xuất Excel; **Sheet 16**). Lên đơn / sửa đơn mở ở form khu quầy, không có form riêng.
 - `src/components/AdminTooltip.astro` (103 dòng, 4 KB) — Tooltip hướng dẫn song ngữ trong `/admin`.
 - `src/pages/admin.astro` & `src/pages/admin1.astro` (5 dòng, 0.1 KB) — Cổng Admin chính & dự phòng (cùng gọi `AdminDashboard.astro`).

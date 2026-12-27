@@ -91,7 +91,15 @@ export function formatVndOrder(amount: unknown): string {
   return `${n.toLocaleString('vi-VN')}đ`;
 }
 
-function statusPillHtml(status: string): string {
+/** Đơn mới nhận, khách chưa trả đồng nào (Sheet 16 vẫn ghi trạng thái "Đã đặt cọc" với tiền cọc 0đ). */
+export const isUnpaidOrder = (o: { status?: string; depositAmount?: number }) =>
+  o.status === 'Đã đặt cọc' && !(Number(o.depositAmount) > 0);
+
+function statusPillHtml(o: OrderRecord): string {
+  const { status } = o;
+  if (isUnpaidOrder(o)) {
+    return '<span class="inline-flex items-center rounded-full border border-rule bg-paper px-2 py-0.5 text-[10px] font-bold text-ink">⏳ Chưa trả tiền</span>';
+  }
   if (status === 'Đã thanh toán đủ & Giao') {
     return '<span class="inline-flex items-center rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">✅ Đã thanh toán đủ &amp; Giao</span>';
   }
@@ -164,7 +172,9 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
     return orders.filter((o) => {
       if (stFilter === 'has_remaining') {
         if (o.status === 'Đã hủy' || o.status === 'Đã thanh toán đủ & Giao' || o.remainingAmount <= 0) return false;
-      } else if (stFilter !== 'all' && o.status !== stFilter) {
+      } else if (stFilter === 'unpaid') {
+        if (!isUnpaidOrder(o)) return false;
+      } else if (stFilter !== 'all' && (o.status !== stFilter || isUnpaidOrder(o))) {
         return false;
       }
       if (!qRaw) return true;
@@ -237,7 +247,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
         <tr class="hover:bg-paper/50 align-top">
           <td class="px-3 py-2.5 whitespace-nowrap space-y-1">
             <div class="font-mono font-bold text-sky-300">${esc(o.orderId)}</div>
-            <div>${statusPillHtml(o.status)}</div>
+            <div>${statusPillHtml(o)}</div>
             <div class="text-[10px] text-muted">${esc(o.createdAt)}</div>
             ${dueLabel}
           </td>
@@ -251,7 +261,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
           <td class="px-3 py-2.5 max-w-[300px] space-y-1">${itemsHtml}</td>
           <td class="px-3 py-2.5 whitespace-nowrap font-mono space-y-0.5">
             <div class="text-[11px] text-muted">Tổng: <strong class="text-ink">${esc(formatVndOrder(o.totalAmount))}</strong></div>
-            <div class="text-[11px] text-emerald-300">Đã cọc: <strong>${esc(formatVndOrder(o.status === 'Đã thanh toán đủ & Giao' ? o.totalAmount : o.depositAmount))}</strong></div>
+            <div class="text-[11px] text-emerald-300">${o.remainingAmount > 0 || o.status === 'Đã hủy' ? 'Đã cọc' : 'Đã trả'}: <strong>${esc(formatVndOrder(o.status === 'Đã thanh toán đủ & Giao' ? o.totalAmount : o.depositAmount))}</strong></div>
             <div class="text-xs font-extrabold ${o.remainingAmount > 0 ? 'text-amber-300' : 'text-emerald-400'}">
               ${o.remainingAmount > 0 ? `Còn thu: ${esc(formatVndOrder(o.remainingAmount))}` : o.status === 'Đã hủy' ? 'Đã hủy' : '✅ Đã thu đủ (0đ)'}
             </div>
