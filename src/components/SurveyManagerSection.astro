@@ -2082,6 +2082,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           Number(prof.crmRowIndex || 0) > 0 ||
             Number(prof.totalItemsPurchased || 0) > 0 ||
             Number(prof.totalAmountSpent || 0) > 0 ||
+            Number(prof.orderCount || 0) > 0 ||
+            (Array.isArray(prof.orders) && prof.orders.length > 0) ||
             (Array.isArray(prof.customGifts) && prof.customGifts.length > 0) ||
             String(prof.complaintNote || '').trim(),
         );
@@ -2120,6 +2122,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             .join(' ');
           const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
           const customText = (prof.customGifts || []).map((g: any) => `${g.name || ''} ${g.criteria || ''} ${g.note || ''}`).join(' ');
+          const ordersText = (prof.orders || []).map((o: any) => `${o.orderId || ''} ${o.itemsSummary || ''} ${o.depositNote || ''} ${o.status || ''}`).join(' ');
           return matchesFlexibleQuery(
             {
               name: prof.name,
@@ -2131,7 +2134,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               allPhones: prof.allPhones,
               allEmails: prof.allEmails,
               allCodes: prof.allCodes,
-              extraText: `${prof.dob} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText}`,
+              extraText: `${prof.dob} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText} ${ordersText}`,
             },
             qRaw,
           );
@@ -2995,6 +2998,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         customGifts,
         totalItemsPurchased: Math.max(0, Number(prof?.totalItemsPurchased ?? prof?.purchasedItemsCount ?? 0) || 0),
         totalAmountSpent: Math.max(0, Number(prof?.totalAmountSpent ?? prof?.totalSpent ?? 0) || 0),
+        orders: Array.isArray(prof?.orders) ? prof.orders : [],
+        orderCount: Math.max(0, Number(prof?.orderCount ?? 0) || 0),
+        totalOrderItems: Math.max(0, Number(prof?.totalOrderItems ?? 0) || 0),
+        totalOrderAmount: Math.max(0, Number(prof?.totalOrderAmount ?? 0) || 0),
+        totalDeposited: Math.max(0, Number(prof?.totalDeposited ?? 0) || 0),
+        totalRemainingBalance: Math.max(0, Number(prof?.totalRemainingBalance ?? 0) || 0),
       };
     }
 
@@ -3283,22 +3292,77 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               ? `<span class="text-sky-300">${prof.luckyDraw.isExpired ? 'Hết hạn chu kỳ cũ' : 'Đang dự quay'}</span>`
               : `<span class="text-muted">Chưa đăng ký</span>`;
 
+      const combinedItemsCount = summary.totalItemsPurchased + summary.totalOrderItems;
+      const combinedPaidAmount = summary.totalAmountSpent + summary.totalDeposited;
       const metricsStripHtml = `
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div class="grid grid-cols-2 gap-2 ${summary.orderCount > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}">
           <div class="col-span-2 rounded-xl border sm:col-span-1 ${summary.winUnclaimed > 0 ? 'border-yellow-400/55 bg-yellow-400/12' : 'border-rule bg-paper/80'} px-3 py-2">
             <p class="text-[10.5px] font-medium text-muted">🏆 Bốc&nbsp;thăm</p>
             <p class="mt-0.5 text-xs font-bold sm:text-sm">${luckyMetricTxt}</p>
           </div>
           <div class="rounded-xl border border-rule bg-paper/80 px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">🛍️ Số SP đã&nbsp;mua</p>
-            <p class="mt-0.5 font-mono text-sm font-extrabold text-ink sm:text-base">${summary.totalItemsPurchased} SP</p>
+            <p class="text-[10.5px] font-medium text-muted">🛍️ Tổng SP mua &amp;&nbsp;đặt</p>
+            <p class="mt-0.5 font-mono text-sm font-extrabold text-ink sm:text-base">${combinedItemsCount} SP</p>
           </div>
           <div class="rounded-xl border border-rule bg-paper/80 px-3 py-2">
-            <p class="text-[10.5px] font-medium text-muted">💳 Tổng tiền chi&nbsp;trả</p>
-            <p class="mt-0.5 font-mono text-sm font-extrabold text-accent sm:text-base">${esc(formatVnd(summary.totalAmountSpent))}</p>
+            <p class="text-[10.5px] font-medium text-muted">💳 Đã thanh&nbsp;toán / cọc</p>
+            <p class="mt-0.5 font-mono text-sm font-extrabold text-accent sm:text-base">${esc(formatVnd(combinedPaidAmount))}</p>
           </div>
+          ${
+            summary.orderCount > 0
+              ? `<div class="rounded-xl border ${summary.totalRemainingBalance > 0 ? 'border-amber-400/55 bg-amber-400/12' : 'border-emerald-500/40 bg-emerald-500/10'} px-3 py-2">
+                  <p class="text-[10.5px] font-medium ${summary.totalRemainingBalance > 0 ? 'text-amber-200' : 'text-emerald-200'}">📦 ${summary.orderCount} đơn đặt • Còn thu</p>
+                  <p class="mt-0.5 font-mono text-sm font-extrabold ${summary.totalRemainingBalance > 0 ? 'text-amber-300' : 'text-emerald-300'} sm:text-base">${summary.totalRemainingBalance > 0 ? esc(formatVnd(summary.totalRemainingBalance)) : '0 đ (Đủ)'}</p>
+                </div>`
+              : ''
+          }
         </div>
       `;
+
+      const ordersSectionHtml =
+        summary.orders.length > 0
+          ? `
+            <div class="rounded-xl border ${summary.totalRemainingBalance > 0 ? 'border-amber-400/50 bg-amber-400/8' : 'border-sky-400/40 bg-sky-500/8'} p-3 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">📦 Đơn đặt&nbsp;hàng &amp;&nbsp;Tiền đặt&nbsp;cọc (${summary.orders.length} đơn)</p>
+                <div class="flex flex-wrap gap-1.5 text-[10.5px] font-mono">
+                  <span class="rounded-full border border-emerald-500/45 bg-paper px-2 py-0.5 font-bold text-emerald-300">Đã cọc/thu: ${esc(formatVnd(summary.totalDeposited))}</span>
+                  ${
+                    summary.totalRemainingBalance > 0
+                      ? `<span class="rounded-full border border-amber-400/55 bg-amber-400/20 px-2 py-0.5 font-extrabold text-amber-200">Còn thu khi nhận: ${esc(formatVnd(summary.totalRemainingBalance))}</span>`
+                      : '<span class="rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-300">✅ Đã thanh toán đủ</span>'
+                  }
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                ${summary.orders
+                  .map((o: any) => {
+                    const rem = Number(o.remainingAmount || 0);
+                    const paid = o.status === 'Đã thanh toán đủ & Giao' ? Number(o.totalAmount || 0) : Number(o.depositAmount || 0);
+                    return `
+                      <div class="rounded-lg border border-rule/80 bg-paper/90 px-3 py-2 text-xs space-y-1">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-mono font-bold text-sky-300">${esc(o.orderId || 'DH')}</span>
+                            <span class="rounded-full border ${o.status === 'Đã thanh toán đủ & Giao' ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-300' : o.status === 'Đã hủy' ? 'border-red-500/40 bg-red-500/10 text-red-300' : 'border-amber-400/50 bg-amber-400/12 text-amber-300'} px-2 py-0.5 text-[10px] font-bold">${esc(o.status || 'Đã đặt cọc')}</span>
+                            <span class="text-[10.5px] text-muted">${esc(o.createdAt || '')}</span>
+                          </div>
+                          <div class="font-mono text-[11px]">
+                            Tổng: <strong class="text-ink">${esc(formatVnd(o.totalAmount || 0))}</strong> •
+                            Cọc: <strong class="text-emerald-300">${esc(formatVnd(paid))}</strong> •
+                            <strong class="${rem > 0 ? 'text-amber-300' : 'text-emerald-400'}">${rem > 0 ? `Còn ${esc(formatVnd(rem))}` : 'Đủ 0 đ'}</strong>
+                          </div>
+                        </div>
+                        <p class="text-[11px] text-ink">${esc(o.itemsSummary || 'Đơn đặt hàng')}</p>
+                        ${o.depositNote || o.depositMethod ? `<p class="text-[10.5px] text-muted">📝 ${[o.depositMethod, o.depositNote].filter(Boolean).map((x) => esc(x)).join(' — ')}</p>` : ''}
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `
+          : '';
 
       const campRowsHtml =
         camps.length > 0
@@ -3423,6 +3487,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <!-- Lucky Draw, Items Purchased, Total Spent -->
           ${metricsStripHtml}
 
+          <!-- Orders & Deposits Summary -->
+          ${ordersSectionHtml}
+
           <!-- Per-Campaign Internal Gifts & Criteria List -->
           <div class="space-y-2">${campRowsHtml}</div>
 
@@ -3507,6 +3574,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           .join(' ');
         const winText = (prof.luckyDraw?.wins || []).map((w: any) => `${w.rankLabel} ${w.prize} ${w.drawDate}`).join(' ');
         const customText = (prof.customGifts || []).map((g: any) => `${g.name} ${g.criteria || ''} ${g.note || ''}`).join(' ');
+        const ordersText = (prof.orders || []).map((o: any) => `${o.orderId || ''} ${o.itemsSummary || ''} ${o.depositNote || ''} ${o.status || ''}`).join(' ');
         return matchesFlexibleQuery(
           {
             name: prof.name,
@@ -3518,7 +3586,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             allPhones: prof.allPhones,
             allEmails: prof.allEmails,
             allCodes: prof.allCodes,
-            extraText: `${prof.dob || ''} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText}`,
+            extraText: `${prof.dob || ''} ${prof.address || ''} ${prof.complaintNote || ''} ${campText} ${winText} ${customText} ${ordersText}`,
           },
           qRaw,
         );

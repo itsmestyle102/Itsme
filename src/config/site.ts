@@ -223,6 +223,7 @@ export interface CustomerEmailTemplatesConfig {
   winVi: CustomerEmailTemplateItem;
   surveyVi?: CustomerEmailTemplateItem;
   birthdayVi?: CustomerEmailTemplateItem;
+  orderDepositVi?: CustomerEmailTemplateItem;
 }
 
 export interface SurveyQuestionItem {
@@ -459,6 +460,15 @@ export const DEFAULT_EMAIL_TEMPLATES: CustomerEmailTemplatesConfig = {
     rulesOrGuide:
       'Ưu đãi & quà tặng tháng sinh nhật dành riêng cho khách hàng thân thiết ITSME trong suốt {birthMonth}.\nKhi ghé {storeAddress}, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng {code} để nhân viên trao quà ngay.\nHỗ trợ thiết kế hình in DTG miễn phí 100% — nhắn Zalo {zalo} hoặc ghé {website} để xem thêm mẫu mới nhé!',
     footer: 'Thương mến từ ITSME DTG Studio • Zalo: {zalo} • Email: {companyEmail} • {storeAddress}',
+    imageUrl: '',
+  },
+  orderDepositVi: {
+    subject: 'ITSME — Xác nhận đặt cọc đơn hàng {orderId} ({code})',
+    intro:
+      'Cảm ơn {name} đã tin tưởng đặt hàng tại ITSME DTG Studio.\nITSME xin xác nhận đã nhận tiền đặt cọc cho đơn hàng {orderId} của quý khách với thông tin chi tiết bên dưới:',
+    rulesOrGuide:
+      'Số tiền còn lại ({remainingAmount}) quý khách sẽ thanh toán khi nhận hàng tại {storeAddress} hoặc khi nhận giao hàng.\nKhi đến nhận hàng, quý khách chỉ cần báo Số điện thoại, Họ tên, Mã đơn {orderId} hoặc Mã KH {code}.\nNếu cần chỉnh sửa mẫu thiết kế, màu áo, size hoặc lịch hẹn nhận hàng, vui lòng nhắn Zalo {zalo} hoặc phản hồi trực tiếp Email {companyEmail}.',
+    footer: 'Cảm ơn quý khách đã đồng hành cùng ITSME • Zalo: {zalo} • Email: {companyEmail} • {storeAddress}',
     imageUrl: '',
   },
 };

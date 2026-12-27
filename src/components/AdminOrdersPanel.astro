@@ -1,0 +1,357 @@
+---
+/**
+ * Tab Quản lý Đơn đặt hàng & Ghi chú Tiền đặt cọc (/admin & /admin1).
+ * - Tạo / sửa đơn đặt hàng (1 hoặc nhiều sản phẩm: mã SP, tên SP, màu sắc, size, SL, đơn giá, ghi chú in).
+ * - Ghi chú tiền đặt cọc, hình thức cọc, tự tính số tiền còn lại thanh toán khi nhận hàng.
+ * - Tự động gửi Email xác nhận đặt cọc khi khách có Email (mẫu Email #6 chỉnh được ở Tab Bốc thăm & Email).
+ * - Tự động tổng hợp toàn bộ đơn hàng & tiền đặt cọc vào hồ sơ từng khách hàng (CRM + /ql + Sheet 16).
+ */
+import AdminTooltip from './AdminTooltip.astro';
+---
+
+<div data-adm-panel="orders" class="hidden w-full max-w-none space-y-5">
+  <div class="rounded-xl border border-sky-400/35 bg-sky-500/8 px-4 py-2.5 text-xs leading-relaxed text-muted">
+    <strong class="text-ink">💡 Tab Đơn đặt&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc dùng để làm&nbsp;gì?</strong>
+    Lên đơn đặt&nbsp;hàng, ghi&nbsp;chú tiền đặt&nbsp;cọc và số tiền còn&nbsp;lại khách thanh&nbsp;toán khi nhận&nbsp;hàng. Khi khách có <strong>Email</strong>, hệ&nbsp;thống <strong>tự&nbsp;động gửi Email xác&nbsp;nhận đặt&nbsp;cọc</strong> đầy&nbsp;đủ mã&nbsp;SP, màu&nbsp;sắc, giá&nbsp;cả, tổng&nbsp;tiền &amp; tiền còn&nbsp;lại, đồng&nbsp;thời <strong>tự tổng&nbsp;hợp thẳng vào hồ&nbsp;sơ từng khách&nbsp;hàng</strong> (Tab CRM &amp;&nbsp;Quầy <code>/ql</code>). Đồng&nbsp;bộ 2&nbsp;chiều với <strong>Sheet 16</strong>.
+  </div>
+
+  <!-- KPI Summary Strip -->
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="rounded-2xl border border-rule bg-paper-2/85 p-4">
+      <p class="text-xs text-muted">📦 Tổng đơn đặt&nbsp;hàng</p>
+      <p id="ord-kpi-active" class="mt-1.5 font-display text-2xl font-bold text-ink sm:text-3xl">0</p>
+      <p id="ord-kpi-completed" class="mt-0.5 text-[11px] text-emerald-300">Hoàn thành: 0</p>
+    </div>
+    <div class="rounded-2xl border border-amber-400/40 bg-amber-400/8 p-4">
+      <p class="text-xs font-medium text-amber-200">⏳ Đơn đang cọc / Còn thu</p>
+      <p id="ord-kpi-pending" class="mt-1.5 font-display text-2xl font-bold text-amber-300 sm:text-3xl">0</p>
+      <p class="mt-0.5 text-[11px] text-muted">Còn tiền thanh&nbsp;toán khi nhận</p>
+    </div>
+    <div class="rounded-2xl border border-emerald-500/40 bg-emerald-500/8 p-4">
+      <p class="text-xs font-medium text-emerald-200">💵 Tổng tiền đã đặt&nbsp;cọc / thu</p>
+      <p id="ord-kpi-deposited" class="mt-1.5 font-mono text-xl font-extrabold text-emerald-300 sm:text-2xl">0đ</p>
+      <p id="ord-kpi-total-val" class="mt-0.5 text-[11px] text-muted">Tổng giá&nbsp;trị: 0đ</p>
+    </div>
+    <div class="rounded-2xl border border-sky-400/45 bg-sky-500/10 p-4">
+      <p class="text-xs font-medium text-sky-200">💳 Còn thu khi nhận&nbsp;hàng</p>
+      <p id="ord-kpi-remaining" class="mt-1.5 font-mono text-xl font-extrabold text-sky-300 sm:text-2xl">0đ</p>
+      <p class="mt-0.5 text-[11px] text-muted">Tự trừ tiền đã&nbsp;cọc</p>
+    </div>
+  </div>
+
+  <!-- Create / Edit Order Form Card -->
+  <section id="ord-form-card" class="rounded-2xl border-2 border-sky-400/45 bg-paper-2/90 p-4 sm:p-5 space-y-4 shadow-lg">
+    <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-rule/80 pb-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 id="ord-form-title" class="font-display text-base font-bold text-ink sm:text-lg">
+            ➕ Tạo đơn đặt&nbsp;hàng &amp;&nbsp;Ghi nhận đặt&nbsp;cọc mới
+          </h2>
+          <span
+            id="ord-editing-badge"
+            class="hidden rounded-full border border-amber-400/60 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300"
+          ></span>
+          <span
+            id="ord-cust-code-pill"
+            class="rounded-full border border-accent/50 bg-accent/12 px-2.5 py-0.5 font-mono text-[11px] font-bold text-accent"
+          >
+            🪪 Mã KH tự&nbsp;động gắn
+          </span>
+        </div>
+        <p class="mt-0.5 text-[11.5px] text-muted">
+          Nhập SĐT hoặc Email khách cũ → tự tìm &amp; gắn chung 1&nbsp;Mã&nbsp;KH trọn&nbsp;đời.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="ord-open-email-tpl-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-sky-400/50 bg-sky-500/12 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
+        >
+          ✏️ Sửa mẫu Email đặt&nbsp;cọc
+        </button>
+        <button
+          id="ord-reset-form-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-amber-400 hover:text-amber-300"
+        >
+          ↺ Tạo đơn mới
+        </button>
+      </div>
+    </div>
+
+    <!-- Existing Customer Match Banner -->
+    <div
+      id="ord-match-banner"
+      class="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-400/55 bg-sky-500/12 px-3.5 py-2.5 text-xs text-sky-200"
+    >
+      <p id="ord-match-text" class="leading-relaxed"></p>
+      <button
+        id="ord-match-fill-btn"
+        type="button"
+        class="shrink-0 cursor-pointer rounded-full bg-sky-400 px-3.5 py-1 text-xs font-extrabold text-stone-950 hover:opacity-90"
+      >
+        📥 Nạp thông&nbsp;tin khách này
+      </button>
+    </div>
+
+    <form id="ord-form" class="space-y-4" novalidate>
+      <input id="ord-edit-row" type="hidden" value="" />
+      <input id="ord-edit-id" type="hidden" value="" />
+      <input id="ord-cust-code" type="hidden" value="" />
+
+      <!-- 1. Customer Information -->
+      <div class="rounded-xl border border-rule bg-paper/75 p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-accent sm:text-sm">
+            👤 1. Thông&nbsp;tin Khách&nbsp;hàng
+          </h3>
+          <div class="relative w-full sm:w-72">
+            <input
+              id="ord-quick-pick-customer"
+              type="search"
+              autocomplete="off"
+              placeholder="🔍 Chọn nhanh khách cũ (Tên / SĐT / Mã KH)..."
+              class="w-full rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+            />
+            <div
+              id="ord-quick-pick-results"
+              class="hidden absolute right-0 top-full z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-rule bg-paper-2 p-1.5 shadow-2xl space-y-1"
+            ></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label for="ord-cust-name" class="adm-label">Họ và tên khách&nbsp;hàng <span class="text-rose-400">*</span></label>
+            <input id="ord-cust-name" type="text" autocomplete="off" placeholder="VD: Nguyễn Minh Anh" class="adm-input text-xs sm:text-sm" />
+          </div>
+          <div>
+            <label for="ord-cust-phone" class="adm-label">Số&nbsp;điện&nbsp;thoại / Zalo</label>
+            <input id="ord-cust-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="VD: 0905 123 456" class="adm-input font-mono text-xs font-bold text-amber-300 sm:text-sm" />
+          </div>
+          <div>
+            <label for="ord-cust-email" class="adm-label">
+              Email <span class="text-[10.5px] font-normal text-emerald-300">(Có → tự gửi xác&nbsp;nhận cọc!)</span>
+            </label>
+            <input id="ord-cust-email" type="email" autocomplete="off" placeholder="VD: khachhang@gmail.com" class="adm-input text-xs sm:text-sm" />
+          </div>
+          <div>
+            <label for="ord-cust-address" class="adm-label">Địa&nbsp;chỉ nhận / giao&nbsp;hàng</label>
+            <input id="ord-cust-address" type="text" autocomplete="off" placeholder="VD: Lấy tại 80 Bà Triệu / Ship nội thành Huế" class="adm-input text-xs sm:text-sm" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Ordered Products (Multi-item builder) -->
+      <div class="rounded-xl border border-rule bg-paper/75 p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-accent sm:text-sm">
+              👕 2. Sản&nbsp;phẩm khách đặt (Mã&nbsp;SP, Màu&nbsp;sắc, Size, Số&nbsp;lượng, Đơn&nbsp;giá)
+            </h3>
+            <p class="text-[11px] text-muted">
+              Có thể thêm nhiều mẫu áo trong cùng 1&nbsp;đơn — hệ&nbsp;thống tự tính tổng tiền và đưa bảng chi&nbsp;tiết vào Email xác&nbsp;nhận.
+            </p>
+          </div>
+          <button
+            id="ord-add-item-btn"
+            type="button"
+            class="cursor-pointer rounded-full bg-accent/15 border border-accent/55 px-3 py-1.5 text-xs font-bold text-accent hover:bg-accent hover:text-paper"
+          >
+            ➕ Thêm sản&nbsp;phẩm
+          </button>
+        </div>
+
+        <datalist id="ord-catalog-codes-datalist"></datalist>
+        <datalist id="ord-fabric-colors-datalist">
+          <option value="Đen"></option>
+          <option value="Trắng"></option>
+          <option value="Kem / Be"></option>
+          <option value="Xám Tiêu"></option>
+          <option value="Xanh Navy"></option>
+          <option value="Xanh Rêu"></option>
+          <option value="Đỏ Đô"></option>
+          <option value="Nâu Café"></option>
+          <option value="Hồng Pastel"></option>
+          <option value="Xanh Dương"></option>
+        </datalist>
+
+        <div id="ord-items-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 3. Financial Summary, Deposit Note & Auto Email -->
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <!-- Pricing & Deposit Inputs -->
+        <div class="xl:col-span-7 rounded-xl border border-amber-400/40 bg-amber-400/6 p-3.5 sm:p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300 sm:text-sm">
+            💰 3. Tổng&nbsp;tiền, Tiền đặt&nbsp;cọc &amp;&nbsp;Ghi&nbsp;chú
+          </h3>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <label for="ord-total-amount" class="adm-label">Tổng giá&nbsp;trị đơn (VNĐ)</label>
+                <button id="ord-recalc-total-btn" type="button" class="cursor-pointer text-[10px] text-accent underline hover:opacity-80" title="Tính lại từ tổng các sản phẩm ở trên">Tự cộng SP</button>
+              </div>
+              <input id="ord-total-amount" type="number" min="0" step="1000" value="0" class="adm-input font-mono text-sm font-extrabold text-ink" />
+              <p id="ord-total-fmt" class="mt-0.5 font-mono text-[11px] font-semibold text-muted">0đ</p>
+            </div>
+
+            <div>
+              <label for="ord-deposit-amount" class="adm-label text-emerald-300">Tiền đã đặt&nbsp;cọc (VNĐ)</label>
+              <input id="ord-deposit-amount" type="number" min="0" step="1000" value="0" class="adm-input font-mono text-sm font-extrabold text-emerald-300" />
+              <p id="ord-deposit-fmt" class="mt-0.5 font-mono text-[11px] font-semibold text-emerald-300">0đ</p>
+            </div>
+
+            <div>
+              <label class="adm-label text-amber-300">Còn thanh&nbsp;toán khi nhận</label>
+              <div id="ord-remaining-box" class="flex min-h-[42px] items-center justify-between rounded-xl border-2 border-amber-400/55 bg-paper px-3 py-2 font-mono text-base font-extrabold text-amber-300">
+                <span id="ord-remaining-fmt">0đ</span>
+              </div>
+              <p id="ord-remaining-hint" class="mt-0.5 text-[10.5px] text-muted">Tự&nbsp;động = Tổng − Đã&nbsp;cọc</p>
+            </div>
+          </div>
+
+          <!-- Quick Deposit Preset Chips -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-muted">Chọn nhanh tiền cọc:</span>
+            <button type="button" data-ord-dep-pct="30" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-emerald-400">Cọc 30%</button>
+            <button type="button" data-ord-dep-pct="50" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-bold text-ink hover:border-emerald-400">Cọc 50%</button>
+            <button type="button" data-ord-dep-pct="100" class="cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/12 px-2 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25">100% (Thanh&nbsp;toán đủ)</button>
+            <button type="button" data-ord-dep-add="50000" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink">+50K</button>
+            <button type="button" data-ord-dep-add="100000" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink">+100K</button>
+            <button type="button" data-ord-dep-add="200000" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink">+200K</button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label for="ord-status" class="adm-label">Trạng&nbsp;thái đơn</label>
+              <select id="ord-status" class="adm-input text-xs font-semibold">
+                <option value="Đã đặt cọc">💰 Đã đặt cọc</option>
+                <option value="Đang thiết kế / In">🎨 Đang thiết kế / In</option>
+                <option value="Đã xong — Chờ giao">📦 Đã xong — Chờ giao</option>
+                <option value="Đã thanh toán đủ & Giao">✅ Đã thanh toán đủ &amp; Giao</option>
+                <option value="Đã hủy">❌ Đã hủy</option>
+              </select>
+            </div>
+            <div>
+              <label for="ord-deposit-method" class="adm-label">Hình&nbsp;thức đặt&nbsp;cọc</label>
+              <select id="ord-deposit-method" class="adm-input text-xs">
+                <option value="Chuyển khoản ngân hàng">🏦 Chuyển khoản ngân hàng</option>
+                <option value="Tiền mặt tại cửa hàng 80 Bà Triệu">💵 Tiền mặt tại 80 Bà Triệu</option>
+                <option value="Ví điện tử (MoMo / ZaloPay)">📱 Ví điện tử (MoMo / ZaloPay)</option>
+                <option value="Chưa cọc (Giữ đơn)">⏳ Chưa cọc (Giữ đơn)</option>
+              </select>
+            </div>
+            <div>
+              <label for="ord-due-date" class="adm-label">Ngày hẹn lấy / giao</label>
+              <input id="ord-due-date" type="date" class="adm-input font-mono text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label for="ord-deposit-note" class="adm-label">Ghi&nbsp;chú tiền đặt&nbsp;cọc &amp;&nbsp;Lưu&nbsp;ý đơn hàng</label>
+            <textarea
+              id="ord-deposit-note"
+              rows="2"
+              placeholder="VD: Đã nhận cọc chuyển khoản VCB 200K • In mặt lưng to + chữ nhỏ ngực trái • Ship COD phần còn lại"
+              class="adm-input text-xs leading-relaxed"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Auto Email & Save Box -->
+        <div class="xl:col-span-5 flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-3.5 sm:p-4">
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300 sm:text-sm">
+              📧 4. Xác&nbsp;nhận đặt&nbsp;cọc tự&nbsp;động qua Email
+              <AdminTooltip
+                vi="Khi khách có địa chỉ Email và bạn bật tích bên dưới, hệ thống tự gửi Email xác nhận chi tiết mã SP, màu sắc, size, đơn giá, tổng tiền, tiền đã cọc và số tiền còn lại sẽ thanh toán khi nhận hàng!"
+                en="Automatically emails deposit confirmation with full product & remaining balance breakdown when customer email is provided."
+              />
+            </h3>
+
+            <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-emerald-500/45 bg-paper/85 p-3">
+              <input id="ord-auto-email" type="checkbox" checked class="mt-0.5 h-4 w-4 accent-emerald-400" />
+              <div class="min-w-0 flex-1 text-xs">
+                <strong class="text-ink">Tự&nbsp;động gửi Email xác&nbsp;nhận đặt&nbsp;cọc cho khách khi lưu đơn</strong>
+                <p id="ord-email-live-hint" class="mt-1 text-[11px] leading-relaxed text-muted">
+                  Nhập Email khách ở mục 1 để tự&nbsp;động gửi xác&nbsp;nhận ngay khi lưu đơn.
+                </p>
+              </div>
+            </label>
+
+            <div class="rounded-xl border border-rule/80 bg-paper/80 p-3 text-[11.5px] leading-relaxed text-muted space-y-1">
+              <p class="font-semibold text-ink">📋 Nội&nbsp;dung gửi khách &amp; lưu vào hồ&nbsp;sơ tổng&nbsp;hợp:</p>
+              <p>• Mã&nbsp;đơn, Mã&nbsp;KH trọn&nbsp;đời, danh&nbsp;sách sản&nbsp;phẩm (mã&nbsp;SP, màu&nbsp;sắc, size, SL, giá)</p>
+              <p>• <strong>Tổng giá&nbsp;trị đơn</strong> • <strong>Đã đặt&nbsp;cọc</strong> • <strong>Còn thanh&nbsp;toán khi nhận&nbsp;hàng</strong></p>
+              <p>• Tự cộng&nbsp;dồn vào <strong>Tab Khách&nbsp;hàng (CRM)</strong> &amp;&nbsp;thẻ tra&nbsp;cứu <strong>Quầy <code>/ql</code></strong></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              id="ord-save-btn"
+              type="submit"
+              class="flex-1 cursor-pointer rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 px-4 py-3 text-xs font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-95 disabled:cursor-wait disabled:opacity-60 sm:text-sm"
+            >
+              💾 Lưu đơn &amp;&nbsp;Gửi Email xác&nbsp;nhận cọc
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- Orders List & Filterable Table -->
+  <section class="rounded-2xl border border-rule bg-paper-2/85 p-4 sm:p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <input
+          id="ord-search-input"
+          type="search"
+          placeholder="Tìm Mã đơn, SĐT, Tên khách, Email, Mã KH, Mã SP, màu sắc, ghi chú..."
+          class="w-full max-w-md rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
+        />
+        <select id="ord-filter-status" class="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="has_remaining">💰 Còn tiền phải thu</option>
+          <option value="Đã đặt cọc">Đã đặt cọc</option>
+          <option value="Đang thiết kế / In">Đang thiết kế / In</option>
+          <option value="Đã xong — Chờ giao">Đã xong — Chờ giao</option>
+          <option value="Đã thanh toán đủ & Giao">✅ Đã thanh toán đủ &amp; Giao</option>
+          <option value="Đã hủy">❌ Đã hủy</option>
+        </select>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="ord-list-count" class="text-xs text-muted">0 đơn</span>
+        <button
+          id="ord-export-csv-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-medium text-ink hover:border-accent"
+        >
+          📥 Xuất Excel (CSV)
+        </button>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto rounded-xl border border-rule/80">
+      <table class="w-full min-w-[980px] border-collapse text-left text-xs">
+        <thead class="bg-paper text-[11px] uppercase tracking-wider text-muted">
+          <tr>
+            <th class="px-3 py-2.5">Mã đơn / Trạng thái</th>
+            <th class="px-3 py-2.5">Khách hàng</th>
+            <th class="px-3 py-2.5">Sản phẩm đặt (Mã SP • Màu • Size • Giá)</th>
+            <th class="px-3 py-2.5">Tổng / Đã cọc / Còn lại</th>
+            <th class="px-3 py-2.5">Ghi chú cọc &amp; Email</th>
+            <th class="px-3 py-2.5 text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="ord-table-body" class="divide-y divide-rule/60 bg-paper-2/40"></tbody>
+      </table>
+    </div>
+  </section>
+</div>

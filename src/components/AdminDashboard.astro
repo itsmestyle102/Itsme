@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import AdminOrdersPanel from './AdminOrdersPanel.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
 import AdminTooltip from './AdminTooltip.astro';
 import SurveyManagerSection from './SurveyManagerSection.astro';
@@ -393,6 +394,10 @@ const catalogItems = sortGalleryNewestFirst(
         <button type="button" data-adm-tab="survey" title="Tra cứu linh hoạt SĐT/Tên/Mã KH, trao quà đa chiến dịch, chỉnh % giảm giá, câu hỏi & Email khảo sát, kiểm tra trúng Bốc thăm" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           📋 <span class="lang-vi">Khảo sát &amp; Quà</span><span class="lang-en">Survey &amp; Gifts</span>
           <span id="adm-tab-survey-count" class="ml-1 rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">0</span>
+        </button>
+        <button type="button" data-adm-tab="orders" title="Quản lý đơn đặt hàng, ghi chú tiền đặt cọc, tự gửi Email xác nhận cọc (mã SP, màu sắc, giá, số tiền còn lại) & tự tổng hợp vào hồ sơ từng khách hàng" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+          📦 <span class="lang-vi">Đơn hàng &amp; Cọc</span><span class="lang-en">Orders &amp; Deposits</span>
+          <span id="adm-tab-orders-count" class="ml-1 rounded-full bg-sky-400/25 px-1.5 py-0.2 text-[10px] font-bold text-sky-300">0</span>
         </button>
         <button type="button" data-adm-tab="lucky" title="Chỉnh giá trị Giải Nhất/Nhì/Ba, bật Publish cho phép trúng, quản lý 4 mẫu Email & Chống Spam Cloudflare" class="adm-tab-btn cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
           🎰 <span class="lang-vi">Bốc thăm &amp; Email</span><span class="lang-en">Lucky Draw &amp; Email</span>
@@ -1983,6 +1988,22 @@ const catalogItems = sortGalleryNewestFirst(
                     <button id="em-send-bday-today-btn" type="button" class="cursor-pointer rounded-full border border-purple-400/60 bg-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:bg-purple-500/35" title="Gửi ngay cho khách có ngày sinh hôm nay (bỏ qua người đã nhận trong năm nay)">🎂 Gửi SN hôm nay</button>
                   </td>
                 </tr>
+                <tr class="bg-sky-500/5">
+                  <td class="px-3.5 py-3 font-semibold text-sky-300">
+                    6. 📦 Xác nhận Đặt cọc Đơn hàng (Tiếng Việt)
+                  </td>
+                  <td class="px-3.5 py-3 text-muted">
+                    Tự động gửi khi chủ shop tạo đơn đặt hàng có Email khách (gồm bảng mã SP, màu sắc, size, giá, tổng tiền, tiền đã cọc &amp; số tiền còn lại thanh toán khi nhận hàng).
+                  </td>
+                  <td class="px-3.5 py-3">
+                    <div id="em-sum-orderDepositVi" class="font-mono text-[11px] text-sky-300"></div>
+                    <div id="em-img-badge-orderDepositVi" class="mt-1 text-[10.5px] text-muted"></div>
+                  </td>
+                  <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
+                    <button type="button" data-em-modal="orderDepositVi" class="cursor-pointer rounded-full border border-sky-400/55 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/30">✏️ Sửa &amp; Gắn ảnh</button>
+                    <button type="button" data-em-test="orderDepositVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1996,6 +2017,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <button type="button" data-em-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">3. 🏆 Trúng giải (VI)</button>
                 <button type="button" data-em-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">4. 🎁 Khảo sát (VI)</button>
                 <button type="button" data-em-tab="birthdayVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">5. 🎂 Sinh nhật (VI)</button>
+                <button type="button" data-em-tab="orderDepositVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">6. 📦 Đặt cọc đơn (VI)</button>
               </div>
               <button
                 id="em-preview-active-btn"
@@ -2050,6 +2072,7 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="text-emerald-300">(Khảo sát: <code>&#123;campaignName&#125;</code> <code>&#123;giftValidityText&#125;</code> <code>&#123;replyMessage&#125;</code>)</span>
               <span class="text-amber-300">(Trúng giải: <code>&#123;rank&#125;</code> <code>&#123;prize&#125;</code> <code>&#123;drawDate&#125;</code> <code>&#123;deadline&#125;</code>)</span>
               <span class="text-purple-300">(Sinh nhật: <code>&#123;dob&#125;</code> <code>&#123;birthMonth&#125;</code>)</span>
+              <span class="text-sky-300">(Đặt cọc đơn: <code>&#123;orderId&#125;</code> <code>&#123;totalAmount&#125;</code> <code>&#123;depositAmount&#125;</code> <code>&#123;remainingAmount&#125;</code> <code>&#123;dueDate&#125;</code>)</span>
             </div>
           </div>
 
@@ -3111,10 +3134,13 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </div>
 
-      <!-- ==================== TAB 4: CUSTOMERS & ARCHIVES (SHEET 01 & 06) ==================== -->
+      <!-- ==================== TAB 3D: ORDERS & DEPOSITS (SHEET 16) ==================== -->
+      <AdminOrdersPanel />
+
+      <!-- ==================== TAB 4: CUSTOMERS & ARCHIVES (SHEET 01, 06, 11, 12, 15, 16) ==================== -->
       <div data-adm-panel="customers" class="hidden space-y-5">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Khách hàng (CRM) dùng để làm gì?</strong> Tìm linh hoạt theo <strong>SĐT đầy đủ, 4–5 số bất kỳ, Họ tên, Mã KH hoặc Email</strong>; xem 1 khách tham gia nhiều chiến dịch &amp; còn lại bao nhiêu ưu đãi chưa dùng (tích trao quà trực tiếp từng chiến dịch); kiểm tra hạn dự quay Bốc thăm năm nay &amp; xuất Excel. Đồng bộ với <strong>Sheet 01, 06, 11, 12</strong>.
+          <strong class="text-ink">💡 Tab Khách hàng (CRM) dùng để làm gì?</strong> Tổng hợp <strong>100% khách hàng</strong> (Đơn đặt&nbsp;hàng &amp;&nbsp;đặt&nbsp;cọc, mua tại quầy, Khảo&nbsp;sát &amp;&nbsp;Bốc&nbsp;thăm); tìm linh hoạt theo <strong>SĐT, 4–5 số cuối, Họ tên, Mã KH, Mã đơn hoặc Email</strong>; xem tổng tiền đặt&nbsp;cọc &amp; số tiền còn thanh&nbsp;toán, ưu đãi chưa dùng &amp; xuất Excel. Đồng bộ với <strong>Sheet 01, 06, 11, 12, 15, 16</strong>.
         </div>
         <div class="rounded-2xl border border-rule bg-paper-2/80 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -3122,11 +3148,13 @@ const catalogItems = sortGalleryNewestFirst(
               <input
                 id="cust-search-input"
                 type="text"
-                placeholder="Tìm SĐT đầy đủ, 4–5 số, Họ tên (có/không dấu), Email hoặc Mã KH..."
+                placeholder="Tìm SĐT đầy đủ, 4–5 số, Họ tên (có/không dấu), Email, Mã KH hoặc Mã đơn..."
                 class="w-full max-w-md rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
               />
               <select id="cust-filter-select" class="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none">
                 <option value="all">Tất cả | All</option>
+                <option value="has_orders">📦 Có đơn đặt hàng</option>
+                <option value="has_deposit_due">💰 Đang đặt cọc (còn tiền thu)</option>
                 <option value="active">Còn hạn quay năm nay | Active</option>
                 <option value="expired">Hết hạn năm cũ (cần ĐK lại) | Expired</option>
                 <option value="winner">🏆 Đã trúng giải | Winners</option>
@@ -4141,6 +4169,7 @@ const catalogItems = sortGalleryNewestFirst(
           <button type="button" data-em-modal-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">3. 🏆 Trúng thưởng (VI)</button>
           <button type="button" data-em-modal-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">4. 🎁 Khảo sát &amp; Quà tặng (VI)</button>
           <button type="button" data-em-modal-tab="birthdayVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">5. 🎂 Sinh nhật Khách hàng (VI)</button>
+          <button type="button" data-em-modal-tab="orderDepositVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">6. 📦 Đặt cọc Đơn hàng (VI)</button>
         </div>
         <span class="text-[11px] text-muted">
           💡 Hỗ trợ gắn link ảnh đã tải lên <strong class="text-ink">Cloudflare R2</strong>, <strong class="text-ink">Google Drive</strong>, <strong class="text-ink">Cloudinary</strong>
@@ -4304,6 +4333,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
+  import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
   import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
   import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
   import { getPrintImageCandidates } from '../utils/prints';
@@ -4858,6 +4888,7 @@ const catalogItems = sortGalleryNewestFirst(
 
       renderOverview();
       renderSurveyAdminTab();
+      ordersPanel.render(state.orders, state.orderStats);
       printStudio.render(state.customPrintStudio); // before the pins: their pictures come from it
       renderPinnedPanel();
       renderStorageAndStudioPanel();
@@ -6783,6 +6814,38 @@ const catalogItems = sortGalleryNewestFirst(
       },
     });
 
+    const ordersPanel = mountAdminOrders({
+      apiPost,
+      toast,
+      getCatalog: () => catalog,
+      getAllProfiles: () => (Array.isArray(state?.survey?.customerProfiles) ? state.survey.customerProfiles : []),
+      onOrdersSynced(res) {
+        if (!state) return;
+        if (Array.isArray(res.orders)) state.orders = res.orders;
+        if (res.orderStats) state.orderStats = res.orderStats;
+        if (res.survey) state.survey = res.survey;
+        else if (Array.isArray(res.customerProfiles) && state.survey) {
+          state.survey.customerProfiles = res.customerProfiles;
+        }
+        saveAdminStateCache(state);
+        renderOverview();
+        renderCustomers();
+        renderSurveyAdminTab();
+      },
+      onJumpToCustomer(query) {
+        switchTab('customers');
+        const inp = document.getElementById('cust-search-input') as HTMLInputElement | null;
+        const sel = document.getElementById('cust-filter-select') as HTMLSelectElement | null;
+        if (sel) sel.value = 'all';
+        if (inp) inp.value = query;
+        custPage = 1;
+        renderCustomers();
+      },
+      onOpenEmailTemplate() {
+        openEmailPreviewModal('orderDepositVi');
+      },
+    });
+
     // ==================== RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL ====================
     let rcFilterMode: 'all' | 'active' | 'archived' = 'all';
 
@@ -7150,7 +7213,9 @@ const catalogItems = sortGalleryNewestFirst(
       setText('kpi-winners-note', `🏆 Đã trúng giải: ${st.winnersMaster ?? 0}`);
       setText('kpi-total-draws', String(st.totalDraws ?? 0));
       setText('kpi-draw-label', lk.weeklyDraw?.drawLabel || '--');
-      setText('adm-tab-cust-count', String(st.masterCustomers ?? 0));
+      setText('adm-tab-cust-count', String(getUnifiedCustomerRows().length || st.masterCustomers || 0));
+      const ordBadgeCnt = state?.orderStats?.pendingBalanceCount || state?.orderStats?.activeCount || st.ordersPendingBalance || st.ordersTotal || 0;
+      setText('adm-tab-orders-count', String(ordBadgeCnt));
 
       setText('ov-draw-label', lk.weeklyDraw?.drawLabel || '--');
       setText('ov-draw-status', lk.weeklyDraw?.status || 'Thứ 6');
@@ -7261,9 +7326,9 @@ const catalogItems = sortGalleryNewestFirst(
       }
     });
 
-    type EmailTplKey = 'regVi' | 'regEn' | 'winVi' | 'surveyVi' | 'birthdayVi';
+    type EmailTplKey = 'regVi' | 'regEn' | 'winVi' | 'surveyVi' | 'birthdayVi' | 'orderDepositVi';
     type EmailTplRecord = { subject: string; intro: string; rulesOrGuide: string; footer: string; imageUrl: string };
-    const ALL_EMAIL_KEYS: EmailTplKey[] = ['regVi', 'regEn', 'winVi', 'surveyVi', 'birthdayVi'];
+    const ALL_EMAIL_KEYS: EmailTplKey[] = ['regVi', 'regEn', 'winVi', 'surveyVi', 'birthdayVi', 'orderDepositVi'];
     const makeEmptyTpl = (src?: any): EmailTplRecord => ({
       subject: String(src?.subject || ''),
       intro: String(src?.intro || ''),
@@ -7278,6 +7343,7 @@ const catalogItems = sortGalleryNewestFirst(
       winVi: makeEmptyTpl(defaultEmailTemplates.winVi),
       surveyVi: makeEmptyTpl(defaultEmailTemplates.surveyVi),
       birthdayVi: makeEmptyTpl(defaultEmailTemplates.birthdayVi),
+      orderDepositVi: makeEmptyTpl(defaultEmailTemplates.orderDepositVi),
     };
     let activeEmailTab: EmailTplKey = 'regVi';
 
@@ -7377,7 +7443,9 @@ const catalogItems = sortGalleryNewestFirst(
             ? 'Hướng dẫn nhận thưởng (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)'
             : tab === 'birthdayVi'
               ? 'Quà tặng & hướng dẫn nhận ưu đãi tháng sinh nhật (mỗi dòng 1 gạch đầu dòng)'
-              : 'Nội dung thể lệ & lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)';
+              : tab === 'orderDepositVi'
+                ? 'Lưu ý thanh toán số tiền còn lại & nhận hàng (mỗi dòng 1 gạch đầu dòng)'
+                : 'Nội dung thể lệ & lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)';
       }
       renderEmailSummaryTable();
     }
@@ -7465,6 +7533,17 @@ const catalogItems = sortGalleryNewestFirst(
         prize: p1,
         drawDate: now.toLocaleDateString('vi-VN'),
         deadline: '22/03/2027',
+        orderId: 'DH-261227-001',
+        orderDate: now.toLocaleDateString('vi-VN'),
+        dueDate: now.toLocaleDateString('vi-VN'),
+        status: 'Đã đặt cọc',
+        itemsSummary: 'ITSME-051 - Áo thun DTG (Màu: Đen • Size: L • SL: 1 • 250.000đ); ITSME-012 (Màu: Trắng • Size: M • SL: 1 • 250.000đ)',
+        totalAmount: '500.000đ',
+        depositAmount: '200.000đ',
+        remainingAmount: '300.000đ',
+        depositMethod: 'Chuyển khoản ngân hàng',
+        depositNote: 'Đã nhận cọc 200.000đ — Hẹn lấy tại 80 Bà Triệu',
+        address: storeAddress,
         storeAddress,
         zalo: withCurrentStoreZalo(state?.marketing?.contact?.zaloPhone) || STORE_ZALO_PHONE,
         website: 'https://itsme.style',
@@ -7504,7 +7583,9 @@ const catalogItems = sortGalleryNewestFirst(
                 ? '🎁 CHỈNH SỬA & XEM TRƯỚC — EMAIL KHẢO SÁT & QUÀ TẶNG (VI)'
                 : kind === 'birthdayVi'
                   ? '🎂 CHỈNH SỬA & XEM TRƯỚC — EMAIL CHÚC MỪNG SINH NHẬT KHÁCH HÀNG (VI)'
-                  : '📧 CHỈNH SỬA & XEM TRƯỚC — EMAIL ĐĂNG KÝ BỐC THĂM (VI)';
+                  : kind === 'orderDepositVi'
+                    ? '📦 CHỈNH SỬA & XEM TRƯỚC — EMAIL XÁC NHẬN ĐẶT CỌC ĐƠN HÀNG (VI)'
+                    : '📧 CHỈNH SỬA & XEM TRƯỚC — EMAIL ĐĂNG KÝ BỐC THĂM (VI)';
       }
       if (subEl) subEl.textContent = `Tiêu đề: ${renderedSubject}`;
       if (metaEl) metaEl.textContent = `From: ${customFrom || companyEmail} • Reply-To: ${companyEmail}`;
@@ -7528,6 +7609,44 @@ const catalogItems = sortGalleryNewestFirst(
                 <div style="font-weight:bold;color:#0369a1;margin-bottom:6px;">Hướng dẫn nhận giải:</div>
                 ${bullets(tpl.rulesOrGuide)}
               </div>
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
+              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
+            </div>
+          </div>
+        `;
+      } else if (kind === 'orderDepositVi') {
+        bodyEl.innerHTML = `
+          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
+            <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #bae6fd;border-radius:14px;padding:24px;">
+              <div style="border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:14px;">
+                <div style="font-size:19px;font-weight:bold;color:#0369a1;">ITSME DTG Studio — Xác nhận đặt cọc đơn hàng</div>
+                <div style="font-size:12px;color:#64748b;margin-top:3px;">Mã đơn: <strong>${esc(vars.orderId)}</strong> • Mã KH: <strong>${esc(vars.code)}</strong> • ${esc(storeAddress)}</div>
+              </div>
+              ${imagesHtml}
+              ${paras(tpl.intro)}
+              <div style="margin:12px 0;padding:10px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;font-size:12.5px;color:#0c4a6e;line-height:1.6;">
+                <div><strong>Mã đơn hàng:</strong> <span style="font-family:monospace;font-weight:bold;">${esc(vars.orderId)}</span> | <strong>Mã KH:</strong> <span style="font-family:monospace;font-weight:bold;">${esc(vars.code)}</span></div>
+                <div><strong>Khách hàng:</strong> ${esc(vars.name)} • SĐT: ${esc(vars.phone)}</div>
+              </div>
+              <table style="width:100%;border-collapse:collapse;margin:12px 0;border:1px solid #cbd5e1;font-size:12.5px;">
+                <thead><tr style="background:#f1f5f9;border-bottom:1px solid #cbd5e1;">
+                  <th style="padding:7px;text-align:left;">Sản phẩm / Mã SP</th>
+                  <th style="padding:7px;text-align:left;">Màu &amp; Size</th>
+                  <th style="padding:7px;text-align:center;">SL</th>
+                  <th style="padding:7px;text-align:right;">Thành tiền</th>
+                </tr></thead>
+                <tbody>
+                  <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:7px;"><strong style="color:#0369a1;">ITSME-051</strong> — Áo thun DTG</td><td style="padding:7px;">Màu: Đen • Size: L</td><td style="padding:7px;text-align:center;">1</td><td style="padding:7px;text-align:right;font-weight:bold;">250.000đ</td></tr>
+                  <tr><td style="padding:7px;"><strong style="color:#0369a1;">ITSME-012</strong> — Áo thun Oversize</td><td style="padding:7px;">Màu: Trắng • Size: M</td><td style="padding:7px;text-align:center;">1</td><td style="padding:7px;text-align:right;font-weight:bold;">250.000đ</td></tr>
+                </tbody>
+              </table>
+              <div style="margin:14px 0;padding:14px 16px;background:#f8fafc;border:1.5px solid #0284c7;border-radius:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span>Tổng giá trị đơn hàng:</span><strong style="font-family:monospace;">${esc(vars.totalAmount)}</strong></div>
+                <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;color:#15803d;font-weight:bold;"><span>Số tiền đã đặt cọc:</span><strong style="font-family:monospace;">${esc(vars.depositAmount)}</strong></div>
+                <hr style="border:none;border-top:1px dashed #cbd5e1;margin:6px 0;"/>
+                <div style="display:flex;justify-content:space-between;font-size:15px;padding:4px 0;color:#b45309;font-weight:bold;"><span>Còn thanh toán khi nhận hàng:</span><strong style="font-family:monospace;font-size:18px;color:#d97706;">${esc(vars.remainingAmount)}</strong></div>
+              </div>
+              <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(tpl.rulesOrGuide)}</div>
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
               <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
             </div>
@@ -7634,7 +7753,9 @@ const catalogItems = sortGalleryNewestFirst(
             ? 'Hướng dẫn nhận thưởng (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)'
             : tab === 'birthdayVi'
               ? 'Quà tặng & hướng dẫn nhận ưu đãi tháng sinh nhật (mỗi dòng 1 gạch đầu dòng)'
-              : 'Nội dung thể lệ & lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)';
+              : tab === 'orderDepositVi'
+                ? 'Lưu ý thanh toán số tiền còn lại & nhận hàng (mỗi dòng 1 gạch đầu dòng)'
+                : 'Nội dung thể lệ & lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)';
       }
       loadEmailTabIntoInputs(tab);
       renderModalImageThumbs(cur.imageUrl || '');
@@ -7849,7 +7970,7 @@ const catalogItems = sortGalleryNewestFirst(
         announceBirthdayAuto(res);
         saveAdminStateCache(state);
         renderLuckyForm();
-        toast('✅ Đã lưu nội dung & hình ảnh của 5 mẫu Email lên Google Sheet!');
+        toast('✅ Đã lưu nội dung & hình ảnh của 6 mẫu Email lên Google Sheet!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -7996,13 +8117,14 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     document.getElementById('em-reset-defaults-btn')?.addEventListener('click', () => {
-      if (!confirm('Khôi phục toàn bộ 5 mẫu Email gửi khách về nội dung chuẩn ITSME? (Nhớ bấm Lưu để áp dụng!)')) return;
+      if (!confirm('Khôi phục toàn bộ 6 mẫu Email gửi khách về nội dung chuẩn ITSME? (Nhớ bấm Lưu để áp dụng!)')) return;
       workingEmailTemplates = {
         regVi: makeEmptyTpl(defaultEmailTemplates.regVi),
         regEn: makeEmptyTpl(defaultEmailTemplates.regEn),
         winVi: makeEmptyTpl(defaultEmailTemplates.winVi),
         surveyVi: makeEmptyTpl(defaultEmailTemplates.surveyVi),
         birthdayVi: makeEmptyTpl(defaultEmailTemplates.birthdayVi),
+        orderDepositVi: makeEmptyTpl(defaultEmailTemplates.orderDepositVi),
       };
       loadEmailTabIntoInputs(activeEmailTab);
       toast('↺ Đã nạp lại nội dung mẫu chuẩn — bấm "💾 Lưu cài đặt Bốc thăm" để lưu lên Sheet!');
@@ -8151,6 +8273,7 @@ const catalogItems = sortGalleryNewestFirst(
         winVi: makeEmptyTpl({ ...(defaultEmailTemplates.winVi || {}), ...(incomingTpl.winVi || {}) }),
         surveyVi: makeEmptyTpl({ ...(defaultEmailTemplates.surveyVi || {}), ...(incomingTpl.surveyVi || {}) }),
         birthdayVi: makeEmptyTpl({ ...(defaultEmailTemplates.birthdayVi || {}), ...(incomingTpl.birthdayVi || {}) }),
+        orderDepositVi: makeEmptyTpl({ ...(defaultEmailTemplates.orderDepositVi || {}), ...(incomingTpl.orderDepositVi || {}) }),
       };
       loadEmailTabIntoInputs(activeEmailTab);
       updateWinWarning();
@@ -8357,178 +8480,6 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function updateFlashSalePreview() {
-      const prev = document.getElementById('fs-live-preview');
-      if (!prev) return;
-      const lbl = ((document.getElementById('fs-label-vi') as HTMLInputElement | null)?.value || 'Ưu đãi kết thúc sau').trim();
-      const endRaw = ((document.getElementById('fs-end-raw') as HTMLInputElement | null)?.value || '').trim();
-      const endIso = endRaw ? (endRaw.includes('T') ? endRaw : endRaw.replace(' ', 'T') + '+07:00') : '';
-      const diff = endIso ? Date.parse(endIso) - Date.now() : NaN;
-      let d = 2, h = 12, m = 34, s = 56;
-      if (!isNaN(diff) && diff > 0) {
-        d = Math.floor(diff / 86400000);
-        h = Math.floor((diff % 86400000) / 3600000);
-        m = Math.floor((diff % 3600000) / 60000);
-        s = Math.floor((diff % 60000) / 1000);
-      }
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const hms = `${pad(h)}:${pad(m)}:${pad(s)}`;
-      prev.textContent = /\{hms\}|\{days\}/i.test(lbl)
-        ? lbl.replace(/\{days\}/gi, String(d)).replace(/\{hms\}/gi, hms)
-        : `⏳ ${lbl}: ${d > 0 ? `${d} ngày ` : ''}${hms}`;
-    }
-
-    // ==================== FLOATING PROMO / KOL LINKS (SHEET 07) ====================
-    function normalizePromoTargetUrl(raw: string): string {
-      const clean = String(raw || '').trim();
-      if (!clean) return '';
-      if (/^javascript:/i.test(clean)) return '';
-      if (/^https?:\/\//i.test(clean)) return clean;
-      if (/^\/\//.test(clean)) return `https:${clean}`;
-      return `https://${clean}`;
-    }
-
-    function normalizePromoMediaUrl(raw: string, mediaType: string): string {
-      const clean = String(raw || '').trim();
-      if (!clean) return '';
-      const m = clean.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]{15,})/i);
-      if (m && m[1]) {
-        return mediaType === 'video'
-          ? `https://drive.google.com/uc?export=download&id=${m[1]}`
-          : `https://lh3.googleusercontent.com/d/${m[1]}=w720`;
-      }
-      return clean;
-    }
-
-    function collectPromoRowsFromDom() {
-      const items: any[] = [];
-      document.querySelectorAll<HTMLElement>('#promo-links-list .promo-row').forEach((row) => {
-        const mediaType = (row.querySelector('[data-pr-type]') as HTMLSelectElement)?.value || 'image';
-        const rawMedia = (row.querySelector('[data-pr-media]') as HTMLInputElement)?.value || '';
-        const rawTarget = (row.querySelector('[data-pr-target]') as HTMLInputElement)?.value || '';
-        items.push({
-          id: row.dataset.promoId || '',
-          enabled: (row.querySelector('[data-pr-enabled]') as HTMLInputElement)?.checked || false,
-          title: ((row.querySelector('[data-pr-title]') as HTMLInputElement)?.value || '').trim(),
-          badge: ((row.querySelector('[data-pr-badge]') as HTMLInputElement)?.value || 'HOT').trim(),
-          mediaType,
-          mediaUrl: normalizePromoMediaUrl(rawMedia, mediaType),
-          targetUrl: normalizePromoTargetUrl(rawTarget),
-          partner: ((row.querySelector('[data-pr-partner]') as HTMLInputElement)?.value || '').trim(),
-          displayMode: (row.querySelector('[data-pr-mode]') as HTMLSelectElement)?.value || 'window',
-          position: (row.querySelector('[data-pr-position]') as HTMLSelectElement)?.value === 'right' ? 'right' : 'left',
-          clicks: Number(row.dataset.promoClicks || 0),
-          note: ((row.querySelector('[data-pr-note]') as HTMLInputElement)?.value || '').trim(),
-        });
-      });
-      return items;
-    }
-
-    function promoBadgeClass(badge: string): string {
-      const b = String(badge || '').toLowerCase();
-      if (b.includes('shopee')) return 'bg-[#ee4d2d] text-white';
-      if (b.includes('tiktok')) return 'bg-zinc-900 text-white border border-pink-500/70';
-      if (b.includes('kol')) return 'bg-violet-600 text-white';
-      if (b.includes('fb') || b.includes('facebook')) return 'bg-blue-600 text-white';
-      if (b.includes('sale') || b.includes('hot')) return 'bg-rose-500 text-white';
-      return 'bg-accent text-paper';
-    }
-
-    function renderPromoLivePreview() {
-      const box = document.getElementById('promo-live-preview-box');
-      const meta = document.getElementById('promo-preview-meta');
-      if (!box) return;
-      const items = collectPromoRowsFromDom();
-      const liveReady = items.filter((p) => p.enabled && p.mediaUrl && p.targetUrl);
-      const previewItem = liveReady[0] || items[0] || null;
-
-      if (meta) {
-        if (liveReady.length > 0) {
-          meta.className = 'text-[11px] font-semibold text-emerald-300';
-          meta.textContent = `🟢 Đang có ${liveReady.length} khung sẵn sàng hiển thị nổi trên Website (xoay vòng mỗi 7,5s)`;
-        } else if (items.length > 0) {
-          meta.className = 'text-[11px] font-medium text-amber-300';
-          meta.textContent = '⚠️ Chưa có thẻ nào đủ điều kiện hiện trên Web (cần bật Hiển thị nổi + có Ảnh/Video + có Link bán hàng)';
-        } else {
-          meta.className = 'text-[11px] text-muted';
-          meta.textContent = 'Chưa có link quảng bá nào — bấm "📤 Tải ảnh/video từ máy" hoặc "+ Thêm link mới"!';
-        }
-      }
-
-      if (!previewItem) {
-        box.innerHTML = `<div class="rounded-xl border border-dashed border-rule bg-paper-2/50 px-4 py-3 text-xs text-muted">Khi bạn thêm ảnh/video và dán link Shopee/TikTok/KOL, bản xem trước đúng kích thước thật sẽ xuất hiện ngay tại đây!</div>`;
-        return;
-      }
-
-      const isVid = previewItem.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(previewItem.mediaUrl || '');
-      const posText = previewItem.position === 'right' ? 'Góc phải màn hình' : 'Góc trái màn hình';
-      const modeText = previewItem.displayMode === 'bubble' ? 'Thu gọn thành Bong bóng Ưu đãi' : 'Khung cửa sổ mini (PC) • Bong bóng gọn (Mobile)';
-      const mediaPreview = previewItem.mediaUrl
-        ? isVid
-          ? `<video src="${esc(previewItem.mediaUrl)}" muted loop autoplay playsinline class="h-full w-full object-cover"></video>`
-          : `<img src="${esc(previewItem.mediaUrl)}" alt="" class="h-full w-full object-cover" />`
-        : `<div class="flex h-full w-full flex-col items-center justify-center bg-paper-2 text-muted text-[11px]">🖼️ Chưa có ảnh</div>`;
-
-      box.innerHTML = `
-        <div class="relative w-[176px] shrink-0 overflow-hidden rounded-2xl border border-accent/55 bg-paper shadow-xl">
-          <div class="absolute top-1.5 left-1.5 right-1.5 z-10 flex items-center justify-between">
-            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${promoBadgeClass(previewItem.badge || 'HOT')}">${esc(previewItem.badge || 'HOT')}</span>
-            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-[10px] text-white">✕</span>
-          </div>
-          <div class="relative aspect-[4/4.3] w-full overflow-hidden bg-paper-2">
-            ${mediaPreview}
-            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/80 to-transparent"></div>
-            ${previewItem.partner ? `<span class="absolute bottom-1.5 left-2 max-w-[88%] truncate rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">${esc(previewItem.partner)}</span>` : ''}
-          </div>
-          <div class="p-2.5">
-            <p class="line-clamp-2 text-[11.5px] font-semibold leading-snug text-ink">${esc(previewItem.title || 'Tiêu đề sản phẩm nổi bật')}</p>
-            <div class="mt-1.5 flex items-center justify-between">
-              <span class="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-paper">Xem ngay ↗</span>
-              ${liveReady.length > 1 ? `<span class="text-[10px] text-muted">1/${liveReady.length}</span>` : ''}
-            </div>
-          </div>
-        </div>
-        <div class="min-w-[220px] flex-1 space-y-1.5 text-xs text-muted">
-          <p class="font-semibold text-ink">📍 Vị trí &amp; Kiểu hiển thị đang chọn:</p>
-          <p>• <strong class="text-accent">${posText}</strong> — ${modeText}</p>
-          <p>• Đích mở khi khách bấm: <code class="break-all text-[11px] text-ink">${esc(previewItem.targetUrl || '(Chưa dán Link Shopee / TikTok / KOL)')}</code></p>
-          <p>• Bộ đếm click thật: <strong class="text-amber-300">👆 ${esc(previewItem.clicks || 0)} lượt</strong> (cộng tự động cả chế độ Khung cửa sổ &amp; Bong bóng).</p>
-        </div>
-      `;
-    }
-
-    async function encodePromoFileForUpload(file: File): Promise<{ base64: string; mimeType: string; mediaType: 'image' | 'video'; fileName: string }> {
-      const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
-      if (isVideo) {
-        if (file.size > 6 * 1024 * 1024) {
-          throw new Error('Video nặng quá 6MB! Hãy cắt video ngắn dưới 15 giây (<6MB) hoặc thả vào thư mục Google Drive Add-Link-pic-video rồi bấm Quét Drive.');
-        }
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(String(r.result || ''));
-          r.onerror = () => reject(new Error('Không đọc được file video'));
-          r.readAsDataURL(file);
-        });
-        const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-        return {
-          mimeType: m ? m[1] : 'video/mp4',
-          base64: m ? m[2] : '',
-          mediaType: 'video',
-          fileName: file.name,
-        };
-      }
-
-      // Compress image to sharp lightweight WebP (<= 720px) right in browser
-      const objUrl = URL.createObjectURL(file);
-      try {
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => reject(new Error('Không đọc được ảnh đã chọn'));
-          im.src = objUrl;
-        });
-        const maxDim = 720;
-        const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-        const w = Math.max(1, Math.round((img.naturalWidth || 600) * ratio));
         const h = Math.max(1, Math.round((img.naturalHeight || 600) * ratio));
         const c = document.createElement('canvas');
         c.width = w;
@@ -9578,8 +9529,69 @@ const catalogItems = sortGalleryNewestFirst(
       if (err?.conflict) await reloadSurveyForAdmin().catch(() => {});
     }
 
+    /** Gộp danh sách khách Sheet 01 + toàn bộ hồ sơ tổng hợp (Đơn đặt hàng, CRM tại quầy, Khảo sát) để KHÔNG sót bất kỳ khách nào! */
+    function getUnifiedCustomerRows(): any[] {
+      const sheet01: any[] = Array.isArray(state?.customers) ? state.customers : [];
+      const profs: any[] = Array.isArray(state?.survey?.customerProfiles) ? state.survey.customerProfiles : [];
+      const seenCode = new Set<string>();
+      const seenPhone = new Set<string>();
+      const seenEmail = new Set<string>();
+      const out: any[] = [];
+
+      for (const c of sheet01) {
+        out.push(c);
+        const cd = String(c.code || '').trim().toUpperCase();
+        const ph = normPhoneAdmin(c.phone || '');
+        const em = String(c.email || '').trim().toLowerCase();
+        if (cd) seenCode.add(cd);
+        if (ph) seenPhone.add(ph);
+        if (em) seenEmail.add(em);
+      }
+
+      for (const p of profs) {
+        const cd = String(p.customerCode || '').trim().toUpperCase();
+        const ph = normPhoneAdmin(p.phoneNorm || p.phone || '');
+        const em = String(p.email || '').trim().toLowerCase();
+        const already =
+          (cd && seenCode.has(cd)) ||
+          (ph && seenPhone.has(ph)) ||
+          (em && seenEmail.has(em)) ||
+          (p.allCodes || []).some((x: string) => seenCode.has(String(x).toUpperCase())) ||
+          (p.allPhones || []).some((x: string) => seenPhone.has(x)) ||
+          (p.allEmails || []).some((x: string) => seenEmail.has(String(x).toLowerCase()));
+        if (already) continue;
+        if (cd) seenCode.add(cd);
+        if (ph) seenPhone.add(ph);
+        if (em) seenEmail.add(em);
+
+        const sources: string[] = [];
+        if (Number(p.orderCount || 0) > 0) sources.push('Đơn đặt hàng');
+        if (Number(p.crmRowIndex || 0) > 0) sources.push('CRM Quầy');
+        if (Array.isArray(p.campaigns) && p.campaigns.length > 0) sources.push('Khảo sát');
+
+        out.push({
+          rowIndex: 0,
+          stt: '',
+          registeredAt: p.registeredAt || p.crmUpdatedAt || '',
+          code: cd || '—',
+          name: p.name || '(Chưa có tên)',
+          email: em,
+          phone: p.phone || ph,
+          note: sources.length ? `Nguồn: ${sources.join(' + ')}` : '',
+          expiryIso: '',
+          expiryDisplay: p.luckyDraw?.expiryDisplay || '',
+          emailStatus: p.luckyDraw?.registered ? 'Bốc thăm' : 'Chưa ĐK bốc thăm',
+          winStatus: '',
+          isExpired: Boolean(p.luckyDraw?.isExpired || !p.luckyDraw?.registered),
+          notInLuckyDraw: !p.luckyDraw?.registered,
+          _profile: p,
+        });
+      }
+      return out;
+    }
+
     function getFilteredCustomers() {
-      const all: any[] = state?.customers || [];
+      const all: any[] = getUnifiedCustomerRows();
       const qRaw = ((document.getElementById('cust-search-input') as HTMLInputElement)?.value || '').trim();
       const qNorm = normVnAdmin(qRaw);
       const qDigits = normPhoneAdmin(qRaw);
@@ -9588,10 +9600,14 @@ const catalogItems = sortGalleryNewestFirst(
       const profMap = buildAdminProfileMap();
 
       return all.filter((c) => {
-        const prof = lookupAdminProfile(c, profMap);
+        const prof = c._profile || lookupAdminProfile(c, profMap);
         const hasWin = Boolean(c.winStatus || (prof?.luckyDraw?.winCount > 0));
-        if (filter === 'active' && c.isExpired) return false;
-        if (filter === 'expired' && !c.isExpired) return false;
+        const ordCount = Number(prof?.orderCount || 0);
+        const ordRemain = Number(prof?.totalRemainingBalance || 0);
+        if (filter === 'has_orders' && ordCount <= 0) return false;
+        if (filter === 'has_deposit_due' && ordRemain <= 0) return false;
+        if (filter === 'active' && (c.isExpired || c.notInLuckyDraw)) return false;
+        if (filter === 'expired' && (!c.isExpired || c.notInLuckyDraw)) return false;
         if (filter === 'winner' && !hasWin) return false;
         if (filter === 'has_perks' && !(prof && ((prof.usableBenefits ?? prof.remainingBenefits ?? prof.remainingCampaigns ?? 0) > 0))) return false;
         if (!qRaw) return true;
@@ -9599,6 +9615,7 @@ const catalogItems = sortGalleryNewestFirst(
         const pNorm = normPhoneAdmin(c.phone || '');
         const pRaw = String(c.phone || '').replace(/\D/g, '');
         const codeDigits = String(c.code || '').replace(/\D/g, '');
+        const ordList: any[] = Array.isArray(prof?.orders) ? prof.orders : [];
         if (qRawDigits.length >= 2 && /^[\d\s.+()-]+$/.test(qRaw)) {
           return (
             (qDigits && (pNorm.includes(qDigits) || pRaw.includes(qDigits))) ||
@@ -9606,12 +9623,14 @@ const catalogItems = sortGalleryNewestFirst(
             pRaw.includes(qRawDigits) ||
             codeDigits.includes(qRawDigits) ||
             (prof?.allPhones || []).some((ph: string) => ph.includes(qDigits || qRawDigits)) ||
-            (prof?.allCodes || []).some((cd: string) => cd.replace(/\D/g, '').includes(qRawDigits))
+            (prof?.allCodes || []).some((cd: string) => cd.replace(/\D/g, '').includes(qRawDigits)) ||
+            ordList.some((o) => String(o.orderId || '').replace(/\D/g, '').includes(qRawDigits))
           );
         }
         const campsText = (prof?.campaigns || []).map((x: any) => `${x.campaignName} ${x.offerLabel}`).join(' ');
         const customText = (prof?.customGifts || []).map((g: any) => `${g.name || ''} ${g.criteria || ''} ${g.note || ''}`).join(' ');
-        const hay = normVnAdmin(`${c.code} ${c.name} ${c.email} ${c.phone} ${pNorm} ${(prof?.allEmails || []).join(' ')} ${(prof?.allCodes || []).join(' ')} ${c.note} ${c.winStatus} ${prof?.address || ''} ${prof?.complaintNote || ''} ${campsText} ${customText}`);
+        const ordersText = ordList.map((o) => `${o.orderId || ''} ${o.itemsSummary || ''} ${o.depositNote || ''} ${o.status || ''}`).join(' ');
+        const hay = normVnAdmin(`${c.code} ${c.name} ${c.email} ${c.phone} ${pNorm} ${(prof?.allEmails || []).join(' ')} ${(prof?.allCodes || []).join(' ')} ${c.note} ${c.winStatus} ${prof?.address || ''} ${prof?.complaintNote || ''} ${campsText} ${customText} ${ordersText}`);
         if (hay.includes(qNorm)) return true;
         const tokens = qNorm.split(/\s+/).filter(Boolean);
         return tokens.length > 1 && tokens.every((tk) => hay.includes(tk));
@@ -9643,7 +9662,7 @@ const catalogItems = sortGalleryNewestFirst(
 
       tbody.innerHTML = slice
         .map((c) => {
-          const prof = lookupAdminProfile(c, profMap);
+          const prof = c._profile || lookupAdminProfile(c, profMap);
           const camps: any[] = prof?.campaigns || [];
           const luckyWins: any[] = prof?.luckyDraw?.wins || [];
           const customGifts: any[] = Array.isArray(prof?.customGifts) ? prof.customGifts : [];
@@ -9702,10 +9721,30 @@ const catalogItems = sortGalleryNewestFirst(
 
           const crmItems = Math.max(0, Number(prof?.totalItemsPurchased ?? 0) || 0);
           const crmSpent = Math.max(0, Number(prof?.totalAmountSpent ?? 0) || 0);
+          const profOrders: any[] = Array.isArray(prof?.orders) ? prof.orders : [];
+          const ordCount = Math.max(0, Number(prof?.orderCount ?? 0) || 0);
+          const ordTotal = Math.max(0, Number(prof?.totalOrderAmount ?? 0) || 0);
+          const ordDep = Math.max(0, Number(prof?.totalDeposited ?? 0) || 0);
+          const ordRem = Math.max(0, Number(prof?.totalRemainingBalance ?? 0) || 0);
+          const ordSummaryHtml =
+            ordCount > 0
+              ? `<div class="mt-1 rounded-lg border ${ordRem > 0 ? 'border-amber-400/45 bg-amber-400/8' : 'border-sky-400/35 bg-sky-500/8'} px-2 py-1 space-y-0.5 text-[10.5px]">
+                  <div class="font-mono font-bold text-sky-300">📦 ${ordCount} đơn đặt • Tổng ${esc(formatVndOrder(ordTotal))}</div>
+                  <div class="font-mono ${ordRem > 0 ? 'text-amber-300 font-bold' : 'text-emerald-300'}">💵 Đã cọc/thu: ${esc(formatVndOrder(ordDep))}${ordRem > 0 ? ` • Còn thu: ${esc(formatVndOrder(ordRem))}` : ' • ✅ Đã đủ'}</div>
+                  ${profOrders
+                    .slice(0, 2)
+                    .map(
+                      (o: any) =>
+                        `<div class="truncate text-[10px] text-muted">${esc(o.orderId)}: ${esc(o.itemsSummary || o.status)}</div>`,
+                    )
+                    .join('')}
+                </div>`
+              : '';
           const crmMetaHtml =
-            crmItems > 0 || crmSpent > 0 || prof?.address || prof?.complaintNote
+            crmItems > 0 || crmSpent > 0 || ordCount > 0 || prof?.address || prof?.complaintNote
               ? `<div class="mt-1 space-y-0.5 text-[10.5px]">
-                  ${crmItems > 0 || crmSpent > 0 ? `<div class="font-mono font-bold text-emerald-300">🛍️ ${crmItems} SP • ${Math.round(crmSpent).toLocaleString('vi-VN')} đ</div>` : ''}
+                  ${crmItems > 0 || crmSpent > 0 ? `<div class="font-mono font-bold text-emerald-300">🛍️ Quầy: ${crmItems} SP • ${Math.round(crmSpent).toLocaleString('vi-VN')} đ</div>` : ''}
+                  ${ordSummaryHtml}
                   ${prof?.address ? `<div class="text-muted">📍 ${esc(prof.address)}</div>` : ''}
                   ${prof?.complaintNote ? `<div class="font-medium text-rose-300">⚠️ ${esc(prof.complaintNote)}</div>` : ''}
                 </div>`
@@ -9795,17 +9834,26 @@ const catalogItems = sortGalleryNewestFirst(
             </td>
             <td class="px-3 py-2.5 max-w-[290px]">${perksHtml}</td>
             <td class="px-3 py-2.5">
-              <div class="${c.isExpired ? 'font-semibold text-red-400' : 'font-semibold text-emerald-400'}">${esc(c.expiryDisplay || '—')}</div>
-              ${c.isExpired ? '<div class="text-[10px] text-red-300/80">Hết hạn năm cũ — cần ĐK lại</div>' : '<div class="text-[10px] text-emerald-300/80">Đang dự quay Thứ 6</div>'}
+              ${
+                c.notInLuckyDraw
+                  ? '<div class="text-[11px] text-muted">Chưa ĐK bốc thăm</div>'
+                  : `<div class="${c.isExpired ? 'font-semibold text-red-400' : 'font-semibold text-emerald-400'}">${esc(c.expiryDisplay || '—')}</div>
+                     ${c.isExpired ? '<div class="text-[10px] text-red-300/80">Hết hạn năm cũ — cần ĐK lại</div>' : '<div class="text-[10px] text-emerald-300/80">Đang dự quay Thứ 6</div>'}`
+              }
             </td>
             <td class="px-3 py-2.5 space-y-1">
               <div class="text-[11px] text-muted">${esc(c.emailStatus || '—')}</div>
               ${winBadges}
             </td>
             <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(c.code)}" title="Mở hồ sơ CRM mua hàng & quà tặng tay" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">🛍️ CRM</button>
-              <button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
-              <button type="button" data-del-row="${c.rowIndex}" data-del-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20">Xóa</button>
+              <button type="button" data-ord-new-cust="${esc(JSON.stringify({ customerCode: prof?.customerCode || (c.code !== '—' ? c.code : ''), name: prof?.name || c.name, phone: prof?.phone || c.phone, email: prof?.email || c.email, address: prof?.address || '' }))}" title="Tạo đơn đặt hàng & đặt cọc mới cho khách này" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25">📦 +Đơn</button>
+              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" title="Mở hồ sơ CRM mua hàng & quà tặng tay" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">🛍️ CRM</button>
+              ${
+                c.rowIndex > 0
+                  ? `<button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
+                     <button type="button" data-del-row="${c.rowIndex}" data-del-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20">Xóa</button>`
+                  : ''
+              }
             </td>
           </tr>
         `;
@@ -9913,19 +9961,37 @@ const catalogItems = sortGalleryNewestFirst(
         });
       });
 
+      tbody.querySelectorAll<HTMLButtonElement>('[data-ord-new-cust]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          try {
+            const seed = JSON.parse(btn.dataset.ordNewCust || '{}');
+            switchTab('orders');
+            ordersPanel.openNewOrderForCustomer(seed);
+          } catch {}
+        });
+      });
+
       tbody.querySelectorAll<HTMLButtonElement>('[data-crm-row]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const rowIdx = Number(btn.dataset.crmRow);
-          const item = (state.customers || []).find((x: any) => x.rowIndex === rowIdx);
-          if (!item) return;
-          const prof = lookupAdminProfile(item, profMap) || {
-            customerCode: item.code,
-            name: item.name,
-            phone: item.phone,
-            phoneNorm: normPhoneAdmin(item.phone),
-            email: item.email,
-            luckyDraw: { registered: !item.isExpired, code: item.code, isExpired: Boolean(item.isExpired) },
-          };
+          const rowIdx = Number(btn.dataset.crmRow || '0');
+          const item = rowIdx > 0 ? (state.customers || []).find((x: any) => x.rowIndex === rowIdx) : null;
+          const prof =
+            (item ? lookupAdminProfile(item, profMap) : null) ||
+            lookupAdminProfile(
+              { code: btn.dataset.crmCode || '', phone: btn.dataset.crmPhone || '', email: btn.dataset.crmEmail || '' },
+              profMap,
+            ) ||
+            (item
+              ? {
+                  customerCode: item.code,
+                  name: item.name,
+                  phone: item.phone,
+                  phoneNorm: normPhoneAdmin(item.phone),
+                  email: item.email,
+                  luckyDraw: { registered: !item.isExpired, code: item.code, isExpired: Boolean(item.isExpired) },
+                }
+              : null);
+          if (!prof) return;
           switchTab('survey');
           renderSurveyAdminTab();
           (window as any).__ITSME_SURVEY_MGR__?.openCrmModal?.({ profile: prof });
@@ -9975,12 +10041,32 @@ const catalogItems = sortGalleryNewestFirst(
 
     document.getElementById('cust-export-csv-btn')?.addEventListener('click', () => {
       const list = getFilteredCustomers();
-      const headers = ['STT', 'ThoiGian', 'MaKH', 'HoTen', 'Email', 'SDT', 'GhiChu', 'HetHan', 'EmailStatus', 'TrungGiai'];
-      const rows = list.map((c) =>
-        [c.stt, c.registeredAt, c.code, c.name, c.email, c.phone, c.note, c.expiryIso, c.emailStatus, c.winStatus]
+      const profMap = buildAdminProfileMap();
+      const headers = ['STT', 'ThoiGian', 'MaKH', 'HoTen', 'Email', 'SDT', 'DiaChi', 'SoDonDat', 'TongTienDonDat', 'DaDatCoc', 'ConPhaiThu', 'MuaTaiQuay_SP', 'MuaTaiQuay_VND', 'GhiChu', 'HetHan', 'EmailStatus', 'TrungGiai'];
+      const rows = list.map((c, idx) => {
+        const p = c._profile || lookupAdminProfile(c, profMap);
+        return [
+          c.stt || idx + 1,
+          c.registeredAt,
+          c.code,
+          c.name,
+          c.email,
+          c.phone,
+          p?.address || '',
+          p?.orderCount || 0,
+          p?.totalOrderAmount || 0,
+          p?.totalDeposited || 0,
+          p?.totalRemainingBalance || 0,
+          p?.totalItemsPurchased || 0,
+          p?.totalAmountSpent || 0,
+          c.note,
+          c.expiryIso,
+          c.emailStatus,
+          c.winStatus,
+        ]
           .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-          .join(','),
-      );
+          .join(',');
+      });
       const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
