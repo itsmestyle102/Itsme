@@ -3,6 +3,15 @@
 > **Lưu ý đường dẫn:** Nếu đang mở AI ở thư mục `Website-Itsme/` thì đường dẫn bắt đầu bằng `Itsme/src/...`. Nếu đang mở trực tiếp trong `Itsme/` thì bắt đầu bằng `src/...`.
 > **Stack (`Itsme/package.json`):** Chỉ cài `astro@^7`, `tailwindcss@^4.3`, `@tailwindcss/vite`, `tsx`, `typescript` (**KHÔNG** có Playwright/Puppeteer trong `node_modules` — không cần `ls node_modules`).
 
+## 0. BẢNG ĐỊNH TUYẾN TRỌNG TÂM 3 HOSTING + PC TOOL (CHỐNG ĐỌC LAN MAN / TỐN TOKEN)
+
+| Nhóm công việc cần sửa | Nơi lưu / Chạy code | **CHỈ ĐỌC ĐÚNG ĐỊA CHỈ NÀY** | **BỎ QUA HOÀN TOÀN (KHÔNG QUÉT)** |
+| :--- | :--- | :--- | :--- |
+| Giao diện Web, màu sắc, nút, chữ, 2D/3D/AR, giao diện `/admin` & `/ql` | **1. GitHub + Cloudflare Pages** (`itsme.style`) | Tra mục 1–2 bên dưới → mở đúng file trong `src/...` | `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/` |
+| Proxy ảnh Drive/R2, tốc độ `/config`, API đẩy R2, Email Relay Edge | **2. Cloudflare Worker + R2 + Cloudinary** (`img.itsme.style`) | `../Cloudflare-CDN/worker-gdrive-cache.js` & `wrangler.toml` | `src/...`, `../Google-Apps-Script/`, `../Upload-Tools/` |
+| Google Sheet (cột/tab), Bốc thăm, Khảo sát 230K, CRM, Đơn cọc, Drive, Email backend | **3. Google Apps Script + Sheet + Drive** | Đọc **`../Google-Apps-Script/GAS_MAP.md`** → mở đúng 1 file `.gs` (`00`→`13`) | `../Cloudflare-CDN/`, `../Upload-Tools/`, `src/...` *(trừ khi cần đồng bộ UI `/admin`)* |
+| Tool upload ảnh PC, tách nền, đồng bộ 3 kho ảnh, script deploy | **Công cụ máy tính (Local PC)** | Mục Upload PC bên dưới → đúng file trong `../Upload-Tools/` | `src/...`, `../Google-Apps-Script/`, `../Cloudflare-CDN/` |
+
 ---
 
 ## 1. FILE CODE NHỎ & VỪA (< 100 KB — ĐỌC THOẢI MÁI TOÀN BỘ FILE KHI CẦN RÀ SOÁT KẾ HOẠCH)

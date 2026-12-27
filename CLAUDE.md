@@ -7,7 +7,8 @@
 - **2D/3D Minimal-Copy UI Principle (MANDATORY):** In all detail views (A, B, "Đổi hình in / Áo phôi", 2D/3D/AR studios), keep intro copy, tags, and sub-pic labels small & tucked in a corner or below — maximize space for viewing & interacting with 2D/3D garments & controls; double-click/double-tap sliders & draggable controls resets to default/0.
 - **Admin/Management Group Spacing & Prominent Colored Header Bars (MANDATORY):** Across `/admin`, `/admin1`, `/ql`, separate distinct feature groups with generous spacing (`space-y-8`) and style every feature group header as a prominent color-coded title bar (`.adm-sec-bar` + `.adm-bar-*`, vivid stripe + tinted band, crisp in dark & light themes). In `/admin`/`/admin1`, 1-tap Customer Lookup & Add New Customer sit at top of Tab **Khách hàng (CRM)** above the master CRM table, while Tab **Khảo sát & Quà** hides the duplicate customer entry form; `/ql` keeps its counter layout with all updated customer/deposit fields.
 
-- **Quy tắc bắt buộc cho Google Apps Script (`../Google-Apps-Script/GAS_MAP.md`):**
+- **Định tuyến 3 Hosting & Quy tắc bắt buộc cho Google Apps Script (`../Google-Apps-Script/GAS_MAP.md`):**
+  + Chỉ đọc đúng 1 nơi: Web UI / 2D-3D-AR / `/admin` & `/ql` UI → `CODE-MAP.md` + `src/...`; Cloudflare Worker/R2 → `../Cloudflare-CDN/worker-gdrive-cache.js`; Tool PC → `../Upload-Tools/`; Sheet/Drive/Apps Script → `../Google-Apps-Script/GAS_MAP.md` → đúng 1 file `.gs`.
   + Khi chỉ sửa giao diện web, Cloudflare hoặc Cloudinary mà không liên quan đến dữ liệu Sheet/Drive: bỏ qua, không quét hay đọc thư mục `../Google-Apps-Script/`.
   + Khi cần sửa tính năng liên quan đến Google Sheet, Google Drive hoặc Apps Script: đọc file `../Google-Apps-Script/GAS_MAP.md` đầu tiên để xác định đúng file `.gs` và đúng hàm cần sửa; chỉ mở đúng file đó thay vì đọc toàn bộ thư mục.
   + Không tự ý xóa các file `.gs` ở máy tính để tránh làm mất code trên Google khi đồng bộ.

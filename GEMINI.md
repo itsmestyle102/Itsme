@@ -1,6 +1,9 @@
 # ITSME Website Repo — Quy Tắc Tự Động Cho Gemini / Antigravity (`GEMINI.md`, kế thừa `../GEMINI.md`)
 
-- **Điều hướng nhanh:** Đọc `CODE-MAP.md` đầu tiên khi sửa giao diện Website (`src/...`). Không đọc thư mục ảnh sản phẩm, `dist/`, `.astro/`, `node_modules/`, `yarn.lock`, `.env*`, hoặc `../Google-Apps-Script/backup_original/`.
+- **Định tuyến 3 Hosting (chỉ đọc đúng 1 nơi, bỏ qua các khu vực khác):**
+  + Giao diện Web / 2D-3D-AR / `/admin` & `/ql` UI (GitHub + Cloudflare Pages): đọc `CODE-MAP.md` → chỉ mở đúng file trong `src/...` (bỏ qua `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/`).
+  + Cloudflare Worker / R2 / Cloudinary Edge: chỉ mở `../Cloudflare-CDN/worker-gdrive-cache.js` & `wrangler.toml`.
+  + Tool PC / đồng bộ 3 kho ảnh / backup: chỉ mở đúng file trong `../Upload-Tools/`.
 - **Quy tắc bắt buộc cho Google Apps Script, Google Sheet & Google Drive:**
   1. Khi chỉ sửa giao diện web, Cloudflare hoặc Cloudinary mà không liên quan đến dữ liệu Sheet/Drive: bỏ qua, không quét hay đọc thư mục `../Google-Apps-Script/`.
   2. Khi cần sửa tính năng liên quan đến Google Sheet, Google Drive hoặc Apps Script: đọc file `../Google-Apps-Script/GAS_MAP.md` đầu tiên để xác định đúng file `.gs` (`00_config.gs` → `13_utils.gs`) và đúng hàm cần sửa; chỉ mở đúng file đó thay vì đọc toàn bộ thư mục.
