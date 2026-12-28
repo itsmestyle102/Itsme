@@ -6,7 +6,7 @@
   + Tool PC / đồng bộ 3 kho ảnh / backup: chỉ mở đúng file trong `../Upload-Tools/`.
 - **Quy tắc bắt buộc cho Google Apps Script, Google Sheet & Google Drive:**
   1. Khi chỉ sửa giao diện web, Cloudflare hoặc Cloudinary mà không liên quan đến dữ liệu Sheet/Drive: bỏ qua, không quét hay đọc thư mục `../Google-Apps-Script/`.
-  2. Khi cần sửa tính năng liên quan đến Google Sheet, Google Drive hoặc Apps Script: đọc file `../Google-Apps-Script/GAS_MAP.md` đầu tiên để xác định đúng file `.gs` (`00_config.gs` → `14_staff_and_workcal_sync.gs`) và đúng hàm cần sửa; chỉ mở đúng file đó thay vì đọc toàn bộ thư mục.
+  2. Khi cần sửa tính năng liên quan đến Google Sheet, Google Drive hoặc Apps Script: đọc file `../Google-Apps-Script/GAS_MAP.md` đầu tiên để xác định đúng file `.gs` (`00_config.gs` → `15_workcal_bundles.gs`) và đúng hàm cần sửa; chỉ mở đúng file đó thay vì đọc toàn bộ thư mục.
   3. Không tự ý xóa các file `.gs` ở máy tính để tránh làm mất code trên Google khi đồng bộ.
   4. Mỗi khi thêm, sửa, xóa hàm hoặc thay đổi cột trong Google Sheet: phải tự động cập nhật lại file `../Google-Apps-Script/GAS_MAP.md`.
   5. Khi đẩy code lên Google Apps Script: chỉ cập nhật code (`clasp push`) hoặc cập nhật trên đúng Deployment ID hiện có (`node ../Upload-Tools/deploy-apps-script.mjs`), không tự tạo Deployment mới làm đổi đường link Web App đang gắn với website.
