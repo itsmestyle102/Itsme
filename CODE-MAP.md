@@ -29,6 +29,7 @@
 - `src/components/HeaderCategoryNav.astro` (313 dòng, 12.3 KB) — Thanh menu danh mục trên Header.
 - `src/components/HeaderBrand.astro` (184 dòng, 8.2 KB) — Logo Itsme động + slogan đổi màu mỗi 5 giây góc trên trái Header.
 - `src/components/SideArrow.astro` (208 dòng, 7 KB) — Mũi tên mép trái sang `/kho-hinh-in-2d` và quay về kho mẫu áo (`sideArrow="prints" | "shirts"`).
+- `src/components/WorkCalendarFooterDock.astro` — Nút dưới footer góc dưới bên trái (`QL xếp lịch làm việc` ở `/admin`, `/admin1`; `Đăng ký & Xem lịch làm việc` ở `/ql`) mở khung toàn màn hình `100dvh` + `ESC` xác nhận Yes/No tự lưu kết quả.
 
 ### Thư viện sản phẩm, Trang chi tiết, SEO & Quản trị Quầy / Đơn cọc
 - `src/pages/index.astro` (33 dòng, 1.1 KB) — Trang chủ (`Layout` + `GalleryMasonry` + `CategoryFilters`).
@@ -132,5 +133,5 @@
 
 ## 4. THƯ MỤC / FILE RÁC, NHỊ PHÂN & BÍ MẬT BỊ KHÓA (KHÔNG ĐỌC / KHÔNG QUÉT)
 - Ảnh gốc/tạm & 3D binary: `../Image-upload/`, `../Change-pic/`, `../Sub-Pic/`, `../Sub-Pic-Change-pic/`, `../Processed-WebP-Temp/`, `../Add-Link-pic-video/`, `src/assets/garments/*.glb`, `*.mp4`, `*.mov`, `*.avi`, `*.mkv`, `*.webm`, `*.zip`, `*.exe`.
-- Build/Thư viện/Cache/Backup: `dist/`, `.astro/`, `node_modules/`, `yarn.lock`, `../Upload-Tools/upload-manifest.json`, `../Upload-Tools/sheet-seo-cache.json`, `../Upload-Tools/__pycache__/`, `../Google-Apps-Script/backup_original/`, `../ITSME-Manager.exe`.
+- Build/Thư viện/Cache/Backup: `dist/`, `.astro/`, `node_modules/`, `yarn.lock`, `../Upload-Tools/upload-manifest.json`, `../Upload-Tools/sheet-seo-cache.json`, `../Upload-Tools/__pycache__/`, `../Google-Apps-Script/backup_original/`, `../ITSME-Manager.exe`, `../../Work-Calendar/Work-Calendar-AI-PC/`, `../../Work-Calendar/backup_original/`.
 - Bí mật: `../Upload-Tools/cloudinary.env`, `../Upload-Tools/storage.env`, `../Upload-Tools/pc-bridge.dat`, mọi file `.env`.

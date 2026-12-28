@@ -490,6 +490,10 @@ export const SITE_CONFIG = {
   edgeConfigUrl: 'https://img.itsme.style/config/site-config.json',
   googleSheetWebhookUrl:
     'https://script.google.com/macros/s/AKfycbxu0AMSvr1fcV2hPxk9NoFP62vqo1O4bzJuUp_cawTwyAyuabs8jhuVkNWCEW1HOWY/exec',
+  workCalendarAdminUrl:
+    'https://script.google.com/macros/s/AKfycbyDXs-HriUwlJYQ6RctX6-jebQO90Z4hMYOS_ZduTmUdXHLZicOw6kWFWi98ytZTaw/exec',
+  workCalendarStaffUrl:
+    'https://script.google.com/macros/s/AKfycbyDXs-HriUwlJYQ6RctX6-jebQO90Z4hMYOS_ZduTmUdXHLZicOw6kWFWi98ytZTaw/exec?view=staff',
   cacheKey: 'itsme-site-config-v6',
 };
 

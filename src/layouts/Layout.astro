@@ -7,6 +7,7 @@ import FloatingPromoDock from '../components/FloatingPromoDock.astro';
 import SurveyPopup from '../components/SurveyPopup.astro';
 import AmbientWaves from '../components/AmbientWaves.astro';
 import SideArrow from '../components/SideArrow.astro';
+import WorkCalendarFooterDock from '../components/WorkCalendarFooterDock.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import HeaderBrand from '../components/HeaderBrand.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
@@ -31,6 +32,8 @@ interface Props {
   hideLuckyDraw?: boolean;
   /** Big arrow at the left edge: to the 2D print page, or back to the shirt gallery */
   sideArrow?: 'prints' | 'shirts';
+  /** Bottom-left Work-Calendar button strictly below footer (/admin, /admin1, /ql) */
+  workCalendarMode?: 'admin' | 'ql';
 }
 
 const {
@@ -45,6 +48,7 @@ const {
   hideCategoryNav = false,
   hideLuckyDraw = false,
   sideArrow,
+  workCalendarMode,
 } = Astro.props;
 
 const { BASE_URL } = import.meta.env;
@@ -741,7 +745,10 @@ const siteGraphSchema = {
     <!-- Razor-Slim 1-Row Footer across PC, Laptop & Phone (compact height while keeping company email clear of bottom mobile pills) -->
     <footer
       id="itsme-site-footer"
-      class="relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2 pb-12 backdrop-blur-sm sm:mt-5 sm:py-2 sm:pb-2.5"
+      class:list={[
+        'relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2 backdrop-blur-sm sm:mt-5 sm:py-2 sm:pb-2.5',
+        hideLuckyDraw ? 'pb-2.5' : 'pb-12',
+      ]}
       transition:name="footer"
     >
       <div class="mx-auto w-full px-3 text-center sm:px-6 lg:px-8">
@@ -863,6 +870,8 @@ const siteGraphSchema = {
         </div>
       </div>
     </footer>
+
+    {workCalendarMode && <WorkCalendarFooterDock mode={workCalendarMode} />}
 
     <!-- Wishlist / Saved Designs Modal + Discreet Admin Heart-Pin Mode -->
     <div

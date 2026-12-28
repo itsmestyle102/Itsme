@@ -1,0 +1,350 @@
+---
+import { SITE_CONFIG } from '../config/site';
+
+interface Props {
+  mode: 'admin' | 'ql';
+}
+
+const { mode } = Astro.props;
+const isAdmin = mode === 'admin';
+const targetUrl = isAdmin
+  ? SITE_CONFIG.workCalendarAdminUrl
+  : SITE_CONFIG.workCalendarStaffUrl;
+const plainLabel = isAdmin
+  ? 'QL xếp lịch làm việc'
+  : 'Đăng ký & Xem lịch làm việc';
+---
+
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+
+<!-- Bottom-Left Bar strictly BELOW Footer (/admin, /admin1, /ql) -->
+<div
+  id="itsme-workcal-footer-bar"
+  data-workcal-mode={mode}
+  data-workcal-url={targetUrl}
+  data-workcal-label={plainLabel}
+  class="relative z-10 border-t border-rule/50 bg-paper-2/85 px-3 py-2 backdrop-blur-sm sm:px-6 lg:px-8"
+>
+  <div class="flex items-center justify-start">
+    <button
+      id="itsme-workcal-open-btn"
+      type="button"
+      aria-haspopup="dialog"
+      title={`Mở toàn màn hình: ${plainLabel}`}
+      class:list={[
+        'group inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-all duration-150 sm:text-[13px]',
+        isAdmin
+          ? 'border-indigo-400/50 bg-indigo-500/15 text-ink hover:border-indigo-400 hover:bg-indigo-500/25'
+          : 'border-amber-400/55 bg-amber-400/15 text-ink hover:border-amber-400 hover:bg-amber-400/25',
+      ]}
+    >
+      <span aria-hidden="true" class="text-sm leading-none">📅</span>
+      {isAdmin ? (
+        <span>QL xếp&nbsp;lịch làm&nbsp;việc</span>
+      ) : (
+        <span>Đăng&nbsp;ký &amp; Xem lịch&nbsp;làm&nbsp;việc</span>
+      )}
+    </button>
+  </div>
+</div>
+
+<!-- Full-Screen Work-Calendar Workspace Modal (portaled to document.body at z-[200]) -->
+<div
+  id="itsme-workcal-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-label={plainLabel}
+  class="fixed inset-0 z-[200] hidden h-[100dvh] w-full max-w-none flex-col bg-paper text-ink"
+>
+  <!-- Compact Full-Width Top Bar -->
+  <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-rule/80 bg-paper-2/95 px-3 py-1.5 backdrop-blur-md sm:px-4">
+    <div class="flex min-w-0 items-center gap-2">
+      <span aria-hidden="true" class="text-base leading-none">📅</span>
+      <strong class="truncate font-display text-xs font-semibold text-ink sm:text-sm">
+        {isAdmin ? (
+          <>QL xếp&nbsp;lịch làm&nbsp;việc</>
+        ) : (
+          <>Đăng&nbsp;ký &amp; Xem lịch&nbsp;làm&nbsp;việc</>
+        )}
+      </strong>
+      <span
+        id="itsme-workcal-status-pill"
+        class="hidden rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-medium text-emerald-300 sm:inline-flex"
+      >
+        Toàn&nbsp;màn&nbsp;hình • Bấm&nbsp;ESC để lưu &amp; thoát
+      </span>
+    </div>
+
+    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <a
+        id="itsme-workcal-ext-link"
+        href={targetUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Mở lịch làm việc sang tab trình duyệt mới"
+        class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-ink"
+      >
+        <span>↗</span>
+        <span class="hidden sm:inline">Mở&nbsp;tab&nbsp;riêng</span>
+      </a>
+      <button
+        id="itsme-workcal-close-btn"
+        type="button"
+        class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-500/45 bg-red-500/12 px-3 py-1 text-[11px] font-semibold text-red-400 transition-colors hover:bg-red-500/22 sm:text-xs"
+      >
+        <span>✕</span>
+        <span>Thoát&nbsp;(ESC)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Full-Screen Embedded Work-Calendar Frame -->
+  <div class="relative min-h-0 flex-1 bg-[#f0f4f9]">
+    <div
+      id="itsme-workcal-loader"
+      class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#f0f4f9]/92 text-slate-700 transition-opacity duration-200"
+    >
+      <div class="h-7 w-7 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600"></div>
+      <p class="text-xs font-medium">Đang mở bảng lịch&nbsp;làm&nbsp;việc...</p>
+    </div>
+    <iframe
+      id="itsme-workcal-iframe"
+      title={plainLabel}
+      src="about:blank"
+      class="h-full w-full border-0 bg-[#f0f4f9]"
+      allow="clipboard-read; clipboard-write"
+    ></iframe>
+  </div>
+
+  <!-- ESC / Exit Yes-No Auto-Save Confirmation Dialog -->
+  <div
+    id="itsme-workcal-confirm"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="itsme-workcal-confirm-title"
+    class="fixed inset-0 z-[210] hidden items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+  >
+    <div class="w-full max-w-md rounded-2xl border border-rule bg-paper p-5 text-ink shadow-2xl space-y-4">
+      <div class="space-y-1.5">
+        <h2 id="itsme-workcal-confirm-title" class="font-display text-base font-semibold text-ink sm:text-lg">
+          💾 Tự&nbsp;động lưu &amp; thoát lịch&nbsp;làm&nbsp;việc?
+        </h2>
+        <p id="itsme-workcal-confirm-desc" class="copy-readable text-xs leading-relaxed text-muted sm:text-sm">
+          Chọn <strong class="font-semibold text-ink">Yes (Có)</strong> để tự&nbsp;động lưu lại kết&nbsp;quả hiện&nbsp;tại và đóng màn&nbsp;hình lịch&nbsp;làm&nbsp;việc, hoặc chọn <strong class="font-semibold text-ink">No (Không)</strong> để ở&nbsp;lại làm&nbsp;tiếp.
+        </p>
+        <p
+          id="itsme-workcal-confirm-err"
+          class="hidden rounded-xl border border-red-500/45 bg-red-500/12 px-3 py-2 text-xs font-medium text-red-400"
+        ></p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+        <button
+          id="itsme-workcal-confirm-no"
+          type="button"
+          class="inline-flex min-w-[6.5rem] cursor-pointer items-center justify-center rounded-full border border-rule bg-paper-2 px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent sm:text-sm"
+        >
+          No — Ở&nbsp;lại
+        </button>
+        <button
+          id="itsme-workcal-confirm-yes"
+          type="button"
+          class="inline-flex min-w-[8.5rem] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-xs font-extrabold text-stone-950 shadow-md transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-65 sm:text-sm"
+        >
+          <span>Yes — Lưu &amp; Thoát</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function setupWorkCalendarDock() {
+    const bar = document.getElementById('itsme-workcal-footer-bar');
+    const openBtn = document.getElementById('itsme-workcal-open-btn');
+    const modal = document.getElementById('itsme-workcal-modal');
+    if (!bar || !openBtn || !modal || bar.dataset.bound === 'true') return;
+    bar.dataset.bound = 'true';
+
+    const targetUrl = bar.dataset.workcalUrl || '';
+    if (!targetUrl) return;
+
+    // Portal full-screen modal directly to document.body (Rule 5: never clip inside <main>/<footer>)
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
+    const iframe = modal.querySelector('#itsme-workcal-iframe') as HTMLIFrameElement | null;
+    const loader = modal.querySelector('#itsme-workcal-loader') as HTMLElement | null;
+    const closeBtn = modal.querySelector('#itsme-workcal-close-btn') as HTMLButtonElement | null;
+    const confirmBox = modal.querySelector('#itsme-workcal-confirm') as HTMLElement | null;
+    const confirmYes = modal.querySelector('#itsme-workcal-confirm-yes') as HTMLButtonElement | null;
+    const confirmNo = modal.querySelector('#itsme-workcal-confirm-no') as HTMLButtonElement | null;
+    const confirmErr = modal.querySelector('#itsme-workcal-confirm-err') as HTMLElement | null;
+
+    let iframeLoadedOnce = false;
+    let bridgeReady = false;
+    let isModalOpen = false;
+    let isConfirmOpen = false;
+    let isSaving = false;
+    let saveTimer: number | null = null;
+    let prevHtmlOverflow = '';
+
+    function showToast(msg: string) {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+    }
+
+    function ensureIframeMounted() {
+      if (!iframe || iframeLoadedOnce) return;
+      iframeLoadedOnce = true;
+      iframe.src = targetUrl;
+    }
+
+    iframe?.addEventListener('load', () => {
+      if (!iframeLoadedOnce || iframe.src === 'about:blank') return;
+      loader?.classList.add('opacity-0');
+      window.setTimeout(() => loader?.classList.add('hidden'), 220);
+    });
+
+    function openModal() {
+      ensureIframeMounted();
+      isModalOpen = true;
+      prevHtmlOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmDialog() {
+      if (!confirmBox) return;
+      isConfirmOpen = false;
+      isSaving = false;
+      if (saveTimer !== null) {
+        window.clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (confirmYes) {
+        confirmYes.disabled = false;
+        confirmYes.textContent = 'Yes — Lưu & Thoát';
+      }
+      confirmErr?.classList.add('hidden');
+      confirmBox.classList.add('hidden');
+      confirmBox.classList.remove('flex');
+    }
+
+    function finalizeCloseModal(savedMsg?: string) {
+      closeConfirmDialog();
+      isModalOpen = false;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      if (savedMsg) showToast(savedMsg);
+    }
+
+    function openConfirmDialog() {
+      if (!isModalOpen || !confirmBox || isSaving) return;
+      isConfirmOpen = true;
+      confirmErr?.classList.add('hidden');
+      confirmBox.classList.remove('hidden');
+      confirmBox.classList.add('flex');
+      window.setTimeout(() => confirmYes?.focus(), 20);
+    }
+
+    function triggerSaveAndExit() {
+      if (isSaving) return;
+      isSaving = true;
+      confirmErr?.classList.add('hidden');
+      if (confirmYes) {
+        confirmYes.disabled = true;
+        confirmYes.textContent = '⏳ Đang lưu...';
+      }
+
+      try {
+        iframe?.contentWindow?.postMessage(
+          { source: 'itsme-host', type: 'CONFIRM_SAVE_AND_EXIT' },
+          '*',
+        );
+      } catch {}
+
+      // Wait for real Apps Script bridge response once WC-04 bridge is live; instant fallback otherwise
+      const waitMs = bridgeReady ? 12000 : 180;
+      saveTimer = window.setTimeout(() => {
+        finalizeCloseModal(bridgeReady ? '✅ Đã đóng màn hình lịch làm việc' : undefined);
+      }, waitMs);
+    }
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', openConfirmDialog);
+    confirmNo?.addEventListener('click', closeConfirmDialog);
+    confirmYes?.addEventListener('click', triggerSaveAndExit);
+
+    confirmBox?.addEventListener('click', (e) => {
+      if (e.target === confirmBox && !isSaving) closeConfirmDialog();
+    });
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (!isModalOpen) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isConfirmOpen) {
+          if (!isSaving) closeConfirmDialog();
+        } else {
+          openConfirmDialog();
+        }
+      }
+    }
+
+    function onMessage(e: MessageEvent) {
+      const data = e.data;
+      if (!data || typeof data !== 'object' || data.source !== 'itsme-workcal') return;
+
+      if (data.type === 'BRIDGE_READY') {
+        bridgeReady = true;
+      } else if (data.type === 'ESC_EXIT_REQUEST') {
+        if (isModalOpen && !isConfirmOpen) openConfirmDialog();
+      } else if (data.type === 'SAVE_AND_EXIT_DONE') {
+        if (saveTimer !== null) {
+          window.clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        if (data.ok === false) {
+          isSaving = false;
+          if (confirmYes) {
+            confirmYes.disabled = false;
+            confirmYes.textContent = 'Yes — Lưu & Thoát';
+          }
+          if (confirmErr) {
+            confirmErr.textContent =
+              data.error || 'Chưa lưu được kết quả — vui lòng kiểm tra lại kết nối trước khi thoát.';
+            confirmErr.classList.remove('hidden');
+          }
+          return;
+        }
+        finalizeCloseModal(data.message || '✅ Đã tự động lưu kết quả lịch làm việc!');
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('message', onMessage);
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('message', onMessage);
+        if (isModalOpen) {
+          document.documentElement.style.overflow = prevHtmlOverflow;
+        }
+        modal.remove();
+      },
+      { once: true },
+    );
+  }
+
+  setupWorkCalendarDock();
+  document.addEventListener('astro:page-load', setupWorkCalendarDock);
+</script>
