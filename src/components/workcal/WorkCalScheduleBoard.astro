@@ -1,0 +1,204 @@
+---
+/**
+ * Bảng lịch làm việc 4 ca × 7 ngày (chỉ xem) + ô tìm tên. Dùng chung cho quầy, nhân sự và Admin ở /lich-lam-viec.
+ * Người đang chọn nằm ở page-store (pickedId): khung khác muốn biết "đang chọn ai" thì đọc ở đó.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+---
+
+<section class="adm-box adm-bar-sky w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">🗓️ <span id="wc-week">Lịch làm&nbsp;việc trong tuần</span></h2>
+      <p id="wc-week-note" class="text-xs text-muted"></p>
+    </div>
+  </div>
+
+  <div class="mb-4">
+    <label for="wc-find" class="mb-1.5 block text-sm font-semibold">
+      Tìm tên để xem ca của mình
+      <AdminTooltip
+        align="left"
+        vi="Gõ tên, biệt danh, Email hoặc SĐT (không cần dấu), hoặc bấm thẳng vào tên. Các ca của người đó được tô vàng và đếm tổng số ca. Bấm lại tên để bỏ chọn. Chỉ xem thì không cần mật khẩu."
+        en="Type a name, nickname, email or phone number, or tap a name. That person's shifts turn yellow and are counted. Tap again to clear. No password is needed to view."
+      />
+    </label>
+    <input
+      id="wc-find"
+      type="search"
+      autocomplete="off"
+      placeholder="Tên, biệt danh, Email hoặc SĐT"
+      class="w-full max-w-md rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none sm:text-sm"
+    />
+    <div id="wc-names" class="mt-2.5 flex flex-wrap gap-1.5"></div>
+    <p id="wc-count" role="status" class="mt-2.5 text-sm font-semibold empty:hidden"></p>
+  </div>
+
+  <div id="wc-scroll" class="overflow-x-auto overscroll-x-contain rounded-xl border border-rule" tabindex="0" role="region" aria-label="Bảng lịch làm việc">
+    <table class="w-full min-w-[60rem] border-collapse text-left text-sm">
+      <thead id="wc-head"></thead>
+      <tbody id="wc-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  import { nameInCell, onPage, peopleOf, pickedPerson, plain, setPage, todayVn, type WorkcalPage } from '../../utils/workcal/page-store';
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const week = byId('wc-week');
+  const note = byId('wc-week-note');
+  const find = byId('wc-find') as HTMLInputElement;
+  const names = byId('wc-names');
+  const count = byId('wc-count');
+  const scroller = byId('wc-scroll');
+  const head = byId('wc-head');
+  const body = byId('wc-body');
+
+  let shown: WorkcalPage | null = null;
+  /** Tuần đã cuộn tới cột hôm nay (màn hình nhỏ), để lần vẽ sau không giật lại. */
+  let scrolledFor = '';
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  const dayNumber = (dmy: string) => Number(dmy.split('/').reverse().join(''));
+
+  function weekNote(columns: string[], today: string): string {
+    const days = columns.map((c) => c.match(/\d{2}\/\d{2}\/\d{4}/)?.[0]).filter(Boolean) as string[];
+    if (!days.length || days.includes(today)) return '';
+    return dayNumber(days[0]) > dayNumber(today) ? 'Đây là lịch tuần tới, vừa công bố.' : 'Lịch tuần này chưa công bố, đang hiện tuần gần nhất.';
+  }
+
+  function drawTable(page: WorkcalPage) {
+    const lich = page.result?.data.lich ?? {};
+    const columns: string[] = (lich.tieuDeCot ?? []).map(String);
+    const rows: string[][] = lich.bangCa ?? [];
+    const today = todayVn();
+    const todayCol = columns.findIndex((c) => c.includes(today));
+    const person = pickedPerson(page);
+    const mine = new Set(person ? [plain(person.ten), plain(person.hoTen)].filter(Boolean) : []);
+    const perShift: string[] = [];
+    let total = 0;
+
+    week.textContent = String(lich.kyLich || 'Lịch làm việc trong tuần');
+    note.textContent = page.result && !rows.length ? 'Chưa có bảng lịch nào.' : [weekNote(columns, today), lich.capNhat].filter(Boolean).join(' ');
+
+    const sticky = 'sticky left-0 z-10 w-28 min-w-28 whitespace-pre-line border-r border-rule bg-paper-2 px-2.5 py-2.5';
+    const headRow = el('tr', '');
+    columns.forEach((text, i) => {
+      const th = el(
+        'th',
+        i === 0
+          ? `${sticky} text-xs font-bold`
+          : `whitespace-pre-line border-b border-r border-rule px-2.5 py-2.5 text-xs font-bold last:border-r-0 ${i === todayCol ? 'bg-amber-400 text-stone-950' : 'bg-paper-2'}`,
+        i === todayCol ? `${text}\n📍 Hôm nay` : text,
+      );
+      th.scope = 'col';
+      headRow.append(th);
+    });
+    head.replaceChildren(...(columns.length ? [headRow] : []));
+
+    body.replaceChildren(
+      ...rows.map((row) => {
+        const tr = el('tr', 'border-t border-rule');
+        const shift = el('th', `${sticky} align-top text-xs font-bold`, String(row[0] || ''));
+        shift.scope = 'row';
+        tr.append(shift);
+        let mineInRow = 0;
+        for (let i = 1; i < Math.max(columns.length, row.length); i++) {
+          const td = el('td', `border-r border-rule px-2 py-2 align-top last:border-r-0 ${i === todayCol ? 'bg-amber-400/15' : ''}`);
+          const list = el('div', 'flex flex-col items-start gap-1');
+          for (const line of String(row[i] || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean)) {
+            const hit = mine.has(nameInCell(line));
+            if (hit) mineInRow++;
+            const tone = hit
+              ? 'border-amber-500 bg-amber-400 font-bold text-stone-950'
+              : `border-rule bg-paper text-ink ${mine.size ? 'opacity-45' : ''}`;
+            const chip = el('span', `rounded-lg border px-2 py-0.5 text-[13px] leading-snug ${tone}`, line);
+            if (hit) chip.dataset.mine = '';
+            list.append(chip);
+          }
+          td.append(list);
+          tr.append(td);
+        }
+        total += mineInRow;
+        if (mineInRow) perShift.push(`${String(row[0] || '').split('\n')[0].trim()}: ${mineInRow}`);
+        return tr;
+      }),
+    );
+    count.textContent = person
+      ? total
+        ? `✨ ${person.ten} có ${total} ca trong tuần này (${perShift.join(', ')})`
+        : `${person.ten} chưa có ca nào trong bảng lịch này.`
+      : '';
+
+    // Điện thoại: đưa cột hôm nay vào tầm mắt, 1 lần cho mỗi tuần
+    const key = String(lich.kyLich || '');
+    if (todayCol > 1 && key !== scrolledFor && scroller.scrollWidth > scroller.clientWidth) {
+      scrolledFor = key;
+      const cell = headRow.children[todayCol] as HTMLElement;
+      scroller.scrollLeft = cell.offsetLeft - (headRow.children[0] as HTMLElement).offsetWidth;
+    }
+  }
+
+  function drawNames(page: WorkcalPage) {
+    const query = plain(find.value);
+    const digits = find.value.replace(/\D/g, '');
+    const people = peopleOf(page).filter(
+      (s) =>
+        !query ||
+        s.staffId === page.pickedId ||
+        [s.ten, s.hoTen, s.email].some((v) => plain(v).includes(query)) ||
+        (digits.length >= 3 && s.phone.replace(/\D/g, '').includes(digits)),
+    );
+    names.replaceChildren(
+      ...people.map((s) => {
+        const on = s.staffId === page.pickedId;
+        const btn = el(
+          'button',
+          `cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${on ? 'border-amber-500 bg-amber-400 text-stone-950' : 'border-rule bg-paper text-ink hover:border-amber-400'}`,
+          s.ten,
+        );
+        btn.type = 'button';
+        btn.title = [s.hoTen, s.viTri].filter(Boolean).join(' • ');
+        btn.dataset.staffId = s.staffId;
+        btn.setAttribute('aria-pressed', String(on));
+        return btn;
+      }),
+    );
+    if (page.result && !people.length) names.append(el('span', 'text-sm text-muted', 'Không thấy ai khớp. Thử gõ tên khác.'));
+  }
+
+  function draw(page: WorkcalPage) {
+    if (!page.result) find.value = '';
+    if (page.result !== shown?.result || page.pickedId !== shown?.pickedId) {
+      shown = page;
+      drawNames(page);
+      drawTable(page);
+    }
+  }
+
+  names.addEventListener('click', (e) => {
+    const id = (e.target as Element).closest<HTMLElement>('[data-staff-id]')?.dataset.staffId;
+    if (!id) return;
+    find.value = '';
+    setPage({ pickedId: id === shown?.pickedId ? '' : id });
+    names.querySelector<HTMLElement>(`[data-staff-id="${CSS.escape(id)}"]`)?.focus();
+  });
+  find.addEventListener('input', () => shown && drawNames(shown));
+  // Enter chọn người đầu danh sách đang lọc
+  find.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || !find.value.trim()) return;
+    const first = [...names.querySelectorAll<HTMLElement>('[data-staff-id]')].find((b) => b.dataset.staffId !== shown?.pickedId);
+    if (first) setPage({ pickedId: first.dataset.staffId! });
+    find.value = '';
+    if (shown) drawNames(shown);
+  });
+
+  onPage(draw);
+</script>

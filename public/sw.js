@@ -1,6 +1,6 @@
 // ITSME Safe Minimal Service Worker v2 (PWA)
 // - Auto-purges legacy v1 cache on activation so no browser ever gets stuck on stale HTML/CSS!
-// - NEVER intercepts /_astro/ hashed CSS/JS assets, /admin, /admin1, /ql, or external APIs.
+// - NEVER intercepts /_astro/ hashed CSS/JS assets, /admin, /admin1, /ql, /lich-lam-viec, or external APIs.
 // - Strictly verifies Content-Type before caching to prevent MIME-mismatch stylesheet poisoning.
 const CACHE_NAME = 'itsme-pwa-v2';
 
@@ -31,6 +31,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/_astro/') ||
     url.pathname.startsWith('/admin') ||
     url.pathname.startsWith('/ql') ||
+    url.pathname.startsWith('/lich-lam-viec') ||
     url.pathname === '/sw.js' ||
     req.destination === 'style' ||
     req.destination === 'script' ||

@@ -47,6 +47,8 @@
 - `src/components/workcal/StaffIdentityDialog.astro` (~320 dòng, 15 KB) — Hộp nhân sự của `/ql`: xác nhận người thao tác, đổi / quên mật khẩu. Nút bất kỳ mở hộp bằng `data-staff-open="verify | change | forgot"`.
 - `src/components/workcal/QlStaffDirectoryModal.astro` (25 KB) — Bảng **Danh sách nhân sự** toàn màn hình ở `/ql`: 7 thông tin cơ bản, ghi chú phụ, đề xuất sửa chờ Admin duyệt. Nút bất kỳ mở bằng `data-staff-directory-open`.
 - `src/components/WorkCalendarFooterDock.astro` (8 KB) — Các nút dưới footer: lịch làm việc (`/admin`, `/admin1`, `/ql`), Danh sách nhân sự (`/ql`), chấm đỏ số đề xuất chờ duyệt (`/admin`).
+- `src/pages/lich-lam-viec.astro` (18 KB) — Cửa sổ lịch làm việc `/lich-lam-viec?mode=admin | ql`, mở từ các nút dưới footer. Trang đứng riêng, **không dùng `Layout.astro`**. Lo phiên đăng nhập (vào thẳng, hỏi mật khẩu Admin khi máy lạ, tự khóa theo quầy), tải dữ liệu và nút dự phòng Google.
+- `src/components/workcal/WorkCalScheduleBoard.astro` (10 KB) — Bảng lịch 4 ca × 7 ngày (chỉ xem), ô tìm tên / Email / SĐT, tô ca của người đang chọn. Dùng chung cho quầy, nhân sự và Admin.
 - `src/components/CustomerCounterScreen.astro` — **Khu quầy dùng chung** cho `/ql` và Tab Khách hàng `/admin`, `/admin1` (ô tìm khách `#svm-ql-search-box` + `CounterCrmInlineForm`). Sửa 1 nơi là cả 3 trang đổi theo; script nằm ở `SurveyManagerSection.astro`.
 - `src/components/CounterCrmInlineForm.astro` — Form CRM khu quầy: khách, sản phẩm, 3 kiểu trả tiền (trả đủ / đặt cọc / chưa trả), quà tay & Email xác nhận đơn.
 - `src/utils/counter-quick-picks.ts` — Các nút bấm nhanh tự sửa được (số SP, mức tiền, % cọc, tiền cọc, quà), lưu riêng từng máy.
@@ -71,6 +73,8 @@
 - `src/utils/shirt-recolor-engine.ts` (964 dòng, 36.2 KB) — Engine đổi màu vải áo trên Canvas.
 - `src/utils/workcal-edge-client.ts` (10 KB) — Đọc gói lịch làm việc & nhân sự mã hóa từ R2, giải mã trong trình duyệt, tự chuyển sang Apps Script khi R2 lỗi. `readCachedWorkcal` (hiện ngay) → `loadWorkcal` (bản mới); `saveWorkcalKeys` sau khi đăng nhập, `clearWorkcalAccess` khi đăng xuất.
 - `src/utils/workcal/staff-identity.ts` (~170 dòng, 7 KB) — Ai đang thao tác ở quầy: `postAsStaff` (tự đính `staffToken`, gặp `needStaff` thì mở hộp rồi gửi lại; `silent` = tự lưu ngầm, không hỏi), `readStaffOnDuty`, `qlSessionKind`, `clearStaffIdentity`. Chỉ gắn ở `callApi` của `SurveyManagerSection.astro`.
+- `src/utils/workcal/page-store.ts` (4 KB) — Trạng thái chung của `/lich-lam-viec`: `onPage` / `setPage` (dữ liệu, nhân sự đăng nhập, người đang chọn), `peopleOf`, `adminData`, `plain` (bỏ dấu), `todayVn`.
+- `src/utils/workcal-dirty-guard.ts` (7 KB) — ESC / nút Đóng của `/lich-lam-viec`: chưa sửa gì thì đóng ngay, đang sửa dở mới hỏi lưu. Khung có ô nhập liệu khai báo bằng `trackChanges({ label, isDirty, save })`.
 - `src/utils/cdn-failover.ts` (667 dòng, 27.9 KB) & `cdn-health.ts` (92 dòng, 3.5 KB) — Tự chuyển nguồn ảnh 3 CDN (R2 / Cloudinary / Drive).
 - `src/utils/survey-schedule.ts` (393 dòng, 15.2 KB), `birthday.ts` (29 dòng), `birthday-alert.ts` (75 dòng).
 - `src/utils/dblclick-reset.ts` (116 dòng, 3.9 KB — double-click/double-tap reset thanh trượt), `pins.ts` (29 dòng), `store-contact.mjs` (28 dòng), `qr-print.ts` (611 dòng, 21 KB), `email-media.ts` (271 dòng, 10.8 KB), `url.ts` (300 dòng, 11.9 KB), `seo-keywords.ts` (149 dòng, 5.2 KB), `categories.ts`, `slug.ts`, `sort.ts`, `sub-pics.mjs`.

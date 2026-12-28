@@ -1,0 +1,354 @@
+---
+/**
+ * Cửa sổ lịch làm việc, mở từ nút dưới footer của /admin, /admin1 (?mode=admin) và /ql (?mode=ql).
+ * Trang đứng riêng, không dùng Layout: không kéo theo thanh menu, đo lường và hộp nổi của trang khách hàng.
+ *
+ * - ?mode=admin: có phiên /admin trên máy thì vào thẳng, không có thì hỏi mật khẩu Admin.
+ * - ?mode=ql: có phiên /ql (cá nhân hoặc quầy chung) thì vào thẳng xem lịch, không hỏi mật khẩu.
+ * Dữ liệu và người đang chọn nằm ở utils/workcal/page-store.ts. Thoát cửa sổ: utils/workcal-dirty-guard.ts.
+ */
+import AdminTooltip from '../components/AdminTooltip.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import StaffIdentityDialog from '../components/workcal/StaffIdentityDialog.astro';
+import WorkCalScheduleBoard from '../components/workcal/WorkCalScheduleBoard.astro';
+import { SITE_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
+import '../styles/global.css';
+
+const { BASE_URL } = import.meta.env;
+const pillClass =
+  'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60';
+const mainBtnClass =
+  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60';
+const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent hover:underline';
+---
+
+<!doctype html>
+<html lang="vi" data-lang="vi" class="light" data-tone="sunny">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <title>Lịch làm việc • ITSME</title>
+    <link rel="icon" href={withBase(BASE_URL, 'favicon.ico?v=2')} sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href={withBase(BASE_URL, 'favicon-96.png')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,500;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      // Màu giao diện: cùng bộ nhớ với Layout.astro nên cửa sổ này luôn cùng màu với trang quầy / quản trị
+      (function () {
+        function read(key) {
+          try {
+            var v = localStorage.getItem(key);
+            return /^(sunny|pink|mint|sky|lavender|day|night)$/.test(v) ? v : '';
+          } catch (e) {
+            return '';
+          }
+        }
+        function apply() {
+          var tone = read('itsme-tone') || 'sunny';
+          var el = document.documentElement;
+          el.dataset.tone = tone;
+          el.classList.toggle('dark', tone === 'night');
+          el.classList.toggle('light', tone !== 'night');
+          el.style.colorScheme = tone === 'night' ? 'dark' : 'light';
+        }
+        window.__ITSME_TONE__ = {
+          toggleNight: function () {
+            try {
+              localStorage.setItem('itsme-tone', read('itsme-tone') === 'night' ? read('itsme-tone-bright') || 'sunny' : 'night');
+            } catch (e) {}
+            apply();
+          },
+        };
+        window.addEventListener('storage', function (e) {
+          if (e.key === 'itsme-tone') apply();
+        });
+        apply();
+      })();
+    </script>
+    <style is:inline>
+      html[data-lang='vi'] .lang-en { display: none !important; }
+    </style>
+  </head>
+  <body class="min-h-[100dvh] bg-paper font-sans text-ink antialiased">
+    <header class="sticky top-0 z-40 border-b border-rule bg-paper-2 px-3 py-2 sm:px-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 class="text-base font-bold sm:text-lg">📅 Lịch làm&nbsp;việc</h1>
+          <span id="wc-who" class="rounded-full border border-emerald-500/60 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold empty:hidden"></span>
+          <span id="wc-status" role="status" class="text-xs text-muted"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <AdminTooltip
+            align="left"
+            vi="Bấm ESC hoặc Đóng để thoát. Chưa sửa gì thì cửa sổ đóng ngay; đang sửa dở thì mới hỏi có lưu không. Trang quầy hoặc trang quản trị đang mở vẫn giữ nguyên. Lịch vừa thay đổi thường hiện ở đây sau 1 đến 2 phút."
+            en="Press ESC or Close to leave. With no changes the window closes at once; it only asks when something is unsaved. The counter or admin window stays open. Schedule changes usually show here within 1 to 2 minutes."
+          />
+          <button id="wc-refresh" type="button" class={pillClass}>🔄 Tải&nbsp;mới</button>
+          <ThemeToggle />
+          <button id="wc-close" type="button" class={pillClass}>✕ Đóng (ESC)</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="w-full max-w-none px-2.5 py-4 sm:px-5">
+      <p id="wc-loading" class="py-16 text-center text-sm text-muted">Đang mở lịch làm&nbsp;việc...</p>
+
+      <!-- Chưa có phiên đăng nhập trên máy này -->
+      <section id="wc-gate" class="mx-auto mt-6 hidden max-w-md">
+        <div class="adm-box adm-bar-amber">
+          <h2 class="adm-sec-bar adm-sec-bar-title">🔐 Đăng nhập để xem lịch</h2>
+          <form id="wc-gate-admin" class="hidden space-y-3">
+            <label for="wc-gate-pw" class="block text-sm font-semibold">Mật&nbsp;khẩu Admin</label>
+            <input
+              id="wc-gate-pw"
+              type="password"
+              required
+              autocomplete="current-password"
+              class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+            />
+            <button id="wc-gate-submit" type="submit" class={mainBtnClass}>🔓 Vào quản&nbsp;lý lịch</button>
+            <p class="text-xs text-muted">Máy đã đăng nhập trang quản&nbsp;trị thì không phải nhập ở&nbsp;đây.</p>
+          </form>
+          <div id="wc-gate-ql" class="hidden space-y-3">
+            <p class="text-sm">Máy này chưa đăng nhập trang quầy. Đăng nhập xong, lịch tự hiện ở cửa sổ này.</p>
+            <a href={withBase(BASE_URL, 'ql')} target="_blank" rel="noopener" class={mainBtnClass}>🏪 Mở trang quầy để đăng&nbsp;nhập</a>
+          </div>
+          <p id="wc-gate-error" role="alert" class="mt-3 hidden rounded-xl border border-red-500/60 bg-red-500/15 px-3 py-2 text-sm"></p>
+        </div>
+      </section>
+
+      <!-- Tải lỗi và chưa có gì để hiện -->
+      <section id="wc-fail" class="mx-auto mt-6 hidden max-w-md">
+        <div class="adm-box adm-bar-rose space-y-3">
+          <h2 class="adm-sec-bar adm-sec-bar-title">📡 Chưa tải được lịch</h2>
+          <p class="text-sm">Kiểm tra mạng rồi bấm "Tải&nbsp;mới", hoặc mở tạm bản Google bên dưới.</p>
+        </div>
+      </section>
+
+      <div id="wc-app" class="hidden space-y-10 sm:space-y-12">
+        <section id="wc-admin" class="adm-strip adm-bar-purple hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="adm-sec-bar-title">👑 Quản&nbsp;lý cao&nbsp;cấp</h2>
+              <p id="wc-admin-counts" class="mt-0.5 text-sm"></p>
+            </div>
+            <a href={SITE_CONFIG.workCalendarAdminUrl} target="_blank" rel="noopener" class={mainBtnClass}>⚙️ Mở công&nbsp;cụ xếp&nbsp;lịch &amp; duyệt nghỉ ↗</a>
+          </div>
+        </section>
+
+        <WorkCalScheduleBoard />
+
+        <!-- WC-06B thay phần bên trong khung này bằng WorkCalStaffView.astro -->
+        <section id="wc-register" class="adm-box adm-bar-emerald hidden w-full max-w-none">
+          <div class="adm-sec-bar">
+            <div>
+              <h2 class="adm-sec-bar-title">📝 Đăng&nbsp;ký nghỉ <span id="wc-register-who"></span></h2>
+              <p id="wc-register-week" class="text-xs text-muted"></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="wc-register-pick" type="button" class={pillClass}></button>
+            <a href={SITE_CONFIG.workCalendarStaffUrl} target="_blank" rel="noopener" class={mainBtnClass}>📝 Mở phiếu đăng&nbsp;ký nghỉ ↗</a>
+          </div>
+        </section>
+      </div>
+
+      <p class="mt-8 text-center">
+        <a id="wc-google" href={SITE_CONFIG.workCalendarStaffUrl} data-admin-url={SITE_CONFIG.workCalendarAdminUrl} target="_blank" rel="noopener" class={plainLinkClass}>
+          Mở bản Google Sheet dự&nbsp;phòng ↗
+        </a>
+      </p>
+    </main>
+
+    <StaffIdentityDialog />
+
+    <script>
+      import {
+        WorkcalAuthError,
+        clearWorkcalAccess,
+        loadWorkcal,
+        readCachedWorkcal,
+        saveWorkcalKeys,
+        type WorkcalKind,
+        type WorkcalResult,
+      } from '../utils/workcal-edge-client';
+      import { requestExit, setupWindowGuard } from '../utils/workcal-dirty-guard';
+      import { adminData, getPage, onPage, pickedPerson, setPage } from '../utils/workcal/page-store';
+      import { STAFF_EVENT, currentQlToken, postToSheet, qlSessionKind, readPersonalStaff } from '../utils/workcal/staff-identity';
+
+      const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+      const QL_TOKEN_KEY = 'itsme-ql-token-v1';
+      /** Quay lại cửa sổ sau chừng này thì tự tải bản mới. */
+      const REFRESH_AFTER_MS = 2 * 60_000;
+
+      const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const refreshBtn = byId<HTMLButtonElement>('wc-refresh');
+      const gateError = byId('wc-gate-error');
+      const show = (id: string, on: boolean) => byId(id).classList.toggle('hidden', !on);
+
+      const mode: WorkcalKind = new URLSearchParams(location.search).get('mode') === 'admin' ? 'admin' : 'ql';
+      const isAdmin = mode === 'admin';
+
+      /** Phiên đang dùng được cho chế độ này. Đăng nhập /ql bằng mật khẩu Admin cũng là phiên Admin. */
+      function sessionToken(): string {
+        if (!isAdmin) return currentQlToken();
+        try {
+          const ql = localStorage.getItem(QL_TOKEN_KEY) || '';
+          return localStorage.getItem(ADMIN_TOKEN_KEY) || (ql.startsWith('v2.') ? ql : '');
+        } catch {
+          return '';
+        }
+      }
+
+      /** Tăng mỗi lần tải hoặc khóa: kết quả của lượt cũ không được vẽ đè. */
+      let round = 0;
+      let token = '';
+      let loadedAt = 0;
+
+      type Screen = 'loading' | 'gate' | 'fail' | 'app';
+      function showScreen(screen: Screen) {
+        for (const id of ['loading', 'gate', 'fail', 'app'] as const) show(`wc-${id}`, id === screen);
+      }
+
+      function lock(reason = '') {
+        round++;
+        refreshBtn.disabled = false;
+        setPage({ result: null, me: null, pickedId: '' }); // Không để thông tin nhân sự nằm lại trong trang
+        byId('wc-status').textContent = '';
+        gateError.textContent = reason;
+        gateError.classList.toggle('hidden', !reason);
+        show('wc-gate-admin', isAdmin);
+        show('wc-gate-ql', !isAdmin);
+        showScreen('gate');
+        if (isAdmin) byId('wc-gate-pw').focus();
+      }
+
+      /** Người đăng nhập cá nhân được chọn sẵn để thấy ngay ca của mình. */
+      function syncIdentity() {
+        const me = !isAdmin && qlSessionKind() === 'personal' ? readPersonalStaff() : null;
+        if (me?.staffId === getPage().me?.staffId) return;
+        setPage({ me, pickedId: me?.staffId || '' });
+      }
+
+      function apply(result: WorkcalResult<WorkcalKind>) {
+        const at = new Date(result.publishedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+        byId('wc-status').textContent = `Cập nhật ${at}${result.stale ? ' • Mất kết nối, đang xem bản lưu trên máy' : result.source === 'google' ? ' • Đang dùng đường dự phòng Google' : ''}`;
+        if (getPage().result?.publishedAt !== result.publishedAt) setPage({ result });
+        showScreen('app');
+      }
+
+      async function load() {
+        const mine = ++round;
+        token = sessionToken();
+        if (!token) return lock();
+        syncIdentity();
+        refreshBtn.disabled = true;
+        try {
+          if (!getPage().result) {
+            showScreen('loading');
+            const cached = await readCachedWorkcal(mode);
+            if (mine !== round) return;
+            if (cached) apply(cached);
+          }
+          const fresh = await loadWorkcal(mode);
+          if (mine !== round) return;
+          loadedAt = Date.now();
+          apply(fresh);
+        } catch (err) {
+          if (mine !== round) return;
+          if (err instanceof WorkcalAuthError) return lock('Phiên đăng nhập trên máy này đã hết hạn. Vui lòng đăng nhập lại.');
+          if (!getPage().result) showScreen('fail');
+        } finally {
+          if (mine === round) refreshBtn.disabled = false;
+        }
+      }
+
+      byId<HTMLFormElement>('wc-gate-admin').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = byId<HTMLInputElement>('wc-gate-pw');
+        const submit = byId<HTMLButtonElement>('wc-gate-submit');
+        const password = input.value.trim();
+        if (!password) return;
+        submit.disabled = true;
+        gateError.classList.add('hidden');
+        try {
+          const res = await postToSheet({ action: 'adminLogin', password, lightweight: true }).catch(() => ({ error: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }));
+          if (!res?.ok || !res.token) {
+            gateError.textContent = res?.error || 'Mật khẩu không đúng.';
+            gateError.classList.remove('hidden');
+            return;
+          }
+          input.value = '';
+          localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+          saveWorkcalKeys(res);
+          await load();
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      onPage((page) => {
+        const person = pickedPerson(page);
+        const kind = page.result && !isAdmin ? qlSessionKind() : '';
+        byId('wc-who').textContent = !page.result ? '' : isAdmin || kind === 'admin' ? '👑 Quản lý' : page.me ? `👤 ${page.me.name}` : '🏪 Quầy chung';
+
+        const admin = adminData(page);
+        show('wc-admin', Boolean(admin));
+        if (admin) {
+          byId('wc-admin-counts').textContent = [
+            `${admin.active.length} nhân sự đang làm`,
+            `${admin.pendingEdits.length} đề xuất sửa hồ sơ chờ duyệt`,
+            `${Number(admin.quanLy?.dangKyNghi?.soDonChoDuyet) || 0} đơn nghỉ chờ duyệt`,
+          ].join(' • ');
+        }
+
+        const next = page.result?.data.khungDangKy;
+        show('wc-register', !isAdmin);
+        byId('wc-register-who').textContent = person ? `cho ${person.ten}` : '';
+        byId('wc-register-pick').textContent = person ? '👤 Đổi người' : '👤 Chọn tên của bạn trước';
+        byId('wc-register-week').textContent = next
+          ? [next.tuanToi?.khoaTuan && `Tuần tới: ${next.tuanToi.khoaTuan}`, next.hanDangKy?.hanChu && `Hạn đăng ký: ${next.hanDangKy.hanChu}`].filter(Boolean).join(' • ')
+          : '';
+      });
+
+      byId('wc-register-pick').addEventListener('click', () => {
+        const find = byId('wc-find');
+        find.scrollIntoView({ block: 'center' });
+        find.focus({ preventScroll: true });
+      });
+      refreshBtn.addEventListener('click', () => void load());
+      byId('wc-close').addEventListener('click', requestExit);
+      const google = byId<HTMLAnchorElement>('wc-google');
+      if (isAdmin) google.href = google.dataset.adminUrl!;
+
+      // Đăng nhập, khóa quầy hay đăng xuất ở cửa sổ khác thì cửa sổ này theo ngay
+      window.addEventListener('storage', (e) => {
+        if (e.key && ![ADMIN_TOKEN_KEY, QL_TOKEN_KEY].includes(e.key)) {
+          if (e.key.startsWith('itsme-ql-staff-') && token) syncIdentity();
+          return;
+        }
+        const now = sessionToken();
+        if (now === token) return;
+        token = now;
+        if (now) return void load();
+        clearWorkcalAccess(); // Lượt tải đang dở không được ghi khóa đọc trở lại máy
+        lock();
+      });
+      window.addEventListener(STAFF_EVENT, () => token && syncIdentity());
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && getPage().result && Date.now() - loadedAt > REFRESH_AFTER_MS) void load();
+      });
+
+      setPage({ mode });
+      setupWindowGuard(isAdmin ? '/admin' : '/ql');
+      void load();
+    </script>
+  </body>
+</html>
