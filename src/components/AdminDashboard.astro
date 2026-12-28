@@ -13,6 +13,7 @@ import {
   DEFAULT_EMAIL_TEMPLATES,
 } from '../config/site';
 import { STYLE_GROUPS } from '../data/styles';
+import { maskedClass } from '../utils/masked-input';
 import { sortGalleryNewestFirst } from '../utils/sort';
 import { withBase, resolveInitialImage } from '../utils/url';
 
@@ -2119,6 +2120,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <input
                   id="em-custom-from"
                   type="text"
+                  autocomplete="off"
                   class="adm-input font-mono text-xs"
                   placeholder="ITSME DTG Studio <cskh@itsme.style>"
                 />
@@ -2131,9 +2133,13 @@ const catalogItems = sortGalleryNewestFirst(
                 </label>
                 <input
                   id="em-resend-key"
-                  type="password"
+                  type="text"
                   autocomplete="off"
-                  class="adm-input font-mono text-xs"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  class={`adm-input font-mono text-xs ${maskedClass}`}
                   placeholder="Dán re_... (lưu bảo mật Sheet 02 B67)"
                 />
                 <p id="em-resend-status" class="mt-1 text-[10.5px] text-muted"></p>
@@ -2145,9 +2151,13 @@ const catalogItems = sortGalleryNewestFirst(
                 </label>
                 <input
                   id="em-brevo-key"
-                  type="password"
+                  type="text"
                   autocomplete="off"
-                  class="adm-input font-mono text-xs"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  class={`adm-input font-mono text-xs ${maskedClass}`}
                   placeholder="Dán xkeysib-... (lưu bảo mật Sheet 02 B71)"
                 />
                 <p id="em-brevo-status" class="mt-1 text-[10.5px] text-muted"></p>
@@ -4376,6 +4386,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
   import { getPrintImageCandidates } from '../utils/prints';
   import { isSubPicCode, listSubPics, parseExplicitSubPicName, parseSubPicName, shirtCodeOfFolder, splitSubPicCode } from '../utils/sub-pics.mjs';
+  import { clearMasked, guardMaskedInput, maskedValue } from '../utils/masked-input';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
     checkDomainEmailDns,
@@ -7998,8 +8009,8 @@ const catalogItems = sortGalleryNewestFirst(
           emailTemplates: workingEmailTemplates,
           emailDelivery: {
             customFromEmail: ((document.getElementById('em-custom-from') as HTMLInputElement)?.value || '').trim(),
-            resendApiKey: ((document.getElementById('em-resend-key') as HTMLInputElement)?.value || '').trim(),
-            brevoApiKey: ((document.getElementById('em-brevo-key') as HTMLInputElement)?.value || '').trim(),
+            resendApiKey: maskedValue(document.getElementById('em-resend-key') as HTMLInputElement | null),
+            brevoApiKey: maskedValue(document.getElementById('em-brevo-key') as HTMLInputElement | null),
             useWorkerRelay: Boolean((document.getElementById('em-use-worker-relay') as HTMLInputElement)?.checked),
           },
         },
@@ -8287,7 +8298,8 @@ const catalogItems = sortGalleryNewestFirst(
       setChk('em-use-worker-relay', Boolean(deliv.useWorkerRelay));
       const resendInp = document.getElementById('em-resend-key') as HTMLInputElement | null;
       if (resendInp) {
-        resendInp.value = '';
+        guardMaskedInput(resendInp);
+        clearMasked(resendInp);
         resendInp.dataset.clearRequested = '';
         resendInp.placeholder = deliv.hasResendKey
           ? `Đã lưu an toàn (${deliv.resendKeyMasked || 're_••••'}) — để trống nếu giữ nguyên`
@@ -8295,7 +8307,8 @@ const catalogItems = sortGalleryNewestFirst(
       }
       const brevoInp = document.getElementById('em-brevo-key') as HTMLInputElement | null;
       if (brevoInp) {
-        brevoInp.value = '';
+        guardMaskedInput(brevoInp);
+        clearMasked(brevoInp);
         brevoInp.dataset.clearRequested = '';
         brevoInp.placeholder = deliv.hasBrevoKey
           ? `Đã lưu an toàn (${deliv.brevoKeyMasked || 'xkeysib_••••'}) — để trống nếu giữ nguyên`
@@ -9640,7 +9653,7 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('em-clear-resend-btn')?.addEventListener('click', () => {
       const inp = document.getElementById('em-resend-key') as HTMLInputElement | null;
       if (inp) {
-        inp.value = '';
+        clearMasked(inp);
         inp.dataset.clearRequested = '1';
         inp.placeholder = 'Sẽ xóa Resend Key khi bấm Lưu!';
       }
@@ -9651,7 +9664,7 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('em-clear-brevo-btn')?.addEventListener('click', () => {
       const inp = document.getElementById('em-brevo-key') as HTMLInputElement | null;
       if (inp) {
-        inp.value = '';
+        clearMasked(inp);
         inp.dataset.clearRequested = '1';
         inp.placeholder = 'Sẽ xóa Brevo Key khi bấm Lưu!';
       }
@@ -10655,9 +10668,9 @@ const catalogItems = sortGalleryNewestFirst(
           emailTemplates: workingEmailTemplates,
           emailDelivery: {
             customFromEmail: ((document.getElementById('em-custom-from') as HTMLInputElement)?.value || '').trim(),
-            resendApiKey: ((document.getElementById('em-resend-key') as HTMLInputElement)?.value || '').trim(),
+            resendApiKey: maskedValue(document.getElementById('em-resend-key') as HTMLInputElement | null),
             clearResendKey: (document.getElementById('em-resend-key') as HTMLInputElement)?.dataset.clearRequested === '1',
-            brevoApiKey: ((document.getElementById('em-brevo-key') as HTMLInputElement)?.value || '').trim(),
+            brevoApiKey: maskedValue(document.getElementById('em-brevo-key') as HTMLInputElement | null),
             clearBrevoKey: (document.getElementById('em-brevo-key') as HTMLInputElement)?.dataset.clearRequested === '1',
             useWorkerRelay: Boolean((document.getElementById('em-use-worker-relay') as HTMLInputElement | null)?.checked),
           },

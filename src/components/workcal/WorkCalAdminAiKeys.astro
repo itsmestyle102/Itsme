@@ -3,8 +3,10 @@
  * Khóa AI ở /lich-lam-viec?mode=admin, nằm trong khung "Quy tắc & tham số": xem danh sách đã che, thêm khóa, bật / tắt.
  * Khóa chỉ đi 1 chiều lên máy chủ: ô nhập xóa trống ngay khi gửi, không lưu vào trình duyệt, không nhắc lại trong câu báo.
  * Danh sách không có trong gói R2 nên chỉ đọc (adminGetAiKeys) khi khung này hiện ra.
+ * Khóa đang nhập dở không tính là phần chưa lưu: thoát trang không hỏi, cùng lắm là dán lại.
  */
 import AdminTooltip from '../AdminTooltip.astro';
+import { maskedClass } from '../../utils/masked-input';
 import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
 ---
 
@@ -23,7 +25,7 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
   <div id="wk-busy" role="status" hidden></div>
   <div id="wk-msg" class="scroll-mt-32 sm:scroll-mt-20" role="alert" hidden></div>
   <ul id="wk-list" class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3"></ul>
-  <!-- Không dùng thẻ form để trình duyệt đỡ hỏi lưu mật khẩu -->
+  <!-- Không dùng type="password" hay thẻ form: trình duyệt sẽ tự điền mật khẩu nhân viên vào ô Khóa -->
   <div id="wk-add" hidden class="space-y-2.5 rounded-xl border border-dashed border-rule bg-paper p-3">
     <p class="text-sm font-bold">
       ➕ Thêm khóa AI
@@ -36,7 +38,7 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
     <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
       <label class="block space-y-1 text-sm font-semibold">
         <span class="block">Khóa</span>
-        <input id="wk-key" type="password" maxlength="400" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Dán khóa vào đây" class={inputClass} />
+        <input id="wk-key" type="text" maxlength="400" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Dán khóa vào đây" class={`${inputClass} ${maskedClass}`} />
       </label>
       <label class="block space-y-1 text-sm font-semibold">
         <span class="block">Hãng</span>
@@ -52,7 +54,7 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
 </div>
 
 <script>
-  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { clearMasked, guardMaskedInput, maskedValue } from '../../utils/masked-input';
   import { ScheduleError, onSchedule, readAiKeys, writeAiKey, type AiKey, type AiKeyList } from '../../utils/workcal/admin-schedule';
   import { button, byId, el, errorText, notice, savedNote, type Tone } from '../../utils/workcal/ui';
 
@@ -64,6 +66,7 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
   const keyInput = byId<HTMLInputElement>('wk-key');
   const provider = byId<HTMLSelectElement>('wk-provider');
   const note = byId<HTMLInputElement>('wk-note');
+  guardMaskedInput(keyInput);
 
   let ready = false;
   let busy = '';
@@ -138,10 +141,10 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
       say(text, 'warn');
       return new Error(text);
     };
-    const typed = keyInput.value.trim();
+    const typed = maskedValue(keyInput);
     if (!typed) throw fail('Dán khóa AI vào ô Khóa trước.');
     if (!/^[A-Za-z0-9][\w.\-:+/=]{19,255}$/.test(typed) || typed.includes('://')) throw fail('Khóa AI chưa đúng dạng nên chưa gửi. Hãy sao chép lại nguyên khóa, không có khoảng trắng.');
-    keyInput.value = ''; // Xóa trước khi gửi: lỗi gì xảy ra sau đó khóa cũng không còn trên màn hình
+    clearMasked(keyInput); // Xóa trước khi gửi: lỗi gì xảy ra sau đó khóa cũng không còn trên màn hình
     const tail = typed.slice(-4);
     const before = new Set(keys?.ds.filter((k) => k.duoi === tail).map((k) => k.id));
     try {
@@ -207,7 +210,6 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
     say('');
     void reload();
   });
-  trackChanges({ label: 'khóa AI đang nhập', isDirty: () => Boolean(keyInput.value.trim()), save: add });
 
   // Khung nằm trong phần đang ẩn thì chưa tính là hiện. Biên rộng để mở tab là đọc luôn, không chờ cuộn tới nơi
   const seen = new IntersectionObserver((list) => list.some((x) => x.isIntersecting) && !keys && void reload(), { rootMargin: '4000px' });
@@ -221,7 +223,8 @@ import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
       round++;
       reading = false;
       keys = null;
-      keyInput.value = note.value = '';
+      clearMasked(keyInput);
+      note.value = '';
       say('');
       seen.disconnect();
     } else if (!was) seen.observe(byId('wk-box'));

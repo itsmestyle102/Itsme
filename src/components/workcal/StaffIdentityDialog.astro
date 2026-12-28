@@ -31,15 +31,15 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     </div>
     <div data-staff-view="verify change">
       <label for="staff-pw-input" id="staff-pw-label" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu riêng</label>
-      <input id="staff-pw-input" type="password" autocomplete="new-password" class={inputClass} />
+      <input id="staff-pw-input" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class={inputClass} />
     </div>
     <div data-staff-view="change">
-      <label for="staff-pw-new" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu mới (ít&nbsp;nhất 6&nbsp;ký&nbsp;tự)</label>
-      <input id="staff-pw-new" type="password" autocomplete="new-password" class={inputClass} />
+      <label for="staff-pw-new" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu mới (từ&nbsp;2&nbsp;ký&nbsp;tự)</label>
+      <input id="staff-pw-new" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class={inputClass} />
     </div>
     <div data-staff-view="change">
       <label for="staff-pw-again" class="mb-1 block text-xs font-semibold">Nhập lại mật&nbsp;khẩu mới</label>
-      <input id="staff-pw-again" type="password" autocomplete="new-password" class={inputClass} />
+      <input id="staff-pw-again" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class={inputClass} />
     </div>
     <div data-staff-view="verify change">
       <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-muted">
@@ -217,6 +217,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     }
 
     async function change(identifier: string, password: string, mine: number) {
+      if (pwNew.value.trim().length < 2) return say('Mật khẩu mới cần từ 2 ký tự trở lên.');
       if (pwNew.value.trim() !== pwAgain.value.trim()) return say('Hai ô mật khẩu mới chưa giống nhau.');
       const forOwner = owner;
       const res = await postToSheet({ action: 'staffChangePassword', data: { identifier, password, newPassword: pwNew.value } });
