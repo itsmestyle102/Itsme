@@ -1,0 +1,507 @@
+---
+/**
+ * Quản lý nhân sự ở /lich-lam-viec?mode=admin: danh sách đang làm, thêm / sửa hồ sơ, phân quyền, cấp mật khẩu, cho nghỉ,
+ * danh sách nhân sự cũ và khôi phục. Dữ liệu và lệnh nằm ở utils/workcal/admin-staff.ts.
+ * Form chỉ gửi đúng mục vừa đổi, nên không đè lên phần máy khác vừa sửa.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+
+const tips = {
+  hoTen: ['Tên đầy đủ. Tên gốc nằm ở bảng nhân sự Google, trang này sửa cả hai nơi cùng lúc.', 'Full name. Saved to both this site and the Google staff table.'],
+  bietDanh: ['Tên ngắn hiện trên bảng lịch. Hai người đang làm không được trùng. Đổi biệt danh thì lịch đã xếp vẫn ghi tên cũ.', 'Short name shown on the schedule. Must be unique among current staff. Existing schedules keep the old name.'],
+  dob: ['Hiện trong Danh sách nhân sự ở trang quầy.', 'Shown in the staff list at the counter.'],
+  phone: ['10 số, bắt đầu bằng số 0. Dùng để đăng nhập và mở Zalo gửi mật khẩu.', '10 digits starting with 0. Used to sign in and to open Zalo.'],
+  email: ['Nơi nhận mật khẩu riêng và kết quả duyệt nghỉ. Dùng để đăng nhập được.', 'Receives the password and leave results. Can be used to sign in.'],
+  viTri: ['Công việc đảm nhận, ví dụ: Bán hàng, In ấn, Quản lý. Có trong bảng nhân sự Google.', 'Job role, for example Sales, Printing, Manager.'],
+  cheDoTrucCa: [
+    'Trực ca: máy xếp lịch bình thường. Không trực ca: không bao giờ xếp. Chỉ trực ca khi lịch bị thiếu nhân sự: chỉ xếp khi không còn ai khác, dùng cho quản lý đặc biệt.',
+    'On shifts: scheduled normally. No shifts: never scheduled. Only when short-staffed: scheduled only when nobody else is available.',
+  ],
+  quyen: [
+    'Nhân viên: làm việc ở trang quầy và đăng ký nghỉ. Quản lý quầy, Quản lý cao cấp: thêm quyền xem báo cáo ở công cụ Google. Trang quản trị này vẫn chỉ mở bằng mật khẩu Admin.',
+    'Staff: counter work and leave requests. Counter manager and Senior manager: can also see reports in the Google tool. This admin page still needs the Admin password.',
+  ],
+  hardNote: ['Do bạn quy định, ví dụ: chuyên ca sáng. Mọi người xem được ở trang quầy, nhân sự không tự sửa được.', 'Set by you, for example: mornings only. Visible at the counter; staff cannot change it.'],
+  extraNote: ['Nhân sự tự điền ở trang quầy để báo mọi người. Bạn sửa ở đây sẽ thay ghi chú đó.', 'Written by staff at the counter. Editing it here replaces their note.'],
+} as const;
+type Field = keyof typeof tips;
+const inputs: { name: Field; label: string; type?: string; max?: number; hint?: string }[] = [
+  { name: 'hoTen', label: 'Họ tên (bắt buộc)', max: 120 },
+  { name: 'bietDanh', label: 'Biệt danh', max: 120 },
+  { name: 'phone', label: 'SĐT', type: 'tel', max: 20 },
+  { name: 'email', label: 'Email', type: 'email', max: 120 },
+  { name: 'dob', label: 'Ngày sinh', type: 'date' },
+  { name: 'viTri', label: 'Vị trí đảm nhận', max: 120 },
+];
+const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
+---
+
+<section id="wh-box" class="adm-box adm-bar-emerald w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        👥 Nhân&nbsp;sự đang&nbsp;làm, phân&nbsp;quyền &amp; cấp mật&nbsp;khẩu <span id="wh-count"></span>
+        <AdminTooltip
+          align="left"
+          vi="Sửa ở đây là sửa luôn bảng nhân sự Google, không cần mở Google Sheet. Mỗi lần lưu mất khoảng 5 đến 15 giây. Trang quầy và bảng lịch thấy bản mới sau 1 đến 2 phút."
+          en="Changes here also update the Google staff table; no need to open the Sheet. Each save takes about 5 to 15 seconds. The counter and the schedule show it after 1 to 2 minutes."
+        />
+      </h2>
+      <p class="text-xs text-muted">Thêm, sửa hồ sơ, cấp mật&nbsp;khẩu riêng, chuyển người đã nghỉ sang danh&nbsp;sách&nbsp;cũ.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="wh-add" type="button" data-staff-write class={mainClass}>➕ Thêm nhân&nbsp;sự</button>
+      <button id="wh-reload" type="button" data-staff-write class={pillClass}>🔄 Đọc lại từ Google</button>
+      <AdminTooltip
+        align="right"
+        vi="Đọc lại bảng nhân sự Google ngay lúc này. Dùng khi vừa có người sửa thẳng trong Google Sheet, hoặc khi trang báo chưa rõ đã lưu hay chưa."
+        en="Reads the Google staff table right now. Use it after someone edited the Sheet directly, or when a save result is unclear."
+      />
+    </div>
+  </div>
+
+  <div id="wh-pw-line" class="mb-4" role="status" hidden></div>
+  <div id="wh-wait" class="mb-4" role="status" hidden></div>
+  <div id="wh-msg" class="mb-4" role="status" hidden></div>
+
+  <div id="wh-form-box" hidden class="adm-sub adm-bar-sky mb-7 scroll-mt-32 sm:scroll-mt-20">
+    <h3 id="wh-form-title" class="adm-sec-bar adm-sec-bar-title"></h3>
+    <form id="wh-form" novalidate autocomplete="off">
+      <fieldset data-staff-write class="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+        {
+          inputs.map(({ name, label, type = 'text', max }) => (
+            <div class="min-w-0">
+              <div class={labelClass}>
+                <label for={`wh-${name}`}>{label}</label>
+                <AdminTooltip align="left" vi={tips[name][0]} en={tips[name][1]} />
+              </div>
+              <input id={`wh-${name}`} name={name} type={type} maxlength={max} min={type === 'date' ? '1930-01-01' : undefined} autocomplete="off" class={inputClass} />
+            </div>
+          ))
+        }
+        <div class="min-w-0">
+          <div class={labelClass}>
+            <label for="wh-cheDoTrucCa">Chế độ trực ca</label>
+            <AdminTooltip align="left" vi={tips.cheDoTrucCa[0]} en={tips.cheDoTrucCa[1]} />
+          </div>
+          <select id="wh-cheDoTrucCa" name="cheDoTrucCa" class={inputClass}>
+            <option>Trực ca</option>
+            <option>Không trực ca</option>
+            <option>Chỉ trực ca khi lịch bị thiếu nhân sự</option>
+          </select>
+        </div>
+        <div class="min-w-0">
+          <div class={labelClass}>
+            <label for="wh-quyen">Quyền hạn</label>
+            <AdminTooltip align="left" vi={tips.quyen[0]} en={tips.quyen[1]} />
+          </div>
+          <select id="wh-quyen" name="quyen" class={inputClass}>
+            <option value="STAFF">Nhân viên</option>
+            <option value="QL">Quản lý quầy</option>
+            <option value="SENIOR_ADMIN">Quản lý cao cấp</option>
+          </select>
+        </div>
+        <div class="min-w-0 sm:col-span-2">
+          <div class={labelClass}>
+            <label for="wh-hardNote">Ghi chú cứng (bạn quy định)</label>
+            <AdminTooltip align="left" vi={tips.hardNote[0]} en={tips.hardNote[1]} />
+          </div>
+          <textarea id="wh-hardNote" name="hardNote" rows="3" maxlength="500" class={inputClass}></textarea>
+        </div>
+        <div class="min-w-0 sm:col-span-2">
+          <div class={labelClass}>
+            <label for="wh-extraNote">Ghi chú phụ (nhân sự tự điền)</label>
+            <AdminTooltip align="left" vi={tips.extraNote[0]} en={tips.extraNote[1]} />
+          </div>
+          <textarea id="wh-extraNote" name="extraNote" rows="3" maxlength="500" class={inputClass}></textarea>
+        </div>
+      </fieldset>
+      <div id="wh-form-msg" class="mt-3" role="alert" hidden></div>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <button id="wh-save" type="submit" data-staff-write class={mainClass}></button>
+        <button id="wh-cancel" type="button" data-staff-write class={`${pillClass} !px-4 !py-2 !text-sm`}></button>
+      </div>
+    </form>
+  </div>
+
+  <div class="mb-3 flex flex-wrap items-center gap-3">
+    <input id="wh-find" type="search" placeholder="Tìm tên, SĐT, Email, vị trí..." aria-label="Tìm nhân sự đang làm" class={`${inputClass} max-w-sm`} />
+    <label class="inline-flex cursor-pointer items-center gap-2 text-sm">
+      <input id="wh-only-nopw" type="checkbox" class="h-4 w-4 accent-amber-500" /> Chỉ hiện người chưa có mật&nbsp;khẩu
+    </label>
+  </div>
+
+  <div class="hidden gap-3 px-3 pb-2 text-xs font-semibold xl:grid xl:grid-cols-[1.2fr_1.3fr_1.2fr_1fr_1.6fr_17rem]">
+    <p>Nhân sự</p>
+    <p>Liên hệ</p>
+    <p>Trực ca &amp; quyền <AdminTooltip vi={`${tips.cheDoTrucCa[0]} ${tips.quyen[0]}`} en={`${tips.cheDoTrucCa[1]} ${tips.quyen[1]}`} /></p>
+    <p>
+      Mật khẩu riêng
+      <AdminTooltip
+        vi="Chỉ cho biết đã cấp hay chưa. Không ai xem lại được mật khẩu, kể cả bạn. Nhân sự quên thì cấp lại, hoặc họ tự bấm Quên mật khẩu nếu hồ sơ có Email."
+        en="Only shows whether a password exists. Nobody can read it back. If forgotten, issue a new one, or the person can use Forgot password when an email is on file."
+      />
+    </p>
+    <p>Ghi chú <AdminTooltip vi={`Ghi chú cứng: ${tips.hardNote[0]} Ghi chú phụ: ${tips.extraNote[0]}`} en={`Fixed note: ${tips.hardNote[1]} Extra note: ${tips.extraNote[1]}`} /></p>
+    <p>
+      Thao tác
+      <AdminTooltip
+        align="right"
+        vi="Sửa: mở hồ sơ. Mật khẩu: cấp mới, gửi qua Email và Zalo. Nhật ký: xem người này đã làm gì. Đã nghỉ: khóa đăng nhập ngay và chuyển sang Danh sách nhân sự cũ, không mất dữ liệu."
+        en="Edit: open the profile. Password: issue and send by email or Zalo. Log: what this person did. Left: blocks sign-in at once and moves them to former staff; nothing is deleted."
+      />
+    </p>
+  </div>
+  <div id="wh-list" class="space-y-2.5"></div>
+
+  <div class="adm-sub adm-bar-purple">
+    <div class="adm-sec-bar">
+      <h3 class="adm-sec-bar-title">
+        🗂️ Danh&nbsp;sách nhân&nbsp;sự cũ (Đã nghỉ&nbsp;việc) <span id="wh-former-count"></span>
+        <AdminTooltip
+          align="left"
+          vi="Người đã nghỉ không đăng nhập và không được xếp lịch nữa, nhưng hồ sơ, ghi chú và nhật ký vẫn còn đủ. Bấm Khôi phục là làm việc lại ngay với đúng hồ sơ và mật khẩu cũ."
+          en="Former staff cannot sign in and are not scheduled, but the profile, notes and log are kept. Restore brings them back with the same profile and password."
+        />
+      </h3>
+    </div>
+    <input id="wh-former-find" type="search" placeholder="Tìm trong danh sách cũ..." aria-label="Tìm nhân sự cũ" class={`${inputClass} mb-3 max-w-sm`} />
+    <div id="wh-former" class="grid gap-3 lg:grid-cols-2"></div>
+  </div>
+</section>
+
+<script>
+  import {
+    AUDIT_EVENT,
+    FIELD_LABELS,
+    PASSWORD_EVENT,
+    ROLE_LABELS,
+    StaffWriteError,
+    findStaff,
+    isStaffBusy,
+    onStaff,
+    refreshStaff,
+    sameField,
+    staffState,
+    writeStaff,
+    type StaffProfile,
+  } from '../../utils/workcal/admin-staff';
+  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { plain } from '../../utils/workcal/page-store';
+  import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, showDay, showTime, toast, todayIso, type Tone } from '../../utils/workcal/ui';
+
+  const FIELDS = Object.keys(FIELD_LABELS);
+  const KIND: Record<string, string> = { add: 'thêm nhân sự', save: 'sửa hồ sơ', leave: 'chuyển sang nhân sự cũ', restore: 'khôi phục làm việc lại' };
+  type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const field = (name: string) => byId<HTMLInputElement>(`wh-${name}`) as FieldEl;
+  const find = byId<HTMLInputElement>('wh-find');
+  const formerFind = byId<HTMLInputElement>('wh-former-find');
+  const onlyNoPw = byId<HTMLInputElement>('wh-only-nopw');
+
+  const say = (text: string, tone?: Tone, ...actions: HTMLElement[]) => {
+    notice(byId('wh-msg'), text, tone, ...actions);
+    if (text && tone !== 'info') byId('wh-msg').scrollIntoView({ block: 'nearest' });
+  };
+  const withWarnings = (text: string, warnings: string[]) => [text, ...warnings].join('\n');
+  const issuePassword = (id: string) => window.dispatchEvent(new CustomEvent(PASSWORD_EVENT, { detail: id }));
+
+  /* ---------- Form thêm / sửa ---------- */
+
+  /** id rỗng là đang thêm người mới. initial là giá trị các ô lúc vừa mở. */
+  let editing: { id: string; name: string; initial: Record<string, string> } | null = null;
+
+  const readForm = () => Object.fromEntries(FIELDS.map((f) => [f, field(f).value.trim()]));
+  function changedFields(): string[] {
+    if (!editing) return [];
+    const now = readForm();
+    return FIELDS.filter((f) => now[f] !== editing!.initial[f]);
+  }
+
+  function sayForm(text: string, tone?: Tone, ...actions: HTMLElement[]) {
+    notice(byId('wh-form-msg'), text, tone, ...actions);
+  }
+
+  function setField(name: string, value: string) {
+    const input = field(name);
+    if (input instanceof HTMLSelectElement) {
+      input.querySelector('[data-extra]')?.remove();
+      if (value && ![...input.options].some((o) => o.value === value)) {
+        const extra = new Option(`Đang ghi: ${value}`, value);
+        extra.dataset.extra = '';
+        input.add(extra);
+      }
+    }
+    input.value = value;
+  }
+
+  function openForm(staff: StaffProfile | null) {
+    if (isStaffBusy()) return;
+    const box = byId('wh-form-box');
+    if (editing && changedFields().length && editing.id !== (staff?.staffId ?? '')) {
+      box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return sayForm(`${editing.id ? `Hồ sơ của ${editing.name}` : 'Nhân sự mới'} đang nhập dở. Lưu hoặc bấm Bỏ trước khi mở hồ sơ khác.`, 'warn');
+    }
+    if (!editing || editing.id !== (staff?.staffId ?? '') || !changedFields().length) {
+      FIELDS.forEach((f) => setField(f, String((staff as any)?.[f] ?? '')));
+      if (!staff) {
+        setField('cheDoTrucCa', 'Trực ca');
+        setField('quyen', 'STAFF');
+      }
+      (field('dob') as HTMLInputElement).max = todayIso();
+      editing = { id: staff?.staffId ?? '', name: staff?.tenHienThi ?? '', initial: {} };
+      editing.initial = readForm();
+      byId('wh-form-title').textContent = staff ? `✏️ Sửa hồ sơ: ${staff.tenHienThi}` : '➕ Thêm nhân sự mới';
+      sayForm('');
+      paintFormButtons();
+    }
+    say('');
+    box.hidden = false;
+    box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    field('hoTen').focus({ preventScroll: true });
+  }
+
+  function closeForm() {
+    editing = null;
+    byId('wh-form-box').hidden = true;
+    byId<HTMLFormElement>('wh-form').reset();
+    FIELDS.forEach((f) => setField(f, ''));
+    sayForm('');
+  }
+
+  function paintFormButtons(saving = false) {
+    byId('wh-save').textContent = saving ? '⏳ Đang lưu, có thể mất 5 đến 15 giây...' : editing?.id ? '💾 Lưu hồ sơ' : '➕ Thêm vào danh sách';
+    byId('wh-cancel').textContent = changedFields().length ? '✕ Bỏ, không lưu' : '✕ Đóng';
+  }
+
+  /** Nút làm tiếp khi thông tin trùng với người khác. */
+  function clashAction(err: StaffWriteError): HTMLElement[] {
+    const other = findStaff(String(err.data.staffId || ''));
+    if (!other) return [];
+    const go = (label: string, run: () => void) => [
+      button(label, () => {
+        closeForm();
+        run();
+      }),
+    ];
+    if (err.data.code === 'STAFF_FORMER') return go(`↩️ Bỏ phần đang nhập, khôi phục hồ sơ cũ của ${other.tenHienThi}`, () => void restore(other));
+    return err.data.code === 'STAFF_EXISTS' ? go(`✏️ Bỏ phần đang nhập, mở hồ sơ của ${other.tenHienThi}`, () => openForm(other)) : [];
+  }
+
+  async function saveForm(): Promise<void> {
+    const form = editing;
+    if (!form) return;
+    const now = readForm();
+    const changed = changedFields();
+    if (!changed.length) return sayForm(form.id ? 'Bạn chưa sửa gì.' : 'Bạn chưa nhập gì.', 'info');
+    const bad = !now.hoTen ? 'hoTen' : !form.id && !now.phone && !now.email ? 'phone' : '';
+    if (bad) {
+      const text = bad === 'hoTen' ? 'Hãy nhập Họ tên.' : 'Hãy nhập ít nhất SĐT hoặc Email.';
+      sayForm(text);
+      field(bad).focus();
+      throw new Error(text);
+    }
+    const profile = Object.fromEntries((form.id ? changed : FIELDS.filter((f) => now[f])).map((f) => [f, now[f]]));
+    const matches = (s?: StaffProfile) => (s && Object.keys(profile).every((f) => sameField(f, profile[f], (s as any)[f])) ? s : undefined);
+    sayForm('');
+    paintFormButtons(true);
+    try {
+      const res = await writeStaff('adminSaveStaff', form.id ? { staffId: form.id, profile } : { profile }, (s) => (form.id ? matches(findStaff(form.id)) : s.active.find(matches)));
+      const staff = res.staff;
+      closeForm();
+      const name = staff?.tenHienThi || now.bietDanh || now.hoTen;
+      const next = !form.id && staff ? [button(`🔑 Cấp mật khẩu riêng cho ${name}`, () => issuePassword(staff.staffId), mainClass)] : [];
+      say(withWarnings(form.id ? `✅ Đã lưu hồ sơ của ${name}.` : `✅ Đã thêm ${name} vào danh sách nhân sự.`, res.warnings), res.warnings.length ? 'warn' : 'ok', ...next);
+      toast('✅ Đã lưu');
+    } catch (err) {
+      if (editing) {
+        sayForm(errorText(err), 'error', ...(err instanceof StaffWriteError ? clashAction(err) : []));
+        if (err instanceof StaffWriteError && FIELDS.includes(err.data.field)) field(err.data.field).focus();
+      }
+      throw err;
+    } finally {
+      paintFormButtons();
+    }
+  }
+
+  trackChanges({
+    get label() {
+      return editing?.id ? `hồ sơ của ${editing.name}` : 'nhân sự mới';
+    },
+    isDirty: () => changedFields().length > 0,
+    save: saveForm,
+  });
+  byId<HTMLFormElement>('wh-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!isStaffBusy()) void saveForm().catch(() => {}); // Câu báo lỗi đã hiện ngay dưới form
+  });
+  byId('wh-form').addEventListener('input', () => paintFormButtons());
+  byId('wh-cancel').addEventListener('click', closeForm);
+  byId('wh-add').addEventListener('click', () => openForm(null));
+
+  /* ---------- Cho nghỉ / khôi phục ---------- */
+
+  function leave(staff: StaffProfile) {
+    if (editing?.id === staff.staffId && changedFields().length) {
+      openForm(staff);
+      return sayForm('Hồ sơ này đang sửa dở. Lưu hoặc bấm Bỏ trước khi chuyển sang nhân sự cũ.', 'warn');
+    }
+    const reason = el('input', inputClass);
+    reason.maxLength = 200;
+    reason.placeholder = 'Không bắt buộc, ví dụ: chuyển chỗ ở';
+    const day = el('input', inputClass);
+    day.type = 'date';
+    day.value = day.max = todayIso();
+    const name = staff.tenHienThi;
+    askAgain({
+      title: `Chuyển ${name} sang danh sách nhân sự cũ?`,
+      text: `${name} không đăng nhập trang quầy được nữa, máy đang mở cũng bị thoát ngay, và không còn được xếp lịch.\nHồ sơ, ghi chú, nhật ký vẫn giữ đủ. Đi làm lại thì bấm Khôi phục.\nCa đã xếp trước đó vẫn ghi tên ${name}, bạn nhớ đổi người nếu cần.`,
+      body: el('div', 'grid gap-3 sm:grid-cols-2', el('label', 'block space-y-1.5 text-sm font-semibold', 'Lý do nghỉ', reason), el('label', 'block space-y-1.5 text-sm font-semibold', 'Ngày nghỉ việc', day)),
+      yes: '📥 Chuyển sang nhân sự cũ',
+      run: async () => {
+        const res = await writeStaff('adminStaffLeave', { staffId: staff.staffId, reason: reason.value.trim(), leftAt: day.value }, () => {
+          const now = findStaff(staff.staffId);
+          return now && now.status !== 'ACTIVE' ? now : false;
+        });
+        if (editing?.id === staff.staffId) closeForm();
+        say(withWarnings(`✅ Đã chuyển ${name} sang danh sách nhân sự cũ và khóa đăng nhập.`, res.warnings), res.warnings.length ? 'warn' : 'ok');
+      },
+      onError: say,
+    });
+  }
+
+  async function restore(staff: StaffProfile) {
+    if (isStaffBusy()) return;
+    say(`Đang khôi phục ${staff.tenHienThi}, có thể mất 5 đến 15 giây...`, 'info');
+    try {
+      const res = await writeStaff('adminStaffRestore', { staffId: staff.staffId }, () => {
+        const now = findStaff(staff.staffId);
+        return now?.status === 'ACTIVE' ? now : false;
+      });
+      const text = `✅ ${staff.tenHienThi} đã làm việc lại. ${staff.hasPassword ? 'Mật khẩu riêng cũ dùng tiếp được.' : 'Chưa có mật khẩu riêng, bạn cấp giúp nhé.'}`;
+      say(withWarnings(text, res.warnings), res.warnings.length ? 'warn' : 'ok', ...(staff.hasPassword ? [] : [button('🔑 Cấp mật khẩu riêng', () => issuePassword(staff.staffId), mainClass)]));
+    } catch (err) {
+      say(errorText(err));
+    }
+  }
+
+  async function reload(fresh = true) {
+    if (isStaffBusy()) return;
+    const btn = byId<HTMLButtonElement>('wh-reload');
+    btn.disabled = true;
+    if (fresh) btn.textContent = '⏳ Đang đọc...';
+    try {
+      const { syncOk } = await refreshStaff(fresh);
+      if (fresh) say(syncOk ? '✅ Danh sách đã khớp với bảng nhân sự Google.' : 'Chưa đọc được bảng nhân sự Google, đang hiện bản lưu gần nhất. Thử lại sau ít phút.', syncOk ? 'ok' : 'warn');
+    } catch (err) {
+      if (fresh) say(errorText(err));
+    } finally {
+      btn.disabled = isStaffBusy();
+      btn.textContent = '🔄 Đọc lại từ Google';
+    }
+  }
+  byId('wh-reload').addEventListener('click', () => void reload());
+
+  /* ---------- Vẽ danh sách ---------- */
+
+  const line = (label: string, value: string, className = '') => el('p', `min-w-0 break-words ${className}`, el('span', 'text-muted', `${label}: `), value || '(chưa có)');
+  const badge = (text: string, tone: string) => el('span', `inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`, text);
+  const matchesFind = (s: StaffProfile, query: string) => {
+    const digits = query.replace(/\D/g, '');
+    return !query || plain([s.tenHienThi, s.hoTen, s.email, s.viTri].join(' ')).includes(plain(query)) || (digits.length > 2 && s.phone.includes(digits));
+  };
+
+  function writeBtn(label: string, act: string, run: () => void, className = pillClass) {
+    const b = button(label, run, className);
+    b.dataset.staffWrite = '';
+    b.dataset.act = act;
+    b.disabled = isStaffBusy();
+    return b;
+  }
+  function auditBtn(s: StaffProfile) {
+    const b = button('📜 Nhật ký', () => window.dispatchEvent(new CustomEvent(AUDIT_EVENT, { detail: s.staffId })));
+    b.dataset.act = 'audit';
+    return b;
+  }
+  const heading = (s: StaffProfile) =>
+    el('div', 'min-w-0', el('h4', 'break-words text-base font-bold', s.tenHienThi || s.hoTen), el('p', 'break-words', s.hoTen), line('Vị trí', s.viTri), line('Sinh', showDay(s.dob)));
+
+  function activeRow(s: StaffProfile) {
+    const row = el(
+      'article',
+      'grid min-w-0 gap-3 rounded-xl border border-rule bg-paper p-3 text-sm sm:grid-cols-2 xl:grid-cols-[1.2fr_1.3fr_1.2fr_1fr_1.6fr_17rem]',
+      heading(s),
+      el('div', 'min-w-0', line('SĐT', s.phone), line('Email', s.email)),
+      el('div', 'min-w-0 space-y-1', el('p', '', s.cheDoTrucCa || 'Trực ca'), badge(ROLE_LABELS[s.quyen] || 'Nhân viên', s.quyen && s.quyen !== 'STAFF' ? 'border-purple-500/60 bg-purple-500/15' : 'border-rule')),
+      el(
+        'div',
+        'min-w-0 space-y-1',
+        s.hasPassword ? badge('✅ Đã có mật khẩu', 'border-emerald-500/60 bg-emerald-500/15') : badge('⚠️ Chưa có mật khẩu', 'border-amber-500/60 bg-amber-400/15'),
+        ...(s.hasPassword && s.pwUpdatedAt ? [el('p', 'text-xs text-muted', `Đặt lúc ${showTime(s.pwUpdatedAt)}`)] : []),
+      ),
+      el('div', 'min-w-0 space-y-1', line('Cứng', s.hardNote, 'whitespace-pre-line'), line('Phụ', s.extraNote, 'whitespace-pre-line')),
+      el(
+        'div',
+        'flex flex-wrap content-start gap-1.5 sm:col-span-2 xl:col-span-1',
+        writeBtn('✏️ Sửa', 'edit', () => openForm(findStaff(s.staffId) ?? s)),
+        writeBtn(s.hasPassword ? '🔑 Cấp lại mật khẩu' : '🔑 Cấp mật khẩu', 'password', () => issuePassword(s.staffId), s.hasPassword ? pillClass : mainClass.replace('px-4 py-2 text-sm', 'px-3 py-1.5 text-xs')),
+        auditBtn(s),
+        writeBtn('📥 Đã nghỉ', 'leave', () => leave(findStaff(s.staffId) ?? s)),
+      ),
+    );
+    row.dataset.staff = s.staffId;
+    return row;
+  }
+
+  function formerCard(s: StaffProfile) {
+    const card = el(
+      'article',
+      'min-w-0 space-y-2 rounded-xl border border-rule bg-paper p-3 text-sm',
+      heading(s),
+      el('div', '', line('SĐT', s.phone), line('Email', s.email), line('Quyền cũ', ROLE_LABELS[s.quyen] || 'Nhân viên')),
+      el('div', '', line('Ghi chú cứng', s.hardNote, 'whitespace-pre-line'), line('Ghi chú phụ', s.extraNote, 'whitespace-pre-line')),
+      el('div', '', line('Ngày nghỉ', showDay(s.leftAt.slice(0, 10))), line('Lý do', s.leftReason)),
+      el('div', 'flex flex-wrap gap-1.5', writeBtn('↩️ Khôi phục làm việc lại', 'restore', () => void restore(s)), auditBtn(s)),
+    );
+    card.dataset.staff = s.staffId;
+    return card;
+  }
+
+  function render() {
+    const { ready, active, former, unconfirmed } = staffState();
+    const noPw = active.filter((s) => !s.hasPassword);
+    byId('wh-count').textContent = ready ? `(${active.length})` : '';
+    byId('wh-former-count').textContent = ready ? `(${former.length})` : '';
+    notice(
+      byId('wh-pw-line'),
+      !ready || !active.length ? '' : noPw.length ? `🔑 Còn ${noPw.length} trong ${active.length} nhân sự chưa có mật khẩu riêng nên chưa tự đăng ký nghỉ trên trang này được. Bấm "Cấp mật khẩu" ở từng người.` : '✅ Mọi nhân sự đang làm đều đã có mật khẩu riêng.',
+      noPw.length ? 'warn' : 'ok',
+    );
+    notice(
+      byId('wh-wait'),
+      unconfirmed.length ? `⏳ Đang chờ bảng Google xác nhận: ${unconfirmed.map((u) => `${KIND[u.kind] || 'thay đổi'} ${u.name}`).join(', ')}. Thường xong trong vài phút, bấm "Đọc lại từ Google" để xem kết quả.` : '',
+      'info',
+    );
+    const query = find.value.trim();
+    const rows = (onlyNoPw.checked ? noPw : active).filter((s) => matchesFind(s, query));
+    byId('wh-list').replaceChildren(...(rows.length ? rows.map(activeRow) : ready ? [el('p', 'py-4 text-center text-sm text-muted', active.length ? 'Không có ai khớp với phần đang lọc.' : 'Chưa có nhân sự nào.')] : []));
+    const old = former.filter((s) => matchesFind(s, formerFind.value.trim()));
+    byId('wh-former').replaceChildren(...(old.length ? old.map(formerCard) : ready ? [el('p', 'text-sm text-muted', former.length ? 'Không có ai khớp với phần đang tìm.' : 'Chưa có ai trong danh sách này.')] : []));
+  }
+
+  for (const input of [find, formerFind, onlyNoPw]) input.addEventListener('input', render);
+
+  let wasReady = false;
+  onStaff((state) => {
+    if (wasReady && !state.ready) {
+      closeForm();
+      say('');
+      find.value = formerFind.value = '';
+      onlyNoPw.checked = false;
+    }
+    const opened = state.ready && !wasReady;
+    wasReady = state.ready;
+    render();
+    if (opened) void reload(false); // Gói R2 có thể chậm hơn máy chủ: đọc ngầm 1 lần để có bản mới và các lệnh chưa rõ kết quả
+  });
+</script>

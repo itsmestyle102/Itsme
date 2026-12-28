@@ -1,0 +1,194 @@
+---
+/**
+ * Nhật ký làm việc của từng nhân sự ở /lich-lam-viec?mode=admin (chỉ đọc, lệnh adminGetStaffAudit).
+ * Tự tải lần đầu khi khung hiện ra. Khung danh sách nhân sự mở sẵn 1 người bằng sự kiện AUDIT_EVENT.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+
+const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
+---
+
+<section id="wa-box" class="adm-box adm-bar-cyan w-full max-w-none scroll-mt-32 sm:scroll-mt-20">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        📜 Nhật&nbsp;ký làm&nbsp;việc của từng thành&nbsp;viên
+        <AdminTooltip
+          align="left"
+          vi="Ghi lại ai đã đổi voucher, tặng quà, lên đơn, nhận cọc, đăng ký nghỉ, sửa hồ sơ, đổi mật khẩu trên web. Ở quầy chung, việc nào chưa xác nhận tên thì ghi là quầy chung. Chỉ xem, không sửa hay xóa được."
+          en="Who redeemed vouchers, gave gifts, created orders, took deposits, asked for leave, edited profiles or changed passwords. Work done at the shared counter without a confirmed name is logged as the shared counter. Read only."
+        />
+      </h2>
+      <p class="text-xs text-muted">Việc mới nhất nằm trên&nbsp;cùng.</p>
+    </div>
+  </div>
+
+  <form id="wa-form" class="mb-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div class="min-w-0">
+      <label for="wa-staff" class={labelClass}>Nhân sự</label>
+      <select id="wa-staff" class={inputClass}></select>
+    </div>
+    <div class="min-w-0">
+      <label for="wa-group" class={labelClass}>Loại việc</label>
+      <select id="wa-group" class={inputClass}>
+        <option value="">Tất cả</option>
+        <option value="gift">Voucher, quà tặng, quà khảo sát</option>
+        <option value="order">Đơn hàng, đặt cọc</option>
+        <option value="customer">Thông tin khách hàng</option>
+        <option value="leave">Đăng ký nghỉ</option>
+        <option value="staff">Hồ sơ nhân sự</option>
+        <option value="account">Đăng nhập, mật khẩu</option>
+      </select>
+    </div>
+    <div class="min-w-0">
+      <label for="wa-from" class={labelClass}>Từ ngày</label>
+      <input id="wa-from" type="date" class={inputClass} />
+    </div>
+    <div class="min-w-0">
+      <label for="wa-to" class={labelClass}>Đến ngày</label>
+      <input id="wa-to" type="date" class={inputClass} />
+    </div>
+    <div class="min-w-0">
+      <label for="wa-search" class={labelClass}>Tìm chữ</label>
+      <input id="wa-search" type="search" placeholder="Mã khách, nội dung..." class={inputClass} />
+    </div>
+    <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5">
+      <button id="wa-load" type="submit" class={mainClass}>🔎 Xem nhật&nbsp;ký</button>
+      <button id="wa-clear" type="button" class={pillClass}>Bỏ lọc</button>
+      <label class="inline-flex cursor-pointer items-center gap-2 text-sm">
+        <input id="wa-about" type="checkbox" class="h-4 w-4 accent-amber-500" /> Cả việc người khác làm cho người&nbsp;này
+      </label>
+      <AdminTooltip
+        align="right"
+        vi="Ví dụ chọn Lan rồi tích ô này: thấy cả lúc Admin sửa hồ sơ hoặc cấp mật khẩu cho Lan. Phải chọn 1 nhân sự thì ô này mới có tác dụng."
+        en="Example: pick Lan and tick this to also see when the admin edited Lan's profile or issued a password. Only works when one person is selected."
+      />
+    </div>
+  </form>
+
+  <div id="wa-msg" role="status" hidden></div>
+  <ol id="wa-list" class="mt-3 divide-y divide-rule/70"></ol>
+  <button id="wa-more" type="button" hidden class={`${pillClass} mt-3`}></button>
+</section>
+
+<script>
+  import { AUDIT_EVENT, onStaff, readFromServer, staffState } from '../../utils/workcal/admin-staff';
+  import { byId, el, errorText, notice, showTime } from '../../utils/workcal/ui';
+
+  const box = byId('wa-box');
+  const staffSelect = byId<HTMLSelectElement>('wa-staff');
+  const about = byId<HTMLInputElement>('wa-about');
+  const more = byId<HTMLButtonElement>('wa-more');
+  const val = (id: string) => byId<HTMLInputElement>(id).value.trim();
+  /** Tăng mỗi lần lọc lại hoặc trang khóa: trả lời của lượt cũ bị bỏ. */
+  let round = 0;
+  let loaded = false;
+  let filter: Record<string, unknown> = {};
+  const seen = new Set<string>();
+  let offset = 0;
+
+  function reset() {
+    round++;
+    offset = 0;
+    seen.clear();
+    byId('wa-list').replaceChildren();
+    more.hidden = true;
+    notice(byId('wa-msg'), '');
+  }
+
+  function row(item: any) {
+    return el(
+      'li',
+      'grid gap-x-4 gap-y-0.5 py-2.5 text-sm sm:grid-cols-[9.5rem_10rem_1fr]',
+      el('span', 'text-xs text-muted sm:text-sm', showTime(item.timestamp)),
+      el('span', 'min-w-0 break-words font-bold', item.staffName || 'Quầy chung'),
+      el('span', 'min-w-0 break-words', item.summary || item.actionType, ...(item.customerCode ? [el('span', 'text-muted', ` • Mã khách ${item.customerCode}`)] : [])),
+    );
+  }
+
+  async function fetchPage() {
+    const mine = ++round;
+    loaded = true;
+    more.disabled = byId<HTMLButtonElement>('wa-load').disabled = true;
+    if (!offset) notice(byId('wa-msg'), 'Đang tải nhật ký...', 'info');
+    try {
+      const res = await readFromServer('adminGetStaffAudit', { ...filter, offset, limit: 50 });
+      if (mine !== round) return;
+      // Có việc mới ghi thêm giữa 2 lần tải thì trang sau bị lùi dòng: bỏ dòng đã hiện
+      const items = res.items.filter((i: any) => !seen.has(i.logId));
+      items.forEach((i: any) => seen.add(i.logId));
+      offset += res.items.length;
+      byId('wa-list').append(...items.map(row));
+      notice(byId('wa-msg'), res.total ? '' : 'Không có việc nào khớp với phần đang lọc.', 'info');
+      more.hidden = !res.items.length || offset >= res.total;
+      more.textContent = `⬇️ Xem thêm (đã hiện ${seen.size} trong ${res.total})`;
+    } catch (err) {
+      if (mine === round) notice(byId('wa-msg'), errorText(err));
+    } finally {
+      if (mine === round) more.disabled = byId<HTMLButtonElement>('wa-load').disabled = false;
+    }
+  }
+
+  function search() {
+    reset();
+    const from = val('wa-from');
+    const to = val('wa-to');
+    if (from && to && from > to) return notice(byId('wa-msg'), '"Từ ngày" đang sau "Đến ngày".');
+    const staffId = staffSelect.value;
+    filter = Object.fromEntries(
+      Object.entries({ staffId, about: Boolean(staffId) && about.checked, from, to, group: val('wa-group'), search: val('wa-search') }).filter(([, v]) => v),
+    );
+    void fetchPage();
+  }
+
+  function clearFilter() {
+    byId<HTMLFormElement>('wa-form').reset();
+    staffSelect.value = '';
+  }
+
+  byId('wa-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    search();
+  });
+  byId('wa-clear').addEventListener('click', () => {
+    clearFilter();
+    search();
+  });
+  more.addEventListener('click', () => void fetchPage());
+  window.addEventListener(AUDIT_EVENT, (e) => {
+    clearFilter();
+    staffSelect.value = String((e as CustomEvent).detail);
+    about.checked = true;
+    search();
+    box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+
+  /* Chỉ tải khi Admin thật sự nhìn tới khung này */
+  let visible = false;
+  const maybeLoad = () => visible && !loaded && staffState().ready && search();
+  new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
+    maybeLoad();
+  }).observe(box);
+
+  onStaff((state) => {
+    if (!state.ready) {
+      loaded = false;
+      filter = {};
+      reset();
+      clearFilter();
+      staffSelect.replaceChildren();
+      more.disabled = byId<HTMLButtonElement>('wa-load').disabled = false;
+      return;
+    }
+    const picked = staffSelect.value;
+    staffSelect.replaceChildren(
+      new Option('Tất cả mọi người', ''),
+      ...state.active.map((s) => new Option(s.tenHienThi, s.staffId)),
+      ...state.former.map((s) => new Option(`${s.tenHienThi} (đã nghỉ)`, s.staffId)),
+    );
+    staffSelect.value = picked;
+    maybeLoad();
+  });
+</script>

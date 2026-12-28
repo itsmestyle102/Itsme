@@ -1,0 +1,148 @@
+---
+/**
+ * Hộp "chờ phê duyệt" ở /lich-lam-viec?mode=admin: đề xuất sửa hồ sơ gửi từ /ql. Không có đề xuất thì cả khung tự ẩn.
+ * Phê duyệt là 1 chạm; hồ sơ đã đổi sau khi gửi (EDIT_CONFLICT) thì hiện 3 cột để Admin quyết định. Từ chối thì hỏi lại 1 lần.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+---
+
+<section id="wp-box" hidden class="adm-box adm-bar-amber w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        🔔 Yêu cầu sửa thông&nbsp;tin nhân&nbsp;sự chờ phê&nbsp;duyệt <span id="wp-count"></span>
+        <AdminTooltip
+          align="left"
+          vi="Nhân sự hoặc quầy gửi đề nghị sửa từ bảng Danh sách nhân sự ở trang quầy. Thông tin cũ vẫn hiện cho mọi người tới khi bạn bấm Phê duyệt. Phê duyệt: lưu vào hồ sơ và bảng nhân sự Google, trang quầy thấy bản mới sau 1 đến 2 phút. Từ chối: hồ sơ giữ nguyên."
+          en="Edit requests sent from the staff list at the counter. The old details stay visible until you approve. Approve: saved to the profile and the Google staff table; the counter sees it in 1 to 2 minutes. Reject: the profile stays as it is."
+        />
+      </h2>
+      <p class="text-xs text-muted">Chỉ khi bạn phê&nbsp;duyệt thì thông&nbsp;tin mới được&nbsp;lưu.</p>
+    </div>
+  </div>
+  <div id="wp-list" class="grid gap-3 lg:grid-cols-2"></div>
+</section>
+<div id="wp-msg" role="status" hidden></div>
+
+<script>
+  import { FIELD_LABELS, StaffWriteError, dropEdit, findStaff, isStaffBusy, onStaff, sameField, writeStaff, type StaffEdit } from '../../utils/workcal/admin-staff';
+  import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, showDay, showTime, type Tone } from '../../utils/workcal/ui';
+
+  let clearTimer = 0;
+  /** Câu báo đã xong tự ẩn sau 15 giây: khung này không còn đề xuất thì không để lại gì trên màn hình. */
+  function say(text: string, tone?: Tone) {
+    notice(byId('wp-msg'), text, tone);
+    clearTimeout(clearTimer);
+    if (text && (tone === 'ok' || tone === 'info')) clearTimer = window.setTimeout(() => approving || notice(byId('wp-msg'), ''), 15_000);
+  }
+  const value = (field: string, v: unknown) => (field === 'dob' ? showDay(v) : String(v ?? '')) || '(trống)';
+  const nameOf = (edit: StaffEdit) => findStaff(edit.staffId)?.tenHienThi || 'nhân sự này';
+  /** Đề xuất đang gửi lệnh phê duyệt, để đổi chữ trên đúng nút đó. */
+  let approving = '';
+
+  /** Bảng đối chiếu, dùng cho cả thẻ đề xuất lẫn hộp hỏi khi hồ sơ đã đổi. */
+  function compareTable(heads: string[], rows: string[][]): HTMLElement {
+    const head = el('tr', '', ...heads.map((h) => el('th', 'border-b border-rule px-2 py-1.5 text-left text-xs font-semibold', h)));
+    const body = rows.map((cells) =>
+      el('tr', '', ...cells.map((c, i) => el('td', `border-b border-rule/60 px-2 py-1.5 align-top break-words ${i === 0 ? 'text-xs' : i === cells.length - 1 ? 'font-bold' : ''}`, c))),
+    );
+    return el('div', 'overflow-x-auto', el('table', 'w-full border-collapse text-sm', el('thead', '', head), el('tbody', '', ...body)));
+  }
+
+  async function decide(edit: StaffEdit, decision: 'approve' | 'reject', extra: Record<string, unknown> = {}): Promise<void> {
+    const name = nameOf(edit);
+    try {
+      const res = await writeStaff('adminDecideStaffEdit', { reqId: edit.reqId, decision, ...extra }, (s) => {
+        if (s.pending.some((e) => e.reqId === edit.reqId) || s.unconfirmed.some((u) => u.reqId === edit.reqId)) return false;
+        const staff = findStaff(edit.staffId);
+        return decision === 'reject' || (staff && Object.keys(edit.changes).every((f) => sameField(f, (staff as any)[f], edit.changes[f].to)) ? staff : false);
+      });
+      say([decision === 'approve' ? `✅ Đã phê duyệt và lưu thông tin mới của ${name}.` : `Đã từ chối đề xuất sửa thông tin của ${name}. Hồ sơ giữ nguyên.`, ...res.warnings].join('\n'), res.warnings.length ? 'warn' : 'ok');
+    } catch (err) {
+      if (err instanceof StaffWriteError && err.data.code === 'ALREADY_DECIDED') {
+        dropEdit(edit.reqId);
+        return say(`${err.message}${err.data.adminNote ? ` Ghi chú: ${err.data.adminNote}` : ''}`, 'info');
+      }
+      throw err;
+    }
+  }
+
+  function askConflict(edit: StaffEdit, conflicts: any[]) {
+    askAgain({
+      title: `Hồ sơ của ${nameOf(edit)} đã đổi sau khi gửi đề xuất`,
+      text: 'Chưa lưu gì cả. Nếu vẫn phê duyệt, thông tin ở cột "Hiện tại" sẽ bị thay bằng cột "Đề nghị".',
+      body: compareTable(['Mục', 'Lúc gửi', 'Hiện tại', 'Đề nghị'], conflicts.map((c) => [c.label, value(c.field, c.from), value(c.field, c.current), value(c.field, c.to)])),
+      yes: '✅ Vẫn phê duyệt',
+      run: () => decide(edit, 'approve', { force: true }),
+      onError: say,
+    });
+  }
+
+  async function approve(edit: StaffEdit) {
+    if (isStaffBusy()) return;
+    approving = edit.reqId;
+    say(`Đang lưu thông tin mới của ${nameOf(edit)}, có thể mất 5 đến 15 giây...`, 'info');
+    render();
+    let conflicts: any[] | null = null;
+    try {
+      await decide(edit, 'approve');
+    } catch (err) {
+      if (err instanceof StaffWriteError && err.data.code === 'EDIT_CONFLICT') conflicts = err.data.conflicts ?? [];
+      else say(errorText(err));
+    }
+    approving = '';
+    render();
+    if (conflicts) {
+      say('');
+      askConflict(edit, conflicts);
+    }
+  }
+
+  function reject(edit: StaffEdit) {
+    const note = el('input', inputClass);
+    note.maxLength = 300;
+    note.placeholder = 'Không bắt buộc, ví dụ: số này không gọi được';
+    askAgain({
+      title: `Từ chối đề xuất của ${edit.requestedBy || nameOf(edit)}?`,
+      text: `Đề xuất này sẽ đóng lại và không mở lại được. Hồ sơ của ${nameOf(edit)} giữ nguyên như cũ. Muốn sửa sau này thì gửi đề xuất mới, hoặc bạn tự sửa ở bảng nhân sự.`,
+      body: el('label', 'block space-y-1.5 text-sm font-semibold', 'Lý do từ chối', note),
+      yes: '✕ Từ chối đề xuất',
+      run: () => decide(edit, 'reject', { note: note.value.trim() }),
+      onError: say,
+    });
+  }
+
+  let shown: StaffEdit[] = [];
+  function render() {
+    byId('wp-box').hidden = !shown.length;
+    byId('wp-count').textContent = shown.length ? `(${shown.length})` : '';
+    byId('wp-list').replaceChildren(
+      ...shown.map((edit) => {
+        const yes = button(approving === edit.reqId ? '⏳ Đang lưu...' : '✅ Phê duyệt', () => void approve(edit), mainClass);
+        const no = button('✕ Từ chối', () => reject(edit), pillClass + ' !px-4 !py-2 !text-sm');
+        for (const b of [yes, no]) {
+          b.dataset.staffWrite = '';
+          b.disabled = isStaffBusy();
+        }
+        const card = el(
+          'article',
+          'min-w-0 space-y-3 rounded-xl border border-rule bg-paper p-3',
+          el('div', '', el('h3', 'text-base font-bold', nameOf(edit)), el('p', 'text-xs text-muted', `Người gửi: ${edit.requestedBy || 'không rõ'} • ${showTime(edit.requestedAt)}`)),
+          compareTable(['Mục', 'Thông tin cũ', 'Đề nghị sửa thành'], Object.entries(edit.changes).map(([f, c]) => [FIELD_LABELS[f] || f, value(f, c.from), value(f, c.to)])),
+          el('div', 'flex flex-wrap gap-2', yes, no),
+        );
+        card.dataset.req = edit.reqId;
+        return card;
+      }),
+    );
+  }
+
+  onStaff((state) => {
+    if (!state.ready) {
+      approving = '';
+      say('');
+    }
+    shown = state.pending;
+    render();
+  });
+</script>
