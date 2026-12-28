@@ -54,7 +54,7 @@ function weekDays(week: string): string[] {
 }
 
 /** "Thứ 2: Sáng, Tối • Thứ 5: cả ngày • Ghi chú: ..." */
-function describe({ shifts, note }: Draft): string {
+export function describe({ shifts, note }: Draft): string {
   const days = DAYS.flatMap((day, d) => {
     const off = SHIFTS.filter((_, s) => shifts[d * 3 + s]).map(([name]) => name);
     return off.length ? [`${day}: ${off.length === 3 ? 'cả ngày' : off.join(', ')}`] : [];

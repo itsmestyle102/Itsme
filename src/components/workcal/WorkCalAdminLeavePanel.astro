@@ -2,6 +2,7 @@
 /**
  * Hộp duyệt đơn nghỉ (nghỉ vượt định mức và nghỉ xa) ở /lich-lam-viec?mode=admin, phần "Xếp lịch & duyệt nghỉ".
  * Duyệt là 1 chạm, nút ghi rõ có gửi Email hay không. Từ chối, đổi ý với đơn đã xử lý thì hỏi lại 1 lần.
+ * Nghỉ trong định mức thì hệ thống tự nhận, không sinh đơn: mục "Chờ duyệt" kể tên những người đó để không tưởng là chưa ai đăng ký.
  * Chưa rõ đã lưu thì cất nguyên nội dung vừa gửi vào `unsure`: bấm lại là gửi đúng nội dung đó, máy chủ không gửi Email lần hai.
  */
 import AdminTooltip from '../AdminTooltip.astro';
@@ -14,11 +15,15 @@ import AdminTooltip from '../AdminTooltip.astro';
         🌴 Duyệt đơn&nbsp;nghỉ
         <AdminTooltip
           align="left"
-          vi="Đơn nghỉ quá định mức và đơn nghỉ xa của nhân sự nằm ở đây. Bấm Duyệt là lưu ngay, bấm Từ chối thì hỏi lại 1 lần. Hai việc này gửi 1 Email báo kết quả cho nhân sự nếu đơn có Email và mục tự gửi kết quả đang bật; chữ trên nút cho biết có gửi hay không. Duyệt xong lịch không tự đổi: ai đang có tên trong ca xin nghỉ thì bạn đổi người ở bảng xếp lịch."
-          en="Over-quota and advance leave requests. Approve saves at once; Reject asks once more. Both send one result email when the request has an address and automatic result emails are on; the button says so. Approving never changes the schedule: swap people in the scheduling table yourself."
+          vi="Đơn nghỉ quá định mức và đơn nghỉ xa của nhân sự nằm ở đây. Nghỉ trong định mức thì hệ thống tự nhận, tên người đó nằm ở khung xanh cuối mục Chờ duyệt. Bấm Tải lại để đọc thẳng đăng ký mới nhất từ Google. Bấm Duyệt là lưu ngay, bấm Từ chối thì hỏi lại 1 lần. Hai việc này gửi 1 Email báo kết quả cho nhân sự nếu đơn có Email và mục tự gửi kết quả đang bật; chữ trên nút cho biết có gửi hay không. Duyệt xong lịch không tự đổi: ai đang có tên trong ca xin nghỉ thì bạn đổi người ở bảng xếp lịch."
+          en="Over-quota and advance leave requests. Leave within quota is accepted automatically and listed in the green box under Waiting. Reload reads the latest registrations straight from Google. Approve saves at once; Reject asks once more. Both send one result email when the request has an address and automatic result emails are on; the button says so. Approving never changes the schedule: swap people in the scheduling table yourself."
         />
       </h2>
       <p class="text-xs text-muted">Đơn trong định&nbsp;mức thì không cần duyệt.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="wl-read" class="text-xs" role="status"></span>
+      <button id="wl-reload" type="button" class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60">🔄 Tải&nbsp;lại</button>
     </div>
   </div>
 
@@ -33,10 +38,12 @@ import AdminTooltip from '../AdminTooltip.astro';
     />
   </div>
   <div id="wl-list" class="grid gap-3 lg:grid-cols-2"></div>
+  <div id="wl-auto" class="mt-4 rounded-xl border border-emerald-500/60 bg-emerald-500/10 p-3" hidden></div>
 </section>
 
 <script>
-  import { DAY_NAMES, SHIFT_NAMES, ScheduleError, leaveIndex, onSchedule, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { DAY_NAMES, SHIFT_NAMES, ScheduleError, leaveIndex, onSchedule, readLeaves, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { describe, num, toSaved } from '../../utils/workcal/leave-editor';
   import { mergeFresh, nameInCell, plain } from '../../utils/workcal/page-store';
   import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, type Tone } from '../../utils/workcal/ui';
 
@@ -74,6 +81,9 @@ import AdminTooltip from '../AdminTooltip.astro';
   /** Đơn đang gửi lệnh, để đổi chữ trên đúng thẻ đó. */
   let acting = '';
   const unsure = new Map<string, Payload>();
+  /** Câu báo cạnh nút Tải lại. */
+  let readNote = '';
+  let reading = false;
 
   const allLeaves = (d = data): Leave[] => d?.quanLy?.dangKyNghi?.dsDonNghiTruoc ?? [];
   const leaveById = (id: string, d = data) => allLeaves(d).find((x) => x.id === id);
@@ -239,8 +249,69 @@ import AdminTooltip from '../AdminTooltip.astro';
     return node;
   }
 
+  /** Người đã đăng ký tuần tới mà không có đơn nào cần Admin quyết định. */
+  function drawAuto() {
+    const box = byId('wl-auto');
+    const leaves = data?.quanLy?.dangKyNghi;
+    const people = (leaves?.danhSach ?? []).filter((x: Leave) => x.daDangKy && !['CHO_DUYET', 'CO', 'KHONG'].includes(x.duyetCode));
+    box.hidden = group !== 0;
+    if (box.hidden) return;
+    const week = weekKey(leaves?.kyDangKy?.nhanTuan) || weekKey(data?.khungDangKy?.tuanToi?.khoaTuan);
+    const fine = people.filter((x: Leave) => !x.vuotTheoSoCa);
+    const over = people.filter((x: Leave) => x.vuotTheoSoCa);
+    const line = (x: Leave) => {
+      const days = x.soNgayNghi === undefined ? '' : ` (${x.soCaNghi} ca, tính ${num(x.soNgayNghi)} ngày / định mức ${num(x.dinhMucNgay)} ngày)`;
+      const old = x.dauX?.tinhTrang === 'CU' ? ` ⚠️ Dấu nghỉ còn lại từ tuần ${x.dauX.tuan}, chưa chắc là đăng ký cho tuần tới.` : '';
+      const row = el('li', 'break-words', el('b', '', x.tenHienThi), `: ${describe(toSaved(x.mangNghi21, x.ghiChuNguyenVong))}${x.soCaNghi ? days : ''}.${old}`);
+      row.dataset.auto = x.tenHienThi;
+      return row;
+    };
+    box.replaceChildren(
+      el(
+        'p',
+        'text-sm font-semibold',
+        fine.length
+          ? `✅ ${fine.length} người đã đăng ký cho tuần tới trong định\u00a0mức. Hệ thống tự nhận, bạn không cần duyệt.`
+          : 'Chưa có ai đăng ký nghỉ trong định\u00a0mức cho tuần tới.',
+      ),
+      ...(week ? [el('p', 'text-xs text-muted', `Tuần ${week}`)] : []),
+      ...(fine.length ? [el('ul', 'mt-2 list-disc space-y-1 pl-5 text-sm', ...fine.map(line))] : []),
+      ...(over.length
+        ? [
+            el('p', 'mt-3 text-sm font-semibold', `⚠️ ${over.length} người nghỉ vượt định\u00a0mức nhưng không có đơn để duyệt, thường do đánh dấu thẳng trong Google\u00a0Sheet:`),
+            el('ul', 'mt-2 list-disc space-y-1 pl-5 text-sm', ...over.map(line)),
+          ]
+        : []),
+    );
+  }
+
+  const reload = byId<HTMLButtonElement>('wl-reload');
+  function drawReload() {
+    reload.disabled = reading || Boolean(busy);
+    reload.textContent = reading ? '⏳ Đang đọc...' : '🔄 Tải\u00a0lại';
+    byId('wl-read').textContent = readNote;
+  }
+  reload.addEventListener('click', async () => {
+    if (reading || busy || !data) return;
+    reading = true;
+    readNote = 'Đang đọc thẳng từ Google, có thể mất 10 đến 30 giây.';
+    drawReload();
+    try {
+      await readLeaves();
+      readNote = `Mới nhất từ Google lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+    } catch (err) {
+      readNote = '';
+      if (data) say(errorText(err));
+    } finally {
+      reading = false;
+      drawReload();
+    }
+  });
+
   function draw() {
     if (!data) return;
+    drawReload();
+    drawAuto();
     notice(byId('wl-busy'), busy && `⏳ ${busy}`, 'info');
     const all = allLeaves();
     byId('wl-tabs').replaceChildren(
@@ -269,6 +340,10 @@ import AdminTooltip from '../AdminTooltip.astro';
     if (!data) {
       group = 0;
       acting = '';
+      readNote = '';
+      drawReload();
+      byId('wl-auto').replaceChildren();
+      byId('wl-auto').hidden = true;
       unsure.clear();
       byId('wl-tabs').replaceChildren();
       byId('wl-list').replaceChildren();

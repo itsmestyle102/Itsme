@@ -114,6 +114,13 @@ export async function rereadSchedule(): Promise<void> {
   mergeFresh(res.data);
 }
 
+/** Chỉ đọc đăng ký nghỉ của mọi người, thẳng từ Google, không qua R2. Không chiếm `busy`. */
+export async function readLeaves(): Promise<void> {
+  const res = await send('adminGetLeaves', {});
+  if (!res?.ok || !res.fresh) throw new ScheduleError(res?.error || 'Chưa đọc được đăng ký nghỉ từ Google. Kiểm tra mạng, chờ một lát rồi bấm lại.', res ?? {});
+  mergeFresh(res.fresh);
+}
+
 export interface WriteOptions {
   /** Câu báo trong lúc chờ. */
   doing: string;
