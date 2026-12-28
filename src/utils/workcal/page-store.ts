@@ -32,8 +32,57 @@ const listeners = new Set<(page: WorkcalPage) => void>();
 export const getPage = () => page;
 
 export function setPage(patch: Partial<WorkcalPage>): void {
-  page = { ...page, ...patch };
+  if (patch.result === null) newer.clear();
+  page = { ...page, ...patch, ...(patch.result ? { result: withNewer(patch.result) } : {}) };
   listeners.forEach((fn) => fn(page));
+}
+
+/** Phần Admin vừa lưu, máy chủ trả kèm: cùng hình dạng với gói Admin nhưng chỉ có mục vừa đổi. */
+export interface FreshPart {
+  /** Giờ máy chủ đọc dữ liệu. Bỏ trống khi trang tự sửa tạm: coi như vừa mới hơn bản đang hiện. */
+  generatedAt?: number;
+  lich?: Record<string, any>;
+  quanLy?: Record<string, any>;
+}
+
+/** Gói R2 chậm hơn máy chủ 1 đến 2 phút: phần vừa lưu được đè lên mọi gói tạo trước nó. */
+const newer = new Map<string, { at: number; value: any }>();
+
+function withNewer(result: WorkcalResult<WorkcalKind>): WorkcalResult<WorkcalKind> {
+  const old = result.data as WorkcalDataMap['admin'];
+  const pick = (name: string, now: any) => {
+    const mine = newer.get(name);
+    return mine && mine.at > old.generatedAt ? mine.value : now;
+  };
+  if (!newer.size || !old.quanLy) return result;
+  const { quanLy } = old;
+  return {
+    ...result,
+    data: {
+      ...old,
+      lich: pick('lich', old.lich),
+      quanLy: {
+        ...quanLy,
+        tongQuan: pick('tongQuan', quanLy.tongQuan),
+        dangKyNghi: pick('dangKyNghi', quanLy.dangKyNghi),
+        quyTac: { ...quanLy.quyTac, ngayLe: pick('ngayLe', quanLy.quyTac?.ngayLe) },
+      },
+    },
+  };
+}
+
+/** Ghép phần vừa lưu vào dữ liệu đang hiện, rồi báo mọi khung vẽ lại. Trang đang khóa thì bỏ qua. */
+export function mergeFresh(part: FreshPart): void {
+  const data = adminData();
+  if (!data) return;
+  const { tongQuan, dangKyNghi, quyTac } = part.quanLy ?? {};
+  for (const [name, value] of Object.entries({ lich: part.lich, tongQuan, dangKyNghi, ngayLe: quyTac?.ngayLe })) {
+    if (value === undefined || value === null) continue;
+    const shownAt = Math.max(newer.get(name)?.at ?? 0, data.generatedAt);
+    const at = part.generatedAt ?? shownAt + 1;
+    if (at >= shownAt) newer.set(name, { at, value });
+  }
+  setPage({ result: page.result });
 }
 
 /** Gọi ngay 1 lần, rồi gọi lại mỗi khi có thay đổi. */

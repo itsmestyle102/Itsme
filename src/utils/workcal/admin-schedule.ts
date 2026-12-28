@@ -1,0 +1,203 @@
+/**
+ * Lệnh xếp lịch của Admin ở /lich-lam-viec?mode=admin, dùng chung cho các khung xếp lịch, duyệt nghỉ, ngày Lễ, chốt công.
+ * Khung đọc dữ liệu qua onSchedule() và ghi qua writeSchedule().
+ *
+ * - Mỗi lúc chỉ gửi 1 lệnh, kể cả khi 2 khung cùng bấm. Trong lúc chờ, state.busy là câu báo để hiện ra.
+ * - Trả lời có phần vừa đổi (fresh) thì ghép ngay vào trang, không chờ gói R2.
+ * - Máy chủ không trả lời nghĩa là CÓ THỂ đã lưu: đọc lại rồi so, không tự gửi lần hai.
+ */
+import type { WorkcalDataMap } from '../workcal-edge-client';
+import { adminData, getPage, mergeFresh, onPage } from './page-store';
+import { postToSheet } from './staff-identity';
+
+export type AdminData = WorkcalDataMap['admin'];
+export type ScheduleAction = 'adminDecideLeave' | 'adminSaveShiftCells' | 'adminSaveHolidays' | 'adminRecheckSchedule' | 'adminCloseAttendance';
+
+export interface ScheduleState {
+  /** null khi trang khóa hoặc không ở chế độ Admin: khung nào cũng phải xóa dữ liệu và phần đang nhập dở. */
+  data: AdminData | null;
+  /** Câu báo đang chạy lệnh, rỗng khi rảnh. Đang chạy thì mọi nút ghi phải khóa. */
+  busy: string;
+}
+
+export interface ScheduleReply {
+  message: string;
+  warnings: string[];
+  /** Nội dung đã đúng sẵn, máy chủ không ghi thêm. */
+  unchanged: boolean;
+  /** false khi máy chủ không kịp trả dữ liệu mới: trang đang tự tải ở nền. */
+  hasFresh: boolean;
+  /** Chỉ lệnh duyệt nghỉ có. */
+  emailSent?: boolean;
+  /** Chỉ lệnh chốt công có. */
+  nothingToClose?: boolean;
+}
+
+/** Lệnh không thành công. data là nguyên trả lời của máy chủ (code, conflicts, current...). maybeSaved: chưa rõ đã lưu chưa. */
+export class ScheduleError extends Error {
+  constructor(message: string, readonly data: Record<string, any> = {}) {
+    super(message);
+    this.name = 'ScheduleError';
+  }
+}
+
+/** Website chờ hệ thống lịch khoảng 60 giây rồi trả maybeSaved, nên quá mức này là mất trả lời hẳn. */
+const TIMEOUT_MS = 100_000;
+const LOCKED = 'Màn hình vừa bị khóa nên không hiện được kết quả. Mở lại rồi kiểm tra bảng lịch.';
+const UNSURE = 'Hệ thống trả lời quá lâu nên chưa rõ đã lưu hay chưa. Chờ khoảng 1 phút rồi bấm lại đúng nút này: trang sẽ kiểm tra trước, không ghi trùng.';
+const UNSURE_RUN = 'Hệ thống trả lời quá lâu nên chưa rõ đã làm xong chưa. Chờ khoảng 1 phút rồi bấm lại, làm lại nhiều lần không ảnh hưởng gì.';
+
+let busy = '';
+/** Tăng khi trang khóa: trả lời tới sau đó bị bỏ. */
+let epoch = 0;
+/** Lệnh gần nhất chưa rõ kết quả: bấm lại đúng lệnh đó thì kiểm tra trước khi gửi. */
+let unsureKey = '';
+const listeners = new Set<(s: ScheduleState) => void>();
+
+export const scheduleState = (): ScheduleState => ({ data: adminData(), busy });
+
+/** Gọi ngay 1 lần, rồi gọi lại khi dữ liệu đổi hoặc khi bắt đầu / xong 1 lệnh. */
+export function onSchedule(fn: (s: ScheduleState) => void): void {
+  listeners.add(fn);
+  fn(scheduleState());
+}
+
+function tell(): void {
+  const state = scheduleState();
+  listeners.forEach((fn) => fn(state));
+}
+
+function setBusy(text: string): void {
+  busy = text;
+  tell();
+}
+
+let shown: unknown = null;
+onPage((page) => {
+  if (page.result === shown) return;
+  shown = page.result;
+  if (!adminData(page)) {
+    epoch++;
+    busy = '';
+    unsureKey = '';
+  }
+  tell();
+});
+
+/** Trả null khi máy chủ không trả lời. */
+async function send(action: string, data: Record<string, unknown>): Promise<any> {
+  const mine = epoch;
+  let timer = 0;
+  const late = new Promise<null>((done) => (timer = window.setTimeout(() => done(null), TIMEOUT_MS)));
+  const res = await Promise.race([postToSheet({ action, token: getPage().token, data }).catch(() => null), late]);
+  clearTimeout(timer);
+  if (mine !== epoch || !adminData()) throw new ScheduleError(LOCKED);
+  if (res?.authError) throw new ScheduleError('Phiên Admin trên máy này đã hết hạn nên lần bấm này chưa lưu. Đăng nhập lại ở trang quản trị rồi bấm lại, phần đang sửa vẫn còn ở đây.', res);
+  return res;
+}
+
+/** Đọc thẳng lịch, đơn nghỉ và ngày Lễ từ Google, không qua R2. Mất 10 đến 40 giây. */
+export async function rereadSchedule(): Promise<void> {
+  const res = await send('workcalGetBundle', { kind: 'admin' });
+  if (!res?.ok || !res.data) throw new ScheduleError('Chưa đọc lại được bảng lịch từ Google. Kiểm tra mạng, chờ một lát rồi bấm lại.');
+  mergeFresh(res.data);
+}
+
+export interface WriteOptions {
+  /** Câu báo trong lúc chờ. */
+  doing: string;
+  /** Nhìn dữ liệu mới đọc xem thay đổi đã vào chưa. Bỏ trống với việc làm lại nhiều lần không sao (rà soát, chốt công). */
+  landed?(data: AdminData): boolean;
+}
+
+/** Gửi 1 lệnh ghi. Chưa lưu, hoặc chưa rõ đã lưu, thì ném ScheduleError có câu báo cho người dùng. */
+export async function writeSchedule(action: ScheduleAction, data: Record<string, unknown>, { doing, landed }: WriteOptions): Promise<ScheduleReply> {
+  if (busy) throw new ScheduleError('Đang lưu một thay đổi khác. Vui lòng chờ xong rồi bấm lại.');
+  const mine = epoch;
+  const key = JSON.stringify([action, data]);
+  const check = async (): Promise<ScheduleReply | null> => {
+    await rereadSchedule();
+    if (!landed?.(adminData()!)) return null;
+    unsureKey = '';
+    return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], unchanged: false, hasFresh: true };
+  };
+  setBusy(unsureKey === key ? 'Đang kiểm tra xem lần bấm trước đã lưu chưa...' : doing);
+  try {
+    if (unsureKey === key && landed) {
+      const done = await check();
+      if (done) return done;
+      setBusy(doing);
+    }
+    unsureKey = '';
+    const res = await send(action, data);
+    if (!res || res.maybeSaved) {
+      unsureKey = key;
+      setBusy('Hệ thống trả lời chậm. Đang đọc lại bảng lịch để kiểm tra, không gửi lần hai...');
+      const done = await check().catch((err) => {
+        if (mine !== epoch) throw err;
+        return null;
+      });
+      if (done) return done;
+      throw new ScheduleError(landed ? UNSURE : UNSURE_RUN, { maybeSaved: true });
+    }
+    if (res.fresh) mergeFresh(res.fresh);
+    if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được. Vui lòng thử lại.', res);
+    if (!res.fresh) void rereadSchedule().catch(() => {}); // Đã lưu xong, chỉ thiếu bản mới để vẽ
+    return {
+      message: String(res.message || ''),
+      warnings: res.warnings ?? [],
+      unchanged: Boolean(res.unchanged),
+      hasFresh: Boolean(res.fresh),
+      emailSent: res.emailSent,
+      nothingToClose: res.nothingToClose,
+    };
+  } finally {
+    if (mine === epoch) setBusy('');
+  }
+}
+
+/* ---------- Đọc bảng lịch ---------- */
+
+export const SHIFT_NAMES = ['Sáng', 'Trưa', 'Chiều', 'Tối'];
+export const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+
+/** 'dd/MM/yyyy đến dd/MM/yyyy' lấy từ kyLich hoặc khoaTuan, rỗng khi chưa có lịch. Dùng để so 2 tuần. */
+export const weekKey = (text: unknown) => {
+  const days = String(text ?? '').match(/\d{2}\/\d{2}\/\d{4}/g) ?? [];
+  return days.length >= 2 ? `${days[0]} đến ${days[1]}` : '';
+};
+
+export interface LeaveMark {
+  /** true = còn chờ duyệt. Đơn đã từ chối không nằm trong danh sách. */
+  waiting: boolean;
+  /** 21 ca: ngày * 3 + 0 / 1 / 2 = Sáng / Chiều / Tối. */
+  shifts: boolean[];
+}
+
+/**
+ * Ai xin nghỉ trong tuần đang hiện, theo tên trên lịch.
+ * Đăng ký hằng tuần chỉ có cho tuần tới; tuần khác chỉ biết những người đã gửi đơn nghỉ xa hoặc nghỉ vượt định mức.
+ */
+export function leaveOfWeek(data: AdminData, plainName: (name: unknown) => string): Map<string, LeaveMark> {
+  const week = weekKey(data.lich?.kyLich);
+  const found = new Map<string, LeaveMark>();
+  const { danhSach = [], dsDonNghiTruoc = [] } = data.quanLy?.dangKyNghi ?? {};
+  const add = (person: Record<string, any>, shifts: boolean[]) => {
+    if (person.duyetCode === 'KHONG' || !shifts.some(Boolean)) return;
+    const name = plainName(person.tenHienThi);
+    if (name) found.set(name, { waiting: person.duyetCode === 'CHO_DUYET', shifts });
+  };
+  if (!week) return found;
+  for (const don of dsDonNghiTruoc) {
+    if (weekKey(don.khoaTuan) === week) add(don, [...String(don.bit21 || '')].map((c) => c === '1'));
+  }
+  if (isNextWeek(data)) for (const person of danhSach) add(person, (person.mangNghi21 ?? []).map(Boolean));
+  return found;
+}
+
+export const isNextWeek = (data: AdminData) => {
+  const week = weekKey(data.lich?.kyLich);
+  return Boolean(week) && week === weekKey(data.khungDangKy?.tuanToi?.khoaTuan);
+};
+/** Vị trí trong 21 ca nghỉ. Ca Trưa không có mục xin nghỉ riêng nên trả -1. */
+export const leaveIndex = (shift: number, day: number) => (shift === 1 ? -1 : day * 3 + (shift ? shift - 1 : 0));
