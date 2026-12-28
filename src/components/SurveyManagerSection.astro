@@ -1622,6 +1622,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     let onConfigChangedCb: ((ws: any) => void) | null = null;
     let autoPollTimer: number | null = null;
 
+    // /ql: cửa sổ Quản lý đang đóng thì KHÔNG dựng DOM ẩn, chỉ đánh dấu "cần vẽ lại" và vẽ đúng tab khi mở ra.
+    type MgmtPanel = 'checkin' | 'config' | 'report' | 'links';
+    const mgmtDirty = new Set<MgmtPanel>();
+    let mgmtHeaderDirty = false;
+    const SEARCH_DEBOUNCE_MS = 120;
+    let qlSearchTimer: number | null = null;
+    let listSearchTimer: number | null = null;
+
     const campaignSelect = document.getElementById('svm-campaign-select') as HTMLSelectElement;
     const searchInput = document.getElementById('svm-search-input') as HTMLInputElement;
     const searchClear = document.getElementById('svm-search-clear')!;
@@ -1675,7 +1683,63 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       mgmtShell.classList.remove('hidden');
       mgmtShell.classList.add('flex');
       document.body.style.overflow = 'hidden';
-      renderList();
+      // Hiện khung cửa sổ trước, dựng nội dung ở nhịp kế tiếp để nút bấm phản hồi ngay
+      requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          if (!isMgmtModalOpen()) return;
+          const listIsStale = mgmtDirty.has('checkin');
+          flushMgmtViews();
+          if (activeMgmtPanel() === 'checkin' && !listIsStale) renderList();
+        }, 0);
+      });
+    }
+
+    function activeMgmtPanel(): string {
+      return mgmtScope.querySelector<HTMLElement>('[data-svm-panel]:not(.hidden)')?.dataset.svmPanel || '';
+    }
+
+    function renderMgmtHeader() {
+      mgmtHeaderDirty = false;
+      renderKpis();
+      renderCampaignSelectorAndHistory();
+      populateSourceFilterOptions();
+    }
+
+    function renderMgmtPanel(name: string) {
+      if (name === 'checkin') renderList();
+      else if (name === 'config') renderConfigFormFromObject(workspace?.config);
+      else if (name === 'report') renderReports();
+      else if (name === 'links') renderPresetLinks();
+    }
+
+    /** Vẽ phần còn nợ của cửa sổ Quản lý: thanh đầu + đúng tab đang xem. */
+    function flushMgmtViews() {
+      if (mgmtHeaderDirty) renderMgmtHeader();
+      const cur = activeMgmtPanel();
+      if (mgmtDirty.has(cur as MgmtPanel)) renderMgmtPanel(cur);
+    }
+
+    /** Dữ liệu vừa đổi. /admin vẽ hết như cũ; /ql chỉ vẽ phần nhân viên đang nhìn thấy. */
+    function refreshMgmtViews(panels: MgmtPanel[]) {
+      if (mode !== 'ql') {
+        renderMgmtHeader();
+        panels.forEach(renderMgmtPanel);
+        return;
+      }
+      mgmtHeaderDirty = true;
+      panels.forEach((p) => mgmtDirty.add(p));
+      if (isMgmtModalOpen()) flushMgmtViews();
+      else renderDataWarnings();
+    }
+
+    /** Form cấu hình chưa từng được vẽ thì các ô đang trống: phải nạp trước khi đọc, nếu không sẽ lưu đè cấu hình thật. */
+    function ensureConfigFormReady() {
+      if (workspace && mgmtDirty.has('config')) renderMgmtPanel('config');
+    }
+
+    /** Dữ liệu trong trình duyệt vừa bị sửa tại chỗ, không còn khớp dấu vân tay của máy chủ: lần sau phải tải bản đầy đủ. */
+    function dropWorkspaceStamp() {
+      if (workspace) workspace.workspaceStamp = '';
     }
 
     function closeManagementModal() {
@@ -1820,6 +1884,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       mgmtScope.querySelectorAll<HTMLElement>('[data-svm-panel]').forEach((p) => {
         p.classList.toggle('hidden', p.dataset.svmPanel !== name);
       });
+      if (isMgmtModalOpen()) flushMgmtViews();
     }
 
     mgmtScope.querySelectorAll<HTMLButtonElement>('[data-svm-subtab]').forEach((b) => {
@@ -2552,6 +2617,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             });
             if (Array.isArray(res.winners)) {
               workspace.winners = res.winners;
+              dropWorkspaceStamp();
             }
             await refreshFromServer(true);
             window.dispatchEvent(new CustomEvent('itsme:lucky-winners-updated', { detail: res.winners }));
@@ -3671,6 +3737,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     function renderQlCounterResults() {
+      if (qlSearchTimer !== null) window.clearTimeout(qlSearchTimer);
+      qlSearchTimer = null;
       if (!qlSearchInput || !qlResultsWrap) return;
       const qRaw = (qlSearchInput.value || '').trim();
       const qDigits = normalizePhoneDigits(qRaw) || qRaw.replace(/\D/g, '');
@@ -3751,7 +3819,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     qlSearchInput?.addEventListener('input', () => {
-      renderQlCounterResults();
+      if (qlSearchTimer !== null) window.clearTimeout(qlSearchTimer);
+      // Xóa trống ô tìm thì ẩn danh sách khách ngay (bảo mật quầy), còn đang gõ thì chờ ngừng tay mới lọc
+      if (!qlSearchInput.value.trim()) renderQlCounterResults();
+      else qlSearchTimer = window.setTimeout(renderQlCounterResults, SEARCH_DEBOUNCE_MS);
       queueAutoOpen(qlSearchInput.value.trim());
     });
     qlSearchClear?.addEventListener('click', () => {
@@ -3762,6 +3833,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     function renderList() {
+      if (listSearchTimer !== null) window.clearTimeout(listSearchTimer);
+      listSearchTimer = null;
+      mgmtDirty.delete('checkin');
       const useGrouped = Boolean(groupedViewCb?.checked) && Array.isArray(workspace?.customerProfiles);
       const qRaw = (searchInput.value || '').trim();
       const qDigits = normalizePhoneDigits(qRaw) || qRaw.replace(/\D/g, '');
@@ -4153,10 +4227,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       workspace.birthdayAutoEnabled = ev?.detail?.enabled === true;
       if (ev?.detail?.birthday) workspace.birthday = ev.detail.birthday;
       else if (workspace.birthday) workspace.birthday.enabled = workspace.birthdayAutoEnabled;
+      dropWorkspaceStamp();
       renderReports();
     });
 
     function renderReports() {
+      mgmtDirty.delete('report');
       const srcWrap = document.getElementById('svm-source-report')!;
       const bySource: Array<{ source: string; total: number; claimed: number; yes: number }> =
         Array.isArray(workspace?.bySource) ? workspace.bySource : [];
@@ -4275,6 +4351,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     }
 
     function renderPresetLinks() {
+      mgmtDirty.delete('links');
       const wrap = document.getElementById('svm-preset-links-list')!;
       const base = getSiteBase();
       const list = [
@@ -4640,6 +4717,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     function renderConfigFormFromObject(cfgObj: any) {
+      mgmtDirty.delete('config');
+      refreshLockedVoucherText();
       const cfg = { ...defaultCfg, ...(cfgObj || {}) };
       const canEdit = canEditSurvey();
 
@@ -4802,6 +4881,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     document.getElementById('svcfg-offer-rule')?.addEventListener('input', updateOfferPreviewPill);
 
     let lockedVoucherText = '';
+    // Tháng gửi Email sinh nhật mặc định là tháng này, kể cả khi form cấu hình chưa được vẽ
+    const bdayMonthInitEl = document.getElementById('svm-bday-month-select') as HTMLSelectElement | null;
+    if (bdayMonthInitEl) bdayMonthInitEl.value = String(new Date().getMonth() + 1);
 
     /** Đếm khách đã đăng ký chiến dịch đang chạy theo từng hạn quà đã chốt. */
     function refreshLockedVoucherText() {
@@ -4954,6 +5036,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     scheduleTickTimer = window.setInterval(() => {
+      if (mode === 'ql' && !isMgmtModalOpen()) return;
       if (!document.hidden && workspace?.config) {
         updateScheduleAndVoucherPreviews();
         const sched = evaluateSurveyCampaignSchedule(workspace.config);
@@ -5077,6 +5160,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     });
 
     function collectConfigPayload(startNewCampaign = false) {
+      ensureConfigFormReady();
       flushQuestionsFromDom();
       flushInternalGiftsFromDom();
       const val = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement)?.value || '';
@@ -5166,15 +5250,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (!nextWs) return;
       workspace = nextWs;
       if (nextWs.selectedCampaignId) selectedCampaignId = nextWs.selectedCampaignId;
-      renderKpis();
-      renderCampaignSelectorAndHistory();
-      populateSourceFilterOptions();
-      renderList();
+      refreshMgmtViews(['checkin', 'report', 'links', 'config']);
       renderQlCounterResults();
-      renderReports();
-      renderPresetLinks();
-      refreshLockedVoucherText();
-      renderConfigFormFromObject(workspace?.config);
       renderCrmCampaignCheckboxes();
       syncCrmGiftUsageFromWorkspace();
       syncCrmNotesFromWorkspace();
@@ -5189,7 +5266,23 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       refreshIco.classList.add('animate-spin');
       try {
         const reqCampId = campaignIdOverride !== undefined ? campaignIdOverride : selectedCampaignId;
-        const ws = await callApi('surveyGetAll', reqCampId ? { data: { campaignId: reqCampId } } : {});
+        // Gửi kèm dấu vân tay bản đang có: máy chủ thấy chưa đổi thì chỉ đáp "unchanged", không tải lại và không vẽ lại.
+        const sameCampaign = String(reqCampId || '') === String(workspace?.selectedCampaignId || '');
+        const ws = await callApi('surveyGetAll', {
+          data: {
+            campaignId: reqCampId || '',
+            knownStamp: sameCampaign ? String(workspace?.workspaceStamp || '') : '',
+            force: !silent,
+          },
+        });
+        if (ws.unchanged) {
+          const syncTimeEl = document.getElementById('svm-sync-time');
+          if (syncTimeEl) {
+            syncTimeEl.textContent = `• Cập nhật ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+          }
+          if (!silent) toast('✅ Đang là dữ liệu mới nhất, chưa có gì thay đổi!');
+          return;
+        }
         setWorkspace(ws);
         if (onConfigChangedCb) onConfigChangedCb(ws);
         if (!silent) {
@@ -5212,7 +5305,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       refreshFromServer(false, selectedCampaignId);
     });
 
-    searchInput.addEventListener('input', renderList);
+    searchInput.addEventListener('input', () => {
+      if (listSearchTimer !== null) window.clearTimeout(listSearchTimer);
+      listSearchTimer = window.setTimeout(renderList, SEARCH_DEBOUNCE_MS);
+    });
     searchClear.addEventListener('click', () => {
       searchInput.value = '';
       searchInput.focus();
@@ -5378,6 +5474,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     // Quick 1-click "Bật hiển thị lại (Tiếp nối chiến dịch)" from top bar when expired or turned off
     resumeCampaignBtn?.addEventListener('click', async () => {
+      ensureConfigFormReady();
       const enabledEl = document.getElementById('svcfg-enabled') as HTMLInputElement | null;
       if (enabledEl) enabledEl.checked = true;
       resumeCampaignBtn.disabled = true;
@@ -5440,6 +5537,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     // Launch BRAND-NEW Survey Campaign (auto-ends old campaign + opens fresh Sheet tab + keeps same static URL!)
     startNewCampBtn.addEventListener('click', async () => {
+      ensureConfigFormReady();
       const campName = ((document.getElementById('svcfg-campname') as HTMLInputElement)?.value || '').trim();
       if (
         !confirm(
@@ -5673,11 +5771,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (Array.isArray(res.responses)) workspace.responses = res.responses;
       if (Array.isArray(res.winners)) workspace.winners = res.winners;
       if (Array.isArray(res.dataWarnings)) workspace.dataWarnings = res.dataWarnings;
-      renderKpis();
-      renderCampaignSelectorAndHistory();
-      renderList();
+      dropWorkspaceStamp();
+      refreshMgmtViews(['checkin', 'report']);
       renderQlCounterResults();
-      renderReports();
       syncCrmGiftUsageFromWorkspace();
       syncCrmNotesFromWorkspace();
       syncCrmContactFromWorkspace();
@@ -7673,6 +7769,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         if (el2) el2.checked = lcsOn;
         if (workspace?.config) workspace.config.luckyCrossEnrollSurvey = lcsOn;
       }
+      dropWorkspaceStamp();
       renderKpis();
     });
 
@@ -7697,7 +7794,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       forgetOrder,
       closeCrmModal,
       focusSearch() {
-        (isCrmSectionVisible() && qlSearchInput ? qlSearchInput : searchInput)?.focus();
+        (isCrmSectionVisible() && qlSearchInput ? qlSearchInput : searchInput)?.focus({ preventScroll: mode === 'ql' });
       },
     };
     (window as any).__ITSME_SURVEY_MGR__ = api;
@@ -7717,6 +7814,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       () => {
         if (autoPollTimer !== null) window.clearInterval(autoPollTimer);
         if (scheduleTickTimer !== null) window.clearInterval(scheduleTickTimer);
+        if (qlSearchTimer !== null) window.clearTimeout(qlSearchTimer);
+        if (listSearchTimer !== null) window.clearTimeout(listSearchTimer);
         if (crmAutoSaveTimer !== null) window.clearTimeout(crmAutoSaveTimer);
         document.removeEventListener('keydown', onGlobalKeyDown);
         window.removeEventListener('itsme:crm-tab-opened', onCrmTabOpened);

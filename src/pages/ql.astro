@@ -141,6 +141,17 @@ const { BASE_URL } = import.meta.env;
 
       <SurveyManagerSection mode="ql" />
     </section>
+    <!-- Máy đã đăng nhập & có sẵn dữ liệu: hiện thẳng màn hình quầy trước khi vẽ, không nháy qua khung mật khẩu -->
+    <script is:inline>
+      (function () {
+        try {
+          var hasToken = localStorage.getItem('itsme-ql-token-v1') || localStorage.getItem('itsme-admin-token-v1');
+          if (!hasToken || !localStorage.getItem('itsme-ql-workspace-cache-v1')) return;
+          document.getElementById('ql-login-screen').classList.add('hidden');
+          document.getElementById('ql-workspace').classList.remove('hidden');
+        } catch (e) {}
+      })();
+    </script>
   </div>
 </Layout>
 

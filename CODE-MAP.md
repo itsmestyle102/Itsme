@@ -43,7 +43,7 @@
 - `src/pages/kho-hinh-in-2d.astro` (597 dòng, 29.5 KB) — Trang Kho hình in 2D tách riêng (`prints.json` + Mục 2B `/admin`), mở thẳng bằng `?print=PRINT-015`.
 - `src/pages/xem.astro` (339 dòng, 17.1 KB) — Trang xem nhanh mẫu mới đăng theo mã `?code=...`.
 - `src/pages/sitemap.xml.ts` (57 dòng, 2.7 KB) & `src/pages/404.astro` (29 dòng, 1.5 KB) — Sitemap XML động & trang 404.
-- `src/pages/ql.astro` (298 dòng, 13.1 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`).
+- `src/pages/ql.astro` (336 dòng, 13.7 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`).
 - `src/components/CustomerCounterScreen.astro` — **Khu quầy dùng chung** cho `/ql` và Tab Khách hàng `/admin`, `/admin1` (ô tìm khách `#svm-ql-search-box` + `CounterCrmInlineForm`). Sửa 1 nơi là cả 3 trang đổi theo; script nằm ở `SurveyManagerSection.astro`.
 - `src/components/CounterCrmInlineForm.astro` — Form CRM khu quầy: khách, sản phẩm, 3 kiểu trả tiền (trả đủ / đặt cọc / chưa trả), quà tay & Email xác nhận đơn.
 - `src/utils/counter-quick-picks.ts` — Các nút bấm nhanh tự sửa được (số SP, mức tiền, % cọc, tiền cọc, quà), lưu riêng từng máy.
