@@ -43,7 +43,8 @@
 - `src/pages/kho-hinh-in-2d.astro` (597 dòng, 29.5 KB) — Trang Kho hình in 2D tách riêng (`prints.json` + Mục 2B `/admin`), mở thẳng bằng `?print=PRINT-015`.
 - `src/pages/xem.astro` (339 dòng, 17.1 KB) — Trang xem nhanh mẫu mới đăng theo mã `?code=...`.
 - `src/pages/sitemap.xml.ts` (57 dòng, 2.7 KB) & `src/pages/404.astro` (29 dòng, 1.5 KB) — Sitemap XML động & trang 404.
-- `src/pages/ql.astro` (336 dòng, 13.7 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`).
+- `src/pages/ql.astro` (~510 dòng, 23 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`): 2 kiểu đăng nhập (nhân sự cá nhân / quầy chung), nút "người đang trực" trên thanh đầu trang.
+- `src/components/workcal/StaffIdentityDialog.astro` (~320 dòng, 15 KB) — Hộp nhân sự của `/ql`: xác nhận người thao tác, đổi / quên mật khẩu. Nút bất kỳ mở hộp bằng `data-staff-open="verify | change | forgot"`.
 - `src/components/CustomerCounterScreen.astro` — **Khu quầy dùng chung** cho `/ql` và Tab Khách hàng `/admin`, `/admin1` (ô tìm khách `#svm-ql-search-box` + `CounterCrmInlineForm`). Sửa 1 nơi là cả 3 trang đổi theo; script nằm ở `SurveyManagerSection.astro`.
 - `src/components/CounterCrmInlineForm.astro` — Form CRM khu quầy: khách, sản phẩm, 3 kiểu trả tiền (trả đủ / đặt cọc / chưa trả), quà tay & Email xác nhận đơn.
 - `src/utils/counter-quick-picks.ts` — Các nút bấm nhanh tự sửa được (số SP, mức tiền, % cọc, tiền cọc, quà), lưu riêng từng máy.
@@ -67,6 +68,7 @@
 - `src/utils/readable-copy.ts` (320 dòng, 9.6 KB) — Chuẩn hóa chống ngắt đôi từ ghép tiếng Việt.
 - `src/utils/shirt-recolor-engine.ts` (964 dòng, 36.2 KB) — Engine đổi màu vải áo trên Canvas.
 - `src/utils/workcal-edge-client.ts` (10 KB) — Đọc gói lịch làm việc & nhân sự mã hóa từ R2, giải mã trong trình duyệt, tự chuyển sang Apps Script khi R2 lỗi. `readCachedWorkcal` (hiện ngay) → `loadWorkcal` (bản mới); `saveWorkcalKeys` sau khi đăng nhập, `clearWorkcalAccess` khi đăng xuất.
+- `src/utils/workcal/staff-identity.ts` (~170 dòng, 7 KB) — Ai đang thao tác ở quầy: `postAsStaff` (tự đính `staffToken`, gặp `needStaff` thì mở hộp rồi gửi lại; `silent` = tự lưu ngầm, không hỏi), `readStaffOnDuty`, `qlSessionKind`, `clearStaffIdentity`. Chỉ gắn ở `callApi` của `SurveyManagerSection.astro`.
 - `src/utils/cdn-failover.ts` (667 dòng, 27.9 KB) & `cdn-health.ts` (92 dòng, 3.5 KB) — Tự chuyển nguồn ảnh 3 CDN (R2 / Cloudinary / Drive).
 - `src/utils/survey-schedule.ts` (393 dòng, 15.2 KB), `birthday.ts` (29 dòng), `birthday-alert.ts` (75 dòng).
 - `src/utils/dblclick-reset.ts` (116 dòng, 3.9 KB — double-click/double-tap reset thanh trượt), `pins.ts` (29 dòng), `store-contact.mjs` (28 dòng), `qr-print.ts` (611 dòng, 21 KB), `email-media.ts` (271 dòng, 10.8 KB), `url.ts` (300 dòng, 11.9 KB), `seo-keywords.ts` (149 dòng, 5.2 KB), `categories.ts`, `slug.ts`, `sort.ts`, `sub-pics.mjs`.

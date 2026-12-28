@@ -1583,6 +1583,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   import { parseEmailImageUrls } from '../utils/email-media';
   import { mountCounterQuickPicks } from '../utils/counter-quick-picks';
   import { isUnpaidOrder } from '../utils/admin-orders';
+  import { STAFF_EVENT, isWaitingForStaff, postAsStaff, readStaffOnDuty } from '../utils/workcal/staff-identity';
 
   function setupSurveyManagerSection() {
     const root = document.getElementById('sv-mgr-root');
@@ -1849,15 +1850,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       return mode === 'admin' || role === 'admin';
     }
 
-    async function callApi(action: string, extra: Record<string, any> = {}) {
+    /** silent = lượt tự lưu ngầm: thiếu người thao tác thì ném NeedStaffError thay vì mở hộp hỏi chen ngang. */
+    async function callApi(action: string, extra: Record<string, any> = {}, silent = false) {
       const { token } = getAuth();
-      const res = await fetch(webhook, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, token, ...extra }),
-      });
-      const data = await res.json();
+      const data = await postAsStaff(webhook, { action, token, ...extra }, silent);
       if (data?.authError) {
         if (onAuthFail) onAuthFail();
         throw new Error(data.error || 'Phiên đăng nhập hết hạn — vui lòng nhập lại mật khẩu!');
@@ -5748,6 +5744,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     let crmAutoSaveTimer: number | null = null;
     /** Mỗi lúc chỉ gửi 1 lần lưu lên Sheet, tính cả lần lưu của khách đang được giữ tạm. */
     let crmSaveInFlight = false;
+    /** Đã hỏi "Ai đang thao tác?" rồi thì không tự bật hộp lại, chờ nhân viên tự bấm. */
+    let staffPrompted = false;
 
     function makeOrderDraftId(): string {
       return `ORD-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -6552,7 +6550,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }, 1200);
     }
 
-    async function triggerCrmSaveNow(isManual: boolean, forceSendEmail = false) {
+    /** askStaff = được phép mở hộp "Ai đang thao tác?" (nhân viên vừa bấm nút hoặc rời form). Tự lưu theo giờ thì không. */
+    async function triggerCrmSaveNow(isManual: boolean, forceSendEmail = false, askStaff = isManual) {
       if (crmAutoSaveTimer !== null) {
         window.clearTimeout(crmAutoSaveTimer);
         crmAutoSaveTimer = null;
@@ -6604,7 +6603,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmSaveSendEmailBtn) crmSaveSendEmailBtn.disabled = true;
 
       try {
-        const res = await callApi('qlUpsertCustomer', { data: payload });
+        const res = await callApi('qlUpsertCustomer', { data: payload }, !askStaff);
         const savedCode = String(res.customerCode || '').trim().toUpperCase();
         const savedOrderId = String(res.orderId || res.order?.orderId || '').trim();
         if (savedCode) {
@@ -6717,7 +6716,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         st.isDirty = true;
         if (!isCurrent()) return; // bản giữ tạm vẫn còn nguyên và sẽ tự gửi lại
         saveCrmLocalDraft();
-        setCrmSavePill('error');
+        if (err?.needStaff) {
+          setCrmSavePill('local_only', '🟡 Đã giữ nháp, chờ xác nhận người thao tác');
+          if (askStaff) staffPrompted = true;
+          else askStaffWhenIdle();
+        } else setCrmSavePill('error');
         if (isManual) {
           toast(`❌ ${err?.message || 'Chưa đồng bộ được Google Sheet — đã giữ nháp trên máy!'}`);
         }
@@ -6729,6 +6732,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         updateCrmEmailHint();
         runQueuedCrmSaves();
       }
+    }
+
+    /** Quầy chung thiếu người thao tác: mở hộp hỏi đúng 1 lần, khi nhân viên đã rời hẳn các ô nhập. Còn đang gõ thì thôi. */
+    function askStaffWhenIdle() {
+      if (staffPrompted || !isWaitingForStaff()) return;
+      window.setTimeout(() => {
+        const stillTyping = document.activeElement?.matches('input, select, textarea, dialog, dialog *');
+        if (staffPrompted || stillTyping || document.hidden || !isWaitingForStaff()) return;
+        if (crmSaveInFlight || !crmState.isDirty || !canSyncCrmToCloud(collectCrmPayload(false)).ok) return;
+        staffPrompted = true;
+        void triggerCrmSaveNow(false, false, true);
+      }, 600);
     }
 
     /** Lưu xong 1 lượt: ưu tiên phần đang chờ của khách trên form, sau đó tới các khách đang giữ tạm. */
@@ -6852,7 +6867,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
     /** Đưa lần lượt các khách giữ tạm còn dữ liệu chưa lên Sheet lên Google Sheet. */
     async function flushHeldCustomers() {
-      if (crmSaveInFlight) return;
+      if (crmSaveInFlight || isWaitingForStaff()) return;
       const next = readHeld().find(
         (h) => h.needsSync && !heldSyncFailed.has(h.payload.orderDraftId) && canSyncCrmToCloud(h.payload).ok,
       );
@@ -6860,7 +6875,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const draftId = next.payload.orderDraftId;
       crmSaveInFlight = true;
       try {
-        const res = await callApi('qlUpsertCustomer', { data: { ...next.payload, sendOrderEmail: false } });
+        const res = await callApi('qlUpsertCustomer', { data: { ...next.payload, sendOrderEmail: false } }, true);
         const code = String(res.customerCode || '').trim().toUpperCase();
         linkSavedIds(draftId, code, String(res.orderId || res.order?.orderId || '').trim(), false);
         const list = readHeld();
@@ -6874,7 +6889,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           writeHeld(held.auto ? list.filter((h) => h !== held) : list);
         }
         applyWorkspaceDelta(res);
-      } catch {
+      } catch (err: any) {
+        if (err?.needStaff) {
+          // Chưa phải lỗi: khách vẫn nằm trong danh sách lưu tạm, có người xác nhận là tự gửi tiếp
+          renderHeldCustomers();
+          return;
+        }
         heldSyncFailed.add(draftId);
         const list = readHeld();
         const held = list.find((h) => h.payload.orderDraftId === draftId);
@@ -6906,7 +6926,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               ? 'thiếu hoặc sai tên / SĐT, chỉ giữ trên máy này'
               : heldSyncFailed.has(p.orderDraftId)
                 ? 'chưa lên được Sheet'
-                : 'đang lưu lên Sheet...';
+                : isWaitingForStaff()
+                  ? 'chờ xác nhận người thao tác'
+                  : 'đang lưu lên Sheet...';
           return `
             <div class="flex flex-wrap items-center gap-2.5 rounded-xl border border-cyan-400/45 bg-paper px-3 py-2">
               <div class="min-w-0">
@@ -7149,7 +7171,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       for (let i = 0; i < 240 && crmState === st && (crmSaveInFlight || st.dirtyWhileSaving); i++) {
         await new Promise((r) => window.setTimeout(r, 250));
       }
-      if (crmState === st && st.isDirty) await triggerCrmSaveNow(false);
+      if (crmState === st && st.isDirty) await triggerCrmSaveNow(false, false, true);
       return crmState === st && !st.isDirty && !st.isSaving;
     }
 
@@ -7531,6 +7553,18 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
     };
     window.addEventListener('itsme:crm-tab-opened', onCrmTabOpened);
     window.addEventListener('storage', onHeldStorage);
+
+    const onStaffChanged = () => {
+      if (!readStaffOnDuty()) {
+        renderHeldCustomers();
+        return;
+      }
+      staffPrompted = false;
+      if (crmState.isDirty) onCrmFieldChanged();
+      void flushHeldCustomers();
+    };
+    window.addEventListener(STAFF_EVENT, onStaffChanged);
+    crmSection?.addEventListener('focusout', askStaffWhenIdle);
     if (mode === 'ql') callSearchHero();
 
     // Optional quick-fill / smooth-scroll helpers (ZERO popup overlay!)
@@ -7820,6 +7854,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         document.removeEventListener('keydown', onGlobalKeyDown);
         window.removeEventListener('itsme:crm-tab-opened', onCrmTabOpened);
         window.removeEventListener('storage', onHeldStorage);
+        window.removeEventListener(STAFF_EVENT, onStaffChanged);
         destroyQuickPicks();
         birthdayAlert.destroy();
         document.body.style.overflow = '';

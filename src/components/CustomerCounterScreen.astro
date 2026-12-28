@@ -4,6 +4,7 @@
  * MỘT khối duy nhất cho /ql và tab Khách hàng của /admin, /admin1: sửa ở đây là cả 3 trang đổi theo.
  * Không viết bản riêng cho từng trang. Phần xử lý nằm trong script của SurveyManagerSection.astro.
  */
+import AdminTooltip from './AdminTooltip.astro';
 import CounterCrmInlineForm from './CounterCrmInlineForm.astro';
 
 interface Props {
@@ -21,7 +22,10 @@ const { allowCancel = false } = Astro.props;
     class="crm-hero sm:sticky sm:top-[64px] z-20 rounded-2xl p-3.5 sm:p-4 space-y-2.5 [--adm-pad:0.875rem] sm:[--adm-pad:1rem]"
   >
     <div class="adm-sec-bar adm-bar-amber !mb-2.5 !py-2">
-      <span class="adm-sec-bar-title font-display !text-base sm:!text-xl">Tìm khách&nbsp;hàng nhanh</span>
+      <span class="inline-flex items-center gap-1">
+        <span class="adm-sec-bar-title font-display !text-base sm:!text-xl">Tìm khách&nbsp;hàng nhanh</span>
+        <AdminTooltip align="left" vi="Gõ SĐT, 4 số cuối SĐT, tên, Email, mã KH hoặc mã đơn. Bấm vào khách để mở hồ sơ ở bảng bên dưới. Không thấy khách thì bấm nút xanh để nhập khách mới." en="Type a phone number, its last 4 digits, a name, email, customer code or order code. Tap a customer to open the profile below. No match? Tap the green button to add a new customer." />
+      </span>
       <span class="rounded-full border border-emerald-500/45 bg-paper/85 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">🛡️ Bảo&nbsp;mật Quầy</span>
     </div>
     <label for="svm-ql-search-input" class="crm-hero-field">

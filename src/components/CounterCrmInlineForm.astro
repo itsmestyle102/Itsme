@@ -6,6 +6,7 @@
  * - Dùng chung 1 nguồn duy nhất cho /ql, /admin và /admin1.
  */
 import { getCollection } from 'astro:content';
+import AdminTooltip from './AdminTooltip.astro';
 
 interface Props {
   allowCancel?: boolean;
@@ -31,7 +32,10 @@ const productCodes = galleryCol
 
 <!-- Khách đang nhập dở được giữ lại (chỉ hiện khi có) -->
 <div id="svm-crm-held-strip" class="adm-strip adm-bar-cyan hidden space-y-2.5" aria-live="polite">
-  <p class="adm-sec-bar-title">⏸️ Khách đang lưu&nbsp;tạm (<span id="svm-crm-held-count">0</span>)</p>
+  <div class="flex items-center gap-1">
+    <p class="adm-sec-bar-title">⏸️ Khách đang lưu&nbsp;tạm (<span id="svm-crm-held-count">0</span>)</p>
+    <AdminTooltip align="left" vi="Khách đang nhập dở được giữ trên máy này để bạn phục vụ khách khác trước. Bấm Tiếp tục để nhập tiếp. Khách ghi chờ xác nhận người thao tác sẽ tự lưu lên Google Sheet ngay khi có người xác nhận tên ở đầu trang." en="Unfinished customers are kept on this device while you serve someone else. Tap the blue button to continue. Entries waiting for staff confirmation upload by themselves once someone confirms their name at the top of the page." />
+  </div>
   <div id="svm-crm-held-list" class="flex flex-wrap gap-2.5"></div>
 </div>
 
@@ -347,7 +351,10 @@ const productCodes = galleryCol
 
           <!-- Khách trả tiền kiểu nào: chọn 1 trong 3, tiền đã trả và trạng thái đơn tự theo -->
           <fieldset class="space-y-2">
-            <legend class="text-sm font-bold text-ink">Khách trả tiền thế nào?</legend>
+            <legend class="text-sm font-bold text-ink">
+              Khách trả tiền thế nào?
+              <AdminTooltip align="left" vi="Đã thanh toán đủ: khách trả hết ngay. Đặt cọc trước: nhập số tiền cọc, phần còn lại tự tính và thu khi giao hàng. Chưa trả tiền: giữ đơn, thu sau. Chọn nhầm thì bấm kiểu khác, trạng thái đơn tự đổi theo." en="Paid in full: the customer pays everything now. Deposit: enter the deposit, the balance is worked out and collected on delivery. Unpaid: keep the order and collect later. Picked the wrong one? Choose another and the order status follows." />
+            </legend>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {[
                 { value: 'paid', label: 'Đã thanh toán đủ', hint: 'Trả hết một lần, không cần cọc', on: 'has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-500/20', accent: 'accent-emerald-400' },
@@ -644,6 +651,7 @@ const productCodes = galleryCol
             <div>
               <h3 class="adm-sec-bar-title font-display">
                 ✨ 5. Quà&nbsp;tặng riêng thêm bằng&nbsp;tay (Kèm số&nbsp;lần sử&nbsp;dụng)
+                <AdminTooltip align="left" vi="Dùng khi muốn tặng riêng 1 khách một món quà hoặc voucher ngoài chương trình. Bấm Thêm quà tay, ghi tên quà và số lần được dùng. Mỗi lần khách dùng thì bấm trừ 1 lượt. Tên người tặng và người trừ được ghi vào lịch sử." en="Use this to give one customer a gift or voucher outside a campaign. Add it, name it and set how many times it can be used. Take off one use each time. Who gave it and who used it is recorded." />
               </h3>
               <p class="copy-readable mt-0.5 text-[11px] text-muted">
                 VD: <strong class="text-ink">Voucher giảm 100% × 2&nbsp;lần</strong> — lễ&nbsp;tân bấm trừ từng&nbsp;lần ngay trên thẻ khách (<code class="text-accent">0/2 → 1/2 → 2/2</code>).

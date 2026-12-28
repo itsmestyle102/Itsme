@@ -1,5 +1,6 @@
 ---
 import { SITE_CONFIG } from '../config/site';
+import AdminTooltip from './AdminTooltip.astro';
 
 interface Props {
   mode: 'admin' | 'ql';
@@ -45,6 +46,9 @@ const plainLabel = isAdmin
       )}
       <span aria-hidden="true" class="text-[11px] opacity-70 transition-transform group-hover:translate-x-0.5">↗</span>
     </a>
+    {!isAdmin && (
+      <AdminTooltip align="left" vi="Mở lịch làm việc ở một cửa sổ mới. Cửa sổ quầy này vẫn giữ nguyên, khách đang nhập dở không bị mất." en="Opens the work schedule in a new window. This counter window stays as it is, so nothing you are typing is lost." />
+    )}
   </div>
 </div>
 

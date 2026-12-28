@@ -1,10 +1,16 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import AdminTooltip from '../components/AdminTooltip.astro';
 import SurveyManagerSection from '../components/SurveyManagerSection.astro';
+import StaffIdentityDialog from '../components/workcal/StaffIdentityDialog.astro';
 import { SITE_CONFIG } from '../config/site';
 import { withBase } from '../utils/url';
 
 const { BASE_URL } = import.meta.env;
+const loginInputClass =
+  'w-full rounded-xl border border-rule bg-paper px-4 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none sm:text-sm';
+const loginTabClass =
+  'cursor-pointer rounded-lg px-2 py-2 text-xs font-bold text-muted transition-colors hover:text-ink aria-selected:bg-amber-400 aria-selected:text-stone-950 sm:text-sm';
 ---
 
 <Layout
@@ -39,8 +45,31 @@ const { BASE_URL } = import.meta.env;
         </p>
       </div>
 
-      <form id="ql-login-form" class="mt-6 space-y-4">
-        <div>
+      <div class="mt-6 flex items-center gap-1">
+        <div role="tablist" aria-label="Kiểu đăng nhập" class="grid flex-1 grid-cols-2 gap-1 rounded-xl border border-rule bg-paper p-1">
+          <button type="button" role="tab" data-ql-login-tab="personal" aria-selected="true" class={loginTabClass}>👤 Nhân&nbsp;sự cá&nbsp;nhân</button>
+          <button type="button" role="tab" data-ql-login-tab="shared" aria-selected="false" class={loginTabClass}>🏪 Quầy chung</button>
+        </div>
+        <AdminTooltip
+          align="right"
+          vi="Nhân sự cá nhân: dùng tên và mật khẩu riêng của bạn, mọi việc bạn làm tự ghi đúng tên bạn. Quầy chung: dùng mật khẩu chung của cửa hàng cho máy đặt tại quầy, khi làm việc thì chọn thêm tên người đang trực."
+          en="Personal: use your own name and password, and everything you do is recorded under your name. Shared counter: use the shop password on the counter device, then pick who is on duty."
+        />
+      </div>
+
+      <form id="ql-login-form" class="mt-4 space-y-4">
+        <div data-ql-login-pane="personal">
+          <label for="ql-staff-id" class="mb-1.5 block text-xs font-medium text-ink">Tên, biệt&nbsp;danh, Email hoặc SĐT</label>
+          <input id="ql-staff-id" type="text" autocomplete="username" class={loginInputClass} />
+        </div>
+        <div data-ql-login-pane="personal">
+          <label for="ql-staff-pw" class="mb-1.5 block text-xs font-medium text-ink">Mật&nbsp;khẩu riêng của bạn</label>
+          <input id="ql-staff-pw" type="password" autocomplete="current-password" class={loginInputClass} />
+          <button type="button" data-staff-open="forgot" class="mt-2 cursor-pointer text-xs font-semibold text-accent underline-offset-2 hover:underline">
+            🔑 Đổi / Quên mật&nbsp;khẩu (nhận qua Email)
+          </button>
+        </div>
+        <div data-ql-login-pane="shared" class="hidden">
           <label for="ql-pw-input" class="mb-1.5 block text-xs font-medium text-ink">
             Mật khẩu nhân sự quầy (/ql)
           </label>
@@ -48,7 +77,6 @@ const { BASE_URL } = import.meta.env;
             <input
               id="ql-pw-input"
               type="password"
-              required
               autocomplete="current-password"
               placeholder="Nhập mật khẩu quầy..."
               class="w-full rounded-xl border border-rule bg-paper px-4 py-2.5 pr-14 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
@@ -61,10 +89,10 @@ const { BASE_URL } = import.meta.env;
               Hiện
             </button>
           </div>
-          <p class="mt-1.5 text-[11px] text-emerald-300/90">
-            🔒 Tự động lưu đăng nhập dài hạn trên máy này — không phải hỏi lại hàng ngày!
-          </p>
         </div>
+        <p class="text-[11px] text-emerald-300/90">
+          🔒 Máy này tự nhớ đăng&nbsp;nhập, không hỏi lại hàng&nbsp;ngày.
+        </p>
 
         <p
           id="ql-login-error"
@@ -76,11 +104,11 @@ const { BASE_URL } = import.meta.env;
           type="submit"
           class="w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 text-sm font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          🔓 Mở khóa giao diện Quầy 1 chạm
+          🔓 Đăng nhập
         </button>
       </form>
 
-      <div class="mt-5 rounded-xl border border-rule/80 bg-paper/80 p-3 text-[11.5px] leading-relaxed text-muted">
+      <div data-ql-login-pane="shared" class="mt-5 hidden rounded-xl border border-rule/80 bg-paper/80 p-3 text-[11.5px] leading-relaxed text-muted">
         <strong class="text-ink">💡 Quên hoặc đổi mật khẩu quầy?</strong>
         Mở Google Sheet gốc <code class="rounded bg-paper-2 px-1 text-accent">All-QL-GG-sheet</code> → tab <strong class="text-ink">05. Admin &amp; PC Sync</strong> → ô <strong class="text-amber-400">B7</strong>.
       </div>
@@ -105,6 +133,21 @@ const { BASE_URL } = import.meta.env;
           </span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
+          <button id="ql-staff-btn" type="button" data-staff-open="verify" class="hidden"></button>
+          <button
+            id="ql-staff-pw-btn"
+            type="button"
+            data-staff-open="change"
+            title="Đổi mật khẩu riêng của nhân sự"
+            class="hidden cursor-pointer items-center rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            🔑 Đổi&nbsp;mật&nbsp;khẩu
+          </button>
+          <AdminTooltip
+            align="right"
+            vi="Ở quầy chung, người đang trực bấm nút vàng, nhập tên và mật khẩu riêng 1 lần cho cả ca. Từ đó voucher, quà tặng, đơn hàng đều ghi đúng tên. Hết ca thì bấm lại nút này để đổi người. Bấm Khóa là xóa luôn người đang trực."
+            en="On the shared counter, whoever is on duty taps the yellow button and enters their name and password once per shift. Vouchers, gifts and orders are then recorded under that name. Tap it again to change over. Locking the screen clears the person on duty."
+          />
           <button
             id="ql-quick-refresh-btn"
             type="button"
@@ -141,6 +184,7 @@ const { BASE_URL } = import.meta.env;
 
       <SurveyManagerSection mode="ql" />
     </section>
+    <StaffIdentityDialog />
     <!-- Máy đã đăng nhập & có sẵn dữ liệu: hiện thẳng màn hình quầy trước khi vẽ, không nháy qua khung mật khẩu -->
     <script is:inline>
       (function () {
@@ -157,11 +201,24 @@ const { BASE_URL } = import.meta.env;
 
 <script>
   import { clearWorkcalAccess, saveWorkcalKeys } from '../utils/workcal-edge-client';
+  import {
+    STAFF_EVENT,
+    STAFF_PASSWORD_EVENT,
+    clearStaffIdentity,
+    isWaitingForStaff,
+    postToSheet,
+    qlSessionKind,
+    readPersonalStaff,
+    readStaffOnDuty,
+    setPersonalStaff,
+  } from '../utils/workcal/staff-identity';
 
   const QL_TOKEN_KEY = 'itsme-ql-token-v1';
   const QL_ROLE_KEY = 'itsme-ql-role-v1';
   const QL_CACHE_KEY = 'itsme-ql-workspace-cache-v1';
   const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+  /** Kiểu đăng nhập dùng lần trước, để máy quầy chung mở ra đúng ô của mình. */
+  const QL_LOGIN_TAB_KEY = 'itsme-ql-login-tab-v1';
 
   function setupQlPortal() {
     const app = document.getElementById('ql-app');
@@ -176,6 +233,11 @@ const { BASE_URL } = import.meta.env;
     const pwEye = document.getElementById('ql-pw-eye')!;
     const loginErr = document.getElementById('ql-login-error')!;
     const loginBtn = document.getElementById('ql-login-btn') as HTMLButtonElement;
+    const staffIdInput = document.getElementById('ql-staff-id') as HTMLInputElement;
+    const staffPwInput = document.getElementById('ql-staff-pw') as HTMLInputElement;
+    const loginTabs = [...document.querySelectorAll<HTMLButtonElement>('[data-ql-login-tab]')];
+    const staffBtn = document.getElementById('ql-staff-btn')!;
+    const staffPwBtn = document.getElementById('ql-staff-pw-btn')!;
     const logoutBtn = document.getElementById('ql-logout-btn')!;
     const openMgmtBtn = document.getElementById('ql-open-mgmt-btn');
     const quickRefreshBtn = document.getElementById('ql-quick-refresh-btn') as HTMLButtonElement | null;
@@ -203,15 +265,69 @@ const { BASE_URL } = import.meta.env;
         localStorage.removeItem(QL_ROLE_KEY);
         localStorage.removeItem(QL_CACHE_KEY);
         clearWorkcalAccess();
+        clearStaffIdentity();
       }
       workspaceSec.classList.add('hidden');
       loginScreen.classList.remove('hidden');
       pwInput.value = '';
+      staffPwInput.value = '';
+    }
+
+    function setLoginTab(tab: string) {
+      loginTabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.qlLoginTab === tab)));
+      loginScreen.querySelectorAll<HTMLElement>('[data-ql-login-pane]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.qlLoginPane !== tab);
+      });
+      loginErr.classList.add('hidden');
+    }
+
+    /** Nút "người đang trực" trên thanh đầu trang. */
+    function renderStaffBar() {
+      const kind = qlSessionKind(token);
+      const shared = kind === 'shared';
+      const who = kind === 'personal' ? readPersonalStaff() : shared ? readStaffOnDuty() : null;
+      const tone = who
+        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+        : 'border-amber-400 bg-amber-400 text-stone-950';
+      const action = shared ? 'cursor-pointer transition-opacity hover:opacity-90' : 'pointer-events-none';
+      staffBtn.className = `${shared || who ? 'inline-flex' : 'hidden'} items-center rounded-full border-2 px-3 py-1 text-xs font-extrabold ${tone} ${action}`;
+      staffBtn.classList.toggle('animate-pulse', shared && isWaitingForStaff());
+      staffBtn.textContent = !who
+        ? '👤 Chọn nhân sự đang thao tác'
+        : shared
+          ? `👤 Đang trực: ${who.name} • Đổi ca`
+          : `👤 ${who.name}`;
+      staffBtn.title = shared ? 'Xác nhận bằng Tên + Mật khẩu riêng, 1 lần cho cả ca trực' : '';
+      staffPwBtn.classList.toggle('hidden', !shared && kind !== 'personal');
+      staffPwBtn.classList.toggle('inline-flex', shared || kind === 'personal');
+    }
+
+    /** Vào phiên mới sau khi máy chủ đã xác nhận mật khẩu. */
+    function startSession(data: any, ws: any) {
+      clearStaffIdentity();
+      token = data.token;
+      role = data.role || 'ql';
+      // Lưu dài hạn trong localStorage (token hiệu lực 365 ngày!) — không bao giờ hỏi lại hàng ngày!
+      localStorage.setItem(QL_TOKEN_KEY, token);
+      localStorage.setItem(QL_ROLE_KEY, role);
+      localStorage.setItem(QL_LOGIN_TAB_KEY, data.staffProfile ? 'personal' : 'shared');
+      setPersonalStaff(data.staffProfile || null);
+      saveWorkcalKeys(data);
+      if (ws) saveCachedWorkspace(ws);
+      showUnlocked(ws);
+    }
+
+    /** Đăng nhập cá nhân không kèm dữ liệu khách như qlLogin, phải tải riêng. */
+    async function fetchWorkspace(withToken: string) {
+      const ws = await postToSheet({ action: 'surveyGetAll', token: withToken }, webhook);
+      if (!ws?.ok) throw new Error(ws?.error || 'Chưa tải được dữ liệu khách. Vui lòng thử lại.');
+      return ws;
     }
 
     function showUnlocked(ws: any, refreshSilent = false) {
       loginScreen.classList.add('hidden');
       workspaceSec.classList.remove('hidden');
+      renderStaffBar();
       const opts = {
         getAuth: () => ({ token, role }),
         onAuthFail: () => {
@@ -265,40 +381,79 @@ const { BASE_URL } = import.meta.env;
       }
     });
 
+    loginTabs.forEach((b) => b.addEventListener('click', () => setLoginTab(b.dataset.qlLoginTab || 'personal')));
+    setLoginTab(localStorage.getItem(QL_LOGIN_TAB_KEY) === 'shared' ? 'shared' : 'personal');
+
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pw = pwInput.value.trim();
-      if (!pw) return;
+      const personal = loginTabs.some((b) => b.dataset.qlLoginTab === 'personal' && b.getAttribute('aria-selected') === 'true');
+      const secretInput = personal ? staffPwInput : pwInput;
+      const identifier = staffIdInput.value.trim();
+      const pw = secretInput.value.trim();
+      if ((personal && !identifier) || !pw) {
+        (personal && !identifier ? staffIdInput : secretInput).focus();
+        return;
+      }
       loginErr.classList.add('hidden');
       loginBtn.disabled = true;
+      const label = loginBtn.textContent;
+      loginBtn.textContent = '⏳ Đang kiểm tra mật khẩu...';
 
       try {
-        const res = await fetch(webhook, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'qlLogin', password: pw }),
-        });
-        const data = await res.json();
-        if (!data?.ok || !data.token) {
-          throw new Error(data?.error || 'Sai mật khẩu trang /ql.');
+        const data = await postToSheet(
+          personal ? { action: 'staffLogin', data: { identifier, password: pw } } : { action: 'qlLogin', password: pw },
+          webhook,
+        );
+        if (!data?.ok || !data.token) throw new Error(data?.error || 'Sai mật khẩu.');
+        let ws = data.workspace;
+        if (personal) {
+          loginBtn.textContent = '⏳ Đang tải dữ liệu khách...';
+          ws = await fetchWorkspace(data.token);
         }
-        token = data.token;
-        role = data.role || 'ql';
-        // Lưu dài hạn trong localStorage (token hiệu lực 365 ngày!) — không bao giờ hỏi lại hàng ngày!
-        localStorage.setItem(QL_TOKEN_KEY, token);
-        localStorage.setItem(QL_ROLE_KEY, role);
-        saveWorkcalKeys(data);
-        if (data.workspace) saveCachedWorkspace(data.workspace);
-        showUnlocked(data.workspace);
-        toast('✅ Đã mở khóa Quầy /ql & lưu đăng nhập dài hạn trên máy này!');
+        startSession(data, ws);
+        toast(personal ? `✅ Chào ${data.staffProfile?.tenHienThi || 'bạn'}! Máy này đã nhớ đăng nhập của bạn` : '✅ Đã mở khóa Quầy /ql & lưu đăng nhập dài hạn trên máy này!');
       } catch (err: any) {
         loginErr.textContent = err?.message || 'Không kết nối được Google Sheet.';
         loginErr.classList.remove('hidden');
       } finally {
         loginBtn.disabled = false;
+        loginBtn.textContent = label;
       }
     });
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key?.startsWith('itsme-ql-staff-')) renderStaffBar();
+    };
+    /** Đổi mật khẩu làm token cũ của chính người đó hết hiệu lực: thay ngay, không bắt đăng nhập lại. */
+    const onPasswordChanged = async (e: Event) => {
+      const { token: fresh, staffProfile } = (e as CustomEvent).detail;
+      if (qlSessionKind(token) === 'personal' && readPersonalStaff()?.staffId === staffProfile?.staffId) {
+        token = fresh;
+        localStorage.setItem(QL_TOKEN_KEY, fresh);
+        return;
+      }
+      if (token) return; // Quầy chung giữ nguyên phiên của quầy
+      try {
+        const ws = await fetchWorkspace(fresh);
+        if (!token) startSession({ token: fresh, role: 'staff', staffProfile }, ws);
+      } catch {
+        toast('Mật khẩu đã đổi. Bạn đăng nhập bằng mật khẩu mới nhé.');
+      }
+    };
+    window.addEventListener(STAFF_EVENT, renderStaffBar);
+    window.addEventListener(STAFF_PASSWORD_EVENT, onPasswordChanged);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', renderStaffBar);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener(STAFF_EVENT, renderStaffBar);
+        window.removeEventListener(STAFF_PASSWORD_EVENT, onPasswordChanged);
+        window.removeEventListener('storage', onStorage);
+        document.removeEventListener('visibilitychange', renderStaffBar);
+      },
+      { once: true },
+    );
 
     // Auto-unlock instantly if long-lived token exists!
     if (token) {

@@ -1,0 +1,303 @@
+---
+/**
+ * Hộp nhân sự của /ql, 3 màn: xác nhận người đang thao tác, đổi mật khẩu, quên mật khẩu.
+ * - callApi của SurveyManagerSection tự mở màn "verify" (qua postAsStaff) khi máy chủ báo needStaff.
+ * - Nút bất kỳ trên trang mở hộp bằng thuộc tính data-staff-open="verify | change | forgot".
+ */
+const inputClass =
+  'w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none sm:text-sm';
+const primaryClass =
+  'w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-2.5 text-sm font-extrabold text-stone-950 shadow hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60';
+const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 hover:underline';
+---
+
+<dialog
+  id="staff-dialog"
+  aria-labelledby="staff-dialog-title"
+  class="m-auto max-h-[92dvh] w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border-2 border-amber-400/60 bg-paper p-5 text-ink shadow-2xl backdrop:bg-black/65"
+>
+  <div class="flex items-start justify-between gap-3">
+    <h2 id="staff-dialog-title" class="font-display text-lg font-semibold"></h2>
+    <button type="button" data-staff-close aria-label="Đóng" class="cursor-pointer rounded-full border border-rule px-2.5 py-1 text-sm text-muted hover:text-ink">✕</button>
+  </div>
+  <p id="staff-dialog-note" class="copy-readable mt-1 text-xs leading-relaxed text-muted"></p>
+
+  <form id="staff-dialog-form" class="mt-4 space-y-3.5" autocomplete="off">
+    <div>
+      <label for="staff-id-input" class="mb-1 block text-xs font-semibold">Tên, biệt&nbsp;danh, Email hoặc SĐT</label>
+      <input id="staff-id-input" type="text" required autocomplete="off" list="staff-name-list" class={inputClass} />
+      <datalist id="staff-name-list"></datalist>
+    </div>
+    <div data-staff-view="verify change">
+      <label for="staff-pw-input" id="staff-pw-label" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu riêng</label>
+      <input id="staff-pw-input" type="password" autocomplete="new-password" class={inputClass} />
+    </div>
+    <div data-staff-view="change">
+      <label for="staff-pw-new" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu mới (ít&nbsp;nhất 6&nbsp;ký&nbsp;tự)</label>
+      <input id="staff-pw-new" type="password" autocomplete="new-password" class={inputClass} />
+    </div>
+    <div data-staff-view="change">
+      <label for="staff-pw-again" class="mb-1 block text-xs font-semibold">Nhập lại mật&nbsp;khẩu mới</label>
+      <input id="staff-pw-again" type="password" autocomplete="new-password" class={inputClass} />
+    </div>
+    <div data-staff-view="verify change">
+      <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-muted">
+        <input id="staff-pw-show" type="checkbox" class="h-4 w-4 accent-amber-400" /> Hiện mật&nbsp;khẩu
+      </label>
+    </div>
+
+    <p id="staff-dialog-msg" role="status" class="hidden"></p>
+    <button id="staff-dialog-submit" type="submit" class={primaryClass}></button>
+  </form>
+
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-rule pt-3 text-xs">
+    <button type="button" data-staff-goto="verify" class={linkClass}>← Xác&nbsp;nhận người thao&nbsp;tác</button>
+    <button type="button" data-staff-goto="change" class={linkClass}>🔑 Đổi mật&nbsp;khẩu</button>
+    <button type="button" data-staff-goto="forgot" class={linkClass}>📧 Quên mật&nbsp;khẩu</button>
+    <button type="button" id="staff-end-shift" class="hidden cursor-pointer font-semibold text-red-400 hover:underline">⏹ Kết&nbsp;thúc ca</button>
+  </div>
+</dialog>
+
+<script>
+  import { loadWorkcal } from '../../utils/workcal-edge-client';
+  import {
+    DUTY_TTL_MS,
+    STAFF_PASSWORD_EVENT,
+    currentQlToken,
+    postToSheet,
+    qlSessionKind,
+    readPersonalStaff,
+    readStaffOnDuty,
+    registerStaffDialog,
+    setStaffOnDuty,
+    toStaffBadge,
+    type StaffOnDuty,
+  } from '../../utils/workcal/staff-identity';
+
+  type View = 'verify' | 'change' | 'forgot';
+
+  const TEXT: Record<View, { title: string; note: string; submit: string }> = {
+    verify: {
+      title: '👤 Ai đang thao tác?',
+      note: 'Xác nhận 1 lần, máy này nhớ cho cả ca trực (12 giờ). Việc bạn làm sẽ được ghi đúng tên bạn.',
+      submit: '✅ Xác nhận',
+    },
+    change: {
+      title: '🔑 Đổi mật khẩu riêng',
+      note: 'Đổi xong, hệ thống gửi mật khẩu mới về Email của bạn để lưu lại.',
+      submit: '💾 Lưu mật khẩu mới',
+    },
+    forgot: {
+      title: '📧 Quên mật khẩu riêng',
+      note: 'Hệ thống gửi mật khẩu tạm về Email đã đăng ký với cửa hàng, dùng được trong 24 giờ.',
+      submit: '📧 Gửi mật khẩu về Email',
+    },
+  };
+
+  function setupStaffDialog() {
+    const dialog = document.getElementById('staff-dialog') as HTMLDialogElement | null;
+    if (!dialog || dialog.dataset.bound === 'true') return;
+    dialog.dataset.bound = 'true';
+
+    const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const form = byId<HTMLFormElement>('staff-dialog-form');
+    const idInput = byId<HTMLInputElement>('staff-id-input');
+    const pwInput = byId<HTMLInputElement>('staff-pw-input');
+    const pwNew = byId<HTMLInputElement>('staff-pw-new');
+    const pwAgain = byId<HTMLInputElement>('staff-pw-again');
+    const pwShow = byId<HTMLInputElement>('staff-pw-show');
+    const msg = byId('staff-dialog-msg');
+    const submit = byId<HTMLButtonElement>('staff-dialog-submit');
+    const endShift = byId('staff-end-shift');
+    const secrets = [pwInput, pwNew, pwAgain];
+
+    let view: View = 'verify';
+    let waiters: Array<(duty: StaffOnDuty | null) => void> = [];
+    /** Tăng mỗi lần đóng hộp: câu trả lời của lần mở trước không được đụng vào lần mở sau. */
+    let round = 0;
+
+    const toast = (text: string) => (window as any).__ITSME_SHOW_TOAST__?.(text);
+
+    function say(text: string, tone: 'ok' | 'error' | 'info' = 'error') {
+      const color = {
+        ok: 'border-emerald-500/50 bg-emerald-500/12 text-emerald-300',
+        error: 'border-red-500/50 bg-red-500/12 text-red-400',
+        info: 'border-amber-400/50 bg-amber-400/12 text-amber-300',
+      }[tone];
+      msg.className = text ? `rounded-xl border px-3 py-2 text-xs leading-relaxed ${color}` : 'hidden';
+      msg.textContent = text;
+    }
+
+    function show(next: View) {
+      view = next;
+      byId('staff-dialog-title').textContent = TEXT[view].title;
+      byId('staff-dialog-note').textContent = TEXT[view].note;
+      byId('staff-pw-label').textContent = view === 'change' ? 'Mật khẩu đang dùng' : 'Mật khẩu riêng';
+      submit.textContent = TEXT[view].submit;
+      dialog!.querySelectorAll<HTMLElement>('[data-staff-view]').forEach((el) => {
+        el.classList.toggle('hidden', !el.dataset.staffView!.split(' ').includes(view));
+      });
+      const shared = qlSessionKind() === 'shared';
+      dialog!.querySelectorAll<HTMLElement>('[data-staff-goto]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.staffGoto === view || (el.dataset.staffGoto === 'verify' && !shared));
+      });
+      endShift.classList.toggle('hidden', !(view === 'verify' && shared && readStaffOnDuty()));
+      say('');
+    }
+
+    /** Gợi ý tên từ gói lịch làm việc mã hóa. Không tải được thì nhân viên vẫn gõ tay bình thường. */
+    async function fillNames() {
+      const list = byId('staff-name-list');
+      if (list.childElementCount || !currentQlToken()) return;
+      try {
+        const { data } = await loadWorkcal('ql');
+        list.replaceChildren(
+          ...data.staff.map((s) => {
+            const o = document.createElement('option');
+            o.value = s.ten || s.hoTen;
+            o.label = s.viTri;
+            return o;
+          }),
+        );
+      } catch {}
+    }
+
+    function open(next: View, reason = '') {
+      if (!dialog!.open) {
+        form.reset();
+        secrets.forEach((el) => (el.type = 'password'));
+        submit.disabled = false;
+        const me = readPersonalStaff() || (next === 'change' ? readStaffOnDuty() : null);
+        if (me) idInput.value = me.name;
+        dialog!.showModal();
+        void fillNames();
+      }
+      show(next);
+      if (reason) say(reason, 'info');
+      (idInput.value && next !== 'forgot' ? pwInput : idInput).focus();
+    }
+
+    function finish(duty: StaffOnDuty | null) {
+      const done = waiters;
+      waiters = [];
+      if (dialog!.open) dialog!.close();
+      done.forEach((resolve) => resolve(duty));
+    }
+
+    registerStaffDialog((reason) => {
+      const answer = new Promise<StaffOnDuty | null>((resolve) => waiters.push(resolve));
+      open('verify', reason);
+      return answer;
+    });
+
+    async function verify(identifier: string, password: string, mine: number) {
+      const res = await postToSheet({ action: 'staffVerifyPassword', token: currentQlToken(), data: { identifier, password } });
+      if (mine !== round) return;
+      if (!res?.ok) return say(res?.error || 'Chưa xác nhận được.');
+      const duty: StaffOnDuty = {
+        ...toStaffBadge(res.staff),
+        token: res.staffToken,
+        expiresAt: Date.now() + (Number(res.expiresIn) * 1000 || DUTY_TTL_MS),
+      };
+      setStaffOnDuty(duty);
+      toast(`✅ ${duty.name} đang trực quầy trên máy này`);
+      finish(duty);
+    }
+
+    async function change(identifier: string, password: string, mine: number) {
+      if (pwNew.value.trim() !== pwAgain.value.trim()) return say('Hai ô mật khẩu mới chưa giống nhau.');
+      const res = await postToSheet({ action: 'staffChangePassword', data: { identifier, password, newPassword: pwNew.value } });
+      if (!res?.ok) {
+        if (mine === round) say(res?.error || 'Chưa đổi được mật khẩu.');
+        return;
+      }
+      // Từ đây mật khẩu đã đổi thật: token cũ của người này hỏng rồi, phải thay kể cả khi hộp đã bị đóng
+      const badge = toStaffBadge(res.staffProfile);
+      let duty: StaffOnDuty | null = null;
+      if (qlSessionKind() === 'shared' && (waiters.length > 0 || readStaffOnDuty()?.staffId === badge.staffId)) {
+        duty = { ...badge, token: res.token, expiresAt: Date.now() + DUTY_TTL_MS };
+        setStaffOnDuty(duty);
+      }
+      window.dispatchEvent(new CustomEvent(STAFF_PASSWORD_EVENT, { detail: { token: res.token, staffProfile: res.staffProfile } }));
+      toast(res.email?.ok ? '✅ Đã đổi mật khẩu và gửi về Email của bạn' : '✅ Đã đổi mật khẩu. Chưa gửi được Email, bạn nhớ ghi lại nhé');
+      if (mine === round) finish(duty);
+    }
+
+    async function forgot(identifier: string, mine: number) {
+      const res = await postToSheet({ action: 'staffSendPasswordEmail', token: currentQlToken(), data: { identifier } });
+      if (mine !== round) return;
+      if (!res?.ok) return say(res?.error || 'Chưa gửi được Email.');
+      show(qlSessionKind() === 'shared' ? 'verify' : 'change');
+      say(`${res.message || 'Đã gửi mật khẩu về Email.'} Nhận được thì nhập vào ô mật khẩu bên trên.`, 'ok');
+      pwInput.focus();
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const identifier = idInput.value.trim();
+      const password = pwInput.value;
+      if (view !== 'forgot' && !password.trim()) {
+        say('Vui lòng nhập mật khẩu.');
+        pwInput.focus();
+        return;
+      }
+      const mine = round;
+      submit.disabled = true;
+      submit.textContent = '⏳ Đang kiểm tra...';
+      say('');
+      try {
+        if (view === 'verify') await verify(identifier, password, mine);
+        else if (view === 'change') await change(identifier, password, mine);
+        else await forgot(identifier, mine);
+      } catch {
+        if (mine === round) say('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+      } finally {
+        if (mine === round) {
+          submit.disabled = false;
+          submit.textContent = TEXT[view].submit;
+        }
+      }
+    });
+
+    pwShow.addEventListener('change', () => secrets.forEach((el) => (el.type = pwShow.checked ? 'text' : 'password')));
+    dialog.querySelectorAll<HTMLElement>('[data-staff-goto]').forEach((el) => {
+      el.addEventListener('click', () => {
+        if (!submit.disabled) show(el.dataset.staffGoto as View);
+      });
+    });
+    dialog.querySelector('[data-staff-close]')!.addEventListener('click', () => dialog.close());
+    endShift.addEventListener('click', () => {
+      setStaffOnDuty(null);
+      toast('⏹ Đã kết thúc ca. Người trực mới bấm nút vàng để xác nhận.');
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      round++;
+      form.reset();
+      finish(null);
+    });
+    // Phím tắt của trang (ESC xóa ô tìm, Ctrl+S lưu form) không được chạy khi hộp đang mở
+    dialog.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') e.preventDefault();
+    });
+
+    const onOpenClick = (e: Event) => {
+      const btn = (e.target as Element | null)?.closest<HTMLElement>('[data-staff-open]');
+      if (btn) open((btn.dataset.staffOpen as View) || 'verify');
+    };
+    document.addEventListener('click', onOpenClick);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        document.removeEventListener('click', onOpenClick);
+        finish(null);
+        registerStaffDialog(null);
+      },
+      { once: true },
+    );
+  }
+
+  setupStaffDialog();
+  document.addEventListener('astro:page-load', setupStaffDialog);
+</script>
