@@ -10,6 +10,8 @@
 export interface ChangeSource {
   /** Tên phần đang sửa dở, hiện trong hộp hỏi. Dùng getter nếu tên thay đổi theo người đang chọn. */
   label: string;
+  /** Khung này sửa thứ mà việc xếp lịch cả tuần dùng tới: 'table' = chính bảng lịch, 'input' = đơn nghỉ, nhân sự, quy tắc. */
+  feeds?: 'table' | 'input';
   isDirty(): boolean;
   /**
    * Lưu phần đang sửa. Chưa lưu được thì ném Error có câu báo cho người dùng (NeedStaffError của postAsStaff dùng được luôn).
@@ -27,6 +29,8 @@ export function trackChanges(source: ChangeSource): () => void {
 }
 
 export const hasUnsavedChanges = () => dirtySources().length > 0;
+/** Tên các phần sửa dở có ảnh hưởng tới việc xếp lịch. */
+export const unsavedFeeds = (kind?: ChangeSource['feeds']) => dirtySources().filter((s) => s.feeds && (!kind || s.feeds === kind)).map((s) => s.label);
 
 let leaving = false;
 let saving = false;

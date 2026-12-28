@@ -136,7 +136,10 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
     leaveIndex,
     leaveOfWeek,
     onSchedule,
+    samePeople,
     scheduleState,
+    splitLines,
+    typedLines,
     weekKey,
     writeSchedule,
     type AdminData,
@@ -179,11 +182,8 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
   const cellName = (key: string) => `${SHIFT_NAMES[spot(key)[0]]} ${DAY_NAMES[spot(key)[1]]}`;
   /** Nguyên văn đang nằm trên Sheet, theo bản mới nhất trang có. */
   const cellText = (key: string, from = data) => String(from?.lich?.bangCa?.[spot(key)[0]]?.[spot(key)[1] + 1] ?? '');
-  const splitLines = (text: string) => text.split(/[\n,;]+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
   /** So như máy chủ: chỉ bỏ qua khoảng trắng thừa. */
   const exact = (text: string) => text.split(/\r?\n/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
-  /** Cùng những người đó, không kể thứ tự. */
-  const samePeople = (a: string[], b: string[]) => [...a].sort().join('\n') === [...b].sort().join('\n');
   const linesOf = (key: string) => edits.get(key)?.lines ?? splitLines(cellText(key));
   const isMoved = () => edits.size > 0 && editWeek !== weekKey(data?.lich?.kyLich);
   const clashes = () => (isMoved() ? [] : [...edits].filter(([key, edit]) => exact(cellText(key)) !== exact(edit.from)).map(([key]) => key));
@@ -437,10 +437,9 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
 
   /** Dòng đang gõ dở luôn được đưa vào ô, kể cả khi đóng hộp bằng ESC, để không mất chữ. Trả false khi ô đã đầy. */
   function takeTyped(): boolean {
-    // Bỏ những ký tự máy chủ cũng bỏ: dấu < > và dấu = + ở đầu dòng (Google Sheet hiểu là công thức)
-    const lines = splitLines(typed.value.replace(/[<>]/g, ' ')).map((l) => l.replace(/^[=+\s•*-]+/, '')).filter(Boolean);
+    const lines = typedLines(typed.value);
     if (!open || !lines.length) return true;
-    if (!setLines(open, [...linesOf(open), ...lines.map((l) => `• ${l}`)])) return false;
+    if (!setLines(open, [...linesOf(open), ...lines])) return false;
     typed.value = '';
     return true;
   }
@@ -540,6 +539,7 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
   );
 
   trackChanges({
+    feeds: 'table',
     get label() {
       return `bảng xếp lịch (${edits.size || 1} ô ca)`;
     },
@@ -555,7 +555,7 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
     if (!data) return;
     leave = leaveOfWeek(data, plain);
     const week = weekKey(data.lich?.kyLich);
-    const note = week ? noteLines(String(data.quanLy?.tongQuan?.luuY ?? '')) : 'Chưa có bảng lịch nào. Dùng nút "Mở công cụ xếp lịch & duyệt nghỉ" ở đầu trang để xếp lịch trước.';
+    const note = week ? noteLines(String(data.quanLy?.tongQuan?.luuY ?? '')) : 'Chưa có bảng lịch nào. Bấm nút xếp lịch ở khung đầu tiên của phần này để có lịch.';
     notice(byId('wx-note'), note, /[❌🛑]/u.test(note) ? 'error' : /⚠/u.test(note) || !week ? 'warn' : /✅/u.test(note) ? 'ok' : 'info');
     notice(byId('wx-busy'), busy && `⏳ ${busy}`, 'info');
     drawMoved();

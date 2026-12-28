@@ -1,12 +1,14 @@
 /**
  * Lệnh xếp lịch của Admin ở /lich-lam-viec?mode=admin, dùng chung cho các khung xếp lịch, duyệt nghỉ, ngày Lễ, chốt công, quy tắc.
  * Khung đọc dữ liệu qua onSchedule() và ghi qua writeSchedule(). Riêng khóa AI: readAiKeys() và writeAiKey().
+ * Xếp cả tuần: readScheduleInputs(), startAiRun(), readAiRun().
  *
  * - Mỗi lúc chỉ gửi 1 lệnh, kể cả khi 2 khung cùng bấm. Trong lúc chờ, state.busy là câu báo để hiện ra.
  * - Trả lời có phần vừa đổi (fresh) thì ghép ngay vào trang, không chờ gói R2.
  * - Máy chủ không trả lời nghĩa là CÓ THỂ đã lưu: đọc lại rồi so, không tự gửi lần hai.
  */
 import type { WorkcalDataMap } from '../workcal-edge-client';
+import type { CheckedSchedule, SchedulerInput } from './scheduler/engine'; // Chỉ lấy kiểu: động cơ xếp ca không được tải theo trang
 import { adminData, getPage, mergeFresh, onPage } from './page-store';
 import { postToSheet } from './staff-identity';
 
@@ -19,7 +21,8 @@ export type ScheduleAction =
   | 'adminCloseAttendance'
   | 'adminSaveScheduleParams'
   | 'adminSaveAlertEmail'
-  | 'adminSaveRules';
+  | 'adminSaveRules'
+  | 'adminSaveSchedule';
 
 export interface ScheduleState {
   /** null khi trang khóa hoặc không ở chế độ Admin: khung nào cũng phải xóa dữ liệu và phần đang nhập dở. */
@@ -227,7 +230,100 @@ export async function writeAiKey(
   }
 }
 
+/* ---------- Xếp lịch cả tuần ---------- */
+
+export type WeekTarget = 'next' | 'this';
+
+export interface ScheduleInputs {
+  /** headers: cột tên ca rồi 7 ngày. */
+  week: { key: string; label: string; headers: string[]; isNext: boolean };
+  engine: SchedulerInput;
+  /** Bảng đang nằm trên hệ thống, có thể là của tuần khác. */
+  onSheet: { key: string; cells: string[][]; empty: boolean };
+  /** Dấu vết dữ liệu, 4 phần cách nhau bằng dấu chấm theo thứ tự SEEN_PARTS. Gửi lại nguyên văn khi lưu. */
+  seen: string;
+  /** Hệ thống sẽ tự xếp lại tuần tới lúc 12:00 Thứ Bảy, đè lên lịch đã lưu. */
+  autoRerunSaturday: boolean;
+}
+export type InputPart = 'schedule' | 'leave' | 'staff' | 'rules';
+export const SEEN_PARTS: InputPart[] = ['schedule', 'leave', 'staff', 'rules'];
+
+/** Đăng ký nghỉ, nhân sự, quy tắc và bảng lịch mới nhất, đọc thẳng từ Google. Giữ `busy` để trong lúc đọc không ai sửa. */
+export async function readScheduleInputs(target: WeekTarget): Promise<ScheduleInputs> {
+  if (busy) throw new ScheduleError('Đang làm một việc khác. Vui lòng chờ xong rồi bấm lại.');
+  const mine = epoch;
+  setBusy('Đang lấy đăng ký nghỉ, nhân sự và quy tắc mới nhất, có thể mất 10 đến 40 giây.');
+  try {
+    const res = await send('adminGetScheduleInputs', { target });
+    if (!res?.ok || !res.inputs) throw new ScheduleError(res?.error || 'Chưa lấy được dữ liệu để xếp lịch. Kiểm tra mạng rồi bấm lại.', res ?? {});
+    return res.inputs;
+  } finally {
+    if (mine === epoch) setBusy('');
+  }
+}
+
+/** Lượt Đa AI gần nhất. Chạy ở máy chủ nên đóng trang vẫn chạy tiếp, kết quả chỉ là đề xuất. */
+export interface AiRun {
+  status: 'NONE' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  id?: string;
+  week?: { key: string; label: string };
+  /** Giờ máy chủ, mili giây. */
+  now?: number;
+  queuedAt?: number;
+  finishedAt?: number;
+  error?: string;
+  result?: CheckedSchedule;
+  seen?: string;
+  model?: string;
+  /** false = máy chủ đã dùng thuật toán thay AI, lý do ở fallbackReason. */
+  usedAi?: boolean;
+  fallbackReason?: 'AI_BUSY' | 'NO_NOTES' | 'BAD_ANSWER';
+  fallbackDetail?: string;
+}
+export const aiWorking = (run: AiRun | null) => run?.status === 'QUEUED' || run?.status === 'RUNNING';
+
+/** Chỉ đọc, không chiếm `busy`: hỏi thăm lượt AI không được khóa các nút khác. */
+export async function readAiRun(): Promise<AiRun> {
+  const res = await send('adminGetAiSchedule', {});
+  if (!res?.ok || !res.aiRun) throw new ScheduleError(res?.error || 'Chưa hỏi được tình hình Đa AI. Kiểm tra mạng rồi thử lại.', res ?? {});
+  return res.aiRun;
+}
+
+/** knownId: lượt gần nhất trang đã biết, để khi mất trả lời thì nhận ra lượt mới đã được nhận hay chưa. */
+export async function startAiRun(target: WeekTarget, knownId = ''): Promise<{ run: AiRun; message: string }> {
+  if (busy) throw new ScheduleError('Đang làm một việc khác. Vui lòng chờ xong rồi bấm lại.');
+  const mine = epoch;
+  setBusy('Đang giao việc cho Đa AI...');
+  try {
+    const res = await send('adminStartAiSchedule', { target });
+    if (!res || res.maybeSaved) {
+      setBusy('Hệ thống trả lời chậm. Đang hỏi lại xem Đa AI đã nhận việc chưa, không gửi lần hai...');
+      const run = await readAiRun().catch((err) => {
+        if (mine !== epoch) throw err;
+        return null;
+      });
+      if (run && (aiWorking(run) || (run.id && run.id !== knownId))) return { run, message: 'Đa AI đã nhận việc.' };
+      throw new ScheduleError('Hệ thống trả lời quá lâu nên chưa rõ Đa AI đã nhận việc chưa. Chờ khoảng 1 phút rồi bấm lại: nếu đang chạy, hệ thống không chạy thêm lượt nữa.', { maybeSaved: true });
+    }
+    if (!res.ok || !res.aiRun) throw new ScheduleError(res.error || 'Đa AI chưa nhận được việc. Vui lòng thử lại.', res);
+    return { run: res.aiRun, message: String(res.message || '') };
+  } finally {
+    if (mine === epoch) setBusy('');
+  }
+}
+
 /* ---------- Đọc bảng lịch ---------- */
+
+/** Mỗi người 1 dòng trong ô ca. */
+export const splitLines = (text: string) => text.split(/[\n,;]+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+/** Cùng những người đó, không kể thứ tự. */
+export const samePeople = (a: string[], b: string[]) => [...a].sort().join('\n') === [...b].sort().join('\n');
+/** Chữ Admin tự gõ. Bỏ những ký tự máy chủ cũng bỏ: dấu < > và dấu = + ở đầu dòng (Google Sheet hiểu là công thức). */
+export const typedLines = (text: string) =>
+  splitLines(text.replace(/[<>]/g, ' '))
+    .map((l) => l.replace(/^[=+\s•*-]+/, ''))
+    .filter(Boolean)
+    .map((l) => `• ${l}`);
 
 export const SHIFT_NAMES = ['Sáng', 'Trưa', 'Chiều', 'Tối'];
 export const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];

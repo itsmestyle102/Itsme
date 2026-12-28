@@ -1,0 +1,880 @@
+---
+/**
+ * Xếp lịch cả tuần ở /lich-lam-viec?mode=admin, phần "Xếp lịch & duyệt nghỉ": thuật toán chạy trên máy này, hoặc Đa AI chạy ở máy chủ.
+ * Cả hai cho ra cùng một bản xem trước (`view`). Admin thấy gì thì lưu đúng vậy, chưa bấm Lưu thì lịch nhân viên đang xem không đổi.
+ * Dữ liệu đổi giữa chừng: máy chủ chưa ghi gì và trả dữ liệu mới, trang kiểm tra lại bản xem trước rồi để Admin quyết định.
+ * Động cơ xếp ca (utils/workcal/scheduler) chỉ được tải khi bấm nút.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+
+const legendClass = 'inline-flex items-center gap-1.5';
+const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
+const WEEKS = [
+  { target: 'this', name: 'TUẦN NÀY' },
+  { target: 'next', name: 'TUẦN TỚI' },
+] as const;
+---
+
+<section id="wz-box" class="adm-box adm-bar-cyan w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">⚡ Xếp lịch cả&nbsp;tuần</h2>
+      <p class="text-xs text-muted">Bấm là có bản xem trước. Chỉ khi bạn bấm Lưu thì lịch nhân&nbsp;viên đang xem mới&nbsp;đổi.</p>
+    </div>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2">
+    {
+      WEEKS.map(({ target, name }) => (
+        <div class="space-y-2 rounded-xl border border-rule bg-paper p-3">
+          <p class="text-sm font-bold">
+            {name} <span data-wz-days={target} class="font-normal text-muted" />
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-wz-smart={target} class={mainClass}>⚡ Xếp lịch cho {name}</button>
+            <button type="button" data-wz-ai={target} class={pillClass}>🤖 Kết hợp Đa&nbsp;AI</button>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <div class="mb-4 mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
+    <span class={legendClass}>
+      Xếp lịch
+      <AdminTooltip
+        align="left"
+        vi="Lấy đăng ký nghỉ, nhân sự và quy tắc mới nhất, thử 120 cách xếp rồi chọn cách tốt nhất, giống nút trên Google Sheet. Dữ liệu không đổi thì bấm lại vẫn ra đúng lịch đó: muốn khác thì sửa tay trong bản xem trước hoặc đổi quy tắc. Với tuần này, các ngày đã qua cũng được xếp lại, bản xem trước có nút giữ nguyên ngày đã qua."
+        en="Reads the latest leave requests, staff and rules, tries 120 plans and keeps the best, like the Google Sheet button. The same data always gives the same schedule: edit the preview or change a rule to get another. For this week, past days are rearranged too; the preview has a button to keep them as they are."
+      />
+    </span>
+    <span class={legendClass}>
+      Đa&nbsp;AI
+      <AdminTooltip
+        align="left"
+        vi="AI đọc thêm các ghi chú viết bằng lời của nhân sự và quy tắc rồi cùng thuật toán xếp lịch. Chạy ở máy chủ khoảng 1 đến 3 phút, đóng trang này vẫn chạy tiếp. Xong thì hiện cùng kiểu bản xem trước, chưa đổi lịch đang dùng. AI bận thì thuật toán làm thay và trang nói rõ."
+        en="AI also reads the written notes and rules, then works with the algorithm. It runs on the server for 1 to 3 minutes, even if you close this page. The result opens as the same kind of preview and changes nothing by itself. If AI is busy the algorithm takes over and the page says so."
+      />
+    </span>
+  </div>
+
+  <div id="wz-busy" class="mb-4" role="status" hidden></div>
+  <div id="wz-ai" class="mb-4" role="status" hidden></div>
+  <div id="wz-msg" class="mb-4 scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
+
+  <div id="wz-view" hidden>
+    <div id="wz-preview" class="adm-sub adm-bar-amber scroll-mt-32 space-y-3 sm:scroll-mt-20">
+      <div class="adm-sec-bar">
+        <div>
+          <h3 class="adm-sec-bar-title">
+            👀 Bản xem trước, chưa&nbsp;lưu
+            <AdminTooltip
+              align="left"
+              vi="Bấm vào ô để đổi người, cảnh báo và số ca bên dưới tính lại ngay. Bấm Lưu thì hệ thống ghi đúng từng ô như đang hiện, không tự đổi người. Dấu 🚫: người đó đã xin nghỉ ca này. Dấu ⏳: đơn nghỉ còn chờ bạn duyệt."
+              en="Tap a cell to change people; warnings and shift counts update at once. Saving writes every cell exactly as shown. 🚫 means the person asked for this shift off, ⏳ means the request is still waiting for you."
+            />
+          </h3>
+          <p id="wz-title" class="text-xs text-muted"></p>
+        </div>
+      </div>
+      <div id="wz-sum" hidden></div>
+      <div id="wz-warn" hidden></div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+        <span id="wz-key-diff" class={legendClass}><span class={`${swatch} border-dashed border-sky-500 bg-sky-500/20`}></span>Khác lịch đang&nbsp;có</span>
+        <span class={legendClass}><span class={`${swatch} border-red-500 bg-red-500/25`}></span>Trống người hoặc vướng ngày xin&nbsp;nghỉ</span>
+        <span class={legendClass}><span class={`${swatch} border-amber-500 bg-amber-400/30`}></span>Thiếu Quản&nbsp;lý, cần xem&nbsp;lại</span>
+      </div>
+      <div class="overflow-x-auto overscroll-x-contain rounded-xl border border-rule" role="region" aria-label="Bản xem trước lịch cả tuần">
+        <table class="w-full min-w-[62rem] table-fixed border-collapse text-left text-sm">
+          <thead id="wz-head"></thead>
+          <tbody id="wz-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="adm-sub adm-bar-indigo mt-7">
+      <h3 class="adm-sec-bar adm-sec-bar-title">
+        👥 Mỗi người mấy&nbsp;ca
+        <AdminTooltip
+          align="left"
+          vi="Tính theo bản xem trước ở trên, đổi người là số ca đổi theo. Người chỉ làm một phần ca vẫn được đếm là 1 ca ở đây; công thật tính theo số giờ sau khi lưu."
+          en="Counts come from the preview above and follow your edits. A partial shift counts as one shift here; real workdays use the hours after saving."
+        />
+      </h3>
+      <ul id="wz-people" class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4"></ul>
+      <p id="wz-left-out" class="mt-2 text-xs text-muted"></p>
+    </div>
+
+    <div class="sticky bottom-2 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-xl border-2 border-amber-500 bg-paper px-3 py-2.5 shadow-2xl">
+      <button id="wz-save" type="button" class={mainClass}></button>
+      <button id="wz-past" type="button" class={pillClass}>📌 Giữ nguyên ngày đã&nbsp;qua</button>
+      <button id="wz-reset" type="button" class={pillClass}>↩️ Bỏ phần sửa&nbsp;tay</button>
+      <button id="wz-close" type="button" class={pillClass}>✕ Bỏ bản xem&nbsp;trước</button>
+      <span id="wz-bar-note" class="text-xs text-muted"></span>
+    </div>
+  </div>
+</section>
+
+<dialog
+  id="wz-cell"
+  aria-labelledby="wz-cell-title"
+  class="m-auto max-h-[90dvh] w-[min(38rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border-2 border-amber-400/60 bg-paper p-4 text-ink shadow-2xl backdrop:bg-black/65 sm:p-5"
+>
+  <div class="space-y-4">
+    <div>
+      <h3 id="wz-cell-title" tabindex="-1" autofocus class="font-display text-lg font-semibold outline-none"></h3>
+      <p id="wz-cell-note" class="text-xs text-muted"></p>
+    </div>
+    <div>
+      <p class="mb-1.5 text-sm font-semibold">Đang có trong ca</p>
+      <div id="wz-in" class="flex flex-wrap gap-1.5"></div>
+    </div>
+    <div>
+      <p class="mb-1.5 text-sm font-semibold">
+        Bấm tên để thêm hoặc bớt
+        <AdminTooltip
+          align="left"
+          vi="Tên màu vàng là đang có trong ca này, bấm lần nữa để bỏ ra. Vẫn xếp được người đã xin nghỉ, nhưng ô sẽ bị đánh dấu đỏ."
+          en="Yellow names are already in this shift; tap again to remove. You can still schedule someone who asked for leave, but the cell will be marked red."
+        />
+      </p>
+      <div id="wz-names" class="flex flex-wrap gap-1.5"></div>
+    </div>
+    <form id="wz-free" class="min-w-0" novalidate>
+      <label for="wz-text" class="mb-1.5 block text-sm font-semibold">
+        Hoặc tự ghi 1 dòng
+        <AdminTooltip
+          align="left"
+          vi="Dùng khi người đó chỉ làm một phần ca, ví dụ: Lan (10h-14h). Ghi đúng tên trên lịch vì ngày công tính theo tên."
+          en="Use this for a partial shift, for example Lan (10h-14h). Use the exact schedule name because workdays are counted by name."
+        />
+      </label>
+      <div class="flex gap-2">
+        <input id="wz-text" name="wz-shift-line" type="text" maxlength="80" autocomplete="off" placeholder="Ví dụ: Lan (10h-14h)" class={inputClass} />
+        <button type="submit" class={`${pillClass} shrink-0`}>➕ Thêm</button>
+      </div>
+    </form>
+    <div id="wz-cell-msg" role="alert" hidden></div>
+    <div class="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
+      <button id="wz-done" type="button" class={mainClass}>✓ Xong ô này</button>
+      <button id="wz-undo" type="button" class={pillClass}>↩️ Trả ô này như máy đã&nbsp;xếp</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { trackChanges, unsavedFeeds } from '../../utils/workcal-dirty-guard';
+  import {
+    DAY_NAMES,
+    SEEN_PARTS,
+    SHIFT_NAMES,
+    ScheduleError,
+    aiWorking,
+    onSchedule,
+    readAiKeys,
+    readAiRun,
+    readScheduleInputs,
+    samePeople,
+    splitLines,
+    startAiRun,
+    typedLines,
+    weekKey,
+    writeSchedule,
+    type AdminData,
+    type AiRun,
+    type InputPart,
+    type ScheduleInputs,
+    type WeekTarget,
+  } from '../../utils/workcal/admin-schedule';
+  import { nameInCell, plain, todayVn } from '../../utils/workcal/page-store';
+  import type { CheckedSchedule } from '../../utils/workcal/scheduler/engine';
+  import { askAgain, button, byId, el, errorText, notice, pillClass, savedNote, showTime, type Tone } from '../../utils/workcal/ui';
+
+  interface View {
+    inputs: ScheduleInputs;
+    source: 'smart' | 'ai';
+    aiRunId: string;
+    /** Tên cách xếp và lý do dùng thuật toán thay AI, hiện dưới tiêu đề. */
+    madeBy: string;
+    /** 4 ca × 7 ngày đúng như máy vừa xếp. */
+    made: string[][];
+    /** Bản đang hiện, cũng là bản sẽ được lưu. */
+    cells: string[][];
+    /** Lời nhắc chỉ có lúc máy xếp (vd. Quản lý xin nghỉ quá nhiều), rà soát lại không tính ra được. */
+    notes: string[];
+    check: CheckedSchedule;
+  }
+  const PART_NAMES: Record<InputPart, string> = { schedule: 'bảng lịch', leave: 'đăng ký nghỉ', staff: 'danh sách nhân sự', rules: 'quy tắc hoặc tham số' };
+  const FALLBACK = {
+    AI_BUSY: 'AI đang bận hoặc không trả lời kịp nên hệ thống đã dùng thuật toán để xếp thay.',
+    NO_NOTES: 'Không có ghi chú riêng nào cần AI đọc nên hệ thống dùng luôn thuật toán.',
+    BAD_ANSWER: 'AI trả lời không dùng được nên hệ thống đã dùng thuật toán để xếp thay.',
+  };
+  const SATURDAY = 'Hệ thống đang bật tự xếp lại lịch tuần tới lúc 12:00 trưa Thứ Bảy. Lượt đó sẽ thay lịch bạn lưu bây giờ.';
+  /** Nhịp hỏi thăm Đa AI. Hỏi hụt nhiều lần liền thì giãn ra. */
+  const POLL_MS = 8000;
+  const SLOW_POLL_MS = 30_000;
+  /** Giới hạn của máy chủ cho 1 ô. */
+  const MAX_LINES = 20;
+  const MAX_CHARS = 500;
+
+  const cellBox = byId<HTMLDialogElement>('wz-cell');
+  const typed = byId<HTMLInputElement>('wz-text');
+  const saveBtn = byId<HTMLButtonElement>('wz-save');
+
+  let data: AdminData | null = null;
+  let busy = '';
+  /** Việc của riêng khung này đang chạy, kể cả lúc máy đang tính mà không gửi lệnh nào. */
+  let working = '';
+  /** Tăng khi trang khóa: kết quả tới sau đó bị bỏ. */
+  let round = 0;
+  let view: View | null = null;
+  let open = '';
+  let engine: typeof import('../../utils/workcal/scheduler/engine') | null = null;
+
+  const say = (text: string, tone?: Tone, ...actions: HTMLElement[]) => {
+    if (!data) return; // Trang vừa khóa: không vẽ gì lên màn hình
+    notice(byId('wz-msg'), text, tone, ...actions);
+    if (text) byId('wz-msg').scrollIntoView({ block: 'nearest' });
+  };
+  const copy = (cells: string[][]) => cells.map((row) => [...row]);
+  /** Khóa 'ca_ngày', ví dụ '0_3' là ca Sáng thứ 5. */
+  const KEYS = SHIFT_NAMES.flatMap((_, shift) => DAY_NAMES.map((_, day) => `${shift}_${day}`));
+  const spot = (key: string) => key.split('_').map(Number) as [number, number];
+  const cellName = (key: string) => `${SHIFT_NAMES[spot(key)[0]]} ${DAY_NAMES[spot(key)[1]]}`;
+  const at = (cells: string[][], key: string) => splitLines(String(cells[spot(key)[0]]?.[spot(key)[1]] ?? ''));
+  const bare = (line: string) => line.replace(/^[\s•*+-]+/, '');
+  const names = (lines: string[]) => lines.map(bare).join(', ') || '(trống)';
+  const same = (a: string[][], b: string[][], key: string) => samePeople(at(a, key).map(bare), at(b, key).map(bare));
+  const noteLines = (text: string) => text.split(/\s*\|\|\s*/).map((s) => s.trim()).filter(Boolean);
+
+  /* ---------- Bản xem trước khác lịch đang có ở đâu ---------- */
+
+  const sameWeek = (v: View) => !v.inputs.onSheet.empty && v.inputs.onSheet.key === v.inputs.week.key;
+  /** Ô khác lịch đang có. Tuần mới thì cả bảng là mới, không so từng ô với tuần khác. */
+  const diffs = (v: View) => (sameWeek(v) ? KEYS.filter((key) => !same(v.cells, v.inputs.onSheet.cells, key)) : []);
+  const edited = (v: View | null) => (v ? KEYS.filter((key) => !same(v.cells, v.made, key)) : []);
+  const needsSave = () => Boolean(view && (!sameWeek(view) || diffs(view).length));
+  const dmyOf = (v: View, day: number) => String(v.inputs.week.headers[day + 1] ?? '').match(/\d{2}\/\d{2}\/\d{4}/)?.[0] ?? '';
+  const sortable = (dmy: string) => dmy.split('/').reverse().join('');
+  const isPast = (v: View, day: number) => Boolean(dmyOf(v, day)) && sortable(dmyOf(v, day)) < sortable(todayVn());
+  const pastDiffs = (v: View) => diffs(v).filter((key) => isPast(v, spot(key)[1]));
+
+  /** Đổi nội dung bản xem trước rồi tính lại cảnh báo, màu ô, số ca. Luôn dùng dữ liệu đầu vào đang hiện. */
+  function setCells(cells: string[][]) {
+    view = { ...view!, cells, check: engine!.reviewSchedule(cells, view!.inputs.engine) };
+    draw();
+  }
+
+  async function showResult(inputs: ScheduleInputs, result: CheckedSchedule, about: Pick<View, 'source' | 'aiRunId' | 'madeBy'>) {
+    const mine = round;
+    engine ??= await import('../../utils/workcal/scheduler/engine');
+    if (mine !== round) return;
+    if (!result.lich.some((row) => row.some((c) => c.trim()))) throw new Error('Chưa xếp được ai vào ca nào nên không có gì để xem trước. Kiểm tra danh sách nhân sự và các đơn nghỉ rồi thử lại.');
+    const check = engine.reviewSchedule(result.lich, inputs.engine);
+    const known = noteLines(check.canh_bao);
+    const notes = noteLines(result.canh_bao).filter((line) => !line.startsWith('✅') && !known.includes(line));
+    view = { ...about, inputs, made: copy(result.lich), cells: copy(result.lich), notes, check };
+    draw();
+    byId('wz-preview').scrollIntoView({ block: 'start' });
+  }
+
+  /* ---------- Chạy 1 việc: khóa nút, đổi lỗi kỹ thuật thành câu dễ hiểu ---------- */
+
+  async function work(text: string, run: (alive: () => boolean) => Promise<void>) {
+    if (working || busy || !data) return;
+    const mine = round;
+    const alive = () => mine === round;
+    working = text;
+    say('');
+    draw();
+    try {
+      await run(alive);
+    } catch (err) {
+      if (alive()) say(errorText(err));
+    } finally {
+      if (alive()) {
+        working = '';
+        draw();
+      }
+    }
+  }
+
+  async function compute(inputs: ScheduleInputs, alive: () => boolean) {
+    if (!inputs.engine.nhanSu.length) throw new Error('Danh sách nhân sự để xếp lịch đang trống. Người chưa có cả Email lẫn SĐT trong hồ sơ thì không được đưa vào xếp.');
+    const { runSmartSchedule } = await import('../../utils/workcal/scheduler/run');
+    const result = await runSmartSchedule(inputs.engine).catch((err) => {
+      console.error('[xếp lịch]', err);
+      throw new Error('Máy chưa xếp được lịch từ dữ liệu hiện có. Kiểm tra hồ sơ nhân sự và phần "Quy tắc & tham số" xem có mục nào để trống hoặc ghi sai không, rồi bấm lại.');
+    });
+    if (alive()) await showResult(inputs, result, { source: 'smart', aiRunId: '', madeBy: 'Xếp lịch thông minh' });
+  }
+
+  /** Chỉ hỏi khi sắp mất phần sửa tay, hoặc còn phần chưa lưu mà lượt xếp này sẽ không tính tới. */
+  function beforeRun(replacesView: boolean, go: () => void) {
+    const unsaved = unsavedFeeds();
+    const lost = replacesView ? edited(view).length : 0;
+    if (!unsaved.length && !lost) return go();
+    askAgain({
+      title: 'Còn phần đang sửa dở, vẫn xếp lịch?',
+      text: [
+        unsaved.length ? `Chưa lưu: ${unsaved.join(', ')}. Xếp lịch chỉ dùng dữ liệu đã lưu, nên phần này không được tính. Nội dung đang sửa vẫn còn nguyên.` : '',
+        lost ? `Bản xem trước đang có ${lost} ô bạn sửa tay, sẽ bị thay bằng bản mới.` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      yes: 'Vẫn xếp lịch',
+      no: 'Quay lại',
+      run: async () => go(),
+      onError: say,
+    });
+  }
+
+  const runSmart = (target: WeekTarget) =>
+    beforeRun(true, () =>
+      void work('Đang xếp lịch...', async (alive) => {
+        const inputs = await readScheduleInputs(target);
+        if (alive()) await compute(inputs, alive);
+      }),
+    );
+
+  /* ---------- Đa AI: giao việc, hỏi thăm, mở kết quả ---------- */
+
+  let ai: AiRun | null = null;
+  /** Lượt đang chạy mà trang này nhìn thấy: xong thì tự mở kết quả nếu Admin không bận việc khác. */
+  let watching = '';
+  let polling = false;
+  let misses = 0;
+  let timer = 0;
+
+  const openRulesTab = () => document.querySelector<HTMLElement>('[data-wc-tab="quy-tac"]')?.click();
+
+  const startAi = (target: WeekTarget) =>
+    beforeRun(false, () =>
+      void work('Đang kiểm tra khóa AI...', async (alive) => {
+        const keys = await readAiKeys().catch((err) => {
+          if (!alive() || (err instanceof ScheduleError && err.data.authError)) throw err;
+          return null; // Không đọc được danh sách khóa thì để máy chủ quyết định
+        });
+        if (!alive()) return;
+        if (keys && !keys.ds.some((k) => k.tinhTrang === 'ON')) {
+          return say('Chưa có khóa AI nào đang bật nên chưa chạy được Đa AI. Thêm hoặc bật khóa ở phần "Quy tắc & tham số", hoặc dùng nút ⚡ Xếp lịch, không cần AI.', 'warn', button('📐 Mở Quy tắc & tham số', openRulesTab));
+        }
+        try {
+          const { run, message } = await startAiRun(target, ai?.id);
+          if (!alive()) return;
+          take(run);
+          if (message) say(message, 'info');
+        } catch (err) {
+          if (!alive()) throw err;
+          const reply = err instanceof ScheduleError ? err.data : {};
+          if (reply.aiRun) take(reply.aiRun);
+          else if (reply.maybeSaved) later(); // Chưa rõ đã nhận việc chưa: tự hỏi thăm, không gửi lại
+          throw err;
+        }
+      }),
+    );
+
+  function later(ms = POLL_MS) {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => void poll(), ms);
+  }
+
+  async function poll(): Promise<void> {
+    clearTimeout(timer);
+    if (!data || polling || document.hidden) return; // Quay lại cửa sổ thì hỏi tiếp, xem visibilitychange
+    const mine = round;
+    polling = true;
+    try {
+      const run = await readAiRun();
+      if (mine !== round) return;
+      misses = 0;
+      take(run);
+    } catch (err) {
+      if (mine !== round) return;
+      misses++;
+      if (err instanceof ScheduleError && err.data.authError) say(errorText(err));
+      else if (aiWorking(ai) || misses < 3) later(misses < 3 ? POLL_MS : SLOW_POLL_MS);
+      draw();
+    } finally {
+      if (mine === round) polling = false;
+    }
+  }
+
+  function take(run: AiRun) {
+    ai = run;
+    if (aiWorking(run)) {
+      watching = run.id ?? '';
+      later();
+    } else if (run.status === 'DONE' && watching === run.id) {
+      watching = '';
+      // Đang sửa dở hay đang mở hộp nào thì không chen ngang: để nút "Xem kết quả" chờ sẵn
+      if (!busy && !working && !needsSave() && !unsavedFeeds().length && !document.querySelector('dialog[open]')) openAi();
+    }
+    draw();
+  }
+
+  function openAi() {
+    const run = ai;
+    if (run?.status !== 'DONE' || !run.result) return;
+    const go = () =>
+      void work('Đang mở kết quả Đa AI...', async (alive) => {
+        const target: WeekTarget = weekKey(data?.khungDangKy?.tuanToi?.khoaTuan) === run.week!.key ? 'next' : 'this';
+        const inputs = await readScheduleInputs(target);
+        if (!alive()) return;
+        if (inputs.week.key !== run.week!.key) throw new Error(`Kết quả này là của tuần ${run.week!.key}, đã qua nên không dùng được nữa. Hãy chạy lại Đa AI.`);
+        const then = String(run.seen ?? '').split('.');
+        const now = inputs.seen.split('.');
+        const changed = SEEN_PARTS.filter((_, i) => then[i] !== now[i]);
+        const madeBy = run.usedAi === false ? `Thuật toán xếp thay AI. ${FALLBACK[run.fallbackReason!] ?? ''}` : `Đa AI (${run.model || 'không rõ tên'}).`;
+        await showResult(inputs, run.result!, { source: 'ai', aiRunId: run.id ?? '', madeBy: `${madeBy} Xong lúc ${doneAt(run)}.` });
+        if (alive() && changed.length) {
+          say(`Từ lúc Đa AI xếp xong đã có thay đổi ở: ${changed.map((c) => PART_NAMES[c]).join(', ')}. Bản xem trước đã được kiểm tra lại với dữ liệu mới nhất, bạn xem kỹ cảnh báo trước khi lưu.`, 'warn');
+        }
+      });
+    const lost = edited(view).length;
+    if (!lost) return go();
+    askAgain({
+      title: 'Thay bản xem trước đang có?',
+      text: `Bản đang xem có ${lost} ô bạn sửa tay, sẽ mất khi mở kết quả Đa AI.`,
+      yes: 'Có, mở kết quả Đa AI',
+      no: 'Không, giữ bản đang xem',
+      run: async () => go(),
+      onError: say,
+    });
+  }
+
+  const doneAt = (run: AiRun) => showTime(new Date(run.finishedAt || Date.now()).toISOString());
+
+  function drawAi() {
+    const box = byId('wz-ai');
+    if (!ai || ai.status === 'NONE') {
+      const again = button('🔄 Hỏi lại', () => {
+        misses = 0;
+        void poll();
+      });
+      return notice(box, misses >= 3 ? 'Chưa hỏi được Đa AI có đang chạy hay không.' : '', 'info', again);
+    }
+    const week = `tuần ${ai.week?.key ?? ''}`;
+    if (aiWorking(ai)) {
+      const minutes = Math.floor(((ai.now ?? 0) - (ai.queuedAt ?? 0)) / 60_000);
+      const text = `🤖 Đa AI đang xếp lịch ${week}${minutes > 0 ? `, đã chạy ${minutes} phút` : ''}. Thường mất 1 đến 3 phút. Bạn làm việc khác hoặc đóng trang cũng được, lịch đang dùng không đổi.`;
+      return notice(box, misses >= 3 ? `${text}\n⚠️ Đang chưa hỏi được máy chủ, trang sẽ tự thử lại.` : text, 'info');
+    }
+    if (ai.status === 'FAILED') return notice(box, `🤖 Đa AI chưa xếp được lịch ${week}. ${ai.error || ''}`.trim(), 'warn');
+    if (view?.source === 'ai' && view.aiRunId === ai.id) return notice(box, '');
+    const see = button('👀 Xem kết quả', openAi);
+    see.disabled = Boolean(busy || working);
+    notice(box, `🤖 Có kết quả Đa AI cho ${week}, xong lúc ${doneAt(ai)}. Đây là bản đề xuất, chưa đổi lịch đang dùng.`, 'info', see);
+  }
+
+  /* ---------- Vẽ bản xem trước ---------- */
+
+  /** Màu nền của Google Sheet do động cơ trả ra, đổi sang nhãn để đọc rõ cả ở nền tối. */
+  function toneOf(v: View, key: string): '' | 'red' | 'amber' {
+    const hex = v.check.mauNenCa[spot(key)[0]]?.[spot(key)[1]];
+    return hex === '#fce8e6' ? 'red' : hex === '#fff3cd' || hex === '#fff8e1' ? 'amber' : '';
+  }
+
+  const staffOf = (v: View) =>
+    v.inputs.engine.nhanSu
+      .map((s) => ({
+        name: s.ten_hien_thi,
+        keys: [s.ten_hien_thi, s.biet_danh, s.ho_ten_day_du].map(plain).filter(Boolean),
+        line: `• ${s.ten_hien_thi}${s.vi_tri_tat ? ` (${s.vi_tri_tat})` : ''}`,
+        off: s._ma_nghi ?? {},
+        waiting: Boolean(s.dang_cho_duyet_vuot_dinh_muc),
+      }))
+      .sort((a, b) => plain(a.name).localeCompare(plain(b.name)));
+  type Person = ReturnType<typeof staffOf>[number];
+  const whoIs = (staff: Person[], line: string) => staff.find((p) => p.keys.includes(nameInCell(line)));
+  const markOf = (person: Person | undefined, key: string) => {
+    const [shift, day] = spot(key);
+    return person?.off[`${day}_${shift}`] ? (person.waiting ? '⏳' : '🚫') : '';
+  };
+  const markWord = (mark: string) => (mark === '⏳' ? 'xin nghỉ, chờ duyệt' : 'đã xin nghỉ');
+
+  function drawCell(v: View, key: string, staff: Person[], changed: boolean): HTMLElement {
+    const lines = at(v.cells, key);
+    const tone = toneOf(v, key);
+    const labels = [
+      !same(v.cells, v.made, key) && '✏️ Bạn sửa tay',
+      tone === 'red' && (lines.length ? 'Vướng ngày xin nghỉ' : 'Trống người'),
+      tone === 'amber' && (spot(key)[0] === 1 ? 'Cần xem lại' : 'Thiếu Quản lý'),
+    ].filter(Boolean);
+    const fill = tone === 'red' ? 'bg-red-500/15' : tone === 'amber' ? 'bg-amber-400/15' : changed ? 'bg-sky-500/15' : '';
+    const edge = changed ? 'border-2 border-dashed border-sky-500' : tone === 'red' ? 'border border-red-500' : tone === 'amber' ? 'border border-amber-500' : 'border border-transparent';
+    const node = button('', () => openCell(key), `flex h-full min-h-20 w-full cursor-pointer flex-col items-start gap-1 rounded-lg p-1.5 text-left hover:border-accent disabled:cursor-default ${fill} ${edge}`);
+    node.dataset.k = key;
+    node.disabled = Boolean(busy || working);
+    for (const line of lines) {
+      const mark = markOf(whoIs(staff, line), key);
+      const chip = el('span', `max-w-full break-words rounded-lg border bg-paper px-2 py-0.5 text-[13px] leading-snug ${mark ? 'border-red-500 font-semibold' : 'border-rule'}`, mark ? `${mark} ${line}` : line);
+      if (mark) chip.title = markWord(mark);
+      node.append(chip);
+    }
+    const old = changed ? `Đang có: ${names(at(v.inputs.onSheet.cells, key))}` : '';
+    const foot = el('span', 'mt-auto text-[11px] text-muted', ...(old ? [el('span', 'block', old)] : []), el('span', 'block font-semibold', labels.join(' • ') || (lines.length ? '' : '＋ Thêm người')));
+    if (old) foot.dataset.old = '';
+    node.append(foot);
+    node.setAttribute('aria-label', `Ca ${cellName(key)}: ${names(lines)}. ${[...labels, old].filter(Boolean).join('. ')}. Bấm để sửa`);
+    return node;
+  }
+
+  const focusCell = (key: string) => byId('wz-body').querySelector<HTMLElement>(`[data-k="${key}"]`)?.focus({ preventScroll: true });
+
+  function drawTable(v: View, changed: string[]) {
+    const today = todayVn();
+    const sticky = 'sticky left-0 z-10 border-r border-rule bg-paper-2 px-2 py-2 align-top text-xs font-bold whitespace-pre-line';
+    const corner = el('th', `${sticky} w-24`, 'Ca làm việc');
+    corner.scope = 'col';
+    const head = el('tr', '', corner);
+    DAY_NAMES.forEach((name, day) => {
+      const isToday = dmyOf(v, day) === today;
+      const extra = isPast(v, day) ? '\nĐã qua' : isToday ? '\n📍 Hôm nay' : '';
+      const th = el('th', `whitespace-pre-line border-b border-r border-rule px-2 py-2 align-top text-xs font-bold last:border-r-0 ${isToday ? 'bg-amber-400 text-stone-950' : 'bg-paper-2'}`, (v.inputs.week.headers[day + 1] || name) + extra);
+      th.scope = 'col';
+      head.append(th);
+    });
+    const staff = staffOf(v);
+    const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#wz-body [data-k]')?.dataset.k;
+    byId('wz-head').replaceChildren(head);
+    byId('wz-body').replaceChildren(
+      ...SHIFT_NAMES.map((name, shift) => {
+        const th = el('th', sticky, name);
+        th.scope = 'row';
+        const cells = DAY_NAMES.map((_, day) => {
+          const key = `${shift}_${day}`;
+          return el('td', 'h-px border-r border-rule p-1 align-top last:border-r-0', drawCell(v, key, staff, changed.includes(key)));
+        });
+        return el('tr', 'border-t border-rule', th, ...cells);
+      }),
+    );
+    if (focused) focusCell(focused);
+  }
+
+  function drawPeople(v: View) {
+    byId('wz-people').replaceChildren(
+      ...v.check.thong_ke.map(([name, role, total, detail]) =>
+        el(
+          'li',
+          `rounded-xl border px-3 py-2 text-sm ${total.startsWith('0 ca') ? 'border-amber-500/60 bg-amber-400/15' : 'border-rule bg-paper'}`,
+          el('div', 'flex flex-wrap items-baseline justify-between gap-x-2', el('span', 'font-semibold', name), el('span', 'font-bold', total)),
+          el('p', 'text-xs text-muted', [role, detail].filter(Boolean).join(' • ')),
+        ),
+      ),
+    );
+    const inside = new Set(staffOf(v).flatMap((p) => p.keys));
+    const out = (data?.active ?? [])
+      .filter((s) => plain(s.cheDoTrucCa) !== 'khong truc ca' && ![s.tenHienThi, s.bietDanh, s.hoTen].map(plain).some((n) => n && inside.has(n)))
+      .map((s) => s.tenHienThi || s.hoTen);
+    byId('wz-left-out').textContent = out.length ? `Không có trong lượt xếp này: ${out.join(', ')}. Thường do hồ sơ thiếu cả Email lẫn SĐT.` : '';
+  }
+
+  /** Cảnh báo còn lại của đúng bản đang hiện. Rỗng là lịch đạt. */
+  const problems = (v: View) => [...noteLines(v.check.canh_bao), ...v.notes].filter((line) => !line.startsWith('✅'));
+
+  function drawView() {
+    byId('wz-view').hidden = !view;
+    if (!view) return;
+    const v = view;
+    const changed = diffs(v);
+    const hand = edited(v).length;
+    const week = v.inputs.week.key;
+    byId('wz-title').textContent = [v.inputs.week.label, v.madeBy].filter(Boolean).join(' • ');
+    const summary = v.inputs.onSheet.empty
+      ? `🆕 Hệ thống chưa có lịch nào. Lưu xong, nhân viên sẽ thấy lịch tuần ${week}.`
+      : !sameWeek(v)
+        ? `🆕 Cả bảng là lịch mới của tuần ${week}. Nhân viên hiện đang xem lịch tuần ${v.inputs.onSheet.key || 'cũ'}.`
+        : changed.length
+          ? `🔄 Khác ${changed.length} ô so với lịch nhân viên đang xem: ô viền xanh đứt nét, có ghi người đang có.`
+          : '✅ Giống hệt lịch đang có, không cần lưu.';
+    notice(byId('wz-sum'), v.inputs.autoRerunSaturday ? `${summary}\n⏰ ${SATURDAY}` : summary, v.inputs.autoRerunSaturday ? 'warn' : 'info');
+    byId('wz-key-diff').hidden = !sameWeek(v);
+    const left = problems(v);
+    notice(byId('wz-warn'), left.join('\n') || v.check.canh_bao, v.check.coCanhBaoNang ? 'error' : left.length ? 'warn' : 'ok');
+    drawTable(v, changed);
+    drawPeople(v);
+
+    const locked = Boolean(busy || working);
+    saveBtn.textContent = busy ? '⏳ Đang chờ máy chủ...' : `💾 Lưu lịch ${v.inputs.week.isNext ? 'TUẦN TỚI' : 'TUẦN NÀY'}`;
+    saveBtn.disabled = locked || !needsSave();
+    byId('wz-past').hidden = !pastDiffs(v).length;
+    byId('wz-reset').hidden = !hand;
+    byId('wz-bar-note').textContent = [hand ? `Bạn đã sửa tay ${hand} ô.` : '', needsSave() ? 'Chưa lưu, nhân viên chưa thấy.' : ''].filter(Boolean).join(' ');
+    for (const id of ['wz-past', 'wz-reset', 'wz-close']) byId<HTMLButtonElement>(id).disabled = locked;
+  }
+
+  /* ---------- Sửa tay 1 ô ---------- */
+
+  function setLines(key: string, lines: string[]): boolean {
+    if (lines.length > MAX_LINES || lines.join('\n').length > MAX_CHARS) {
+      notice(byId('wz-cell-msg'), `Ô này đã đầy: tối đa ${MAX_LINES} dòng, ${MAX_CHARS} chữ.`);
+      return false;
+    }
+    notice(byId('wz-cell-msg'), '');
+    const cells = copy(view!.cells);
+    const [shift, day] = spot(key);
+    cells[shift][day] = lines.join('\n');
+    setCells(cells);
+    return true;
+  }
+
+  function openCell(key: string) {
+    if (busy || working || !view) return;
+    open = key;
+    typed.value = '';
+    notice(byId('wz-cell-msg'), '');
+    drawEditor();
+    cellBox.showModal();
+  }
+
+  function drawEditor() {
+    if (!open || !view) return;
+    const v = view;
+    const key = open;
+    const lines = at(v.cells, key);
+    const staff = staffOf(v);
+    byId('wz-cell-title').textContent = `Ca ${cellName(key)} ${dmyOf(v, spot(key)[1])}`;
+    byId('wz-cell-note').textContent = sameWeek(v) ? `Lịch nhân viên đang xem: ${names(at(v.inputs.onSheet.cells, key))}` : '';
+    byId<HTMLButtonElement>('wz-undo').disabled = same(v.cells, v.made, key);
+
+    const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#wz-cell [data-k]')?.dataset.k;
+    byId('wz-in').replaceChildren(
+      ...lines.map((line, i) => {
+        const mark = markOf(whoIs(staff, line), key);
+        const chip = button(`${line}${mark ? ` ${mark} ${markWord(mark)}` : ''}  ✕`, () => setLines(key, at(view!.cells, key).filter((_, n) => n !== i)), `${pillClass} !text-sm ${mark ? '!border-red-500' : ''}`);
+        chip.dataset.k = `in-${i}`;
+        chip.setAttribute('aria-label', `Bỏ ${bare(line)} khỏi ca này`);
+        return chip;
+      }),
+    );
+    if (!lines.length) byId('wz-in').append(el('span', 'text-sm text-muted', 'Chưa có ai.'));
+    byId('wz-names').replaceChildren(
+      ...staff.map((person) => {
+        const isIn = (line: string) => person.keys.includes(nameInCell(line));
+        const inside = lines.some(isIn);
+        const mark = markOf(person, key);
+        const node = button(
+          [person.name, mark && `${mark} ${markWord(mark)}`].filter(Boolean).join(' '),
+          () => {
+            const now = at(view!.cells, key);
+            const without = now.filter((l) => !isIn(l));
+            setLines(key, without.length < now.length ? without : [...now, person.line]);
+          },
+          `cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${inside ? 'border-amber-500 bg-amber-400 text-stone-950' : `bg-paper text-ink hover:border-amber-400 ${mark ? 'border-red-500' : 'border-rule'}`}`,
+        );
+        node.dataset.k = `p-${person.name}`;
+        node.setAttribute('aria-pressed', String(inside));
+        return node;
+      }),
+    );
+    if (focused) (cellBox.querySelector<HTMLElement>(`[data-k="${CSS.escape(focused)}"]`) ?? byId('wz-done')).focus({ preventScroll: true });
+  }
+
+  /** Dòng đang gõ dở luôn được đưa vào ô, kể cả khi đóng hộp bằng ESC. Trả false khi ô đã đầy. */
+  function takeTyped(): boolean {
+    const lines = typedLines(typed.value);
+    if (!open || !view || !lines.length) return true;
+    if (!setLines(open, [...at(view.cells, open), ...lines])) return false;
+    typed.value = '';
+    return true;
+  }
+
+  byId('wz-free').addEventListener('submit', (e) => {
+    e.preventDefault();
+    takeTyped();
+  });
+  byId('wz-done').addEventListener('click', () => takeTyped() && cellBox.close());
+  byId('wz-undo').addEventListener('click', () => view && setLines(open, at(view.made, open)));
+  cellBox.addEventListener('cancel', (e) => !takeTyped() && e.preventDefault());
+  cellBox.addEventListener('close', () => {
+    const key = open;
+    open = typed.value = '';
+    if (key) focusCell(key);
+  });
+
+  /* ---------- Lưu ---------- */
+
+  /** Hậu quả của lần lưu này, viết bằng lời thường. */
+  function consequences(v: View): string {
+    const { onSheet, week, autoRerunSaturday } = v.inputs;
+    const past = pastDiffs(v).length;
+    const left = problems(v);
+    return [
+      onSheet.empty
+        ? ''
+        : sameWeek(v)
+          ? `• ${diffs(v).length} ô trong lịch nhân viên đang xem sẽ đổi theo bản này. Bảng cũ được cất lại.`
+          : `• Hệ thống chỉ có 1 bảng lịch: bảng tuần ${onSheet.key || 'cũ'} mà nhân viên đang xem sẽ được thay bằng tuần ${week.key}. Bảng cũ được cất lại.`,
+      '• Lưu không gửi Email cho ai. Nhân viên thấy lịch mới sau 1 đến 2 phút.',
+      past ? `• Có ${past} ô của ngày đã qua bị đổi, ngày công của những ngày đó cũng đổi theo.` : '',
+      autoRerunSaturday ? `• ⏰ ${SATURDAY}` : '',
+      left.length ? `\nCòn cảnh báo:\n${left.join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  const cellsOf = (now: AdminData): string[][] => (now.lich?.bangCa ?? []).map((row: string[]) => row.slice(1, 8));
+
+  /** Trả true khi đã lưu. false = dữ liệu vừa đổi, chưa ghi gì, bản xem trước đã được kiểm tra lại để Admin xem. */
+  async function push(): Promise<boolean> {
+    const v = view!;
+    try {
+      const reply = await writeSchedule(
+        'adminSaveSchedule',
+        { weekKey: v.inputs.week.key, cells: v.cells, seen: v.inputs.seen, source: v.source, aiRunId: v.aiRunId, edited: edited(v).length > 0 },
+        {
+          doing: 'Đang cất bảng cũ và lưu lịch mới, có thể mất 20 đến 60 giây. Cứ để cửa sổ này mở.',
+          landed: (now) => weekKey(now.lich?.kyLich) === v.inputs.week.key && KEYS.every((key) => same(cellsOf(now), v.cells, key)),
+        },
+      );
+      view = null;
+      draw();
+      say(...savedNote(`${reply.message || 'Đã lưu bảng lịch.'} Không gửi Email cho ai.`, reply.warnings));
+      return true;
+    } catch (err) {
+      if (!data || !view) throw err; // Trang vừa khóa: không vẽ gì lên màn hình
+      const { code, inputs, changed = [] }: Record<string, any> = err instanceof ScheduleError ? err.data : {};
+      if (!inputs || (code !== 'SCHEDULE_CHANGED' && code !== 'INPUT_CHANGED')) {
+        say(errorText(err));
+        throw err;
+      }
+      view.inputs = inputs;
+      setCells(view.cells);
+      const again = button('⚡ Xếp lại từ dữ liệu mới', () => beforeRun(true, () => void work('Đang xếp lịch...', (alive) => compute(inputs, alive))));
+      say(
+        `Chưa lưu gì, vì vừa có thay đổi ở: ${(changed as InputPart[]).map((c) => PART_NAMES[c] ?? c).join(', ')}. Bản xem trước vẫn còn và đã được kiểm tra lại với dữ liệu mới. Xem lại rồi bấm Lưu, hoặc xếp lại từ đầu.`,
+        'warn',
+        again,
+      );
+      return false;
+    }
+  }
+
+  /** Hỏi lại đúng 1 lần rồi lưu. Dùng chung cho nút Lưu và hộp "Lưu rồi thoát?". Không lưu được hoặc bấm quay lại thì ném lỗi. */
+  function save(): Promise<void> {
+    if (!view || !needsSave()) return Promise.resolve();
+    const table = unsavedFeeds('table');
+    if (table.length) {
+      const text = `Còn phần sửa dở ở ${table.join(', ')}. Lưu cả tuần sẽ thay bảng đó, nên hãy lưu hoặc bỏ phần sửa dở ấy trước.`;
+      say(text, 'warn');
+      return Promise.reject(new Error(text));
+    }
+    if (busy || working) return Promise.reject(new Error('Đang làm một việc khác. Vui lòng chờ xong rồi bấm lại.'));
+    const v = view;
+    return new Promise((resolve, reject) => {
+      let failed = 'Chưa lưu lịch, bản xem trước vẫn còn.';
+      let saved = false;
+      askAgain({
+        title: `Lưu lịch tuần ${v.inputs.week.key}?`,
+        text: consequences(v),
+        yes: '💾 Có, lưu lịch này',
+        no: 'Không, xem lại',
+        doing: '⏳ Đang lưu, có thể mất 20 đến 60 giây...',
+        run: async () => {
+          saved = await push();
+          if (!saved) failed = 'Chưa lưu lịch vì dữ liệu vừa đổi. Chọn ở lại để xem lại bản xem trước rồi lưu.';
+        },
+        onError: say,
+      });
+      byId('wc-ask').addEventListener('close', () => (saved ? resolve() : reject(new Error(failed))), { once: true });
+    });
+  }
+
+  const dropView = () => {
+    view = null;
+    say('');
+    draw();
+  };
+
+  saveBtn.addEventListener('click', () => void save().catch(() => {})); // Câu báo đã hiện trên khung
+  document.querySelectorAll<HTMLElement>('[data-wz-smart]').forEach((b) => b.addEventListener('click', () => runSmart(b.dataset.wzSmart as WeekTarget)));
+  document.querySelectorAll<HTMLElement>('[data-wz-ai]').forEach((b) => b.addEventListener('click', () => startAi(b.dataset.wzAi as WeekTarget)));
+  byId('wz-reset').addEventListener('click', () => view && setCells(copy(view.made)));
+  byId('wz-past').addEventListener('click', () => {
+    if (!view) return;
+    const cells = copy(view.cells);
+    for (const [shift, day] of pastDiffs(view).map(spot)) cells[shift][day] = view.inputs.onSheet.cells[shift][day];
+    setCells(cells);
+  });
+  byId('wz-close').addEventListener('click', () => {
+    const lost = edited(view).length;
+    if (!lost) return dropView();
+    askAgain({
+      title: 'Bỏ bản xem trước này?',
+      text: `${lost} ô bạn sửa tay sẽ mất. Lịch nhân viên đang xem không đổi.`,
+      yes: 'Có, bỏ',
+      no: 'Không, giữ lại',
+      run: async () => dropView(),
+      onError: say,
+    });
+  });
+
+  trackChanges({
+    label: 'lịch cả tuần đang xem trước',
+    isDirty: () => needsSave() || Boolean(open && typed.value.trim()),
+    save,
+  });
+
+  /* ---------- Vẽ lại ---------- */
+
+  function drawButtons() {
+    const next = weekKey(data?.khungDangKy?.tuanToi?.khoaTuan).split(' đến ').filter(Boolean);
+    const weekBefore = (dmy: string) => {
+      const [d, m, y] = dmy.split('/').map(Number);
+      return new Date(Date.UTC(y, m - 1, d - 7)).toLocaleDateString('en-GB', { timeZone: 'UTC' });
+    };
+    const days = { next, this: next.map(weekBefore) };
+    document.querySelectorAll<HTMLElement>('[data-wz-days]').forEach((s) => (s.textContent = days[s.dataset.wzDays as WeekTarget].map((d) => d.slice(0, 5)).join(' đến ')));
+    const locked = Boolean(busy || working);
+    document.querySelectorAll<HTMLButtonElement>('[data-wz-smart]').forEach((b) => (b.disabled = locked));
+    document.querySelectorAll<HTMLButtonElement>('[data-wz-ai]').forEach((b) => (b.disabled = locked || aiWorking(ai)));
+  }
+
+  function draw() {
+    if (!data) return;
+    const doing = busy || working;
+    notice(byId('wz-busy'), doing && `⏳ ${doing}`, 'info');
+    drawButtons();
+    drawAi();
+    drawView();
+    drawEditor();
+  }
+
+  function clear() {
+    round++;
+    clearTimeout(timer);
+    data = view = ai = null;
+    polling = false;
+    misses = 0;
+    working = watching = open = typed.value = '';
+    for (const id of ['wz-head', 'wz-body', 'wz-people', 'wz-in', 'wz-names']) byId(id).replaceChildren();
+    for (const id of ['wz-title', 'wz-left-out', 'wz-cell-title', 'wz-cell-note']) byId(id).textContent = '';
+    for (const id of ['wz-busy', 'wz-ai', 'wz-msg', 'wz-sum', 'wz-warn', 'wz-cell-msg']) notice(byId(id), '');
+    byId('wz-view').hidden = true;
+    cellBox.close();
+  }
+
+  // Mở phần này ra mới hỏi xem có lượt Đa AI nào đang chạy hay vừa xong, kể cả lượt bấm từ lần mở trang trước
+  let shown = false;
+  const firstLook = () => {
+    if (shown && data && !ai && !misses) void poll();
+  };
+  new IntersectionObserver((list) => {
+    shown = list.some((x) => x.isIntersecting);
+    firstLook();
+  }).observe(byId('wz-box'));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && (aiWorking(ai) || (shown && !ai))) void poll();
+  });
+
+  onSchedule((state) => {
+    busy = state.busy;
+    if (!state.data) return clear();
+    data = state.data;
+    draw();
+    firstLook();
+  });
+</script>
