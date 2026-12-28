@@ -156,6 +156,8 @@ const { BASE_URL } = import.meta.env;
 </Layout>
 
 <script>
+  import { clearWorkcalAccess, saveWorkcalKeys } from '../utils/workcal-edge-client';
+
   const QL_TOKEN_KEY = 'itsme-ql-token-v1';
   const QL_ROLE_KEY = 'itsme-ql-role-v1';
   const QL_CACHE_KEY = 'itsme-ql-workspace-cache-v1';
@@ -200,6 +202,7 @@ const { BASE_URL } = import.meta.env;
         localStorage.removeItem(QL_TOKEN_KEY);
         localStorage.removeItem(QL_ROLE_KEY);
         localStorage.removeItem(QL_CACHE_KEY);
+        clearWorkcalAccess();
       }
       workspaceSec.classList.add('hidden');
       loginScreen.classList.remove('hidden');
@@ -285,6 +288,7 @@ const { BASE_URL } = import.meta.env;
         // Lưu dài hạn trong localStorage (token hiệu lực 365 ngày!) — không bao giờ hỏi lại hàng ngày!
         localStorage.setItem(QL_TOKEN_KEY, token);
         localStorage.setItem(QL_ROLE_KEY, role);
+        saveWorkcalKeys(data);
         if (data.workspace) saveCachedWorkspace(data.workspace);
         showUnlocked(data.workspace);
         toast('✅ Đã mở khóa Quầy /ql & lưu đăng nhập dài hạn trên máy này!');

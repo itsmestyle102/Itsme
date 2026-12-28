@@ -66,6 +66,7 @@
 - **Tìm kiếm & Tracking hành vi:** `src/utils/smart-search.ts` (241 dòng, 11.7 KB), `style-suggest.ts` (95 dòng, 3.7 KB), `track.ts` (45 dòng, 2.2 KB). Backend tương ứng nằm ở **`../Google-Apps-Script/07_marketing_and_analytics.gs`**: `statsCounterHits_` (dòng `344`), `saveTrackEvents_` (dòng `500`), `buildAnalyticsSummary_` (dòng `569`).
 - `src/utils/readable-copy.ts` (320 dòng, 9.6 KB) — Chuẩn hóa chống ngắt đôi từ ghép tiếng Việt.
 - `src/utils/shirt-recolor-engine.ts` (964 dòng, 36.2 KB) — Engine đổi màu vải áo trên Canvas.
+- `src/utils/workcal-edge-client.ts` (10 KB) — Đọc gói lịch làm việc & nhân sự mã hóa từ R2, giải mã trong trình duyệt, tự chuyển sang Apps Script khi R2 lỗi. `readCachedWorkcal` (hiện ngay) → `loadWorkcal` (bản mới); `saveWorkcalKeys` sau khi đăng nhập, `clearWorkcalAccess` khi đăng xuất.
 - `src/utils/cdn-failover.ts` (667 dòng, 27.9 KB) & `cdn-health.ts` (92 dòng, 3.5 KB) — Tự chuyển nguồn ảnh 3 CDN (R2 / Cloudinary / Drive).
 - `src/utils/survey-schedule.ts` (393 dòng, 15.2 KB), `birthday.ts` (29 dòng), `birthday-alert.ts` (75 dòng).
 - `src/utils/dblclick-reset.ts` (116 dòng, 3.9 KB — double-click/double-tap reset thanh trượt), `pins.ts` (29 dòng), `store-contact.mjs` (28 dòng), `qr-print.ts` (611 dòng, 21 KB), `email-media.ts` (271 dòng, 10.8 KB), `url.ts` (300 dòng, 11.9 KB), `seo-keywords.ts` (149 dòng, 5.2 KB), `categories.ts`, `slug.ts`, `sort.ts`, `sub-pics.mjs`.

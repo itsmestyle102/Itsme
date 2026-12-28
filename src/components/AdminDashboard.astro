@@ -4403,6 +4403,7 @@ const catalogItems = sortGalleryNewestFirst(
     tierLabel,
   } from '../utils/cdn-failover';
   import { checkPlatform, isOwnConnectionAlive, type PlatformCheck } from '../utils/cdn-health';
+  import { clearWorkcalAccess, saveWorkcalKeys } from '../utils/workcal-edge-client';
   import {
     autoClassifySeoKeywords,
     flattenSeoKeywordTiers,
@@ -4769,6 +4770,7 @@ const catalogItems = sortGalleryNewestFirst(
             inMemoryEdgeKey = pw;
             localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
             sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+            saveWorkcalKeys(data);
             if (data.adminHeartEmail) localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail);
             cleanup();
             resolve(adminToken);
@@ -4847,6 +4849,7 @@ const catalogItems = sortGalleryNewestFirst(
       localStorage.removeItem(ADMIN_EMAIL_KEY);
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       sessionStorage.removeItem(ADMIN_STATE_CACHE_KEY);
+      clearWorkcalAccess();
       stopPcAutoPoll();
       dashboard.classList.add('hidden');
       loginScreen.classList.remove('hidden');
@@ -4908,6 +4911,7 @@ const catalogItems = sortGalleryNewestFirst(
         inMemoryEdgeKey = pw;
         localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
         sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+        saveWorkcalKeys(data);
         if (data.adminHeartEmail) localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail);
         showUnlocked(data.state, false);
         toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
