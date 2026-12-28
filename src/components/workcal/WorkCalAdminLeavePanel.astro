@@ -1,0 +1,286 @@
+---
+/**
+ * Hộp duyệt đơn nghỉ (nghỉ vượt định mức và nghỉ xa) ở /lich-lam-viec?mode=admin, phần "Xếp lịch & duyệt nghỉ".
+ * Duyệt là 1 chạm, nút ghi rõ có gửi Email hay không. Từ chối, đổi ý với đơn đã xử lý thì hỏi lại 1 lần.
+ * Chưa rõ đã lưu thì cất nguyên nội dung vừa gửi vào `unsure`: bấm lại là gửi đúng nội dung đó, máy chủ không gửi Email lần hai.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+---
+
+<section id="wl-box" class="adm-box adm-bar-emerald w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        🌴 Duyệt đơn&nbsp;nghỉ
+        <AdminTooltip
+          align="left"
+          vi="Đơn nghỉ quá định mức và đơn nghỉ xa của nhân sự nằm ở đây. Bấm Duyệt là lưu ngay, bấm Từ chối thì hỏi lại 1 lần. Hai việc này gửi 1 Email báo kết quả cho nhân sự nếu đơn có Email và mục tự gửi kết quả đang bật; chữ trên nút cho biết có gửi hay không. Duyệt xong lịch không tự đổi: ai đang có tên trong ca xin nghỉ thì bạn đổi người ở bảng xếp lịch."
+          en="Over-quota and advance leave requests. Approve saves at once; Reject asks once more. Both send one result email when the request has an address and automatic result emails are on; the button says so. Approving never changes the schedule: swap people in the scheduling table yourself."
+        />
+      </h2>
+      <p class="text-xs text-muted">Đơn trong định&nbsp;mức thì không cần duyệt.</p>
+    </div>
+  </div>
+
+  <div id="wl-busy" class="mb-4" role="status" hidden></div>
+  <div id="wl-msg" class="mb-4 scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <div id="wl-tabs" role="group" aria-label="Chọn nhóm đơn nghỉ" class="flex flex-wrap items-center gap-2"></div>
+    <AdminTooltip
+      align="right"
+      vi="Chờ duyệt: cần bạn quyết định. Đã xử lý: đơn đã duyệt hoặc đã từ chối, vẫn đổi ý được cho tới khi tuần đó qua. Trong định mức: nhân sự báo nghỉ trước, không cần duyệt. Tuần đã qua: chỉ để xem lại."
+      en="Waiting: needs your decision. Decided: approved or rejected, can still be changed until that week is over. Within quota: advance notice, no approval needed. Past weeks: read only."
+    />
+  </div>
+  <div id="wl-list" class="grid gap-3 lg:grid-cols-2"></div>
+</section>
+
+<script>
+  import { DAY_NAMES, SHIFT_NAMES, ScheduleError, leaveIndex, onSchedule, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { mergeFresh, nameInCell, plain } from '../../utils/workcal/page-store';
+  import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, type Tone } from '../../utils/workcal/ui';
+
+  type Leave = Record<string, any>;
+  type Decision = 'approve' | 'reject' | 'pending';
+  interface Payload extends Record<string, unknown> {
+    requestId: string;
+    decision: Decision;
+    note: string;
+    seenStatus: string;
+    seenShifts: string;
+  }
+
+  const CODES: Record<Decision, string> = { approve: 'CO', reject: 'KHONG', pending: 'CHO_DUYET' };
+  const STATUS: Record<string, [text: string, look: string]> = {
+    CHO_DUYET: ['⏳ Chờ duyệt', 'border-amber-500 bg-amber-400/25'],
+    CO: ['✅ Đã duyệt', 'border-emerald-500 bg-emerald-500/20'],
+    KHONG: ['✕ Đã từ chối', 'border-red-500 bg-red-500/15'],
+    TRONG_DM: ['Trong định mức', 'border-rule bg-paper'],
+  };
+  /** Máy chủ không ghi gì và đơn đã khác lúc bấm: gửi lại nội dung cũ là vô ích, phải xem lại đơn. */
+  const STALE = ['ALREADY_DECIDED', 'LEAVE_CHANGED', 'PAST_WEEK', 'NOT_FOUND', 'DUPLICATE_ID', 'INVALID'];
+  const GROUPS: [name: string, empty: string, has: (d: Leave) => boolean][] = [
+    ['Chờ duyệt', '✅ Không có đơn nghỉ nào đang chờ bạn duyệt.', (d) => !d.daQuaTuan && d.duyetCode === 'CHO_DUYET'],
+    ['Đã xử lý', 'Chưa có đơn nào đã duyệt hoặc đã từ chối cho tuần này và các tuần tới.', (d) => !d.daQuaTuan && (d.duyetCode === 'CO' || d.duyetCode === 'KHONG')],
+    ['Trong định mức', 'Không có đơn nghỉ xa nào trong định mức.', (d) => !d.daQuaTuan && d.duyetCode === 'TRONG_DM'],
+    ['Tuần đã qua', 'Không có đơn của tuần đã qua.', (d) => Boolean(d.daQuaTuan)],
+  ];
+  const PAST = 3;
+  const MAX_SHOWN = 60;
+
+  let data: AdminData | null = null;
+  let busy = '';
+  let group = 0;
+  /** Đơn đang gửi lệnh, để đổi chữ trên đúng thẻ đó. */
+  let acting = '';
+  const unsure = new Map<string, Payload>();
+
+  const allLeaves = (d = data): Leave[] => d?.quanLy?.dangKyNghi?.dsDonNghiTruoc ?? [];
+  const leaveById = (id: string, d = data) => allLeaves(d).find((x) => x.id === id);
+
+  function say(text: string, tone?: Tone) {
+    notice(byId('wl-msg'), text, tone);
+    if (text) byId('wl-msg').scrollIntoView({ block: 'nearest' });
+  }
+
+  const willMail = (don: Leave) => String(don.email || '').includes('@') && data?.quanLy?.quyTac?.emailKhan?.tuDongGuiKetQuaNV !== false;
+  const mailLine = (don: Leave) =>
+    willMail(don)
+      ? `✉️ Duyệt hoặc từ chối sẽ gửi ngay 1 Email báo kết quả tới ${don.email}.`
+      : String(don.email || '').includes('@')
+        ? 'Không gửi Email: mục tự gửi kết quả cho nhân sự đang tắt.'
+        : 'Không gửi Email: đơn này không có địa chỉ Email. Bạn nhớ nhắn cho nhân sự.';
+
+  /** Ca xin nghỉ mà người này vẫn đang có tên trên bảng lịch của đúng tuần đó. */
+  function stillScheduled(don: Leave): string {
+    if (!data || !weekKey(don.khoaTuan) || weekKey(don.khoaTuan) !== weekKey(data.lich?.kyLich)) return '';
+    const name = plain(don.tenHienThi);
+    const found: string[] = [];
+    DAY_NAMES.forEach((day, d) =>
+      SHIFT_NAMES.forEach((shift, s) => {
+        const asked = String(don.bit21 || '')[leaveIndex(s, d)] === '1';
+        if (asked && String(data!.lich.bangCa?.[s]?.[d + 1] ?? '').split('\n').some((line) => nameInCell(line) === name)) found.push(`${shift} ${day}`);
+      }),
+    );
+    return found.join(', ');
+  }
+
+  async function decide(don: Leave, decision: Decision, note = ''): Promise<void> {
+    const before = unsure.get(don.id);
+    const payload: Payload = before?.decision === decision ? before : { requestId: don.id, decision, note, seenStatus: don.duyetCode, seenShifts: don.bit21 };
+    const code = CODES[decision];
+    const mail = decision !== 'pending' && willMail(don);
+    say('');
+    acting = don.id;
+    try {
+      const reply = await writeSchedule('adminDecideLeave', payload, {
+        doing: `Đang lưu quyết định cho đơn nghỉ của ${don.tenHienThi}, có thể mất 10 đến 40 giây. Cứ để cửa sổ này mở.`,
+        landed: (now) => leaveById(don.id, now)?.duyetCode === code,
+      });
+      unsure.delete(don.id);
+      if (!reply.hasFresh) patchLeave(don.id, code);
+      const lines = [`✅ ${reply.message || 'Đã lưu quyết định.'}`, ...reply.warnings.map((w) => `⚠️ ${w}`)];
+      if (mail && !reply.unchanged) {
+        if (reply.emailSent === false) lines.push(`⚠️ Email báo kết quả chưa gửi được. Bạn nhắn trực tiếp cho ${don.tenHienThi} nhé.`);
+        if (reply.emailSent === undefined) lines.push(`Chưa rõ Email báo kết quả đã gửi hay chưa. Nếu cần chắc chắn, bạn nhắn thêm cho ${don.tenHienThi}.`);
+      }
+      const shifts = decision === 'approve' ? stillScheduled(leaveById(don.id) ?? don) : '';
+      if (shifts) lines.push(`⚠️ ${don.tenHienThi} vẫn đang có tên ở: ${shifts}. Đổi người ở bảng xếp lịch bên dưới.`);
+      say(lines.join('\n'), lines.length > 1 ? 'warn' : 'ok');
+    } catch (err) {
+      if (!data) throw err; // Trang vừa khóa: không vẽ gì lên màn hình
+      const info = err instanceof ScheduleError ? err.data : {};
+      if (info.maybeSaved) unsure.set(don.id, payload);
+      if (!STALE.includes(info.code)) throw err;
+      unsure.delete(don.id);
+      if (!info.fresh) void rereadSchedule().catch(() => {});
+      say([errorText(err), info.current?.ghiChuQL].filter(Boolean).join('\n'), 'warn');
+    } finally {
+      acting = '';
+      draw();
+    }
+  }
+
+  /** Máy chủ không kịp trả danh sách mới: sửa tạm đơn đang hiện, bản thật tới sau sẽ thay. */
+  function patchLeave(id: string, code: string) {
+    const list = data?.quanLy?.dangKyNghi;
+    if (!list) return;
+    const dsDonNghiTruoc = allLeaves().map((d) => (d.id === id ? { ...d, duyetCode: code } : d));
+    mergeFresh({ quanLy: { dangKyNghi: { ...list, dsDonNghiTruoc, soDonChoDuyet: dsDonNghiTruoc.filter(GROUPS[0][2]).length } } });
+  }
+
+  function ask(don: Leave, decision: Decision) {
+    const changing = don.duyetCode === 'CO' || don.duyetCode === 'KHONG';
+    const old = unsure.get(don.id);
+    const note = el('input', inputClass);
+    note.maxLength = 300;
+    note.placeholder = 'Không bắt buộc, ví dụ: hôm đó đông khách, bạn đổi sang thứ Ba giúp nhé';
+    const freeze = () => {
+      const sent = unsure.get(don.id);
+      if (sent?.decision !== decision) return;
+      note.value = sent.note;
+      note.disabled = true; // Bấm lại phải gửi đúng nội dung lần trước
+    };
+    if (old) freeze();
+    const mail = decision === 'pending'
+      ? 'Việc này không gửi Email.'
+      : willMail(don)
+        ? `Hệ thống gửi ngay ${changing ? 'thêm ' : ''}1 Email báo kết quả kèm lời nhắn tới ${don.email}. Email đã gửi thì không lấy lại được.`
+        : mailLine(don);
+    const what = {
+      approve: ['Đổi sang duyệt', `${don.tenHienThi} được nghỉ các ca: ${don.tomTatCa}. Lịch không tự đổi, bạn đổi người ở bảng xếp lịch nếu cần.`],
+      reject: [
+        'Từ chối',
+        don.vuotDinhMuc
+          ? `${don.tenHienThi} xin nghỉ các ca: ${don.tomTatCa}. Từ chối thì người này chỉ được nghỉ trong định mức, phần nghỉ vượt vẫn có thể bị xếp ca.`
+          : `${don.tenHienThi} không được nghỉ các ca: ${don.tomTatCa}. Khi xếp lịch, hệ thống có thể xếp người này vào các ca đó.`,
+      ],
+      pending: ['Đưa về chờ duyệt', `Đơn của ${don.tenHienThi} quay lại danh sách chờ duyệt.`],
+    }[decision];
+    askAgain({
+      title: `${what[0]} đơn nghỉ của ${don.tenHienThi}?`,
+      text: `Tuần ${don.khoaTuan}.\n${what[1]}\n${mail}`,
+      body: decision === 'pending' ? undefined : el('label', 'block space-y-1.5 text-sm font-semibold', 'Lời nhắn cho nhân sự', note),
+      yes: { approve: '✅ Duyệt đơn này', reject: '✕ Từ chối đơn này', pending: '⏳ Đưa về chờ duyệt' }[decision],
+      doing: '⏳ Đang lưu, có thể mất 10 đến 40 giây...',
+      run: async () => {
+        try {
+          await decide(don, decision, note.value.trim());
+        } finally {
+          freeze();
+        }
+      },
+      onError: (text) => data && say(text),
+    });
+  }
+
+  function card(don: Leave): HTMLElement {
+    const [status, look] = STATUS[don.duyetCode] ?? [String(don.duyetNhan || ''), 'border-rule bg-paper'];
+    const chip = (text: string, tone: string) => el('span', `rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tone}`, text);
+    const row = (label: string, text: unknown) => (text ? [el('p', 'break-words text-sm', el('span', 'text-muted', `${label}: `), String(text))] : []);
+    const big = pillClass + ' !px-4 !py-2 !text-sm';
+    const open = !don.daQuaTuan;
+    const approve = () => (don.duyetCode === 'CHO_DUYET' ? void decide(don, 'approve').catch((err) => data && say(errorText(err))) : ask(don, 'approve'));
+    const actions = !open
+      ? []
+      : [
+          ...(don.duyetCode === 'CHO_DUYET' || don.duyetCode === 'KHONG'
+            ? [button(acting === don.id ? '⏳ Đang lưu...' : don.duyetCode === 'KHONG' ? 'Đổi sang duyệt' : willMail(don) ? '✅ Duyệt và gửi Email' : '✅ Duyệt, không gửi Email', approve, don.duyetCode === 'KHONG' ? big : mainClass)]
+            : []),
+          ...(don.duyetCode === 'KHONG' ? [] : [button(don.duyetCode === 'CO' ? 'Đổi sang từ chối' : '✕ Từ chối', () => ask(don, 'reject'), big)]),
+          ...(don.duyetCode === 'CO' || don.duyetCode === 'KHONG' ? [button('Đưa về chờ duyệt', () => ask(don, 'pending'), big)] : []),
+        ];
+    actions.forEach((b) => (b.disabled = Boolean(busy)));
+    const shifts = open && don.duyetCode !== 'KHONG' ? stillScheduled(don) : '';
+    const node = el(
+      'article',
+      'min-w-0 space-y-2 rounded-xl border border-rule bg-paper p-3',
+      el(
+        'div',
+        'flex flex-wrap items-center gap-1.5',
+        el('h3', 'mr-1 text-base font-bold', don.tenHienThi),
+        chip(status, look),
+        ...(don.vuotDinhMuc ? [chip('Vượt định mức', 'border-red-500 bg-red-500/15')] : []),
+        ...(don.uuTienCao ? [chip('Ưu tiên cao', 'border-amber-500 bg-amber-400/25')] : []),
+      ),
+      ...row('Vị trí', don.viTri),
+      ...row('Tuần', don.khoaTuan),
+      ...row('Ca xin nghỉ', don.tomTatCa),
+      ...row('Số ngày nghỉ', don.soNgayText),
+      ...row('Lý do', don.lyDo),
+      ...row('Quản lý ghi', don.ghiChuQL),
+      ...(shifts ? [el('p', 'rounded-lg border border-amber-500/60 bg-amber-400/15 px-2.5 py-1.5 text-sm', `⚠️ Đang có tên trong lịch ở: ${shifts}.`)] : []),
+      ...(open ? [el('p', 'text-xs text-muted', mailLine(don))] : []),
+      ...(unsure.has(don.id) ? [el('p', 'text-sm font-semibold', 'Lần bấm trước chưa rõ đã lưu chưa. Bấm lại đúng nút đó để kiểm tra, không gửi Email hai lần.')] : []),
+      ...(actions.length ? [el('div', 'flex flex-wrap gap-2 pt-1', ...actions)] : []),
+    );
+    node.dataset.leave = don.id;
+    return node;
+  }
+
+  function draw() {
+    if (!data) return;
+    notice(byId('wl-busy'), busy && `⏳ ${busy}`, 'info');
+    const all = allLeaves();
+    byId('wl-tabs').replaceChildren(
+      ...GROUPS.map(([name, , has], i) => {
+        const tab = button(`${name} (${all.filter(has).length})`, () => ((group = i), draw()), `${pillClass} aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:text-stone-950`);
+        tab.setAttribute('aria-pressed', String(i === group));
+        tab.dataset.leaveTab = String(i);
+        return tab;
+      }),
+    );
+    const [, empty, has] = GROUPS[group];
+    const sortKey = (d: Leave) => weekKey(d.khoaTuan).slice(0, 10).split('/').reverse().join('');
+    let list = all.filter(has);
+    if (group === PAST) list = list.sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
+    const more = list.length - MAX_SHOWN;
+    byId('wl-list').replaceChildren(
+      ...list.slice(0, MAX_SHOWN).map(card),
+      ...(list.length ? [] : [el('p', 'text-sm text-muted lg:col-span-2', empty)]),
+      ...(more > 0 ? [el('p', 'text-sm text-muted lg:col-span-2', `Còn ${more} đơn nữa không hiện ở đây.`)] : []),
+    );
+  }
+
+  onSchedule((state) => {
+    data = state.data;
+    busy = state.busy;
+    if (!data) {
+      group = 0;
+      acting = '';
+      unsure.clear();
+      byId('wl-tabs').replaceChildren();
+      byId('wl-list').replaceChildren();
+      notice(byId('wl-busy'), '');
+      return notice(byId('wl-msg'), '');
+    }
+    // Đơn đã khác lúc bấm (đã lưu trễ, hoặc nơi khác xử lý): hết nghi ngờ, hiện đúng trạng thái mới
+    if (!busy) {
+      for (const [id, sent] of unsure) {
+        const now = leaveById(id);
+        if (now?.duyetCode !== sent.seenStatus || now.bit21 !== sent.seenShifts) unsure.delete(id);
+      }
+    }
+    draw();
+  });
+</script>

@@ -11,7 +11,9 @@ import AdminTooltip from '../components/AdminTooltip.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import StaffIdentityDialog from '../components/workcal/StaffIdentityDialog.astro';
 import WorkCalAdminHrPanel from '../components/workcal/WorkCalAdminHrPanel.astro';
+import WorkCalAdminLeavePanel from '../components/workcal/WorkCalAdminLeavePanel.astro';
 import WorkCalAdminSchedulePanel from '../components/workcal/WorkCalAdminSchedulePanel.astro';
+import WorkCalAdminTimesheetPanel from '../components/workcal/WorkCalAdminTimesheetPanel.astro';
 import WorkCalScheduleBoard from '../components/workcal/WorkCalScheduleBoard.astro';
 import WorkCalStaffAuditPanel from '../components/workcal/WorkCalStaffAuditPanel.astro';
 import WorkCalStaffPasswordDialog from '../components/workcal/WorkCalStaffPasswordDialog.astro';
@@ -151,15 +153,18 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           </div>
           <div role="group" aria-label="Chọn phần quản lý" class="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" data-wc-tab="lich" aria-pressed="true" class={tabClass}>🗓️ Lịch &amp; đăng&nbsp;ký nghỉ</button>
-            <button type="button" data-wc-tab="xep-lich" aria-pressed="false" class={tabClass}>🧩 Xếp&nbsp;lịch &amp; duyệt&nbsp;nghỉ</button>
+            <button type="button" data-wc-tab="xep-lich" aria-pressed="false" class={tabClass}>
+              🧩 Xếp&nbsp;lịch &amp; duyệt&nbsp;nghỉ
+              <span id="wc-tab-leave" class="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white empty:hidden"></span>
+            </button>
             <button type="button" data-wc-tab="nhan-su" aria-pressed="false" class={tabClass}>
               👥 Nhân&nbsp;sự &amp; nhật&nbsp;ký
               <span id="wc-tab-nopw" class="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white empty:hidden"></span>
             </button>
             <AdminTooltip
               align="left"
-              vi="Lịch và đăng ký nghỉ: xem lịch tuần, đăng ký nghỉ thay nhân sự. Xếp lịch và duyệt nghỉ: đổi người trong từng ca, rà soát lịch. Nhân sự và nhật ký: thêm, sửa hồ sơ, phân quyền, cấp mật khẩu, nhân sự cũ, xem ai đã làm gì. Số đỏ là số người chưa có mật khẩu riêng. Chuyển qua lại không mất phần đang nhập dở."
-              en="Schedule and leave: weekly schedule and leave requests. Scheduling: change who works each shift and check the table. Staff and log: profiles, roles, passwords, former staff, activity log. The red number counts people without a password. Switching keeps unsaved input."
+              vi="Lịch và đăng ký nghỉ: xem lịch tuần, đăng ký nghỉ thay nhân sự. Xếp lịch và duyệt nghỉ: duyệt đơn nghỉ, đổi người trong từng ca, rà soát lịch, chốt công, ngày Lễ, tải Excel; số đỏ là số đơn nghỉ đang chờ bạn. Nhân sự và nhật ký: thêm, sửa hồ sơ, phân quyền, cấp mật khẩu, nhân sự cũ, xem ai đã làm gì; số đỏ là số người chưa có mật khẩu riêng. Chuyển qua lại không mất phần đang nhập dở."
+              en="Schedule and leave: weekly schedule and leave requests. Scheduling: decide leave requests, change who works each shift, check the table, close attendance, holidays, Excel; the red number counts waiting requests. Staff and log: profiles, roles, passwords, former staff, activity log; the red number counts people without a password. Switching keeps unsaved input."
             />
           </div>
         </section>
@@ -172,9 +177,11 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           <WorkCalStaffView />
         </div>
 
-        <!-- Chỉ Admin mở được phần này. WC-07B2B thêm khung duyệt nghỉ, ngày Lễ và chấm công vào đây -->
+        <!-- Chỉ Admin mở được phần này -->
         <div data-wc-view="xep-lich" hidden class="space-y-10 sm:space-y-12">
+          <WorkCalAdminLeavePanel />
           <WorkCalAdminSchedulePanel />
+          <WorkCalAdminTimesheetPanel />
         </div>
 
         <div data-wc-view="nhan-su" hidden class="space-y-10 sm:space-y-12">
@@ -373,12 +380,14 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       onStaff(({ ready, active, pending }) => {
         const noPassword = active.filter((s) => !s.hasPassword).length;
         byId('wc-tab-nopw').textContent = noPassword ? String(noPassword) : '';
+        const leaves = Number(adminData()?.quanLy?.dangKyNghi?.soDonChoDuyet) || 0;
+        byId('wc-tab-leave').textContent = leaves ? String(leaves) : '';
         byId('wc-admin-counts').textContent = ready
           ? [
               `${active.length} nhân sự đang làm`,
               noPassword ? `${noPassword} người chưa có mật khẩu riêng` : '',
               `${pending.length} đề xuất sửa hồ sơ chờ duyệt`,
-              `${Number(adminData()?.quanLy?.dangKyNghi?.soDonChoDuyet) || 0} đơn nghỉ chờ duyệt`,
+              `${leaves} đơn nghỉ chờ duyệt`,
             ]
               .filter(Boolean)
               .join(' • ')

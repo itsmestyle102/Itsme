@@ -74,6 +74,8 @@ export interface Question {
   body?: HTMLElement;
   yes: string;
   no?: string;
+  /** Chữ trên nút trong lúc chờ, khi việc này lâu hơn thường lệ. */
+  doing?: string;
   /** Ném Error thì hộp ở lại và hiện câu báo. */
   run(): Promise<void>;
   /** Lỗi xảy ra khi hộp đã đóng. */
@@ -112,7 +114,7 @@ export function askAgain(q: Question): void {
     if (running) return;
     running = true;
     yes.disabled = no.disabled = true;
-    yes.textContent = '⏳ Đang lưu, có thể mất 5 đến 15 giây...';
+    yes.textContent = q.doing || '⏳ Đang lưu, có thể mất 5 đến 15 giây...';
     error.hidden = true;
     let failed = '';
     try {

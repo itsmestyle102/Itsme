@@ -1,0 +1,421 @@
+---
+/**
+ * Bảng công ở /lich-lam-viec?mode=admin, phần "Xếp lịch & duyệt nghỉ": công tuần / tháng, công ngày Lễ, danh sách ngày Lễ,
+ * nút chốt công (hỏi lại 1 lần) và nút tải Excel (tạo ngay trong trình duyệt, xem utils/workcal/xlsx.ts).
+ * Ngày Lễ đang sửa dở nằm riêng trong `edits` (thêm / bỏ từng ngày), nên người khác vừa sửa danh sách thì hai phần tự ghép lại.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+
+const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border border-rule';
+---
+
+<section id="wt-box" class="adm-box adm-bar-purple w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        🧾 Bảng&nbsp;công nhân&nbsp;sự
+        <AdminTooltip
+          align="left"
+          vi="Công tính theo tên trên bảng lịch đã lưu và số giờ của từng ca. Công tháng chỉ cộng những ca đã qua giờ. Nhân sự xem được ngày công của mình ở phần đăng ký nghỉ; bảng công Lễ thì chỉ Admin thấy."
+          en="Workdays come from the names in the saved schedule and the hours of each shift. The monthly total only counts shifts that are already over. Staff can see their own workdays in the leave section; the holiday table is visible to admins only."
+        />
+      </h2>
+      <p id="wt-week" class="text-xs text-muted"></p>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="wt-excel" type="button" class={pillClass}>📥 Tải&nbsp;Excel</button>
+      <button id="wt-close" type="button" class={mainClass}>🔒 Chốt&nbsp;công</button>
+      <AdminTooltip
+        align="right"
+        vi="Tải Excel: lưu 1 file về máy gồm 2 trang, công tuần / tháng (kèm SĐT) và công ngày Lễ, đúng như số đang hiện. Chốt công: cộng các ca đã qua giờ của tuần đang hiện vào công tháng và cất 1 bản lưu. Chốt nhiều lần không bị cộng đôi, không gửi Email."
+        en="Download Excel: saves one file with two sheets, weekly / monthly workdays (with phone numbers) and holiday work, exactly as shown. Close attendance: adds finished shifts of the shown week to the monthly total and archives a copy. Repeating never counts twice and sends no email."
+      />
+    </div>
+  </div>
+
+  <div id="wt-busy" class="mb-4" role="status" hidden></div>
+  <div id="wt-msg" class="mb-4 scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
+
+  <div class="adm-sub adm-bar-emerald">
+    <h3 class="adm-sec-bar adm-sec-bar-title">
+      📊 Công tuần và công&nbsp;tháng
+      <AdminTooltip
+        align="left"
+        vi="Công tuần tính mọi ca có tên trong tuần đang hiện, kể cả ca chưa tới. Cột tháng chỉ tính ca đã đi làm tới lúc này. Sửa bảng lịch rồi lưu thì 2 cột tự tính lại."
+        en="The weekly column counts every shift in the shown week, including upcoming ones. The monthly column only counts shifts worked so far. Both are recalculated when the schedule is saved."
+      />
+    </h3>
+    <div class={scrollClass} role="region" aria-label="Công tuần và công tháng" tabindex="0">
+      <table id="wt-table" class="w-full min-w-[46rem] border-collapse text-left text-sm"></table>
+    </div>
+  </div>
+
+  <div class="adm-sub adm-bar-amber">
+    <h3 class="adm-sec-bar adm-sec-bar-title">
+      🎉 Công ngày&nbsp;Lễ <span id="wt-holiday-month"></span>
+      <AdminTooltip
+        align="left"
+        vi="Ai đã đi làm ngày Lễ trong tháng và được cộng thêm bao nhiêu công. Phần này tách riêng, không tự cộng vào công thường. Dòng có dấu ⏳ là ca Lễ đã xếp nhưng chưa tới ngày, chưa được tính."
+        en="Who worked on holidays this month and how many extra workdays they earned. It is kept separate and never added to normal workdays. ⏳ marks scheduled holiday shifts that have not happened yet and are not counted."
+      />
+    </h3>
+    <div class={scrollClass} role="region" aria-label="Công ngày Lễ" tabindex="0">
+      <table id="wt-holiday-table" class="w-full min-w-[52rem] border-collapse text-left text-sm"></table>
+    </div>
+  </div>
+
+  <div class="adm-sub adm-bar-rose space-y-3">
+    <h3 class="adm-sec-bar adm-sec-bar-title">
+      📌 Danh&nbsp;sách ngày&nbsp;Lễ
+      <AdminTooltip
+        align="left"
+        vi="Ca làm vào các ngày này được tính công Lễ. 01/01, 30/04, 01/05 và 02/09 luôn là ngày Lễ, không cần thêm. Tết Âm lịch và Giỗ Tổ đổi ngày mỗi năm nên cần thêm bằng tay. Thêm hoặc bỏ bao nhiêu ngày cũng được rồi bấm Lưu 1 lần."
+        en="Shifts on these days count as holiday work. 01/01, 30/04, 01/05 and 02/09 are always holidays. Lunar New Year and Hung Kings' Day move every year, so add them by hand. Add or remove as many days as you like, then save once."
+      />
+    </h3>
+    <div id="wt-days" class="flex flex-wrap gap-1.5"></div>
+    <form id="wt-add" class="flex flex-wrap items-end gap-3" novalidate>
+      <label class="min-w-[10rem] flex-1 space-y-1.5 text-sm font-semibold sm:max-w-[13rem]">
+        <span class="block">Ngày Lễ</span>
+        <input id="wt-from" type="date" class={inputClass} />
+      </label>
+      <label class="min-w-[10rem] flex-1 space-y-1.5 text-sm font-semibold sm:max-w-[13rem]">
+        <span class="block">Tới ngày <span class="font-normal text-muted">(nghỉ nhiều ngày)</span></span>
+        <input id="wt-to" type="date" class={inputClass} />
+      </label>
+      <span class="flex items-center py-2 text-sm">
+        <label class="inline-flex cursor-pointer items-center gap-2"><input id="wt-yearly" type="checkbox" class="h-4 w-4 accent-amber-500" /> Lặp&nbsp;lại mỗi&nbsp;năm</label>
+        <AdminTooltip
+          align="right"
+          vi="Bật khi ngày đó năm nào cũng là Lễ theo Dương lịch, ví dụ sinh nhật cửa hàng. Tết Âm lịch thì để tắt vì mỗi năm một ngày khác."
+          en="Turn on for dates that are holidays every year on the solar calendar, such as the shop's birthday. Leave it off for Lunar New Year because the date changes."
+        />
+      </span>
+      <button type="submit" id="wt-add-btn" class={pillClass}>➕ Thêm vào danh&nbsp;sách</button>
+    </form>
+    <div id="wt-day-msg" role="alert" hidden></div>
+    <div id="wt-bar" hidden class="flex flex-wrap items-center gap-2">
+      <button id="wt-save" type="button" class={mainClass}></button>
+      <button id="wt-drop" type="button" class={pillClass}>↩️ Bỏ phần sửa&nbsp;dở</button>
+      <span class="text-xs text-muted">Chưa lưu thì bảng công Lễ chưa&nbsp;đổi.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { hasUnsavedChanges, trackChanges } from '../../utils/workcal-dirty-guard';
+  import { ScheduleError, onSchedule, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { getPage, mergeFresh, plain } from '../../utils/workcal/page-store';
+  import { askAgain, button, byId, el, errorText, notice, showTime, type Tone } from '../../utils/workcal/ui';
+  import { downloadExcel, type ExcelCell } from '../../utils/workcal/xlsx';
+
+  const TABLE_HEAD = ['Nhân sự', 'Vị trí', 'Công tuần', 'Chi tiết', 'Công đã làm trong tháng'];
+  const HOLIDAY_HEAD = ['Nhân sự', 'Vị trí', 'Công thường trong tháng', 'Ngày Lễ đã làm', 'Công Lễ cộng thêm'];
+  /** Máy chủ luôn coi là Lễ, không nằm trong danh sách lưu. */
+  const FIXED = ['01/01', '30/04', '01/05', '02/09'];
+  const MAX_DAYS = 100;
+  const MAX_RANGE = 31;
+
+  let data: AdminData | null = null;
+  let busy = '';
+  /** Ngày vừa thêm (true) hoặc vừa bỏ (false), chưa lưu. */
+  const edits = new Map<string, boolean>();
+
+  const fromInput = byId<HTMLInputElement>('wt-from');
+  const toInput = byId<HTMLInputElement>('wt-to');
+  const yearly = byId<HTMLInputElement>('wt-yearly');
+
+  function say(text: string, tone?: Tone) {
+    notice(byId('wt-msg'), text, tone);
+    if (text) byId('wt-msg').scrollIntoView({ block: 'nearest' });
+  }
+  const sayDay = (text: string, tone?: Tone) => notice(byId('wt-day-msg'), text, tone);
+
+  const overview = () => data?.quanLy?.tongQuan ?? {};
+  const people = (): string[][] => overview().danhSachTK ?? [];
+  const holidays = (): Record<string, any>[] => overview().baoCaoNgayLe?.nhanSuLe ?? [];
+
+  /* ---------- 2 bảng công ---------- */
+
+  function fill(id: string, head: string[], rows: (Node | string)[][], empty: string) {
+    const cellClass = 'border-b border-rule px-2.5 py-2 align-top';
+    byId(id).replaceChildren(
+      el('thead', '', el('tr', 'bg-paper-2', ...head.map((h) => el('th', `${cellClass} text-xs font-semibold`, h)))),
+      el(
+        'tbody',
+        '',
+        ...rows.map((cells) => el('tr', '', ...cells.map((c, i) => el('td', `${cellClass} whitespace-pre-line break-words ${i === 0 ? 'font-bold' : ''}`, c)))),
+        ...(rows.length ? [] : [el('tr', '', Object.assign(el('td', `${cellClass} text-muted`, empty), { colSpan: head.length }))]),
+      ),
+    );
+  }
+
+  function drawTables() {
+    const { tieuDeTK, baoCaoNgayLe } = overview();
+    fill(
+      'wt-table',
+      TABLE_HEAD.map((name, i) => String(tieuDeTK?.[i] || name)),
+      people().map((r) => TABLE_HEAD.map((_, i) => String(r[i] ?? ''))),
+      'Chưa có bảng công. Cần có bảng lịch của tuần trước.',
+    );
+    byId('wt-holiday-month').textContent = baoCaoNgayLe?.thang ? `tháng ${baoCaoNgayLe.thang}` : '';
+    fill(
+      'wt-holiday-table',
+      HOLIDAY_HEAD,
+      holidays().map((p) => {
+        const later: string[] = p.chiTietSapToi ?? [];
+        const worked: string[] = p.chiTietDaLam ?? [];
+        const extra = Number(p.soNgayLe) > 0 ? el('b', '', `${p.congLeDuocCongThem} công`) : '0';
+        return [
+          String(p.ten ?? ''),
+          String(p.viTri ?? ''),
+          `${p.congBinhThuongThang ?? 0} công`,
+          el('div', '', worked.join('\n') || 'Chưa có', ...(later.length ? [el('p', 'mt-1 text-xs text-muted', `⏳ Sắp tới: ${later.join('; ')}`)] : [])),
+          Number(p.soNgayLe) > 0 ? el('div', '', extra, el('p', 'text-xs text-muted', `${p.soNgayLe} ngày, ${p.soCaLe} ca, ${p.soGioLe} giờ`)) : '0',
+        ];
+      }),
+      'Chưa có số liệu công Lễ.',
+    );
+  }
+
+  /* ---------- Tải Excel ---------- */
+
+  const numberOf = (text: string) => Number(text.replace(',', '.'));
+
+  function exportExcel() {
+    if (!data) return;
+    const week = weekKey(data.lich?.kyLich);
+    const month = String(overview().baoCaoNgayLe?.thang || overview().thangCongHienThi || '');
+    const phones = new Map<string, string>();
+    for (const s of data.active ?? []) for (const name of [s.hoTen, s.bietDanh, s.tenHienThi]) if (name) phones.set(plain(name), String(s.phone || ''));
+    const title = `Tuần ${week || 'chưa có lịch'} • Công tháng ${month || 'đang hiện'} • Số liệu lúc ${showTime(getPage().result?.publishedAt)}`;
+    // Tách "5 ca (3.5 công)" thành số để Excel cộng được. Câu ghi kiểu khác thì để nguyên chữ, không bỏ mất
+    const split = (text: string, pattern: RegExp): ExcelCell[] => {
+      const m = text.match(pattern);
+      return m ? [numberOf(m[1]), numberOf(m[2])] : [text, ''];
+    };
+    try {
+      downloadExcel(`ITSME-bang-cong-${week ? `tuan-${week.slice(0, 10).replace(/\//g, '-')}` : 'chua-co-lich'}.xlsx`, [
+        {
+          name: 'Công tuần và tháng',
+          title,
+          head: ['Nhân sự', 'Vị trí', 'SĐT', 'Số ca tuần', 'Công tuần', 'Chi tiết tuần', 'Công đã làm trong tháng', 'Số ca đã làm trong tháng'],
+          rows: people().map((r) => [
+            r[0],
+            r[1],
+            phones.get(plain(r[0])) ?? '',
+            ...split(String(r[2] ?? ''), /^\s*(\d+) ca \(([\d.,]+) công\)\s*$/),
+            r[3],
+            ...split(String(r[4] ?? ''), /^\s*([\d.,]+) ngày công \((\d+) ca\)\s*$/),
+          ]),
+          widths: [22, 18, 14, 12, 12, 34, 16, 16],
+        },
+        {
+          name: 'Công ngày Lễ',
+          title,
+          head: ['Nhân sự', 'Vị trí', 'Công thường trong tháng', 'Số ngày Lễ đã làm', 'Số ca Lễ', 'Số giờ Lễ', 'Công Lễ cộng thêm', 'Chi tiết đã làm', 'Sắp tới (chưa tính)'],
+          rows: holidays().map((p) => [
+            p.ten,
+            p.viTri,
+            Number(p.congBinhThuongThang) || 0,
+            Number(p.soNgayLe) || 0,
+            Number(p.soCaLe) || 0,
+            Number(p.soGioLe) || 0,
+            Number(p.congLeDuocCongThem) || 0,
+            (p.chiTietDaLam ?? []).join('\n'),
+            (p.chiTietSapToi ?? []).join('\n'),
+          ]),
+          widths: [22, 18, 14, 12, 10, 10, 12, 44, 44],
+        },
+      ]);
+      const stale = getPage().result?.stale;
+      say(`✅ Đã tạo file Excel, xem trong mục Tải xuống của máy.${stale ? '\n⚠️ Đang mất kết nối nên file dùng số liệu lưu trên máy, có thể chưa phải số mới nhất.' : ''}`, stale ? 'warn' : 'ok');
+    } catch {
+      say('Trình duyệt chưa tạo được file Excel. Bấm "Tải mới" rồi thử lại.');
+    }
+  }
+
+  /* ---------- Chốt công ---------- */
+
+  function askClose() {
+    if (!data || busy) return;
+    if (hasUnsavedChanges()) return say('Trang này còn phần sửa chưa lưu (bảng xếp lịch, ngày Lễ hoặc ô đang nhập). Lưu hoặc bỏ phần đó trước, vì chốt công chỉ tính lịch đã lưu.', 'warn');
+    const week = data.lich.kyLich;
+    say('');
+    askAgain({
+      title: 'Chốt công tuần này?',
+      text: `Tuần ${weekKey(week)}.\nHệ thống cộng các ca đã qua giờ vào công tháng, theo đúng tên trên bảng lịch đã lưu. Ai có tên mà hôm đó vắng thì vẫn được tính công, nên hãy sửa bảng lịch trước rồi mới chốt.\nCa chưa tới giờ không bị tính. Chốt nhiều lần không bị cộng đôi. Không gửi Email cho ai.`,
+      yes: '🔒 Chốt công',
+      no: 'Chưa, để xem lại',
+      doing: '⏳ Đang chốt công, có thể mất 10 đến 40 giây...',
+      run: async () => {
+        try {
+          const reply = await writeSchedule('adminCloseAttendance', { week }, { doing: 'Đang chốt công, có thể mất 10 đến 40 giây. Cứ để cửa sổ này mở.' });
+          const text = reply.message || (reply.nothingToClose ? 'Chưa có ca nào đã xong để chốt.' : 'Đã chốt công.');
+          say([`${reply.nothingToClose ? 'ℹ️' : '✅'} ${text}`, ...reply.warnings.map((w) => `⚠️ ${w}`)].join('\n'), reply.warnings.length ? 'warn' : reply.nothingToClose ? 'info' : 'ok');
+        } catch (err) {
+          const code = err instanceof ScheduleError && err.data.code;
+          if (!data || (code !== 'WEEK_CHANGED' && code !== 'NO_SCHEDULE')) throw err;
+          say(errorText(err), 'warn'); // Bấm lại với tuần cũ là vô ích: đóng hộp để xem lịch mới
+        }
+      },
+      onError: (text) => data && say(text),
+    });
+  }
+
+  /* ---------- Danh sách ngày Lễ ---------- */
+
+  /** '1/5', '01-05-2026' thành '01/05', '01/05/2026'. Chữ không phải ngày thì trả rỗng, máy chủ cũng bỏ qua. */
+  const cleanDay = (text: string) => {
+    const m = text.trim().match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?$/);
+    return m ? [m[1].padStart(2, '0'), m[2].padStart(2, '0'), ...(m[3] ? [m[3]] : [])].join('/') : '';
+  };
+  const dayOrder = (day: string) => day.slice(6) + day.slice(3, 5) + day.slice(0, 2);
+  const savedDays = (d = data) => [...new Set(String(d?.quanLy?.quyTac?.ngayLe ?? '').split(/[,;\n]+/).map(cleanDay).filter(Boolean))];
+  /** Danh sách sẽ có sau khi lưu. */
+  const nextDays = () => [...savedDays().filter((d) => edits.get(d) !== false), ...[...edits].filter(([d, on]) => on && !savedDays().includes(d)).map(([d]) => d)];
+  const inOrder = (days: string[]) => days.sort((a, b) => dayOrder(a).localeCompare(dayOrder(b)));
+
+  function toggleDay(day: string) {
+    const saved = savedDays().includes(day);
+    if (edits.has(day)) edits.delete(day);
+    else edits.set(day, !saved);
+    sayDay('');
+    drawDays();
+  }
+
+  /** Đưa ngày đang chọn ở 2 ô vào phần sửa dở. Ném Error khi chọn chưa đúng. */
+  function takeTyped(): void {
+    if (!fromInput.value) throw new Error(toInput.value ? 'Chọn ngày Lễ ở ô đầu trước.' : 'Chọn ngày Lễ cần thêm trước.');
+    const start = Date.parse(fromInput.value);
+    const end = toInput.value ? Date.parse(toInput.value) : start;
+    const count = Math.round((end - start) / 86400_000) + 1;
+    if (!(count >= 1)) throw new Error('Ô "Tới ngày" phải bằng hoặc sau ngày Lễ.');
+    if (count > MAX_RANGE) throw new Error(`Mỗi lần thêm được tối đa ${MAX_RANGE} ngày liền nhau. Kiểm tra lại 2 ô ngày.`);
+    const days = Array.from({ length: count }, (_, i) => new Date(start + i * 86400_000).toISOString().slice(0, 10).split('-').reverse().join('/'));
+    if (days.some((d) => Number(d.slice(6)) < 2020 || Number(d.slice(6)) > 2100)) throw new Error('Năm chưa đúng. Kiểm tra lại ngày vừa chọn.');
+    const now = nextDays();
+    const added = days.map((d) => (yearly.checked ? d.slice(0, 5) : d)).filter((d) => !FIXED.includes(d.slice(0, 5)) && !now.includes(d) && !now.includes(d.slice(0, 5)));
+    if (now.length + added.length > MAX_DAYS) throw new Error(`Danh sách tối đa ${MAX_DAYS} ngày. Bỏ bớt ngày của các năm cũ rồi thêm lại.`);
+    added.forEach((d) => (savedDays().includes(d) ? edits.delete(d) : edits.set(d, true)));
+    fromInput.value = toInput.value = '';
+    yearly.checked = false;
+    sayDay(added.length ? '' : 'Ngày này đã là ngày Lễ sẵn, không cần thêm.', 'info');
+  }
+
+  async function saveDays(): Promise<void> {
+    if (!data) return;
+    sayDay('');
+    try {
+      if (fromInput.value || toInput.value) takeTyped();
+      drawDays();
+      if (!edits.size) return;
+      const sent = new Map(edits);
+      const dates = inOrder(nextDays());
+      const reply = await writeSchedule(
+        'adminSaveHolidays',
+        { from: String(data.quanLy?.quyTac?.ngayLe ?? ''), dates },
+        {
+          doing: 'Đang lưu danh sách ngày Lễ và tính lại công Lễ, có thể mất 10 đến 40 giây.',
+          landed: (now) => [...sent].every(([day, on]) => savedDays(now).includes(day) === on),
+        },
+      );
+      sent.forEach((_, day) => edits.delete(day));
+      if (!reply.hasFresh) mergeFresh({ quanLy: { quyTac: { ngayLe: dates.join(', ') } } });
+      drawDays();
+      sayDay([`✅ ${reply.message || 'Đã lưu danh sách ngày Lễ.'}`, ...reply.warnings.map((w) => `⚠️ ${w}`)].join('\n'), reply.warnings.length ? 'warn' : 'ok');
+    } catch (err) {
+      if (!data) throw err; // Trang vừa khóa: không vẽ gì lên màn hình
+      const info = err instanceof ScheduleError ? err.data : {};
+      let shown = err as Error;
+      if (info.code === 'HOLIDAY_CONFLICT') {
+        if (!info.fresh) {
+          mergeFresh({ quanLy: { quyTac: { ngayLe: String(info.current ?? '') } } });
+          void rereadSchedule().catch(() => {});
+        }
+        shown = new Error(edits.size ? 'Danh sách ngày Lễ vừa được sửa ở nơi khác, chưa lưu phần của bạn. Bản mới đã hiện ở trên kèm phần bạn đang sửa: xem lại rồi bấm Lưu lần nữa.' : 'Danh sách ngày Lễ vừa được sửa ở nơi khác và đã có đúng phần bạn muốn đổi, không cần lưu nữa.');
+      }
+      sayDay(errorText(shown), info.code === 'HOLIDAY_CONFLICT' ? 'warn' : 'error');
+      if (info.code === 'HOLIDAY_CONFLICT' && !edits.size) return;
+      throw shown;
+    }
+  }
+
+  function drawDays() {
+    const saved = savedDays();
+    const chip = (text: string, tone: string, ...more: Node[]) => el('span', `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${tone}`, text, ...more);
+    byId('wt-days').replaceChildren(
+      ...FIXED.map((d) => chip(`🔒 ${d} hằng năm`, 'border-rule bg-paper-2 text-muted')),
+      ...inOrder([...new Set([...saved, ...edits.keys()])]).map((day) => {
+        const edit = edits.get(day);
+        const label = day.length > 5 ? day : `${day} hằng năm`;
+        const act = button(edit === undefined ? '✕' : '↩️', () => toggleDay(day), 'cursor-pointer rounded-full px-1.5 text-sm font-bold hover:bg-red-500/20 disabled:cursor-wait disabled:opacity-60');
+        act.setAttribute('aria-label', edit === undefined ? `Bỏ ngày ${label}` : `Hoàn lại ngày ${label}`);
+        act.disabled = Boolean(busy);
+        const node =
+          edit === undefined
+            ? chip(label, 'border-rule bg-paper font-semibold', act)
+            : edit
+              ? chip(`➕ ${label}`, 'border-dashed border-sky-500 bg-sky-500/15 font-semibold', act)
+              : chip(`Sẽ bỏ ${label}`, 'border-dashed border-red-500 bg-red-500/15 line-through', act);
+        node.dataset.day = day;
+        return node;
+      }),
+    );
+    byId('wt-bar').hidden = !edits.size;
+    byId('wt-save').textContent = busy ? '⏳ Đang chờ máy chủ...' : `💾 Lưu ${edits.size} thay đổi ngày Lễ`;
+  }
+
+  byId('wt-excel').addEventListener('click', exportExcel);
+  byId('wt-close').addEventListener('click', askClose);
+  byId('wt-save').addEventListener('click', () => void saveDays().catch(() => {})); // Câu báo lỗi đã hiện trên bảng
+  byId('wt-drop').addEventListener('click', () => {
+    edits.clear();
+    sayDay('');
+    drawDays();
+  });
+  byId<HTMLFormElement>('wt-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!data || busy) return;
+    try {
+      takeTyped();
+    } catch (err) {
+      sayDay(errorText(err), 'warn');
+    }
+    drawDays();
+  });
+
+  trackChanges({
+    label: 'danh sách ngày Lễ',
+    isDirty: () => edits.size > 0 || Boolean(fromInput.value || toInput.value),
+    save: saveDays,
+  });
+
+  onSchedule((state) => {
+    data = state.data;
+    busy = state.busy;
+    notice(byId('wt-busy'), data && busy ? `⏳ ${busy}` : '', 'info');
+    if (!data) {
+      edits.clear();
+      fromInput.value = toInput.value = '';
+      yearly.checked = false;
+      for (const id of ['wt-table', 'wt-holiday-table', 'wt-days']) byId(id).replaceChildren();
+      byId('wt-week').textContent = byId('wt-holiday-month').textContent = '';
+      byId('wt-bar').hidden = true;
+      sayDay('');
+      return say('');
+    }
+    // Nơi khác đã thêm / bỏ đúng ngày mình muốn thì không còn là phần sửa dở
+    const saved = savedDays();
+    for (const [day, on] of edits) if (saved.includes(day) === on) edits.delete(day);
+    const week = weekKey(data.lich?.kyLich);
+    byId('wt-week').textContent = week ? `Tuần ${week}` : 'Chưa có bảng lịch nào.';
+    for (const id of ['wt-close', 'wt-save', 'wt-drop', 'wt-add-btn']) byId<HTMLButtonElement>(id).disabled = Boolean(busy);
+    byId<HTMLButtonElement>('wt-close').disabled ||= !week;
+    byId<HTMLButtonElement>('wt-excel').disabled = !people().length && !holidays().length;
+    for (const input of [fromInput, toInput, yearly]) input.disabled = Boolean(busy);
+    drawTables();
+    drawDays();
+  });
+</script>
