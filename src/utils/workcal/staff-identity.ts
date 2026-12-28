@@ -163,6 +163,8 @@ export async function postToSheet(body: Record<string, any>, url: string = SITE_
 export async function postAsStaff(url: string, body: Record<string, any>, silent = false): Promise<any> {
   if (qlSessionKind(String(body.token || '')) !== 'shared' || OPEN_ACTIONS.has(body.action)) return postToSheet(body, url);
   if (silent && isWaitingForStaff()) throw new NeedStaffError();
+  // Biết chắc máy chủ sẽ đòi người thao tác: hỏi luôn, đỡ 1 lượt chờ
+  if (!silent && !readStaffOnDuty() && (waiting || DIRECTORY_ACTIONS.has(body.action)) && !(await askStaff(''))) throw new NeedStaffError();
 
   for (;;) {
     const duty = readStaffOnDuty();

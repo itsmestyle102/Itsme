@@ -367,9 +367,9 @@ const columns = [
     async function sendNote(s: WorkcalStaffBasic, note: string) {
       const body = { action: 'staffSaveExtraNote', token: currentQlToken(), data: { staffId: s.staffId, note } };
       const duty = qlSessionKind() === 'shared' ? readStaffOnDuty() : null;
-      if (!duty || duty.staffId === s.staffId) return postAsStaff(SITE_CONFIG.googleSheetWebhookUrl, body);
+      if (qlSessionKind() !== 'shared' || duty?.staffId === s.staffId) return postAsStaff(SITE_CONFIG.googleSheetWebhookUrl, body);
 
-      // Người trực là người khác: chủ ghi chú xác nhận riêng lần này, người trực trên máy giữ nguyên
+      // Chưa ai trực hoặc người trực là người khác: hỏi thẳng mật khẩu của chủ ghi chú, tên đã điền sẵn. Người trực trên máy giữ nguyên
       const owner = { staffId: s.staffId, name: nameOf(s) };
       return postToSheet({ ...body, staffToken: await confirmOwner(owner, `Ghi chú này của ${owner.name}. ${owner.name} nhập mật khẩu riêng để lưu.`) });
     }

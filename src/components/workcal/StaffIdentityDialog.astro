@@ -3,7 +3,7 @@
  * Hộp nhân sự của /ql, 3 màn: xác nhận người đang thao tác, đổi mật khẩu, quên mật khẩu.
  * - callApi của SurveyManagerSection tự mở màn "verify" (qua postAsStaff) khi máy chủ báo needStaff.
  * - confirmOwner: hỏi mật khẩu của đúng 1 người cho việc riêng của họ, không đổi người đang trực.
- * - Nút bất kỳ trên trang mở hộp bằng thuộc tính data-staff-open="verify | change | forgot".
+ * - Nút bất kỳ trên trang mở hộp bằng thuộc tính data-staff-open="verify | change | forgot", kèm data-staff-name để điền sẵn tên.
  */
 const inputClass =
   'w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none sm:text-sm';
@@ -171,14 +171,14 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       } catch {}
     }
 
-    function open(next: View, reason = '', forOwner?: StaffOwner) {
+    function open(next: View, reason = '', forOwner?: StaffOwner, name = '') {
       if (!dialog!.open) {
         owner = forOwner ?? null;
         form.reset();
         secrets.forEach((el) => (el.type = 'password'));
         submit.disabled = false;
         const me = readPersonalStaff() || (next === 'change' ? readStaffOnDuty() : null);
-        if (me) idInput.value = me.name;
+        if (name || me) idInput.value = name || me!.name;
         dialog!.showModal();
         void fillNames();
       }
@@ -202,7 +202,8 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
 
     async function verify(identifier: string, password: string, mine: number) {
       const who = owner ? { staffId: owner.staffId } : { identifier };
-      const res = await postToSheet({ action: 'staffVerifyPassword', token: currentQlToken(), data: { ...who, password } });
+      // leave: false = chỉ xác nhận người. Nhanh hơn staffVerifyPassword vì không chờ khóa chung và không đồng bộ khi hồ sơ còn mới
+      const res = await postToSheet({ action: 'staffLeaveOpen', token: currentQlToken(), data: { ...who, password, leave: false } });
       if (mine !== round) return;
       if (!res?.ok) return say(res?.error || 'Chưa xác nhận được.');
       const duty: StaffOnDuty = {
@@ -297,7 +298,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
 
     const onOpenClick = (e: Event) => {
       const btn = (e.target as Element | null)?.closest<HTMLElement>('[data-staff-open]');
-      if (btn) open((btn.dataset.staffOpen as View) || 'verify');
+      if (btn) open((btn.dataset.staffOpen as View) || 'verify', '', undefined, btn.dataset.staffName);
     };
     document.addEventListener('click', onOpenClick);
     document.addEventListener(

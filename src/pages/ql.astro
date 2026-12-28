@@ -58,19 +58,22 @@ const loginTabClass =
         />
       </div>
 
-      <form id="ql-login-form" class="mt-4 space-y-4">
-        <div data-ql-login-pane="personal">
+      <!-- 2 form riêng: trình duyệt nhớ và điền đúng mật khẩu cho từng ô. Nút Đăng nhập gắn vào form đang hiện -->
+      <form id="ql-staff-form" data-ql-login-pane="personal" class="mt-4 space-y-4">
+        <div>
           <label for="ql-staff-id" class="mb-1.5 block text-xs font-medium text-ink">Tên, biệt&nbsp;danh, Email hoặc SĐT</label>
           <input id="ql-staff-id" type="text" autocomplete="username" class={loginInputClass} />
         </div>
-        <div data-ql-login-pane="personal">
+        <div>
           <label for="ql-staff-pw" class="mb-1.5 block text-xs font-medium text-ink">Mật&nbsp;khẩu riêng của bạn</label>
-          <input id="ql-staff-pw" type="password" autocomplete="current-password" class={loginInputClass} />
+          <input id="ql-staff-pw" type="password" autocomplete="current-password" autocapitalize="none" class={loginInputClass} />
           <button type="button" data-staff-open="forgot" class="mt-2 cursor-pointer text-xs font-semibold text-accent underline-offset-2 hover:underline">
             🔑 Đổi / Quên mật&nbsp;khẩu (nhận qua Email)
           </button>
         </div>
-        <div data-ql-login-pane="shared" class="hidden">
+      </form>
+      <form id="ql-shared-form" data-ql-login-pane="shared" class="mt-4 hidden">
+        <div>
           <label for="ql-pw-input" class="mb-1.5 block text-xs font-medium text-ink">
             Mật khẩu nhân sự quầy (/ql)
           </label>
@@ -91,6 +94,8 @@ const loginTabClass =
             </button>
           </div>
         </div>
+      </form>
+      <div class="mt-4 space-y-4">
         <p class="text-[11px] text-emerald-300/90">
           🔒 Máy này tự nhớ đăng&nbsp;nhập, không hỏi lại hàng&nbsp;ngày.
         </p>
@@ -103,11 +108,12 @@ const loginTabClass =
         <button
           id="ql-login-btn"
           type="submit"
+          form="ql-staff-form"
           class="w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 text-sm font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           🔓 Đăng nhập
         </button>
-      </form>
+      </div>
 
       <div data-ql-login-pane="shared" class="mt-5 hidden rounded-xl border border-rule/80 bg-paper/80 p-3 text-[11.5px] leading-relaxed text-muted">
         <strong class="text-ink">💡 Quên hoặc đổi mật khẩu quầy?</strong>
@@ -231,7 +237,6 @@ const loginTabClass =
     const webhook = app.dataset.webhook || '';
     const loginScreen = document.getElementById('ql-login-screen')!;
     const workspaceSec = document.getElementById('ql-workspace')!;
-    const loginForm = document.getElementById('ql-login-form') as HTMLFormElement;
     const pwInput = document.getElementById('ql-pw-input') as HTMLInputElement;
     const pwEye = document.getElementById('ql-pw-eye')!;
     const loginErr = document.getElementById('ql-login-error')!;
@@ -281,6 +286,7 @@ const loginTabClass =
       loginScreen.querySelectorAll<HTMLElement>('[data-ql-login-pane]').forEach((el) => {
         el.classList.toggle('hidden', el.dataset.qlLoginPane !== tab);
       });
+      loginBtn.setAttribute('form', tab === 'shared' ? 'ql-shared-form' : 'ql-staff-form');
       loginErr.classList.add('hidden');
     }
 
@@ -387,8 +393,9 @@ const loginTabClass =
     loginTabs.forEach((b) => b.addEventListener('click', () => setLoginTab(b.dataset.qlLoginTab || 'personal')));
     setLoginTab(localStorage.getItem(QL_LOGIN_TAB_KEY) === 'shared' ? 'shared' : 'personal');
 
-    loginForm.addEventListener('submit', async (e) => {
+    const signIn = async (e: Event) => {
       e.preventDefault();
+      if (loginBtn.disabled) return;
       const personal = loginTabs.some((b) => b.dataset.qlLoginTab === 'personal' && b.getAttribute('aria-selected') === 'true');
       const secretInput = personal ? staffPwInput : pwInput;
       const identifier = staffIdInput.value.trim();
@@ -404,7 +411,7 @@ const loginTabClass =
 
       try {
         const data = await postToSheet(
-          personal ? { action: 'staffLogin', data: { identifier, password: pw } } : { action: 'qlLogin', password: pw },
+          personal ? { action: 'staffLeaveOpen', data: { identifier, password: pw, login: true, leave: false } } : { action: 'qlLogin', password: pw },
           webhook,
         );
         if (!data?.ok || !data.token) throw new Error(data?.error || 'Sai mật khẩu.');
@@ -422,7 +429,8 @@ const loginTabClass =
         loginBtn.disabled = false;
         loginBtn.textContent = label;
       }
-    });
+    };
+    for (const id of ['ql-staff-form', 'ql-shared-form']) document.getElementById(id)!.addEventListener('submit', signIn);
 
     const onStorage = (e: StorageEvent) => {
       if (e.key?.startsWith('itsme-ql-staff-')) renderStaffBar();

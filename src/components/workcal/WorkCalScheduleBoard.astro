@@ -4,6 +4,7 @@
  * Người đang chọn nằm ở page-store (pickedId): khung khác muốn biết "đang chọn ai" thì đọc ở đó.
  */
 import AdminTooltip from '../AdminTooltip.astro';
+import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 ---
 
 <section class="adm-box adm-bar-sky w-full max-w-none">
@@ -19,8 +20,8 @@ import AdminTooltip from '../AdminTooltip.astro';
       Tìm tên để xem ca của mình
       <AdminTooltip
         align="left"
-        vi="Gõ tên, biệt danh, Email hoặc SĐT (không cần dấu), hoặc bấm thẳng vào tên. Các ca của người đó được tô vàng và đếm tổng số ca. Bấm lại tên để bỏ chọn. Chỉ xem thì không cần mật khẩu."
-        en="Type a name, nickname, email or phone number, or tap a name. That person's shifts turn yellow and are counted. Tap again to clear. No password is needed to view."
+        vi="Gõ tên, biệt danh, Email hoặc SĐT (không cần dấu), hoặc bấm thẳng vào tên. Các ca của người đó được tô vàng và đếm tổng số ca. Bấm lại tên để bỏ chọn. Chỉ xem thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng của người đó ở ô ngay bên dưới, phiếu tự hiện ra."
+        en="Type a name, nickname, email or phone number, or tap a name. That person's shifts turn yellow and are counted. Tap again to clear. No password is needed to view. To ask for days off, type that person's own password in the box right below and the form opens."
       />
     </label>
     <input
@@ -32,6 +33,7 @@ import AdminTooltip from '../AdminTooltip.astro';
     />
     <div id="wc-names" class="mt-2.5 flex flex-wrap gap-1.5"></div>
     <p id="wc-count" role="status" class="mt-2.5 text-sm font-semibold empty:hidden"></p>
+    <WorkCalStaffUnlock />
   </div>
 
   <div id="wc-scroll" class="overflow-x-auto overscroll-x-contain rounded-xl border border-rule" tabindex="0" role="region" aria-label="Bảng lịch làm việc">
@@ -188,12 +190,14 @@ import AdminTooltip from '../AdminTooltip.astro';
     if (!id) return;
     find.value = '';
     setPage({ pickedId: id === shown?.pickedId ? '' : id });
-    names.querySelector<HTMLElement>(`[data-staff-id="${CSS.escape(id)}"]`)?.focus();
+    // Dãy tên vừa vẽ lại nên mất con trỏ. Ô mật khẩu đã nhận con trỏ thì để yên
+    if (document.activeElement === document.body) names.querySelector<HTMLElement>(`[data-staff-id="${CSS.escape(id)}"]`)?.focus();
   });
   find.addEventListener('input', () => shown && drawNames(shown));
   // Enter chọn người đầu danh sách đang lọc
   find.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || !find.value.trim()) return;
+    e.preventDefault(); // Con trỏ có thể nhảy sang ô mật khẩu: phím Enter này không được gửi ô đó
     const first = [...names.querySelectorAll<HTMLElement>('[data-staff-id]')].find((b) => b.dataset.staffId !== shown?.pickedId);
     if (first) setPage({ pickedId: first.dataset.staffId! });
     find.value = '';
