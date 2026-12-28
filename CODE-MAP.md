@@ -9,8 +9,8 @@
 | :--- | :--- | :--- | :--- |
 | Giao diện Web, màu sắc, nút, chữ, 2D/3D/AR, UI `/admin` & `/ql`, Pages Functions | **1. GitHub + Cloudflare Pages** (`itsme.style`) | File nhỏ: Mục 1 bên dưới.<br>File lớn (>100 KB): tra **`FRONTEND-MAP.md`** để lấy đúng dòng hàm/Tab rồi `Read` (`limit<=350`) | `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/` |
 | Proxy ảnh Drive/R2, tốc độ `/config`, API đẩy R2, Email Relay Edge | **2. Cloudflare Worker + R2 + Cloudinary** (`img.itsme.style`) | `../Cloudflare-CDN/worker-gdrive-cache.js` (454 dòng, 19 KB) & `../Cloudflare-CDN/wrangler.toml` | `src/...`, `../Google-Apps-Script/`, `../Upload-Tools/` |
-| Google Sheet (17 tab `00`→`16`), Bốc thăm, Khảo sát 230K, CRM, Đơn cọc, Drive, Email backend | **3. Google Apps Script + Sheet + Drive** (17 file `.gs`, **không còn `Code.gs`**) | Đọc **`../Google-Apps-Script/GAS_MAP.md` dòng `1–188`** (toàn cảnh 17 file + `doPost` + 20 Sheet) → `Grep` tên hàm trong `GAS_MAP.md` → mở **đúng 1 file `.gs`** | `../Cloudflare-CDN/`, `../Upload-Tools/`, `../Google-Apps-Script/backup_original/`, `src/...` *(trừ khi đồng bộ UI)* |
-| Lịch làm việc, xếp ca, chấm công, nhân sự (Google Sheet File 1 & File 2) | **4. Google Apps Script `Work-Calendar`** (dự án riêng, 17 file `.gs`) | Đọc `../../Work-Calendar/CLAUDE.md` → `Grep` tên hàm trong **`../../Work-Calendar/WORKCAL_MAP.md`** → mở **đúng 1 file** trong `../../Work-Calendar/File2-Apps-Script/` | Mọi thư mục khác; 2 thư mục `Work-Calendar` bị khóa ở Mục 4 |
+| Google Sheet (17 tab `00`→`16`), Bốc thăm, Khảo sát 230K, CRM, Đơn cọc, Drive, Email backend | **3. Google Apps Script + Sheet + Drive** (18 file `.gs`, **không còn `Code.gs`**) | Đọc **`../Google-Apps-Script/GAS_MAP.md` dòng `1–188`** (toàn cảnh 18 file + `doPost` + 20 Sheet) → `Grep` tên hàm trong `GAS_MAP.md` → mở **đúng 1 file `.gs`** | `../Cloudflare-CDN/`, `../Upload-Tools/`, `../Google-Apps-Script/backup_original/`, `src/...` *(trừ khi đồng bộ UI)* |
+| Lịch làm việc, xếp ca, chấm công, nhân sự (Google Sheet File 1 & File 2) | **4. Google Apps Script `Work-Calendar`** (dự án riêng, 18 file `.gs`) | Đọc `../../Work-Calendar/CLAUDE.md` → `Grep` tên hàm trong **`../../Work-Calendar/WORKCAL_MAP.md`** → mở **đúng 1 file** trong `../../Work-Calendar/File2-Apps-Script/` | Mọi thư mục khác; 2 thư mục `Work-Calendar` bị khóa ở Mục 4 |
 | Tool upload ảnh PC, tách nền, đồng bộ 3 kho ảnh, script deploy & bản đồ code | **Công cụ máy tính (Local PC)** | Mục Upload PC bên dưới → đúng file trong `../Upload-Tools/` | `src/...`, `../Google-Apps-Script/`, `../Cloudflare-CDN/` |
 
 > **Cập nhật bản đồ tự động (0 lệch dòng):** Sau khi thêm/sửa hàm hoặc Tab trong 4 file `.astro` lớn, chạy `node ../Upload-Tools/update-code-maps.mjs` (0.5 giây) để làm mới `FRONTEND-MAP.md`.
@@ -103,7 +103,7 @@
 ### Cloudflare Worker & Công cụ PC (`../Cloudflare-CDN/`, `../Upload-Tools/`)
 - `../Cloudflare-CDN/worker-gdrive-cache.js` (454 dòng, 19 KB — đã có chỉ mục route trong `FRONTEND-MAP.md`) & `../Cloudflare-CDN/wrangler.toml`.
 - `../Upload-Tools/sync-storage-providers.mjs` (32.8 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
-- `../Upload-Tools/deploy-apps-script.mjs` (16.1 KB) — Kiểm tra cú pháp V8 toàn bộ 17 file `../Google-Apps-Script/*.gs`, đẩy qua `clasp push` + `clasp redeploy` (giữ nguyên Deployment ID & URL Web App) và chạy smoke-test API sống.
+- `../Upload-Tools/deploy-apps-script.mjs` (16.1 KB) — Kiểm tra cú pháp V8 toàn bộ 18 file `../Google-Apps-Script/*.gs`, đẩy qua `clasp push` + `clasp redeploy` (giữ nguyên Deployment ID & URL Web App) và chạy smoke-test API sống.
 - `../Upload-Tools/update-code-maps.mjs` — Tự quét và cập nhật chỉ mục dòng chính xác ra `FRONTEND-MAP.md` & `../FRONTEND-MAP.md`, kèm `../../Work-Calendar/WORKCAL_MAP.md`.
 - `../Upload-Tools/backup-project-to-drive.mjs` (8.3 KB), `upload-and-publish.mjs` (64.5 KB), `sync-folders.mjs` (6.7 KB), `process-images.py` (13.5 KB), `lib/print-graphics.mjs` (3 KB), `app/ItsmeManager.cs` (49.1 KB).
 
@@ -158,7 +158,7 @@
 ---
 
 ## 3. BACKEND GOOGLE APPS SCRIPT (`../Google-Apps-Script/` — 17 FILE NHỎ `< 90 KB`)
-- **Không còn file `Code.gs` gộp chung!** Đọc `../Google-Apps-Script/GAS_MAP.md` dòng `1–188` (~4 nghìn token) để xem đủ 17 file, bảng `doPost` action và 20 Google Sheets (`00` → `19`, trong đó **Sheet 16 đã là `16. Orders & Deposits`**); dùng `Grep` tên hàm ngay trên `GAS_MAP.md` để nhảy thẳng vào đúng 1 file `.gs` (không đọc `backup_original/`).
+- **Không còn file `Code.gs` gộp chung!** Đọc `../Google-Apps-Script/GAS_MAP.md` dòng `1–188` (~4 nghìn token) để xem đủ 18 file, bảng `doPost` action và 20 Google Sheets (`00` → `19`, trong đó **Sheet 16 đã là `16. Orders & Deposits`**); dùng `Grep` tên hàm ngay trên `GAS_MAP.md` để nhảy thẳng vào đúng 1 file `.gs` (không đọc `backup_original/`).
 
 ---
 
