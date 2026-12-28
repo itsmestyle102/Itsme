@@ -29,7 +29,7 @@
 - `src/components/HeaderCategoryNav.astro` (313 dòng, 12.3 KB) — Thanh menu danh mục trên Header.
 - `src/components/HeaderBrand.astro` (184 dòng, 8.2 KB) — Logo Itsme động + slogan đổi màu mỗi 5 giây góc trên trái Header.
 - `src/components/SideArrow.astro` (208 dòng, 7 KB) — Mũi tên mép trái sang `/kho-hinh-in-2d` và quay về kho mẫu áo (`sideArrow="prints" | "shirts"`).
-- `src/components/WorkCalendarFooterDock.astro` — Nút dưới footer góc dưới bên trái (`QL xếp lịch làm việc` ở `/admin`, `/admin1`; `Đăng ký & Xem lịch làm việc` ở `/ql`) mở khung toàn màn hình `100dvh` + `ESC` xác nhận Yes/No tự lưu kết quả.
+- `src/components/WorkCalendarFooterDock.astro` — Thanh nút dưới footer góc dưới bên trái (`QL xếp lịch làm việc` ở `/admin`, `/admin1`; `Đăng ký & Xem lịch làm việc` + `Danh sách nhân sự` ở `/ql`) mở cửa sổ mới toàn màn hình để làm việc song song.
 
 ### Thư viện sản phẩm, Trang chi tiết, SEO & Quản trị Quầy / Đơn cọc
 - `src/pages/index.astro` (33 dòng, 1.1 KB) — Trang chủ (`Layout` + `GalleryMasonry` + `CategoryFilters`).
