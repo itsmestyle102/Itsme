@@ -4,6 +4,7 @@
  */
 import { hauKiemVaChuanHoaLich_ } from './check';
 import { xepLichThuatToanThongMinh_ } from './solve';
+import { setSortRunFrom } from './sort-v8';
 
 /** 1 người, đúng tên trường của docDuLieuDauVao_ ở File 2. Không cần gửi Email hay SĐT cho động cơ. */
 export interface SchedulerStaff {
@@ -31,6 +32,8 @@ export interface SchedulerInput {
   /** 12 tham số xếp lịch. Thiếu cả cụm thì dùng bộ mặc định của bản gốc. */
   cfgCung?: Record<string, number | string | boolean>;
   canhBaoDonNghi?: string[];
+  /** Cách sắp xếp của máy chủ Google, có sẵn trong dữ liệu đầu vào: nhờ vậy lịch ra giống hệt nút trên Google Sheet. */
+  sortRunFrom?: number;
 }
 
 export interface CheckedSchedule {
@@ -46,6 +49,7 @@ export interface CheckedSchedule {
 
 /** Xếp cả tuần: 120 kịch bản rồi hậu kiểm, cùng các bước với nút "Thuật toán" trên Google Sheet. */
 export function smartSchedule(input: SchedulerInput): CheckedSchedule {
+  setSortRunFrom(input.sortRunFrom);
   return hauKiemVaChuanHoaLich_(xepLichThuatToanThongMinh_(input), input, true, false);
 }
 

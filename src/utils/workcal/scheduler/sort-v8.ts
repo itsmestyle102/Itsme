@@ -1,11 +1,20 @@
 /**
- * Sắp xếp đúng từng bước so sánh như Array.sort của V8 (Node, Chrome; Google Apps Script cũng chạy V8).
+ * Sắp xếp đúng từng bước so sánh như Array.sort của V8 trên máy chủ Google Apps Script.
  * Động cơ xếp ca phá hòa bằng số ngẫu nhiên ngay trong hàm so sánh, nên số lần và thứ tự so sánh cũng ảnh hưởng
  * kết quả. Safari, Firefox sắp xếp theo cách khác: dùng .sort thường ở đó sẽ ra lịch khác bản gốc.
  */
 
-/** V8 đời mới chỉ dò đoạn đã có thứ tự khi danh sách dài từ mức này; V8 đời cũ dò với mọi độ dài (đặt 2). */
-const RUN_FROM = 8;
+/**
+ * V8 chỉ dò đoạn đã có thứ tự khi danh sách dài từ mức này, và mức này khác nhau theo đời V8:
+ * máy chủ Google là 16 (đo thật 28/12/2026 qua workcalHealth.sortProbe), Node 26 là 8, đời cũ dò với mọi độ dài.
+ */
+const GOOGLE_RUN_FROM = 16;
+let runFrom = GOOGLE_RUN_FROM;
+
+/** Mức máy chủ vừa đo, gửi kèm dữ liệu đầu vào. Không có thì dùng mức đã đo lúc viết code. */
+export function setSortRunFrom(n?: number): void {
+  runFrom = !n ? GOOGLE_RUN_FROM : n > 4 ? n : 2; // Phép đo không phân biệt được 2, 3 và 4
+}
 
 export function sapXepNhuV8_(list: any[], compare: (a: any, b: any) => number): any[] {
   const n = list.length;
@@ -14,7 +23,7 @@ export function sapXepNhuV8_(list: any[], compare: (a: any, b: any) => number): 
   const order = (a: any, b: any) => compare(a, b) || 0;
 
   let run = 1;
-  if (n >= RUN_FROM) {
+  if (n >= runFrom) {
     const descending = order(list[1], list[0]) < 0;
     for (run = 2; run < n; run++) {
       const o = order(list[run], list[run - 1]);
