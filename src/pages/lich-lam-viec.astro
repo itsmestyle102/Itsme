@@ -11,6 +11,7 @@ import AdminTooltip from '../components/AdminTooltip.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import StaffIdentityDialog from '../components/workcal/StaffIdentityDialog.astro';
 import WorkCalScheduleBoard from '../components/workcal/WorkCalScheduleBoard.astro';
+import WorkCalStaffView from '../components/workcal/WorkCalStaffView.astro';
 import { SITE_CONFIG } from '../config/site';
 import { withBase } from '../utils/url';
 import '../styles/global.css';
@@ -145,19 +146,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
         <WorkCalScheduleBoard />
 
-        {/* Gói WC-06C thay phần bên trong khung này bằng WorkCalStaffView.astro */}
-        <section id="wc-register" class="adm-box adm-bar-emerald hidden w-full max-w-none">
-          <div class="adm-sec-bar">
-            <div>
-              <h2 class="adm-sec-bar-title">📝 Đăng&nbsp;ký nghỉ <span id="wc-register-who"></span></h2>
-              <p id="wc-register-week" class="text-xs text-muted"></p>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <button id="wc-register-pick" type="button" class={pillClass}></button>
-            <a href={SITE_CONFIG.workCalendarStaffUrl} target="_blank" rel="noopener" class={mainBtnClass}>📝 Mở phiếu đăng&nbsp;ký nghỉ ↗</a>
-          </div>
-        </section>
+        <WorkCalStaffView />
       </div>
 
       <p class="mt-8 text-center">
@@ -168,6 +157,11 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
     </main>
 
     <StaffIdentityDialog />
+    <p
+      id="wc-toast"
+      role="status"
+      class="pointer-events-none fixed bottom-5 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-full border border-emerald-500/60 bg-paper px-4 py-2 text-center text-sm font-semibold text-ink shadow-2xl empty:hidden"
+    ></p>
 
     <script>
       import {
@@ -180,11 +174,20 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         type WorkcalResult,
       } from '../utils/workcal-edge-client';
       import { requestExit, setupWindowGuard } from '../utils/workcal-dirty-guard';
-      import { adminData, getPage, onPage, pickedPerson, setPage } from '../utils/workcal/page-store';
-      import { STAFF_EVENT, currentQlToken, postToSheet, qlSessionKind, readPersonalStaff } from '../utils/workcal/staff-identity';
+      import { adminData, getPage, onPage, setPage, todayVn } from '../utils/workcal/page-store';
+      import {
+        STAFF_EVENT,
+        STAFF_PASSWORD_EVENT,
+        currentQlToken,
+        postToSheet,
+        qlSessionKind,
+        readPersonalStaff,
+        tokenStaffId,
+      } from '../utils/workcal/staff-identity';
 
       const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
       const QL_TOKEN_KEY = 'itsme-ql-token-v1';
+      const SEEN_KEY = 'itsme-workcal-seen-v1';
       /** Quay lại cửa sổ sau chừng này thì tự tải bản mới. */
       const REFRESH_AFTER_MS = 2 * 60_000;
 
@@ -220,7 +223,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       function lock(reason = '') {
         round++;
         refreshBtn.disabled = false;
-        setPage({ result: null, me: null, pickedId: '' }); // Không để thông tin nhân sự nằm lại trong trang
+        setPage({ token: '', result: null, me: null, pickedId: '' }); // Không để thông tin nhân sự nằm lại trong trang
+        document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
         byId('wc-status').textContent = '';
         gateError.textContent = reason;
         gateError.classList.toggle('hidden', !reason);
@@ -233,8 +237,26 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       /** Người đăng nhập cá nhân được chọn sẵn để thấy ngay ca của mình. */
       function syncIdentity() {
         const me = !isAdmin && qlSessionKind() === 'personal' ? readPersonalStaff() : null;
-        if (me?.staffId === getPage().me?.staffId) return;
-        setPage({ me, pickedId: me?.staffId || '' });
+        const old = getPage();
+        if (me?.staffId !== old.me?.staffId) setPage({ token, me, pickedId: me?.staffId || '' });
+        else if (token !== old.token) setPage({ token });
+      }
+
+      /**
+       * Báo máy chủ là lịch tuần tới đã có người xem, 1 lần cho mỗi bản lịch trên mỗi máy.
+       * Thiếu lệnh này thì có người đăng ký nghỉ trễ là hệ thống tự xếp lại cả tuần.
+       */
+      let reported = '';
+      async function reportSeen({ data: { lich }, stale }: WorkcalResult<WorkcalKind>) {
+        const days = String(lich?.kyLich || '').match(/\d{1,2}\/\d{1,2}\/\d{4}/g)?.map((d) => d.split('/').map((n) => n.padStart(2, '0')).join('/'));
+        if (stale || days?.length !== 2 || !lich.bangCa?.length) return;
+        const sortable = (dmy: string) => dmy.split('/').reverse().join('');
+        const id = `${days.join(' đến ')}|${lich.capNhat || ''}`;
+        if (sortable(days[0]) <= sortable(todayVn()) || reported === id || localStorage.getItem(SEEN_KEY) === id) return;
+        reported = id;
+        const res = await postToSheet({ action: 'workcalMarkSeen', token, data: { week: days.join(' đến ') } }).catch(() => null);
+        if (res?.marked) localStorage.setItem(SEEN_KEY, id);
+        else if (!res?.ok) reported = ''; // Chưa tới máy chủ: lần tải sau báo lại
       }
 
       function apply(result: WorkcalResult<WorkcalKind>) {
@@ -261,6 +283,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           if (mine !== round) return;
           loadedAt = Date.now();
           apply(fresh);
+          void reportSeen(fresh);
         } catch (err) {
           if (mine !== round) return;
           if (err instanceof WorkcalAuthError) return lock('Phiên đăng nhập trên máy này đã hết hạn. Vui lòng đăng nhập lại.');
@@ -295,7 +318,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       });
 
       onPage((page) => {
-        const person = pickedPerson(page);
         const kind = page.result && !isAdmin ? qlSessionKind() : '';
         byId('wc-who').textContent = !page.result ? '' : isAdmin || kind === 'admin' ? '👑 Quản lý' : page.me ? `👤 ${page.me.name}` : '🏪 Quầy chung';
 
@@ -308,21 +330,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
             `${Number(admin.quanLy?.dangKyNghi?.soDonChoDuyet) || 0} đơn nghỉ chờ duyệt`,
           ].join(' • ');
         }
-
-        const next = page.result?.data.khungDangKy;
-        show('wc-register', !isAdmin);
-        byId('wc-register-who').textContent = person ? `cho ${person.ten}` : '';
-        byId('wc-register-pick').textContent = person ? '👤 Đổi người' : '👤 Chọn tên của bạn trước';
-        byId('wc-register-week').textContent = next
-          ? [next.tuanToi?.khoaTuan && `Tuần tới: ${next.tuanToi.khoaTuan}`, next.hanDangKy?.hanChu && `Hạn đăng ký: ${next.hanDangKy.hanChu}`].filter(Boolean).join(' • ')
-          : '';
       });
 
-      byId('wc-register-pick').addEventListener('click', () => {
-        const find = byId('wc-find');
-        find.scrollIntoView({ block: 'center' });
-        find.focus({ preventScroll: true });
-      });
       refreshBtn.addEventListener('click', () => void load());
       byId('wc-close').addEventListener('click', requestExit);
       const google = byId<HTMLAnchorElement>('wc-google');
@@ -342,6 +351,21 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         lock();
       });
       window.addEventListener(STAFF_EVENT, () => token && syncIdentity());
+      // Đổi mật khẩu làm token cũ của chính người đó hỏng: thay ngay, không bắt đăng nhập lại
+      window.addEventListener(STAFF_PASSWORD_EVENT, (e) => {
+        const fresh = String((e as CustomEvent).detail?.token || '');
+        if (isAdmin || !tokenStaffId(fresh) || tokenStaffId(fresh) !== tokenStaffId(token)) return;
+        token = fresh;
+        localStorage.setItem(QL_TOKEN_KEY, fresh);
+        setPage({ token });
+      });
+
+      let toastTimer = 0;
+      (window as any).__ITSME_SHOW_TOAST__ = (text: string) => {
+        byId('wc-toast').textContent = text;
+        clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => (byId('wc-toast').textContent = ''), 5000);
+      };
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && getPage().result && Date.now() - loadedAt > REFRESH_AFTER_MS) void load();
       });

@@ -213,6 +213,7 @@ const loginTabClass =
     readPersonalStaff,
     readStaffOnDuty,
     setPersonalStaff,
+    tokenStaffId,
   } from '../utils/workcal/staff-identity';
 
   const QL_TOKEN_KEY = 'itsme-ql-token-v1';
@@ -425,6 +426,8 @@ const loginTabClass =
 
     const onStorage = (e: StorageEvent) => {
       if (e.key?.startsWith('itsme-ql-staff-')) renderStaffBar();
+      // Chính người này vừa đổi mật khẩu ở cửa sổ lịch làm việc: token cũ đã hỏng, dùng token mới
+      if (e.key === QL_TOKEN_KEY && tokenStaffId(token) && tokenStaffId(e.newValue || '') === tokenStaffId(token)) token = e.newValue!;
     };
     /** Đổi mật khẩu làm token cũ của chính người đó hết hiệu lực: thay ngay, không bắt đăng nhập lại. */
     const onPasswordChanged = async (e: Event) => {

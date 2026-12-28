@@ -74,14 +74,13 @@ const columns = [
   import {
     NeedStaffError,
     STAFF_EVENT,
-    askStaff,
+    confirmOwner,
     currentQlToken,
     postAsStaff,
     postToSheet,
     qlSessionKind,
     readPersonalStaff,
     readStaffOnDuty,
-    setStaffOnDuty,
   } from '../../utils/workcal/staff-identity';
 
   type Mode = 'note' | 'info';
@@ -371,11 +370,8 @@ const columns = [
       if (!duty || duty.staffId === s.staffId) return postAsStaff(SITE_CONFIG.googleSheetWebhookUrl, body);
 
       // Người trực là người khác: chủ ghi chú xác nhận riêng lần này, người trực trên máy giữ nguyên
-      const who = await askStaff(`Ghi chú này của ${nameOf(s)}. ${nameOf(s)} nhập mật khẩu riêng để lưu.`);
-      if (!who) throw new NeedStaffError();
-      if (who.staffId !== duty.staffId) setStaffOnDuty(duty);
-      if (who.staffId !== s.staffId) return { ok: false, error: `Ghi chú phụ do chính ${nameOf(s)} điền và xác nhận.` };
-      return postToSheet({ ...body, staffToken: who.token });
+      const owner = { staffId: s.staffId, name: nameOf(s) };
+      return postToSheet({ ...body, staffToken: await confirmOwner(owner, `Ghi chú này của ${owner.name}. ${owner.name} nhập mật khẩu riêng để lưu.`) });
     }
 
     async function send() {

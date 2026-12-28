@@ -7,6 +7,8 @@ import type { StaffBadge } from './staff-identity';
 
 export interface WorkcalPage {
   mode: WorkcalKind;
+  /** Phiên đang dùng của trang (Admin, cá nhân hoặc quầy chung). Khung nào gửi lệnh thì lấy ở đây. */
+  token: string;
   /** null khi đang khóa hoặc chưa tải xong: khung nào cũng phải xóa dữ liệu nhân sự đang hiện. */
   result: WorkcalResult<WorkcalKind> | null;
   /** Nhân sự đăng nhập bằng tài khoản cá nhân. Quầy chung và Admin là null. */
@@ -24,7 +26,7 @@ export interface WorkcalPerson {
   email: string;
 }
 
-let page: WorkcalPage = { mode: 'ql', result: null, me: null, pickedId: '' };
+let page: WorkcalPage = { mode: 'ql', token: '', result: null, me: null, pickedId: '' };
 const listeners = new Set<(page: WorkcalPage) => void>();
 
 export const getPage = () => page;

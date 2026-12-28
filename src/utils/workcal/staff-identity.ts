@@ -34,7 +34,10 @@ export interface StaffOnDuty extends StaffBadge {
   expiresAt: number;
 }
 
-type DialogOpener = (reason: string) => Promise<StaffOnDuty | null>;
+/** Chủ của 1 việc riêng (phiếu nghỉ, ghi chú): chỉ mật khẩu của đúng người này mới dùng được. */
+export type StaffOwner = Pick<StaffBadge, 'staffId' | 'name'>;
+
+type DialogOpener = (reason: string, owner?: StaffOwner) => Promise<StaffOnDuty | null>;
 
 /** Lệnh CHƯA được máy chủ thực hiện vì chưa rõ ai thao tác. Nơi gọi phải giữ nguyên dữ liệu đang có. */
 export class NeedStaffError extends Error {
@@ -79,6 +82,9 @@ export function qlSessionKind(token = currentQlToken()): 'none' | 'admin' | 'per
   if (token.startsWith('v2.')) return 'admin';
   return token.startsWith('stv1.') ? 'personal' : 'shared';
 }
+
+/** Mã nhân sự nằm trong token cá nhân, rỗng nếu là token quầy chung hoặc Admin. */
+export const tokenStaffId = (token = currentQlToken()) => (token.startsWith('stv1.') ? token.split('.')[1] || '' : '');
 
 export function readStaffOnDuty(): StaffOnDuty | null {
   const duty = readJson(DUTY_KEY);
@@ -126,8 +132,18 @@ export function registerStaffDialog(open: DialogOpener | null): void {
 }
 
 /** Mở hộp Tên + Mật khẩu riêng. Trả null nếu người dùng đóng hộp. */
-export async function askStaff(reason: string): Promise<StaffOnDuty | null> {
-  return openDialog ? openDialog(reason) : null;
+export async function askStaff(reason: string, owner?: StaffOwner): Promise<StaffOnDuty | null> {
+  return openDialog ? openDialog(reason, owner) : null;
+}
+
+/**
+ * Hỏi mật khẩu riêng của đúng 1 người cho 1 việc của họ. Người đang trực trên máy giữ nguyên.
+ * Trả token để gửi kèm lệnh (staffToken); đóng hộp thì ném NeedStaffError.
+ */
+export async function confirmOwner(owner: StaffOwner, reason: string): Promise<string> {
+  const who = await askStaff(reason, owner);
+  if (who?.staffId !== owner.staffId) throw new NeedStaffError(`Chưa thực hiện: cần Mật khẩu riêng của ${owner.name}.`);
+  return who.token;
 }
 
 export async function postToSheet(body: Record<string, any>, url: string = SITE_CONFIG.googleSheetWebhookUrl): Promise<any> {

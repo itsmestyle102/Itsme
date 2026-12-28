@@ -2,6 +2,7 @@
 /**
  * Hộp nhân sự của /ql, 3 màn: xác nhận người đang thao tác, đổi mật khẩu, quên mật khẩu.
  * - callApi của SurveyManagerSection tự mở màn "verify" (qua postAsStaff) khi máy chủ báo needStaff.
+ * - confirmOwner: hỏi mật khẩu của đúng 1 người cho việc riêng của họ, không đổi người đang trực.
  * - Nút bất kỳ trên trang mở hộp bằng thuộc tính data-staff-open="verify | change | forgot".
  */
 const inputClass =
@@ -72,6 +73,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     setStaffOnDuty,
     toStaffBadge,
     type StaffOnDuty,
+    type StaffOwner,
   } from '../../utils/workcal/staff-identity';
 
   type View = 'verify' | 'change' | 'forgot';
@@ -113,6 +115,8 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
 
     let view: View = 'verify';
     let waiters: Array<(duty: StaffOnDuty | null) => void> = [];
+    /** Có giá trị khi đang hỏi mật khẩu của đúng 1 người (confirmOwner). */
+    let owner: StaffOwner | null = null;
     /** Tăng mỗi lần đóng hộp: câu trả lời của lần mở trước không được đụng vào lần mở sau. */
     let round = 0;
 
@@ -130,8 +134,13 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
 
     function show(next: View) {
       view = next;
-      byId('staff-dialog-title').textContent = TEXT[view].title;
-      byId('staff-dialog-note').textContent = TEXT[view].note;
+      const forOwner = view === 'verify' && owner;
+      byId('staff-dialog-title').textContent = forOwner ? `🔐 Mật khẩu riêng của ${forOwner.name}` : TEXT[view].title;
+      byId('staff-dialog-note').textContent = forOwner
+        ? 'Chỉ xác nhận cho việc này, không đổi người đang trực hay đang đăng nhập trên máy.'
+        : TEXT[view].note;
+      if (forOwner) idInput.value = forOwner.name;
+      idInput.readOnly = Boolean(forOwner);
       byId('staff-pw-label').textContent = view === 'change' ? 'Mật khẩu đang dùng' : 'Mật khẩu riêng';
       submit.textContent = TEXT[view].submit;
       dialog!.querySelectorAll<HTMLElement>('[data-staff-view]').forEach((el) => {
@@ -139,9 +148,9 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       });
       const shared = qlSessionKind() === 'shared';
       dialog!.querySelectorAll<HTMLElement>('[data-staff-goto]').forEach((el) => {
-        el.classList.toggle('hidden', el.dataset.staffGoto === view || (el.dataset.staffGoto === 'verify' && !shared));
+        el.classList.toggle('hidden', el.dataset.staffGoto === view || (el.dataset.staffGoto === 'verify' && !shared && !owner));
       });
-      endShift.classList.toggle('hidden', !(view === 'verify' && shared && readStaffOnDuty()));
+      endShift.classList.toggle('hidden', !(view === 'verify' && shared && !owner && readStaffOnDuty()));
       say('');
     }
 
@@ -162,8 +171,9 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       } catch {}
     }
 
-    function open(next: View, reason = '') {
+    function open(next: View, reason = '', forOwner?: StaffOwner) {
       if (!dialog!.open) {
+        owner = forOwner ?? null;
         form.reset();
         secrets.forEach((el) => (el.type = 'password'));
         submit.disabled = false;
@@ -184,14 +194,15 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       done.forEach((resolve) => resolve(duty));
     }
 
-    registerStaffDialog((reason) => {
+    registerStaffDialog((reason, forOwner) => {
       const answer = new Promise<StaffOnDuty | null>((resolve) => waiters.push(resolve));
-      open('verify', reason);
+      open('verify', reason, forOwner);
       return answer;
     });
 
     async function verify(identifier: string, password: string, mine: number) {
-      const res = await postToSheet({ action: 'staffVerifyPassword', token: currentQlToken(), data: { identifier, password } });
+      const who = owner ? { staffId: owner.staffId } : { identifier };
+      const res = await postToSheet({ action: 'staffVerifyPassword', token: currentQlToken(), data: { ...who, password } });
       if (mine !== round) return;
       if (!res?.ok) return say(res?.error || 'Chưa xác nhận được.');
       const duty: StaffOnDuty = {
@@ -199,6 +210,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
         token: res.staffToken,
         expiresAt: Date.now() + (Number(res.expiresIn) * 1000 || DUTY_TTL_MS),
       };
+      if (owner) return finish(duty);
       setStaffOnDuty(duty);
       toast(`✅ ${duty.name} đang trực quầy trên máy này`);
       finish(duty);
@@ -206,6 +218,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
 
     async function change(identifier: string, password: string, mine: number) {
       if (pwNew.value.trim() !== pwAgain.value.trim()) return say('Hai ô mật khẩu mới chưa giống nhau.');
+      const forOwner = owner;
       const res = await postToSheet({ action: 'staffChangePassword', data: { identifier, password, newPassword: pwNew.value } });
       if (!res?.ok) {
         if (mine === round) say(res?.error || 'Chưa đổi được mật khẩu.');
@@ -213,21 +226,20 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       }
       // Từ đây mật khẩu đã đổi thật: token cũ của người này hỏng rồi, phải thay kể cả khi hộp đã bị đóng
       const badge = toStaffBadge(res.staffProfile);
-      let duty: StaffOnDuty | null = null;
-      if (qlSessionKind() === 'shared' && (waiters.length > 0 || readStaffOnDuty()?.staffId === badge.staffId)) {
-        duty = { ...badge, token: res.token, expiresAt: Date.now() + DUTY_TTL_MS };
-        setStaffOnDuty(duty);
-      }
+      const fresh: StaffOnDuty = { ...badge, token: res.token, expiresAt: Date.now() + DUTY_TTL_MS };
+      const onDuty =
+        qlSessionKind() === 'shared' && ((waiters.length > 0 && !forOwner) || readStaffOnDuty()?.staffId === badge.staffId);
+      if (onDuty) setStaffOnDuty(fresh);
       window.dispatchEvent(new CustomEvent(STAFF_PASSWORD_EVENT, { detail: { token: res.token, staffProfile: res.staffProfile } }));
       toast(res.email?.ok ? '✅ Đã đổi mật khẩu và gửi về Email của bạn' : '✅ Đã đổi mật khẩu. Chưa gửi được Email, bạn nhớ ghi lại nhé');
-      if (mine === round) finish(duty);
+      if (mine === round) finish(onDuty || forOwner?.staffId === badge.staffId ? fresh : null);
     }
 
     async function forgot(identifier: string, mine: number) {
       const res = await postToSheet({ action: 'staffSendPasswordEmail', token: currentQlToken(), data: { identifier } });
       if (mine !== round) return;
       if (!res?.ok) return say(res?.error || 'Chưa gửi được Email.');
-      show(qlSessionKind() === 'shared' ? 'verify' : 'change');
+      show(owner || qlSessionKind() === 'shared' ? 'verify' : 'change');
       say(`${res.message || 'Đã gửi mật khẩu về Email.'} Nhận được thì nhập vào ô mật khẩu bên trên.`, 'ok');
       pwInput.focus();
     }
