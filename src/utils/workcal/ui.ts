@@ -41,6 +41,12 @@ export function notice(box: HTMLElement, text: string, tone: Tone = 'error', ...
   if (actions.length) box.append(el('div', 'mt-2 flex flex-wrap gap-2', ...actions));
 }
 
+/** Câu báo đã lưu kèm lời nhắc của máy chủ: notice(box, ...savedNote(message, warnings)). */
+export const savedNote = (message: string, warnings: string[]): [text: string, tone: Tone] => [
+  [`✅ ${message}`, ...warnings.map((w) => `⚠️ ${w}`)].join('\n'),
+  warnings.length ? 'warn' : 'ok',
+];
+
 /** 'yyyy-MM-dd' thành 'dd/MM/yyyy'. Dạng khác thì giữ nguyên. */
 export const showDay = (day: unknown) => String(day ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
 

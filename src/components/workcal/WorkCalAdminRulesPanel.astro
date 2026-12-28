@@ -1,0 +1,495 @@
+---
+/**
+ * Khung "Quy tắc & tham số" ở /lich-lam-viec?mode=admin. File này lo tham số xếp lịch và Email thông báo khẩn;
+ * dòng quy tắc điều phối ở WorkCalAdminRuleLines.astro, khóa AI ở WorkCalAdminAiKeys.astro. Chỉ gửi mục vừa đổi, kèm giá trị cũ để máy chủ phát hiện nơi khác vừa sửa.
+ * Tên trường, khoảng cho phép: utils/workcal/rule-fields.ts. Lời giải thích từng tham số: TIPS bên dưới.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import WorkCalAdminAiKeys from './WorkCalAdminAiKeys.astro';
+import WorkCalAdminRuleLines from './WorkCalAdminRuleLines.astro';
+import { EMAILS_LABEL, MAIL_FIELDS, NIGHT_FIELD, NUMBER_FIELDS, PAIR_FIELD } from '../../utils/workcal/rule-fields';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+
+const TIPS: Record<string, [vi: string, en: string]> = {
+  gioSang: [
+    'Dùng để tính công và để chia số ca trong tuần. Tăng: mỗi ca Sáng được nhiều công hơn, nhưng mọi Quản lý và Nhân viên bị xếp ít ca hơn. Giảm: ngược lại, mỗi người bị xếp nhiều ca hơn.',
+    'Used for workdays and to work out weekly shifts. Higher: more workday per morning shift but fewer shifts for everyone. Lower: more shifts each.',
+  ],
+  gioTrua: [
+    'Tăng: ca Trưa được nhiều công hơn, nhưng Quản lý đã làm 2 ca trong ngày khó được xếp thêm ca Trưa vì mỗi ngày không quá 10 giờ. Giảm: dễ xếp ca Trưa hơn, công ít hơn. Muốn tắt hẳn ca Trưa thì đặt mục "Đủ mấy Quản lý mới xếp ca Trưa" về 0.',
+    'Higher: more workday per noon shift, but managers with two shifts that day are less likely to get it (10 hours a day at most). Lower: easier to assign. To turn noon shifts off, set the manager threshold to 0.',
+  ],
+  gioChieu: [
+    'Tăng: mỗi ca Chiều được nhiều công hơn. Giảm: ít công hơn. Số ca xếp cho mỗi người không đổi theo mục này.',
+    'Higher: more workday per afternoon shift. Lower: less. It does not change how many shifts each person gets.',
+  ],
+  gioToi: [
+    'Tăng: mỗi ca Tối được nhiều công hơn. Giảm: ít công hơn. Số ca xếp cho mỗi người không đổi theo mục này.',
+    'Higher: more workday per evening shift. Lower: less. It does not change how many shifts each person gets.',
+  ],
+  soGio1Cong: [
+    'Tăng: làm cùng số giờ nhưng được ít ngày công hơn, và Nhân viên bị xếp nhiều ca hơn cho đủ công. Giảm: nhiều công hơn và ít ca hơn. Bảng công cũng tính theo số mới.',
+    'Higher: the same hours give fewer workdays and staff get more shifts. Lower: more workdays and fewer shifts. The timesheet follows the new number too.',
+  ],
+  gioLam1NgayQL: [
+    'Tăng: mỗi Quản lý bị xếp nhiều ca hơn trong tuần. Giảm: ít ca hơn, dễ có ca thiếu Quản lý. Thường là 8 giờ, tức 2 ca một ngày.',
+    'Higher: more shifts per manager each week. Lower: fewer, so some shifts may lack a manager. Usually 8 hours, two shifts a day.',
+  ],
+  ngayNghiTuanQL: [
+    'Tăng: Quản lý được nghỉ nhiều hơn, làm ít ca hơn, và xin nghỉ nhiều ngày hơn mới bị tính vượt định mức. Giảm: làm nhiều ca hơn. Số lẻ như 1.5 chỉ bớt ca, còn ngày nghỉ trọn vẹn vẫn là 1.',
+    'Higher: more days off, fewer shifts, and a larger leave allowance. Lower: more shifts. A half such as 1.5 only trims shifts; full days off stay at 1.',
+  ],
+  ngayNghiTuanNV: [
+    'Áp dụng cho nhân viên chính thức và in ấn. Tăng: nghỉ nhiều hơn, ít ca hơn, xin nghỉ nhiều ngày hơn mới bị tính vượt định mức. Giảm: nhiều ca hơn. Đặt 0 thì hệ thống vẫn chừa 1 ngày nghỉ.',
+    'For regular and printing staff. Higher: more days off, fewer shifts, larger leave allowance. Lower: more shifts. With 0 the system still keeps one day off.',
+  ],
+  soCaTuanTTS: [
+    'Tăng: mỗi thực tập sinh được xếp nhiều ca hơn và ít ngày xin nghỉ hơn. Giảm: ít ca hơn, dễ có ca thiếu người. Ai có ghi chú riêng về số ca thì theo ghi chú đó.',
+    'Higher: more shifts per intern and a smaller leave allowance. Lower: fewer shifts, so some may lack people. A personal note about shifts wins over this number.',
+  ],
+  batCaTruaTuSoQL: [
+    'Ca Trưa chỉ được xếp khi có đủ số Quản lý này. Tăng: khó có ca Trưa hơn. Giảm: ca Trưa dễ được xếp hơn. Đặt 0 là không bao giờ xếp ca Trưa.',
+    'Noon shifts are only assigned when there are this many managers. Higher: noon shifts are rarer. Lower: more often. 0 means never.',
+  ],
+  uuTienCaToiQL: [
+    'Nữ hoặc Nam: nhóm đó được xếp ca Tối nhiều hơn. Cân bằng: chia đều ca Tối cho mọi Quản lý. Nếu bảng quy tắc ở trên ghi khác thì hệ thống theo dòng quy tắc.',
+    'Nữ (female) or Nam (male): that group gets more evening shifts. Cân bằng: evenings are shared evenly. A rule in the table above wins over this choice.',
+  ],
+  uuTienChieuToiQL: [
+    'Bật: Quản lý hay được xếp ca Chiều rồi làm luôn ca Tối cùng ngày. Tắt: 2 ca trong ngày có thể rơi vào buổi khác. Nếu bảng quy tắc ở trên ghi khác thì hệ thống theo dòng quy tắc.',
+    'On: managers tend to work the afternoon and evening of the same day. Off: the two shifts may fall at other times. A rule in the table above wins over this choice.',
+  ],
+  guiKhiVuotDinhMuc: [
+    'Bật: có người xin nghỉ quá số ngày cho phép thì các Email ở trên nhận tin ngay để vào duyệt. Tắt: không gửi Email, nhưng đơn vẫn nằm trong hộp duyệt đơn nghỉ.',
+    'On: the addresses above get an email when someone asks for more leave than allowed. Off: no email, but the request still waits in the leave box.',
+  ],
+  guiKhiDaiHan: [
+    'Bật: có người đăng ký nghỉ trước từ 2 tuần trở lên thì các Email ở trên nhận tin. Tắt: không gửi Email, đăng ký vẫn được ghi nhận.',
+    'On: the addresses above get an email when someone books leave two or more weeks ahead. Off: no email, the booking is still recorded.',
+  ],
+  tuDongGuiKetQuaNV: [
+    'Bật: khi bạn duyệt hoặc từ chối đơn nghỉ, nhân sự nhận Email kết quả. Tắt: không gửi, bạn tự báo cho họ. Chữ trên nút duyệt đổi theo mục này.',
+    'On: staff receive an email when you approve or reject their request. Off: nothing is sent and you tell them yourself. The approve button follows this setting.',
+  ],
+};
+const named = (...names: string[]) => NUMBER_FIELDS.filter((f) => names.includes(f.name));
+const GROUPS = [
+  { title: '⏱️ Độ dài từng ca', fields: named('gioSang', 'gioTrua', 'gioChieu', 'gioToi') },
+  { title: '🧮 Ngày công, ngày nghỉ, số ca', fields: named('soGio1Cong', 'gioLam1NgayQL', 'ngayNghiTuanQL', 'ngayNghiTuanNV', 'soCaTuanTTS') },
+  { title: '🌙 Ca Trưa và ca Tối', fields: named('batCaTruaTuSoQL') },
+];
+const cardClass = 'min-w-0 space-y-1.5 rounded-xl border border-rule bg-paper p-3';
+const stepClass = 'h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-rule bg-paper-2 text-lg font-bold hover:border-accent disabled:cursor-not-allowed disabled:opacity-50';
+---
+
+<section id="wr-box" class="adm-box adm-bar-emerald w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        📐 Quy&nbsp;tắc &amp; tham&nbsp;số xếp&nbsp;lịch
+        <AdminTooltip
+          align="left"
+          vi="Mọi thay đổi ở đây chỉ áp dụng từ lần xếp lịch kế tiếp, bảng lịch đang có không tự đổi. Sửa xong mục nào thì bấm Lưu ở đúng khung đó. Ai sửa gì, lúc nào đều có trong phần Nhật ký."
+          en="Changes here apply from the next scheduling run; the current schedule does not change by itself. Save each section on its own. Every change is recorded in the log."
+        />
+      </h2>
+      <p class="text-xs text-muted">Áp&nbsp;dụng từ lần xếp&nbsp;lịch kế&nbsp;tiếp, lịch đang&nbsp;có giữ&nbsp;nguyên.</p>
+    </div>
+  </div>
+
+  <div id="wr-busy" class="mb-4" role="status" hidden></div>
+
+  <WorkCalAdminRuleLines />
+
+  <div class="adm-sub adm-bar-sky space-y-4">
+    <h3 class="adm-sec-bar adm-sec-bar-title">
+      🎚️ Tham&nbsp;số xếp&nbsp;lịch
+      <AdminTooltip
+        align="left"
+        vi="Các con số hệ thống dùng để chia ca và tính công. Bấm dấu ? ở từng mục để xem tăng hay giảm thì lịch thay đổi ra sao. Dòng tóm tắt ở cuối cho biết mỗi người sẽ làm khoảng mấy ca một tuần trước khi bạn lưu."
+        en="The numbers used to share out shifts and count workdays. Tap ? on each item to see what raising or lowering it does. The summary line shows the weekly shifts per person before you save."
+      />
+    </h3>
+    {
+      GROUPS.map(({ title, fields }, i) => (
+        <div class="space-y-2">
+          <h4 class="text-sm font-bold">{title}</h4>
+          <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            {fields.map((f) => (
+              <div class={cardClass} data-field={f.name}>
+                <div class="text-sm font-semibold">
+                  <label for={`wr-${f.name}`}>{f.label}</label>
+                  <AdminTooltip align="left" vi={TIPS[f.name][0]} en={TIPS[f.name][1]} />
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class={stepClass} data-step="-1" aria-label={`Giảm: ${f.label}`}>−</button>
+                  <input id={`wr-${f.name}`} type="text" inputmode="decimal" maxlength="5" autocomplete="off" class={`${inputClass} max-w-[5.5rem] text-center font-bold`} />
+                  <button type="button" class={stepClass} data-step="1" aria-label={`Tăng: ${f.label}`}>+</button>
+                  <span class="text-sm text-muted">{f.unit}</span>
+                </div>
+                <p class="text-xs text-muted">{`Từ ${f.min} đến ${f.max} ${f.unit}, ${f.step === 1 ? 'không lẻ' : 'lẻ được .5'}`}</p>
+                <p data-note class="text-xs font-semibold empty:hidden"></p>
+              </div>
+            ))}
+            {i === 2 && (
+              <>
+                <div class={cardClass} data-field={NIGHT_FIELD.name}>
+                  <div class="text-sm font-semibold">
+                    <label for={`wr-${NIGHT_FIELD.name}`}>{NIGHT_FIELD.label}</label>
+                    <AdminTooltip align="left" vi={TIPS[NIGHT_FIELD.name][0]} en={TIPS[NIGHT_FIELD.name][1]} />
+                  </div>
+                  <select id={`wr-${NIGHT_FIELD.name}`} class={inputClass}>
+                    {NIGHT_FIELD.options.map((o) => <option value={o}>{o}</option>)}
+                  </select>
+                  <p data-note class="text-xs font-semibold empty:hidden"></p>
+                </div>
+                <div class={cardClass} data-field={PAIR_FIELD.name}>
+                  <div class="flex items-start text-sm font-semibold">
+                    <label class="inline-flex cursor-pointer items-start gap-2">
+                      <input id={`wr-${PAIR_FIELD.name}`} type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />
+                      {PAIR_FIELD.label}
+                    </label>
+                    <AdminTooltip align="right" vi={TIPS[PAIR_FIELD.name][0]} en={TIPS[PAIR_FIELD.name][1]} />
+                  </div>
+                  <p data-note class="text-xs font-semibold empty:hidden"></p>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ))
+    }
+    <p id="wr-load" class="rounded-xl border px-3 py-2 text-sm empty:hidden"></p>
+    <div id="wr-param-msg" class="scroll-mt-32 sm:scroll-mt-20" role="alert" hidden></div>
+    <div id="wr-param-bar" hidden class="flex flex-wrap items-center gap-2">
+      <button id="wr-param-save" type="button" class={mainClass}></button>
+      <button id="wr-param-drop" type="button" class={pillClass}>↩️ Bỏ phần sửa&nbsp;dở</button>
+    </div>
+  </div>
+
+  <div class="adm-sub adm-bar-rose space-y-3">
+    <h3 class="adm-sec-bar adm-sec-bar-title">
+      📨 Email thông&nbsp;báo khẩn
+      <AdminTooltip
+        align="left"
+        vi="Những Email này nhận tin khi nhân sự xin nghỉ cần bạn để ý. Để trống thì tin gửi tới chủ file Google Sheet và các Quản lý có Email trong danh sách nhân sự."
+        en="These addresses are notified when a leave request needs your attention. If left empty, messages go to the Google Sheet owner and to managers with an email in the staff list."
+      />
+    </h3>
+    <div class="space-y-2" data-field="emails">
+      <p class="text-sm font-semibold">{EMAILS_LABEL}</p>
+      <div id="wr-emails" class="flex flex-wrap gap-1.5"></div>
+      <p data-note class="text-xs font-semibold empty:hidden"></p>
+      <form id="wr-mail-add" class="flex flex-wrap items-center gap-2" novalidate>
+        <input id="wr-mail-new" type="email" maxlength="300" autocomplete="off" aria-label="Email cần thêm" placeholder="ten@gmail.com" class={`${inputClass} min-w-[12rem] flex-1 sm:max-w-xs`} />
+        <button id="wr-mail-add-btn" type="submit" class={pillClass}>➕ Thêm Email</button>
+      </form>
+    </div>
+    <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      {
+        MAIL_FIELDS.map((f) => (
+          <div class={cardClass} data-field={f.name}>
+            <div class="flex items-start text-sm font-semibold">
+              <label class="inline-flex cursor-pointer items-start gap-2">
+                <input id={`wr-${f.name}`} type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-amber-500" />
+                {f.label}
+              </label>
+              <AdminTooltip align="right" vi={TIPS[f.name][0]} en={TIPS[f.name][1]} />
+            </div>
+            <p data-note class="text-xs font-semibold empty:hidden"></p>
+          </div>
+        ))
+      }
+    </div>
+    <div id="wr-mail-msg" class="scroll-mt-32 sm:scroll-mt-20" role="alert" hidden></div>
+    <div id="wr-mail-bar" hidden class="flex flex-wrap items-center gap-2">
+      <button id="wr-mail-save" type="button" class={mainClass}></button>
+      <button id="wr-mail-drop" type="button" class={pillClass}>↩️ Bỏ phần sửa&nbsp;dở</button>
+    </div>
+  </div>
+
+  <WorkCalAdminAiKeys />
+</section>
+
+<script>
+  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { ScheduleError, onSchedule, writeSchedule, type AdminData, type ScheduleAction } from '../../utils/workcal/admin-schedule';
+  import { mergeFresh } from '../../utils/workcal/page-store';
+  import { FIELD_LABELS, MAIL_FIELDS, MAX_EMAILS, NIGHT_FIELD, NUMBER_FIELDS, PAIR_FIELD, readNumber, weeklyShifts } from '../../utils/workcal/rule-fields';
+  import { button, byId, el, errorText, notice, savedNote, type Tone } from '../../utils/workcal/ui';
+
+  let data: AdminData | null = null;
+  let busy = '';
+  const SAVING = '⏳ Đang chờ máy chủ...';
+  const fieldBox = (name: string) => document.querySelector<HTMLElement>(`#wr-box [data-field="${name}"]`)!;
+  const input = (name: string) => byId<HTMLInputElement>(`wr-${name}`);
+  const sayer = (id: string) => (text: string, tone?: Tone) => {
+    notice(byId(id), text, tone);
+    if (text) byId(id).scrollIntoView({ block: 'nearest' });
+  };
+
+  /* ---------- Mục có 1 giá trị: tham số và Email khẩn ---------- */
+
+  interface FieldEdit {
+    /** Giá trị đang lưu mà Admin đã nhìn thấy, gửi kèm để máy chủ so. */
+    from: any;
+    to: any;
+    /** Gõ chưa đúng: chưa lưu được. */
+    error?: string;
+    /** Nơi khác vừa đổi mục này trong lúc đang sửa. */
+    other?: boolean;
+    /** Chưa cho Admin xem lại giá trị mới thì chưa gửi. */
+    unseen?: boolean;
+  }
+  const same = (a: any, b: any) => (Array.isArray(a) && Array.isArray(b) ? [...a].sort().join() === [...b].sort().join() : a === b);
+  const showValue = (v: any) => (Array.isArray(v) ? v.join(', ') || 'để trống' : typeof v === 'boolean' ? (v ? 'Bật' : 'Tắt') : String(v ?? ''));
+
+  function fieldGroup(o: { id: string; names: string[]; part: 'thamSo' | 'emailKhan'; action: ScheduleAction; label: string; doing: string; typed?(): boolean; take?(): void; clear?(): void; draw(): void }) {
+    const edits = new Map<string, FieldEdit>();
+    const say = sayer(`wr-${o.id}-msg`);
+    const now = (d = data): Record<string, any> => d?.quanLy?.quyTac?.[o.part] ?? {};
+    const value = (name: string) => (edits.has(name) ? edits.get(name)!.to : now()[name]);
+    const isDirty = () => edits.size > 0 || Boolean(o.typed?.());
+
+    function set(name: string, to: any, error = '') {
+      const from = now()[name];
+      if (!error && same(to, from)) edits.delete(name);
+      else edits.set(name, { ...edits.get(name), from: edits.get(name)?.from ?? from, to, error });
+      say('');
+      draw();
+    }
+
+    /** Dữ liệu mới về: mục đã đúng sẵn thì thôi sửa, mục nơi khác vừa đổi thì giữ phần đang gõ và đánh dấu. */
+    function sync() {
+      for (const [name, e] of edits) {
+        const cur = now()[name];
+        if (!e.error && same(cur, e.to)) edits.delete(name);
+        else if (!same(cur, e.from)) {
+          // Danh sách Email: giữ cả phần nơi khác vừa thêm, bớt
+          if (Array.isArray(e.to) && Array.isArray(cur)) e.to = [...cur.filter((x) => e.to.includes(x) || !e.from.includes(x)), ...e.to.filter((x: any) => !e.from.includes(x) && !cur.includes(x))];
+          Object.assign(e, { from: cur, other: true, unseen: true });
+          if (!e.error && same(cur, e.to)) edits.delete(name);
+        }
+      }
+    }
+
+    function review(names = [...edits].filter(([, e]) => e.unseen).map(([name]) => name)) {
+      edits.forEach((e) => (e.unseen = false));
+      return new Error(
+        edits.size
+          ? `Nơi khác vừa sửa${names.length ? `: ${names.map((n) => FIELD_LABELS[n]).join(', ')}` : ' phần này'}. Chưa lưu mục nào, phần bạn sửa vẫn còn ở trên. Xem lại rồi bấm Lưu lần nữa.`
+          : 'Nơi khác vừa sửa và đã đúng như bạn muốn, không cần lưu nữa.',
+      );
+    }
+
+    async function save(): Promise<void> {
+      if (!data) return;
+      say('');
+      try {
+        o.take?.();
+        draw();
+        const wrong = [...edits].find(([, e]) => e.error);
+        if (wrong) throw new Error(`${FIELD_LABELS[wrong[0]]}: ${wrong[1].error}`);
+        if ([...edits.values()].some((e) => e.unseen)) throw review();
+        if (!edits.size) return;
+        const changes = [...edits].map(([name, { from, to }]) => ({ name, from, to }));
+        const reply = await writeSchedule(o.action, { changes }, { doing: o.doing, landed: (d) => changes.every((c) => same(now(d)[c.name], c.to)) });
+        changes.forEach((c) => edits.delete(c.name));
+        if (!reply.hasFresh) mergeFresh({ quanLy: { quyTac: { [o.part]: { ...now(), ...Object.fromEntries(changes.map((c) => [c.name, c.to])) } } } });
+        draw();
+        say(...savedNote(reply.message || 'Đã lưu.', reply.warnings));
+      } catch (err) {
+        if (!data) throw err; // Trang vừa khóa: không vẽ gì lên màn hình
+        let shown = err as Error;
+        const info = err instanceof ScheduleError ? err.data : {};
+        if (info.code === 'VALUE_CONFLICT') {
+          const list: any[] = info.conflicts ?? [];
+          if (!info.fresh) mergeFresh({ quanLy: { quyTac: { [o.part]: { ...now(), ...Object.fromEntries(list.map((c) => [c.name, c.current])) } } } });
+          shown = review(list.map((c) => c.name));
+        }
+        draw();
+        say(errorText(shown), info.code === 'VALUE_CONFLICT' ? 'warn' : 'error');
+        if (info.code === 'VALUE_CONFLICT' && !edits.size) return;
+        throw shown;
+      }
+    }
+
+    function drop() {
+      edits.clear();
+      o.clear?.();
+      say('');
+      draw();
+    }
+
+    function draw() {
+      o.draw();
+      for (const name of o.names) {
+        const e = edits.get(name);
+        const note = fieldBox(name).querySelector<HTMLElement>('[data-note]')!;
+        note.className = `text-xs font-semibold empty:hidden ${e?.error ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-300'}`;
+        note.textContent = !e ? '' : e.error || `${e.other ? '⚠️ Nơi khác vừa đổi thành' : '✏️ Chưa lưu. Đang dùng'}: ${showValue(e.from)}`;
+      }
+      const count = edits.size + (o.typed?.() ? 1 : 0);
+      byId(`wr-${o.id}-bar`).hidden = !count;
+      byId(`wr-${o.id}-save`).textContent = busy ? SAVING : `💾 Lưu ${count} thay đổi`;
+    }
+
+    byId(`wr-${o.id}-save`).addEventListener('click', () => void save().catch(() => {})); // Câu báo lỗi đã hiện trên khung
+    byId(`wr-${o.id}-drop`).addEventListener('click', drop);
+    trackChanges({ label: o.label, isDirty, save });
+    return { value, set, sync, draw, drop, say, now };
+  }
+
+  /* ---------- Tham số ---------- */
+
+  const params = fieldGroup({
+    id: 'param',
+    names: [...NUMBER_FIELDS, NIGHT_FIELD, PAIR_FIELD].map((f) => f.name),
+    part: 'thamSo',
+    action: 'adminSaveScheduleParams',
+    label: 'tham số xếp lịch',
+    doing: 'Đang lưu tham số, có thể mất 5 đến 15 giây.',
+    draw: () => {
+      for (const f of NUMBER_FIELDS) {
+        const box = input(f.name);
+        const value = params.value(f.name);
+        // Đang gõ dở "4." thì để yên, không viết lại thành "4"
+        if (value !== undefined && readNumber(f, box.value) !== value) box.value = String(value);
+        const off = Boolean(busy) || params.now()[f.name] === undefined;
+        box.disabled = off;
+        fieldBox(f.name)
+          .querySelectorAll<HTMLButtonElement>('[data-step]')
+          .forEach((b) => (b.disabled = off || (typeof value === 'number' && (Number(b.dataset.step) < 0 ? value <= f.min : value >= f.max))));
+      }
+      input(NIGHT_FIELD.name).value = params.value(NIGHT_FIELD.name) ?? '';
+      input(PAIR_FIELD.name).checked = Boolean(params.value(PAIR_FIELD.name));
+      for (const { name } of [NIGHT_FIELD, PAIR_FIELD]) input(name).disabled = Boolean(busy) || params.now()[name] === undefined;
+      drawLoad();
+    },
+  });
+
+  /** Cho thấy trước mỗi người sẽ làm mấy ca, để không phải lưu rồi mới biết. */
+  function drawLoad() {
+    const box = byId('wr-load');
+    const saved = params.now() ?? {};
+    const next = Object.fromEntries(Object.keys(saved).map((name) => [name, params.value(name) ?? saved[name]]));
+    const before = weeklyShifts(saved);
+    const after = weeklyShifts(next);
+    const tooMany = after.filter((x, i) => x.shifts > 21 && x.shifts > (before[i]?.shifts ?? 0));
+    const heavy = after.filter((x) => x.shifts > 14);
+    box.className = `rounded-xl border px-3 py-2 text-sm empty:hidden ${tooMany.length ? 'border-red-500/60 bg-red-500/15' : heavy.length ? 'border-amber-500/60 bg-amber-400/15' : 'border-rule bg-paper'}`;
+    if (!after.length) return box.replaceChildren();
+    const list = after.map((x, i) => `${x.who} ${before[i] && before[i].shifts !== x.shifts ? `${before[i].shifts} → ${x.shifts}` : x.shifts} ca`).join(' • ');
+    const who = (rows: typeof after) => rows.map((x) => x.who).join(', ');
+    box.replaceChildren(
+      el('b', '', '📊 Mỗi người mỗi tuần: '),
+      list,
+      ...(tooMany.length
+        ? [el('p', 'mt-1 font-semibold', `⛔ ${who(tooMany)} phải làm hơn 21 ca, nhiều hơn số ca chính của cả tuần nên hệ thống sẽ không nhận.`)]
+        : heavy.length
+          ? [el('p', 'mt-1 font-semibold', `⚠️ ${who(heavy)} phải làm hơn 14 ca, tức hơn 2 ca mỗi ngày. Hãy kiểm tra lại.`)]
+          : []),
+    );
+  }
+
+  for (const f of NUMBER_FIELDS) {
+    const box = input(f.name);
+    const read = () => {
+      const value = readNumber(f, box.value);
+      params.set(f.name, typeof value === 'number' ? value : undefined, typeof value === 'number' ? '' : value);
+    };
+    box.addEventListener('input', read);
+    fieldBox(f.name)
+      .querySelectorAll<HTMLElement>('[data-step]')
+      .forEach((b) =>
+        b.addEventListener('click', () => {
+          const value = readNumber(f, box.value);
+          const start = typeof value === 'number' ? value : Number(params.now()[f.name]);
+          box.value = String(Math.min(f.max, Math.max(f.min, start + Number(b.dataset.step) * f.step)));
+          read();
+        }),
+      );
+  }
+  input(NIGHT_FIELD.name).addEventListener('change', () => params.set(NIGHT_FIELD.name, input(NIGHT_FIELD.name).value));
+  input(PAIR_FIELD.name).addEventListener('change', () => params.set(PAIR_FIELD.name, input(PAIR_FIELD.name).checked));
+
+  /* ---------- Email khẩn ---------- */
+
+  const newMail = byId<HTMLInputElement>('wr-mail-new');
+  const mails = fieldGroup({
+    id: 'mail',
+    names: ['emails', ...MAIL_FIELDS.map((f) => f.name)],
+    part: 'emailKhan',
+    action: 'adminSaveAlertEmail',
+    label: 'Email thông báo khẩn',
+    doing: 'Đang lưu Email thông báo khẩn, có thể mất 5 đến 15 giây.',
+    typed: () => Boolean(newMail.value.trim()),
+    take: takeMail,
+    clear: () => (newMail.value = ''),
+    draw: () => {
+      const saved: string[] = mails.now().emails ?? [];
+      const next: string[] = mails.value('emails') ?? [];
+      const chip = (mail: string, tone: string, sign: string, label: string, to: () => string[]) => {
+        const act = button(sign, () => mails.set('emails', to()), 'cursor-pointer rounded-full px-1.5 text-sm font-bold hover:bg-red-500/20 disabled:cursor-wait disabled:opacity-60');
+        act.setAttribute('aria-label', `${label} ${mail}`);
+        act.disabled = Boolean(busy);
+        const node = el('span', `inline-flex max-w-full items-center gap-1.5 break-all rounded-full border px-3 py-1 text-sm ${tone}`, mail, act);
+        node.dataset.mail = mail;
+        return node;
+      };
+      byId('wr-emails').replaceChildren(
+        ...next.map((m) => chip(m, saved.includes(m) ? 'border-rule bg-paper font-semibold' : 'border-dashed border-sky-500 bg-sky-500/15 font-semibold', '✕', 'Bỏ', () => next.filter((x) => x !== m))),
+        ...saved.filter((m) => !next.includes(m)).map((m) => chip(m, 'border-dashed border-red-500 bg-red-500/15 line-through', '↩️', 'Giữ lại', () => [...next, m])),
+        ...(next.length || !data ? [] : [el('span', 'text-sm text-muted', 'Chưa có Email riêng: tin gửi tới chủ file Google Sheet và các Quản lý.')]),
+      );
+      const off = Boolean(busy) || !mails.now().emails;
+      newMail.disabled = byId<HTMLButtonElement>('wr-mail-add-btn').disabled = off;
+      for (const { name } of MAIL_FIELDS) {
+        input(name).checked = Boolean(mails.value(name));
+        input(name).disabled = Boolean(busy) || mails.now()[name] === undefined;
+      }
+    },
+  });
+
+  /** Đưa Email đang gõ vào phần sửa dở. Ném Error khi chưa đúng dạng. */
+  function takeMail(): void {
+    const typed = newMail.value.toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    if (!typed.length) return;
+    const wrong = typed.find((m) => m.length > 100 || !/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9.-]+\.[a-z]{2,}$/.test(m));
+    if (wrong) throw new Error(`Email "${wrong}" chưa đúng dạng ten@tenmien.com.`);
+    const next = [...new Set([...(mails.value('emails') ?? []), ...typed])];
+    if (next.length > MAX_EMAILS) throw new Error(`Tối đa ${MAX_EMAILS} Email. Bỏ bớt rồi thêm lại.`);
+    newMail.value = '';
+    mails.set('emails', next);
+  }
+  byId('wr-mail-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!data || busy) return;
+    try {
+      takeMail();
+    } catch (err) {
+      mails.say(errorText(err), 'warn');
+    }
+  });
+  newMail.addEventListener('input', () => mails.draw());
+  for (const { name } of MAIL_FIELDS) input(name).addEventListener('change', () => mails.set(name, input(name).checked));
+
+  /* ---------- Dữ liệu mới, đang lưu, khóa trang ---------- */
+
+  onSchedule((state) => {
+    data = state.data;
+    busy = state.busy;
+    notice(byId('wr-busy'), data && busy ? `⏳ ${busy}` : '', 'info');
+    if (!data) {
+      for (const f of NUMBER_FIELDS) input(f.name).value = '';
+      params.drop();
+      mails.drop();
+      return;
+    }
+    params.sync();
+    mails.sync();
+    for (const id of ['param-save', 'param-drop', 'mail-save', 'mail-drop']) byId<HTMLButtonElement>(`wr-${id}`).disabled = Boolean(busy);
+    params.draw();
+    mails.draw();
+  });
+</script>

@@ -59,7 +59,8 @@ const alignClass =
       box.style.bottom = '';
       box.style.top = '';
       const rect = box.getBoundingClientRect();
-      const vw = window.innerWidth;
+      // Not innerWidth: on phones it grows as soon as the open box sticks out, so the box was never pulled back in
+      const vw = document.documentElement.clientWidth;
       let shiftX = 0;
       if (rect.right > vw - 12) shiftX = vw - 12 - rect.right;
       else if (rect.left < 12) shiftX = 12 - rect.left;

@@ -12,6 +12,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
 import StaffIdentityDialog from '../components/workcal/StaffIdentityDialog.astro';
 import WorkCalAdminHrPanel from '../components/workcal/WorkCalAdminHrPanel.astro';
 import WorkCalAdminLeavePanel from '../components/workcal/WorkCalAdminLeavePanel.astro';
+import WorkCalAdminRulesPanel from '../components/workcal/WorkCalAdminRulesPanel.astro';
 import WorkCalAdminSchedulePanel from '../components/workcal/WorkCalAdminSchedulePanel.astro';
 import WorkCalAdminTimesheetPanel from '../components/workcal/WorkCalAdminTimesheetPanel.astro';
 import WorkCalScheduleBoard from '../components/workcal/WorkCalScheduleBoard.astro';
@@ -107,7 +108,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       </div>
     </header>
 
-    <main class="w-full max-w-none px-2.5 py-4 sm:px-5">
+    <!-- overflow-x-clip: khung giải thích ? vừa mở có lúc nhô ra mép phải, trên điện thoại sẽ kéo cả trang rộng ra -->
+    <main class="w-full max-w-none overflow-x-clip px-2.5 py-4 sm:px-5">
       <p id="wc-loading" class="py-16 text-center text-sm text-muted">Đang mở lịch làm&nbsp;việc...</p>
 
       <!-- Chưa có phiên đăng nhập trên máy này -->
@@ -157,14 +159,15 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
               🧩 Xếp&nbsp;lịch &amp; duyệt&nbsp;nghỉ
               <span id="wc-tab-leave" class="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white empty:hidden"></span>
             </button>
+            <button type="button" data-wc-tab="quy-tac" aria-pressed="false" class={tabClass}>📐 Quy&nbsp;tắc &amp; tham&nbsp;số</button>
             <button type="button" data-wc-tab="nhan-su" aria-pressed="false" class={tabClass}>
               👥 Nhân&nbsp;sự &amp; nhật&nbsp;ký
               <span id="wc-tab-nopw" class="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white empty:hidden"></span>
             </button>
             <AdminTooltip
               align="left"
-              vi="Lịch và đăng ký nghỉ: xem lịch tuần, đăng ký nghỉ thay nhân sự. Xếp lịch và duyệt nghỉ: duyệt đơn nghỉ, đổi người trong từng ca, rà soát lịch, chốt công, ngày Lễ, tải Excel; số đỏ là số đơn nghỉ đang chờ bạn. Nhân sự và nhật ký: thêm, sửa hồ sơ, phân quyền, cấp mật khẩu, nhân sự cũ, xem ai đã làm gì; số đỏ là số người chưa có mật khẩu riêng. Chuyển qua lại không mất phần đang nhập dở."
-              en="Schedule and leave: weekly schedule and leave requests. Scheduling: decide leave requests, change who works each shift, check the table, close attendance, holidays, Excel; the red number counts waiting requests. Staff and log: profiles, roles, passwords, former staff, activity log; the red number counts people without a password. Switching keeps unsaved input."
+              vi="Lịch và đăng ký nghỉ: xem lịch tuần, đăng ký nghỉ thay nhân sự. Xếp lịch và duyệt nghỉ: duyệt đơn nghỉ, đổi người trong từng ca, rà soát lịch, chốt công, ngày Lễ, tải Excel; số đỏ là số đơn nghỉ đang chờ bạn. Quy tắc và tham số: quy tắc điều phối, giờ ca, ngày nghỉ, Email thông báo, khóa AI. Nhân sự và nhật ký: thêm, sửa hồ sơ, phân quyền, cấp mật khẩu, nhân sự cũ, xem ai đã làm gì; số đỏ là số người chưa có mật khẩu riêng. Chuyển qua lại không mất phần đang nhập dở."
+              en="Schedule and leave: weekly schedule and leave requests. Scheduling: decide leave requests, change who works each shift, check the table, close attendance, holidays, Excel; the red number counts waiting requests. Rules and numbers: scheduling rules, shift hours, days off, alert emails, AI keys. Staff and log: profiles, roles, passwords, former staff, activity log; the red number counts people without a password. Switching keeps unsaved input."
             />
           </div>
         </section>
@@ -182,6 +185,10 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           <WorkCalAdminLeavePanel />
           <WorkCalAdminSchedulePanel />
           <WorkCalAdminTimesheetPanel />
+        </div>
+
+        <div data-wc-view="quy-tac" hidden class="space-y-10 sm:space-y-12">
+          <WorkCalAdminRulesPanel />
         </div>
 
         <div data-wc-view="nhan-su" hidden class="space-y-10 sm:space-y-12">

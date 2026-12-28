@@ -1,0 +1,230 @@
+---
+/**
+ * Khóa AI ở /lich-lam-viec?mode=admin, nằm trong khung "Quy tắc & tham số": xem danh sách đã che, thêm khóa, bật / tắt.
+ * Khóa chỉ đi 1 chiều lên máy chủ: ô nhập xóa trống ngay khi gửi, không lưu vào trình duyệt, không nhắc lại trong câu báo.
+ * Danh sách không có trong gói R2 nên chỉ đọc (adminGetAiKeys) khi khung này hiện ra.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+---
+
+<div id="wk-box" class="adm-sub adm-bar-indigo space-y-3">
+  <div class="adm-sec-bar">
+    <h3 class="adm-sec-bar-title">
+      🤖 Khóa AI
+      <AdminTooltip
+        align="left"
+        vi="Khóa AI giống như thẻ để hệ thống nhờ AI xếp lịch giúp. Có nhiều khóa thì khóa này hết lượt sẽ dùng khóa khác. Chỉ hiện 4 ký tự cuối để nhận ra, không ai xem lại được cả khóa trên web. Ở đây chỉ thêm và bật / tắt, không xóa."
+        en="An AI key lets the system ask an AI to help with scheduling. With several keys, another takes over when one runs out. Only the last 4 characters are shown and nobody can read the full key here. You can add, turn on or turn off keys, never delete them."
+      />
+    </h3>
+    <button id="wk-reload" type="button" class={pillClass}>🔄 Đọc lại danh&nbsp;sách</button>
+  </div>
+  <div id="wk-busy" role="status" hidden></div>
+  <div id="wk-msg" class="scroll-mt-32 sm:scroll-mt-20" role="alert" hidden></div>
+  <ul id="wk-list" class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3"></ul>
+  <!-- Không dùng thẻ form để trình duyệt đỡ hỏi lưu mật khẩu -->
+  <div id="wk-add" hidden class="space-y-2.5 rounded-xl border border-dashed border-rule bg-paper p-3">
+    <p class="text-sm font-bold">
+      ➕ Thêm khóa AI
+      <AdminTooltip
+        align="left"
+        vi="Sao chép nguyên khóa từ trang của hãng AI rồi dán vào đây. Ô này tự xóa trống ngay khi bấm Thêm. Khóa trùng với khóa đã có thì hệ thống không thêm lần hai. Khóa mới được bật ngay nhưng chưa được gọi thử."
+        en="Copy the whole key from the AI provider and paste it here. The box is cleared as soon as you press Add. A key that already exists is not added twice. A new key is on right away but has not been tested."
+      />
+    </p>
+    <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      <label class="block space-y-1 text-sm font-semibold">
+        <span class="block">Khóa</span>
+        <input id="wk-key" type="password" maxlength="400" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Dán khóa vào đây" class={inputClass} />
+      </label>
+      <label class="block space-y-1 text-sm font-semibold">
+        <span class="block">Hãng</span>
+        <select id="wk-provider" class={inputClass}><option value="AUTO">Tự nhận ra hãng</option></select>
+      </label>
+      <label class="block space-y-1 text-sm font-semibold">
+        <span class="block">Ghi&nbsp;chú <span class="font-normal text-muted">(không bắt&nbsp;buộc)</span></span>
+        <input id="wk-note" type="text" maxlength="120" autocomplete="off" placeholder="Ví dụ: khóa của máy cửa hàng" class={inputClass} />
+      </label>
+    </div>
+    <button id="wk-add-btn" type="button" class={mainClass}>➕ Thêm khóa</button>
+  </div>
+</div>
+
+<script>
+  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { ScheduleError, onSchedule, readAiKeys, writeAiKey, type AiKey, type AiKeyList } from '../../utils/workcal/admin-schedule';
+  import { button, byId, el, errorText, notice, savedNote, type Tone } from '../../utils/workcal/ui';
+
+  const STATES: Record<AiKey['tinhTrang'], [text: string, tone: string]> = {
+    ON: ['🟢 Đang bật', 'border-emerald-500/60 bg-emerald-500/15'],
+    OFF: ['⚪ Đã tắt', 'border-rule bg-paper-2'],
+    PAUSED: ['🟠 Tạm ngưng do lỗi', 'border-amber-500/60 bg-amber-400/15'],
+  };
+  const keyInput = byId<HTMLInputElement>('wk-key');
+  const provider = byId<HTMLSelectElement>('wk-provider');
+  const note = byId<HTMLInputElement>('wk-note');
+
+  let ready = false;
+  let busy = '';
+  let keys: AiKeyList | null = null;
+  let reading = false;
+  /** Tăng mỗi lần đọc, ghi hoặc khóa trang: danh sách của lượt cũ không được đè lên. */
+  let round = 0;
+
+  function say(text: string, tone?: Tone) {
+    notice(byId('wk-msg'), text, tone);
+    if (text) byId('wk-msg').scrollIntoView({ block: 'nearest' });
+  }
+
+  async function reload(): Promise<void> {
+    if (!ready || reading) return;
+    const mine = ++round;
+    reading = true;
+    draw();
+    try {
+      const list = await readAiKeys();
+      if (mine === round) keys = list;
+    } catch (err) {
+      if (mine === round && ready) notice(byId('wk-msg'), errorText(err));
+    } finally {
+      if (mine === round) {
+        reading = false;
+        draw();
+      }
+    }
+  }
+
+  /** Ghi xong thì dùng danh sách máy chủ trả kèm, thiếu thì đọc lại ở nền. */
+  function take(list: AiKeyList | null | undefined) {
+    round++;
+    reading = false;
+    if (list) keys = list;
+    draw();
+    if (!list) void reload();
+  }
+
+  async function run(action: Parameters<typeof writeAiKey>[0], input: Record<string, unknown>, options: Parameters<typeof writeAiKey>[2]): Promise<void> {
+    try {
+      const reply = await writeAiKey(action, input, options);
+      take(reply.keys);
+      say(...savedNote(reply.message, reply.warnings));
+    } catch (err) {
+      if (!ready) throw err; // Trang vừa khóa: không vẽ gì lên màn hình
+      const info = err instanceof ScheduleError ? err.data : {};
+      if (info.aiKeys) take(info.aiKeys);
+      else if (info.code === 'KEY_CHANGED' || info.code === 'NOT_FOUND') take(null);
+      say(errorText(err), info.code || info.maybeSaved ? 'warn' : 'error');
+      throw err;
+    }
+  }
+
+  const toggle = (key: AiKey, on: boolean) => {
+    if (!ready || busy) return;
+    say('');
+    const target = on ? 'ON' : 'OFF';
+    run(
+      'adminToggleAiKey',
+      { keyId: key.id, on, seenState: key.tinhTrang },
+      { doing: `Đang ${on ? 'bật' : 'tắt'} khóa ${key.tenHang} …${key.duoi}, có thể mất 5 đến 15 giây.`, landed: (list) => list.ds.some((k) => k.id === key.id && k.tinhTrang === target) },
+    ).catch(() => {}); // Câu báo lỗi đã hiện trên khung
+  };
+
+  async function add(): Promise<void> {
+    if (!ready) return;
+    if (busy) throw new Error('Đang lưu một thay đổi khác. Vui lòng chờ xong rồi bấm lại.');
+    say('');
+    const fail = (text: string) => {
+      say(text, 'warn');
+      return new Error(text);
+    };
+    const typed = keyInput.value.trim();
+    if (!typed) throw fail('Dán khóa AI vào ô Khóa trước.');
+    if (!/^[A-Za-z0-9][\w.\-:+/=]{19,255}$/.test(typed) || typed.includes('://')) throw fail('Khóa AI chưa đúng dạng nên chưa gửi. Hãy sao chép lại nguyên khóa, không có khoảng trắng.');
+    keyInput.value = ''; // Xóa trước khi gửi: lỗi gì xảy ra sau đó khóa cũng không còn trên màn hình
+    const tail = typed.slice(-4);
+    const before = new Set(keys?.ds.filter((k) => k.duoi === tail).map((k) => k.id));
+    try {
+      await run(
+        'adminAddAiKey',
+        { key: typed, provider: provider.value, note: note.value.trim() },
+        { doing: `Đang thêm khóa AI …${tail}, có thể mất 5 đến 15 giây.`, landed: (list) => list.ds.some((k) => k.duoi === tail && !before.has(k.id)) },
+      );
+      provider.value = 'AUTO';
+      note.value = '';
+    } catch (err) {
+      if (!ready) throw err;
+      const unsure = err instanceof ScheduleError && err.data.maybeSaved;
+      const shown = new Error(
+        `${errorText(err)}\n${unsure ? `Nếu danh sách chưa có khóa kết thúc bằng ${tail} thì dán lại khóa rồi bấm Thêm, không sợ bị thêm hai lần.` : 'Riêng ô nhập khóa đã được xóa trống để giữ an toàn, muốn thử lại thì dán khóa lần nữa.'}`,
+      );
+      say(shown.message, unsure ? 'warn' : 'error');
+      throw shown;
+    }
+  }
+
+  function draw() {
+    const card = (key: AiKey) => {
+      const [text, tone] = STATES[key.tinhTrang] ?? STATES.OFF;
+      const acts = [
+        ...(key.tinhTrang === 'ON' ? [] : [button(key.tinhTrang === 'PAUSED' ? '▶️ Bật lại, thử tiếp' : '▶️ Bật', () => toggle(key, true))]),
+        ...(key.tinhTrang === 'OFF' ? [] : [button('⏸️ Tắt', () => toggle(key, false))]),
+      ];
+      acts.forEach((b) => (b.disabled = Boolean(busy) || reading));
+      const li = el(
+        'li',
+        'min-w-0 space-y-1.5 rounded-xl border border-rule bg-paper p-3 text-sm',
+        el('p', 'flex flex-wrap items-center gap-2', el('b', 'break-words', `${key.tenHang} …${key.duoi}`), el('span', `rounded-full border px-2 text-xs font-semibold leading-5 ${tone}`, text)),
+        ...[key.ketQua, key.ghiChu && `Ghi chú: ${key.ghiChu}`, key.models && key.models !== 'AUTO' ? `Bộ AI: ${key.models}` : ''].filter(Boolean).map((line) => el('p', 'break-words text-xs text-muted', line)),
+        el('div', 'flex flex-wrap gap-2 pt-1', ...acts),
+      );
+      li.dataset.key = key.id;
+      return li;
+    };
+    const plainLine = (text: string) => el('li', 'text-sm text-muted sm:col-span-2 xl:col-span-3', text);
+    const ds = keys?.ds ?? [];
+    byId('wk-list').replaceChildren(
+      ...ds.map(card),
+      ...(ds.length || !ready
+        ? []
+        : [plainLine(reading ? '⏳ Đang đọc danh sách khóa AI...' : !keys ? 'Chưa đọc được danh sách khóa AI.' : keys.coBang ? 'Chưa có khóa AI nào.' : 'Không tìm thấy bảng khóa AI trên File 2 nên chưa thêm được ở đây.')]),
+    );
+    byId('wk-add').hidden = !keys?.coBang;
+    const picked = provider.value;
+    provider.replaceChildren(new Option('Tự nhận ra hãng', 'AUTO'), ...(keys?.hangHoTro ?? []).map((h) => new Option(h.ten, h.ma)));
+    provider.value = picked;
+    if (!provider.value) provider.value = 'AUTO';
+    for (const box of [keyInput, provider, note, byId<HTMLButtonElement>('wk-add-btn')]) box.disabled = Boolean(busy);
+    const again = byId<HTMLButtonElement>('wk-reload');
+    again.disabled = Boolean(busy) || reading;
+    again.textContent = reading ? '⏳ Đang đọc...' : '🔄 Đọc lại danh sách';
+  }
+
+  const press = () => void add().catch(() => {});
+  byId('wk-add-btn').addEventListener('click', press);
+  keyInput.addEventListener('keydown', (e) => e.key === 'Enter' && !e.isComposing && press());
+  byId('wk-reload').addEventListener('click', () => {
+    say('');
+    void reload();
+  });
+  trackChanges({ label: 'khóa AI đang nhập', isDirty: () => Boolean(keyInput.value.trim()), save: add });
+
+  // Khung nằm trong phần đang ẩn thì chưa tính là hiện. Biên rộng để mở tab là đọc luôn, không chờ cuộn tới nơi
+  const seen = new IntersectionObserver((list) => list.some((x) => x.isIntersecting) && !keys && void reload(), { rootMargin: '4000px' });
+
+  onSchedule((state) => {
+    const was = ready;
+    ready = Boolean(state.data);
+    busy = state.busy;
+    notice(byId('wk-busy'), ready && busy ? `⏳ ${busy}` : '', 'info');
+    if (!ready) {
+      round++;
+      reading = false;
+      keys = null;
+      keyInput.value = note.value = '';
+      say('');
+      seen.disconnect();
+    } else if (!was) seen.observe(byId('wk-box'));
+    draw();
+  });
+</script>

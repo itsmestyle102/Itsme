@@ -1,0 +1,368 @@
+---
+/**
+ * Dòng quy tắc điều phối trong khung "Quy tắc & tham số" ở /lich-lam-viec?mode=admin: sửa, thêm, bỏ (hỏi lại 1 lần).
+ * Nội dung lấy từ sheet 'ghi chú' của File 2, theo số dòng thật. Chữ của người dùng luôn hiện bằng textContent.
+ * Nơi khác vừa sửa cùng dòng thì hiện 2 bản cạnh nhau, Admin chọn xong mới lưu được.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
+---
+
+<div class="adm-sub adm-bar-amber space-y-3">
+  <h3 class="adm-sec-bar adm-sec-bar-title">
+    📋 Quy&nbsp;tắc điều&nbsp;phối
+    <AdminTooltip
+      align="left"
+      vi='Viết bằng câu thường, mỗi dòng 1 ý. Ví dụ: "Lan không làm ca tối thứ 7", "An và Bình không làm chung ca", "Bỏ ca trưa". Quy tắc bạn thêm được ưu tiên hơn tham số bên dưới. Dòng ghi "Mặc định" là quy tắc có sẵn trong chương trình: bỏ dòng đó thì hệ thống vẫn làm theo, muốn khác đi thì sửa nội dung hoặc thêm 1 quy tắc ngược lại.'
+      en="Write plain sentences, one idea per line. Rules you add win over the numbers below. Lines marked Mặc định (default) are built in: removing one changes nothing, so edit its text or add an opposite rule instead."
+    />
+  </h3>
+  <ul id="wr-rules" class="space-y-2"></ul>
+  <form id="wr-add" class="space-y-2.5 rounded-xl border border-dashed border-rule bg-paper p-3" novalidate>
+    <p class="text-sm font-bold">➕ Thêm quy&nbsp;tắc mới</p>
+    <label class="block space-y-1 text-sm font-semibold">
+      <span class="block">Nội&nbsp;dung</span>
+      <textarea id="wr-new-noiDung" rows="2" maxlength="1000" placeholder="Ví dụ: Lan không làm ca tối thứ 7" class={inputClass}></textarea>
+    </label>
+    <div class="grid gap-2.5 sm:grid-cols-2">
+      <label class="block space-y-1 text-sm font-semibold">
+        <span class="block">Nhóm <span class="font-normal text-muted">(không bắt&nbsp;buộc)</span></span>
+        <input id="wr-new-nhom" type="text" maxlength="100" list="wr-groups" autocomplete="off" class={inputClass} />
+      </label>
+      <label class="block space-y-1 text-sm font-semibold">
+        <span class="block">Ghi&nbsp;chú <span class="font-normal text-muted">(không bắt&nbsp;buộc)</span></span>
+        <input id="wr-new-ghiChu" type="text" maxlength="300" autocomplete="off" class={inputClass} />
+      </label>
+    </div>
+    <datalist id="wr-groups"></datalist>
+    <button id="wr-add-btn" type="submit" class={pillClass}>➕ Thêm vào danh&nbsp;sách</button>
+  </form>
+  <div id="wr-rule-msg" class="scroll-mt-32 sm:scroll-mt-20" role="alert" hidden></div>
+  <div id="wr-rule-bar" hidden class="flex flex-wrap items-center gap-2">
+    <button id="wr-rule-save" type="button" class={mainClass}></button>
+    <button id="wr-rule-drop" type="button" class={pillClass}>↩️ Bỏ phần sửa&nbsp;dở</button>
+  </div>
+</div>
+
+<script>
+  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { ScheduleError, onSchedule, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { mergeFresh, plain } from '../../utils/workcal/page-store';
+  import { askAgain, button, byId, el, errorText, inputClass, notice, savedNote, type Tone } from '../../utils/workcal/ui';
+
+  let data: AdminData | null = null;
+  let busy = '';
+  const input = (name: string) => byId<HTMLInputElement>(`wr-${name}`);
+
+  type RulePart = 'nhom' | 'noiDung' | 'ghiChu';
+  type Rule = Record<RulePart, string>;
+  interface RuleEdit {
+    from: Rule;
+    to: Rule;
+    /** Ô nhập được giữ nguyên qua mỗi lần vẽ lại, để không mất chỗ đang gõ. */
+    form: HTMLElement;
+    /** Nơi khác vừa đổi dòng này: nội dung mới, null khi dòng đã bị bỏ. Chọn xong mới lưu được. */
+    clash?: Rule | null;
+  }
+  const PARTS: { key: RulePart; label: string; max: number }[] = [
+    { key: 'noiDung', label: 'Nội dung', max: 1000 },
+    { key: 'nhom', label: 'Nhóm', max: 100 },
+    { key: 'ghiChu', label: 'Ghi chú', max: 300 },
+  ];
+  const MAX_EDITS = 50;
+  const MAX_ADDS = 20;
+  const ruleEdits = new Map<number, RuleEdit>();
+  let adds: Rule[] = [];
+  function sayRule(text: string, tone?: Tone) {
+    notice(byId('wr-rule-msg'), text, tone);
+    if (text) byId('wr-rule-msg').scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Dọn khoảng trắng như máy chủ, để so được nội dung trước và sau khi lưu. */
+  const clean = (text: unknown) =>
+    String(text ?? '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n')
+      .replace(/^[=+\s]+/, '');
+  const ruleOf = (r: Partial<Rule>): Rule => ({ nhom: clean(r.nhom), noiDung: clean(r.noiDung), ghiChu: clean(r.ghiChu) });
+  const sameRule = (a: Rule, b: Rule) => PARTS.every(({ key }) => clean(a[key]) === clean(b[key]));
+  const rules = (d = data): (Rule & { row: number })[] => (d?.quanLy?.quyTac?.dongQuyTac ?? []).map((r: any) => ({ row: Number(r.row), nhom: String(r.nhom ?? ''), noiDung: String(r.noiDung ?? ''), ghiChu: String(r.ghiChu ?? '') }));
+  const onlyRule = ({ nhom, noiDung, ghiChu }: Rule): Rule => ({ nhom, noiDung, ghiChu });
+  const newRule = (): Rule => ruleOf(Object.fromEntries(PARTS.map(({ key }) => [key, input(`new-${key}`).value])));
+  const newTyped = () => Object.values(newRule()).some(Boolean);
+  const changed = () => [...ruleEdits].filter(([, e]) => !sameRule(e.from, e.to));
+  const ruleCount = () => changed().length + adds.length + (newTyped() ? 1 : 0);
+
+  /** Sửa tạm danh sách đang hiện khi máy chủ không kịp trả bản mới. null = dòng đã bỏ. */
+  function patchRules(list: { row: number; rule: Rule | null }[]) {
+    const byRow = new Map(rules().map((r) => [r.row, r]));
+    for (const { row, rule } of list) {
+      if (rule && Object.values(rule).some(Boolean)) byRow.set(row, { row, ...rule });
+      else byRow.delete(row);
+    }
+    mergeFresh({ quanLy: { quyTac: { dongQuyTac: [...byRow.values()].sort((a, b) => a.row - b.row) } } });
+  }
+  const patchConflicts = (info: Record<string, any>) => {
+    if (!info.fresh) patchRules((info.conflicts ?? []).map((c: any) => ({ row: c.row, rule: ruleOf(c.current ?? {}) })));
+  };
+
+  function syncRules() {
+    const now = rules();
+    for (const [row, e] of [...ruleEdits]) {
+      const cur = now.find((r) => r.row === row);
+      const dirty = !sameRule(e.from, e.to);
+      if (cur && sameRule(cur, e.from)) e.clash = undefined;
+      else if (!dirty || (cur && sameRule(cur, e.to))) ruleEdits.delete(row);
+      else {
+        // Có người chèn hoặc xóa dòng trên Google Sheet: quy tắc cũ còn nguyên nhưng nằm ở dòng khác
+        const moved = now.filter((r) => sameRule(r, e.from) && !ruleEdits.has(r.row));
+        if (moved.length === 1) {
+          ruleEdits.delete(row);
+          ruleEdits.set(moved[0].row, { ...e, clash: undefined });
+        } else e.clash = cur ? onlyRule(cur) : null;
+      }
+    }
+    adds = adds.filter((a) => !now.some((r) => plain(r.noiDung) === plain(a.noiDung)));
+  }
+
+  function openEditor(row: number, rule: Rule) {
+    const to = onlyRule(rule);
+    const form = el(
+      'div',
+      'space-y-2',
+      ...PARTS.map(({ key, label, max }) => {
+        const box = el(key === 'noiDung' ? 'textarea' : 'input', inputClass);
+        box.maxLength = max;
+        box.value = to[key];
+        box.dataset.part = key;
+        if (box instanceof HTMLTextAreaElement) box.rows = Math.min(8, Math.max(3, Math.ceil(to[key].length / 70)));
+        box.addEventListener('input', () => {
+          to[key] = box.value;
+          drawRuleBar();
+        });
+        return el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', label), box);
+      }),
+    );
+    ruleEdits.set(row, { from: onlyRule(rule), to, form });
+    sayRule('');
+    drawRules();
+    form.querySelector('textarea')!.focus();
+  }
+
+  function closeEditor(row: number) {
+    ruleEdits.delete(row);
+    sayRule('');
+    drawRules();
+  }
+
+  function askRemove(row: number, rule: Rule) {
+    if (!data || busy) return;
+    const from = onlyRule(rule);
+    const builtIn = plain(from.ghiChu) === 'mac dinh';
+    sayRule('');
+    askAgain({
+      title: 'Bỏ dòng quy tắc này?',
+      text: `Từ lần xếp lịch kế tiếp, hệ thống không còn thấy dòng này. Nội dung cũ vẫn xem lại được trong phần Nhật ký.${builtIn ? '\nĐây là quy tắc mặc định có sẵn trong chương trình nên bỏ dòng này đi hệ thống vẫn làm theo. Muốn khác đi thì sửa nội dung thay vì bỏ.' : ''}`,
+      body: el('blockquote', 'max-h-60 overflow-y-auto whitespace-pre-line break-words rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm', from.noiDung || from.nhom || from.ghiChu),
+      yes: '🗑️ Bỏ dòng này',
+      no: 'Không, giữ lại',
+      run: async () => {
+        try {
+          const reply = await writeSchedule(
+            'adminSaveRules',
+            { edits: [{ row, from, to: {} }], adds: [] },
+            { doing: 'Đang bỏ dòng quy tắc, có thể mất 5 đến 15 giây.', landed: (d) => !rules(d).some((r) => r.row === row) },
+          );
+          if (!reply.hasFresh) patchRules([{ row, rule: null }]);
+          sayRule(...savedNote(reply.message || 'Đã bỏ dòng quy tắc.', reply.warnings));
+        } catch (err) {
+          if (!data || !(err instanceof ScheduleError) || err.data.code !== 'RULE_CONFLICT') throw err;
+          patchConflicts(err.data);
+          sayRule('Nơi khác vừa sửa dòng này nên chưa bỏ. Nội dung mới đã hiện ở trên, xem lại rồi bấm Bỏ nếu vẫn muốn.', 'warn');
+        }
+      },
+      onError: (text) => data && sayRule(text),
+    });
+  }
+
+  /** Đưa quy tắc đang gõ vào danh sách chờ lưu. Ném Error khi chưa đủ. */
+  function takeRule(): void {
+    if (!newTyped()) return;
+    const rule = newRule();
+    if (!rule.noiDung) throw new Error('Quy tắc mới chưa có nội dung.');
+    if ([...rules(), ...adds].some((r) => plain(r.noiDung) === plain(rule.noiDung))) throw new Error('Quy tắc này đã có trong danh sách rồi.');
+    if (adds.length >= MAX_ADDS) throw new Error(`Mỗi lần thêm được tối đa ${MAX_ADDS} quy tắc. Bấm Lưu trước rồi thêm tiếp.`);
+    adds.push(rule);
+    for (const { key } of PARTS) input(`new-${key}`).value = '';
+  }
+
+  async function saveRules(): Promise<void> {
+    if (!data) return;
+    sayRule('');
+    try {
+      takeRule();
+      drawRules();
+      const list = changed();
+      if (list.some(([, e]) => e.clash !== undefined)) throw new Error('Có dòng vừa bị sửa ở nơi khác. Chọn giữ phần nào ở dòng đó rồi mới lưu được.');
+      const blank = list.find(([, e]) => !clean(e.to.noiDung));
+      if (blank) throw new Error(`Dòng ${blank[0]} đang trống nội dung. Muốn bỏ dòng này thì bấm "Thôi sửa" rồi bấm "Bỏ".`);
+      if (list.length > MAX_EDITS) throw new Error(`Mỗi lần lưu được tối đa ${MAX_EDITS} dòng sửa.`);
+      if (!list.length && !adds.length) return;
+      const edits = list.map(([row, e]) => ({ row, from: onlyRule(e.from), to: ruleOf(e.to) }));
+      const sentAdds = adds.map((a) => ({ ...a }));
+      const reply = await writeSchedule(
+        'adminSaveRules',
+        { edits, adds: sentAdds },
+        {
+          doing: 'Đang lưu quy tắc điều phối, có thể mất 5 đến 15 giây.',
+          landed: (d) =>
+            edits.every((e) => rules(d).some((r) => r.row === e.row && sameRule(r, e.to))) && sentAdds.every((a) => rules(d).some((r) => plain(r.noiDung) === plain(a.noiDung))),
+        },
+      );
+      edits.forEach((e) => ruleEdits.delete(e.row));
+      adds = [];
+      if (!reply.hasFresh) patchRules(edits.map((e) => ({ row: e.row, rule: e.to })));
+      drawRules();
+      const later = !reply.hasFresh && sentAdds.length ? ['Quy tắc mới thêm sẽ hiện ra sau khoảng nửa phút.'] : [];
+      sayRule(...savedNote([reply.message || 'Đã lưu quy tắc.', ...later].join(' '), reply.warnings));
+    } catch (err) {
+      if (!data) throw err;
+      let shown = err as Error;
+      const conflict = err instanceof ScheduleError && err.data.code === 'RULE_CONFLICT';
+      if (conflict) {
+        patchConflicts((err as ScheduleError).data);
+        shown = new Error(
+          !ruleCount()
+            ? 'Nơi khác vừa sửa và đã đúng như bạn muốn, không cần lưu nữa.'
+            : changed().some(([, e]) => e.clash !== undefined)
+              ? 'Nơi khác vừa sửa cùng dòng với bạn. Chưa lưu dòng nào, phần bạn gõ vẫn còn. Chọn giữ phần nào ở dòng có dấu ⚠️ rồi bấm Lưu lại.'
+              : 'Bảng quy tắc vừa thay đổi ở nơi khác. Chưa lưu dòng nào, phần bạn gõ vẫn còn. Xem lại rồi bấm Lưu lần nữa.',
+        );
+      }
+      drawRules();
+      sayRule(errorText(shown), conflict ? 'warn' : 'error');
+      if (conflict && !ruleCount()) return;
+      throw shown;
+    }
+  }
+
+  const smallNote = (r: Rule) => [r.nhom, r.ghiChu].filter(Boolean).join(' • ');
+  const ruleText = (r: Rule) => el('p', 'whitespace-pre-line break-words text-sm', r.noiDung || '(chưa có nội dung)');
+
+  function ruleCard(tone: string, title: string, ...children: Node[]) {
+    return el('li', `space-y-2 rounded-xl border p-3 ${tone}`, el('p', 'break-words text-xs font-bold text-muted', title), ...children);
+  }
+  const buttons = (...list: HTMLButtonElement[]) => {
+    list.forEach((b) => (b.disabled = Boolean(busy)));
+    return el('div', 'flex flex-wrap gap-2', ...list);
+  };
+
+  function clashCard(row: number, e: RuleEdit) {
+    const side = (title: string, body: HTMLElement) => el('div', 'min-w-0 flex-1 basis-60 rounded-xl border border-rule bg-paper px-3 py-2', el('p', 'mb-1 text-xs font-bold', title), body);
+    const { clash } = e;
+    return ruleCard(
+      'border-amber-500 bg-amber-400/15',
+      `⚠️ Dòng ${row}: nơi khác vừa ${clash ? 'sửa' : 'bỏ'} trong lúc bạn đang sửa`,
+      el('div', 'flex flex-wrap gap-2', side('Nội dung mới ở nơi khác', clash ? ruleText(clash) : el('p', 'text-sm text-muted', 'Dòng này không còn.')), side('Phần bạn đang sửa', ruleText(e.to))),
+      buttons(
+        button(clash ? 'Giữ phần của tôi' : 'Thêm lại phần của tôi', () => {
+          if (clash) Object.assign(e, { from: clash, clash: undefined });
+          else {
+            ruleEdits.delete(row);
+            if (clean(e.to.noiDung)) adds.push(ruleOf(e.to));
+          }
+          sayRule('');
+          drawRules();
+        }),
+        button('Lấy nội dung mới', () => closeEditor(row)),
+      ),
+    );
+  }
+
+  function drawRules() {
+    const focused = document.activeElement as HTMLTextAreaElement | null;
+    const at = focused && byId('wr-rules').contains(focused) && 'selectionStart' in focused ? [focused.selectionStart, focused.selectionEnd] : null;
+    const list = rules();
+    const gone = [...ruleEdits].filter(([row]) => !list.some((r) => r.row === row));
+    byId('wr-rules').replaceChildren(
+      ...list.map((r) => {
+        const e = ruleEdits.get(r.row);
+        const li =
+          e?.clash !== undefined
+            ? clashCard(r.row, e)
+            : e
+              ? ruleCard('border-dashed border-sky-500 bg-sky-500/10', `✏️ Đang sửa dòng ${r.row}`, e.form, buttons(button('↩️ Thôi sửa', () => closeEditor(r.row))))
+              : ruleCard('border-rule bg-paper', [`Dòng ${r.row}`, smallNote(r)].filter(Boolean).join(' • '), el('div', 'flex flex-wrap items-start justify-between gap-2', el('div', 'min-w-0 flex-1 basis-64', ruleText(r)), buttons(button('✏️ Sửa', () => openEditor(r.row, r)), button('🗑️ Bỏ', () => askRemove(r.row, r)))));
+        li.dataset.row = String(r.row);
+        return li;
+      }),
+      ...gone.map(([row, e]) => Object.assign(clashCard(row, e), { id: `wr-gone-${row}` })),
+      ...adds.map((a) =>
+        ruleCard(
+          'border-dashed border-sky-500 bg-sky-500/10',
+          ['➕ Mới, chưa lưu', smallNote(a)].filter(Boolean).join(' • '),
+          ruleText(a),
+          buttons(
+            button('✕ Bỏ khỏi danh sách', () => {
+              adds = adds.filter((x) => x !== a);
+              drawRules();
+            }),
+          ),
+        ),
+      ),
+      ...(list.length || adds.length || !data ? [] : [el('li', 'text-sm text-muted', 'Chưa có dòng quy tắc nào.')]),
+    );
+    byId('wr-rules')
+      .querySelectorAll<HTMLInputElement>('[data-part]')
+      .forEach((box) => (box.disabled = Boolean(busy)));
+    if (at && focused!.isConnected && document.activeElement !== focused) {
+      focused!.focus({ preventScroll: true });
+      focused!.setSelectionRange(at[0], at[1]);
+    }
+    byId('wr-groups').replaceChildren(...[...new Set(list.map((r) => r.nhom).filter(Boolean))].map((nhom) => Object.assign(document.createElement('option'), { value: nhom })));
+    drawRuleBar();
+  }
+
+  function drawRuleBar() {
+    const count = ruleCount();
+    byId('wr-rule-bar').hidden = !count;
+    byId('wr-rule-save').textContent = busy ? '⏳ Đang chờ máy chủ...' : `💾 Lưu ${count} thay đổi quy tắc`;
+  }
+
+  function dropRules() {
+    ruleEdits.clear();
+    adds = [];
+    for (const { key } of PARTS) input(`new-${key}`).value = '';
+    sayRule('');
+    drawRules();
+  }
+
+  byId('wr-rule-save').addEventListener('click', () => void saveRules().catch(() => {}));
+  byId('wr-rule-drop').addEventListener('click', dropRules);
+  for (const { key } of PARTS) input(`new-${key}`).addEventListener('input', drawRuleBar);
+  byId('wr-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!data || busy) return;
+    try {
+      if (!newTyped()) throw new Error('Viết nội dung quy tắc trước rồi bấm Thêm.');
+      takeRule();
+      sayRule('');
+    } catch (err) {
+      sayRule(errorText(err), 'warn');
+    }
+    drawRules();
+  });
+  trackChanges({ label: 'quy tắc điều phối', isDirty: () => ruleCount() > 0, save: saveRules });
+
+  onSchedule((state) => {
+    data = state.data;
+    busy = state.busy;
+    if (!data) return dropRules();
+    syncRules();
+    for (const id of ['rule-save', 'rule-drop', 'add-btn']) byId<HTMLButtonElement>(`wr-${id}`).disabled = Boolean(busy);
+    for (const { key } of PARTS) input(`new-${key}`).disabled = Boolean(busy);
+    drawRules();
+  });
+</script>

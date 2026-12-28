@@ -47,6 +47,8 @@ export interface FreshPart {
 
 /** Gói R2 chậm hơn máy chủ 1 đến 2 phút: phần vừa lưu được đè lên mọi gói tạo trước nó. */
 const newer = new Map<string, { at: number; value: any }>();
+/** Các mục của quanLy.quyTac lưu riêng từng mục, mục này vừa lưu không kéo theo mục kia. */
+const RULE_PARTS = ['ngayLe', 'thamSo', 'dongQuyTac', 'emailKhan'];
 
 function withNewer(result: WorkcalResult<WorkcalKind>): WorkcalResult<WorkcalKind> {
   const old = result.data as WorkcalDataMap['admin'];
@@ -65,7 +67,7 @@ function withNewer(result: WorkcalResult<WorkcalKind>): WorkcalResult<WorkcalKin
         ...quanLy,
         tongQuan: pick('tongQuan', quanLy.tongQuan),
         dangKyNghi: pick('dangKyNghi', quanLy.dangKyNghi),
-        quyTac: { ...quanLy.quyTac, ngayLe: pick('ngayLe', quanLy.quyTac?.ngayLe) },
+        quyTac: { ...quanLy.quyTac, ...Object.fromEntries(RULE_PARTS.map((name) => [name, pick(name, quanLy.quyTac?.[name])])) },
       },
     },
   };
@@ -76,7 +78,8 @@ export function mergeFresh(part: FreshPart): void {
   const data = adminData();
   if (!data) return;
   const { tongQuan, dangKyNghi, quyTac } = part.quanLy ?? {};
-  for (const [name, value] of Object.entries({ lich: part.lich, tongQuan, dangKyNghi, ngayLe: quyTac?.ngayLe })) {
+  const ruleParts = Object.fromEntries(RULE_PARTS.map((name) => [name, quyTac?.[name]]));
+  for (const [name, value] of Object.entries({ lich: part.lich, tongQuan, dangKyNghi, ...ruleParts })) {
     if (value === undefined || value === null) continue;
     const shownAt = Math.max(newer.get(name)?.at ?? 0, data.generatedAt);
     const at = part.generatedAt ?? shownAt + 1;

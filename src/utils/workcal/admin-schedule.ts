@@ -1,6 +1,6 @@
 /**
- * Lệnh xếp lịch của Admin ở /lich-lam-viec?mode=admin, dùng chung cho các khung xếp lịch, duyệt nghỉ, ngày Lễ, chốt công.
- * Khung đọc dữ liệu qua onSchedule() và ghi qua writeSchedule().
+ * Lệnh xếp lịch của Admin ở /lich-lam-viec?mode=admin, dùng chung cho các khung xếp lịch, duyệt nghỉ, ngày Lễ, chốt công, quy tắc.
+ * Khung đọc dữ liệu qua onSchedule() và ghi qua writeSchedule(). Riêng khóa AI: readAiKeys() và writeAiKey().
  *
  * - Mỗi lúc chỉ gửi 1 lệnh, kể cả khi 2 khung cùng bấm. Trong lúc chờ, state.busy là câu báo để hiện ra.
  * - Trả lời có phần vừa đổi (fresh) thì ghép ngay vào trang, không chờ gói R2.
@@ -11,7 +11,15 @@ import { adminData, getPage, mergeFresh, onPage } from './page-store';
 import { postToSheet } from './staff-identity';
 
 export type AdminData = WorkcalDataMap['admin'];
-export type ScheduleAction = 'adminDecideLeave' | 'adminSaveShiftCells' | 'adminSaveHolidays' | 'adminRecheckSchedule' | 'adminCloseAttendance';
+export type ScheduleAction =
+  | 'adminDecideLeave'
+  | 'adminSaveShiftCells'
+  | 'adminSaveHolidays'
+  | 'adminRecheckSchedule'
+  | 'adminCloseAttendance'
+  | 'adminSaveScheduleParams'
+  | 'adminSaveAlertEmail'
+  | 'adminSaveRules';
 
 export interface ScheduleState {
   /** null khi trang khóa hoặc không ở chế độ Admin: khung nào cũng phải xóa dữ liệu và phần đang nhập dở. */
@@ -151,6 +159,69 @@ export async function writeSchedule(action: ScheduleAction, data: Record<string,
       emailSent: res.emailSent,
       nothingToClose: res.nothingToClose,
     };
+  } finally {
+    if (mine === epoch) setBusy('');
+  }
+}
+
+/* ---------- Khóa AI ---------- */
+
+export interface AiKey {
+  id: string;
+  tenHang: string;
+  /** 4 ký tự cuối. Máy chủ không bao giờ trả nguyên khóa. */
+  duoi: string;
+  tinhTrang: 'ON' | 'OFF' | 'PAUSED';
+  models: string;
+  ketQua: string;
+  ghiChu: string;
+}
+export interface AiKeyList {
+  /** false khi bảng khóa AI trên File 2 không còn. */
+  coBang: boolean;
+  ds: AiKey[];
+  hangHoTro: { ma: string; ten: string }[];
+}
+
+/** Danh sách khóa đã che. Không nằm trong gói R2 nên phải đọc thẳng từ Google. */
+export async function readAiKeys(): Promise<AiKeyList> {
+  const res = await send('adminGetAiKeys', {});
+  if (!res?.ok || !res.aiKeys) throw new ScheduleError(res?.error || 'Chưa đọc được danh sách khóa AI. Kiểm tra mạng rồi thử lại.', res ?? {});
+  return res.aiKeys;
+}
+
+export interface AiKeyReply {
+  message: string;
+  warnings: string[];
+  /** null khi máy chủ đã lưu nhưng không kịp trả danh sách mới. */
+  keys: AiKeyList | null;
+}
+
+/**
+ * Thêm khóa AI, hoặc bật / tắt 1 khóa. Tách khỏi writeSchedule vì data có nguyên khóa:
+ * không giữ lại data để so hay gửi lại, mất trả lời thì đọc danh sách rồi nhìn 4 ký tự cuối (landed).
+ */
+export async function writeAiKey(
+  action: 'adminAddAiKey' | 'adminToggleAiKey',
+  data: Record<string, unknown>,
+  { doing, landed }: { doing: string; landed(keys: AiKeyList): boolean },
+): Promise<AiKeyReply> {
+  if (busy) throw new ScheduleError('Đang lưu một thay đổi khác. Vui lòng chờ xong rồi bấm lại.');
+  const mine = epoch;
+  setBusy(doing);
+  try {
+    const res = await send(action, data);
+    if (!res || res.maybeSaved) {
+      setBusy('Hệ thống trả lời chậm. Đang đọc lại danh sách khóa AI để kiểm tra, không gửi lần hai...');
+      const keys = await readAiKeys().catch((err) => {
+        if (mine !== epoch) throw err;
+        return null;
+      });
+      if (keys && landed(keys)) return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], keys };
+      throw new ScheduleError('Hệ thống trả lời quá lâu nên chưa rõ đã lưu hay chưa. Chờ khoảng 1 phút rồi bấm "Đọc lại danh sách" để xem.', { maybeSaved: true, aiKeys: keys });
+    }
+    if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được khóa AI. Vui lòng thử lại.', res);
+    return { message: String(res.message || ''), warnings: res.warnings ?? [], keys: res.aiKeys ?? null };
   } finally {
     if (mine === epoch) setBusy('');
   }
