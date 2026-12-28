@@ -20,6 +20,8 @@ export const STAFF_PASSWORD_EVENT = 'itsme:staff-password-changed';
 
 /** Hai lệnh này máy chủ không cần biết ai làm. */
 const OPEN_ACTIONS = new Set(['surveyGetAll', 'adminSyncSurveyNow']);
+/** Hai lệnh của bảng "Danh sách nhân sự" luôn cần đích danh người gửi, kể cả khi quầy chung vẫn được lưu không cần tên. */
+const DIRECTORY_ACTIONS = new Set(['staffSaveExtraNote', 'staffProposeEdit']);
 
 export interface StaffBadge {
   staffId: string;
@@ -123,6 +125,11 @@ export function registerStaffDialog(open: DialogOpener | null): void {
   openDialog = open;
 }
 
+/** Mở hộp Tên + Mật khẩu riêng. Trả null nếu người dùng đóng hộp. */
+export async function askStaff(reason: string): Promise<StaffOnDuty | null> {
+  return openDialog ? openDialog(reason) : null;
+}
+
 export async function postToSheet(body: Record<string, any>, url: string = SITE_CONFIG.googleSheetWebhookUrl): Promise<any> {
   const res = await fetch(url, {
     method: 'POST',
@@ -150,10 +157,11 @@ export async function postAsStaff(url: string, body: Record<string, any>, silent
     }
     const now = readStaffOnDuty();
     if (now && now.token !== duty?.token) continue; // Vừa có người xác nhận trong lúc chờ máy chủ
-    waiting = true;
+    // Hủy hộp hỏi ở bảng nhân sự không được làm form khách ngừng tự lưu
+    if (!DIRECTORY_ACTIONS.has(body.action)) waiting = true;
     setStaffOnDuty(null); // Báo cho thanh "người đang trực" biết là đang chờ xác nhận
     if (silent) throw new NeedStaffError(data.error);
-    const confirmed = openDialog ? await openDialog(String(data.error || '')) : null;
+    const confirmed = await askStaff(String(data.error || ''));
     if (!confirmed) throw new NeedStaffError();
   }
 }

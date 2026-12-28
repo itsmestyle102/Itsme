@@ -1,0 +1,546 @@
+---
+/**
+ * Bảng "Danh sách nhân sự" của /ql: 7 thông tin cơ bản của người đang làm việc.
+ * - Mở bằng nút bất kỳ có data-staff-directory-open. Dữ liệu: loadWorkcal('ql') (R2, tự chuyển về Google khi lỗi).
+ * - Ghi chú phụ: chính nhân sự đó điền, hiện ngay. Đề xuất sửa: thành PENDING, hồ sơ đang hiển thị giữ nguyên tới khi Admin duyệt.
+ * - Xác nhận Tên + Mật khẩu riêng dùng lại StaffIdentityDialog (hộp <dialog> nên luôn nổi trên khung này).
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+
+const columns = [
+  { label: '1. Tên', vi: 'Biệt danh in đậm, họ tên đầy đủ ở dòng dưới. Chữ "chờ Admin phê duyệt" nghĩa là có người vừa gửi đề xuất sửa; thông tin đang hiện vẫn là bản chuẩn.', en: 'Nickname in bold, full name below. "Waiting for Admin" means someone has sent a change request; what you see is still the approved version.' },
+  { label: '2. Ngày sinh', vi: 'Ngày / tháng / năm sinh. Còn trống thì bấm "Đề xuất sửa" để bổ sung.', en: 'Day / month / year of birth. If empty, use "Đề xuất sửa" to add it.' },
+  { label: '3. SĐT', vi: 'Bấm vào số để gọi, bấm "Zalo" để mở khung chat với người đó.', en: 'Tap the number to call, or "Zalo" to open a chat.' },
+  { label: '4. Email', vi: 'Email nhận mật khẩu riêng và thông báo lịch làm việc. Bấm vào để soạn thư.', en: 'Receives the personal password and schedule notices. Tap to write an email.' },
+  { label: '5. Vị trí', vi: 'Công việc đang đảm nhận tại cửa hàng.', en: 'Current role at the shop.' },
+  { label: '6. Ghi chú cứng', vi: 'Do Admin cài đặt, ví dụ chuyên ca sáng hoặc ca chiều. Ở quầy chỉ xem, không sửa được.', en: 'Set by the Admin, for example morning shifts only. Read-only at the counter.' },
+  { label: '7. Ghi chú phụ', vi: 'Mỗi người tự điền cho mình khi có việc phát sinh, xác nhận bằng mật khẩu riêng. Lưu xong mọi người thấy ngay, không cần chờ duyệt.', en: 'Each person fills in their own when something comes up, confirmed with their personal password. Everyone sees it right away, no approval needed.' },
+];
+---
+
+<div
+  id="staff-directory"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="staff-directory-title"
+  class="fixed inset-0 z-[200] hidden h-[100dvh] w-full max-w-none overflow-y-auto overscroll-contain bg-paper p-3 text-ink sm:p-5"
+>
+  <div class="adm-box adm-bar-cyan w-full max-w-none">
+    <div class="adm-sec-bar">
+      <div>
+        <h2 id="staff-directory-title" class="adm-sec-bar-title">👥 Danh&nbsp;sách nhân&nbsp;sự</h2>
+        <p id="staff-directory-info" class="text-xs text-muted"></p>
+      </div>
+      <button type="button" data-sd-close class="cursor-pointer rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-accent">✕ Đóng (ESC)</button>
+    </div>
+
+    <p id="staff-directory-msg" role="status" class="hidden"></p>
+
+    <table class="block w-full text-left text-sm lg:table lg:table-fixed">
+      <thead class="block lg:table-header-group">
+        <tr class="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 lg:mb-0 lg:table-row">
+          {columns.map((c, i) => (
+            <th scope="col" class="text-xs font-semibold text-muted lg:border-b lg:border-rule lg:px-2 lg:pb-2">
+              {c.label}<AdminTooltip align={i < 2 ? 'left' : i > 4 ? 'right' : 'center'} vi={c.vi} en={c.en} />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody id="staff-directory-rows" class="block space-y-3 lg:table-row-group lg:space-y-0"></tbody>
+    </table>
+  </div>
+
+  <div id="staff-directory-confirm" class="fixed inset-0 z-10 hidden items-center justify-center bg-black/65 p-4">
+    <div role="alertdialog" aria-labelledby="staff-directory-confirm-title" class="w-full max-w-md rounded-2xl border-2 border-amber-400/60 bg-paper p-5 shadow-2xl">
+      <h3 id="staff-directory-confirm-title" class="font-display text-base font-semibold">Bạn đang gõ dở, chưa gửi. Gửi rồi thoát?</h3>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" data-sd-confirm="yes" class="cursor-pointer rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90">Có, gửi &amp; thoát</button>
+        <button type="button" data-sd-confirm="no" class="cursor-pointer rounded-full border border-rule px-4 py-2 text-sm font-semibold hover:border-accent">Không, ở&nbsp;lại</button>
+        <button type="button" data-sd-confirm="drop" class="cursor-pointer px-2 py-2 text-xs text-muted underline-offset-2 hover:underline">Thoát không&nbsp;gửi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { SITE_CONFIG } from '../../config/site';
+  import {
+    WorkcalAuthError,
+    loadWorkcal,
+    readCachedWorkcal,
+    type WorkcalResult,
+    type WorkcalStaffBasic,
+  } from '../../utils/workcal-edge-client';
+  import {
+    NeedStaffError,
+    STAFF_EVENT,
+    askStaff,
+    currentQlToken,
+    postAsStaff,
+    postToSheet,
+    qlSessionKind,
+    readPersonalStaff,
+    readStaffOnDuty,
+    setStaffOnDuty,
+  } from '../../utils/workcal/staff-identity';
+
+  type Mode = 'note' | 'info';
+  type Input = HTMLInputElement | HTMLTextAreaElement;
+
+  const NOTE_MAX = 500;
+  /** Gói trên R2 đăng sau khi lưu vài giây tới 1–2 phút: trong lúc đó tự ghép phần vừa lưu vào bản cũ. */
+  const SETTLE_MS = 15_000;
+  const inputClass =
+    'w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm';
+  const smallBtn =
+    'mt-1.5 inline-flex cursor-pointer items-center rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent';
+  const FIELDS = [
+    { key: 'hoTen', label: 'Họ và tên', type: 'text' },
+    { key: 'bietDanh', label: 'Biệt danh', type: 'text' },
+    { key: 'dob', label: 'Ngày sinh', type: 'date' },
+    { key: 'phone', label: 'SĐT', type: 'tel' },
+    { key: 'email', label: 'Email', type: 'email' },
+    { key: 'viTri', label: 'Vị trí đảm nhận', type: 'text' },
+  ] as const;
+
+  function el<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    props: Partial<HTMLElementTagNameMap[K]> = {},
+    ...children: (Node | string)[]
+  ): HTMLElementTagNameMap[K] {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  /** Về dạng yyyy-MM-dd cho ô chọn ngày; không hiểu được thì trả rỗng. */
+  function isoDate(raw: string): string {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const m = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  }
+
+  const showDate = (raw: string) => isoDate(raw).split('-').reverse().join('/') || raw;
+
+  function setupStaffDirectory() {
+    const root = document.getElementById('staff-directory');
+    if (!root || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+    document.body.append(root);
+
+    const rows = root.querySelector<HTMLElement>('#staff-directory-rows')!;
+    const info = root.querySelector<HTMLElement>('#staff-directory-info')!;
+    const msg = root.querySelector<HTMLElement>('#staff-directory-msg')!;
+    const confirmBox = root.querySelector<HTMLElement>('#staff-directory-confirm')!;
+    const closeBtn = root.querySelector<HTMLElement>('[data-sd-close]')!;
+    const bag = new AbortController();
+    const { signal } = bag;
+
+    let staff: WorkcalStaffBasic[] = [];
+    let publishedAt = '';
+    let editing: { id: string; mode: Mode; inputs: Map<string, { input: Input; start: string }>; submit: HTMLButtonElement } | null = null;
+    let sending = false;
+    let closeAfterSend = false;
+    let backTo: HTMLElement | null = null;
+    /** Tăng mỗi lần mở / đóng: kết quả của lần trước không được vẽ vào lần sau. */
+    let round = 0;
+    const justSaved = new Map<string, { at: number; patch: Partial<WorkcalStaffBasic> }>();
+
+    const isOpen = () => !root.classList.contains('hidden');
+    const isConfirming = () => !confirmBox.classList.contains('hidden');
+    const nameOf = (s: WorkcalStaffBasic) => s.ten || s.hoTen;
+
+    function say(text: string, tone: 'ok' | 'error' = 'error') {
+      msg.className = text
+        ? `mb-3 rounded-xl border px-3 py-2 text-sm text-ink ${tone === 'ok' ? 'border-emerald-500/60 bg-emerald-500/15' : 'border-red-500/60 bg-red-500/15'}`
+        : 'hidden';
+      msg.textContent = text;
+      if (text) msg.scrollIntoView({ block: 'nearest' });
+    }
+
+    function changedValues(): Record<string, string> {
+      const out: Record<string, string> = {};
+      editing?.inputs.forEach(({ input, start }, key) => {
+        if (input.value.trim() !== start.trim()) out[key] = input.value.trim();
+      });
+      return out;
+    }
+
+    const isDirty = () => Object.keys(changedValues()).length > 0;
+
+    /* ---------- Vẽ bảng ---------- */
+
+    function cell(label: string, ...children: (Node | string)[]) {
+      const td = el(
+        'td',
+        {
+          className:
+            'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 py-1 align-top before:text-xs before:text-muted before:content-[attr(data-label)] lg:table-cell lg:border-b lg:border-rule/60 lg:px-2 lg:py-3 lg:before:content-none',
+        },
+        el('div', { className: 'min-w-0 whitespace-pre-line break-words' }, ...children),
+      );
+      td.dataset.label = label;
+      return td;
+    }
+
+    function editButton(s: WorkcalStaffBasic, mode: Mode, text: string) {
+      const btn = el('button', { type: 'button', className: smallBtn, textContent: text });
+      btn.addEventListener('click', () => startEdit(s.staffId, mode));
+      return btn;
+    }
+
+    const emptyMark = () => el('span', { className: 'text-muted', textContent: '—' });
+
+    function phoneCell(phone: string): (Node | string)[] {
+      if (!phone) return [emptyMark()];
+      const digits = phone.replace(/\D/g, '');
+      return [
+        el('a', { href: `tel:${digits}`, className: 'font-semibold hover:underline', textContent: phone }),
+        ' ',
+        el('a', {
+          href: `https://zalo.me/${digits}`,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'ml-1 inline-flex rounded-full border border-sky-500/50 bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-ink hover:border-sky-500',
+          textContent: '💬 Zalo',
+        }),
+      ];
+    }
+
+    function canWriteNote(s: WorkcalStaffBasic) {
+      return qlSessionKind() !== 'personal' || readPersonalStaff()?.staffId === s.staffId;
+    }
+
+    function staffRow(s: WorkcalStaffBasic) {
+      const name: (Node | string)[] = [el('strong', { className: 'block', textContent: nameOf(s) })];
+      if (s.hoTen && s.hoTen !== s.ten) name.push(el('span', { className: 'block text-xs text-muted', textContent: s.hoTen }));
+      if (s.pendingEdit) {
+        name.push(
+          el('span', {
+            className: 'mt-1 inline-block rounded-lg border border-amber-400/60 bg-amber-400/15 px-2 py-0.5 text-xs text-ink',
+            textContent: '⏳ Đang có đề xuất thay đổi chờ Admin phê\u00a0duyệt',
+          }),
+        );
+      }
+      name.push(el('div', {}, editButton(s, 'info', '✏️ Đề xuất sửa')));
+
+      const hard = s.hardNote
+        ? [el('span', { className: 'mb-1 block text-xs text-muted', textContent: '🔒 Admin cài đặt' }), s.hardNote]
+        : [emptyMark()];
+      const extra: (Node | string)[] = [s.extraNote || emptyMark()];
+      if (canWriteNote(s)) extra.push(el('div', {}, editButton(s, 'note', s.extraNote ? '📝 Sửa ghi chú' : '📝 Thêm ghi chú')));
+
+      return el(
+        'tr',
+        { className: 'block rounded-xl border border-rule bg-paper p-3 lg:table-row lg:border-0 lg:bg-transparent lg:p-0' },
+        cell('Tên', ...name),
+        cell('Ngày sinh', showDate(s.dob) || emptyMark()),
+        cell('SĐT', ...phoneCell(s.phone)),
+        cell('Email', s.email ? el('a', { href: `mailto:${s.email}`, className: 'break-all hover:underline', textContent: s.email }) : emptyMark()),
+        cell('Vị trí', s.viTri || emptyMark()),
+        cell('Ghi chú cứng', ...hard),
+        cell('Ghi chú phụ', ...extra),
+      );
+    }
+
+    /** Khung nhập liệu nằm ngay dưới dòng của nhân sự đang sửa. */
+    function editorRow(s: WorkcalStaffBasic, mode: Mode) {
+      const inputs = new Map<string, { input: Input; start: string }>();
+      const fields = el('div', { className: mode === 'info' ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3' : '' });
+      const add = (key: string, label: string, input: Input, start: string) => {
+        input.className = inputClass;
+        input.value = start;
+        inputs.set(key, { input, start: input.value });
+        fields.append(el('label', { className: 'block text-xs font-semibold' }, el('span', { className: 'mb-1 block', textContent: label }), input));
+      };
+      if (mode === 'note') {
+        add('note', `Ghi chú phụ (tối đa ${NOTE_MAX} ký tự)`, el('textarea', { rows: 3, maxLength: NOTE_MAX }), s.extraNote);
+      } else {
+        const start: Record<string, string> = {
+          hoTen: s.hoTen, bietDanh: s.ten === s.hoTen ? '' : s.ten, dob: isoDate(s.dob), phone: s.phone, email: s.email, viTri: s.viTri,
+        };
+        for (const f of FIELDS) {
+          add(f.key, f.label, el('input', { type: f.type, maxLength: 120, autocomplete: 'off' }), start[f.key]);
+        }
+      }
+
+      const submit = el('button', {
+        type: 'submit',
+        className: 'cursor-pointer rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60',
+        textContent: mode === 'note' ? '💾 Lưu ghi chú' : '📨 Gửi Admin duyệt',
+      });
+      const cancel = el('button', { type: 'button', className: 'cursor-pointer rounded-full border border-rule px-4 py-2 text-sm font-semibold hover:border-accent', textContent: 'Hủy' });
+      cancel.addEventListener('click', () => {
+        if (sending) return;
+        editing = null;
+        say('');
+        render();
+      });
+      const form = el(
+        'form',
+        { className: 'adm-sub adm-bar-amber', noValidate: true }, // Máy chủ kiểm tra, và chỉ kiểm tra ô có sửa
+        el('h3', { className: 'adm-sec-bar adm-sec-bar-title', textContent: `${mode === 'note' ? '📝 Ghi chú phụ của' : '✏️ Đề xuất sửa thông tin'} ${nameOf(s)}` }),
+        el('p', {
+          className: 'mb-3 text-xs text-muted',
+          textContent:
+            mode === 'note'
+              ? `Lưu xong mọi người thấy ngay. Ghi chú do chính ${nameOf(s)} điền.`
+              : 'Chỉ sửa ô cần đổi. Bảng vẫn hiện thông tin cũ cho tới khi Admin phê duyệt.',
+        }),
+        fields,
+        el('div', { className: 'mt-3 flex flex-wrap gap-2' }, submit, cancel),
+      );
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        void send();
+      });
+      editing = { id: s.staffId, mode, inputs, submit };
+      return el('tr', { className: 'block lg:table-row' }, el('td', { colSpan: 7, className: 'block lg:table-cell lg:px-2 lg:py-3' }, form));
+    }
+
+    function render(open: { id: string; mode: Mode } | null = editing) {
+      const typing = rows.contains(document.activeElement);
+      editing = null;
+      rows.replaceChildren(...staff.flatMap((s) => (open?.id === s.staffId ? [staffRow(s), editorRow(s, open.mode)] : [staffRow(s)])));
+      if (typing) focusEditor();
+    }
+
+    function focusEditor() {
+      rows.querySelector<HTMLElement>('form input, form textarea')?.focus();
+    }
+
+    function startEdit(id: string, mode: Mode) {
+      if (sending) return;
+      if (isDirty()) {
+        say('Bạn đang sửa dở một mục. Hãy gửi hoặc bấm "Hủy" mục đó trước.');
+        return;
+      }
+      say('');
+      render({ id, mode });
+      focusEditor();
+    }
+
+    /* ---------- Tải dữ liệu ---------- */
+
+    function withJustSaved(list: WorkcalStaffBasic[]) {
+      return list.map((s) => {
+        const saved = justSaved.get(s.staffId);
+        if (!saved) return s;
+        if (Date.parse(publishedAt) > saved.at + SETTLE_MS) {
+          justSaved.delete(s.staffId);
+          return s;
+        }
+        return { ...s, ...saved.patch };
+      });
+    }
+
+    function apply(result: WorkcalResult<'ql'>) {
+      publishedAt = result.publishedAt;
+      staff = withJustSaved(result.data.staff);
+      const at = new Date(publishedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      info.textContent = `${staff.length} người đang làm việc • Cập nhật ${at}${result.stale ? ' • Mất kết nối, đang xem bản lưu trên máy' : ''}`;
+      if (!sending && !isDirty()) render(); // Đang gõ dở thì để yên, vẽ lại sau khi gửi hoặc hủy
+    }
+
+    async function load() {
+      const mine = round;
+      info.textContent = 'Đang tải...';
+      const cached = await readCachedWorkcal('ql');
+      if (mine !== round) return;
+      if (cached) apply(cached);
+      try {
+        const fresh = await loadWorkcal('ql');
+        if (mine === round) apply(fresh);
+      } catch (err) {
+        if (mine !== round) return;
+        if (err instanceof WorkcalAuthError) {
+          staff = [];
+          editing = null;
+          render();
+        }
+        info.textContent = '';
+        say(err instanceof WorkcalAuthError ? 'Vui lòng đăng nhập trang quầy trước, rồi mở lại danh sách nhân sự.' : 'Chưa tải được danh sách. Kiểm tra mạng rồi mở lại.');
+      }
+    }
+
+    /* ---------- Gửi ---------- */
+
+    async function sendNote(s: WorkcalStaffBasic, note: string) {
+      const body = { action: 'staffSaveExtraNote', token: currentQlToken(), data: { staffId: s.staffId, note } };
+      const duty = qlSessionKind() === 'shared' ? readStaffOnDuty() : null;
+      if (!duty || duty.staffId === s.staffId) return postAsStaff(SITE_CONFIG.googleSheetWebhookUrl, body);
+
+      // Người trực là người khác: chủ ghi chú xác nhận riêng lần này, người trực trên máy giữ nguyên
+      const who = await askStaff(`Ghi chú này của ${nameOf(s)}. ${nameOf(s)} nhập mật khẩu riêng để lưu.`);
+      if (!who) throw new NeedStaffError();
+      if (who.staffId !== duty.staffId) setStaffOnDuty(duty);
+      if (who.staffId !== s.staffId) return { ok: false, error: `Ghi chú phụ do chính ${nameOf(s)} điền và xác nhận.` };
+      return postToSheet({ ...body, staffToken: who.token });
+    }
+
+    async function send() {
+      const job = editing;
+      const target = staff.find((s) => s.staffId === job?.id);
+      if (!job || !target || sending) return;
+      const changes = changedValues();
+      if (!Object.keys(changes).length) {
+        say('Bạn chưa sửa gì.');
+        return;
+      }
+      const mine = round;
+      const label = job.submit.textContent;
+      const lock = (on: boolean) => {
+        sending = on;
+        job.submit.disabled = on;
+        job.submit.textContent = on ? '⏳ Đang gửi...' : label;
+        job.inputs.forEach(({ input }) => (input.readOnly = on));
+      };
+      lock(true);
+      say('');
+      let error = '';
+      try {
+        const res =
+          job.mode === 'note'
+            ? await sendNote(target, changes.note)
+            : await postAsStaff(SITE_CONFIG.googleSheetWebhookUrl, {
+                action: 'staffProposeEdit',
+                token: currentQlToken(),
+                data: { staffId: target.staffId, changes },
+              });
+        if (res?.ok) {
+          justSaved.set(target.staffId, {
+            at: Date.parse(res.savedAt) || Date.now(),
+            patch: { ...justSaved.get(target.staffId)?.patch, ...(job.mode === 'note' ? { extraNote: String(res.extraNote ?? '') } : { pendingEdit: true }) },
+          });
+        } else {
+          error = res?.error || 'Máy chủ chưa nhận. Vui lòng thử lại.';
+        }
+      } catch (err) {
+        error = err instanceof NeedStaffError ? 'Chưa gửi: cần xác nhận Tên và Mật khẩu riêng.' : 'Không kết nối được máy chủ. Nội dung vẫn còn, hãy thử lại.';
+      }
+      if (mine !== round) return; // Bảng đã đóng trong lúc chờ
+      lock(false);
+      confirmBox.classList.replace('flex', 'hidden');
+      if (error) {
+        closeAfterSend = false;
+        say(error);
+        return;
+      }
+      editing = null;
+      staff = withJustSaved(staff);
+      render();
+      const done = job.mode === 'note' ? `Đã lưu ghi chú của ${nameOf(target)}.` : 'Đã gửi cho Admin. Thông tin mới sẽ hiện sau khi được phê duyệt.';
+      if (!closeAfterSend) return say(done, 'ok');
+      close();
+      (window as any).__ITSME_SHOW_TOAST__?.(`✅ ${done}`);
+    }
+
+    /* ---------- Mở / đóng ---------- */
+
+    function open() {
+      if (isOpen()) return;
+      round++;
+      backTo = document.activeElement as HTMLElement | null;
+      root!.classList.remove('hidden');
+      document.documentElement.style.overflow = 'hidden';
+      root!.scrollTop = 0;
+      closeBtn.focus();
+      void load();
+    }
+
+    function close() {
+      round++;
+      sending = false;
+      closeAfterSend = false;
+      editing = null;
+      staff = [];
+      rows.replaceChildren(); // Không để thông tin nhân sự nằm lại trong trang
+      say('');
+      confirmBox.classList.replace('flex', 'hidden');
+      root!.classList.add('hidden');
+      document.documentElement.style.overflow = '';
+      backTo?.focus?.();
+    }
+
+    function requestClose() {
+      if (!sending && !isDirty()) return close();
+      confirmBox.classList.replace('hidden', 'flex');
+      confirmBox.querySelector<HTMLElement>('[data-sd-confirm="yes"]')!.focus();
+    }
+
+    closeBtn.addEventListener('click', requestClose);
+    confirmBox.addEventListener('click', (e) => {
+      const choice = (e.target as Element).closest<HTMLElement>('[data-sd-confirm]')?.dataset.sdConfirm;
+      if (!choice) return;
+      if (choice === 'drop') return close();
+      confirmBox.classList.replace('flex', 'hidden');
+      closeAfterSend = choice === 'yes';
+      if (closeAfterSend) void send();
+    });
+
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element | null)?.closest('[data-staff-directory-open]')) open();
+      },
+      { signal },
+    );
+
+    // Phím của khung này chạy trước phím tắt của trang quầy (ESC xóa ô tìm, Ctrl+S lưu form khách)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!isOpen() || document.querySelector('dialog[open]')) return;
+        const save = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's';
+        if (e.key === 'Escape' || save) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (save) void (editing && !isConfirming() && send());
+          else if (isConfirming()) confirmBox.classList.replace('flex', 'hidden');
+          else requestClose();
+        } else if (e.key === 'Tab') {
+          const scope = isConfirming() ? confirmBox : root;
+          const items = [...scope.querySelectorAll<HTMLElement>('a[href], button, input, textarea')].filter((n) => n.offsetParent !== null || n === document.activeElement);
+          const edge = e.shiftKey ? items[0] : items[items.length - 1];
+          if (document.activeElement === edge || !scope.contains(document.activeElement)) {
+            e.preventDefault();
+            (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
+          }
+        }
+      },
+      { capture: true, signal },
+    );
+    root.addEventListener('keydown', (e) => e.stopPropagation());
+
+    window.addEventListener(
+      'beforeunload',
+      (e) => {
+        if (isOpen() && (sending || isDirty())) e.preventDefault();
+      },
+      { signal },
+    );
+    // Quầy vừa bị khóa: đóng ngay, không giữ thông tin nhân sự trên màn hình
+    window.addEventListener(
+      STAFF_EVENT,
+      () => {
+        if (!currentQlToken()) {
+          justSaved.clear();
+          if (isOpen()) close();
+        }
+      },
+      { signal },
+    );
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        if (isOpen()) close();
+        bag.abort();
+        root.remove();
+      },
+      { once: true },
+    );
+  }
+
+  setupStaffDirectory();
+  document.addEventListener('astro:page-load', setupStaffDirectory);
+</script>

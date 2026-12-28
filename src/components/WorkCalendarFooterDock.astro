@@ -45,9 +45,25 @@ const plainLabel = isAdmin
         <span>Đăng&nbsp;ký &amp; Xem lịch&nbsp;làm&nbsp;việc</span>
       )}
       <span aria-hidden="true" class="text-[11px] opacity-70 transition-transform group-hover:translate-x-0.5">↗</span>
+      {isAdmin && (
+        <span
+          id="itsme-workcal-pending"
+          class="hidden min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white"
+        ></span>
+      )}
     </a>
     {!isAdmin && (
-      <AdminTooltip align="left" vi="Mở lịch làm việc ở một cửa sổ mới. Cửa sổ quầy này vẫn giữ nguyên, khách đang nhập dở không bị mất." en="Opens the work schedule in a new window. This counter window stays as it is, so nothing you are typing is lost." />
+      <button
+        type="button"
+        data-staff-directory-open
+        class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-cyan-400/55 bg-cyan-400/15 px-3.5 py-1.5 text-xs font-semibold text-ink shadow-sm transition-all duration-150 hover:border-cyan-400 hover:bg-cyan-400/25 sm:text-[13px]"
+      >
+        <span aria-hidden="true" class="text-sm leading-none">👥</span>
+        <span>Danh&nbsp;sách nhân&nbsp;sự</span>
+      </button>
+    )}
+    {!isAdmin && (
+      <AdminTooltip align="left" vi="Nút vàng mở lịch làm việc ở một cửa sổ mới. Nút xanh mở bảng thông tin liên hệ và ghi chú của nhân sự đang làm. Cửa sổ quầy này vẫn giữ nguyên, khách đang nhập dở không bị mất." en="The yellow button opens the work schedule in a new window. The blue button lists contact details and notes for current staff. This counter window stays as it is, so nothing you are typing is lost." />
     )}
   </div>
 </div>
@@ -82,6 +98,51 @@ const plainLabel = isAdmin
     });
   }
 
-  setupWorkCalendarNewWindow();
-  document.addEventListener('astro:page-load', setupWorkCalendarNewWindow);
+  /** Chấm đỏ ở /admin: số đề xuất sửa hồ sơ nhân sự đang chờ duyệt. */
+  function setupPendingBadge() {
+    const badge = document.getElementById('itsme-workcal-pending');
+    if (!badge || badge.dataset.bound === 'true') return;
+    badge.dataset.bound = 'true';
+    const CHECK_EVERY_MS = 5 * 60_000;
+    let lastToken = '';
+    let lastAt = 0;
+
+    const check = async () => {
+      if (!badge.isConnected) return window.clearInterval(timer);
+      let token = '';
+      try {
+        token = localStorage.getItem('itsme-admin-token-v1') || '';
+      } catch {}
+      if (!token) {
+        lastToken = '';
+        badge.classList.replace('inline-flex', 'hidden');
+        return;
+      }
+      if (document.hidden || (token === lastToken && Date.now() - lastAt < CHECK_EVERY_MS)) return;
+      lastToken = token;
+      lastAt = Date.now();
+      try {
+        const { loadWorkcal } = await import('../utils/workcal-edge-client');
+        const count = (await loadWorkcal('admin')).data.pendingEdits.length;
+        if (token !== lastToken) return; // Đã đăng xuất trong lúc chờ
+        badge.textContent = String(count);
+        badge.title = `${count} đề xuất sửa thông tin nhân sự đang chờ duyệt`;
+        badge.classList.toggle('hidden', !count);
+        badge.classList.toggle('inline-flex', count > 0);
+      } catch {
+        // Chưa tải được thì giữ nguyên, lượt sau thử lại
+      }
+    };
+    // Bấm nhịp ngắn để bắt được lúc vừa đăng nhập; chỉ gọi mạng 5 phút 1 lần
+    const timer = window.setInterval(check, 10_000);
+    void check();
+  }
+
+  function setupDock() {
+    setupWorkCalendarNewWindow();
+    setupPendingBadge();
+  }
+
+  setupDock();
+  document.addEventListener('astro:page-load', setupDock);
 </script>

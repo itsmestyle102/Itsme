@@ -45,6 +45,8 @@
 - `src/pages/sitemap.xml.ts` (57 dòng, 2.7 KB) & `src/pages/404.astro` (29 dòng, 1.5 KB) — Sitemap XML động & trang 404.
 - `src/pages/ql.astro` (~510 dòng, 23 KB) — Trang quầy `/ql` (`SurveyManagerSection` + `CounterCrmInlineForm`): 2 kiểu đăng nhập (nhân sự cá nhân / quầy chung), nút "người đang trực" trên thanh đầu trang.
 - `src/components/workcal/StaffIdentityDialog.astro` (~320 dòng, 15 KB) — Hộp nhân sự của `/ql`: xác nhận người thao tác, đổi / quên mật khẩu. Nút bất kỳ mở hộp bằng `data-staff-open="verify | change | forgot"`.
+- `src/components/workcal/QlStaffDirectoryModal.astro` (25 KB) — Bảng **Danh sách nhân sự** toàn màn hình ở `/ql`: 7 thông tin cơ bản, ghi chú phụ, đề xuất sửa chờ Admin duyệt. Nút bất kỳ mở bằng `data-staff-directory-open`.
+- `src/components/WorkCalendarFooterDock.astro` (8 KB) — Các nút dưới footer: lịch làm việc (`/admin`, `/admin1`, `/ql`), Danh sách nhân sự (`/ql`), chấm đỏ số đề xuất chờ duyệt (`/admin`).
 - `src/components/CustomerCounterScreen.astro` — **Khu quầy dùng chung** cho `/ql` và Tab Khách hàng `/admin`, `/admin1` (ô tìm khách `#svm-ql-search-box` + `CounterCrmInlineForm`). Sửa 1 nơi là cả 3 trang đổi theo; script nằm ở `SurveyManagerSection.astro`.
 - `src/components/CounterCrmInlineForm.astro` — Form CRM khu quầy: khách, sản phẩm, 3 kiểu trả tiền (trả đủ / đặt cọc / chưa trả), quà tay & Email xác nhận đơn.
 - `src/utils/counter-quick-picks.ts` — Các nút bấm nhanh tự sửa được (số SP, mức tiền, % cọc, tiền cọc, quà), lưu riêng từng máy.

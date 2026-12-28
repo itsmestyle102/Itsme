@@ -23,6 +23,8 @@ export interface WorkcalStaffBasic {
   viTri: string;
   hardNote: string;
   extraNote: string;
+  /** Đang có đề xuất sửa hồ sơ chờ Admin phê duyệt */
+  pendingEdit?: boolean;
 }
 
 interface WorkcalCommon {
