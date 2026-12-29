@@ -1429,17 +1429,17 @@ const catalogItems = sortGalleryNewestFirst(
             </button>
           </div>
 
-          <!-- Clear Non-IT AI Background Removal Notice (Explicitly Requested) -->
+          <!-- Clear Non-IT Background Removal Notice -->
           <div class="rounded-2xl border border-amber-400/55 bg-amber-400/10 p-4 text-xs leading-relaxed space-y-1.5">
             <p class="font-bold text-amber-300">
-              ⚠️ Lưu ý quan trọng cho Chủ shop: Upload nhanh trên Web KHÔNG tích hợp tách nền AI!
+              ✂️ Lưu ý cho Nhân viên: Upload nhanh KHÔNG tự tách nền — chỉ tách khi bạn bấm nút "✂️ Tách nền"!
             </p>
             <p class="text-muted">
-              Để Website luôn chạy nhẹ, không tốn băng thông và không làm đơ máy tính/điện thoại, chức năng <strong>Upload nhanh</strong> ở đây chỉ tự nén ảnh sang <code>.webp</code> siêu nhẹ rồi lưu lên Google Drive (folder <code>01-Kho-Anh-San-Pham</code>) và hiển thị ngay lên Web.
+              Ảnh đã tách nền sẵn (Canva/PNG) được giữ nguyên 100%. Nếu ảnh mới còn phông nền, chọn ảnh xong bạn có thể bấm <strong>✂️ Tách nền</strong> ngay trên từng ảnh (hoặc <strong>✂️ Tách tất cả</strong>), xem trước/sau trên nền ô caro rồi mới đăng!
             </p>
             <ul class="list-disc pl-5 text-muted space-y-0.5">
-              <li><strong class="text-ink">Dùng tab 📤 Upload nhanh này khi:</strong> Ảnh đã tách nền sẵn hoặc ảnh chụp sản phẩm đẹp muốn đăng nhanh 1 vài ảnh / 1 folder nhỏ lên Web ngay mà <strong>không phải quét lại hàng nghìn ảnh cũ</strong>. (Ảnh trùng tên sẽ tự bỏ qua an toàn!)</li>
-              <li><strong class="text-ink">Dùng App PC <code>ITSME-Manager.exe</code> khi:</strong> Ảnh gốc còn phông nền cần <strong>AI BiRefNet tự động tách nền trong suốt chuẩn studio</strong>, hoặc khi muốn <strong>thay thế ghi đè ảnh trùng tên</strong> bằng thư mục <code>Change-pic</code>.</li>
+              <li><strong class="text-ink">Dùng tab 📤 Upload nhanh này khi:</strong> Muốn đăng nhanh 1 vài ảnh / 1 folder nhỏ lên Web ngay mà <strong>không phải quét lại hàng nghìn ảnh cũ</strong>. (Ảnh trùng tên sẽ tự bỏ qua an toàn!)</li>
+              <li><strong class="text-ink">Dùng App PC <code>ITSME-Manager.exe</code> khi:</strong> Cần xử lý <strong>lô ảnh lớn còn nền</strong> hàng chục/trăm mẫu cùng lúc, hoặc khi muốn <strong>thay thế ghi đè ảnh trùng tên</strong> bằng thư mục <code>Change-pic</code>.</li>
               <li><strong class="text-ink">Đồng bộ sang Cloudflare R2 siêu tốc:</strong> Nếu bạn đã gắn Edge Worker, ảnh mới tự đẩy song song lên R2 luôn; hoặc thỉnh thoảng chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> → chọn <strong>phím 6</strong> trên PC để nhân bản toàn bộ ảnh Upload nhanh sang Cloudflare R2 &amp; GitHub!</li>
             </ul>
           </div>
@@ -1573,6 +1573,13 @@ const catalogItems = sortGalleryNewestFirst(
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button
+                  id="qu-bg-all-btn"
+                  type="button"
+                  class="hidden cursor-pointer rounded-full border border-accent/60 bg-accent/12 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-accent hover:text-paper disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  ✂️ Tách tất cả
+                </button>
+                <button
                   id="qu-clear-queue-btn"
                   type="button"
                   class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3 py-1.5 text-xs text-muted hover:text-ink"
@@ -1593,7 +1600,7 @@ const catalogItems = sortGalleryNewestFirst(
               <div id="qu-progress-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
             </div>
 
-            <div id="qu-queue-list" class="grid max-h-[280px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+            <div id="qu-queue-list" class="grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3"></div>
           </div>
 
           <!-- Uploaded Items Management Grid (Sheet 10) -->
@@ -3815,7 +3822,7 @@ const catalogItems = sortGalleryNewestFirst(
               <span>🛡️ Giữ nguyên 100% ảnh gốc đã tách nền ở Canva (KHÔNG chạy tách nền lại — giữ nét &amp; độ trong suốt nguyên bản, tự tạo tên file phiên bản mới để phá cache Cloudflare R2 tức thì!)</span>
             </label>
             <p class="text-[11px] text-muted">
-              <strong class="text-amber-300">ℹ️ Lưu ý:</strong> Thay ảnh trên Web <strong>TUYỆT ĐỐI KHÔNG tách nền AI</strong> (an toàn cho các ảnh bạn đã tự tách nền ở Canva). Nếu ảnh mới còn nền cần AI tách, hãy dùng <strong>Mục 3 (App PC)</strong> bên dưới!
+              <strong class="text-amber-300">ℹ️ Lưu ý:</strong> Thay ảnh trên Web <strong>KHÔNG tự tách nền</strong> (ảnh đã tách ở Canva giữ nguyên 100%). Nếu ảnh mới còn nền, chọn xong bạn có thể bấm nút <strong>✂️ Tách nền</strong> ngay trên từng ảnh hoặc dùng <strong>Mục 3 (App PC)</strong> bên dưới!
             </p>
           </div>
 
@@ -3872,6 +3879,13 @@ const catalogItems = sortGalleryNewestFirst(
                 <p id="rep-progress-text" class="text-[11px] text-amber-300"></p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="rep-bg-all-btn"
+                  type="button"
+                  class="hidden cursor-pointer rounded-full border border-accent/60 bg-accent/12 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-accent hover:text-paper disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  ✂️ Tách tất cả
+                </button>
                 <button id="rep-clear-btn" type="button" class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3 py-1.5 text-xs text-muted hover:text-ink">
                   Xóa danh sách
                 </button>
@@ -3888,7 +3902,7 @@ const catalogItems = sortGalleryNewestFirst(
             <div id="rep-progress-bar-wrap" class="hidden h-2 w-full overflow-hidden rounded-full bg-paper-2">
               <div id="rep-progress-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
             </div>
-            <div id="rep-queue-list" class="grid max-h-[300px] grid-cols-1 gap-2.5 overflow-y-auto md:grid-cols-2 xl:grid-cols-3"></div>
+            <div id="rep-queue-list" class="grid max-h-[460px] grid-cols-1 gap-2.5 overflow-y-auto md:grid-cols-2 xl:grid-cols-3"></div>
           </div>
         </div>
 
@@ -3938,6 +3952,35 @@ const catalogItems = sortGalleryNewestFirst(
               <input id="sub-replace-input" type="file" accept="image/*" class="hidden" />
             </div>
             <p id="sub-main-status" class="text-xs text-muted"></p>
+            <div id="sub-queue-wrap" class="hidden space-y-3 rounded-xl border border-violet-400/45 bg-paper-2/75 p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p id="sub-queue-summary" class="text-xs font-semibold text-ink">--</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    id="sub-bg-all-btn"
+                    type="button"
+                    class="hidden cursor-pointer rounded-full border border-accent/60 bg-accent/12 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-accent hover:text-paper disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    ✂️ Tách tất cả
+                  </button>
+                  <button
+                    id="sub-queue-clear-btn"
+                    type="button"
+                    class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Xóa danh sách
+                  </button>
+                  <button
+                    id="sub-queue-upload-btn"
+                    type="button"
+                    class="cursor-pointer rounded-full bg-violet-500 px-4 py-1.5 text-xs font-bold text-white shadow hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    ⬆️ Đăng ảnh phụ lên Web
+                  </button>
+                </div>
+              </div>
+              <div id="sub-queue-list" class="grid max-h-[380px] grid-cols-1 gap-2.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3"></div>
+            </div>
             <div id="sub-list" class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6"></div>
             <div id="sub-overview" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
           </div>
@@ -4862,6 +4905,11 @@ const catalogItems = sortGalleryNewestFirst(
     border-color: var(--color-accent);
     outline: none;
   }
+
+  /* Two neutral mid-grays so both white and black garments/prints show clearly on dark & light themes */
+  :global(.adm-bg-checker) {
+    background: repeating-conic-gradient(#b3bac4 0% 25%, #c9ced6 0% 50%) 0 0 / 0.75rem 0.75rem;
+  }
 </style>
 
 <script>
@@ -4869,6 +4917,16 @@ const catalogItems = sortGalleryNewestFirst(
   import type { WebsiteDisplayCopyConfig } from '../config/site';
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
+  import {
+    clearAdminBgTicket,
+    createAdminBgQueueController,
+    isAdminCutout,
+    isBgItemEligible,
+    renderAdminBgControlsHtml,
+    shouldFillHolesForAdminFile,
+    syncAdminBgBatchButton,
+    type AdminBgItemState,
+  } from '../utils/admin-bg-removal';
   import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
   import { mountAdminKol } from '../utils/admin-kol';
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
@@ -5437,6 +5495,7 @@ const catalogItems = sortGalleryNewestFirst(
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       sessionStorage.removeItem(ADMIN_STATE_CACHE_KEY);
       clearWorkcalAccess();
+      clearAdminBgTicket();
       stopPcAutoPoll();
       kolPanel.reset();
       missedSearchPanel.reset();
@@ -5718,14 +5777,13 @@ const catalogItems = sortGalleryNewestFirst(
     type QuickUploadKind = 'main' | 'sub-pic' | 'print' | 'invalid';
     interface QuickQueueItem {
       id: string;
-      file: File;
+      bg: AdminBgItemState;
       fileName: string;
       kind: QuickUploadKind;
       targetName: string;
       parentCode: string;
       subIndex: number;
       relPath: string;
-      previewUrl: string;
       categories: string[];
       duplicateOf: string | null;
       status: 'ready' | 'duplicate' | 'missing-main' | 'invalid' | 'uploading' | 'done' | 'skipped' | 'error';
@@ -5734,6 +5792,8 @@ const catalogItems = sortGalleryNewestFirst(
 
     let quQueue: QuickQueueItem[] = [];
     let quUploading = false;
+    let quWaitingBg = false;
+    const quBgCtrl = createAdminBgQueueController(apiPost);
 
     function extractStemSimple(name: string): string {
       return String(name || '').trim().replace(/\.[^.]+$/, '').toLowerCase().replace(/\s+/g, ' ');
@@ -5991,6 +6051,7 @@ const catalogItems = sortGalleryNewestFirst(
       // Nếu chủ shop bật chế độ Giữ nguyên ảnh Canva & file đã là PNG/WebP gọn (< 1.5MB) -> giữ nguyên 100% file gốc không nén lại!
       if (
         preserveCanva &&
+        !isAdminCutout(file) &&
         file.size <= 1_500_000 &&
         (file.type === 'image/webp' || file.type === 'image/png' || /\.(webp|png)$/i.test(file.name))
       ) {
@@ -6017,18 +6078,23 @@ const catalogItems = sortGalleryNewestFirst(
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
-        const ctx = canvas.getContext('2d')!;
-        ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          const ctx = canvas.getContext('2d')!;
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
 
-        let outUrl = canvas.toDataURL('image/webp', preserveCanva ? 0.94 : 0.88);
-        let mimeType = 'image/webp';
-        if (!outUrl.startsWith('data:image/webp')) {
-          outUrl = canvas.toDataURL('image/png');
-          mimeType = 'image/png';
+          let outUrl = canvas.toDataURL('image/webp', preserveCanva ? 0.94 : 0.88);
+          let mimeType = 'image/webp';
+          if (!outUrl.startsWith('data:image/webp')) {
+            outUrl = canvas.toDataURL('image/png');
+            mimeType = 'image/png';
+          }
+          const b64 = outUrl.split(',')[1] || '';
+          return { base64: b64, mimeType, kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)) };
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
         }
-        const b64 = outUrl.split(',')[1] || '';
-        return { base64: b64, mimeType, kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)) };
       } catch {
         const b64 = dataUrl.split(',')[1] || '';
         return { base64: b64, mimeType: file.type || 'image/webp', kb: Math.max(1, Math.round(file.size / 1024)) };
@@ -6071,34 +6137,51 @@ const catalogItems = sortGalleryNewestFirst(
         `${dupCount > 0 ? ` • ${dupCount} trùng tên` : ''}` +
         `${warnCount > 0 ? ` • ${warnCount} cần kiểm tra tên` : ''}` +
         `${doneCount > 0 ? ` • ${doneCount} đã tải xong` : ''}`;
+      const quLocked = quUploading || quWaitingBg;
+      const actionableItems = quQueue.filter(
+        (x) => x.status === 'ready' || x.status === 'missing-main' || x.status === 'error',
+      );
+      const eligibleBgCount = actionableItems.filter((x) => isBgItemEligible(x.bg)).length;
+      syncAdminBgBatchButton(
+        document.getElementById('qu-bg-all-btn') as HTMLButtonElement | null,
+        actionableItems.length,
+        eligibleBgCount,
+        quBgCtrl.getBatchProgress(),
+        quLocked,
+      );
+      const quClearBtn = document.getElementById('qu-clear-queue-btn') as HTMLButtonElement | null;
+      if (quClearBtn) quClearBtn.disabled = quLocked;
+
       if (startBtn) {
-        startBtn.disabled = quUploading || readyItems.length === 0;
-        startBtn.textContent = quUploading
-          ? '⏳ Đang tải ảnh lên hệ thống...'
-          : `⬆️ Tải ${readyItems.length} ảnh mới lên Web`;
+        startBtn.disabled = quLocked || readyItems.length === 0;
+        startBtn.textContent = quWaitingBg
+          ? '⏳ Đang chờ tách nền xong…'
+          : quUploading
+            ? '⏳ Đang tải ảnh lên hệ thống...'
+            : `⬆️ Tải ${readyItems.length} ảnh mới lên Web`;
       }
 
       listEl.innerHTML = quQueue
         .map((q) => {
           const kindPill =
             q.kind === 'print'
-              ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">🎨 Hình in 2D</span>'
+              ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">🎨 Hình in 2D</span>'
               : q.kind === 'sub-pic'
-                ? '<span class="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-300">🧩 Ảnh phụ</span>'
+                ? '<span class="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">🧩 Ảnh phụ</span>'
                 : q.kind === 'invalid'
-                  ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">⚠️ Sai tên</span>'
-                  : '<span class="rounded bg-cyan-500/18 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">👕 Trang chính</span>';
+                  ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">⚠️ Sai tên</span>'
+                  : '<span class="rounded bg-cyan-500/18 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">👕 Trang chính</span>';
           const badge =
             q.status === 'duplicate' || q.status === 'skipped'
-              ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">🚫 Trùng tên</span>'
+              ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-600 dark:text-red-300">🚫 Trùng tên</span>'
               : q.status === 'missing-main' || q.status === 'invalid'
-                ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">⚠️ Cần sửa</span>'
+                ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">⚠️ Cần sửa</span>'
                 : q.status === 'done'
-                  ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">✅ Đã xong</span>'
+                  ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">✅ Đã xong</span>'
                   : q.status === 'uploading'
-                    ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">⏳ Đang tải...</span>'
+                    ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">⏳ Đang tải...</span>'
                     : q.status === 'error'
-                      ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">❌ Lỗi</span>'
+                      ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300">❌ Lỗi</span>'
                       : '<span class="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent">🆕 Sẵn sàng</span>';
           const borderCls =
             q.status === 'duplicate' || q.status === 'skipped'
@@ -6110,31 +6193,64 @@ const catalogItems = sortGalleryNewestFirst(
                   : q.kind === 'sub-pic'
                     ? 'border-violet-400/40 bg-violet-500/6'
                     : 'border-rule bg-paper-2/70';
+          const activePreview =
+            q.bg.bgStatus === 'removed' && q.bg.cutoutPreviewUrl
+              ? q.bg.cutoutPreviewUrl
+              : q.bg.originalPreviewUrl;
+          const allowBg = q.status === 'ready' || q.status === 'missing-main' || q.status === 'error';
+          const bgControls = renderAdminBgControlsHtml({
+            itemId: q.id,
+            bg: q.bg,
+            prefix: 'qu',
+            allowAction: allowBg,
+            locked: quLocked,
+          });
           return `
-            <div class="flex items-center gap-2 rounded-xl border ${borderCls} p-2 text-xs">
-              <img src="${esc(q.previewUrl)}" alt="" class="h-11 w-11 shrink-0 rounded-lg border border-rule ${q.kind === 'print' ? 'bg-[#a9b2bf]' : 'bg-paper'} object-contain p-0.5" />
-              <div class="min-w-0 flex-1">
-                <p class="truncate font-semibold text-ink" title="${esc(q.relPath)}">${esc(q.targetName || q.fileName)}</p>
-                <p class="truncate text-[10px] text-muted" title="${esc(q.note || '')}">${esc(q.note || q.categories.join(', '))}</p>
-                <div class="mt-0.5 flex flex-wrap items-center gap-1">${kindPill}${badge}</div>
+            <div class="min-w-0 rounded-xl border ${borderCls} p-2 text-xs">
+              <div class="flex items-start gap-2">
+                <div class="adm-bg-checker flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-rule p-0.5">
+                  <img src="${esc(activePreview)}" alt="" class="h-full w-full object-contain" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-semibold text-ink" title="${esc(q.relPath)}">${esc(q.targetName || q.fileName)}</p>
+                  <p class="truncate text-[10px] text-muted" title="${esc(q.note || '')}">${esc(q.note || q.categories.join(', '))}</p>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-1">${kindPill}${badge}</div>
+                </div>
+                ${!quLocked ? `<button type="button" data-qu-rem="${esc(q.id)}" class="cursor-pointer px-1 text-xs text-muted hover:text-red-400">✕</button>` : ''}
               </div>
-              ${!quUploading ? `<button type="button" data-qu-rem="${esc(q.id)}" class="cursor-pointer px-1 text-xs text-muted hover:text-red-400">✕</button>` : ''}
+              ${bgControls}
             </div>
           `;
         })
         .join('');
-
-      listEl.querySelectorAll<HTMLButtonElement>('[data-qu-rem]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const id = b.dataset.quRem;
-          const found = quQueue.find((x) => x.id === id);
-          if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl);
-          quQueue = quQueue.filter((x) => x.id !== id);
-          revalidateQuickQueue();
-          renderQuickQueue();
-        });
-      });
     }
+
+    document.getElementById('qu-queue-list')?.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!btn || quUploading || quWaitingBg) return;
+      if (btn.dataset.quBgCut) {
+        const found = quQueue.find((x) => x.id === btn.dataset.quBgCut);
+        if (found) void quBgCtrl.removeOne(found.bg, renderQuickQueue);
+      } else if (btn.dataset.quBgOrig) {
+        const found = quQueue.find((x) => x.id === btn.dataset.quBgOrig);
+        if (found) quBgCtrl.restoreOne(found.bg, renderQuickQueue);
+      } else if (btn.dataset.quRem) {
+        const id = btn.dataset.quRem;
+        const found = quQueue.find((x) => x.id === id);
+        if (found) quBgCtrl.disposeItem(found.bg);
+        quQueue = quQueue.filter((x) => x.id !== id);
+        revalidateQuickQueue();
+        renderQuickQueue();
+      }
+    });
+
+    document.getElementById('qu-bg-all-btn')?.addEventListener('click', () => {
+      if (quUploading || quWaitingBg) return;
+      const targets = quQueue
+        .filter((x) => x.status === 'ready' || x.status === 'missing-main' || x.status === 'error')
+        .map((x) => x.bg);
+      void quBgCtrl.removeAllSequential(targets, renderQuickQueue);
+    });
 
     function addFilesToQuickQueue(fileList: FileList | File[]) {
       const files = Array.from(fileList)
@@ -6161,14 +6277,13 @@ const catalogItems = sortGalleryNewestFirst(
 
         quQueue.push({
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          file: f,
+          bg: quBgCtrl.createItem(f, shouldFillHolesForAdminFile(classified.kind, f.name), renderQuickQueue),
           fileName: f.name,
           kind: classified.kind,
           targetName: classified.targetName || f.name,
           parentCode: classified.parentCode,
           subIndex: classified.subIndex,
           relPath,
-          previewUrl: URL.createObjectURL(f),
           categories: mergedCats.length > 0 ? mergedCats : ['Unisex'],
           duplicateOf: null,
           status: classified.kind === 'invalid' ? 'invalid' : 'ready',
@@ -6319,13 +6434,24 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     document.getElementById('qu-clear-queue-btn')?.addEventListener('click', () => {
-      if (quUploading) return;
-      quQueue.forEach((q) => { if (q.previewUrl) URL.revokeObjectURL(q.previewUrl); });
+      if (quUploading || quWaitingBg) return;
+      quBgCtrl.cancelBatch();
+      quBgCtrl.disposeMany(quQueue.map((q) => q.bg));
       quQueue = [];
       renderQuickQueue();
     });
 
     document.getElementById('qu-start-upload-btn')?.addEventListener('click', async () => {
+      if (quUploading || quWaitingBg) return;
+      const progTxt = document.getElementById('qu-progress-text');
+      if (quBgCtrl.isBusy()) {
+        quWaitingBg = true;
+        renderQuickQueue();
+        if (progTxt) progTxt.textContent = '⏳ Đang chờ tách nền xong rồi tự động tải lên…';
+        await quBgCtrl.waitForAll();
+        quWaitingBg = false;
+      }
+
       revalidateQuickQueue();
       const kindOrder: Record<QuickUploadKind, number> = { main: 0, 'sub-pic': 1, print: 2, invalid: 3 };
       const readyItems = quQueue
@@ -6335,12 +6461,14 @@ const catalogItems = sortGalleryNewestFirst(
             kindOrder[a.kind] - kindOrder[b.kind] ||
             a.fileName.localeCompare(b.fileName, undefined, { numeric: true }),
         );
-      if (readyItems.length === 0 || quUploading) return;
+      if (readyItems.length === 0) {
+        renderQuickQueue();
+        return;
+      }
 
       quUploading = true;
       const barWrap = document.getElementById('qu-progress-bar-wrap');
       const barEl = document.getElementById('qu-progress-bar');
-      const progTxt = document.getElementById('qu-progress-text');
       barWrap?.classList.remove('hidden');
 
       const autoPublish = Boolean((document.getElementById('qu-auto-publish') as HTMLInputElement | null)?.checked);
@@ -6371,15 +6499,16 @@ const catalogItems = sortGalleryNewestFirst(
         item.categories = finalCats.length > 0 ? finalCats : ['Unisex'];
 
         try {
+          const uploadFile = item.bg.file;
           if (item.kind === 'print') {
-            if (progTxt) progTxt.textContent = `🎨 Đang tải hình in 2D (${i + 1}/${readyItems.length}): ${item.fileName} → ${item.targetName}...`;
+            if (progTxt) progTxt.textContent = `🎨 Đang tải hình in 2D (${i + 1}/${readyItems.length}): ${uploadFile.name} → ${item.targetName}...`;
             if (!printStudio.isReady()) {
               throw new Error('Google Sheet đang chạy Code.gs cũ chưa hỗ trợ Kho hình in 2D. Hãy dán bản Code.gs mới và triển khai lại!');
             }
-            const picture = await encodePrintFile(item.file);
+            const picture = await encodePrintFile(uploadFile);
             if (
               picture.hasBackground &&
-              !window.confirm(`"${item.fileName}" có vẻ chưa tách nền trong suốt: khách sẽ thấy khung nền quanh hình in. Vẫn đưa lên Kho hình in 2D?`)
+              !window.confirm(`"${uploadFile.name}" có vẻ chưa tách nền trong suốt: khách sẽ thấy khung nền quanh hình in. Vẫn đưa lên Kho hình in 2D?`)
             ) {
               item.status = 'skipped';
               item.note = 'Đã bỏ qua vì chưa tách nền trong suốt';
@@ -6418,18 +6547,18 @@ const catalogItems = sortGalleryNewestFirst(
             item.note = `🎨 Đã lên Kho hình in 2D: ${res.code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
             uploadedPrint++;
           } else if (item.kind === 'sub-pic') {
-            if (progTxt) progTxt.textContent = `🧩 Đang tải ảnh phụ (${i + 1}/${readyItems.length}): ${item.fileName} → ${item.targetName}...`;
+            if (progTxt) progTxt.textContent = `🧩 Đang tải ảnh phụ (${i + 1}/${readyItems.length}): ${uploadFile.name} → ${item.targetName}...`;
             if (failedMains.has(item.parentCode.toUpperCase())) {
               throw new Error(`Ảnh chính ${item.parentCode} vừa tải lỗi nên chưa gắn được ảnh phụ.`);
             }
-            const compressed = await compressImageToWebpBase64(item.file, true);
+            const compressed = await compressImageToWebpBase64(uploadFile, true);
             const res = await apiPost({
               action: 'adminUploadSubPic',
               mainCode: item.parentCode,
               index: item.subIndex,
               allowCatalogMain: catalogMap.has(item.parentCode.toUpperCase()),
               deferEdgePublish: true,
-              fileName: item.fileName,
+              fileName: uploadFile.name,
               mimeType: compressed.mimeType,
               base64: compressed.base64,
             });
@@ -6439,11 +6568,11 @@ const catalogItems = sortGalleryNewestFirst(
             item.note = `🧩 Đã gắn ảnh phụ ${res.code} (${compressed.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
             uploadedSub++;
           } else {
-            if (progTxt) progTxt.textContent = `👕 Đang tải ảnh chính (${i + 1}/${readyItems.length}): ${item.fileName}...`;
-            const compressed = await compressImageToWebpBase64(item.file);
+            if (progTxt) progTxt.textContent = `👕 Đang tải ảnh chính (${i + 1}/${readyItems.length}): ${uploadFile.name}...`;
+            const compressed = await compressImageToWebpBase64(uploadFile, item.bg.bgStatus === 'removed');
             const res = await apiPost({
               action: 'adminQuickUploadToDrive',
-              fileName: item.fileName,
+              fileName: uploadFile.name,
               mimeType: compressed.mimeType,
               base64: compressed.base64,
               categories: item.categories,
@@ -12881,19 +13010,20 @@ const catalogItems = sortGalleryNewestFirst(
     // ==================== WEB REPLACE IMAGE (PRESERVES KEYWORDS & STYLES 100% — MAIN + SUB-PIC + 2D PRINT!) ====================
     interface ReplaceQueueItem {
       id: string;
-      file: File;
+      bg: AdminBgItemState;
       fileName: string;
       kind: 'design' | 'sub-pic' | 'print';
       targetCode: string;
       oldThumb: string;
       oldCats: string[];
-      newPreviewUrl: string;
       status: 'matched' | 'unmatched' | 'replacing' | 'done' | 'error';
       note?: string;
     }
 
     let repQueue: ReplaceQueueItem[] = [];
     let repRunning = false;
+    let repWaitingBg = false;
+    const repBgCtrl = createAdminBgQueueController(apiPost);
 
     function getAllKnownDesigns(): Array<{
       code: string;
@@ -13010,68 +13140,112 @@ const catalogItems = sortGalleryNewestFirst(
       const matched = repQueue.filter((x) => x.status === 'matched').length;
       const unmatched = repQueue.filter((x) => x.status === 'unmatched').length;
       const done = repQueue.filter((x) => x.status === 'done').length;
+      const repLocked = repRunning || repWaitingBg;
+      const repActionable = repQueue.filter((x) => x.status === 'matched' || x.status === 'error');
+      const repEligibleBg = repActionable.filter((x) => isBgItemEligible(x.bg)).length;
 
       sumEl.textContent = `Đã chọn ${repQueue.length} ảnh: ${matched} ảnh khớp mẫu cũ sẵn sàng thay • ${unmatched} chưa khớp tên${done > 0 ? ` • ${done} đã thay thành công` : ''}`;
+      syncAdminBgBatchButton(
+        document.getElementById('rep-bg-all-btn') as HTMLButtonElement | null,
+        repActionable.length,
+        repEligibleBg,
+        repBgCtrl.getBatchProgress(),
+        repLocked,
+      );
+      const repClearBtn = document.getElementById('rep-clear-btn') as HTMLButtonElement | null;
+      if (repClearBtn) repClearBtn.disabled = repLocked;
+
       if (startBtn) {
-        startBtn.disabled = repRunning || matched === 0;
-        startBtn.textContent = repRunning
-          ? '⏳ Đang thay thế ảnh...'
-          : `🔄 Tiến hành thay thế ${matched} ảnh cũ (Giữ nguyên Keyword & Phong cách)`;
+        startBtn.disabled = repLocked || matched === 0;
+        startBtn.textContent = repWaitingBg
+          ? '⏳ Đang chờ tách nền xong…'
+          : repRunning
+            ? '⏳ Đang thay thế ảnh...'
+            : `🔄 Tiến hành thay thế ${matched} ảnh cũ (Giữ nguyên Keyword & Phong cách)`;
       }
 
       listEl.innerHTML = repQueue
         .map((r) => {
           const badge =
             r.status === 'unmatched'
-              ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">⚠️ Không khớp mã cũ</span>'
+              ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-600 dark:text-red-300">⚠️ Không khớp mã cũ</span>'
               : r.status === 'done'
-                ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">✅ Đã thay trên Web!</span>'
+                ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">✅ Đã thay trên Web!</span>'
                 : r.status === 'replacing'
-                  ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">⏳ Đang thay...</span>'
+                  ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">⏳ Đang thay...</span>'
                   : r.status === 'error'
-                    ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">❌ Lỗi</span>'
-                    : '<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">✅ Giữ nguyên Keyword & Phong cách</span>';
+                    ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300">❌ Lỗi</span>'
+                    : '<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">✅ Giữ nguyên Keyword & Phong cách</span>';
+          const activeNewSrc =
+            r.bg.bgStatus === 'removed' && r.bg.cutoutPreviewUrl
+              ? r.bg.cutoutPreviewUrl
+              : r.bg.originalPreviewUrl;
+          const allowBg = r.status === 'matched' || r.status === 'error';
+          const bgControls = renderAdminBgControlsHtml({
+            itemId: r.id,
+            bg: r.bg,
+            prefix: 'rep',
+            allowAction: allowBg,
+            locked: repLocked,
+          });
 
           return `
-            <div class="rounded-xl border ${r.status === 'unmatched' ? 'border-red-500/45 bg-red-500/6' : 'border-rule bg-paper-2/70'} p-2.5 text-xs space-y-2">
+            <div class="min-w-0 rounded-xl border ${r.status === 'unmatched' ? 'border-red-500/45 bg-red-500/6' : 'border-rule bg-paper-2/70'} p-2.5 text-xs space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-mono font-bold text-ink">${esc(r.targetCode || r.fileName)}</span>
-                ${!repRunning ? `<button type="button" data-rep-rem="${esc(r.id)}" class="cursor-pointer text-xs text-muted hover:text-red-400">✕</button>` : ''}
+                <span class="truncate font-mono font-bold text-ink">${esc(r.targetCode || r.fileName)}</span>
+                ${!repLocked ? `<button type="button" data-rep-rem="${esc(r.id)}" class="cursor-pointer text-xs text-muted hover:text-red-400">✕</button>` : ''}
               </div>
               <div class="flex items-center gap-2">
-                <div class="flex-1 text-center">
+                <div class="min-w-0 flex-1 text-center">
                   <div class="h-14 w-full overflow-hidden rounded-lg border border-rule bg-paper p-1">
                     ${r.oldThumb ? `<img src="${esc(r.oldThumb)}" alt="" class="h-full w-full object-contain" />` : '<div class="flex h-full items-center justify-center text-[10px] text-muted">Không có</div>'}
                   </div>
                   <span class="text-[10px] text-muted">Ảnh cũ</span>
                 </div>
-                <span class="text-amber-300 font-bold">➜</span>
-                <div class="flex-1 text-center">
-                  <div class="h-14 w-full overflow-hidden rounded-lg border border-amber-400/50 bg-paper p-1">
-                    <img src="${esc(r.newPreviewUrl)}" alt="" class="h-full w-full object-contain" />
+                <span class="text-amber-400 font-bold">➜</span>
+                <div class="min-w-0 flex-1 text-center">
+                  <div class="adm-bg-checker h-14 w-full overflow-hidden rounded-lg border border-amber-400/50 p-1">
+                    <img src="${esc(activeNewSrc)}" alt="" class="h-full w-full object-contain" />
                   </div>
-                  <span class="text-[10px] text-amber-300">Ảnh mới</span>
+                  <span class="text-[10px] text-amber-600 dark:text-amber-300">Ảnh mới</span>
                 </div>
               </div>
               <div class="space-y-0.5">
                 <div>${badge}</div>
                 <p class="truncate text-[10px] text-muted" title="${esc(r.note || '')}">${esc(r.note || (r.oldCats.length ? `Giữ phong cách: ${r.oldCats.join(', ')}` : ''))}</p>
               </div>
+              ${bgControls}
             </div>
           `;
         })
         .join('');
-
-      listEl.querySelectorAll<HTMLButtonElement>('[data-rep-rem]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const id = b.dataset.repRem;
-          const found = repQueue.find((x) => x.id === id);
-          if (found?.newPreviewUrl) URL.revokeObjectURL(found.newPreviewUrl);
-          repQueue = repQueue.filter((x) => x.id !== id);
-          renderReplaceQueue();
-        });
-      });
     }
+
+    document.getElementById('rep-queue-list')?.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!btn || repRunning || repWaitingBg) return;
+      if (btn.dataset.repBgCut) {
+        const found = repQueue.find((x) => x.id === btn.dataset.repBgCut);
+        if (found) void repBgCtrl.removeOne(found.bg, renderReplaceQueue);
+      } else if (btn.dataset.repBgOrig) {
+        const found = repQueue.find((x) => x.id === btn.dataset.repBgOrig);
+        if (found) repBgCtrl.restoreOne(found.bg, renderReplaceQueue);
+      } else if (btn.dataset.repRem) {
+        const id = btn.dataset.repRem;
+        const found = repQueue.find((x) => x.id === id);
+        if (found) repBgCtrl.disposeItem(found.bg);
+        repQueue = repQueue.filter((x) => x.id !== id);
+        renderReplaceQueue();
+      }
+    });
+
+    document.getElementById('rep-bg-all-btn')?.addEventListener('click', () => {
+      if (repRunning || repWaitingBg) return;
+      const targets = repQueue
+        .filter((x) => x.status === 'matched' || x.status === 'error')
+        .map((x) => x.bg);
+      void repBgCtrl.removeAllSequential(targets, renderReplaceQueue);
+    });
 
     function addFilesToReplaceQueue(fileList: FileList | File[], forcedTargetCode = '') {
       const files = Array.from(fileList)
@@ -13148,18 +13322,21 @@ const catalogItems = sortGalleryNewestFirst(
 
         const code = matched?.code || (forcedTargetCode ? normalizePrintCode(forcedTargetCode) || normalizeCode(forcedTargetCode) : '');
         if (code) {
+          repQueue.forEach((x) => {
+            if (x.targetCode === code) repBgCtrl.disposeItem(x.bg);
+          });
           repQueue = repQueue.filter((x) => x.targetCode !== code);
         }
 
+        const itemKind = matched?.kind || 'design';
         repQueue.push({
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          file: f,
+          bg: repBgCtrl.createItem(f, shouldFillHolesForAdminFile(itemKind, f.name), renderReplaceQueue),
           fileName: f.name,
-          kind: matched?.kind || 'design',
+          kind: itemKind,
           targetCode: code,
           oldThumb: matched?.thumb || '',
           oldCats: matched?.categories || [],
-          newPreviewUrl: URL.createObjectURL(f),
           status: matched ? 'matched' : 'unmatched',
           note: matched
             ? matched.kind === 'print'
@@ -13204,20 +13381,33 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     document.getElementById('rep-clear-btn')?.addEventListener('click', () => {
-      if (repRunning) return;
-      repQueue.forEach((r) => { if (r.newPreviewUrl) URL.revokeObjectURL(r.newPreviewUrl); });
+      if (repRunning || repWaitingBg) return;
+      repBgCtrl.cancelBatch();
+      repBgCtrl.disposeMany(repQueue.map((r) => r.bg));
       repQueue = [];
       renderReplaceQueue();
     });
 
     document.getElementById('rep-start-btn')?.addEventListener('click', async () => {
+      if (repRunning || repWaitingBg) return;
+      const progTxt = document.getElementById('rep-progress-text');
+      if (repBgCtrl.isBusy()) {
+        repWaitingBg = true;
+        renderReplaceQueue();
+        if (progTxt) progTxt.textContent = '⏳ Đang chờ tách nền xong rồi tự động thay ảnh…';
+        await repBgCtrl.waitForAll();
+        repWaitingBg = false;
+      }
+
       const ready = repQueue.filter((x) => x.status === 'matched');
-      if (ready.length === 0 || repRunning) return;
+      if (ready.length === 0) {
+        renderReplaceQueue();
+        return;
+      }
 
       repRunning = true;
       const barWrap = document.getElementById('rep-progress-bar-wrap');
       const barEl = document.getElementById('rep-progress-bar');
-      const progTxt = document.getElementById('rep-progress-text');
       barWrap?.classList.remove('hidden');
 
       let okCount = 0;
@@ -13231,14 +13421,18 @@ const catalogItems = sortGalleryNewestFirst(
         if (barEl) barEl.style.width = `${Math.round((i / ready.length) * 100)}%`;
 
         try {
+          const uploadFile = item.bg.file;
+          const activePreview = item.bg.cutoutPreviewUrl && item.bg.bgStatus === 'removed'
+            ? item.bg.cutoutPreviewUrl
+            : item.bg.originalPreviewUrl;
           if (item.kind === 'print') {
             if (!printStudio.isReady()) {
               throw new Error('Google Sheet đang chạy Code.gs cũ chưa hỗ trợ Kho hình in 2D.');
             }
-            const pic = await encodePrintFile(item.file);
+            const pic = await encodePrintFile(uploadFile);
             if (
               pic.hasBackground &&
-              !window.confirm(`"${item.fileName}" có vẻ chưa tách nền trong suốt. Vẫn thay cho ${item.targetCode}?`)
+              !window.confirm(`"${uploadFile.name}" có vẻ chưa tách nền trong suốt. Vẫn thay cho ${item.targetCode}?`)
             ) {
               item.status = 'matched';
               item.note = 'Đã giữ hình in cũ vì file mới chưa tách nền';
@@ -13263,26 +13457,26 @@ const catalogItems = sortGalleryNewestFirst(
             };
             printStudio.syncUploadedPrint(res.code, res.print);
             item.status = 'done';
-            item.oldThumb = item.newPreviewUrl;
+            item.oldThumb = activePreview;
             item.note = `✅ Đã thay hình in 2D ${res.code} (${pic.kb} KB)${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên phong cách & nền trong suốt!`;
             okCount++;
           } else {
             const preserveCanva = Boolean(
               (document.getElementById('rep-preserve-canva-chk') as HTMLInputElement | null)?.checked,
             );
-            const compressed = await compressImageToWebpBase64(item.file, preserveCanva);
+            const compressed = await compressImageToWebpBase64(uploadFile, preserveCanva || item.bg.bgStatus === 'removed');
             const res = await apiPost({
               action: 'adminReplaceImage',
               targetCode: item.targetCode,
-              fileName: item.fileName,
+              fileName: uploadFile.name,
               mimeType: compressed.mimeType,
               base64: compressed.base64,
-              preserveCanva,
+              preserveCanva: preserveCanva || item.bg.bgStatus === 'removed',
             });
             if (res.storage) state.storage = res.storage;
             if (res.quickUploads) state.quickUploads = res.quickUploads;
             item.status = 'done';
-            item.oldThumb = res.overrideUrl || item.newPreviewUrl;
+            item.oldThumb = res.overrideUrl || activePreview;
             item.note = `✅ Đã thay ${item.targetCode} (${compressed.kb} KB${preserveCanva ? ' • Giữ nguyên Canva' : ''})${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên 100% Keyword & Phong cách!`;
             okCount++;
           }
@@ -13318,8 +13512,22 @@ const catalogItems = sortGalleryNewestFirst(
     const subMainInput = document.getElementById('sub-main-input') as HTMLInputElement | null;
     const subAddInput = document.getElementById('sub-add-input') as HTMLInputElement | null;
     const subReplaceInput = document.getElementById('sub-replace-input') as HTMLInputElement | null;
+    interface SubQueueItem {
+      id: string;
+      bg: AdminBgItemState;
+      fileName: string;
+      mode: 'add' | 'replace';
+      targetCode: string;
+      mainCode: string;
+      desiredIndex: number;
+      status: 'ready' | 'missing-main' | 'uploading' | 'done' | 'error';
+      note: string;
+    }
     let subReplaceCode = '';
     let subBusy = false;
+    let subWaitingBg = false;
+    let subQueue: SubQueueItem[] = [];
+    const subBgCtrl = createAdminBgQueueController(apiPost);
 
     const subPicMap = (): Record<string, any> => state?.storage?.compactMap || {};
     const subThumbHtml = (code: string, cls: string) => {
@@ -13372,7 +13580,8 @@ const catalogItems = sortGalleryNewestFirst(
           ? 'Chưa thấy ảnh chính nào có mã này.'
           : '';
       app.querySelectorAll<HTMLButtonElement>('#sub-pic-admin button:not([data-admin-tip-btn])').forEach((b) => {
-        b.disabled = subBusy || !ready || (b.id === 'sub-add-btn' && !main);
+        if (b.closest('#sub-queue-wrap')) return;
+        b.disabled = subBusy || subWaitingBg || !ready || (b.id === 'sub-add-btn' && !main);
       });
 
       listEl.innerHTML = subs
@@ -13408,6 +13617,162 @@ const catalogItems = sortGalleryNewestFirst(
                   `<button type="button" data-sub-open="${esc(code)}" class="cursor-pointer rounded-full border border-rule bg-paper-2 px-2 py-0.5 font-mono text-ink hover:border-accent">${esc(code)} (${n})</button>`,
               )
               .join('');
+      revalidateSubQueue();
+      renderSubQueue();
+    }
+
+    function revalidateSubQueue() {
+      const fallbackMain = selectedSubMain();
+      const knownMains = new Set(getAllKnownDesigns().map((d) => d.code.toUpperCase()));
+      for (const item of subQueue) {
+        if (item.mode === 'replace' || item.status === 'done' || item.status === 'uploading') continue;
+        const explicit = parseExplicitSubPicName(item.fileName, '');
+        const parsed = explicit || parseExplicitSubPicName(item.fileName, fallbackMain);
+        const mainCode =
+          explicit && knownMains.has(explicit.main.toUpperCase())
+            ? explicit.main
+            : fallbackMain || (parsed && knownMains.has(parsed.main.toUpperCase()) ? parsed.main : '');
+        item.mainCode = mainCode;
+        if (!mainCode) {
+          item.desiredIndex = 0;
+          item.targetCode = '';
+          item.status = 'missing-main';
+          item.note = 'Chưa rõ thuộc ảnh chính nào — hãy nhập Bước 1 hoặc đặt tên kiểu 51-P1.png.';
+        } else {
+          const idx =
+            parsed && parsed.main === mainCode && parsed.index > 0 && !subPicMap()[`${mainCode}-P${parsed.index}`]
+              ? parsed.index
+              : 0;
+          item.desiredIndex = idx;
+          item.targetCode = idx > 0 ? `${mainCode}-P${idx}` : `${mainCode} (ảnh phụ mới)`;
+          if (item.status !== 'error') {
+            item.status = 'ready';
+            item.note = idx > 0 ? `Thêm ảnh phụ số ${idx} cho ${mainCode}` : `Thêm ảnh phụ tiếp theo cho ${mainCode}`;
+          }
+        }
+      }
+    }
+
+    function renderSubQueue() {
+      const wrap = document.getElementById('sub-queue-wrap');
+      const listEl = document.getElementById('sub-queue-list');
+      const sumEl = document.getElementById('sub-queue-summary');
+      const clearBtn = document.getElementById('sub-queue-clear-btn') as HTMLButtonElement | null;
+      const uploadBtn = document.getElementById('sub-queue-upload-btn') as HTMLButtonElement | null;
+      if (!wrap || !listEl || !sumEl) return;
+
+      wrap.classList.toggle('hidden', subQueue.length === 0);
+      if (subQueue.length === 0) return;
+
+      const subLocked = subBusy || subWaitingBg;
+      const readyItems = subQueue.filter((x) => x.status === 'ready');
+      const actionable = subQueue.filter((x) => x.status === 'ready' || x.status === 'missing-main' || x.status === 'error');
+      const eligibleBg = actionable.filter((x) => isBgItemEligible(x.bg)).length;
+      const doneCount = subQueue.filter((x) => x.status === 'done').length;
+      const readyApi = 'subPics' in (state?.driveFolders || {});
+
+      sumEl.textContent =
+        `Đã chọn ${subQueue.length} ảnh phụ: ${readyItems.length} sẵn sàng` +
+        `${doneCount > 0 ? ` • ${doneCount} đã đăng` : ''}`;
+
+      syncAdminBgBatchButton(
+        document.getElementById('sub-bg-all-btn') as HTMLButtonElement | null,
+        actionable.length,
+        eligibleBg,
+        subBgCtrl.getBatchProgress(),
+        subLocked,
+      );
+      if (clearBtn) clearBtn.disabled = subLocked;
+      if (uploadBtn) {
+        uploadBtn.disabled = subLocked || !readyApi || readyItems.length === 0;
+        uploadBtn.textContent = subWaitingBg
+          ? '⏳ Đang chờ tách nền xong…'
+          : subBusy
+            ? '⏳ Đang đăng ảnh phụ…'
+            : `⬆️ Đăng ${readyItems.length} ảnh phụ lên Web`;
+      }
+
+      listEl.innerHTML = subQueue
+        .map((item) => {
+          const activePreview =
+            item.bg.bgStatus === 'removed' && item.bg.cutoutPreviewUrl
+              ? item.bg.cutoutPreviewUrl
+              : item.bg.originalPreviewUrl;
+          const badge =
+            item.status === 'done'
+              ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">✅ Đã xong</span>'
+              : item.status === 'uploading'
+                ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">⏳ Đang tải…</span>'
+                : item.status === 'missing-main'
+                  ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">⚠️ Thiếu mã áo</span>'
+                  : item.status === 'error'
+                    ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300">❌ Lỗi</span>'
+                    : item.mode === 'replace'
+                      ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">🔄 Thay ảnh phụ</span>'
+                      : '<span class="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">🧩 Thêm ảnh phụ</span>';
+          const allowBg = item.status === 'ready' || item.status === 'missing-main' || item.status === 'error';
+          const bgControls = renderAdminBgControlsHtml({
+            itemId: item.id,
+            bg: item.bg,
+            prefix: 'sub',
+            allowAction: allowBg,
+            locked: subLocked,
+          });
+          return `
+            <div class="min-w-0 rounded-xl border border-rule bg-paper p-2 text-xs">
+              <div class="flex items-start gap-2">
+                <div class="adm-bg-checker flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-rule p-0.5">
+                  <img src="${esc(activePreview)}" alt="${esc(item.targetCode || item.fileName)}" class="h-full w-full object-contain" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-mono font-bold text-ink" title="${esc(item.fileName)}">${esc(item.targetCode || item.fileName)}</p>
+                  <p class="truncate text-[10px] text-muted" title="${esc(item.note)}">${esc(item.note || item.fileName)}</p>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-1">${badge}</div>
+                </div>
+                ${!subLocked ? `<button type="button" data-sub-q-rem="${esc(item.id)}" class="cursor-pointer px-1 text-xs text-muted hover:text-red-400">✕</button>` : ''}
+              </div>
+              ${bgControls}
+            </div>`;
+        })
+        .join('');
+    }
+
+    function addSubFilesToQueue(files: File[], mode: 'add' | 'replace', forcedTargetCode = '') {
+      const sorted = files
+        .filter((f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif|jfif)$/i.test(f.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (sorted.length === 0) {
+        toast('⚠️ Không tìm thấy file ảnh hợp lệ!');
+        return;
+      }
+
+      for (const file of sorted) {
+        if (mode === 'replace' && forcedTargetCode) {
+          subQueue.forEach((x) => {
+            if (x.mode === 'replace' && x.targetCode === forcedTargetCode) subBgCtrl.disposeItem(x.bg);
+          });
+          subQueue = subQueue.filter((x) => !(x.mode === 'replace' && x.targetCode === forcedTargetCode));
+        }
+        subQueue.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          bg: subBgCtrl.createItem(file, shouldFillHolesForAdminFile('sub-pic', file.name), renderSubQueue),
+          fileName: file.name,
+          mode,
+          targetCode: mode === 'replace' ? forcedTargetCode : '',
+          mainCode: mode === 'replace' ? splitSubPicCode(forcedTargetCode)?.main || '' : '',
+          desiredIndex: 0,
+          status: 'ready',
+          note: mode === 'replace' ? `Thay đúng ảnh phụ ${forcedTargetCode}` : '',
+        });
+      }
+      revalidateSubQueue();
+      renderSubQueue();
+      // Ảnh nào cũng đã trong suốt thì không có gì để tách: đăng luôn như trước, khỏi bấm thêm
+      const added = subQueue.filter((x) => x.status === 'ready');
+      void subBgCtrl.allTransparent(added.map((x) => x.bg)).then((ok) => {
+        const stillClean = subQueue.every((x) => x.status === 'done' || (x.status === 'ready' && x.bg.alphaState === 'transparent'));
+        if (ok && stillClean) void startSubQueueUpload();
+      });
     }
 
     /** Runs one job at a time and always leaves the panel and the live site config up to date. */
@@ -13433,7 +13798,7 @@ const catalogItems = sortGalleryNewestFirst(
       }
     }
 
-    async function sendSubPic(file: File, payload: Record<string, any>, log: (line: string) => void) {
+    async function sendSubPic(file: File, payload: Record<string, any>, log: (line: string) => void): Promise<boolean> {
       log(`⏳ Đang tải ${file.name}...`);
       try {
         const img = await compressImageToWebpBase64(file, true);
@@ -13441,62 +13806,104 @@ const catalogItems = sortGalleryNewestFirst(
         if (res.storage) state.storage = res.storage;
         if (res.r2Updated) mirrorToCloudinary([res.r2Key], state.storage?.r2PublicUrl);
         log(`✅ ${file.name} → ${res.code}`);
+        return true;
       } catch (err: any) {
         log(`❌ ${file.name}: ${err?.message || 'chưa tải được'}`);
+        return false;
       }
     }
 
-    async function uploadSubPicFiles(files: File[], fallbackMain = '') {
-      const sorted = files
-        .filter((f) => f.type.startsWith('image/') || /\.(webp|png|jpe?g|avif|gif)$/i.test(f.name))
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-      if (sorted.length === 0) return;
-      const knownMains = new Set(getAllKnownDesigns().map((d) => d.code.toUpperCase()));
+    async function startSubQueueUpload() {
+      if (subBusy || subWaitingBg) return;
+      if (subBgCtrl.isBusy()) {
+        subWaitingBg = true;
+        renderSubPics();
+        subLog(['⏳ Đang chờ tách nền xong rồi tự động đăng ảnh phụ…']);
+        await subBgCtrl.waitForAll();
+        subWaitingBg = false;
+      }
+
+      revalidateSubQueue();
+      const readyItems = subQueue.filter((x) => x.status === 'ready');
+      if (readyItems.length === 0) {
+        renderSubPics();
+        return;
+      }
+
       await runSubPicJob(async (log) => {
-        for (const file of sorted) {
-          const explicit = parseExplicitSubPicName(file.name, '');
-          const parsed = explicit || parseExplicitSubPicName(file.name, fallbackMain);
-          const mainCode =
-            explicit && knownMains.has(explicit.main.toUpperCase())
-              ? explicit.main
-              : fallbackMain || (parsed && knownMains.has(parsed.main.toUpperCase()) ? parsed.main : '');
-          if (!mainCode) {
-            log(`⚠️ ${file.name}: chưa rõ thuộc ảnh chính nào — hãy nhập Bước 1 hoặc đặt tên kiểu 51-P1.png.`);
-            continue;
-          }
-          const desiredIndex =
-            parsed && parsed.main === mainCode && parsed.index > 0 && !subPicMap()[`${mainCode}-P${parsed.index}`]
-              ? parsed.index
-              : 0;
-          await sendSubPic(
-            file,
-            {
-              action: 'adminUploadSubPic',
-              mainCode,
-              index: desiredIndex,
-              allowCatalogMain: catalogMap.has(mainCode.toUpperCase()),
-              deferEdgePublish: sorted.length > 1,
-            },
-            log,
-          );
+        for (const item of readyItems) {
+          item.status = 'uploading';
+          renderSubQueue();
+          const uploadFile = item.bg.file;
+          const ok =
+            item.mode === 'replace'
+              ? await sendSubPic(uploadFile, { action: 'adminReplaceImage', targetCode: item.targetCode }, log)
+              : await sendSubPic(
+                  uploadFile,
+                  {
+                    action: 'adminUploadSubPic',
+                    mainCode: item.mainCode,
+                    index: item.desiredIndex,
+                    allowCatalogMain: catalogMap.has(item.mainCode.toUpperCase()),
+                    deferEdgePublish: readyItems.length > 1,
+                  },
+                  log,
+                );
+          item.status = ok ? 'done' : 'error';
+          item.note = ok ? `Đã đăng lên Web (${uploadFile.name})` : 'Chưa tải được, xem nhật ký bên dưới';
+          renderSubQueue();
         }
       });
     }
+
+    document.getElementById('sub-queue-list')?.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!btn || subBusy || subWaitingBg) return;
+      if (btn.dataset.subBgCut) {
+        const found = subQueue.find((x) => x.id === btn.dataset.subBgCut);
+        if (found) void subBgCtrl.removeOne(found.bg, renderSubQueue);
+      } else if (btn.dataset.subBgOrig) {
+        const found = subQueue.find((x) => x.id === btn.dataset.subBgOrig);
+        if (found) subBgCtrl.restoreOne(found.bg, renderSubQueue);
+      } else if (btn.dataset.subQRem) {
+        const id = btn.dataset.subQRem;
+        const found = subQueue.find((x) => x.id === id);
+        if (found) subBgCtrl.disposeItem(found.bg);
+        subQueue = subQueue.filter((x) => x.id !== id);
+        renderSubQueue();
+      }
+    });
+    document.getElementById('sub-bg-all-btn')?.addEventListener('click', () => {
+      if (subBusy || subWaitingBg) return;
+      const targets = subQueue
+        .filter((x) => x.status === 'ready' || x.status === 'missing-main' || x.status === 'error')
+        .map((x) => x.bg);
+      void subBgCtrl.removeAllSequential(targets, renderSubQueue);
+    });
+    document.getElementById('sub-queue-clear-btn')?.addEventListener('click', () => {
+      if (subBusy || subWaitingBg) return;
+      subBgCtrl.cancelBatch();
+      subBgCtrl.disposeMany(subQueue.map((x) => x.bg));
+      subQueue = [];
+      renderSubQueue();
+    });
+    document.getElementById('sub-queue-upload-btn')?.addEventListener('click', () => {
+      void startSubQueueUpload();
+    });
 
     subMainInput?.addEventListener('input', renderSubPics);
     document.getElementById('sub-add-btn')?.addEventListener('click', () => subAddInput?.click());
     subAddInput?.addEventListener('change', () => {
       const files = Array.from(subAddInput.files || []);
       subAddInput.value = '';
-      const mainCode = selectedSubMain();
-      if (!mainCode || files.length === 0) return;
-      void uploadSubPicFiles(files, mainCode);
+      if (files.length === 0) return;
+      addSubFilesToQueue(files, 'add');
     });
     const subWay1Box = document.getElementById('sub-pic-way1');
     if (subWay1Box) {
       subWay1Box.addEventListener('dragover', (e) => {
         e.preventDefault();
-        if (!subBusy) subWay1Box.classList.add('outline-2', 'outline-violet-400');
+        if (!subBusy && !subWaitingBg) subWay1Box.classList.add('outline-2', 'outline-violet-400');
       });
       subWay1Box.addEventListener('dragleave', () => {
         subWay1Box.classList.remove('outline-2', 'outline-violet-400');
@@ -13504,15 +13911,16 @@ const catalogItems = sortGalleryNewestFirst(
       subWay1Box.addEventListener('drop', (e) => {
         e.preventDefault();
         subWay1Box.classList.remove('outline-2', 'outline-violet-400');
-        if (subBusy || !e.dataTransfer?.files?.length) return;
-        void uploadSubPicFiles(Array.from(e.dataTransfer.files), selectedSubMain());
+        if (subBusy || subWaitingBg || !e.dataTransfer?.files?.length) return;
+        addSubFilesToQueue(Array.from(e.dataTransfer.files), 'add');
       });
     }
     subReplaceInput?.addEventListener('change', () => {
       const file = subReplaceInput.files?.[0];
       subReplaceInput.value = '';
-      if (!file) return;
-      void runSubPicJob((log) => sendSubPic(file, { action: 'adminReplaceImage', targetCode: subReplaceCode }, log));
+      if (!file || !subReplaceCode) return;
+      addSubFilesToQueue([file], 'replace', subReplaceCode);
+      document.getElementById('sub-queue-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
 
     document.getElementById('sub-pic-admin')?.addEventListener('click', (ev) => {
@@ -14234,6 +14642,22 @@ const catalogItems = sortGalleryNewestFirst(
           if (!bootedFromCache) handleLogout(false);
         });
     }
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        quBgCtrl.cancelBatch();
+        quBgCtrl.disposeMany(quQueue.map((q) => q.bg));
+        quQueue = [];
+        repBgCtrl.cancelBatch();
+        repBgCtrl.disposeMany(repQueue.map((r) => r.bg));
+        repQueue = [];
+        subBgCtrl.cancelBatch();
+        subBgCtrl.disposeMany(subQueue.map((s) => s.bg));
+        subQueue = [];
+      },
+      { once: true },
+    );
   }
 
   setupAdminDashboard();

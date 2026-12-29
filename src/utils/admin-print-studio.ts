@@ -16,6 +16,13 @@ import printsData from '../data/prints.json';
 import { ALL_STYLES, findStyleMeta } from '../data/styles';
 import type { PrintGraphicItem } from '../types';
 import { BLANK_ORDER_KEY } from './blank-arrange';
+import {
+  createAdminBgQueueController,
+  isBgItemEligible,
+  renderAdminBgControlsHtml,
+  syncAdminBgBatchButton,
+  type AdminBgItemState,
+} from './admin-bg-removal';
 import { blankToolsHtml, moveBlank, sortBlanks, type BlankMove } from './blank-order';
 import { applyMultiCdnToContainer } from './cdn-failover';
 import type { ItsmeGarment3DStudio } from './garment-3d-studio';
@@ -113,12 +120,13 @@ function toPictureUrl(raw: string): string {
 /** Light WebP with its transparency untouched (PNG where the browser cannot write WebP). */
 export async function encodePrintFile(file: File): Promise<{ base64: string; mimeType: string; hasBackground: boolean; kb: number }> {
   const url = URL.createObjectURL(file);
+  let canvas: HTMLCanvasElement | null = null;
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
     const ratio = Math.min(1, PICTURE_MAX_SIDE / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
     canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -145,6 +153,10 @@ export async function encodePrintFile(file: File): Promise<{ base64: string; mim
       kb: Math.max(1, Math.round((base64.length * 0.75) / 1024)),
     };
   } finally {
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     URL.revokeObjectURL(url);
   }
 }
@@ -187,7 +199,25 @@ export function mountAdminPrintStudio(options: {
   const filesInput = $<HTMLInputElement>('aps-up-files');
   const folderInput = document.getElementById('aps-up-folder') as HTMLInputElement | null;
   const dropzone = document.getElementById('aps-up-dropzone');
+  const upShirtInput = document.getElementById('aps-up-shirt') as HTMLInputElement | null;
+  const upStyleSelect = document.getElementById('aps-up-style') as HTMLSelectElement | null;
+  const upQueueWrap = document.getElementById('aps-up-queue-wrap');
+  const upQueueList = document.getElementById('aps-up-queue-list');
+  const upQueueSummary = document.getElementById('aps-up-queue-summary');
+  const upBgAllBtn = document.getElementById('aps-up-bg-all-btn') as HTMLButtonElement | null;
+  const upClearBtn = document.getElementById('aps-up-clear-btn') as HTMLButtonElement | null;
+  const upStartBtn = document.getElementById('aps-up-start-btn') as HTMLButtonElement | null;
   const searchInput = $<HTMLInputElement>('aps-print-search');
+
+  interface PrintUploadQueueItem {
+    id: string;
+    relPath: string;
+    fileName: string;
+    bg: AdminBgItemState;
+    status: 'ready' | 'uploading' | 'done' | 'skipped' | 'error';
+    note: string;
+    uploadedCode?: string;
+  }
 
   let stored: any;
   let cfg = toEditable(null);
@@ -195,6 +225,9 @@ export function mountAdminPrintStudio(options: {
   let shownPrints = PRINTS_PER_PAGE;
   let unsaved = false;
   let busy = false;
+  let upQueue: PrintUploadQueueItem[] = [];
+  let upWaitingBg = false;
+  const upBgCtrl = createAdminBgQueueController(api);
   const openPriceAdvanced = new Set<string>();
   const glbFeedback = new Map<string, { kind: 'ok' | 'warn' | 'err'; text: string }>();
   const verifiedGlbUrls = new Set<string>();
@@ -228,7 +261,7 @@ export function mountAdminPrintStudio(options: {
   }
 
   function syncButtons() {
-    const ready = stored !== undefined && !busy;
+    const ready = stored !== undefined && !busy && !upWaitingBg;
     saveBtn.disabled = !ready;
     if (priceSaveBtn) priceSaveBtn.disabled = !ready;
     if (addPriceBtn) addPriceBtn.disabled = !ready;
@@ -239,6 +272,7 @@ export function mountAdminPrintStudio(options: {
       folderInput.disabled = !ready;
       folderInput.closest('label')?.setAttribute('aria-disabled', String(!ready));
     }
+    if (upQueue.length > 0) renderUploadQueue();
   }
 
   function setBusy(on: boolean) {
@@ -731,6 +765,9 @@ export function mountAdminPrintStudio(options: {
       closeGlbPreview();
       window.removeEventListener('keydown', onGlbModalKeyDown);
       if (glbModal?.parentElement === document.body) glbModal.remove();
+      upBgCtrl.cancelBatch();
+      upBgCtrl.disposeMany(upQueue.map((item) => item.bg));
+      upQueue = [];
     },
     { once: true },
   );
@@ -1342,15 +1379,157 @@ export function mountAdminPrintStudio(options: {
     renderPrints();
   });
 
-  function nextFreeCode(shirt: string): string {
-    const taken = new Set([...CATALOG_BY_CODE.keys(), ...Object.keys(cfg.printOverrides), ...Object.keys(stored?.printOverrides || {})]);
+  function nextFreeCode(shirt: string, extraTaken?: Set<string>): string {
+    const taken = new Set([
+      ...CATALOG_BY_CODE.keys(),
+      ...Object.keys(cfg.printOverrides),
+      ...Object.keys(stored?.printOverrides || {}),
+      ...(extraTaken ? Array.from(extraTaken) : []),
+    ]);
     for (let n = shirt ? FIRST_FREE_NUMBER_OF_SHIRT : FIRST_FREE_NUMBER; ; n++) {
       const code = shirt ? `${shirt.replace('ITSME-', 'PRINT-')}-${n}` : `PRINT-${n}`;
       if (!taken.has(code)) return code;
     }
   }
 
-  async function uploadFiles(rawFiles: File[]) {
+  function resolveUploadQueueTargets() {
+    const typedShirtRaw = normalizeDesignCode(upShirtInput?.value || '');
+    const typedShirt = /^ITSME-\d+$/.test(typedShirtRaw) ? typedShirtRaw : '';
+    const claimed = new Set<string>();
+    const map = new Map<string, { code: string; parentCode: string; replace: boolean; named: ReturnType<typeof parsePrintCode> }>();
+    for (const item of upQueue) {
+      if (item.uploadedCode) {
+        map.set(item.id, { code: item.uploadedCode, parentCode: '', replace: false, named: null });
+        claimed.add(item.uploadedCode);
+        continue;
+      }
+      const relParts = item.relPath.split(/[\\/]+/).filter(Boolean);
+      const folderShirt = relParts.length >= 2 ? shirtCodeOfFolder(relParts[relParts.length - 2]) : '';
+      const effectiveShirt = typedShirt || folderShirt;
+      const stem = item.fileName.replace(/\.[^.]+$/, '');
+      const named = parsePrintCode(stem, effectiveShirt);
+      const code = named?.code || nextFreeCode(effectiveShirt, claimed);
+      const parentCode = named ? named.parentCode : effectiveShirt;
+      const replace = CATALOG_BY_CODE.has(code) || isUpload(cfg.printOverrides[code]);
+      claimed.add(code);
+      map.set(item.id, { code, parentCode, replace, named });
+    }
+    return map;
+  }
+
+  function renderUploadQueue() {
+    if (!upQueueWrap || !upQueueList || !upQueueSummary) return;
+    upQueueWrap.classList.toggle('hidden', upQueue.length === 0);
+    if (upQueue.length === 0) return;
+
+    const locked = busy || upWaitingBg;
+    const targets = resolveUploadQueueTargets();
+    const readyItems = upQueue.filter((x) => x.status === 'ready');
+    const actionable = upQueue.filter((x) => x.status === 'ready' || x.status === 'error');
+    const eligibleCount = actionable.filter((x) => isBgItemEligible(x.bg)).length;
+    const doneCount = upQueue.filter((x) => x.status === 'done').length;
+
+    upQueueSummary.textContent =
+      `Đã chọn ${upQueue.length} hình in: ${readyItems.length} sẵn sàng` +
+      `${doneCount > 0 ? ` • ${doneCount} đã đăng` : ''}`;
+
+    syncAdminBgBatchButton(upBgAllBtn, actionable.length, eligibleCount, upBgCtrl.getBatchProgress(), locked);
+    if (upClearBtn) upClearBtn.disabled = locked;
+    if (upStartBtn) {
+      upStartBtn.disabled = locked || stored === undefined || readyItems.length === 0;
+      upStartBtn.textContent = upWaitingBg
+        ? '⏳ Đang chờ tách nền xong…'
+        : busy
+          ? '⏳ Đang đăng hình in…'
+          : `⬆️ Đăng ${readyItems.length} hình in lên Kho 2D`;
+    }
+
+    upQueueList.innerHTML = upQueue
+      .map((item) => {
+        const info = targets.get(item.id);
+        const code = info?.code || item.fileName;
+        const activeSrc =
+          item.bg.bgStatus === 'removed' && item.bg.cutoutPreviewUrl
+            ? item.bg.cutoutPreviewUrl
+            : item.bg.originalPreviewUrl;
+        const statusBadge =
+          item.status === 'done'
+            ? '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">✅ Đã lên Kho 2D</span>'
+            : item.status === 'uploading'
+              ? '<span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">⏳ Đang tải…</span>'
+              : item.status === 'skipped'
+                ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">⏭️ Đã bỏ qua</span>'
+                : item.status === 'error'
+                  ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300">❌ Lỗi</span>'
+                  : info?.replace
+                    ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">🔄 Sẽ thay mã cũ</span>'
+                    : '<span class="rounded bg-accent/18 px-1.5 py-0.5 text-[10px] font-semibold text-accent">🆕 Sẵn sàng</span>';
+        const allowBg = item.status === 'ready' || item.status === 'error';
+        const bgControls = renderAdminBgControlsHtml({
+          itemId: item.id,
+          bg: item.bg,
+          prefix: 'aps',
+          allowAction: allowBg,
+          locked,
+        });
+        return `
+          <div class="min-w-0 rounded-xl border border-rule bg-paper p-2.5 text-xs space-y-1.5">
+            <div class="flex items-start gap-2">
+              <div class="adm-bg-checker flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-rule p-0.5">
+                <img src="${esc(activeSrc)}" alt="${esc(code)}" class="h-full w-full object-contain" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-mono font-bold text-ink" title="${esc(item.relPath)}">${esc(code)}</p>
+                <p class="truncate text-[10px] text-muted" title="${esc(item.note || item.fileName)}">${esc(item.note || item.fileName)}</p>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1">${statusBadge}</div>
+              </div>
+              ${!locked ? `<button type="button" data-aps-q-rem="${esc(item.id)}" aria-label="Bỏ ${esc(item.fileName)}" class="cursor-pointer px-1 text-xs text-muted hover:text-red-400">✕</button>` : ''}
+            </div>
+            ${bgControls}
+          </div>`;
+      })
+      .join('');
+  }
+
+  function addFilesToUploadQueue(rawFiles: File[]) {
+    const log = $('aps-up-log');
+    const files = rawFiles
+      .filter((f) => f.type.startsWith('image/') || /\.(png|webp|jpe?g|avif|gif)$/i.test(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!files.length) {
+      log.textContent = '⚠️ Không tìm thấy file ảnh hợp lệ (PNG / WebP / JPG).';
+      return;
+    }
+
+    const existingPaths = new Set(
+      upQueue.filter((x) => x.status !== 'done').map((x) => x.relPath.toLowerCase()),
+    );
+    for (const file of files) {
+      const relPath = String((file as any).webkitRelativePath || file.name);
+      if (existingPaths.has(relPath.toLowerCase())) continue;
+      existingPaths.add(relPath.toLowerCase());
+      upQueue.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        relPath,
+        fileName: file.name,
+        // Mục 2B là hình in 2D: KHÔNG vá lỗ thủng (giữ ruột chữ O, A, B)
+        bg: upBgCtrl.createItem(file, false, renderUploadQueue),
+        status: 'ready',
+        note: '',
+      });
+    }
+    log.textContent = '';
+    renderUploadQueue();
+    // Hình nào cũng đã trong suốt thì không có gì để tách: đăng luôn, khỏi bấm thêm
+    const added = upQueue.filter((x) => x.status === 'ready');
+    void upBgCtrl.allTransparent(added.map((x) => x.bg)).then((ok) => {
+      const stillClean = upQueue.every((x) => x.status === 'done' || x.status === 'skipped' || (x.status === 'ready' && x.bg.alphaState === 'transparent'));
+      if (ok && stillClean) void startUploadQueue();
+    });
+  }
+
+  async function startUploadQueue() {
+    if (busy || upWaitingBg) return;
     const log = $('aps-up-log');
     const lines: string[] = [];
     const say = (line: string) => {
@@ -1360,37 +1539,57 @@ export function mountAdminPrintStudio(options: {
     if (stored === undefined) {
       return say('⚠️ Chưa tải xong cấu hình Xưởng hình in từ Google Sheet. Hãy bấm "Tải lại Sheet" rồi thử lại.');
     }
-    const files = rawFiles
-      .filter((f) => f.type.startsWith('image/') || /\.(png|webp|jpe?g|avif|gif)$/i.test(f.name))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    if (!files.length) return say('⚠️ Không tìm thấy file ảnh hợp lệ (PNG / WebP).');
 
-    const typedShirt = normalizeDesignCode($<HTMLInputElement>('aps-up-shirt').value);
-    if (typedShirt && !/^ITSME-\d+$/.test(typedShirt)) return say('⚠️ Số áo chưa đúng, hãy nhập số như 51 hoặc để trống.');
-    const typedStyle = $<HTMLSelectElement>('aps-up-style').value;
+    const typedShirt = normalizeDesignCode(upShirtInput?.value || '');
+    if (typedShirt && !/^ITSME-\d+$/.test(typedShirt)) {
+      return say('⚠️ Số áo chưa đúng, hãy nhập số như 51 hoặc để trống.');
+    }
+    const typedStyle = upStyleSelect?.value || '';
+
+    if (upBgCtrl.isBusy()) {
+      upWaitingBg = true;
+      syncButtons();
+      say('⏳ Đang chờ tách nền xong rồi tự động tải lên Kho hình in 2D…');
+      await upBgCtrl.waitForAll();
+      upWaitingBg = false;
+    }
+
+    const readyItems = upQueue.filter((x) => x.status === 'ready');
+    if (!readyItems.length) {
+      syncButtons();
+      return;
+    }
 
     setBusy(true);
     let done = 0;
-    for (const [i, file] of files.entries()) {
-      const step = `(${i + 1}/${files.length}) ${file.name}`;
+    for (const [i, item] of readyItems.entries()) {
+      const activeFile = item.bg.file;
+      const step = `(${i + 1}/${readyItems.length}) ${activeFile.name}`;
+      item.status = 'uploading';
+      renderUploadQueue();
       try {
-        const relPath = String((file as any).webkitRelativePath || file.name);
-        const relParts = relPath.split(/[\\/]+/).filter(Boolean);
+        const relParts = item.relPath.split(/[\\/]+/).filter(Boolean);
         const folderShirt = relParts.length >= 2 ? shirtCodeOfFolder(relParts[relParts.length - 2]) : '';
-        const folderStyle = detectStyleFromRelPath(relPath);
+        const folderStyle = detectStyleFromRelPath(item.relPath);
         const effectiveShirt = typedShirt || folderShirt;
-        const stem = file.name.replace(/\.[^.]+$/, '');
+        const stem = item.fileName.replace(/\.[^.]+$/, '');
         const named = parsePrintCode(stem, effectiveShirt);
         const code = named?.code || nextFreeCode(effectiveShirt);
         const parentCode = named ? named.parentCode : effectiveShirt;
         const replace = CATALOG_BY_CODE.has(code) || isUpload(cfg.printOverrides[code]);
-        if (replace && !window.confirm(`${code} đã có hình. Thay bằng "${file.name}"?`)) {
+        if (replace && !window.confirm(`${code} đã có hình. Thay bằng "${activeFile.name}"?`)) {
+          item.status = 'skipped';
+          item.note = 'Giữ hình cũ';
           say(`⏭️ ${step}: giữ hình cũ.`);
+          renderUploadQueue();
           continue;
         }
-        const picture = await encodePrintFile(file);
-        if (picture.hasBackground && !window.confirm(`"${file.name}" chưa tách nền: khách sẽ thấy cả khung nền quanh hình. Vẫn tải lên?`)) {
+        const picture = await encodePrintFile(activeFile);
+        if (picture.hasBackground && !window.confirm(`"${activeFile.name}" chưa tách nền: khách sẽ thấy cả khung nền quanh hình. Vẫn tải lên?`)) {
+          item.status = 'skipped';
+          item.note = 'Bỏ qua vì chưa tách nền';
           say(`⏭️ ${step}: bỏ qua vì chưa tách nền.`);
+          renderUploadQueue();
           continue;
         }
         say(`⏳ ${step}: đang tải lên Kho hình in 2D thành ${code}...`);
@@ -1410,14 +1609,20 @@ export function mountAdminPrintStudio(options: {
         cfg.printOverrides[code] = res.print;
         stored.printOverrides = { ...(stored.printOverrides || {}), [code]: res.print };
         removedPrints = removedPrints.filter((c) => c !== code);
+        item.status = 'done';
+        item.uploadedCode = code;
+        item.note = `Đã lên Kho 2D (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
         lines.pop();
         say(`✅ ${step}: đã lên Kho hình in 2D với mã ${code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Google Drive)'}.`);
         done++;
         renderPrints();
       } catch (err: any) {
         if (lines.at(-1)?.startsWith('⏳')) lines.pop();
-        say(`❌ ${step}: ${err?.message || 'không tải được'}`);
+        item.status = 'error';
+        item.note = err?.message || 'không tải được';
+        say(`❌ ${step}: ${item.note}`);
       }
+      renderUploadQueue();
     }
     try {
       if (done) {
@@ -1429,20 +1634,61 @@ export function mountAdminPrintStudio(options: {
     }
   }
 
+  upShirtInput?.addEventListener('input', () => {
+    if (upQueue.length > 0) renderUploadQueue();
+  });
+  upStyleSelect?.addEventListener('change', () => {
+    if (upQueue.length > 0) renderUploadQueue();
+  });
+  upQueueList?.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!btn || busy || upWaitingBg) return;
+    if (btn.dataset.apsBgCut) {
+      const found = upQueue.find((x) => x.id === btn.dataset.apsBgCut);
+      if (found) void upBgCtrl.removeOne(found.bg, renderUploadQueue);
+    } else if (btn.dataset.apsBgOrig) {
+      const found = upQueue.find((x) => x.id === btn.dataset.apsBgOrig);
+      if (found) upBgCtrl.restoreOne(found.bg, renderUploadQueue);
+    } else if (btn.dataset.apsQRem) {
+      const id = btn.dataset.apsQRem;
+      const found = upQueue.find((x) => x.id === id);
+      if (found) upBgCtrl.disposeItem(found.bg);
+      upQueue = upQueue.filter((x) => x.id !== id);
+      renderUploadQueue();
+    }
+  });
+  upBgAllBtn?.addEventListener('click', () => {
+    if (busy || upWaitingBg) return;
+    const targets = upQueue
+      .filter((x) => x.status === 'ready' || x.status === 'error')
+      .map((x) => x.bg);
+    void upBgCtrl.removeAllSequential(targets, renderUploadQueue);
+  });
+  upClearBtn?.addEventListener('click', () => {
+    if (busy || upWaitingBg) return;
+    upBgCtrl.cancelBatch();
+    upBgCtrl.disposeMany(upQueue.map((x) => x.bg));
+    upQueue = [];
+    renderUploadQueue();
+  });
+  upStartBtn?.addEventListener('click', () => {
+    void startUploadQueue();
+  });
+
   filesInput.addEventListener('change', () => {
     const files = Array.from(filesInput.files || []);
     filesInput.value = '';
-    if (files.length) void uploadFiles(files);
+    if (files.length) addFilesToUploadQueue(files);
   });
   folderInput?.addEventListener('change', () => {
     const files = Array.from(folderInput.files || []);
     folderInput.value = '';
-    if (files.length) void uploadFiles(files);
+    if (files.length) addFilesToUploadQueue(files);
   });
   if (dropzone) {
     dropzone.addEventListener('dragover', (e) => {
       e.preventDefault();
-      if (stored !== undefined && !busy) dropzone.classList.add('border-emerald-300', 'bg-emerald-500/10');
+      if (stored !== undefined && !busy && !upWaitingBg) dropzone.classList.add('border-emerald-300', 'bg-emerald-500/10');
     });
     dropzone.addEventListener('dragleave', () => {
       dropzone.classList.remove('border-emerald-300', 'bg-emerald-500/10');
@@ -1450,9 +1696,9 @@ export function mountAdminPrintStudio(options: {
     dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropzone.classList.remove('border-emerald-300', 'bg-emerald-500/10');
-      if (stored === undefined || busy) return;
+      if (stored === undefined || busy || upWaitingBg) return;
       const files = Array.from(e.dataTransfer?.files || []);
-      if (files.length) void uploadFiles(files);
+      if (files.length) addFilesToUploadQueue(files);
     });
   }
 
