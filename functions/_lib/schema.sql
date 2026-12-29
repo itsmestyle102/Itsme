@@ -24,3 +24,10 @@ CREATE TABLE IF NOT EXISTS kols (
   active INTEGER NOT NULL DEFAULT 1,
   expires_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS ai_print_usage (
+  day TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, visitor)
+);
