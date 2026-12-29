@@ -35,7 +35,7 @@ export interface LeaveRow {
   registered: boolean;
   /** Trạng thái đơn của tuần tới, rỗng là không có đơn. */
   order: string;
-  /** Dấu X thuộc tuần nào: TOI, CU, KHONG_RO, rỗng. undefined = gói cũ chưa có. */
+  /** Dấu X trong Google Sheet thuộc tuần nào: TOI, CU (hết hạn, không tính vào saved), KHONG_RO, rỗng. undefined = gói cũ chưa có. */
   marks?: string;
   marksWeek: string;
   /** Rỗng = không chắc là ai, không được sửa thay. */
@@ -102,7 +102,7 @@ export function leaveRows(data: AdminData, active: StaffProfile[]): LeaveRow[] {
       days: numberIn(raw.soNgayNghi),
       quota: numberIn(raw.dinhMucNgay),
       over: Boolean(raw.vuotTheoSoCa ?? raw.vuotDinhMuc),
-      registered: count > 0 || Boolean(saved.note),
+      registered: count > 0 || (Boolean(saved.note) && raw.dauX?.tinhTrang !== 'CU'),
       order: String(raw.duyetCode || ''),
       marks: raw.dauX ? String(raw.dauX.tinhTrang || '') : undefined,
       marksWeek: String(raw.dauX?.tuan || ''),
@@ -159,9 +159,8 @@ export function statusOf(row: LeaveRow): string {
   if (row.offDuty) return 'Không trực ca, không cần đăng ký';
   if (!row.raw) return 'Chưa có trong bảng đăng ký';
   if (!row.known) return 'Chưa có số liệu';
-  if (row.marks === 'CU') return `🧹 Dấu X của tuần cũ${row.marksWeek ? ` ${row.marksWeek}` : ''}`;
   if (row.order) return ORDER_LABELS[row.order] ?? String(row.raw.duyetNhan || row.order);
-  if (!row.registered) return '⚪ Chưa đăng ký';
+  if (!row.registered) return row.marks === 'CU' ? '⚪ Chưa đăng ký (dấu X tuần cũ đã hết hạn)' : '⚪ Chưa đăng ký';
   if (row.over) return '⚠️ Vượt mà không có đơn';
   return row.count ? '✅ Tự nhận, không cần duyệt' : '📝 Chỉ có ghi chú';
 }

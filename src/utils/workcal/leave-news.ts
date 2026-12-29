@@ -49,9 +49,9 @@ function hash(text: string): string {
 const stamp = (week: string, name: unknown, bits: string, note: unknown) => hash(JSON.stringify([week, plain(name), bits, String(note ?? '').trim()]));
 const bitsOf = (shifts: unknown) => (Array.isArray(shifts) ? shifts.map((v) => (v ? '1' : '0')).join('') : '');
 
-/** Mã nhận ra 1 đăng ký tuần tới. Rỗng khi không phải đăng ký mới (chưa đăng ký, dấu X tuần cũ, đã hoặc đang chờ Admin quyết định). */
+/** Mã nhận ra 1 đăng ký tuần tới. Rỗng khi không phải đăng ký mới (chưa đăng ký, đã hoặc đang chờ Admin quyết định). */
 export function weekStamp(raw: Raw | null, week: string): string {
-  if (!raw?.daDangKy || raw.dauX?.tinhTrang === 'CU' || ['CHO_DUYET', 'CO', 'KHONG'].includes(raw.duyetCode)) return '';
+  if (!raw?.daDangKy || ['CHO_DUYET', 'CO', 'KHONG'].includes(raw.duyetCode)) return '';
   return stamp(raw.dauX?.tinhTrang === 'KHONG_RO' ? '' : week, raw.tenHienThi, bitsOf(raw.mangNghi21), raw.ghiChuNguyenVong);
 }
 /** Mã nhận ra 1 đơn nghỉ xa trong định mức. Tới tuần của đơn thì mã vẫn như cũ nên không báo mới lần nữa. */

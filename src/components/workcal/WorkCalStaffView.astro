@@ -167,6 +167,10 @@ const selectClass =
   };
   const savedOf = (ed: LeaveEditor, data: Leave) => (ed === week ? weekSaved(data) : futureSaved(data, ed.week));
   /** Phiếu máy chủ trả về, null nếu thiếu phần cần để sửa. */
+  /** Dấu nghỉ tuần cũ không còn tính: phiếu trống, nói 1 câu để nhân viên biết mà tích lại. */
+  const sayExpired = (data: Leave) => {
+    if (data.dangKyHienTai.dauXHetHan && !week.isDirty()) week.say('Đăng ký tuần trước đã hết hạn, cần nghỉ thì tích\u00a0lại.', 'info');
+  };
   const leaveIn = (res: any): Leave | null => (res?.leave?.dangKyHienTai?.mangNghi21?.length === 21 && res.leave.kyDangKy?.khoaTuan ? res.leave : null);
   const baseOf = ({ shifts, raw }: Saved) => ({ shifts, note: raw });
 
@@ -362,7 +366,7 @@ const selectClass =
           time = res.thoiGianLuu ? ` lúc ${res.thoiGianLuu}` : '';
         }
       }
-      if (ed === week) form.data.dangKyHienTai = { ...form.data.dangKyHienTai, mangNghi21: sent.shifts, ghiChuNguyenVong: sent.note };
+      if (ed === week) form.data.dangKyHienTai = { ...form.data.dangKyHienTai, mangNghi21: sent.shifts, ghiChuNguyenVong: sent.note, dauXHetHan: false };
       freshness = '✓ Bản mới nhất';
       activeAt = Date.now();
       ed.load(ed.week, toSaved(sent.shifts, sent.note));
@@ -501,6 +505,7 @@ const selectClass =
     freshness = '';
     activeAt = Date.now();
     week.load(leave.kyDangKy.khoaTuan, weekSaved(leave));
+    sayExpired(leave);
     paintForm();
     paintHeader();
     // Vừa gõ mật khẩu xong: bàn phím dùng tiếp được ngay ở ô đầu tiên
@@ -535,6 +540,7 @@ const selectClass =
         ed.say('Đăng ký vừa được cập nhật theo bản mới nhất.', 'info');
       } else if (!ed.unsure) ed.conflict(now);
     }
+    sayExpired(latest);
     paintForm();
     paintHeader();
     paintFresh('✓ Bản mới nhất');

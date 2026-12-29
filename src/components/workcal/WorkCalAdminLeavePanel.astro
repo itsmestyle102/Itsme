@@ -262,8 +262,7 @@ import AdminTooltip from '../AdminTooltip.astro';
     const over = people.filter((x: Leave) => x.vuotTheoSoCa);
     const line = (x: Leave) => {
       const days = x.soNgayNghi === undefined ? '' : ` (${x.soCaNghi} ca, tính ${num(x.soNgayNghi)} ngày / định mức ${num(x.dinhMucNgay)} ngày)`;
-      const old = x.dauX?.tinhTrang === 'CU' ? ` ⚠️ Dấu nghỉ còn lại từ tuần ${x.dauX.tuan}, chưa chắc là đăng ký cho tuần tới.` : '';
-      const row = el('li', 'break-words', el('b', '', x.tenHienThi), `: ${describe(toSaved(x.mangNghi21, x.ghiChuNguyenVong))}${x.soCaNghi ? days : ''}.${old}`);
+      const row = el('li', 'break-words', el('b', '', x.tenHienThi), `: ${describe(toSaved(x.mangNghi21, x.ghiChuNguyenVong))}${x.soCaNghi ? days : ''}.`);
       row.dataset.auto = x.tenHienThi;
       return row;
     };

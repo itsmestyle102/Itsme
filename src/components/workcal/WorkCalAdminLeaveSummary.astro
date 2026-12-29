@@ -87,7 +87,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
 
   const FILTERS: [id: string, name: string, has: (r: LeaveRow) => boolean][] = [
     ['all', 'Tất cả', () => true],
-    ['yes', 'Đã đăng ký', (r) => r.registered && r.marks !== 'CU'],
+    ['yes', 'Đã đăng ký', (r) => r.registered],
     ['no', 'Chưa đăng ký', (r) => !r.registered && !r.offDuty],
     ['over', 'Vượt định mức', (r) => r.over],
     ['new', '🆕 Mới', (r) => isNew(weekStamp(r.raw, week))],
@@ -354,7 +354,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   function chips(r: LeaveRow): HTMLElement[] {
     const status = statusOf(r);
     return [
-      chip(status, TONES[r.order] ?? (r.marks === 'CU' || status.startsWith('⚠️') ? TONES.CHO_DUYET : undefined)),
+      chip(status, TONES[r.order] ?? (status.startsWith('⚠️') ? TONES.CHO_DUYET : undefined)),
       ...(r.over ? [chip('Vượt định mức', TONES.KHONG)] : []),
       ...(r.raw?.uuTienCao ? [chip('⭐ Đăng ký sớm')] : []),
       ...(r.marks === 'KHONG_RO' ? [chip('❓ Dấu X chưa rõ tuần', TONES.CHO_DUYET)] : []),
@@ -365,7 +365,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     if (!r.staffId || !r.known) return r.why ? [el('p', 'max-w-[18rem] text-xs text-muted', r.why)] : [];
     const list = [
       button('✏️ Sửa', () => openEdit(r)),
-      ...(r.order ? [button('Mở đơn', () => openOrderOf(r))] : r.count && r.marks !== 'CU' ? [button('✕ Từ\u00a0chối', () => reject(r))] : []),
+      ...(r.order ? [button('Mở đơn', () => openOrderOf(r))] : r.count ? [button('✕ Từ\u00a0chối', () => reject(r))] : []),
     ];
     list.forEach((b) => (b.disabled = Boolean(busy)));
     return list;
