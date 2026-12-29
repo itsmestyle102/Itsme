@@ -1585,6 +1585,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
   import { parseEmailImageUrls } from '../utils/email-media';
   import { mountCounterQuickPicks } from '../utils/counter-quick-picks';
   import { isUnpaidOrder } from '../utils/admin-orders';
+  import { SHOW_ORDER_ENTRY } from '../config/counter-features';
   import { STAFF_EVENT, isWaitingForStaff, postAsStaff, readStaffOnDuty } from '../utils/workcal/staff-identity';
 
   function setupSurveyManagerSection() {
@@ -3293,9 +3294,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           : '';
       // 4 việc hay làm nhất với khách cũ: bấm là nạp hồ sơ vào form bên dưới và nhảy tới đúng phần
       const editActionsHtml = `
-        <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div class="grid grid-cols-2 gap-2 ${SHOW_ORDER_ENTRY ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}">
           <button type="button" data-prof-act="info" class="crm-act-btn adm-bar-sky">✏️ Sửa thông&nbsp;tin</button>
-          <button type="button" data-prof-act="order" class="crm-act-btn adm-bar-emerald">🛒 Thêm đơn / đặt&nbsp;cọc</button>
+          ${SHOW_ORDER_ENTRY ? '<button type="button" data-prof-act="order" class="crm-act-btn adm-bar-emerald">🛒 Thêm đơn / đặt&nbsp;cọc</button>' : ''}
           <button type="button" data-prof-act="note" class="crm-act-btn adm-bar-rose">📝 Ghi&nbsp;chú / khiếu&nbsp;nại</button>
           <button type="button" data-prof-act="gift" class="crm-act-btn adm-bar-purple">🎁 Tặng thêm quà</button>
         </div>`;
@@ -3311,7 +3312,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       const combinedItemsCount = summary.totalItemsPurchased + summary.totalOrderItems;
       const combinedPaidAmount = summary.totalAmountSpent + summary.totalDeposited;
-      const metricsStripHtml = `
+      const metricsStripHtml = !SHOW_ORDER_ENTRY ? '' : `
         <div class="grid grid-cols-2 gap-2 ${summary.orderCount > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}">
           <div class="col-span-2 rounded-xl border sm:col-span-1 ${summary.winUnclaimed > 0 ? 'border-yellow-400/55 bg-yellow-400/12' : 'border-rule bg-paper/80'} px-3 py-2">
             <p class="text-[10.5px] font-medium text-muted">🏆 Bốc&nbsp;thăm</p>
@@ -3336,8 +3337,9 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>
       `;
 
+      // Đã ẩn phần lên đơn thì chỉ còn hiện khi khách CÒN NỢ tiền đơn cũ, để quầy không thu thiếu
       const ordersSectionHtml =
-        summary.orders.length > 0
+        summary.orders.length > 0 && (SHOW_ORDER_ENTRY || summary.totalRemainingBalance > 0)
           ? `
             <div class="rounded-xl border ${summary.totalRemainingBalance > 0 ? 'border-amber-400/50 bg-amber-400/8' : 'border-sky-400/40 bg-sky-500/8'} p-3 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3376,7 +3378,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                           <span class="text-[10px] ${String(o.emailStatus || '').includes('Đã gửi') ? 'text-emerald-300' : 'text-muted'}">${o.emailStatus ? `✉️ ${esc(o.emailStatus)}` : (o.email ? '✉️ Chưa gửi xác nhận' : '')}</span>
                           <div class="flex flex-wrap gap-1">
                             ${
-                              o.orderId && o.status !== 'Đã hủy'
+                              SHOW_ORDER_ENTRY && o.orderId && o.status !== 'Đã hủy'
                                 ? `<button type="button" data-prof-ord-edit="${esc(o.orderId)}" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/12 px-2 py-0.5 text-[10.5px] font-bold text-amber-300 hover:bg-amber-400/25">✏️ Sửa đơn</button>`
                                 : ''
                             }
@@ -3497,7 +3499,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       const purchaseHistoryArr: any[] = Array.isArray(prof.purchaseHistory) ? prof.purchaseHistory : [];
       const latestOrder = purchaseHistoryArr.length > 0 ? purchaseHistoryArr[purchaseHistoryArr.length - 1] : null;
-      const latestOrderHtml = latestOrder
+      const latestOrderHtml = SHOW_ORDER_ENTRY && latestOrder
         ? `<p class="text-[11px] text-muted">🛍️ Đơn gần&nbsp;nhất (${esc(latestOrder.date || '--')}): <strong class="text-ink">${Number(latestOrder.items || 0)} SP</strong> • <strong class="text-accent">${esc(formatVnd(latestOrder.amount || 0))}</strong>${latestOrder.note ? ` — ${esc(latestOrder.note)}` : ''}${purchaseHistoryArr.length > 1 ? ` <span class="text-muted/80">(Tổng ${purchaseHistoryArr.length} lượt mua)</span>` : ''}</p>`
         : '';
 
@@ -6568,7 +6570,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         preCheckPayload.orderItems.length > 0 || preCheckPayload.newOrderAmount > 0 || preCheckPayload.depositAmount > 0 || preCheckPayload.newOrderItems > 0,
       );
       const shouldSendEmail = Boolean(
-        hasValidEmail &&
+        SHOW_ORDER_ENTRY &&
+          hasValidEmail &&
           hasOrderContent &&
           (forceSendEmail || (isManual && preCheckPayload.orderStatus !== 'Đã hủy' && Boolean(crmSendEmailEl?.checked) && !crmState.orderEmailAlreadySent)),
       );
@@ -7077,7 +7080,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmFormDesc.textContent = isOld
           ? crmState.orderId
             ? 'Đang mở đơn có sẵn của khách. Sửa tới đâu tự lưu tới đó. Muốn ghi thêm đơn khác thì bấm "Thêm đơn mới cho khách này".'
-            : 'Thông tin cũ đã hiện sẵn, tên hoặc SĐT nhập sai thì sửa thẳng vào ô. Máy tự lưu và cập nhật cả đơn hàng, quà của khách.'
+            : 'Thông tin cũ đã hiện sẵn, tên hoặc SĐT nhập sai thì sửa thẳng vào ô. Máy tự lưu.'
           : 'Khách mới thì nhập từ đầu. Khách cũ thì tìm ở ô phía trên, hồ sơ tự hiện ra ngay trong bảng này.';
       }
       if (crmCodePill) crmCodePill.textContent = crmState.customerCode ? `🪪 ${crmState.customerCode}` : '🪪 Mã KH tạo tự động';

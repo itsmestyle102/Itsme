@@ -3,6 +3,7 @@
  * - Lọc, tìm, chốt thu đủ, gửi lại Email xác nhận cọc, xóa đơn, xuất Excel.
  * - Lên đơn / sửa đơn dùng form chung với /ql (CustomerCounterScreen.astro), panel này chỉ gọi mở form.
  */
+import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 
 export interface OrderItemInput {
   code: string;
@@ -294,7 +295,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
                 }
               </div>
               <div class="flex flex-wrap justify-end gap-1">
-                <button type="button" data-ord-edit="${esc(o.orderId)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[10.5px] text-ink hover:border-accent">✏️ Sửa</button>
+                ${SHOW_ORDER_ENTRY ? `<button type="button" data-ord-edit="${esc(o.orderId)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[10.5px] text-ink hover:border-accent">✏️ Sửa</button>` : ''}
                 <button type="button" data-ord-jump-cust="${esc(o.orderId)}" title="Mở hồ sơ khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-purple-400/45 bg-purple-500/12 px-2 py-1 text-[10.5px] font-semibold text-purple-200 hover:bg-purple-500/25">👤 Hồ sơ KH</button>
                 <button type="button" data-ord-del="${esc(o.orderId)}" data-ord-row="${o.rowIndex}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10.5px] text-red-400 hover:bg-red-500/20">🗑️</button>
               </div>

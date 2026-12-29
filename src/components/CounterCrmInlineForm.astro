@@ -7,6 +7,7 @@
  */
 import { getCollection } from 'astro:content';
 import AdminTooltip from './AdminTooltip.astro';
+import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 
 interface Props {
   allowCancel?: boolean;
@@ -41,7 +42,7 @@ const productCodes = galleryCol
 
 <section
   id="svm-crm-section"
-  aria-label="Nhập thông tin khách hàng mới mua hàng, đặt cọc và quà tặng tay"
+  aria-label="Nhập thông tin khách hàng, khiếu nại và quà tặng"
   class="crm-form-shell adm-bar-emerald w-full max-w-none scroll-mt-24 rounded-2xl border-2 bg-paper-2/95 shadow-xl overflow-hidden"
 >
   <!-- Top Action & Green Auto-Save Status Bar (Prominent Colored Header Bar) -->
@@ -50,7 +51,7 @@ const productCodes = galleryCol
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/55 bg-emerald-500/20 text-lg" aria-hidden="true">🛍️</span>
         <h2 id="svm-crm-modal-title" class="adm-sec-bar-title font-display">
-          Thêm khách&nbsp;hàng mới — Mua&nbsp;hàng, Thanh&nbsp;toán &amp;&nbsp;Quà&nbsp;tặng
+          Thêm khách&nbsp;hàng mới
         </h2>
         <span
           id="svm-crm-code-pill"
@@ -80,7 +81,7 @@ const productCodes = galleryCol
       <button
         id="svm-crm-save-now-btn"
         type="button"
-        title="Lưu ngay lên Google Sheet & gửi Email xác nhận đơn hàng nếu có Email (Phím tắt: Ctrl + S)"
+        title="Lưu ngay lên Google Sheet (Phím tắt: Ctrl + S)"
         class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-95 sm:text-sm"
       >
         <span>💾</span>
@@ -101,6 +102,7 @@ const productCodes = galleryCol
       <button
         id="svm-crm-new-order-btn"
         type="button"
+        style={SHOW_ORDER_ENTRY ? undefined : 'display:none'}
         title="Giữ nguyên khách này, mở thêm một đơn mua mới"
         class="hidden cursor-pointer items-center gap-1 rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/30"
       >
@@ -133,7 +135,7 @@ const productCodes = galleryCol
   <!-- Chỉ hiện khi đang mở hồ sơ khách cũ: nhảy nhanh tới đúng phần cần nhập -->
   <div id="svm-crm-edit-nav" class="hidden flex-wrap items-center gap-2 border-b border-rule bg-paper/70 px-3.5 py-2.5 sm:px-5">
     <button type="button" data-crm-goto="info" class="crm-act-btn adm-bar-sky">✏️ Thông&nbsp;tin</button>
-    <button type="button" data-crm-goto="order" class="crm-act-btn adm-bar-amber">🛒 Đơn &amp;&nbsp;thanh&nbsp;toán</button>
+    {SHOW_ORDER_ENTRY && <button type="button" data-crm-goto="order" class="crm-act-btn adm-bar-amber">🛒 Đơn &amp;&nbsp;thanh&nbsp;toán</button>}
     <button type="button" data-crm-goto="note" class="crm-act-btn adm-bar-rose">📝 Ghi&nbsp;chú, khiếu&nbsp;nại</button>
     <button type="button" data-crm-goto="gift" class="crm-act-btn adm-bar-purple">🎁 Quà&nbsp;tặng</button>
   </div>
@@ -242,7 +244,7 @@ const productCodes = galleryCol
 
             <div>
               <label for="svm-crm-email" class="mb-1 block text-xs font-semibold text-ink">
-                Email <span class="text-[11px] font-normal text-emerald-300">(Có → tự gửi xác&nbsp;nhận đơn!)</span>
+                Email {SHOW_ORDER_ENTRY && <span class="text-[11px] font-normal text-emerald-300">(Có → tự gửi xác&nbsp;nhận đơn!)</span>}
               </label>
               <input
                 id="svm-crm-email"
@@ -314,8 +316,8 @@ const productCodes = galleryCol
           <div id="svm-crm-overview-body"></div>
         </div>
 
-      <!-- LEFT COLUMN: Product Order & Deposit Entry -->
-      <div class="space-y-6 xl:col-span-7">
+      <!-- LEFT COLUMN: Product Order & Deposit Entry (ẩn theo src/config/counter-features.ts, các ô vẫn nằm trong trang để script chạy đúng) -->
+      <div class="space-y-6 xl:col-span-7" hidden={!SHOW_ORDER_ENTRY}>
         <!-- Card 2: Ghi nhận Sản phẩm, Đơn hàng & Tiền đặt cọc lần này -->
         <div id="svm-crm-order-card" class="rounded-2xl border-2 border-amber-400/55 bg-amber-400/6 p-4 sm:p-5 space-y-4 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-amber">
@@ -572,12 +574,12 @@ const productCodes = galleryCol
       </div>
 
       <!-- RIGHT COLUMN: Campaign / Lucky Draw Checkboxes + Complaint Note + Manual Multi-Use Gifts -->
-      <div class="space-y-6 xl:col-span-5">
+      <div class={SHOW_ORDER_ENTRY ? 'space-y-6 xl:col-span-5' : 'grid grid-cols-1 items-start gap-6 xl:col-span-12 xl:grid-cols-2'}>
         <!-- Card 3: Tích chọn Quà Chiến dịch & Bốc thăm có sẵn -->
-        <div class="rounded-2xl border-2 border-cyan-400/40 bg-paper/80 p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class:list={['rounded-2xl border-2 border-cyan-400/40 bg-paper/80 p-4 sm:p-5 space-y-3 shadow-sm', !SHOW_ORDER_ENTRY && 'order-last xl:col-span-2']}>
           <div class="adm-sec-bar is-sub adm-bar-cyan">
             <h3 class="adm-sec-bar-title font-display">
-              🎟️ 3. Tích chọn Quà Chiến&nbsp;dịch &amp;&nbsp;Bốc&nbsp;thăm có&nbsp;sẵn
+              🎟️ {SHOW_ORDER_ENTRY ? 3 : 4}. Tích chọn Quà Chiến&nbsp;dịch &amp;&nbsp;Bốc&nbsp;thăm có&nbsp;sẵn
             </h3>
           </div>
 
@@ -608,7 +610,7 @@ const productCodes = galleryCol
         <div id="svm-crm-note-card" class="rounded-2xl border-2 border-rose-400/45 bg-rose-500/6 p-4 sm:p-5 space-y-3 shadow-sm">
           <div class="adm-sec-bar is-sub adm-bar-rose">
             <h3 class="adm-sec-bar-title font-display">
-              📝 4. Sổ ghi&nbsp;chú: góp&nbsp;ý, phàn&nbsp;nàn, khiếu&nbsp;nại
+              📝 {SHOW_ORDER_ENTRY ? 4 : 2}. Sổ ghi&nbsp;chú: góp&nbsp;ý, phàn&nbsp;nàn, khiếu&nbsp;nại
             </h3>
           </div>
           <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Loại ghi chú">
@@ -650,7 +652,7 @@ const productCodes = galleryCol
           <div class="adm-sec-bar is-sub adm-bar-purple">
             <div>
               <h3 class="adm-sec-bar-title font-display">
-                ✨ 5. Quà&nbsp;tặng riêng thêm bằng&nbsp;tay (Kèm số&nbsp;lần sử&nbsp;dụng)
+                ✨ {SHOW_ORDER_ENTRY ? 5 : 3}. Voucher, quà&nbsp;tặng riêng thêm bằng&nbsp;tay (Kèm số&nbsp;lần sử&nbsp;dụng)
                 <AdminTooltip align="left" vi="Dùng khi muốn tặng riêng 1 khách một món quà hoặc voucher ngoài chương trình. Bấm Thêm quà tay, ghi tên quà và số lần được dùng. Mỗi lần khách dùng thì bấm trừ 1 lượt. Tên người tặng và người trừ được ghi vào lịch sử." en="Use this to give one customer a gift or voucher outside a campaign. Add it, name it and set how many times it can be used. Take off one use each time. Who gave it and who used it is recorded." />
               </h3>
               <p class="copy-readable mt-0.5 text-[11px] text-muted">
@@ -680,9 +682,9 @@ const productCodes = galleryCol
     <!-- Bottom Quick Hint Strip -->
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule/80 bg-paper/65 px-3.5 py-2 text-[11px] text-muted">
       <p class="copy-readable">
-        ⚡ <strong>Tự&nbsp;động lưu nháp lên Sheet</strong> khi đang gõ (không gửi Email nửa chừng) • Bấm <strong class="text-emerald-300">💾 Lưu ngay (Ctrl+S)</strong> hoặc <strong class="text-sky-300">📧 Lưu &amp; Gửi Email</strong> để gửi xác&nbsp;nhận đơn&nbsp;hàng cho khách!
+        ⚡ <strong>Tự&nbsp;động lưu nháp lên Sheet</strong> khi đang gõ • Bấm <strong class="text-emerald-300">💾 Lưu ngay (Ctrl+S)</strong> để lưu liền.
       </p>
-      <span class="font-mono text-[10.5px] text-muted">Phím tắt: Ctrl+S (Lưu &amp; Gửi Email) • Esc (Xóa ô tìm)</span>
+      <span class="font-mono text-[10.5px] text-muted">Phím tắt: Ctrl+S (Lưu) • Esc (Xóa ô tìm)</span>
     </div>
   </div>
 </section>

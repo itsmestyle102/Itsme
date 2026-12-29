@@ -4653,6 +4653,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
+  import { SHOW_ORDER_ENTRY } from '../config/counter-features';
   import { formatVnRuleNumber, mountAdminRules, parseVnRuleNumber } from '../utils/admin-rules';
   import { buildPublicBizRulesForEdge } from '../utils/biz-rules';
   import {
@@ -11317,7 +11318,7 @@ const catalogItems = sortGalleryNewestFirst(
               ${winBadges}
             </td>
             <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-              <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" data-crm-target="order" title="Lên đơn mua hàng / đặt cọc mới cho khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25">📦 +Đơn</button>
+              ${SHOW_ORDER_ENTRY ? `<button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" data-crm-target="order" title="Lên đơn mua hàng / đặt cọc mới cho khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25">📦 +Đơn</button>` : ''}
               <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" data-crm-target="top" title="Mở hồ sơ khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📋 Mở hồ sơ</button>
               ${
                 c.rowIndex > 0

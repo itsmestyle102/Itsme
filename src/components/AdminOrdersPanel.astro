@@ -3,6 +3,7 @@
  * Mục "Đơn hàng & Đặt cọc" nằm trong Tab Khách hàng (/admin & /admin1): sổ theo dõi toàn bộ đơn của Sheet 16.
  * Lên đơn và sửa đơn đều mở ở form chung phía trên (CustomerCounterScreen.astro), không có form riêng ở đây.
  */
+import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 ---
 
 <section
@@ -14,7 +15,7 @@
     <div class="min-w-0">
       <h2 class="adm-sec-bar-title font-display">📦 Đơn&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc (Sheet&nbsp;16)</h2>
       <p class="mt-0.5 text-[11px] text-muted">
-        Theo&nbsp;dõi tiền cọc và tiền còn phải&nbsp;thu, chốt thu&nbsp;đủ, gửi lại Email xác&nbsp;nhận cọc. Bấm Sửa thì đơn mở ra ở bảng nhập phía&nbsp;trên.
+        Theo&nbsp;dõi tiền cọc và tiền còn phải&nbsp;thu, chốt thu&nbsp;đủ, gửi lại Email xác&nbsp;nhận cọc.{SHOW_ORDER_ENTRY ? ' Bấm Sửa thì đơn mở ra ở bảng nhập phía trên.' : ' Chỉ còn các đơn cũ, đơn mới tính bằng máy KiotViet.'}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
@@ -29,6 +30,7 @@
       <button
         id="ord-new-btn"
         type="button"
+        style={SHOW_ORDER_ENTRY ? undefined : 'display:none'}
         title="Lên ô tìm khách ở đầu trang: khách cũ thì tìm, khách mới thì nhập thẳng vào bảng bên dưới ô tìm"
         class="cursor-pointer rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
       >
