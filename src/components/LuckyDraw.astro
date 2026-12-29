@@ -700,6 +700,7 @@ const { BASE_URL } = import.meta.env;
     customPrintStudio?: any;
     survey?: any;
     source?: string;
+    bizRules?: Record<string, unknown>;
   }
 
   const DEFAULT_CONFIG: LuckyConfig = {
@@ -1046,6 +1047,7 @@ const { BASE_URL } = import.meta.env;
           : data.customPrintStudio || null,
         survey: data.survey && typeof data.survey === 'object' ? data.survey : null,
         source: data.source || '',
+        bizRules: data.bizRules && typeof data.bizRules === 'object' ? data.bizRules : undefined,
       };
     }
 
@@ -1091,6 +1093,11 @@ const { BASE_URL } = import.meta.env;
               const mergedEdge = mergeAdminLocalMediaOverrides(edgeCfg);
               localStorage.setItem(cacheKey, JSON.stringify(mergedEdge));
               applyConfigToUI(mergedEdge);
+            } else if (edgeCfg.bizRules && JSON.stringify(edgeCfg.bizRules) !== JSON.stringify(liveConfig.bizRules)) {
+              // Bản lưu trên máy khách còn thiếu hoặc cũ quy tắc (gói 07)
+              const withRules = { ...liveConfig, bizRules: edgeCfg.bizRules };
+              localStorage.setItem(cacheKey, JSON.stringify(withRules));
+              applyConfigToUI(withRules);
             }
           }
         }
