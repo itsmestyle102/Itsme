@@ -85,6 +85,7 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
   merged.showSizeGuide = live?.showSizeGuide === true;
   merged.showPriceEstimate = live?.showPriceEstimate === true;
   merged.allowCustomerTextPrint = live?.allowCustomerTextPrint === true;
+  merged.aiPrintEnabled = live?.aiPrintEnabled === true;
   merged.bgRemoveCustomerMode = live?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(live?.priceTable).filter((line) => line.enabled);
   return merged;
@@ -115,6 +116,11 @@ export function isCustomerBgRemoveEnabled(cfg: Pick<CustomPrintStudioConfig, 'bg
 /** Customer text printing: on when enabled in /admin, or while previewing (?previewStudio=1 / admin). */
 export function isCustomerTextPrintEnabled(cfg: Pick<CustomPrintStudioConfig, 'allowCustomerTextPrint'>): boolean {
   return cfg.allowCustomerTextPrint === true || isStudioPreview();
+}
+
+/** AI print generator: on when enabled in /admin, or while previewing (?previewStudio=1 / admin). */
+export function isAiPrintEnabled(cfg: Pick<CustomPrintStudioConfig, 'aiPrintEnabled'>): boolean {
+  return cfg.aiPrintEnabled === true || isStudioPreview();
 }
 
 /** Both languages as safe HTML; the page shows the one in use. Vietnamese compound words never break across lines. */

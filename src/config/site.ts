@@ -767,6 +767,8 @@ export interface CustomPrintStudioConfig {
   allowCustomerUploadPreview: boolean;
   /** Customers may add custom Vietnamese text prints on 2D/3D garments (default false) */
   allowCustomerTextPrint: boolean;
+  /** Customers may generate custom print graphics using AI (default false) */
+  aiPrintEnabled: boolean;
   /** Local on-device background removal for customer uploads ('off' | 'solid', default 'off') */
   bgRemoveCustomerMode: BgRemoveCustomerMode;
 
@@ -1173,6 +1175,7 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   realisticBlendStrength: 0.82,
   allowCustomerUploadPreview: true,
   allowCustomerTextPrint: false,
+  aiPrintEnabled: false,
   bgRemoveCustomerMode: 'off',
 
   blanks: DEFAULT_BLANK_GARMENTS,

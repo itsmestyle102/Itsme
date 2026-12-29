@@ -89,6 +89,14 @@ const sliders = [
       >
         <span set:html={t('🔤 Thêm chữ', '🔤 Add text')} />
       </button>
+      <button
+        id="dps-ai-btn"
+        type="button"
+        aria-expanded="false"
+        class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_9.5rem] justify-center border-accent/60 px-3 py-1.5 text-center text-xs font-semibold"
+      >
+        <span set:html={t('✨ AI vẽ hình in', '✨ AI draw print')} />
+      </button>
       <label id="dps-upload" class="cps-btn hidden min-h-11 flex-[1_1_11rem] justify-center border-dashed px-3 py-1.5 text-center text-xs font-semibold">
         <span set:html={t('📤 Thử ảnh từ máy bạn', '📤 Try your own picture')} />
         <input id="dps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
@@ -96,6 +104,7 @@ const sliders = [
     </div>
     <div id="dps-text-chips" class="mt-2 hidden flex flex-wrap gap-1.5"></div>
     <div id="dps-text-editor" class="mt-2 hidden"></div>
+    <div id="dps-ai-panel" class="mt-2 hidden"></div>
     <div id="dps-bg-bar" class="mt-2 hidden"></div>
     <div id="dps-prints" class="dps-strip dps-prints mt-2"></div>
     <p id="dps-empty" class="hidden px-3 py-4 text-center text-sm text-muted"></p>
@@ -281,12 +290,13 @@ const sliders = [
     type PrintPlacement2D,
   } from '../utils/print-fabric-blender';
   import { mountBlankArranger } from '../utils/blank-arrange';
-  import { isOwnPicture, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
+  import { formatAiPrintOrderNote, isOwnPicture, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     applyStudioCopy,
     bilingualHtml,
     fabricPalette,
+    isAiPrintEnabled,
     isCustomerBgRemoveEnabled,
     isCustomerTextPrintEnabled,
     isStudioPreview,
@@ -294,6 +304,7 @@ const sliders = [
     resolveStudioConfig,
     STUDIO_PATH,
   } from '../utils/print-studio';
+  import type { AiPrintPanelHandle } from '../utils/ai-print-client';
   import {
     printSwapBridge,
     setActiveSwapPrintCode,
@@ -313,6 +324,7 @@ const sliders = [
     code: string;
     title: string;
     image: PrintImage;
+    aiPrompt?: string;
     textSpec?: TextPrintSpec;
     summaryVi?: string;
     summaryEn?: string;
@@ -412,8 +424,11 @@ const sliders = [
     let editingTextCode: string | null = null;
     let textComposerPromise: Promise<typeof import('../utils/text-print-composer')> | null = null;
     let textEditor: TextPrintEditorHandle | null = null;
+    let aiClientPromise: Promise<typeof import('../utils/ai-print-client')> | null = null;
+    let aiPanel: AiPrintPanelHandle | null = null;
     let studioLinkSeq = 0;
     const loadTextComposer = () => (textComposerPromise ??= import('../utils/text-print-composer'));
+    const loadAiClient = () => (aiClientPromise ??= import('../utils/ai-print-client'));
 
     const swapped = () => onBlank || Boolean(print);
     const brushOn = () => document.body.dataset.itsmeBrushActive === 'true';
@@ -565,6 +580,7 @@ const sliders = [
     function reset() {
       picks += 1;
       textEditor?.close();
+      aiPanel?.close();
       onBlank = false;
       garmentChosen = false;
       print = null;
@@ -586,10 +602,12 @@ const sliders = [
       storage: () => liveConfig()?.storage || null,
       onPick: (item) => {
         textEditor?.close();
+        aiPanel?.close();
         void usePrint(item);
       },
       onPickOwn: (own) => {
         textEditor?.close();
+        aiPanel?.close();
         picks += 1;
         void wear(own);
       },
@@ -601,7 +619,7 @@ const sliders = [
       isEnabled: () => cfg.allowCustomerUploadPreview && isCustomerBgRemoveEnabled(cfg),
       onUpdated(own) {
         if (!print || print.code !== own.code) return;
-        print = { code: own.code, title: own.title, image: own.image };
+        print = { code: own.code, title: own.title, image: own.image, aiPrompt: own.aiPrompt };
         if (base && swapped() && !brushOn()) {
           paintSoon();
           settle();
@@ -614,11 +632,16 @@ const sliders = [
 
     function syncTextEditorVisibility() {
       const editorOpen = Boolean(textEditor?.isOpen());
+      const aiOpen = Boolean(aiPanel?.isOpen());
+      const anyOpen = editorOpen || aiOpen;
       const btn = $('dps-text-btn');
       setActive(btn, editorOpen);
       btn.setAttribute('aria-expanded', String(editorOpen));
-      $('dps-prints').classList.toggle('hidden', editorOpen);
-      if (editorOpen) {
+      const aiBtn = $('dps-ai-btn');
+      setActive(aiBtn, aiOpen);
+      aiBtn.setAttribute('aria-expanded', String(aiOpen));
+      $('dps-prints').classList.toggle('hidden', anyOpen);
+      if (anyOpen) {
         $('dps-empty').classList.add('hidden');
       } else {
         library.render();
@@ -745,6 +768,7 @@ const sliders = [
         await openEditTextEditor(print);
         return;
       }
+      if (aiPanel?.isOpen()) aiPanel.close({ silent: true });
       const editor = await ensureTextEditor();
       if (gone) return;
       editingTextCode = null;
@@ -761,6 +785,7 @@ const sliders = [
         );
         return;
       }
+      if (aiPanel?.isOpen()) aiPanel.close({ silent: true });
       const editor = await ensureTextEditor();
       if (gone) return;
       editingTextCode = target.code;
@@ -769,9 +794,55 @@ const sliders = [
       syncControls();
     }
 
+    async function ensureAiPanel(): Promise<AiPrintPanelHandle> {
+      const mod = await loadAiClient();
+      if (!aiPanel) {
+        aiPanel = mod.mountAiPrintPanel({
+          container: $('dps-ai-panel'),
+          onUse(own) {
+            if (gone) return;
+            picks += 1;
+            aiPanel?.close();
+            trackHabit('studio_pick', 'ai-print', 'Dùng hình AI vẽ ở Đổi hình in');
+            void wear(own);
+          },
+          onClose() {
+            syncTextEditorVisibility();
+            syncControls();
+          },
+          onToast: say,
+        });
+      }
+      return aiPanel;
+    }
+
+    async function openAiPanel() {
+      if (!isAiPrintEnabled(cfg)) return;
+      if (brushOn()) {
+        say(
+          'Đang bật cọ sửa vải — tắt cọ trước khi vẽ hình AI nhé!',
+          'Fabric brush is active — turn it off first to draw with AI!',
+        );
+        return;
+      }
+      if (aiPanel?.isOpen()) {
+        aiPanel.close();
+        return;
+      }
+      if (textEditor?.isOpen()) {
+        editingTextCode = null;
+        textEditor.close({ silent: true });
+      }
+      const panel = await ensureAiPanel();
+      if (gone) return;
+      panel.open();
+      syncTextEditorVisibility();
+    }
+
     let picks = 0;
     async function usePrint(item: PrintLibraryItem) {
       textEditor?.close();
+      aiPanel?.close();
       const pick = ++picks;
       try {
         const image = await library.load(item);
@@ -854,6 +925,7 @@ const sliders = [
       syncStudioLink();
       syncActivePrint();
       const colorNote = shirtColor.hex ? '' : photoHex() ? ' cùng màu áo trong ảnh' : ` màu ${nearestColor(blankHex()).nameVi}`;
+      const ownAiPrompt = print && isOwnPicture(print.code) ? print.aiPrompt || library.getOwn(print.code)?.aiPrompt || '' : '';
       const ownStem = print && isOwnPicture(print.code) ? String(print.title || '').replace(/\.[^./\\]+$/, '').trim() : '';
       const printLabel = !print
         ? ''
@@ -861,9 +933,13 @@ const sliders = [
           ? isEn()
             ? `Text "${print.title}"`
             : `Chữ "${print.title}"`
-          : isOwnPicture(print.code)
-            ? ownStem || (isEn() ? 'Own picture' : 'Ảnh riêng')
-            : print.code;
+          : ownAiPrompt
+            ? isEn()
+              ? 'AI print'
+              : 'Hình AI vẽ'
+            : isOwnPicture(print.code)
+              ? ownStem || (isEn() ? 'Own picture' : 'Ảnh riêng')
+              : print.code;
       const blankLabel = onBlank ? (isEn() ? blank().nameEn || blank().nameVi : blank().nameVi) : '';
       setSelectedPrintSwap(
         swapped()
@@ -872,9 +948,11 @@ const sliders = [
                 ? ''
                 : isTextPrint(print)
                   ? print.summaryVi
-                  : isOwnPicture(print.code)
-                    ? 'ảnh riêng của mình (gửi kèm)'
-                    : print.code,
+                  : ownAiPrompt
+                    ? formatAiPrintOrderNote(ownAiPrompt)
+                    : isOwnPicture(print.code)
+                      ? 'ảnh riêng của mình (gửi kèm)'
+                      : print.code,
               title: print?.title || '',
               blankNameVi: onBlank ? blank().nameVi + colorNote : '',
               blankLabel,
@@ -1033,6 +1111,7 @@ const sliders = [
     });
 
     $('dps-text-btn').addEventListener('click', () => void openNewOrActiveTextEditor());
+    $('dps-ai-btn').addEventListener('click', () => void openAiPanel());
     $('dps-edit-text').addEventListener('click', () => {
       if (isTextPrint(print)) void openEditTextEditor(print);
     });
@@ -1054,6 +1133,7 @@ const sliders = [
       uploadInput.value = '';
       if (!file) return;
       textEditor?.close();
+      aiPanel?.close();
       const pick = ++picks;
       try {
         const own = await library.addOwn(file);
@@ -1129,6 +1209,13 @@ const sliders = [
         textEditor.close();
         return;
       }
+      if (aiPanel?.isOpen()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        aiPanel.close();
+        return;
+      }
       if (!draggable()) return;
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"])')) return;
@@ -1148,6 +1235,7 @@ const sliders = [
       if (!open) {
         picks += 1;
         textEditor?.close();
+        aiPanel?.close();
         setDragWanted(false);
         // Only looked around: the page shows its own shirt again
         if (onBlank && !print && !garmentChosen) void reset();
@@ -1215,6 +1303,7 @@ const sliders = [
     $('dps-book').addEventListener('click', () => {
       const baseCode = studioRoot!.dataset.code || '';
       const hasOwn = Boolean(print && isOwnPicture(print.code));
+      const aiPrompt = print && hasOwn ? print.aiPrompt || library.getOwn(print.code)?.aiPrompt || '' : '';
       const hasText = isTextPrint(print);
       const fabricColor = shirtColor.nameVi || (onBlank ? nearestColor(blankHex()).nameVi : '');
       const blankName = onBlank ? blank().nameVi : '';
@@ -1230,15 +1319,20 @@ const sliders = [
           ? blankName || 'Áo phôi in chữ'
           : print && !hasOwn
             ? blankName
-            : hasOwn
-              ? 'Đổi hình in (Ảnh riêng)'
-              : 'Áo phôi cotton trơn'
+            : aiPrompt
+              ? 'Đổi hình in (Hình AI vẽ)'
+              : hasOwn
+                ? 'Đổi hình in (Ảnh riêng)'
+                : 'Áo phôi cotton trơn'
         : hasText
           ? 'Đổi sang in chữ'
-          : '';
+          : aiPrompt
+            ? 'Đổi sang hình AI vẽ'
+            : '';
       const noteParts: string[] = [];
       if (onBlank && blankName) noteParts.push(`Áo phôi: ${blankName}`);
       if (hasText) noteParts.push(print.summaryVi);
+      else if (aiPrompt) noteParts.push(formatAiPrintOrderNote(aiPrompt));
       else if (!onBlank && print && !hasOwn) noteParts.push(`Đổi hình in: ${print.code}`);
       const joinedNote = noteParts.join(' • ');
       const mainImgEl = mainImg as HTMLImageElement;
@@ -1247,7 +1341,14 @@ const sliders = [
       (window as any).__ITSME_OPEN_BOOKING__?.({
         place: 'Trang chi tiết',
         pageUrl: window.location.href,
-        note: hasText && joinedNote.length > 200 ? print.summaryVi : '',
+        note:
+          joinedNote.length > 200
+            ? hasText
+              ? print.summaryVi
+              : aiPrompt
+                ? formatAiPrintOrderNote(aiPrompt)
+                : ''
+            : '',
         items: [
           {
             code,
@@ -1300,6 +1401,9 @@ const sliders = [
       const textAllowed = isCustomerTextPrintEnabled(cfg);
       $('dps-text-btn').classList.toggle('hidden', !textAllowed);
       if (!textAllowed && textEditor?.isOpen()) textEditor.close();
+      const aiAllowed = isAiPrintEnabled(cfg);
+      $('dps-ai-btn').classList.toggle('hidden', !aiAllowed);
+      if (!aiAllowed && aiPanel?.isOpen()) aiPanel.close();
       renderTextChips();
 
       const parentCode = studioRoot!.dataset.code?.match(/ITSME-\d+/i)?.[0];
@@ -1348,6 +1452,7 @@ const sliders = [
     const onLangChange = () => {
       library.render();
       textEditor?.refreshLang();
+      aiPanel?.refreshLang();
       syncControls();
     };
     window.addEventListener(SHIRT_COLOR_EVENT, onShirtColor);
@@ -1372,6 +1477,7 @@ const sliders = [
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
         textEditor?.dispose();
+        aiPanel?.dispose();
         bgBar.dispose();
         library.dispose();
         delete printSwapBridge.swap;

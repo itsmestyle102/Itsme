@@ -59,6 +59,7 @@ const SWITCHES = [
   'showSizeGuide',
   'showPriceEstimate',
   'allowCustomerTextPrint',
+  'aiPrintEnabled',
   'bgRemoveCustomerMode',
 ] as const;
 const CATALOG = printsData as PrintGraphicItem[];
@@ -89,6 +90,7 @@ function toEditable(stored: any): CustomPrintStudioConfig {
   merged.showSizeGuide = stored?.showSizeGuide === true;
   merged.showPriceEstimate = stored?.showPriceEstimate === true;
   merged.allowCustomerTextPrint = stored?.allowCustomerTextPrint === true;
+  merged.aiPrintEnabled = stored?.aiPrintEnabled === true;
   merged.bgRemoveCustomerMode = stored?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(stored?.priceTable);
   return merged;
@@ -288,6 +290,7 @@ export function mountAdminPrintStudio(options: {
       live.studioPageEnabled && 'Trang Xưởng 3D',
       live.detailPrintSwapEnabled && 'Nút đổi hình in',
       live.allowCustomerTextPrint && 'Thêm chữ lên áo',
+      live.aiPrintEnabled && 'AI vẽ hình in',
       live.bgRemoveCustomerMode === 'solid' && 'Tách nền ảnh khách',
       live.showPriceEstimate && 'Bảng giá tham khảo',
       live.showSizeGuide && 'Bảng size',

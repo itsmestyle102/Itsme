@@ -327,6 +327,14 @@ const sliders = [
           >
             <span set:html={t('🔤 Thêm chữ', '🔤 Add text')} />
           </button>
+          <button
+            id="cps-ai-btn"
+            type="button"
+            aria-expanded="false"
+            class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_9.5rem] justify-center border-accent/60 px-3 py-2 text-center text-xs font-semibold"
+          >
+            <span set:html={t('✨ AI vẽ hình in', '✨ AI draw print')} />
+          </button>
           <label id="cps-upload" class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_11rem] justify-center border-dashed px-3 py-2 text-center text-xs font-semibold">
             <span set:html={t('📤 Thử ảnh từ máy bạn', '📤 Try your own picture')} />
             <input id="cps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
@@ -334,6 +342,7 @@ const sliders = [
         </div>
         <div id="cps-text-chips" class="mt-2 hidden flex flex-wrap gap-1.5"></div>
         <div id="cps-text-editor" class="mt-2 hidden"></div>
+        <div id="cps-ai-panel" class="mt-2 hidden"></div>
         <div id="cps-bg-bar" class="mt-2 hidden"></div>
         <div id="cps-prints" class="cps-print-grid mt-2.5"></div>
         <p id="cps-prints-empty" class="hidden px-3 py-6 text-center text-sm text-muted"></p>
@@ -519,6 +528,7 @@ const sliders = [
     bilingualHtml,
     buildDownloadFileName,
     fabricPalette,
+    isAiPrintEnabled,
     isCustomerBgRemoveEnabled,
     isCustomerTextPrintEnabled,
     isStudioPreview,
@@ -526,7 +536,15 @@ const sliders = [
     resolveStudioConfig,
     resolveStudioReturnUrl,
   } from '../utils/print-studio';
-  import { consumeStagedOwnForStudio, isOwnPicture, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
+  import {
+    consumeStagedOwnForStudio,
+    formatAiPrintOrderNote,
+    getOwnPicture,
+    isOwnPicture,
+    mountOwnBgRemovalBar,
+    mountPrintLibrary,
+  } from '../utils/print-library';
+  import type { AiPrintPanelHandle } from '../utils/ai-print-client';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     buildStudioShareUrl,
@@ -611,6 +629,9 @@ const sliders = [
     let textComposerPromise: Promise<typeof import('../utils/text-print-composer')> | null = null;
     let textEditor: TextPrintEditorHandle | null = null;
     const loadTextComposer = () => (textComposerPromise ??= import('../utils/text-print-composer'));
+    let aiClientPromise: Promise<typeof import('../utils/ai-print-client')> | null = null;
+    let aiPanel: AiPrintPanelHandle | null = null;
+    const loadAiClient = () => (aiClientPromise ??= import('../utils/ai-print-client'));
     const isTextCode = (code: string) => textLayers.has(code);
     const shortTextTitle = (raw: string) => {
       const first = String(raw || '')
@@ -650,6 +671,7 @@ const sliders = [
         return isEn() ? `Text "${short}"` : `Chữ "${short}"`;
       }
       if (!isOwnPicture(layer.asset.code)) return layer.asset.code;
+      if (getOwnPicture(layer.asset.code)?.aiPrompt) return isEn() ? 'AI print' : 'Hình AI vẽ';
       const stem = String(layer.asset.title || '').replace(/\.[^./\\]+$/, '').trim();
       return stem || (isEn() ? 'Own picture' : 'Ảnh riêng');
     };
@@ -677,6 +699,11 @@ const sliders = [
       if (textEditor?.isOpen()) {
         ev.preventDefault();
         textEditor.close();
+        return;
+      }
+      if (aiPanel?.isOpen()) {
+        ev.preventDefault();
+        aiPanel.close();
         return;
       }
       const el = document.activeElement as HTMLElement | null;
@@ -833,11 +860,16 @@ const sliders = [
 
     function syncTextEditorVisibility() {
       const editorOpen = Boolean(textEditor?.isOpen());
+      const aiOpen = Boolean(aiPanel?.isOpen());
+      const anyOpen = editorOpen || aiOpen;
       const textBtn = $('cps-text-btn');
       setActive(textBtn, editorOpen);
       textBtn.setAttribute('aria-expanded', String(editorOpen));
-      $('cps-prints').classList.toggle('hidden', editorOpen);
-      if (editorOpen) {
+      const aiBtn = $('cps-ai-btn');
+      setActive(aiBtn, aiOpen);
+      aiBtn.setAttribute('aria-expanded', String(aiOpen));
+      $('cps-prints').classList.toggle('hidden', anyOpen);
+      if (anyOpen) {
         $('cps-prints-empty').classList.add('hidden');
       } else {
         library.render();
@@ -985,6 +1017,7 @@ const sliders = [
         say('Áo đã đủ 8 hình in, bạn xóa bớt một hình rồi thêm nhé!', 'The garment already holds 8 prints, please remove one first!');
         return;
       }
+      if (aiPanel?.isOpen()) aiPanel.close({ silent: true });
       shareRestoreToken++;
       showTab('prints');
       const editor = await ensureTextEditor();
@@ -1006,6 +1039,7 @@ const sliders = [
         engine.selectArea(layer.area);
       }
       engine.focusArea(layer.area);
+      if (aiPanel?.isOpen()) aiPanel.close({ silent: true });
       showTab('prints');
       const editor = await ensureTextEditor();
       if (gone || !engine) return;
@@ -1016,19 +1050,66 @@ const sliders = [
       syncControls();
     }
 
-    function placePrint(target: GarmentArea, asset: PrintAsset3D) {
+    async function ensureAiPanel(): Promise<AiPrintPanelHandle> {
+      const mod = await loadAiClient();
+      if (!aiPanel) {
+        aiPanel = mod.mountAiPrintPanel({
+          container: $('cps-ai-panel'),
+          onUse(own) {
+            if (gone || !engine) return;
+            shareRestoreToken++;
+            requests[zone] = (requests[zone] || 0) + 1;
+            if (placePrint(zone, own)) {
+              trackHabit('studio_pick', 'ai-print', 'Dùng hình AI vẽ lên áo');
+            }
+          },
+          onClose() {
+            syncTextEditorVisibility();
+            syncControls();
+          },
+          onToast: say,
+        });
+      }
+      return aiPanel;
+    }
+
+    async function openAiPanel() {
+      if (!isAiPrintEnabled(cfg)) return;
+      if (!engine || root.dataset.stage !== 'ready') {
+        say('Áo 3D đang mở, bạn chờ một chút rồi vẽ hình AI nhé!', 'The 3D garment is still opening, please try again in a moment!');
+        return;
+      }
+      if (aiPanel?.isOpen()) {
+        aiPanel.close();
+        return;
+      }
+      if (textEditor?.isOpen()) {
+        editingTextCode = null;
+        textEditor.close({ silent: true });
+      }
+      shareRestoreToken++;
+      showTab('prints');
+      const panel = await ensureAiPanel();
+      if (gone || !engine) return;
+      panel.open();
+      syncTextEditorVisibility();
+    }
+
+    function placePrint(target: GarmentArea, asset: PrintAsset3D): boolean {
       if (textEditor?.isOpen()) textEditor.close();
       if (!engine) {
         say('Áo 3D đang mở, bạn chờ một chút rồi chọn lại hình nhé!', 'The 3D garment is still opening, please pick the print again in a moment!');
-        return;
+        return false;
       }
       if (!engine.placePrint(target, asset, addNext)) {
         say('Áo đã đủ 8 hình in, bạn xóa bớt một hình rồi thêm nhé!', 'The garment already holds 8 prints, please remove one first!');
-        return;
+        return false;
       }
+      if (aiPanel?.isOpen()) aiPanel.close();
       setAddNext(false);
       setMode('drag-print');
       selectZone(target);
+      return true;
     }
 
     async function usePrint(print: PrintLibraryItem) {
@@ -1337,6 +1418,7 @@ const sliders = [
     showTab('prints');
 
     $('cps-text-btn').addEventListener('click', () => void openNewTextEditor());
+    $('cps-ai-btn').addEventListener('click', () => void openAiPanel());
     $('cps-edit-text-btn').addEventListener('click', () => {
       const sel = engine?.getSelected();
       if (sel && isTextCode(sel.asset.code)) void openEditTextEditor(sel.asset.code);
@@ -1394,6 +1476,7 @@ const sliders = [
     });
     $('cps-add-btn').addEventListener('click', () => {
       if (textEditor?.isOpen()) textEditor.close();
+      if (aiPanel?.isOpen()) aiPanel.close();
       setAddNext(!addNext);
       if (!addNext) return;
       showTab('prints');
@@ -1863,6 +1946,7 @@ const sliders = [
       const areaParts: string[] = [];
       const textNotes: string[] = [];
       let hasCustomImage = false;
+      let hasAiImage = false;
       let hasText = false;
 
       for (const area of GARMENT_AREAS) {
@@ -1879,6 +1963,13 @@ const sliders = [
           }
           if (isOwnPicture(l.asset.code)) {
             hasCustomImage = true;
+            const aiPrompt = library.getOwn(l.asset.code)?.aiPrompt;
+            if (aiPrompt) {
+              hasAiImage = true;
+              const aiDetail = `${formatAiPrintOrderNote(aiPrompt)} (${widthTxt})`;
+              textNotes.push(`${AREA_LABELS[area].vi}: ${aiDetail}`);
+              return aiDetail;
+            }
             return `Ảnh riêng (${widthTxt})`;
           }
           const key = l.asset.code.toUpperCase();
@@ -1892,14 +1983,18 @@ const sliders = [
       }
 
       const code = catalogCodes.length
-        ? (catalogCodes.slice(0, 3).join(' + ') + (hasText ? ' + In chữ' : '')).slice(0, 60)
+        ? (catalogCodes.slice(0, 3).join(' + ') + (hasText ? ' + In chữ' : '') + (hasAiImage ? ' + Hình AI' : '')).slice(0, 60)
         : hasText && hasCustomImage
-          ? 'Tự thiết kế 3D (In chữ + Ảnh riêng)'
+          ? hasAiImage
+            ? 'Tự thiết kế 3D (In chữ + Hình AI)'
+            : 'Tự thiết kế 3D (In chữ + Ảnh riêng)'
           : hasText
             ? 'Tự thiết kế 3D (In chữ)'
-            : hasCustomImage
-              ? 'Tự thiết kế 3D (Ảnh riêng)'
-              : `Phôi 3D: ${blank.nameVi}`.slice(0, 60);
+            : hasAiImage
+              ? 'Tự thiết kế 3D (Hình AI vẽ)'
+              : hasCustomImage
+                ? 'Tự thiết kế 3D (Ảnh riêng)'
+                : `Phôi 3D: ${blank.nameVi}`.slice(0, 60);
       const name =
         catalogCodes.length || hasCustomImage || hasText ? `Xưởng 3D • ${blank.nameVi}` : 'Áo phôi trơn 3D';
       const thumb = /^https?:\/\//i.test(blank.previewImageUrl || '') ? blank.previewImageUrl! : '';
@@ -1931,11 +2026,14 @@ const sliders = [
           ?.printsOn(id)
           .map((l) => {
             const textRec = textLayers.get(l.asset.code);
+            const aiPrompt = isOwnPicture(l.asset.code) ? library.getOwn(l.asset.code)?.aiPrompt : '';
             const desc = textRec
               ? textRec.summaryVi
-              : isOwnPicture(l.asset.code)
-                ? 'Ảnh riêng của mình (gửi kèm)'
-                : l.asset.code;
+              : aiPrompt
+                ? formatAiPrintOrderNote(aiPrompt)
+                : isOwnPicture(l.asset.code)
+                  ? 'Ảnh riêng của mình (gửi kèm)'
+                  : l.asset.code;
             return `${desc} – ngang ${Math.round(l.width * 100)} cm`;
           })
           .join(' + ') || 'Không in';
@@ -2010,6 +2108,9 @@ const sliders = [
         const textAllowed = isCustomerTextPrintEnabled(cfg);
         $('cps-text-btn').classList.toggle('hidden', !textAllowed);
         if (!textAllowed && textEditor?.isOpen()) textEditor.close();
+        const aiAllowed = isAiPrintEnabled(cfg);
+        $('cps-ai-btn').classList.toggle('hidden', !aiAllowed);
+        if (!aiAllowed && aiPanel?.isOpen()) aiPanel.close();
         if (willOpen) tryDecodeInitialShare(known);
         const wanted = params.get('color') || '';
         const wantedHex = HEX.test(`#${wanted.replace(/^#/, '')}`) ? `#${wanted.replace(/^#/, '')}` : '';
@@ -2037,6 +2138,9 @@ const sliders = [
       const textAllowedNow = isCustomerTextPrintEnabled(cfg);
       $('cps-text-btn').classList.toggle('hidden', !textAllowedNow);
       if (!textAllowedNow && textEditor?.isOpen()) textEditor.close();
+      const aiAllowedNow = isAiPrintEnabled(cfg);
+      $('cps-ai-btn').classList.toggle('hidden', !aiAllowedNow);
+      if (!aiAllowedNow && aiPanel?.isOpen()) aiPanel.close();
       bgBar.sync();
       renderTextChips();
 
@@ -2046,6 +2150,7 @@ const sliders = [
     const onLangChange = () => {
       library.render();
       textEditor?.refreshLang();
+      aiPanel?.refreshLang();
       renderTextChips();
       syncSizePriceUI();
     };
@@ -2070,6 +2175,7 @@ const sliders = [
         stageBox?.removeEventListener('pointerdown', onStageDownBubble);
         window.removeEventListener('pointerup', onStageUp);
         textEditor?.dispose();
+        aiPanel?.dispose();
         bgBar.dispose();
         library.dispose();
         engine?.dispose();
