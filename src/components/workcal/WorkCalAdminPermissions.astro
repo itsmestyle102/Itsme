@@ -1,0 +1,205 @@
+---
+/**
+ * Phân quyền trên web cho từng nhân sự đang làm ở /lich-lam-viec?mode=admin (đầu tab Nhân sự & nhật ký).
+ * 3 mức cộng dồn: DANG_KY (mặc định) -> XEM_BAO_CAO -> SUA_LICH. Bấm 1 mức là lưu ngay qua adminSaveStaff.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+---
+
+<section id="wperm-box" class="adm-box adm-bar-sky w-full max-w-none">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        🔑 Phân&nbsp;quyền nhân&nbsp;viên <span id="wperm-count"></span>
+        <AdminTooltip
+          align="left"
+          vi="Chọn quyền dùng trang web cho từng nhân sự đang làm. Quyền có tính cộng dồn: chọn mức cao hơn thì tự có đủ quyền của mức thấp hơn. Bấm là lưu ngay (mất khoảng 5 đến 15 giây), không cần bấm Lưu. Không làm đổi quyền ở công cụ Google cũ và không thay mật khẩu Admin."
+          en="Choose each active staff member's web permission. Levels are cumulative: a higher level includes all lower ones. Clicking saves right away (5 to 15 seconds) with no Save button. Separate from the legacy Google tool role and Admin password."
+        />
+      </h2>
+      <p class="text-xs text-muted">Bấm chọn mức quyền là lưu&nbsp;ngay, không cần xác&nbsp;nhận&nbsp;lại.</p>
+    </div>
+  </div>
+
+  <div class="mb-4 rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-xs sm:text-sm">
+    <div class="mb-1.5 flex items-center font-semibold">
+      <span>3 mức quyền cộng&nbsp;dồn trên&nbsp;web</span>
+      <AdminTooltip
+        align="left"
+        vi="Mỗi mức sau bao gồm trọn vẹn quyền của mức trước. Hồ sơ trống hoặc ghi lạ luôn được tính là mức 1 (Đăng ký nghỉ & xem lịch). Sau khi lưu, máy nhân sự thấy quyền mới trong 1 đến 2 phút."
+        en="Each higher level includes everything in the levels before it. Blank or unknown values default to level 1. Staff devices see the change within 1 to 2 minutes."
+      />
+    </div>
+    <ul class="space-y-1 text-muted">
+      <li>
+        <strong class="text-ink">1. Đăng&nbsp;ký nghỉ &amp; xem&nbsp;lịch (mặc&nbsp;định):</strong>
+        làm&nbsp;việc ở trang&nbsp;quầy, xem&nbsp;lịch và tự đăng&nbsp;ký nghỉ cá&nbsp;nhân.
+      </li>
+      <li>
+        <strong class="text-ink">2. Xem báo&nbsp;cáo:</strong>
+        có đủ quyền mức&nbsp;1, thêm quyền xem báo&nbsp;cáo và thống&nbsp;kê trên&nbsp;web.
+      </li>
+      <li>
+        <strong class="text-ink">3. Sửa &amp; xếp&nbsp;lịch:</strong>
+        có đủ quyền mức&nbsp;2, thêm quyền xếp&nbsp;lịch, duyệt&nbsp;nghỉ và đổi&nbsp;ca trên&nbsp;web.
+      </li>
+    </ul>
+  </div>
+
+  <div id="wperm-msg" class="mb-4" role="alert" hidden></div>
+  <div id="wperm-list" class="space-y-2.5"></div>
+</section>
+
+<script>
+  import {
+    WEB_LEVELS,
+    WEB_LEVEL_LABELS,
+    findStaff,
+    isStaffBusy,
+    normalizeWebLevel,
+    onStaff,
+    sameField,
+    staffState,
+    writeStaff,
+    type StaffProfile,
+    type WebLevel,
+  } from '../../utils/workcal/admin-staff';
+  import { byId, el, errorText, notice, toast } from '../../utils/workcal/ui';
+
+  const msgEl = byId('wperm-msg');
+  const listEl = byId('wperm-list');
+  const countEl = byId('wperm-count');
+
+  const btnBase =
+    'inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-center text-xs font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 sm:text-sm';
+  const btnOff = `${btnBase} border-rule bg-paper text-ink hover:border-accent`;
+  const btnOn = `${btnBase} border-amber-500 bg-amber-400 font-bold text-stone-950`;
+  const btnSaved = `${btnBase} border-emerald-600 bg-emerald-600 font-bold text-white`;
+
+  /** Mức đang chờ máy chủ lưu. */
+  let saving: { staffId: string; level: WebLevel } | null = null;
+  /** Mức vừa lưu xong để hiện chữ "Đã lưu" trên đúng nút đó trong vài giây. */
+  const savedMap = new Map<string, WebLevel>();
+  const savedTimers = new Map<string, number>();
+
+  function clearSaved(staffId?: string) {
+    if (staffId) {
+      const t = savedTimers.get(staffId);
+      if (t) window.clearTimeout(t);
+      savedTimers.delete(staffId);
+      savedMap.delete(staffId);
+      return;
+    }
+    savedTimers.forEach((t) => window.clearTimeout(t));
+    savedTimers.clear();
+    savedMap.clear();
+  }
+
+  async function pickLevel(staffId: string, level: WebLevel) {
+    if (isStaffBusy() || saving) return;
+    const current = normalizeWebLevel(findStaff(staffId)?.quyenWeb);
+    if (level === current) return;
+
+    clearSaved(staffId);
+    saving = { staffId, level };
+    notice(msgEl, '');
+    render();
+
+    try {
+      const res = await writeStaff('adminSaveStaff', { staffId, profile: { quyenWeb: level } }, () => {
+        const now = findStaff(staffId);
+        return now && sameField('quyenWeb', level, now.quyenWeb) ? now : false;
+      });
+      saving = null;
+      if (!staffState().ready) return;
+      savedMap.set(staffId, level);
+      savedTimers.set(
+        staffId,
+        window.setTimeout(() => {
+          savedTimers.delete(staffId);
+          savedMap.delete(staffId);
+          render();
+        }, 2500),
+      );
+      if (res.warnings.length) notice(msgEl, res.warnings.map((w) => `⚠️ ${w}`).join('\n'), 'warn');
+      toast('✅ Đã lưu');
+      render();
+    } catch (err) {
+      saving = null;
+      if (!staffState().ready) return;
+      render();
+      notice(msgEl, errorText(err), 'error');
+      msgEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function staffRow(s: StaffProfile): HTMLElement {
+    const isSavingRow = saving?.staffId === s.staffId;
+    const activeLevel: WebLevel = isSavingRow ? saving!.level : normalizeWebLevel(s.quyenWeb);
+    const savedLevel = savedMap.get(s.staffId);
+    const displayName = s.tenHienThi || s.hoTen;
+
+    const info = el('div', 'min-w-0 lg:w-56 lg:shrink-0');
+    const nameEl = el('p', 'break-words text-sm font-bold sm:text-base');
+    nameEl.textContent = displayName;
+    info.append(nameEl);
+    if (s.viTri) {
+      const roleEl = el('p', 'break-words text-xs text-muted');
+      roleEl.textContent = s.viTri;
+      info.append(roleEl);
+    }
+
+    const group = el('div', 'grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-3');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', `Quyền trên web của ${displayName}`);
+
+    const locked = isStaffBusy() || Boolean(saving);
+    for (const level of WEB_LEVELS) {
+      const checked = level === activeLevel;
+      const isSavingBtn = isSavingRow && saving?.level === level;
+      const isSavedBtn = !isSavingRow && checked && savedLevel === level;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isSavedBtn ? btnSaved : checked ? btnOn : btnOff;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(checked));
+      btn.dataset.staffWrite = '';
+      btn.dataset.level = level;
+      btn.disabled = locked;
+      btn.textContent = isSavingBtn ? '⏳ Đang lưu' : isSavedBtn ? '✅ Đã lưu' : WEB_LEVEL_LABELS[level];
+      btn.addEventListener('click', () => void pickLevel(s.staffId, level));
+      group.append(btn);
+    }
+
+    const row = el(
+      'article',
+      'flex min-w-0 flex-col gap-2.5 rounded-xl border border-rule bg-paper p-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4',
+      info,
+      group,
+    );
+    row.dataset.staff = s.staffId;
+    return row;
+  }
+
+  function render() {
+    const { ready, active } = staffState();
+    countEl.textContent = ready ? `(${active.length})` : '';
+    if (!ready) {
+      listEl.replaceChildren();
+      return;
+    }
+    listEl.replaceChildren(
+      ...(active.length ? active.map(staffRow) : [el('p', 'py-3 text-center text-sm text-muted', 'Chưa có nhân sự đang làm nào.')]),
+    );
+  }
+
+  onStaff((state) => {
+    if (!state.ready) {
+      saving = null;
+      clearSaved();
+      notice(msgEl, '');
+    }
+    render();
+  });
+</script>

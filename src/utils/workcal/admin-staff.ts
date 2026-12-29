@@ -20,6 +20,7 @@ export interface StaffProfile {
   viTri: string;
   cheDoTrucCa: string;
   quyen: string;
+  quyenWeb?: string;
   hardNote: string;
   extraNote: string;
   leftAt: string;
@@ -54,6 +55,18 @@ export interface StaffState {
   unconfirmed: UnconfirmedWrite[];
 }
 
+export type WebLevel = 'DANG_KY' | 'XEM_BAO_CAO' | 'SUA_LICH';
+export const WEB_LEVELS: readonly WebLevel[] = ['DANG_KY', 'XEM_BAO_CAO', 'SUA_LICH'];
+export const WEB_LEVEL_LABELS: Record<WebLevel, string> = {
+  DANG_KY: 'Đăng ký nghỉ & xem lịch',
+  XEM_BAO_CAO: 'Xem báo cáo',
+  SUA_LICH: 'Sửa & xếp lịch',
+};
+export function normalizeWebLevel(value: unknown): WebLevel {
+  const v = String(value ?? '').trim();
+  return v === 'XEM_BAO_CAO' || v === 'SUA_LICH' ? v : 'DANG_KY';
+}
+
 export const FIELD_LABELS: Record<string, string> = {
   hoTen: 'Họ tên',
   bietDanh: 'Biệt danh',
@@ -62,7 +75,8 @@ export const FIELD_LABELS: Record<string, string> = {
   email: 'Email',
   viTri: 'Vị trí',
   cheDoTrucCa: 'Chế độ trực ca',
-  quyen: 'Quyền hạn',
+  quyenWeb: 'Quyền trên web',
+  quyen: 'Quyền ở công cụ Google cũ',
   hardNote: 'Ghi chú cứng',
   extraNote: 'Ghi chú phụ',
 };
@@ -240,6 +254,7 @@ export function dropEdit(reqId: string): void {
 /** So 1 mục hồ sơ, bỏ qua khác biệt do máy chủ tự chuẩn hóa. */
 export function sameField(field: string, a: unknown, b: unknown): boolean {
   const norm = (v: unknown) => {
+    if (field === 'quyenWeb') return normalizeWebLevel(v);
     const text = String(v ?? '').replace(/\s+/g, ' ').trim();
     if (field === 'phone') return text.replace(/\D/g, '').replace(/^84/, '0');
     return field === 'email' ? text.toLowerCase() : text;

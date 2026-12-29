@@ -45,39 +45,75 @@ const pickSelect =
     data-zalo-url={SITE_CONFIG.zaloUrl}
     class="w-full px-3 pb-4 pt-2 text-ink max-sm:min-h-dvh sm:px-6 sm:pb-5 lg:px-28"
   >
-    <!-- Title, search and order share one slim row on every device: the screen belongs to the pictures -->
-    <div class="flex items-center gap-1.5 sm:gap-4">
-      <h1 class="shrink-0 whitespace-nowrap font-display text-base font-semibold sm:text-2xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
-      <div id="p2d-tools" class:list={['flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2', !printsData.length && 'hidden']}>
-        <div class="relative min-w-0 flex-1 sm:max-w-sm">
-          <input
-            id="p2d-search"
-            type="search"
-            autocomplete="off"
-            data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
-            data-placeholder-en="Search code or keyword (Hue, anime...)"
-            placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
-            aria-label="Tìm hình in / Search prints"
-            class="min-h-11 w-full rounded-full border border-rule bg-paper-2 px-3 text-base text-ink text-ellipsis placeholder:text-muted/70 focus:border-accent focus:outline-none sm:min-h-10 sm:px-4 sm:text-sm"
-          />
+    <!-- Title, search and order share one slim row; count + 50/100/All sit beside them on lg+ or in one compact strip below on phones/tablets -->
+    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 sm:gap-x-3 lg:flex-nowrap lg:gap-x-4">
+      <div class="flex w-full min-w-0 items-center gap-1.5 sm:gap-3 lg:w-auto lg:flex-1">
+        <h1 class="shrink-0 whitespace-nowrap font-display text-base font-semibold sm:text-2xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
+        <div id="p2d-tools" class:list={['flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2', !printsData.length && 'hidden']}>
+          <div class="relative min-w-0 flex-1 sm:max-w-sm">
+            <input
+              id="p2d-search"
+              type="search"
+              autocomplete="off"
+              data-placeholder-vi="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+              data-placeholder-en="Search code or keyword (Hue, anime...)"
+              placeholder="Tìm mã hình hoặc từ khóa (Huế, anime...)"
+              aria-label="Tìm hình in / Search prints"
+              class="min-h-11 w-full rounded-full border border-rule bg-paper-2 px-3 text-base text-ink text-ellipsis placeholder:text-muted/70 focus:border-accent focus:outline-none sm:min-h-10 sm:px-4 sm:text-sm"
+            />
+          </div>
+          <!-- Styles on phones and tablets. Wide screens (lg) use the menu of the header. -->
+          <div id="p2d-style-box" class={`${pickBox} lg:hidden`}>
+            <svg class="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" /></svg>
+            <select id="p2d-style" aria-label="Lọc phong cách / Filter by style" class={`${pickSelect} sm:max-w-44`}></select>
+          </div>
+          <div class={pickBox}>
+            <span class="text-lg sm:hidden" aria-hidden="true">⇅</span>
+            <select
+              id="p2d-sort"
+              aria-label="Sắp xếp / Sort"
+              class={pickSelect}
+            >
+              <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
+              <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
+            </select>
+          </div>
         </div>
-        <!-- Styles on phones and tablets. Wide screens (lg) use the menu of the header. -->
-        <div id="p2d-style-box" class={`${pickBox} lg:hidden`}>
-          <svg class="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" /></svg>
-          <select id="p2d-style" aria-label="Lọc phong cách / Filter by style" class={`${pickSelect} sm:max-w-44`}></select>
-        </div>
-        <div class={pickBox}>
-          <span class="text-lg sm:hidden" aria-hidden="true">⇅</span>
-          <select
-            id="p2d-sort"
-            aria-label="Sắp xếp / Sort"
-            class={pickSelect}
+      </div>
+
+      <div id="p2d-view-bar" class:list={['flex w-full shrink-0 items-center justify-between gap-2 sm:justify-end lg:ml-auto lg:w-auto', !printsData.length && 'hidden']}>
+        <p id="p2d-count" class="min-w-0 truncate text-xs text-muted sm:text-sm lg:whitespace-nowrap" role="status"></p>
+        <div
+          class="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]"
+          role="group"
+          aria-label="Số hình hiển thị / Prints to show"
+        >
+          <span class="hidden pl-2 pr-1 text-[11px] text-muted xl:inline">
+            <span class="lang-vi">Hiển&nbsp;thị:</span>
+            <span class="lang-en">Show:</span>
+          </span>
+          <button
+            type="button"
+            data-page-size-btn="50"
+            aria-pressed="false"
+            class="page-size-btn cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
+          >50</button>
+          <button
+            type="button"
+            data-page-size-btn="100"
+            aria-pressed="false"
+            class="page-size-btn cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
+          >100</button>
+          <button
+            type="button"
+            data-page-size-btn="all"
+            aria-pressed="true"
+            title="Hiển thị toàn bộ hình đang có / Show all prints"
+            class="page-size-btn is-active cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
           >
-            <option value="new" data-vi="Mới nhất" data-en="Newest">Mới nhất</option>
-            <option value="code" data-vi="Theo mã" data-en="By code">Theo mã</option>
-          </select>
+            <span class="lang-vi">Tất&nbsp;cả</span><span class="lang-en">All</span><span class="text-[10px] opacity-80"> (<span data-all-count>{printsData.length}</span>)</span>
+          </button>
         </div>
-        <p id="p2d-count" class="text-sm text-muted max-md:sr-only md:ml-auto md:whitespace-nowrap" role="status"></p>
       </div>
     </div>
 
@@ -146,6 +182,21 @@ const pickSelect =
   /* Black prints would vanish on the charcoal cards of the dark mode */
   .dark .p2d-tile {
     background-color: #7b8492;
+  }
+  .p2d-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
+  }
+  #p2d-root .page-size-btn {
+    color: var(--color-muted);
+  }
+  #p2d-root .page-size-btn:hover {
+    color: var(--color-ink);
+  }
+  #p2d-root .page-size-btn.is-active {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 600;
   }
   #p2d-empty {
     grid-column: 1 / -1;
@@ -251,9 +302,14 @@ const pickSelect =
   import { providerOfUrl, withBase } from '../utils/url';
   import { withKolTag } from '../utils/zalo-message';
 
+  const PAGE_SIZE_STORAGE_KEY = 'itsme-p2d-page-size-v1';
   const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
   const RETURN_MS = 45 * 60 * 1000;
-  const STEP = 60;
+  const BATCH_SIZE = 60;
+
+  type PageSizeMode = '50' | '100' | 'all';
+  const parsePageSizeMode = (raw: unknown): PageSizeMode =>
+    raw === '50' ? '50' : raw === '100' ? '100' : 'all';
 
   interface Entry {
     print: PrintLibraryItem;
@@ -267,12 +323,21 @@ const pickSelect =
     const names = (lang: 'vi' | 'en') => escapeHtml(categories.map((c) => findStyleMeta(c)?.[lang] || c).join(' · '));
     return `<span class="lang-vi">${names('vi')}</span><span class="lang-en">${names('en')}</span>`;
   };
+  const listSignature = (items: Entry[]) =>
+    items
+      .map(
+        (e) =>
+          `${e.print.code}\t${e.print.title}\t${e.print.categories.join(',')}\t${e.print.r2Key || ''}\t${e.print.src || ''}\t${e.print.driveId || ''}`,
+      )
+      .join('\n');
 
   function setupPrintPage() {
     const page = document.getElementById('p2d-root');
     if (!page || page.dataset.bound === 'true') return;
     page.dataset.bound = 'true';
     const root = page;
+    const ac = new AbortController();
+    const { signal } = ac;
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const all = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
 
@@ -288,30 +353,52 @@ const pickSelect =
     const viewer = $<HTMLDialogElement>('p2d-viewer');
     const studioCard = $('gallery-custom-studio-card');
     const empty = $('p2d-empty');
+    const pageSizeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-page-size-btn]'));
 
     let cfg: CustomPrintStudioConfig = resolveStudioConfig(liveConfig());
     let prints: Entry[] = [];
     /** Slug of the chosen style, '' for all */
     let style = '';
-    let shown = STEP;
+    let pageSizeMode: PageSizeMode = 'all';
+    try {
+      pageSizeMode = parsePageSizeMode(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+    } catch {}
+    let shown = 0;
     let found: Entry[] = [];
     let shownSettings = '';
     /** ?print=PRINT-015: opens this print as soon as it is known */
     let wanted = normalizePrintCode(new URLSearchParams(window.location.search).get('print'));
 
+    // Batched renderer state (avoids main-thread stalls when showing all prints)
+    let renderedListKey: string | null = null;
+    let renderedCount = 0;
+    let renderTarget = 0;
+    let renderToken = 0;
+    let batchFrame = 0;
+    let scrollTimer = 0;
+    let pendingScrollY = 0;
+
+    const stepSize = () => (pageSizeMode === '100' ? 100 : 50);
+    const targetShown = () =>
+      pageSizeMode === 'all' ? found.length : Math.min(Math.max(shown, stepSize()), found.length);
+
     // ==================== Coming back from the 3D studio ====================
 
-    let backTo = 0;
     try {
       const state = JSON.parse(sessionStorage.getItem(RETURN_STATE_KEY) || 'null');
       if (state?.pathname === here) {
         sessionStorage.removeItem(RETURN_STATE_KEY); // so the big arrow leads to the shirt gallery, not back here
         if (state.printPage && Date.now() - state.savedAt < RETURN_MS) {
-          shown = state.printPage.shown;
+          const savedMode = state.printPage.pageSizeMode;
+          if (savedMode === '50' || savedMode === '100' || savedMode === 'all') {
+            pageSizeMode = savedMode;
+          }
+          const savedShown = Number(state.printPage.shown);
+          if (Number.isFinite(savedShown) && savedShown > 0) shown = savedShown;
           style = state.printPage.style || '';
-          search.value = state.searchQuery;
-          sort.value = state.printPage.sort;
-          backTo = state.scrollY;
+          search.value = state.searchQuery || '';
+          sort.value = state.printPage.sort || 'new';
+          pendingScrollY = Math.max(0, Number(state.scrollY) || 0);
         }
       }
     } catch {}
@@ -328,7 +415,7 @@ const pickSelect =
           page: 1,
           searchQuery: search.value,
           savedAt: Date.now(),
-          printPage: { shown, style, sort: sort.value },
+          printPage: { shown: targetShown(), pageSizeMode, style, sort: sort.value },
         };
         sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify(state));
       } catch {}
@@ -360,10 +447,10 @@ const pickSelect =
     }
 
     /** Same look as the cards of the home page */
-    function tile(entry: Entry): HTMLElement {
+    function tile(entry: Entry, index: number): HTMLElement {
       const { print } = entry;
       const card = document.createElement('div');
-      card.className = 'gallery-card relative';
+      card.className = 'gallery-card p2d-card relative';
       card.innerHTML = `
         <button type="button" class="p2d-tile product-card-stage group relative block w-full cursor-pointer overflow-hidden rounded-xl text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
           <span data-pic class="relative block aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
@@ -385,7 +472,9 @@ const pickSelect =
         favR2Key: img.dataset.r2Key,
         favUrl: printPageUrl(base, print.code),
       });
-      img.loading = 'lazy';
+      img.width = 720;
+      img.height = 720;
+      img.loading = index < 10 ? 'eager' : 'lazy';
       img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
       card.querySelector('[data-pic]')!.prepend(img);
       card.querySelector('button')!.addEventListener('click', () => openViewer(entry));
@@ -453,6 +542,148 @@ const pickSelect =
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
+    function cancelBatch() {
+      renderToken += 1;
+      if (batchFrame) {
+        window.cancelAnimationFrame(batchFrame);
+        batchFrame = 0;
+      }
+      grid.style.minHeight = '';
+    }
+
+    function clearPendingScroll() {
+      pendingScrollY = 0;
+      window.clearTimeout(scrollTimer);
+      scrollTimer = 0;
+    }
+
+    function flushPendingScroll() {
+      if (pendingScrollY <= 0) return;
+      const y = pendingScrollY;
+      clearPendingScroll();
+      const scrollBack = () => window.scrollTo({ top: y, behavior: 'instant' });
+      scrollBack();
+      scrollTimer = window.setTimeout(() => {
+        scrollTimer = 0;
+        scrollBack();
+      }, 110);
+    }
+
+    function syncPageSizeButtons() {
+      for (const btn of pageSizeBtns) {
+        const val = parsePageSizeMode(btn.dataset.pageSizeBtn);
+        const active = val === pageSizeMode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      root.querySelectorAll<HTMLElement>('[data-all-count]').forEach((el) => {
+        el.textContent = String(found.length);
+      });
+    }
+
+    function updateStatusUi() {
+      const now = targetShown();
+      const left = Math.max(0, found.length - now);
+      const prefix = (lang: 'vi' | 'en') => (style ? `${escapeHtml(styleName(style, lang))}: ` : '');
+      $('p2d-count').innerHTML = bilingualHtml(
+        `${prefix('vi')}${now} / ${found.length} hình`,
+        `${prefix('en')}${now} / ${found.length} prints`,
+      );
+      syncPageSizeButtons();
+
+      const more = $('p2d-more');
+      const nextStep = Math.min(left, stepSize());
+      more.classList.toggle('hidden', pageSizeMode === 'all' || left <= 0);
+      if (nextStep > 0) {
+        more.innerHTML = bilingualHtml(`Xem thêm ${nextStep} hình`, `Show ${nextStep} more`);
+      }
+
+      const why = prints.length ? 'search' : 'none';
+      empty.classList.toggle('hidden', found.length > 0);
+      empty.classList.toggle('flex', !found.length);
+      all('[data-p2d-empty]').forEach((el) => el.classList.toggle('hidden', el.dataset.p2dEmpty !== why));
+      $('p2d-reset').classList.toggle('hidden', why === 'none');
+    }
+
+    function appendBatch(from: number, to: number) {
+      const end = Math.min(to, found.length);
+      if (end <= from) return;
+      const batch: HTMLElement[] = [];
+      const frag = document.createDocumentFragment();
+      for (let i = from; i < end; i++) {
+        const card = tile(found[i], i);
+        batch.push(card);
+        frag.append(card);
+      }
+      empty.before(frag);
+      for (const card of batch) applyMultiCdnToContainer(card, storage());
+      renderedCount = end;
+      window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
+    }
+
+    function scheduleNextBatches() {
+      if (renderedCount >= renderTarget) {
+        grid.style.minHeight = '';
+        flushPendingScroll();
+        return;
+      }
+      const token = renderToken;
+      batchFrame = window.requestAnimationFrame(() => {
+        batchFrame = 0;
+        if (token !== renderToken) return;
+        appendBatch(renderedCount, Math.min(renderedCount + BATCH_SIZE, renderTarget));
+        if (token !== renderToken) return;
+        scheduleNextBatches();
+      });
+    }
+
+    function renderGrid(preserveScroll = false) {
+      const prevHeight = preserveScroll && renderedCount > 0 ? grid.offsetHeight : 0;
+      cancelBatch();
+      const target = targetShown();
+      const nextKey = listSignature(found);
+
+      if (nextKey === renderedListKey) {
+        renderTarget = target;
+        if (target < renderedCount) {
+          const cards = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .p2d-card'));
+          for (let i = target; i < cards.length; i++) cards[i].remove();
+          renderedCount = Math.min(target, cards.length);
+          updateStatusUi();
+          flushPendingScroll();
+          return;
+        }
+        updateStatusUi();
+        if (target > renderedCount) {
+          if (prevHeight > 0) grid.style.minHeight = `${prevHeight}px`;
+          appendBatch(renderedCount, Math.min(renderedCount + BATCH_SIZE, renderTarget));
+          scheduleNextBatches();
+        } else {
+          applyMultiCdnToContainer(grid, storage());
+          flushPendingScroll();
+        }
+        return;
+      }
+
+      if (prevHeight > 0) grid.style.minHeight = `${prevHeight}px`;
+      renderedListKey = nextKey;
+      renderedCount = 0;
+      renderTarget = target;
+      grid.replaceChildren(studioCard, empty);
+      updateStatusUi();
+
+      if (target === 0) {
+        grid.style.minHeight = '';
+        applyMultiCdnToContainer(grid, storage());
+        window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
+        flushPendingScroll();
+        return;
+      }
+
+      appendBatch(0, Math.min(BATCH_SIZE, renderTarget));
+      scheduleNextBatches();
+    }
+
     /** Applies style, search and order. keepShown: same amount of pictures as before, e.g. after a settings update. */
     function filter(keepShown = false) {
       const inStyle = prints.filter((e) => !style || e.slugs.includes(style));
@@ -460,28 +691,12 @@ const pickSelect =
       found = result.items;
       $('p2d-near').classList.toggle('hidden', !result.near);
       if (sort.value === 'code') found.sort((a, b) => a.print.code.localeCompare(b.print.code, undefined, { numeric: true }));
-      if (!keepShown) shown = STEP;
-      grid.replaceChildren(studioCard, ...found.slice(0, shown).map(tile), empty);
-      afterTiles();
+      if (!keepShown) {
+        shown = stepSize();
+        clearPendingScroll();
+      }
+      renderGrid(keepShown);
       return result;
-    }
-
-    function afterTiles() {
-      applyMultiCdnToContainer(grid, storage());
-      window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
-      const now = Math.min(shown, found.length);
-      const left = found.length - now;
-      const prefix = (lang: 'vi' | 'en') => (style ? `${escapeHtml(styleName(style, lang))}: ` : '');
-      $('p2d-count').innerHTML = bilingualHtml(`${prefix('vi')}${now} / ${found.length} hình`, `${prefix('en')}${now} / ${found.length} prints`);
-      const more = $('p2d-more');
-      more.classList.toggle('hidden', left <= 0);
-      more.innerHTML = bilingualHtml(`Xem thêm ${Math.min(left, STEP)} hình`, `Show ${Math.min(left, STEP)} more`);
-
-      const why = prints.length ? 'search' : 'none';
-      empty.classList.toggle('hidden', found.length > 0);
-      empty.classList.toggle('flex', !found.length);
-      all('[data-p2d-empty]').forEach((el) => el.classList.toggle('hidden', el.dataset.p2dEmpty !== why));
-      $('p2d-reset').classList.toggle('hidden', why === 'none');
     }
 
     let typing = 0;
@@ -513,16 +728,45 @@ const pickSelect =
     sort.addEventListener('change', () => filter());
     stylePick.addEventListener('change', () => pickStyle(stylePick.value));
     for (const link of menuLinks) {
-      link.addEventListener('click', (ev) => {
-        if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; // new tab: the link itself opens this page with the style
-        ev.preventDefault();
-        chooseStyle(slugOf(link));
+      link.addEventListener(
+        'click',
+        (ev) => {
+          if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; // new tab: the link itself opens this page with the style
+          ev.preventDefault();
+          chooseStyle(slugOf(link));
+        },
+        { signal },
+      );
+    }
+    for (const btn of pageSizeBtns) {
+      btn.addEventListener('click', () => {
+        const nextMode = parsePageSizeMode(btn.dataset.pageSizeBtn);
+        if (nextMode === pageSizeMode) return;
+        pageSizeMode = nextMode;
+        try {
+          localStorage.setItem(PAGE_SIZE_STORAGE_KEY, pageSizeMode);
+        } catch {}
+        shown = pageSizeMode === 'all' ? found.length : stepSize();
+        clearPendingScroll();
+        renderGrid(false);
+        if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+          const isEn = document.documentElement.dataset.lang === 'en';
+          const msg =
+            pageSizeMode === 'all'
+              ? isEn
+                ? `Showing all ${found.length} prints`
+                : `Đã chuyển sang hiển thị tất cả (${found.length} hình)`
+              : isEn
+                ? `Showing ${pageSizeMode} prints at a time`
+                : `Đã chuyển sang hiển thị ${pageSizeMode} hình mỗi đợt`;
+          (window as any).__ITSME_SHOW_TOAST__(msg);
+        }
       });
     }
     $('p2d-more').addEventListener('click', () => {
-      empty.before(...found.slice(shown, shown + STEP).map(tile));
-      shown += STEP;
-      afterTiles();
+      if (pageSizeMode === 'all') return;
+      shown = targetShown() + stepSize();
+      renderGrid(true);
     });
     $('p2d-reset').addEventListener('click', () => {
       search.value = '';
@@ -607,6 +851,7 @@ const pickSelect =
       shownSettings = settings;
       readPrints();
       $('p2d-tools').classList.toggle('hidden', !prints.length);
+      $('p2d-view-bar').classList.toggle('hidden', !prints.length);
       renderStyles();
       filter(true);
       openWanted();
@@ -619,30 +864,21 @@ const pickSelect =
       renderStyles();
     }
 
-    window.addEventListener('itsme:config-updated', applySettings);
-    window.addEventListener('itsme:pinned-updated', applySettings);
-    window.addEventListener('itsme:demoted-updated', applySettings);
-    window.addEventListener('itsme:lang-change', applyLanguage);
+    window.addEventListener('itsme:config-updated', applySettings, { signal });
+    window.addEventListener('itsme:pinned-updated', applySettings, { signal });
+    window.addEventListener('itsme:demoted-updated', applySettings, { signal });
+    window.addEventListener('itsme:lang-change', applyLanguage, { signal });
     applyLanguage();
     applySettings();
-
-    if (backTo > 0) {
-      const scrollBack = () => window.scrollTo({ top: backTo, behavior: 'instant' });
-      requestAnimationFrame(() => {
-        scrollBack();
-        window.setTimeout(scrollBack, 110);
-      });
-    }
 
     document.addEventListener(
       'astro:before-swap',
       () => {
+        cancelBatch();
         window.clearTimeout(typing);
+        window.clearTimeout(scrollTimer);
         if (viewer.open) viewer.close();
-        window.removeEventListener('itsme:config-updated', applySettings);
-        window.removeEventListener('itsme:pinned-updated', applySettings);
-        window.removeEventListener('itsme:demoted-updated', applySettings);
-        window.removeEventListener('itsme:lang-change', applyLanguage);
+        ac.abort();
       },
       { once: true },
     );

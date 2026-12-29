@@ -1,0 +1,430 @@
+---
+/**
+ * Khối quản lý đối tác KOL nằm ở đầu Tab "Link KOL / Shopee" (/admin & /admin1, Sheet 21).
+ * Toàn bộ logic xử lý dữ liệu, gọi API và nút chép nằm trong utils/admin-kol.ts.
+ */
+---
+
+<section
+  id="adm-kol-section"
+  aria-label="Quản lý đối tác KOL"
+  class="adm-box adm-bar-emerald w-full max-w-none scroll-mt-24 bg-paper-2/85 space-y-5"
+>
+  <div class="adm-sec-bar">
+    <div class="min-w-0">
+      <h2 class="adm-sec-bar-title font-display">
+        🤝 <span class="lang-vi">1. Quản&nbsp;lý đối&nbsp;tác KOL &amp;&nbsp;Hoa&nbsp;hồng (Sheet&nbsp;21)</span>
+        <span class="lang-en">1. KOL &amp; Affiliate Partners (Sheet&nbsp;21)</span>
+      </h2>
+      <p class="mt-0.5 text-xs text-muted">
+        <span class="lang-vi">
+          Thêm, sửa, tạm&nbsp;dừng KOL; chép nhanh link giới&nbsp;thiệu, link theo mẫu&nbsp;áo, mã ưu&nbsp;đãi, link báo&nbsp;cáo và theo&nbsp;dõi đơn / hoa&nbsp;hồng.
+        </span>
+        <span class="lang-en">
+          Add, edit or pause KOL partners, copy referral links &amp; perks, and review clicks, orders and commissions.
+        </span>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span
+        id="kol-list-count"
+        class="rounded-full border border-emerald-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-emerald-300"
+      >
+        0 KOL
+      </span>
+      <button
+        id="kol-refresh-orders-btn"
+        type="button"
+        title="Tải lại số đơn và hoa hồng từ 500 đơn gần nhất"
+        class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent"
+      >
+        🔄 Cập&nbsp;nhật số&nbsp;đơn
+      </button>
+      <button
+        id="kol-add-btn"
+        type="button"
+        class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+      >
+        + Thêm KOL&nbsp;mới
+      </button>
+    </div>
+  </div>
+
+  <!-- 4 ô tổng quan nhanh (gọn trên 360px: 2x2; máy tính: 4 cột) -->
+  <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+    <div class="min-w-0 rounded-2xl border border-rule bg-paper/75 p-3 sm:p-3.5">
+      <p class="text-[11px] font-medium text-muted">🤝 KOL đang&nbsp;chạy</p>
+      <p id="kol-kpi-active" class="mt-1 font-display text-xl font-bold text-emerald-300 sm:text-2xl">0</p>
+      <p id="kol-kpi-paused" class="mt-0.5 text-[11px] text-muted">Tạm dừng: 0</p>
+    </div>
+    <div class="min-w-0 rounded-2xl border border-sky-400/40 bg-sky-500/8 p-3 sm:p-3.5">
+      <p class="text-[11px] font-medium text-sky-200">👆 Lượt bấm&nbsp;link</p>
+      <p id="kol-kpi-clicks" class="mt-1 font-mono text-xl font-extrabold text-sky-300 sm:text-2xl">—</p>
+      <p id="kol-kpi-clicks-30d" class="mt-0.5 text-[11px] text-muted">30 ngày gần nhất: —</p>
+    </div>
+    <div class="min-w-0 rounded-2xl border border-amber-400/40 bg-amber-400/8 p-3 sm:p-3.5">
+      <p class="text-[11px] font-medium text-amber-200">📦 Đơn qua&nbsp;KOL</p>
+      <p id="kol-kpi-orders" class="mt-1 font-display text-xl font-bold text-amber-300 sm:text-2xl">—</p>
+      <p class="mt-0.5 text-[11px] text-muted">Tính trên 500 đơn gần&nbsp;nhất</p>
+    </div>
+    <div class="min-w-0 rounded-2xl border border-purple-400/40 bg-purple-500/8 p-3 sm:p-3.5">
+      <p class="text-[11px] font-medium text-purple-200">💰 Tổng hoa&nbsp;hồng</p>
+      <p id="kol-kpi-commission" class="mt-1 font-mono text-lg font-extrabold text-purple-200 sm:text-xl">—</p>
+      <p id="kol-kpi-commission-sub" class="mt-0.5 text-[10.5px] leading-snug text-muted">Tạm tính / Đã duyệt / Đã trả</p>
+    </div>
+  </div>
+
+  <!-- Form Thêm / Sửa KOL (mở ngay tại chỗ khi bấm + Thêm hoặc ✏️ Sửa) -->
+  <div id="kol-form-box" class="adm-sub adm-bar-amber hidden bg-paper/80 space-y-4">
+    <div class="adm-sec-bar">
+      <div class="min-w-0">
+        <h3 id="kol-form-title" class="adm-sec-bar-title">➕ Thêm KOL&nbsp;mới</h3>
+        <p class="mt-0.5 text-[11px] text-muted">
+          Mã KOL gồm 3–15 chữ không&nbsp;dấu hoặc số, không bắt&nbsp;đầu bằng <code>ITSME</code>. Khi sửa sẽ khóa ô mã để giữ nguyên lịch&nbsp;sử đơn.
+        </p>
+      </div>
+      <button
+        id="kol-form-close-btn"
+        type="button"
+        class="cursor-pointer rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs font-semibold text-muted hover:border-accent hover:text-ink"
+      >
+        ✕ Đóng
+      </button>
+    </div>
+
+    <div
+      id="kol-form-error"
+      role="alert"
+      class="hidden rounded-xl border border-rose-500/55 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200"
+    ></div>
+
+    <form id="kol-form" class="space-y-4" novalidate>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="min-w-0">
+          <label for="kol-f-code" class="adm-label">Mã KOL <span class="text-rose-400">*</span></label>
+          <input
+            id="kol-f-code"
+            type="text"
+            maxlength="15"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="vd: MINHANH, LINH99..."
+            class="adm-input font-mono font-bold uppercase"
+          />
+          <p id="kol-f-code-hint" class="mt-1 text-[11px] text-muted">A–Z và 0–9, 3–15 ký tự, không bắt đầu ITSME.</p>
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-name" class="adm-label">Tên KOL <span class="text-rose-400">*</span></label>
+          <input
+            id="kol-f-name"
+            type="text"
+            maxlength="80"
+            placeholder="vd: Minh Anh, Review Áo Thun..."
+            class="adm-input"
+          />
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-status" class="adm-label">Trạng&nbsp;thái</label>
+          <select id="kol-f-status" class="adm-input">
+            <option value="Đang chạy">🟢 Đang chạy</option>
+            <option value="Tạm dừng">⏸️ Tạm dừng</option>
+          </select>
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-channel" class="adm-label">Kênh hoạt&nbsp;động</label>
+          <input
+            id="kol-f-channel"
+            type="text"
+            maxlength="200"
+            placeholder="vd: TikTok @minhanh, Facebook, YouTube..."
+            class="adm-input"
+          />
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-expires" class="adm-label">Ngày hết&nbsp;hạn (để trống = không giới&nbsp;hạn)</label>
+          <input id="kol-f-expires" type="date" class="adm-input font-mono" />
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-shopee" class="adm-label">Mã Shopee riêng (tùy&nbsp;chọn)</label>
+          <input
+            id="kol-f-shopee"
+            type="text"
+            maxlength="5"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="vd: MINH5"
+            class="adm-input font-mono font-bold uppercase"
+          />
+          <p id="kol-f-shopee-hint" class="mt-1 text-[11px] text-muted">Chữ không dấu và số, tối đa 5 ký tự.</p>
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-phone" class="adm-label">Số điện&nbsp;thoại</label>
+          <input
+            id="kol-f-phone"
+            type="tel"
+            maxlength="20"
+            autocomplete="off"
+            placeholder="09xx..."
+            class="adm-input font-mono"
+          />
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-email" class="adm-label">Email</label>
+          <input
+            id="kol-f-email"
+            type="email"
+            maxlength="120"
+            autocomplete="off"
+            placeholder="kol@example.com"
+            class="adm-input"
+          />
+        </div>
+
+        <div class="min-w-0">
+          <label for="kol-f-bank" class="adm-label">Tài khoản chuyển&nbsp;khoản</label>
+          <input
+            id="kol-f-bank"
+            type="text"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="vd: VCB 0123456789 - NGUYEN VAN A"
+            class="adm-input"
+          />
+        </div>
+
+        <div class="min-w-0 sm:col-span-2 lg:col-span-3">
+          <label for="kol-f-note" class="adm-label">Ghi chú nội&nbsp;bộ</label>
+          <textarea
+            id="kol-f-note"
+            rows="2"
+            maxlength="500"
+            placeholder="Ghi chú riêng cho shop (khách và KOL không thấy)..."
+            class="adm-input text-xs"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Khối mức riêng (để trống = theo mức chung ở Sheet 20) -->
+      <div class="adm-sub adm-bar-indigo bg-paper-2/75 space-y-3.5">
+        <div class="adm-sec-bar is-compact">
+          <div class="min-w-0">
+            <h4 class="adm-sec-bar-title">💎 Mức hoa&nbsp;hồng &amp;&nbsp;Ưu&nbsp;đãi riêng (để trống = theo mức&nbsp;chung)</h4>
+            <p class="mt-0.5 text-[11px] text-muted">
+              Chỉ điền ô nào muốn đặt khác với cài&nbsp;đặt chung trong tab <strong>⚙️ Cài&nbsp;đặt quy&nbsp;tắc</strong>. Xóa trắng ô để quay về mức&nbsp;chung.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="min-w-0">
+            <label for="kol-f-type" class="adm-label">Kiểu hoa&nbsp;hồng</label>
+            <select id="kol-f-type" class="adm-input text-xs"></select>
+          </div>
+
+          <div class="min-w-0">
+            <label for="kol-f-percent" class="adm-label">Mức % riêng</label>
+            <input
+              id="kol-f-percent"
+              type="text"
+              inputmode="decimal"
+              placeholder="Đang theo mức chung"
+              class="adm-input font-mono text-xs"
+            />
+            <p id="kol-f-percent-hint" class="mt-1 text-[11px] text-muted"></p>
+          </div>
+
+          <div class="min-w-0">
+            <label for="kol-f-pershirt" class="adm-label">Tiền mỗi áo riêng (VNĐ)</label>
+            <input
+              id="kol-f-pershirt"
+              type="text"
+              inputmode="numeric"
+              placeholder="Đang theo mức chung"
+              class="adm-input font-mono text-xs"
+            />
+            <p id="kol-f-pershirt-hint" class="mt-1 text-[11px] text-muted"></p>
+          </div>
+
+          <div class="min-w-0">
+            <label for="kol-f-holddays" class="adm-label">Số ngày chờ duyệt riêng</label>
+            <input
+              id="kol-f-holddays"
+              type="text"
+              inputmode="numeric"
+              placeholder="Đang theo mức chung"
+              class="adm-input font-mono text-xs"
+            />
+            <p id="kol-f-holddays-hint" class="mt-1 text-[11px] text-muted"></p>
+          </div>
+
+          <div class="min-w-0">
+            <label for="kol-f-kolmethod" class="adm-label">Tính đơn sàn Shopee / TikTok</label>
+            <select id="kol-f-kolmethod" class="adm-input text-xs"></select>
+          </div>
+
+          <div class="min-w-0">
+            <label for="kol-f-perkvi" class="adm-label">Ưu đãi cho fan (Tiếng&nbsp;Việt)</label>
+            <input
+              id="kol-f-perkvi"
+              type="text"
+              maxlength="500"
+              placeholder="Đang theo mức chung"
+              class="adm-input text-xs"
+            />
+            <p id="kol-f-perkvi-hint" class="mt-1 text-[11px] text-muted"></p>
+          </div>
+
+          <div class="min-w-0 sm:col-span-2 lg:col-span-3">
+            <label for="kol-f-perken" class="adm-label">Ưu đãi cho fan (Tiếng&nbsp;Anh)</label>
+            <input
+              id="kol-f-perken"
+              type="text"
+              maxlength="500"
+              placeholder="Đang theo mức chung"
+              class="adm-input text-xs"
+            />
+            <p id="kol-f-perken-hint" class="mt-1 text-[11px] text-muted"></p>
+          </div>
+
+          <div class="min-w-0 sm:col-span-2 lg:col-span-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="adm-label !mb-0">Bảng bậc thang hoa&nbsp;hồng riêng</label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="kol-f-tiers-add-btn"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent hover:bg-accent hover:text-paper"
+                >
+                  + Đặt bậc thang riêng
+                </button>
+                <button
+                  id="kol-f-tiers-clear-btn"
+                  type="button"
+                  class="hidden cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-amber-400 hover:text-amber-300"
+                >
+                  ↺ Về bậc thang chung
+                </button>
+              </div>
+            </div>
+            <div id="kol-f-tiers-wrap" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <p class="text-[11px] text-muted">
+          🔒 SĐT và tài&nbsp;khoản ngân&nbsp;hàng của KOL chỉ lưu trên Google&nbsp;Sheet, không cất xuống bộ&nbsp;nhớ máy.
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="kol-form-cancel-btn"
+            type="button"
+            class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-xs font-semibold text-ink hover:border-accent"
+          >
+            Hủy
+          </button>
+          <button
+            id="kol-form-submit-btn"
+            type="submit"
+            class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 px-5 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            💾 Lưu hồ&nbsp;sơ KOL
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Khung hiển thị tạm 1 lần nếu trình duyệt chặn tự chép link báo cáo (tự xóa sạch khi đóng, không lưu) -->
+  <div
+    id="kol-token-strip"
+    role="status"
+    class="adm-strip adm-bar-rose hidden flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <div class="min-w-0 flex-1 space-y-1">
+      <p id="kol-token-strip-title" class="adm-sec-bar-title">🔑 Link báo&nbsp;cáo mới (chỉ hiện 1&nbsp;lần, trang báo&nbsp;cáo sắp&nbsp;mở)</p>
+      <input
+        id="kol-token-strip-input"
+        type="text"
+        readonly
+        class="w-full min-w-0 rounded-lg border border-rose-400/50 bg-paper px-2.5 py-1.5 font-mono text-xs text-ink focus:outline-none"
+      />
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+      <button
+        id="kol-token-strip-copy"
+        type="button"
+        class="cursor-pointer rounded-full border border-rose-400/60 bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
+      >
+        📋 Chép ngay
+      </button>
+      <button
+        id="kol-token-strip-close"
+        type="button"
+        class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+      >
+        ✕ Đóng
+      </button>
+    </div>
+  </div>
+
+  <!-- Danh sách KOL + Thanh lọc + Ô gõ mã áo cho link theo mẫu -->
+  <div class="adm-sub adm-bar-sky bg-paper/70 space-y-3.5">
+    <div class="adm-sec-bar is-compact">
+      <div class="min-w-0">
+        <h3 class="adm-sec-bar-title">📋 Danh&nbsp;sách KOL &amp;&nbsp;Chép nhanh 1&nbsp;chạm</h3>
+        <p class="mt-0.5 text-[11px] text-muted">
+          <span id="kol-orders-note">Số đơn và hoa hồng tính trên 500 đơn gần nhất (bỏ đơn Đã hủy và Chờ xác nhận).</span>
+          <span class="mx-1 text-muted/50">•</span>
+          <span>Trang báo&nbsp;cáo <code>/kol</code> sắp&nbsp;mở.</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+      <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center flex-1 min-w-0">
+        <input
+          id="kol-search-input"
+          type="search"
+          placeholder="🔍 Tìm tên, mã KOL, kênh, SĐT, mã Shopee..."
+          class="w-full min-w-0 rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:max-w-xs"
+        />
+        <select
+          id="kol-filter-status"
+          class="w-full rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none sm:w-auto"
+        >
+          <option value="all">Tất cả trạng thái</option>
+          <option value="active">🟢 Đang chạy</option>
+          <option value="paused">⏸️ Tạm dừng</option>
+          <option value="expired">⏰ Đã hết hạn</option>
+        </select>
+      </div>
+
+      <!-- Một ô gõ mã áo dùng chung cho nút "Link theo mẫu /r/<mã>/<mã áo>" -->
+      <div class="flex flex-wrap items-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/8 px-3 py-1.5">
+        <label for="kol-shirt-code-input" class="text-[11px] font-semibold text-sky-200 whitespace-nowrap">
+          👕 Mã áo gắn&nbsp;link:
+        </label>
+        <input
+          id="kol-shirt-code-input"
+          type="text"
+          maxlength="40"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="vd: 51"
+          class="w-28 min-w-0 rounded-lg border border-rule bg-paper px-2.5 py-1 font-mono text-xs font-bold uppercase text-ink placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-muted/70 focus:border-accent focus:outline-none"
+        />
+      </div>
+    </div>
+
+    <div id="kol-list-wrap" class="space-y-3"></div>
+  </div>
+</section>

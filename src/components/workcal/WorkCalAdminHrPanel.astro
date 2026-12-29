@@ -18,9 +18,13 @@ const tips = {
     'Trực ca: máy xếp lịch bình thường. Không trực ca: không bao giờ xếp. Chỉ trực ca khi lịch bị thiếu nhân sự: chỉ xếp khi không còn ai khác, dùng cho quản lý đặc biệt.',
     'On shifts: scheduled normally. No shifts: never scheduled. Only when short-staffed: scheduled only when nobody else is available.',
   ],
+  quyenWeb: [
+    'Quyền của nhân sự khi dùng trang web này, tính cộng dồn từ thấp lên cao. Đăng ký nghỉ & xem lịch (mặc định): làm việc quầy, xem lịch và tự đăng ký nghỉ. Xem báo cáo: thêm quyền xem báo cáo, thống kê. Sửa & xếp lịch: thêm quyền xếp lịch, duyệt nghỉ, đổi ca. Không làm đổi quyền ở công cụ Google cũ.',
+    'Web permission on this site, cumulative. Leave & schedule (default): counter work, view schedule and submit leave. View reports: also view reports. Edit & schedule: also build schedules and approve leave. Separate from the legacy Google tool role.',
+  ],
   quyen: [
-    'Nhân viên: làm việc ở trang quầy và đăng ký nghỉ. Quản lý quầy, Quản lý cao cấp: thêm quyền xem báo cáo ở công cụ Google. Trang quản trị này vẫn chỉ mở bằng mật khẩu Admin.',
-    'Staff: counter work and leave requests. Counter manager and Senior manager: can also see reports in the Google tool. This admin page still needs the Admin password.',
+    'Chỉ dùng cho công cụ Google Sheet cũ (Nhân viên, Quản lý quầy, Quản lý cao cấp). Không ảnh hưởng đến quyền trên web này — muốn cấp quyền trên web hãy chỉnh ở ô "Quyền trên web" bên cạnh hoặc khối Phân quyền nhân viên ở trên.',
+    'Used only in the legacy Google Sheet tool (Staff, Counter manager, Senior manager). Does not control web access here; use "Web permission" next to it or the Permissions block above.',
   ],
   hardNote: ['Do bạn quy định, ví dụ: chuyên ca sáng. Mọi người xem được ở trang quầy, nhân sự không tự sửa được.', 'Set by you, for example: mornings only. Visible at the counter; staff cannot change it.'],
   extraNote: ['Nhân sự tự điền ở trang quầy để báo mọi người. Bạn sửa ở đây sẽ thay ghi chú đó.', 'Written by staff at the counter. Editing it here replaces their note.'],
@@ -80,27 +84,40 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
             </div>
           ))
         }
-        <div class="min-w-0">
-          <div class={labelClass}>
-            <label for="wh-cheDoTrucCa">Chế độ trực ca</label>
-            <AdminTooltip align="left" vi={tips.cheDoTrucCa[0]} en={tips.cheDoTrucCa[1]} />
+        <div class="grid min-w-0 gap-x-4 gap-y-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3 xl:col-span-4">
+          <div class="min-w-0">
+            <div class={labelClass}>
+              <label for="wh-cheDoTrucCa">Chế độ trực ca</label>
+              <AdminTooltip align="left" vi={tips.cheDoTrucCa[0]} en={tips.cheDoTrucCa[1]} />
+            </div>
+            <select id="wh-cheDoTrucCa" name="cheDoTrucCa" class={inputClass}>
+              <option>Trực ca</option>
+              <option>Không trực ca</option>
+              <option>Chỉ trực ca khi lịch bị thiếu nhân sự</option>
+            </select>
           </div>
-          <select id="wh-cheDoTrucCa" name="cheDoTrucCa" class={inputClass}>
-            <option>Trực ca</option>
-            <option>Không trực ca</option>
-            <option>Chỉ trực ca khi lịch bị thiếu nhân sự</option>
-          </select>
-        </div>
-        <div class="min-w-0">
-          <div class={labelClass}>
-            <label for="wh-quyen">Quyền hạn</label>
-            <AdminTooltip align="left" vi={tips.quyen[0]} en={tips.quyen[1]} />
+          <div class="min-w-0">
+            <div class={labelClass}>
+              <label for="wh-quyenWeb">Quyền trên web</label>
+              <AdminTooltip align="left" vi={tips.quyenWeb[0]} en={tips.quyenWeb[1]} />
+            </div>
+            <select id="wh-quyenWeb" name="quyenWeb" class={inputClass}>
+              <option value="DANG_KY">Đăng ký nghỉ &amp; xem lịch</option>
+              <option value="XEM_BAO_CAO">Xem báo cáo</option>
+              <option value="SUA_LICH">Sửa &amp; xếp lịch</option>
+            </select>
           </div>
-          <select id="wh-quyen" name="quyen" class={inputClass}>
-            <option value="STAFF">Nhân viên</option>
-            <option value="QL">Quản lý quầy</option>
-            <option value="SENIOR_ADMIN">Quản lý cao cấp</option>
-          </select>
+          <div class="min-w-0">
+            <div class={labelClass}>
+              <label for="wh-quyen">Quyền ở công cụ Google cũ</label>
+              <AdminTooltip align="left" vi={tips.quyen[0]} en={tips.quyen[1]} />
+            </div>
+            <select id="wh-quyen" name="quyen" class={inputClass}>
+              <option value="STAFF">Nhân viên</option>
+              <option value="QL">Quản lý quầy</option>
+              <option value="SENIOR_ADMIN">Quản lý cao cấp</option>
+            </select>
+          </div>
         </div>
         <div class="min-w-0 sm:col-span-2">
           <div class={labelClass}>
@@ -135,7 +152,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
   <div class="hidden gap-3 px-3 pb-2 text-xs font-semibold xl:grid xl:grid-cols-[1.2fr_1.3fr_1.2fr_1fr_1.6fr_17rem]">
     <p>Nhân sự</p>
     <p>Liên hệ</p>
-    <p>Trực ca &amp; quyền <AdminTooltip vi={`${tips.cheDoTrucCa[0]} ${tips.quyen[0]}`} en={`${tips.cheDoTrucCa[1]} ${tips.quyen[1]}`} /></p>
+    <p>Trực ca &amp; quyền <AdminTooltip vi={`${tips.cheDoTrucCa[0]} Quyền trên web: ${tips.quyenWeb[0]} Quyền ở công cụ Google cũ: ${tips.quyen[0]}`} en={`${tips.cheDoTrucCa[1]} Web permission: ${tips.quyenWeb[1]} Legacy Google role: ${tips.quyen[1]}`} /></p>
     <p>
       Mật khẩu riêng
       <AdminTooltip
@@ -178,14 +195,17 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     PASSWORD_EVENT,
     ROLE_LABELS,
     StaffWriteError,
+    WEB_LEVEL_LABELS,
     findStaff,
     isStaffBusy,
+    normalizeWebLevel,
     onStaff,
     refreshStaff,
     sameField,
     staffState,
     writeStaff,
     type StaffProfile,
+    type WebLevel,
   } from '../../utils/workcal/admin-staff';
   import { trackChanges } from '../../utils/workcal-dirty-guard';
   import { plain } from '../../utils/workcal/page-store';
@@ -243,10 +263,11 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       return sayForm(`${editing.id ? `Hồ sơ của ${editing.name}` : 'Nhân sự mới'} đang nhập dở. Lưu hoặc bấm Bỏ trước khi mở hồ sơ khác.`, 'warn');
     }
     if (!editing || editing.id !== (staff?.staffId ?? '') || !changedFields().length) {
-      FIELDS.forEach((f) => setField(f, String((staff as any)?.[f] ?? '')));
+      FIELDS.forEach((f) => setField(f, f === 'quyenWeb' ? normalizeWebLevel(staff?.quyenWeb) : String((staff as any)?.[f] ?? '')));
       if (!staff) {
         setField('cheDoTrucCa', 'Trực ca');
         setField('quyen', 'STAFF');
+        setField('quyenWeb', 'DANG_KY');
       }
       (field('dob') as HTMLInputElement).max = todayIso();
       editing = { id: staff?.staffId ?? '', name: staff?.tenHienThi ?? '', initial: {} };
@@ -428,13 +449,27 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
   const heading = (s: StaffProfile) =>
     el('div', 'min-w-0', el('h4', 'break-words text-base font-bold', s.tenHienThi || s.hoTen), el('p', 'break-words', s.hoTen), line('Vị trí', s.viTri), line('Sinh', showDay(s.dob)));
 
+  const webLevelTone = (level: WebLevel) =>
+    level === 'SUA_LICH' ? 'border-amber-500/60 bg-amber-400/15' : level === 'XEM_BAO_CAO' ? 'border-sky-500/60 bg-sky-500/15' : 'border-rule';
+
   function activeRow(s: StaffProfile) {
+    const webLevel = normalizeWebLevel(s.quyenWeb);
     const row = el(
       'article',
       'grid min-w-0 gap-3 rounded-xl border border-rule bg-paper p-3 text-sm sm:grid-cols-2 xl:grid-cols-[1.2fr_1.3fr_1.2fr_1fr_1.6fr_17rem]',
       heading(s),
       el('div', 'min-w-0', line('SĐT', s.phone), line('Email', s.email)),
-      el('div', 'min-w-0 space-y-1', el('p', '', s.cheDoTrucCa || 'Trực ca'), badge(ROLE_LABELS[s.quyen] || 'Nhân viên', s.quyen && s.quyen !== 'STAFF' ? 'border-purple-500/60 bg-purple-500/15' : 'border-rule')),
+      el(
+        'div',
+        'min-w-0 space-y-1',
+        el('p', '', s.cheDoTrucCa || 'Trực ca'),
+        el(
+          'div',
+          'flex flex-wrap gap-1',
+          badge(`🔑 ${WEB_LEVEL_LABELS[webLevel]}`, webLevelTone(webLevel)),
+          badge(`Google cũ: ${ROLE_LABELS[s.quyen] || 'Nhân viên'}`, s.quyen && s.quyen !== 'STAFF' ? 'border-purple-500/60 bg-purple-500/15' : 'border-rule'),
+        ),
+      ),
       el(
         'div',
         'min-w-0 space-y-1',
@@ -460,7 +495,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       'article',
       'min-w-0 space-y-2 rounded-xl border border-rule bg-paper p-3 text-sm',
       heading(s),
-      el('div', '', line('SĐT', s.phone), line('Email', s.email), line('Quyền cũ', ROLE_LABELS[s.quyen] || 'Nhân viên')),
+      el('div', '', line('SĐT', s.phone), line('Email', s.email), line('Quyền trên web', WEB_LEVEL_LABELS[normalizeWebLevel(s.quyenWeb)]), line('Quyền Google cũ', ROLE_LABELS[s.quyen] || 'Nhân viên')),
       el('div', '', line('Ghi chú cứng', s.hardNote, 'whitespace-pre-line'), line('Ghi chú phụ', s.extraNote, 'whitespace-pre-line')),
       el('div', '', line('Ngày nghỉ', showDay(s.leftAt.slice(0, 10))), line('Lý do', s.leftReason)),
       el('div', 'flex flex-wrap gap-1.5', writeBtn('↩️ Khôi phục làm việc lại', 'restore', () => void restore(s)), auditBtn(s)),

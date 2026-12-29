@@ -4,6 +4,7 @@
  * Tự tải lần đầu khi khung hiện ra. Khung danh sách nhân sự mở sẵn 1 người bằng sự kiện AUDIT_EVENT.
  */
 import AdminTooltip from '../AdminTooltip.astro';
+import { SHOW_ORDER_ENTRY } from '../../config/counter-features';
 import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
 
 const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
@@ -16,8 +17,16 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
         📜 Nhật&nbsp;ký làm&nbsp;việc của từng thành&nbsp;viên
         <AdminTooltip
           align="left"
-          vi="Ghi lại ai đã đổi voucher, tặng quà, lên đơn, nhận cọc, đăng ký nghỉ, xếp lịch, duyệt nghỉ, sửa hồ sơ, đổi mật khẩu trên web. Ở quầy chung, việc nào chưa xác nhận tên thì ghi là quầy chung. Chỉ xem, không sửa hay xóa được."
-          en="Who redeemed vouchers, gave gifts, created orders, took deposits, asked for leave, changed the schedule, edited profiles or changed passwords. Work done at the shared counter without a confirmed name is logged as the shared counter. Read only."
+          vi={
+            SHOW_ORDER_ENTRY
+              ? 'Ghi lại ai đã đổi voucher, tặng quà, lên đơn, nhận cọc, đăng ký nghỉ, xếp lịch, duyệt nghỉ, sửa hồ sơ, đổi mật khẩu trên web. Ở quầy chung, việc nào chưa xác nhận tên thì ghi là quầy chung. Chỉ xem, không sửa hay xóa được.'
+              : 'Ghi lại ai đã đổi voucher, tặng quà, lên đơn, đăng ký nghỉ, xếp lịch, duyệt nghỉ, sửa hồ sơ, đổi mật khẩu trên web. Ở quầy chung, việc nào chưa xác nhận tên thì ghi là quầy chung. Chỉ xem, không sửa hay xóa được.'
+          }
+          en={
+            SHOW_ORDER_ENTRY
+              ? 'Who redeemed vouchers, gave gifts, created orders, took deposits, asked for leave, changed the schedule, edited profiles or changed passwords. Work done at the shared counter without a confirmed name is logged as the shared counter. Read only.'
+              : 'Who redeemed vouchers, gave gifts, created orders, asked for leave, changed the schedule, edited profiles or changed passwords. Work done at the shared counter without a confirmed name is logged as the shared counter. Read only.'
+          }
         />
       </h2>
       <p class="text-xs text-muted">Việc mới nhất nằm trên&nbsp;cùng.</p>
@@ -34,7 +43,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       <select id="wa-group" class={inputClass}>
         <option value="">Tất cả</option>
         <option value="gift">Voucher, quà tặng, quà khảo sát</option>
-        <option value="order">Đơn hàng, đặt cọc</option>
+        <option value="order">{SHOW_ORDER_ENTRY ? 'Đơn hàng, đặt cọc' : 'Đơn hàng'}</option>
         <option value="customer">Thông tin khách hàng</option>
         <option value="leave">Đăng ký nghỉ</option>
         <option value="schedule">Xếp lịch, duyệt nghỉ, chốt công</option>

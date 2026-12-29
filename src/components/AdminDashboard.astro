@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import AdminKolPanel from './AdminKolPanel.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
 import AdminRulesPanel from './AdminRulesPanel.astro';
@@ -13,6 +14,7 @@ import {
   DEFAULT_SEO_COLLECTIONS,
   DEFAULT_EMAIL_TEMPLATES,
 } from '../config/site';
+import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 import { STYLE_GROUPS } from '../data/styles';
 import { maskedClass } from '../utils/masked-input';
 import { sortGalleryNewestFirst } from '../utils/sort';
@@ -423,10 +425,23 @@ const catalogItems = sortGalleryNewestFirst(
         <div class="adm-tab-group adm-bar-emerald">
           <p class="adm-tab-group-label"><span class="lang-vi">Khách hàng &amp; Thống kê</span><span class="lang-en">Customers &amp; Analytics</span></p>
           <div class="adm-tab-group-row">
-            <button type="button" data-adm-tab="customers" title="Tra cứu khách hàng 1 chạm, Thêm khách hàng mới, Đơn hàng & Đặt cọc (gửi Email xác nhận cọc, thu đủ) và Danh sách tổng KH CRM" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-              👥 <span class="lang-vi">Khách hàng &amp; Đặt cọc</span><span class="lang-en">Customers &amp; Deposits</span>
+            <button
+              type="button"
+              data-adm-tab="customers"
+              title={
+                SHOW_ORDER_ENTRY
+                  ? 'Tra cứu khách hàng 1 chạm, Thêm khách hàng mới, Đơn hàng & Đặt cọc (gửi Email xác nhận cọc, thu đủ) và Danh sách tổng KH CRM'
+                  : 'Tra cứu khách hàng 1 chạm, Thêm khách hàng mới, ghi chú khiếu nại, quà tặng và Danh sách tổng KH CRM'
+              }
+              class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm"
+            >
+              👥 <span class="lang-vi">{SHOW_ORDER_ENTRY ? 'Khách hàng & Đặt cọc' : 'Khách hàng'}</span><span class="lang-en">{SHOW_ORDER_ENTRY ? 'Customers & Deposits' : 'Customers'}</span>
               <span id="adm-tab-cust-count" title="Tổng số khách hàng" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
-              <span title="Số đơn hàng còn tiền phải thu" class="ml-1 rounded-full bg-sky-400/25 px-1.5 py-0.2 text-[10px] font-bold text-sky-300">📦 <span id="adm-tab-orders-count">0</span></span>
+              <span
+                hidden={!SHOW_ORDER_ENTRY}
+                title="Số đơn hàng còn tiền phải thu"
+                class:list={['ml-1 rounded-full bg-sky-400/25 px-1.5 py-0.2 text-[10px] font-bold text-sky-300', !SHOW_ORDER_ENTRY && 'hidden']}
+              >📦 <span id="adm-tab-orders-count">0</span></span>
             </button>
             <button type="button" data-adm-tab="insights" title="Xem lượt xem Web, mẫu áo HOT nhất, từ khóa khách tìm thiếu và tạo link đo nguồn UTM" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
               📈 <span class="lang-vi">Thống kê &amp; AI</span><span class="lang-en">Analytics &amp; AI</span>
@@ -2012,7 +2027,7 @@ const catalogItems = sortGalleryNewestFirst(
                     <button id="em-send-bday-today-btn" type="button" class="cursor-pointer rounded-full border border-purple-400/60 bg-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:bg-purple-500/35" title="Gửi ngay cho khách có ngày sinh hôm nay (bỏ qua người đã nhận trong năm nay)">🎂 Gửi SN hôm nay</button>
                   </td>
                 </tr>
-                <tr class="bg-sky-500/5">
+                <tr hidden={!SHOW_ORDER_ENTRY} class:list={['bg-sky-500/5', !SHOW_ORDER_ENTRY && 'hidden']}>
                   <td class="px-3.5 py-3 font-semibold text-sky-300">
                     6. 📦 Xác nhận Đặt cọc Đơn hàng (Tiếng Việt)
                   </td>
@@ -2041,7 +2056,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <button type="button" data-em-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">3. 🏆 Trúng giải (VI)</button>
                 <button type="button" data-em-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">4. 🎁 Khảo sát (VI)</button>
                 <button type="button" data-em-tab="birthdayVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">5. 🎂 Sinh nhật (VI)</button>
-                <button type="button" data-em-tab="orderDepositVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">6. 📦 Đặt cọc đơn (VI)</button>
+                <button type="button" data-em-tab="orderDepositVi" hidden={!SHOW_ORDER_ENTRY} class:list={['adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold', !SHOW_ORDER_ENTRY && 'hidden']}>6. 📦 Đặt cọc đơn (VI)</button>
               </div>
               <button
                 id="em-preview-active-btn"
@@ -2096,7 +2111,9 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="text-emerald-300">(Khảo sát: <code>&#123;campaignName&#125;</code> <code>&#123;giftValidityText&#125;</code> <code>&#123;replyMessage&#125;</code>)</span>
               <span class="text-amber-300">(Trúng giải: <code>&#123;rank&#125;</code> <code>&#123;prize&#125;</code> <code>&#123;drawDate&#125;</code> <code>&#123;deadline&#125;</code>)</span>
               <span class="text-purple-300">(Sinh nhật: <code>&#123;dob&#125;</code> <code>&#123;birthMonth&#125;</code>)</span>
-              <span class="text-sky-300">(Đặt cọc đơn: <code>&#123;orderId&#125;</code> <code>&#123;totalAmount&#125;</code> <code>&#123;depositAmount&#125;</code> <code>&#123;remainingAmount&#125;</code> <code>&#123;dueDate&#125;</code>)</span>
+              {SHOW_ORDER_ENTRY && (
+                <span class="text-sky-300">(Đặt cọc đơn: <code>&#123;orderId&#125;</code> <code>&#123;totalAmount&#125;</code> <code>&#123;depositAmount&#125;</code> <code>&#123;remainingAmount&#125;</code> <code>&#123;dueDate&#125;</code>)</span>
+              )}
             </div>
           </div>
 
@@ -2750,6 +2767,7 @@ const catalogItems = sortGalleryNewestFirst(
 
       <!-- ==================== TAB 3B: FLOATING AFFILIATE / KOL / SHOPEE / TIKTOK (SHEET 07) ==================== -->
       <div data-adm-panel="promos" class="hidden space-y-8">
+        <AdminKolPanel />
         <div class="rounded-xl border border-accent/35 bg-accent/8 px-4 py-3 text-xs leading-relaxed text-muted space-y-1.5">
           <p class="font-bold text-ink">💡 Công dụng &amp; Cách hiển thị của Tab "Link KOL / Shopee":</p>
           <ul class="list-disc pl-5 space-y-0.5">
@@ -3318,7 +3336,9 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
 
         <!-- ORDERS & DEPOSITS (SHEET 16) -->
-        <AdminOrdersPanel />
+        <div hidden={!SHOW_ORDER_ENTRY} class:list={[!SHOW_ORDER_ENTRY && 'hidden']}>
+          <AdminOrdersPanel />
+        </div>
 
         <!-- FULL MASTER CRM CUSTOMER TABLE -->
         <section
@@ -3332,7 +3352,11 @@ const catalogItems = sortGalleryNewestFirst(
                 👥 Danh&nbsp;sách Tổng Khách&nbsp;hàng (CRM)
               </h2>
               <p class="mt-0.5 text-[11px] text-muted">
-                Bảng tổng&nbsp;hợp 100% khách hàng (Đơn đặt&nbsp;cọc, Mua tại quầy, Khảo&nbsp;sát &amp;&nbsp;Bốc&nbsp;thăm) — lọc trạng&nbsp;thái, trao quà trực&nbsp;tiếp &amp; xuất Excel.
+                {SHOW_ORDER_ENTRY ? (
+                  <>Bảng tổng&nbsp;hợp 100% khách hàng (Đơn đặt&nbsp;cọc, Mua tại quầy, Khảo&nbsp;sát &amp;&nbsp;Bốc&nbsp;thăm) — lọc trạng&nbsp;thái, trao quà trực&nbsp;tiếp &amp; xuất Excel.</>
+                ) : (
+                  <>Bảng tổng&nbsp;hợp 100% khách hàng (Hồ&nbsp;sơ tại quầy, Khảo&nbsp;sát &amp;&nbsp;Bốc&nbsp;thăm) — lọc trạng&nbsp;thái, trao quà trực&nbsp;tiếp &amp; xuất Excel.</>
+                )}
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -3365,13 +3389,21 @@ const catalogItems = sortGalleryNewestFirst(
               <input
                 id="cust-search-input"
                 type="text"
-                placeholder="Lọc bảng tổng: SĐT, 4–5 số cuối, Họ tên, Email, Mã KH hoặc Mã đơn..."
+                placeholder={
+                  SHOW_ORDER_ENTRY
+                    ? 'Lọc bảng tổng: SĐT, 4–5 số cuối, Họ tên, Email, Mã KH hoặc Mã đơn...'
+                    : 'Lọc bảng tổng: SĐT, 4–5 số cuối, Họ tên, Email hoặc Mã KH...'
+                }
                 class="w-full max-w-md rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
               />
               <select id="cust-filter-select" class="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none">
                 <option value="all">Tất cả | All</option>
-                <option value="has_orders">📦 Có đơn đặt hàng</option>
-                <option value="has_deposit_due">💰 Đang đặt cọc (còn tiền thu)</option>
+                {SHOW_ORDER_ENTRY && (
+                  <>
+                    <option value="has_orders">📦 Có đơn đặt hàng</option>
+                    <option value="has_deposit_due">💰 Đang đặt cọc (còn tiền thu)</option>
+                  </>
+                )}
                 <option value="active">Còn hạn quay năm nay | Active</option>
                 <option value="expired">Hết hạn năm cũ (cần ĐK lại) | Expired</option>
                 <option value="winner">🏆 Đã trúng giải | Winners</option>
@@ -4487,7 +4519,7 @@ const catalogItems = sortGalleryNewestFirst(
           <button type="button" data-em-modal-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">3. 🏆 Trúng thưởng (VI)</button>
           <button type="button" data-em-modal-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">4. 🎁 Khảo sát &amp; Quà tặng (VI)</button>
           <button type="button" data-em-modal-tab="birthdayVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">5. 🎂 Sinh nhật Khách hàng (VI)</button>
-          <button type="button" data-em-modal-tab="orderDepositVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">6. 📦 Đặt cọc Đơn hàng (VI)</button>
+          <button type="button" data-em-modal-tab="orderDepositVi" hidden={!SHOW_ORDER_ENTRY} class:list={['adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold', !SHOW_ORDER_ENTRY && 'hidden']}>6. 📦 Đặt cọc Đơn hàng (VI)</button>
         </div>
         <span class="text-[11px] text-muted">
           💡 Hỗ trợ gắn link ảnh đã tải lên <strong class="text-ink">Cloudflare R2</strong>, <strong class="text-ink">Google Drive</strong>, <strong class="text-ink">Cloudinary</strong>
@@ -4652,6 +4684,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { findStyleMeta } from '../data/styles';
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
+  import { mountAdminKol } from '../utils/admin-kol';
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
   import { SHOW_ORDER_ENTRY } from '../config/counter-features';
   import { formatVnRuleNumber, mountAdminRules, parseVnRuleNumber } from '../utils/admin-rules';
@@ -4782,9 +4815,11 @@ const catalogItems = sortGalleryNewestFirst(
 
     function saveAdminStateCache(fullState: any) {
       try {
+        const safeState = fullState && typeof fullState === 'object' ? { ...fullState } : fullState;
+        if (safeState && typeof safeState === 'object') delete safeState.kols;
         sessionStorage.setItem(
           ADMIN_STATE_CACHE_KEY,
-          JSON.stringify({ savedAt: Date.now(), state: fullState }),
+          JSON.stringify({ savedAt: Date.now(), state: safeState }),
         );
       } catch {}
     }
@@ -5154,6 +5189,7 @@ const catalogItems = sortGalleryNewestFirst(
       sessionStorage.removeItem(ADMIN_STATE_CACHE_KEY);
       clearWorkcalAccess();
       stopPcAutoPoll();
+      kolPanel.reset();
       dashboard.classList.add('hidden');
       loginScreen.classList.remove('hidden');
       pwInput.value = '';
@@ -5169,6 +5205,9 @@ const catalogItems = sortGalleryNewestFirst(
       });
       if (tabName === 'customers' && state?.survey) {
         renderSurveyAdminTab();
+      }
+      if (tabName === 'promos') {
+        kolPanel.onTabOpen();
       }
     }
 
@@ -5243,6 +5282,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderSurveyAdminTab();
       ordersPanel.render(state.orders, state.orderStats);
       rulesPanel.render(state.bizRulesAdmin);
+      kolPanel.render(state.kols, state.bizRulesAdmin, state.kolClicks);
       printStudio.render(state.customPrintStudio); // before the pins: their pictures come from it
       renderPinnedPanel();
       renderStorageAndStudioPanel();
@@ -7215,6 +7255,16 @@ const catalogItems = sortGalleryNewestFirst(
       onStale: () => refreshStateFromServer(true),
     });
 
+    const kolPanel = mountAdminKol({
+      apiPost,
+      toast,
+      onKolsSynced(nextKols) {
+        if (!state) return;
+        state.kols = nextKols;
+        saveAdminStateCache(state);
+      },
+    });
+
     const rulesPanel = mountAdminRules({
       apiPost,
       toast,
@@ -7222,6 +7272,7 @@ const catalogItems = sortGalleryNewestFirst(
         if (!state) return;
         state.bizRulesAdmin = nextRulesAdmin;
         saveAdminStateCache(state);
+        kolPanel.render(state.kols, state.bizRulesAdmin, state.kolClicks);
         renderAnalyticsAndHealth();
         if (pubChanged) {
           clearPublicSiteCaches();
@@ -9816,7 +9867,11 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="font-display text-xl font-extrabold text-emerald-300">${formatVnRuleNumber(revenue)}đ</span>
             </div>
             <p class="mt-1 text-[11px] leading-relaxed text-muted">
-              Gồm <strong>${formatVnRuleNumber(completedOrders)} đơn</strong> (đơn mua nhanh tại quầy + đơn đã thanh toán đủ &amp; giao; <strong>không cộng tiền cọc đang giữ</strong>).
+              ${
+                SHOW_ORDER_ENTRY
+                  ? `Gồm <strong>${formatVnRuleNumber(completedOrders)} đơn</strong> (đơn mua nhanh tại quầy + đơn đã thanh toán đủ &amp; giao; <strong>không cộng tiền cọc đang giữ</strong>).`
+                  : `Gồm <strong>${formatVnRuleNumber(completedOrders)} đơn</strong> đã ghi nhận hoàn thành trên hệ thống.`
+              }
             </p>
           `;
         }
@@ -11199,7 +11254,7 @@ const catalogItems = sortGalleryNewestFirst(
           const ordDep = Math.max(0, Number(prof?.totalDeposited ?? 0) || 0);
           const ordRem = Math.max(0, Number(prof?.totalRemainingBalance ?? 0) || 0);
           const ordSummaryHtml =
-            ordCount > 0
+            SHOW_ORDER_ENTRY && ordCount > 0
               ? `<div class="mt-1 rounded-lg border ${ordRem > 0 ? 'border-amber-400/45 bg-amber-400/8' : 'border-sky-400/35 bg-sky-500/8'} px-2 py-1 space-y-0.5 text-[10.5px]">
                   <div class="font-mono font-bold text-sky-300">📦 ${ordCount} đơn đặt • Tổng ${esc(formatVndOrder(ordTotal))}</div>
                   <div class="font-mono ${ordRem > 0 ? 'text-amber-300 font-bold' : 'text-emerald-300'}">💵 Đã cọc/thu: ${esc(formatVndOrder(ordDep))}${ordRem > 0 ? ` • Còn thu: ${esc(formatVndOrder(ordRem))}` : ' • ✅ Đã đủ'}</div>
@@ -11213,7 +11268,7 @@ const catalogItems = sortGalleryNewestFirst(
                 </div>`
               : '';
           const crmMetaHtml =
-            crmItems > 0 || crmSpent > 0 || ordCount > 0 || prof?.address || prof?.complaintNote
+            crmItems > 0 || crmSpent > 0 || (SHOW_ORDER_ENTRY && ordCount > 0) || prof?.address || prof?.complaintNote
               ? `<div class="mt-1 space-y-0.5 text-[10.5px]">
                   ${crmItems > 0 || crmSpent > 0 ? `<div class="font-mono font-bold text-emerald-300">🛍️ Quầy: ${crmItems} SP • ${Math.round(crmSpent).toLocaleString('vi-VN')} đ</div>` : ''}
                   ${ordSummaryHtml}
