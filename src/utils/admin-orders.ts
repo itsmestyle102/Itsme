@@ -49,6 +49,7 @@ export interface OrderStats {
   pendingBalanceCount: number;
   completedCount: number;
   cancelledCount: number;
+  awaitingCount?: number;
   totalValue: number;
   totalDeposited: number;
   totalRemaining: number;
@@ -112,6 +113,9 @@ function statusPillHtml(o: OrderRecord): string {
   if (status === 'Đang thiết kế / In') {
     return '<span class="inline-flex items-center rounded-full border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-200">🎨 Đang thiết kế / In</span>';
   }
+  if (status === 'Chờ xác nhận') {
+    return '<span class="inline-flex items-center rounded-full border border-orange-400/55 bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-300">🔔 Chờ xác nhận</span>';
+  }
   if (status === 'Đã hủy') {
     return '<span class="inline-flex items-center rounded-full border border-red-500/45 bg-red-500/12 px-2 py-0.5 text-[10px] font-bold text-red-300">❌ Đã hủy</span>';
   }
@@ -141,12 +145,17 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
     let pendingBalanceCount = 0;
     let completedCount = 0;
     let cancelledCount = 0;
+    let awaitingCount = 0;
     let totalValue = 0;
     let totalDeposited = 0;
     let totalRemaining = 0;
     for (const o of list) {
       if (o.status === 'Đã hủy') {
         cancelledCount++;
+        continue;
+      }
+      if (o.status === 'Chờ xác nhận') {
+        awaitingCount++;
         continue;
       }
       activeCount++;
@@ -166,6 +175,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
       pendingBalanceCount,
       completedCount,
       cancelledCount,
+      awaitingCount,
       totalValue,
       totalDeposited,
       totalRemaining,
@@ -180,7 +190,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
 
     return orders.filter((o) => {
       if (stFilter === 'has_remaining') {
-        if (o.status === 'Đã hủy' || o.status === 'Đã thanh toán đủ & Giao' || o.remainingAmount <= 0) return false;
+        if (o.status === 'Đã hủy' || o.status === 'Chờ xác nhận' || o.status === 'Đã thanh toán đủ & Giao' || o.remainingAmount <= 0) return false;
       } else if (stFilter === 'unpaid') {
         if (!isUnpaidOrder(o)) return false;
       } else if (stFilter !== 'all' && (o.status !== stFilter || isUnpaidOrder(o))) {
@@ -203,7 +213,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
       if (el) el.textContent = v;
     };
     setTxt('ord-kpi-active', String(st.activeCount));
-    setTxt('ord-kpi-completed', `Hoàn thành: ${st.completedCount}${st.cancelledCount ? ` • Đã hủy: ${st.cancelledCount}` : ''}`);
+    setTxt('ord-kpi-completed', `Hoàn thành: ${st.completedCount}${st.awaitingCount ? ` • Chờ xác nhận: ${st.awaitingCount}` : ''}${st.cancelledCount ? ` • Đã hủy: ${st.cancelledCount}` : ''}`);
     setTxt('ord-kpi-pending', String(st.pendingBalanceCount));
     setTxt('ord-kpi-deposited', formatVndOrder(st.totalDeposited));
     setTxt('ord-kpi-total-val', `Tổng giá trị: ${formatVndOrder(st.totalValue)}`);
