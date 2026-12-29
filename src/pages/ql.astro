@@ -9,9 +9,9 @@ import { withBase } from '../utils/url';
 
 const { BASE_URL } = import.meta.env;
 const loginInputClass =
-  'w-full rounded-xl border border-rule bg-paper px-4 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none sm:text-sm';
+  'w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:px-4 sm:text-sm';
 const loginTabClass =
-  'cursor-pointer rounded-lg px-2 py-2 text-xs font-bold text-muted transition-colors hover:text-ink aria-selected:bg-amber-400 aria-selected:text-stone-950 sm:text-sm';
+  'cursor-pointer rounded-lg px-2 py-2 text-xs font-bold text-muted transition-colors hover:text-ink aria-selected:bg-amber-400 aria-selected:text-stone-950 max-sm:min-h-[44px] sm:text-sm';
 ---
 
 <Layout
@@ -26,55 +26,59 @@ const loginTabClass =
   <div
     id="ql-app"
     data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
-    class="w-full max-w-none px-2 py-2.5 sm:px-3.5 lg:px-5"
+    class="w-full max-w-none px-2 py-2.5 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-3.5 lg:px-5"
   >
     <!-- ==================== 1. LONG-LIVED PASSWORD LOCK SCREEN ==================== -->
     <section
       id="ql-login-screen"
-      class="mx-auto my-8 max-w-md rounded-2xl border border-amber-400/45 bg-paper-2/90 p-6 shadow-2xl backdrop-blur-md sm:my-14 sm:p-8"
+      class="mx-auto my-2 max-w-md rounded-2xl border border-amber-400/45 bg-paper-2/90 p-4 shadow-2xl backdrop-blur-md sm:my-14 sm:p-8"
     >
       <div class="text-center">
-        <div class="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-amber-400/15 text-3xl">
+        <div class="mx-auto mb-3 hidden h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/45 bg-amber-400/15 text-3xl sm:inline-flex">
           🏪
         </div>
-        <h1 class="font-display text-2xl font-semibold text-ink sm:text-3xl">
-          Quầy Quản Lý ITSME <span class="text-base font-normal text-amber-400">(/ql)</span>
+        <h1 class="font-display text-lg font-semibold text-ink sm:text-3xl">
+          <span class="sm:hidden" aria-hidden="true">🏪 </span>Quầy Quản Lý ITSME <span class="text-sm font-normal text-amber-400 sm:text-base">(/ql)</span>
         </h1>
-        <p class="copy-balance mt-1.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
+        <p class="copy-balance mt-1.5 hidden text-xs font-light leading-relaxed text-muted sm:block sm:text-sm">
           <span class="block">Giao diện đối&nbsp;chiếu 1&nbsp;chạm cho nhân&nbsp;sự tại <strong class="font-medium text-ink">80&nbsp;Bà&nbsp;Triệu</strong>.</span>
           <span class="block">Tìm linh&nbsp;hoạt SĐT, Họ&nbsp;tên, Mã&nbsp;KH • Trao quà đa&nbsp;chiến&nbsp;dịch &amp; kiểm&nbsp;tra trúng&nbsp;giải Bốc&nbsp;thăm!</span>
         </p>
       </div>
 
-      <div class="mt-6 flex items-center gap-1">
+      <div class="mt-3 flex items-center gap-1 sm:mt-6">
         <div role="tablist" aria-label="Kiểu đăng nhập" class="grid flex-1 grid-cols-2 gap-1 rounded-xl border border-rule bg-paper p-1">
           <button type="button" role="tab" data-ql-login-tab="personal" aria-selected="true" class={loginTabClass}>👤 Nhân&nbsp;sự cá&nbsp;nhân</button>
           <button type="button" role="tab" data-ql-login-tab="shared" aria-selected="false" class={loginTabClass}>🏪 Quầy chung</button>
         </div>
         <AdminTooltip
           align="right"
-          vi="Nhân sự cá nhân: dùng tên và mật khẩu riêng của bạn, mọi việc bạn làm tự ghi đúng tên bạn. Quầy chung: dùng mật khẩu chung của cửa hàng cho máy đặt tại quầy, khi làm việc thì chọn thêm tên người đang trực."
-          en="Personal: use your own name and password, and everything you do is recorded under your name. Shared counter: use the shop password on the counter device, then pick who is on duty."
+          vi="Quầy 80 Bà Triệu: tra cứu khách, trao quà & đối chiếu 1 chạm. Nhân sự cá nhân: dùng tên và mật khẩu riêng của bạn, mọi việc bạn làm tự ghi đúng tên bạn. Quầy chung: dùng mật khẩu chung của cửa hàng cho máy đặt tại quầy, khi làm việc thì chọn thêm tên người đang trực."
+          en="80 Ba Trieu counter: 1-tap customer lookup & gift check-in. Personal: use your own name and password, and everything you do is recorded under your name. Shared counter: use the shop password on the counter device, then pick who is on duty."
         />
       </div>
 
       <!-- 2 form riêng: trình duyệt nhớ và điền đúng mật khẩu cho từng ô. Nút Đăng nhập gắn vào form đang hiện -->
-      <form id="ql-staff-form" data-ql-login-pane="personal" class="mt-4 space-y-4">
+      <form id="ql-staff-form" data-ql-login-pane="personal" class="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
         <div>
-          <label for="ql-staff-id" class="mb-1.5 block text-xs font-medium text-ink">Tên, biệt&nbsp;danh, Email hoặc SĐT</label>
+          <label for="ql-staff-id" class="mb-1 block text-xs font-medium text-ink sm:mb-1.5">Tên, biệt&nbsp;danh, Email hoặc SĐT</label>
           <input id="ql-staff-id" type="text" autocomplete="username" class={loginInputClass} />
         </div>
         <div>
-          <label for="ql-staff-pw" class="mb-1.5 block text-xs font-medium text-ink">Mật&nbsp;khẩu riêng của bạn</label>
+          <label for="ql-staff-pw" class="mb-1 block text-xs font-medium text-ink sm:mb-1.5">Mật&nbsp;khẩu riêng của bạn</label>
           <input id="ql-staff-pw" type="password" autocomplete="current-password" autocapitalize="none" class={loginInputClass} />
-          <button type="button" data-staff-open="forgot" class="mt-2 cursor-pointer text-xs font-semibold text-accent underline-offset-2 hover:underline">
+          <button
+            type="button"
+            data-staff-open="forgot"
+            class="mt-1.5 cursor-pointer text-xs font-semibold text-accent underline-offset-2 hover:underline max-sm:inline-flex max-sm:min-h-[36px] max-sm:items-center sm:mt-2"
+          >
             🔑 Đổi / Quên mật&nbsp;khẩu (nhận qua Email)
           </button>
         </div>
       </form>
-      <form id="ql-shared-form" data-ql-login-pane="shared" class="mt-4 hidden">
+      <form id="ql-shared-form" data-ql-login-pane="shared" class="mt-3 hidden sm:mt-4">
         <div>
-          <label for="ql-pw-input" class="mb-1.5 block text-xs font-medium text-ink">
+          <label for="ql-pw-input" class="mb-1 block text-xs font-medium text-ink sm:mb-1.5">
             Mật khẩu nhân sự quầy (/ql)
           </label>
           <div class="relative">
@@ -83,19 +87,19 @@ const loginTabClass =
               type="password"
               autocomplete="current-password"
               placeholder="Nhập mật khẩu quầy..."
-              class="w-full rounded-xl border border-rule bg-paper px-4 py-2.5 pr-14 text-sm text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 pr-14 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:px-4 sm:text-sm"
             />
             <button
               id="ql-pw-eye"
               type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-xs font-medium text-muted hover:text-amber-400"
+              class="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer px-2 text-xs font-medium text-muted hover:text-amber-400 max-sm:min-h-[44px] sm:right-3 sm:px-0"
             >
               Hiện
             </button>
           </div>
         </div>
       </form>
-      <div class="mt-4 space-y-4">
+      <div class="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
         <p class="text-[11px] text-emerald-300/90">
           🔒 Máy này tự nhớ đăng&nbsp;nhập, không hỏi lại hàng&nbsp;ngày.
         </p>
@@ -109,27 +113,27 @@ const loginTabClass =
           id="ql-login-btn"
           type="submit"
           form="ql-staff-form"
-          class="w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 text-sm font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          class="w-full cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 text-sm font-extrabold text-stone-950 shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 max-sm:min-h-[44px]"
         >
           🔓 Đăng nhập
         </button>
       </div>
 
-      <div data-ql-login-pane="shared" class="mt-5 hidden rounded-xl border border-rule/80 bg-paper/80 p-3 text-[11.5px] leading-relaxed text-muted">
+      <div data-ql-login-pane="shared" class="mt-3 hidden rounded-xl border border-rule/80 bg-paper/80 p-2.5 text-[11.5px] leading-relaxed text-muted sm:mt-5 sm:p-3">
         <strong class="text-ink">💡 Quên hoặc đổi mật khẩu quầy?</strong>
         Mở Google Sheet gốc <code class="rounded bg-paper-2 px-1 text-accent">All-QL-GG-sheet</code> → tab <strong class="text-ink">05. Admin &amp; PC Sync</strong> → ô <strong class="text-amber-400">B7</strong>.
       </div>
 
-      <div class="mt-4 flex items-center justify-center gap-3 text-xs text-muted">
-        <a href={withBase(BASE_URL)} class="hover:text-accent">← Về trang chủ Web</a>
+      <div class="mt-3 flex items-center justify-center gap-3 text-xs text-muted sm:mt-4">
+        <a href={withBase(BASE_URL)} class="hover:text-accent max-sm:py-1">← Về trang chủ Web</a>
         <span class="opacity-40">•</span>
-        <a href={withBase(BASE_URL, 'admin')} class="hover:text-accent">⚙️ Trang /admin</a>
+        <a href={withBase(BASE_URL, 'admin')} class="hover:text-accent max-sm:py-1">⚙️ Trang /admin</a>
       </div>
     </section>
 
     <!-- ==================== 2. UNLOCKED COUNTER WORKSPACE ==================== -->
-    <section id="ql-workspace" class="hidden space-y-6">
-      <div class="adm-strip adm-bar-cyan flex flex-wrap items-center justify-between gap-2">
+    <section id="ql-workspace" class="hidden space-y-4 sm:space-y-6">
+      <div class="adm-strip adm-bar-cyan flex flex-wrap items-center justify-between gap-2 max-sm:px-3 max-sm:py-2">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-lg" aria-hidden="true">🏪</span>
           <strong class="font-display text-sm font-semibold text-ink sm:text-base">

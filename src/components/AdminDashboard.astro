@@ -8301,6 +8301,13 @@ const catalogItems = sortGalleryNewestFirst(
         guardMaskedInput(resendInp);
         clearMasked(resendInp);
         resendInp.dataset.clearRequested = '';
+        resendInp.oninput = () => {
+          if (resendInp.dataset.clearRequested === '1' && maskedValue(resendInp)) {
+            resendInp.dataset.clearRequested = '';
+            const st = document.getElementById('em-resend-status');
+            if (st) st.textContent = 'Sẽ lưu khóa Resend mới khi bấm Lưu.';
+          }
+        };
         resendInp.placeholder = deliv.hasResendKey
           ? `Đã lưu an toàn (${deliv.resendKeyMasked || 're_••••'}) — để trống nếu giữ nguyên`
           : 'Dán re_... (lưu bảo mật Sheet 02 B67)';
@@ -8310,6 +8317,13 @@ const catalogItems = sortGalleryNewestFirst(
         guardMaskedInput(brevoInp);
         clearMasked(brevoInp);
         brevoInp.dataset.clearRequested = '';
+        brevoInp.oninput = () => {
+          if (brevoInp.dataset.clearRequested === '1' && maskedValue(brevoInp)) {
+            brevoInp.dataset.clearRequested = '';
+            const st = document.getElementById('em-brevo-status');
+            if (st) st.textContent = 'Sẽ lưu khóa Brevo mới khi bấm Lưu.';
+          }
+        };
         brevoInp.placeholder = deliv.hasBrevoKey
           ? `Đã lưu an toàn (${deliv.brevoKeyMasked || 'xkeysib_••••'}) — để trống nếu giữ nguyên`
           : 'Dán xkeysib-... (lưu bảo mật Sheet 02 B71)';

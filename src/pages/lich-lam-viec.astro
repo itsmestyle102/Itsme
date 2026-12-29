@@ -40,7 +40,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 <html lang="vi" data-lang="vi" class="light" data-tone="sunny">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="same-origin" />
     <title>Lịch làm việc • ITSME</title>
@@ -90,33 +90,37 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
     </style>
   </head>
   <body class="min-h-[100dvh] bg-paper font-sans text-ink antialiased">
-    <header class="sticky top-0 z-40 border-b border-rule bg-paper-2 px-3 py-2 sm:px-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 class="text-base font-bold sm:text-lg">📅 Lịch làm&nbsp;việc</h1>
-          <span id="wc-who" class="rounded-full border border-emerald-500/60 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold empty:hidden"></span>
-          <span id="wc-status" role="status" class="text-xs text-muted"></span>
+    <header class="sticky top-0 z-40 border-b border-rule bg-paper-2 px-2.5 py-1 sm:px-5 sm:py-2">
+      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 sm:gap-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <h1 class="text-sm font-bold sm:text-lg">📅 Lịch<span class="hidden sm:inline"> làm&nbsp;việc</span></h1>
+          <span id="wc-who" class="max-w-[8.5rem] truncate rounded-full border border-emerald-500/60 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold empty:hidden sm:max-w-none sm:px-2.5 sm:text-xs"></span>
+          <span id="wc-status" role="status" class="text-xs text-muted empty:hidden max-sm:hidden"></span>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1 sm:flex-wrap sm:gap-1.5">
           <AdminTooltip
             align="left"
             vi="Bấm ESC hoặc Đóng để thoát. Chưa sửa gì thì cửa sổ đóng ngay; đang sửa dở thì mới hỏi có lưu không. Trang quầy hoặc trang quản trị đang mở vẫn giữ nguyên. Lịch vừa thay đổi thường hiện ở đây sau 1 đến 2 phút."
             en="Press ESC or Close to leave. With no changes the window closes at once; it only asks when something is unsaved. The counter or admin window stays open. Schedule changes usually show here within 1 to 2 minutes."
           />
-          <button id="wc-refresh" type="button" class={pillClass}>🔄 Tải&nbsp;mới</button>
+          <button id="wc-refresh" type="button" aria-label="Tải mới" class={`${pillClass} max-sm:min-h-[34px] max-sm:px-2.5 max-sm:py-1`}>
+            🔄<span class="hidden sm:inline"> Tải&nbsp;mới</span>
+          </button>
           <ThemeToggle />
-          <button id="wc-close" type="button" class={pillClass}>✕ Đóng (ESC)</button>
+          <button id="wc-close" type="button" class={`${pillClass} max-sm:min-h-[34px] max-sm:px-2.5 max-sm:py-1`}>
+            ✕ Đóng<span class="hidden sm:inline"> (ESC)</span>
+          </button>
         </div>
       </div>
     </header>
 
     <!-- overflow-x-clip: khung giải thích ? vừa mở có lúc nhô ra mép phải, trên điện thoại sẽ kéo cả trang rộng ra -->
-    <main class="w-full max-w-none overflow-x-clip px-2.5 py-4 sm:px-5">
+    <main class="w-full max-w-none overflow-x-clip px-2 py-2 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
       <p id="wc-loading" class="py-16 text-center text-sm text-muted">Đang mở lịch làm&nbsp;việc...</p>
 
       <!-- Chưa có phiên đăng nhập trên máy này -->
-      <section id="wc-gate" class="mx-auto mt-6 hidden max-w-md">
-        <div class="adm-box adm-bar-amber">
+      <section id="wc-gate" class="mx-auto mt-3 hidden max-w-md sm:mt-6">
+        <div class="adm-box adm-bar-amber max-sm:[--adm-pad:0.75rem]">
           <h2 class="adm-sec-bar adm-sec-bar-title">🔐 Đăng nhập để xem lịch</h2>
           <form id="wc-gate-admin" class="hidden space-y-3">
             <label for="wc-gate-pw" class="block text-sm font-semibold">Mật&nbsp;khẩu Admin</label>
@@ -125,14 +129,14 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
               type="password"
               required
               autocomplete="current-password"
-              class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+              class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:text-sm"
             />
-            <button id="wc-gate-submit" type="submit" class={mainBtnClass}>🔓 Vào quản&nbsp;lý lịch</button>
+            <button id="wc-gate-submit" type="submit" class={`${mainBtnClass} max-sm:min-h-[44px]`}>🔓 Vào quản&nbsp;lý lịch</button>
             <p class="text-xs text-muted">Máy đã đăng nhập trang quản&nbsp;trị thì không phải nhập ở&nbsp;đây.</p>
           </form>
           <div id="wc-gate-ql" class="hidden space-y-3">
             <p class="text-sm">Máy này chưa đăng nhập trang quầy. Đăng nhập xong, lịch tự hiện ở cửa sổ này.</p>
-            <a href={withBase(BASE_URL, 'ql')} target="_blank" rel="noopener" class={mainBtnClass}>🏪 Mở trang quầy để đăng&nbsp;nhập</a>
+            <a href={withBase(BASE_URL, 'ql')} target="_blank" rel="noopener" class={`${mainBtnClass} max-sm:min-h-[44px]`}>🏪 Mở trang quầy để đăng&nbsp;nhập</a>
           </div>
           <p id="wc-gate-error" role="alert" class="mt-3 hidden rounded-xl border border-red-500/60 bg-red-500/15 px-3 py-2 text-sm"></p>
         </div>
@@ -213,7 +217,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
     <p
       id="wc-toast"
       role="status"
-      class="pointer-events-none fixed bottom-5 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-full border border-emerald-500/60 bg-paper px-4 py-2 text-center text-sm font-semibold text-ink shadow-2xl empty:hidden"
+      class="pointer-events-none fixed bottom-5 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-full border border-emerald-500/60 bg-paper px-4 py-2 text-center text-sm font-semibold text-ink shadow-2xl empty:hidden max-sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))]"
     ></p>
 
     <script>
@@ -317,7 +321,9 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       function showStatus(result: WorkcalResult<WorkcalKind>) {
         const at = new Date(result.publishedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-        byId('wc-status').textContent = `Cập nhật ${at}${result.stale ? ' • Mất kết nối, đang xem bản lưu trên máy' : result.source === 'google' ? ' • Đang dùng đường dự phòng Google' : ''}`;
+        const statusEl = byId('wc-status');
+        statusEl.textContent = `Cập nhật ${at}${result.stale ? ' • Mất kết nối, đang xem bản lưu trên máy' : result.source === 'google' ? ' • Đang dùng đường dự phòng Google' : ''}`;
+        statusEl.classList.toggle('max-sm:hidden', !result.stale && result.source !== 'google');
       }
       function apply(result: WorkcalResult<WorkcalKind>) {
         showStatus(result);

@@ -7,36 +7,107 @@ import AdminTooltip from '../AdminTooltip.astro';
 import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 ---
 
-<section class="adm-box adm-bar-sky w-full max-w-none">
-  <div class="adm-sec-bar">
-    <div>
-      <h2 class="adm-sec-bar-title">🗓️ <span id="wc-week">Lịch làm&nbsp;việc trong tuần</span></h2>
-      <p id="wc-week-note" class="text-xs text-muted"></p>
+<section class="adm-box adm-bar-sky w-full max-w-none max-sm:[--adm-pad:0.75rem]">
+  <div class="adm-sec-bar max-sm:!mb-2.5 max-sm:!gap-1.5 max-sm:!py-2">
+    <div class="max-sm:!basis-36">
+      <h2 class="adm-sec-bar-title max-sm:!text-[13.5px] max-sm:!leading-snug">
+        🗓️ <span id="wc-week">Lịch làm&nbsp;việc trong tuần</span>
+        <span class="sm:hidden">
+          <AdminTooltip
+            align="left"
+            vi="Bấm T2..CN để xem 4 ca từng ngày, hoặc bấm Xem cả bảng để mở bảng cả tuần. Chọn tên để tô vàng và xem dòng Ca của tôi ở trên cùng. Chỉ xem lịch thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng ở ô bên dưới."
+            en="Tap Mon..Sun to view the 4 shifts by day, or Full table for the whole week. Pick a name to highlight shifts and show My shifts at the top. No password is needed to view; enter your own password below to request leave."
+          />
+        </span>
+      </h2>
+      <p id="wc-week-note" class="text-xs text-muted empty:hidden max-sm:text-[11px] max-sm:leading-tight"></p>
     </div>
+    <button
+      id="wc-view-toggle"
+      type="button"
+      aria-pressed="false"
+      class="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:font-bold aria-pressed:text-stone-950 sm:hidden"
+    >
+      📊 Xem cả&nbsp;bảng
+    </button>
   </div>
 
-  <div class="mb-4">
-    <label for="wc-find" class="mb-1.5 block text-sm font-semibold">
-      Tìm tên để xem ca của mình
-      <AdminTooltip
-        align="left"
-        vi="Gõ tên, biệt danh, Email hoặc SĐT (không cần dấu), hoặc bấm thẳng vào tên. Các ca của người đó được tô vàng và đếm tổng số ca. Bấm lại tên để bỏ chọn. Chỉ xem thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng của người đó ở ô ngay bên dưới, phiếu tự hiện ra."
-        en="Type a name, nickname, email or phone number, or tap a name. That person's shifts turn yellow and are counted. Tap again to clear. No password is needed to view. To ask for days off, type that person's own password in the box right below and the form opens."
-      />
-    </label>
-    <input
-      id="wc-find"
-      type="search"
-      autocomplete="off"
-      placeholder="Tên, biệt danh, Email hoặc SĐT"
-      class="w-full max-w-md rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none sm:text-sm"
-    />
-    <div id="wc-names" class="mt-2.5 flex flex-wrap gap-1.5"></div>
-    <p id="wc-count" role="status" class="mt-2.5 text-sm font-semibold empty:hidden"></p>
+  <div id="wc-my-shifts" hidden class="mb-2 rounded-xl border border-amber-500/55 bg-amber-400/12 px-2.5 py-1.5 text-xs text-ink [&[hidden]]:hidden sm:hidden">
+    <div class="flex items-center justify-between gap-1.5">
+      <p id="wc-my-title" class="min-w-0 truncate font-bold"></p>
+      <div class="flex shrink-0 items-center gap-1">
+        <button
+          id="wc-my-self"
+          type="button"
+          hidden
+          class="min-h-[34px] cursor-pointer rounded-full border border-amber-500/60 bg-paper px-2.5 py-1 text-[11px] font-bold text-ink hover:border-amber-500 [&[hidden]]:hidden"
+        >
+          Về ca&nbsp;tôi
+        </button>
+        <button
+          id="wc-change-person"
+          type="button"
+          class="min-h-[34px] cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-amber-400"
+        >
+          👤 Đổi&nbsp;người
+        </button>
+        <button
+          id="wc-clear-person"
+          type="button"
+          hidden
+          aria-label="Bỏ chọn tên"
+          title="Bỏ chọn tên"
+          class="min-h-[34px] min-w-[34px] cursor-pointer rounded-full border border-rule bg-paper px-2 py-1 text-xs font-semibold text-muted hover:border-amber-400 hover:text-ink [&[hidden]]:hidden"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+    <div id="wc-my-list" class="mt-1 flex max-h-[4.5rem] flex-wrap items-center gap-1 overflow-y-auto"></div>
+  </div>
+
+  <div class="mb-2 sm:mb-4">
+    <div id="wc-picker">
+      <label for="wc-find" class="mb-1.5 hidden text-sm font-semibold sm:block">
+        Tìm tên để xem ca của mình
+        <AdminTooltip
+          align="left"
+          vi="Gõ tên, biệt danh, Email hoặc SĐT (không cần dấu), hoặc bấm thẳng vào tên. Các ca của người đó được tô vàng và đếm tổng số ca. Bấm lại tên để bỏ chọn. Chỉ xem thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng của người đó ở ô ngay bên dưới, phiếu tự hiện ra."
+          en="Type a name, nickname, email or phone number, or tap a name. That person's shifts turn yellow and are counted. Tap again to clear. No password is needed to view. To ask for days off, type that person's own password in the box right below and the form opens."
+        />
+      </label>
+      <div class="flex items-center gap-1.5">
+        <input
+          id="wc-find"
+          type="search"
+          autocomplete="off"
+          aria-label="Tìm tên để xem ca của mình"
+          placeholder="🔍 Tên, biệt danh, Email hoặc SĐT"
+          class="min-w-0 flex-1 max-w-md rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:px-3.5 sm:py-2.5 sm:text-sm"
+        />
+        <button
+          id="wc-picker-close"
+          type="button"
+          hidden
+          class="min-h-[44px] shrink-0 cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink [&[hidden]]:hidden sm:hidden"
+        >
+          Thu&nbsp;gọn
+        </button>
+      </div>
+      <div id="wc-names" class="mt-1.5 flex flex-wrap gap-1.5 max-sm:max-h-[4.6rem] max-sm:overflow-y-auto sm:mt-2.5"></div>
+    </div>
+    <p id="wc-count" role="status" class="mt-2.5 text-sm font-semibold empty:hidden max-sm:hidden"></p>
     <WorkCalStaffUnlock />
   </div>
 
-  <div id="wc-scroll" class="overflow-x-auto overscroll-x-contain rounded-xl border border-rule" tabindex="0" role="region" aria-label="Bảng lịch làm việc">
+  <div id="wc-week-tabs" hidden></div>
+
+  <div id="wc-day-view" class="space-y-1.5 sm:hidden" role="region" aria-label="Lịch làm việc theo ngày">
+    <div id="wc-day-tabs" role="group" aria-label="Chọn ngày trong tuần" class="grid grid-cols-7 gap-1"></div>
+    <div id="wc-day-shifts" class="rounded-xl border border-rule bg-paper-2"></div>
+  </div>
+
+  <div id="wc-scroll" class="max-sm:hidden overflow-x-auto overscroll-x-contain rounded-xl border border-rule" tabindex="0" role="region" aria-label="Bảng lịch làm việc">
     <table class="w-full min-w-[60rem] border-collapse text-left text-sm">
       <thead id="wc-head"></thead>
       <tbody id="wc-body"></tbody>
@@ -47,19 +118,42 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 <script>
   import { nameInCell, onPage, peopleOf, pickedPerson, plain, setPage, todayVn, type WorkcalPage } from '../../utils/workcal/page-store';
 
+  type Lich = Record<string, any>;
+  const SHORT_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+  const WORD_DAYS: Record<string, string> = { hai: '2', ba: '3', tu: '4', nam: '5', sau: '6', bay: '7' };
+
   const byId = (id: string) => document.getElementById(id)!;
   const week = byId('wc-week');
   const note = byId('wc-week-note');
+  const viewToggle = byId('wc-view-toggle') as HTMLButtonElement;
+  const myShifts = byId('wc-my-shifts');
+  const myTitle = byId('wc-my-title');
+  const mySelf = byId('wc-my-self') as HTMLButtonElement;
+  const changePersonBtn = byId('wc-change-person') as HTMLButtonElement;
+  const clearPersonBtn = byId('wc-clear-person') as HTMLButtonElement;
+  const myList = byId('wc-my-list');
+  const picker = byId('wc-picker');
+  const pickerClose = byId('wc-picker-close') as HTMLButtonElement;
   const find = byId('wc-find') as HTMLInputElement;
   const names = byId('wc-names');
   const count = byId('wc-count');
+  const dayView = byId('wc-day-view');
+  const dayTabs = byId('wc-day-tabs');
+  const dayShifts = byId('wc-day-shifts');
   const scroller = byId('wc-scroll');
   const head = byId('wc-head');
   const body = byId('wc-body');
 
   let shown: WorkcalPage | null = null;
-  /** Tuần đã cuộn tới cột hôm nay (màn hình nhỏ), để lần vẽ sau không giật lại. */
+  let activeLich: Lich = {};
+  /** Tuần đã cuộn tới cột hôm nay (màn hình nhỏ khi bật xem cả bảng), để lần vẽ sau không giật lại. */
   let scrolledFor = '';
+  /** Tuần đang mở ở chế độ xem theo ngày: sang tuần khác thì tự mở lại hôm nay (hoặc ngày đầu). */
+  let dayWeekKey = '';
+  let dayCol = 1;
+  /** Trên điện thoại: đang bấm "Đổi người" để mở dãy tên, hoặc đang bấm "Xem cả bảng". */
+  let pickingMobile = false;
+  let fullTableMobile = false;
 
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -69,6 +163,32 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   }
 
   const dayNumber = (dmy: string) => Number(dmy.split('/').reverse().join(''));
+  const cellLines = (raw: unknown) =>
+    String(raw || '')
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  function shortDayOf(header: string, colIndex: number): string {
+    const p = plain(header);
+    if (/\b(chu nhat|cn)\b/.test(p)) return 'CN';
+    const numMatch = p.match(/\b(?:thu\s*|t)([2-7])\b/);
+    if (numMatch) return `T${numMatch[1]}`;
+    const wordMatch = p.match(/\bthu\s+(hai|ba|tu|nam|sau|bay)\b/);
+    if (wordMatch) return `T${WORD_DAYS[wordMatch[1]]}`;
+    return SHORT_DAYS[colIndex - 1] || `N${colIndex}`;
+  }
+
+  function shiftParts(raw: unknown): { short: string; sub: string } {
+    const [first = '', ...rest] = String(raw || '')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return {
+      short: first.replace(/^ca\s+/i, '').trim() || first,
+      sub: rest.join(' ').replace(/^[([](.*)[)\]]$/, '$1'),
+    };
+  }
 
   function weekNote(columns: string[], today: string): string {
     const days = columns.map((c) => c.match(/\d{2}\/\d{2}\/\d{4}/)?.[0]).filter(Boolean) as string[];
@@ -76,19 +196,195 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     return dayNumber(days[0]) > dayNumber(today) ? 'Đây là lịch tuần tới, vừa công bố.' : 'Lịch tuần này chưa công bố, đang hiện tuần gần nhất.';
   }
 
-  function drawTable(page: WorkcalPage) {
-    const lich = page.result?.data.lich ?? {};
+  function syncMobileControls() {
+    const hasPicked = Boolean(shown && pickedPerson(shown));
+    const collapsed = hasPicked && !pickingMobile;
+    picker.classList.toggle('max-sm:hidden', collapsed);
+    pickerClose.hidden = !(hasPicked && pickingMobile);
+    names.classList.toggle('max-sm:max-h-[4.6rem]', !pickingMobile);
+    names.classList.toggle('max-sm:max-h-44', pickingMobile);
+
+    viewToggle.setAttribute('aria-pressed', String(fullTableMobile));
+    viewToggle.textContent = fullTableMobile ? '📱 Xem theo\u00a0ngày' : '📊 Xem cả\u00a0bảng';
+    dayView.classList.toggle('hidden', fullTableMobile);
+    scroller.classList.toggle('max-sm:hidden', !fullTableMobile);
+  }
+
+  function scrollTableToToday(lich: Lich, force = false) {
+    const columns: string[] = (lich.tieuDeCot ?? []).map(String);
+    const todayCol = columns.findIndex((c) => c.includes(todayVn()));
+    const key = String(lich.kyLich || '');
+    const headRow = head.firstElementChild as HTMLElement | null;
+    if (todayCol > 1 && headRow && (force || key !== scrolledFor) && scroller.scrollWidth > scroller.clientWidth) {
+      scrolledFor = key;
+      const cell = headRow.children[todayCol] as HTMLElement | undefined;
+      const first = headRow.children[0] as HTMLElement | undefined;
+      if (cell && first) scroller.scrollLeft = cell.offsetLeft - first.offsetWidth;
+    }
+  }
+
+  /** Vẽ dòng "Ca của tôi" + lịch theo ngày (T2..CN + 4 ca) từ đối tượng `lich` truyền vào. */
+  function drawDayView(lich: Lich) {
+    const columns: string[] = (lich.tieuDeCot ?? []).map(String);
+    const rows: string[][] = lich.bangCa ?? [];
+    const today = todayVn();
+    const todayCol = columns.findIndex((c, i) => i > 0 && c.includes(today));
+    const maxCol = Math.max(1, columns.length - 1);
+    const key = `${lich.kyLich || ''}|${columns.slice(1).join('|')}`;
+    if (key !== dayWeekKey) {
+      dayWeekKey = key;
+      dayCol = todayCol >= 1 ? todayCol : 1;
+    }
+    if (dayCol < 1 || dayCol > maxCol) dayCol = 1;
+
+    const person = shown ? pickedPerson(shown) : null;
+    const mine = new Set(person ? [plain(person.ten), plain(person.hoTen)].filter(Boolean) : []);
+
+    // 1. Dòng gọn "Ca của tôi" trên cùng khi đã chọn tên / đăng nhập cá nhân
+    myShifts.hidden = !person;
+    if (person) {
+      const isSelf = shown?.me?.staffId === person.staffId;
+      myTitle.textContent = isSelf ? '✨ Ca của\u00a0tôi' : `✨ Ca của\u00a0tôi · ${person.ten}`;
+      mySelf.hidden = !shown?.me || isSelf;
+      clearPersonBtn.hidden = Boolean(shown?.me);
+
+      let totalInWeek = 0;
+      const remaining: Array<{ col: number; text: string; isToday: boolean }> = [];
+      for (let i = 1; i < columns.length; i++) {
+        const dmy = columns[i].match(/\d{2}\/\d{2}\/\d{4}/)?.[0] || '';
+        const hits: string[] = [];
+        for (const row of rows) {
+          if (cellLines(row[i]).some((line) => mine.has(nameInCell(line)))) {
+            totalInWeek++;
+            hits.push(shiftParts(row[0]).short);
+          }
+        }
+        if (hits.length && (!dmy || dayNumber(dmy) >= dayNumber(today))) {
+          const isToday = i === todayCol;
+          const dayLabel = isToday ? '📍 Hôm\u00a0nay' : shortDayOf(columns[i], i);
+          const datePart = dmy ? ` ${dmy.slice(0, 5)}` : '';
+          remaining.push({ col: i, text: `${dayLabel}${datePart}: ${hits.join(', ')}`, isToday });
+        }
+      }
+
+      if (!rows.length) {
+        myList.replaceChildren(el('span', 'text-muted', 'Chưa có bảng lịch nào.'));
+      } else if (remaining.length) {
+        myList.replaceChildren(
+          ...remaining.map((item) => {
+            const active = !fullTableMobile && item.col === dayCol;
+            const tone = active
+              ? 'border-amber-500 bg-amber-400 font-bold text-stone-950'
+              : item.isToday
+                ? 'border-amber-500/70 bg-paper font-bold text-ink'
+                : 'border-rule bg-paper font-semibold text-ink';
+            const chip = el('button', `min-h-[32px] cursor-pointer rounded-lg border px-2 py-1 text-left text-xs leading-snug ${tone}`, item.text);
+            chip.type = 'button';
+            chip.dataset.jumpCol = String(item.col);
+            return chip;
+          }),
+        );
+      } else {
+        myList.replaceChildren(
+          el(
+            'span',
+            'text-muted',
+            totalInWeek ? `Đã qua hết ca còn lại trong tuần (${totalInWeek} ca).` : 'Chưa có ca nào trong tuần này.',
+          ),
+        );
+      }
+    } else {
+      myList.replaceChildren();
+    }
+
+    // 2. Hàng nút T2..CN + 4 ca của ngày đang chọn
+    if (!rows.length || columns.length <= 1) {
+      dayTabs.replaceChildren();
+      dayShifts.replaceChildren(el('p', 'px-3 py-4 text-center text-xs text-muted', shown?.result ? 'Chưa có bảng lịch nào.' : ''));
+      return;
+    }
+
+    const dayCount = columns.length - 1;
+    dayTabs.style.gridTemplateColumns = dayCount === 7 ? '' : `repeat(${dayCount}, minmax(0, 1fr))`;
+    dayTabs.replaceChildren(
+      ...columns.slice(1).map((colText, idx) => {
+        const col = idx + 1;
+        const dmy = colText.match(/\d{2}\/\d{2}\/\d{4}/)?.[0] || '';
+        const hasMine = mine.size > 0 && rows.some((r) => cellLines(r[col]).some((l) => mine.has(nameInCell(l))));
+        const active = col === dayCol;
+        const isToday = col === todayCol;
+        const tone = active
+          ? 'border-amber-500 bg-amber-400 font-extrabold text-stone-950 shadow-sm'
+          : isToday
+            ? 'border-amber-400/80 bg-amber-400/15 font-bold text-ink'
+            : 'border-rule bg-paper font-semibold text-ink hover:border-amber-400';
+        const btn = el(
+          'button',
+          `flex min-h-[44px] min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-0.5 py-1 text-center transition-colors ${tone}`,
+        );
+        btn.type = 'button';
+        btn.dataset.dayCol = String(col);
+        btn.setAttribute('aria-pressed', String(active));
+        const top = el('span', 'flex items-center justify-center gap-0.5 text-xs leading-none', shortDayOf(colText, col));
+        if (hasMine) {
+          const dot = el('span', `inline-block size-1.5 shrink-0 rounded-full ${active ? 'bg-stone-950' : 'bg-amber-500'}`);
+          dot.setAttribute('aria-hidden', 'true');
+          top.append(dot);
+        }
+        btn.append(top);
+        if (dmy) btn.append(el('span', 'mt-1 block text-[10px] leading-none opacity-85', dmy.slice(0, 5)));
+        return btn;
+      }),
+    );
+
+    const activeHeader = columns[dayCol].replace(/\s*\n\s*/g, ' • ').trim();
+    const dayHead = el('div', 'flex flex-wrap items-center justify-between gap-1.5 border-b border-rule px-2.5 py-1.5 text-xs');
+    dayHead.append(el('span', 'font-bold text-ink', activeHeader));
+    if (dayCol === todayCol) {
+      dayHead.append(el('span', 'rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-stone-950', '📍 Hôm\u00a0nay'));
+    }
+
+    const list = el('div', 'divide-y divide-rule');
+    for (const row of rows) {
+      const { short, sub } = shiftParts(row[0]);
+      const lineWrap = el('div', 'flex items-start');
+      const left = el('div', 'w-[4.75rem] shrink-0 px-2.5 py-2');
+      left.append(el('p', 'text-xs font-bold leading-snug text-ink', short));
+      if (sub) left.append(el('p', 'text-[10px] leading-tight text-muted', sub));
+
+      const right = el('div', 'flex min-w-0 flex-1 flex-wrap items-center gap-1 border-l border-rule px-2 py-2');
+      const entries = cellLines(row[dayCol]);
+      if (!entries.length) {
+        right.append(el('span', 'text-xs text-muted', '—'));
+      } else {
+        for (const line of entries) {
+          const hit = mine.has(nameInCell(line));
+          const tone = hit
+            ? 'border-amber-500 bg-amber-400 font-bold text-stone-950'
+            : `border-rule bg-paper text-ink ${mine.size ? 'opacity-50' : ''}`;
+          const chip = el('span', `max-w-full break-words rounded-lg border px-2 py-0.5 text-[13px] leading-snug ${tone}`, line);
+          if (hit) chip.dataset.mine = '';
+          right.append(chip);
+        }
+      }
+      lineWrap.append(left, right);
+      list.append(lineWrap);
+    }
+    dayShifts.replaceChildren(dayHead, list);
+  }
+
+  function drawTable(lich: Lich) {
     const columns: string[] = (lich.tieuDeCot ?? []).map(String);
     const rows: string[][] = lich.bangCa ?? [];
     const today = todayVn();
     const todayCol = columns.findIndex((c) => c.includes(today));
-    const person = pickedPerson(page);
+    const person = shown ? pickedPerson(shown) : null;
     const mine = new Set(person ? [plain(person.ten), plain(person.hoTen)].filter(Boolean) : []);
     const perShift: string[] = [];
     let total = 0;
 
     week.textContent = String(lich.kyLich || 'Lịch làm việc trong tuần');
-    note.textContent = page.result && !rows.length ? 'Chưa có bảng lịch nào.' : [weekNote(columns, today), lich.capNhat].filter(Boolean).join(' ');
+    note.textContent = shown?.result && !rows.length ? 'Chưa có bảng lịch nào.' : [weekNote(columns, today), lich.capNhat].filter(Boolean).join(' ');
 
     const sticky = 'sticky left-0 z-10 w-28 min-w-28 whitespace-pre-line border-r border-rule bg-paper-2 px-2.5 py-2.5';
     const headRow = el('tr', '');
@@ -115,7 +411,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         for (let i = 1; i < Math.max(columns.length, row.length); i++) {
           const td = el('td', `border-r border-rule px-2 py-2 align-top last:border-r-0 ${i === todayCol ? 'bg-amber-400/15' : ''}`);
           const list = el('div', 'flex flex-col items-start gap-1');
-          for (const line of String(row[i] || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean)) {
+          for (const line of cellLines(row[i])) {
             const hit = mine.has(nameInCell(line));
             if (hit) mineInRow++;
             const tone = hit
@@ -139,13 +435,15 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         : `${person.ten} chưa có ca nào trong bảng lịch này.`
       : '';
 
-    // Điện thoại: đưa cột hôm nay vào tầm mắt, 1 lần cho mỗi tuần
-    const key = String(lich.kyLich || '');
-    if (todayCol > 1 && key !== scrolledFor && scroller.scrollWidth > scroller.clientWidth) {
-      scrolledFor = key;
-      const cell = headRow.children[todayCol] as HTMLElement;
-      scroller.scrollLeft = cell.offsetLeft - (headRow.children[0] as HTMLElement).offsetWidth;
-    }
+    scrollTableToToday(lich);
+  }
+
+  /** Vẽ cả chế độ theo ngày lẫn bảng đầy đủ từ đối tượng `lich` (sẵn sàng cho WC-10A truyền tuần bất kỳ). */
+  function drawSchedule(lich: Lich) {
+    activeLich = lich ?? {};
+    drawTable(activeLich);
+    drawDayView(activeLich);
+    syncMobileControls();
   }
 
   function drawNames(page: WorkcalPage) {
@@ -163,7 +461,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         const on = s.staffId === page.pickedId;
         const btn = el(
           'button',
-          `cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${on ? 'border-amber-500 bg-amber-400 text-stone-950' : 'border-rule bg-paper text-ink hover:border-amber-400'}`,
+          `min-h-[36px] cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${on ? 'border-amber-500 bg-amber-400 text-stone-950' : 'border-rule bg-paper text-ink hover:border-amber-400'}`,
           s.ten,
         );
         btn.type = 'button';
@@ -177,19 +475,61 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   }
 
   function draw(page: WorkcalPage) {
-    if (!page.result) find.value = '';
+    if (!page.result) {
+      find.value = '';
+      pickingMobile = false;
+      fullTableMobile = false;
+    }
+    if (page.pickedId !== shown?.pickedId) pickingMobile = false;
     if (page.result !== shown?.result || page.pickedId !== shown?.pickedId) {
       shown = page;
       drawNames(page);
-      drawTable(page);
+      drawSchedule(page.result?.data.lich ?? {});
     }
   }
 
+  viewToggle.addEventListener('click', () => {
+    fullTableMobile = !fullTableMobile;
+    syncMobileControls();
+    if (fullTableMobile) scrollTableToToday(activeLich, true);
+  });
+  changePersonBtn.addEventListener('click', () => {
+    pickingMobile = true;
+    syncMobileControls();
+    find.focus();
+  });
+  pickerClose.addEventListener('click', () => {
+    pickingMobile = false;
+    find.value = '';
+    if (shown) drawNames(shown);
+    syncMobileControls();
+  });
+  mySelf.addEventListener('click', () => {
+    if (shown?.me) setPage({ pickedId: shown.me.staffId });
+  });
+  clearPersonBtn.addEventListener('click', () => setPage({ pickedId: '' }));
+  myList.addEventListener('click', (e) => {
+    const col = Number((e.target as Element).closest<HTMLElement>('[data-jump-col]')?.dataset.jumpCol);
+    if (!col) return;
+    dayCol = col;
+    if (fullTableMobile) fullTableMobile = false;
+    drawDayView(activeLich);
+    syncMobileControls();
+  });
+  dayTabs.addEventListener('click', (e) => {
+    const col = Number((e.target as Element).closest<HTMLElement>('[data-day-col]')?.dataset.dayCol);
+    if (!col || col === dayCol) return;
+    dayCol = col;
+    drawDayView(activeLich);
+  });
   names.addEventListener('click', (e) => {
     const id = (e.target as Element).closest<HTMLElement>('[data-staff-id]')?.dataset.staffId;
     if (!id) return;
     find.value = '';
-    setPage({ pickedId: id === shown?.pickedId ? '' : id });
+    pickingMobile = false;
+    const nextId = id === shown?.pickedId ? '' : id;
+    setPage({ pickedId: nextId });
+    syncMobileControls();
     // Dãy tên vừa vẽ lại nên mất con trỏ. Ô mật khẩu đã nhận con trỏ thì để yên
     if (document.activeElement === document.body) names.querySelector<HTMLElement>(`[data-staff-id="${CSS.escape(id)}"]`)?.focus();
   });
@@ -199,9 +539,11 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     if (e.key !== 'Enter' || e.isComposing || !find.value.trim()) return;
     e.preventDefault(); // Con trỏ có thể nhảy sang ô mật khẩu: phím Enter này không được gửi ô đó
     const first = [...names.querySelectorAll<HTMLElement>('[data-staff-id]')].find((b) => b.dataset.staffId !== shown?.pickedId);
-    if (first) setPage({ pickedId: first.dataset.staffId! });
     find.value = '';
+    pickingMobile = false;
+    if (first) setPage({ pickedId: first.dataset.staffId! });
     if (shown) drawNames(shown);
+    syncMobileControls();
   });
 
   onPage(draw);

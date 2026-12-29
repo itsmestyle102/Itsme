@@ -23,21 +23,36 @@ const columns = [
   role="dialog"
   aria-modal="true"
   aria-labelledby="staff-directory-title"
-  class="fixed inset-0 z-[200] hidden h-[100dvh] w-full max-w-none overflow-y-auto overscroll-contain bg-paper p-3 text-ink sm:p-5"
+  class="fixed inset-0 z-[200] hidden h-[100dvh] w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-contain bg-paper p-2 text-ink max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5"
 >
-  <div class="adm-box adm-bar-cyan w-full max-w-none">
+  <div class="adm-box adm-bar-cyan w-full max-w-none max-sm:[--adm-pad:0.75rem]">
     <div class="adm-sec-bar">
       <div>
-        <h2 id="staff-directory-title" class="adm-sec-bar-title">👥 Danh&nbsp;sách nhân&nbsp;sự</h2>
-        <p id="staff-directory-info" class="text-xs text-muted"></p>
+        <h2 id="staff-directory-title" class="adm-sec-bar-title">
+          👥 Danh&nbsp;sách nhân&nbsp;sự
+          <span class="sm:hidden">
+            <AdminTooltip
+              align="left"
+              vi="Bấm số SĐT để gọi hoặc bấm Zalo để mở khung chat, bấm Email để gửi thư. Ghi chú phụ do chính người đó điền bằng mật khẩu riêng, lưu xong thấy ngay. Đề xuất sửa thông tin sẽ chờ Admin phê duyệt."
+              en="Tap a phone number to call or Zalo to chat, tap an email to write. Extra notes are saved right away with your own password. Profile edit proposals wait for Admin approval."
+            />
+          </span>
+        </h2>
+        <p id="staff-directory-info" class="text-xs text-muted max-sm:text-[11px] max-sm:leading-tight"></p>
       </div>
-      <button type="button" data-sd-close class="cursor-pointer rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-accent">✕ Đóng (ESC)</button>
+      <button
+        type="button"
+        data-sd-close
+        class="inline-flex cursor-pointer items-center rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-accent max-sm:min-h-[40px] max-sm:px-3"
+      >
+        ✕ Đóng<span class="hidden sm:inline"> (ESC)</span>
+      </button>
     </div>
 
     <p id="staff-directory-msg" role="status" class="hidden"></p>
 
     <table class="block w-full text-left text-sm lg:table lg:table-fixed">
-      <thead class="block lg:table-header-group">
+      <thead class="hidden sm:block lg:table-header-group">
         <tr class="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 lg:mb-0 lg:table-row">
           {columns.map((c, i) => (
             <th scope="col" class="text-xs font-semibold text-muted lg:border-b lg:border-rule lg:px-2 lg:pb-2">
@@ -46,17 +61,17 @@ const columns = [
           ))}
         </tr>
       </thead>
-      <tbody id="staff-directory-rows" class="block space-y-3 lg:table-row-group lg:space-y-0"></tbody>
+      <tbody id="staff-directory-rows" class="block space-y-2.5 sm:space-y-3 lg:table-row-group lg:space-y-0"></tbody>
     </table>
   </div>
 
-  <div id="staff-directory-confirm" class="fixed inset-0 z-10 hidden items-center justify-center bg-black/65 p-4">
-    <div role="alertdialog" aria-labelledby="staff-directory-confirm-title" class="w-full max-w-md rounded-2xl border-2 border-amber-400/60 bg-paper p-5 shadow-2xl">
+  <div id="staff-directory-confirm" class="fixed inset-0 z-10 hidden items-center justify-center bg-black/65 p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div role="alertdialog" aria-labelledby="staff-directory-confirm-title" class="w-full max-w-md rounded-2xl border-2 border-amber-400/60 bg-paper p-4 shadow-2xl sm:p-5">
       <h3 id="staff-directory-confirm-title" class="font-display text-base font-semibold">Bạn đang gõ dở, chưa gửi. Gửi rồi thoát?</h3>
       <div class="mt-4 flex flex-wrap gap-2">
-        <button type="button" data-sd-confirm="yes" class="cursor-pointer rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90">Có, gửi &amp; thoát</button>
-        <button type="button" data-sd-confirm="no" class="cursor-pointer rounded-full border border-rule px-4 py-2 text-sm font-semibold hover:border-accent">Không, ở&nbsp;lại</button>
-        <button type="button" data-sd-confirm="drop" class="cursor-pointer px-2 py-2 text-xs text-muted underline-offset-2 hover:underline">Thoát không&nbsp;gửi</button>
+        <button type="button" data-sd-confirm="yes" class="inline-flex cursor-pointer items-center justify-center rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 max-sm:min-h-[44px]">Có, gửi &amp; thoát</button>
+        <button type="button" data-sd-confirm="no" class="inline-flex cursor-pointer items-center justify-center rounded-full border border-rule px-4 py-2 text-sm font-semibold hover:border-accent max-sm:min-h-[44px]">Không, ở&nbsp;lại</button>
+        <button type="button" data-sd-confirm="drop" class="inline-flex cursor-pointer items-center px-2 py-2 text-xs text-muted underline-offset-2 hover:underline max-sm:min-h-[44px]">Thoát không&nbsp;gửi</button>
       </div>
     </div>
   </div>
@@ -90,9 +105,9 @@ const columns = [
   /** Gói trên R2 đăng sau khi lưu vài giây tới 1–2 phút: trong lúc đó tự ghép phần vừa lưu vào bản cũ. */
   const SETTLE_MS = 15_000;
   const inputClass =
-    'w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm';
+    'min-w-0 max-w-full w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:text-sm';
   const smallBtn =
-    'mt-1.5 inline-flex cursor-pointer items-center rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent';
+    'mt-1.5 inline-flex cursor-pointer items-center rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent max-sm:min-h-[38px] max-sm:px-3';
   const FIELDS = [
     { key: 'hoTen', label: 'Họ và tên', type: 'text' },
     { key: 'bietDanh', label: 'Biệt danh', type: 'text' },
@@ -169,12 +184,11 @@ const columns = [
 
     /* ---------- Vẽ bảng ---------- */
 
-    function cell(label: string, ...children: (Node | string)[]) {
+    function cell(label: string, extraClass: string, ...children: (Node | string)[]) {
       const td = el(
         'td',
         {
-          className:
-            'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 py-1 align-top before:text-xs before:text-muted before:content-[attr(data-label)] lg:table-cell lg:border-b lg:border-rule/60 lg:px-2 lg:py-3 lg:before:content-none',
+          className: `grid grid-cols-[4.75rem_minmax(0,1fr)] gap-1.5 py-0.5 text-[13px] align-top before:text-xs before:text-muted before:content-[attr(data-label)] sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-2 sm:py-1 sm:text-sm lg:table-cell lg:border-b lg:border-rule/60 lg:px-2 lg:py-3 lg:before:content-none ${extraClass}`,
         },
         el('div', { className: 'min-w-0 whitespace-pre-line break-words' }, ...children),
       );
@@ -200,7 +214,7 @@ const columns = [
           href: `https://zalo.me/${digits}`,
           target: '_blank',
           rel: 'noopener noreferrer',
-          className: 'ml-1 inline-flex rounded-full border border-sky-500/50 bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-ink hover:border-sky-500',
+          className: 'ml-1 inline-flex items-center rounded-full border border-sky-500/50 bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-ink hover:border-sky-500 max-sm:px-2.5 max-sm:py-1',
           textContent: '💬 Zalo',
         }),
       ];
@@ -231,26 +245,26 @@ const columns = [
 
       return el(
         'tr',
-        { className: 'block rounded-xl border border-rule bg-paper p-3 lg:table-row lg:border-0 lg:bg-transparent lg:p-0' },
-        cell('Tên', ...name),
-        cell('Ngày sinh', showDate(s.dob) || emptyMark()),
-        cell('SĐT', ...phoneCell(s.phone)),
-        cell('Email', s.email ? el('a', { href: `mailto:${s.email}`, className: 'break-all hover:underline', textContent: s.email }) : emptyMark()),
-        cell('Vị trí', s.viTri || emptyMark()),
-        cell('Ghi chú cứng', ...hard),
-        cell('Ghi chú phụ', ...extra),
+        { className: 'block rounded-xl border border-rule bg-paper p-2.5 sm:p-3 lg:table-row lg:border-0 lg:bg-transparent lg:p-0' },
+        cell('Tên', '', ...name),
+        cell('Ngày sinh', '', showDate(s.dob) || emptyMark()),
+        cell('SĐT', '', ...phoneCell(s.phone)),
+        cell('Email', '', s.email ? el('a', { href: `mailto:${s.email}`, className: 'break-all hover:underline', textContent: s.email }) : emptyMark()),
+        cell('Vị trí', '', s.viTri || emptyMark()),
+        cell('Ghi chú cứng', s.hardNote ? '' : 'max-sm:hidden', ...hard),
+        cell('Ghi chú phụ', '', ...extra),
       );
     }
 
     /** Khung nhập liệu nằm ngay dưới dòng của nhân sự đang sửa. */
     function editorRow(s: WorkcalStaffBasic, mode: Mode) {
       const inputs = new Map<string, { input: Input; start: string }>();
-      const fields = el('div', { className: mode === 'info' ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3' : '' });
+      const fields = el('div', { className: mode === 'info' ? 'grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3' : '' });
       const add = (key: string, label: string, input: Input, start: string) => {
         input.className = inputClass;
         input.value = start;
         inputs.set(key, { input, start: input.value });
-        fields.append(el('label', { className: 'block text-xs font-semibold' }, el('span', { className: 'mb-1 block', textContent: label }), input));
+        fields.append(el('label', { className: 'block min-w-0 text-xs font-semibold' }, el('span', { className: 'mb-1 block', textContent: label }), input));
       };
       if (mode === 'note') {
         add('note', `Ghi chú phụ (tối đa ${NOTE_MAX} ký tự)`, el('textarea', { rows: 3, maxLength: NOTE_MAX }), s.extraNote);
@@ -265,10 +279,10 @@ const columns = [
 
       const submit = el('button', {
         type: 'submit',
-        className: 'cursor-pointer rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60',
+        className: 'inline-flex cursor-pointer items-center justify-center rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px]',
         textContent: mode === 'note' ? '💾 Lưu ghi chú' : '📨 Gửi Admin duyệt',
       });
-      const cancel = el('button', { type: 'button', className: 'cursor-pointer rounded-full border border-rule px-4 py-2 text-sm font-semibold hover:border-accent', textContent: 'Hủy' });
+      const cancel = el('button', { type: 'button', className: 'inline-flex cursor-pointer items-center justify-center rounded-full border border-rule px-4 py-2 text-sm font-semibold hover:border-accent max-sm:min-h-[44px]', textContent: 'Hủy' });
       cancel.addEventListener('click', () => {
         if (sending) return;
         editing = null;
@@ -277,7 +291,7 @@ const columns = [
       });
       const form = el(
         'form',
-        { className: 'adm-sub adm-bar-amber', noValidate: true }, // Máy chủ kiểm tra, và chỉ kiểm tra ô có sửa
+        { className: 'adm-sub adm-bar-amber max-sm:[--adm-pad:0.75rem]', noValidate: true }, // Máy chủ kiểm tra, và chỉ kiểm tra ô có sửa
         el('h3', { className: 'adm-sec-bar adm-sec-bar-title', textContent: `${mode === 'note' ? '📝 Ghi chú phụ của' : '✏️ Đề xuất sửa thông tin'} ${nameOf(s)}` }),
         el('p', {
           className: 'mb-3 text-xs text-muted',

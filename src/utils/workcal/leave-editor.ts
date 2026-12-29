@@ -91,6 +91,32 @@ export interface EditorHooks {
   onEdit(): void;
 }
 
+const actionBars = new Set<HTMLElement>();
+let keyboardBound = false;
+
+function syncKeyboardBars(): void {
+  if (typeof document === 'undefined') return;
+  const active = document.activeElement;
+  const typing = Boolean(
+    active && active.matches('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])'),
+  );
+  const shrunk = Boolean(typeof window !== 'undefined' && window.visualViewport && window.visualViewport.height < window.innerHeight * 0.78);
+  const kbOpen = typing || shrunk;
+  actionBars.forEach((bar) => {
+    bar.classList.toggle('max-sm:!static', kbOpen);
+    bar.classList.toggle('max-sm:!shadow-none', kbOpen);
+  });
+}
+
+function watchKeyboardBar(bar: HTMLElement): void {
+  actionBars.add(bar);
+  if (keyboardBound || typeof window === 'undefined') return;
+  keyboardBound = true;
+  document.addEventListener('focusin', syncKeyboardBars);
+  document.addEventListener('focusout', () => window.setTimeout(syncKeyboardBars, 60));
+  window.visualViewport?.addEventListener('resize', syncKeyboardBars);
+}
+
 export function makeEditor(host: HTMLElement, text: { save: string; note: string; hint: string }, hooks: EditorHooks) {
   let base = toSaved();
   let shifts = base.shifts.slice();
@@ -105,24 +131,42 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   const grid = el('div', 'grid gap-2 lg:grid-cols-7');
   const count = el('p', 'my-3 text-sm font-semibold');
   count.setAttribute('role', 'status');
-  const note = el('textarea', 'w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none disabled:opacity-60 sm:text-sm');
+  const note = el(
+    'textarea',
+    'w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none disabled:opacity-60 max-sm:min-h-[44px] sm:text-sm',
+  );
   note.rows = 2;
   note.maxLength = NOTE_MAX;
   note.placeholder = text.hint;
-  const save = button(text.save, () => hooks.onSave(), `${mainClass} !px-5 !py-2.5`);
-  const undo = button('↩️ Hoàn tác', () => editor.load(editor.week, base));
+  const mobileBrief = el('span', 'w-full text-xs font-semibold text-ink empty:hidden sm:hidden');
+  const save = button(text.save, () => hooks.onSave(), `${mainClass} !px-5 !py-2.5 max-sm:min-h-[44px] max-sm:flex-1 max-sm:!px-3.5 [&[hidden]]:hidden`);
+  const undo = button('↩️ Hoàn tác', () => editor.load(editor.week, base), `${pillClass} max-sm:min-h-[44px] [&[hidden]]:hidden`);
   const msg = el('p', 'hidden');
   msg.setAttribute('role', 'status');
   const clash = el('div', 'my-3 space-y-2 rounded-xl border border-amber-500/60 bg-amber-400/15 px-3 py-2 text-sm');
   clash.setAttribute('role', 'alert');
+  const actionBar = el(
+    'div',
+    'mt-3 flex flex-wrap items-center gap-2 [&[hidden]]:hidden max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:rounded-xl max-sm:border max-sm:border-amber-500/55 max-sm:bg-paper max-sm:px-2.5 max-sm:pt-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:shadow-[0_-6px_20px_rgba(0,0,0,0.18)]',
+    mobileBrief,
+    save,
+    undo,
+  );
+  watchKeyboardBar(actionBar);
   host.replaceChildren(
     grid,
     count,
     el('label', 'block text-sm font-semibold', el('span', 'mb-1.5 block', text.note), note),
     msg,
     clash,
-    el('div', 'mt-3 flex flex-wrap items-center gap-2', save, undo),
+    actionBar,
   );
+
+  /** Điện thoại: chỉ tự cuộn tới câu báo khi người dùng đang đứng ở phiếu, không kéo họ rời bảng lịch. */
+  const onPhoneForm = () => {
+    const box = host.getBoundingClientRect();
+    return window.matchMedia('(max-width: 639px)').matches && box.top < window.innerHeight && box.bottom > 0;
+  };
 
   const editor = {
     week: '',
@@ -160,14 +204,19 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
     /** Đang tích dở mà đăng ký thật đã khác: giữ phần đang tích, chờ người dùng chọn. */
     conflict(saved: Saved) {
       newer = saved;
+      const follow = onPhoneForm();
       paint();
+      if (follow) clash.scrollIntoView({ block: 'nearest' });
     },
     lock(on: boolean, isSaving = false) {
       locked = on;
       saving = isSaving;
       paintLock();
     },
-    say: (message: string, tone?: Tone) => sayIn(msg, message, tone),
+    say: (message: string, tone?: Tone) => {
+      sayIn(msg, message, tone);
+      if (message && onPhoneForm()) msg.scrollIntoView({ block: 'nearest' });
+    },
   };
 
   function paintLock() {
@@ -177,7 +226,9 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   }
 
   function paintClash() {
-    save.hidden = Boolean(newer);
+    const hasNewer = Boolean(newer);
+    save.hidden = hasNewer;
+    actionBar.hidden = hasNewer;
     clash.hidden = !newer;
     if (!newer) return clash.replaceChildren();
     const latest = newer;
@@ -197,9 +248,9 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
               editor.say('✅ Bản mới nhất đã giống phần bạn tích, không cần lưu nữa.', 'ok');
             } else hooks.onSave();
           },
-          mainClass,
+          `${mainClass} max-sm:min-h-[44px]`,
         ),
-        button('Dùng bản mới nhất', () => editor.load(editor.week, latest)),
+        button('Dùng bản mới nhất', () => editor.load(editor.week, latest), `${pillClass} max-sm:min-h-[44px]`),
       ),
     );
   }
@@ -207,9 +258,13 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   function paint() {
     const days = editor.week ? weekDays(editor.week) : [];
     const focused = grid.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.i : undefined;
-    const cell = (key: string, on: boolean, label: string, ...children: (Node | string)[]) => {
+    const cell = (key: string, on: boolean, label: string, extraClass: string, ...children: (Node | string)[]) => {
       const tone = on ? 'border-red-600 bg-red-600 text-white' : 'border-rule bg-paper text-ink hover:border-amber-400';
-      const btn = el('button', `cursor-pointer rounded-lg border px-1.5 py-2 text-center text-sm font-semibold leading-tight disabled:cursor-wait disabled:opacity-60 ${tone}`, ...children);
+      const btn = el(
+        'button',
+        `cursor-pointer rounded-lg border px-1.5 py-2 text-center text-sm font-semibold leading-tight disabled:cursor-wait disabled:opacity-60 max-sm:flex max-sm:min-h-[44px] max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:py-1.5 max-sm:text-xs ${extraClass} ${tone}`,
+        ...children,
+      );
       btn.type = 'button';
       btn.dataset.i = key;
       btn.setAttribute('aria-pressed', String(on));
@@ -221,19 +276,26 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
         const all = [0, 1, 2].every((s) => shifts[d * 3 + s]);
         return el(
           'div',
-          'rounded-xl border border-rule bg-paper-2 p-2',
+          'rounded-xl border border-rule bg-paper-2 p-2 max-sm:scroll-mb-24',
           el(
             'div',
             'mb-2 flex items-center justify-between gap-2 lg:flex-col lg:items-stretch lg:text-center',
             el('p', 'text-sm font-bold', DAYS[d], el('span', 'ml-1.5 text-xs font-normal text-muted', date.slice(0, 5))),
-            cell(`d${d}`, all, `Nghỉ cả ngày ${DAYS[d]} ${date}`, all ? '✕ Nghỉ cả ngày' : 'Nghỉ cả ngày'),
+            cell(`d${d}`, all, `Nghỉ cả ngày ${DAYS[d]} ${date}`, 'max-sm:px-2.5', all ? '✕ Nghỉ cả\u00a0ngày' : 'Nghỉ cả\u00a0ngày'),
           ),
           el(
             'div',
             'grid grid-cols-3 gap-1.5 lg:grid-cols-1',
             ...SHIFTS.map(([name, hours], s) => {
               const off = shifts[d * 3 + s];
-              return cell(String(d * 3 + s), off, `Nghỉ ca ${name} ${DAYS[d]} ${date}`, off ? `✕ Nghỉ ${name}` : name, el('span', 'block text-[11px] font-normal opacity-80', hours));
+              return cell(
+                String(d * 3 + s),
+                off,
+                `Nghỉ ca ${name} ${DAYS[d]} ${date}`,
+                'max-sm:px-1',
+                off ? `✕ Nghỉ ${name}` : name,
+                el('span', 'block text-[11px] font-normal opacity-80', hours),
+              );
             }),
           ),
         );
@@ -253,6 +315,13 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
       : !q.count
         ? 'Chưa chọn ca nghỉ nào.'
         : `Đã chọn nghỉ ${q.count} ca${q.days ? `, tính ${num(q.days)} ngày` : ''}.${q.over ? ` ⚠️ Vượt định mức ${num(q.limit)} ngày/tuần: vẫn lưu được nhưng phải chờ quản lý duyệt.` : ''}`;
+    mobileBrief.textContent = loading
+      ? ''
+      : q.count
+        ? `${q.over ? '⚠️ ' : ''}Nghỉ ${q.count} ca${q.days ? ` (${num(q.days)} ngày)` : ''}${q.over ? ' • vượt ĐM, chờ duyệt' : ''}`
+        : editor.isDirty()
+          ? 'Đã đổi đăng ký • bấm Lưu để cập nhật'
+          : '';
     undo.hidden = !editor.isDirty() || editor.unsure || Boolean(newer);
     hooks.onEdit();
   }

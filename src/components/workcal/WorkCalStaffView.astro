@@ -11,13 +11,14 @@
 import AdminTooltip from '../AdminTooltip.astro';
 
 const pillClass =
-  'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60';
+  'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px] [&[hidden]]:hidden';
 const mainClass =
-  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60';
-const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink focus:border-amber-400 focus:outline-none disabled:opacity-60 sm:text-sm';
+  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px] [&[hidden]]:hidden';
+const selectClass =
+  'max-w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink focus:border-amber-400 focus:outline-none disabled:opacity-60 max-sm:min-h-[44px] max-sm:w-full sm:text-sm';
 ---
 
-<section id="wc-register" class="adm-box adm-bar-emerald w-full max-w-none scroll-mt-16">
+<section id="wc-register" class="adm-box adm-bar-emerald w-full max-w-none scroll-mt-16 max-sm:[--adm-pad:0.75rem]">
   <div class="adm-sec-bar">
     <div>
       <h2 class="adm-sec-bar-title">
@@ -28,11 +29,11 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
           en="With a personal login your own form opens by itself and saves directly. On the shared counter, or for someone else, pick a name above and type that person's own password: the form appears. The password only covers the open form; switch person or leave it for 10 minutes and it is asked again. The person on duty stays the same."
         />
       </h2>
-      <p id="wc-register-week" class="text-xs text-muted"></p>
+      <p id="wc-register-week" class="text-xs text-muted max-sm:text-[11px] max-sm:leading-tight"></p>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
       <button id="wc-register-pick" type="button" class={pillClass}></button>
-      <span data-wr-ql class="inline-flex flex-wrap items-center gap-1.5">
+      <span data-wr-ql class="inline-flex flex-wrap items-center gap-1.5 [&[hidden]]:hidden">
         <button type="button" data-staff-open="change" class={pillClass}>🔑 Đổi mật&nbsp;khẩu</button>
         <button type="button" data-staff-open="forgot" class={pillClass}>📧 Quên mật&nbsp;khẩu</button>
         <AdminTooltip
@@ -60,11 +61,11 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
     <p id="wr-hint" class="text-sm"></p>
   </div>
 
-  <div id="wr-form" hidden class="space-y-7">
-    <div class="space-y-3">
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span id="wr-month" class="rounded-full border border-rule bg-paper px-3 py-1 font-semibold empty:hidden"></span>
-        <span id="wr-quota" class="rounded-full border border-rule bg-paper px-3 py-1 empty:hidden"></span>
+  <div id="wr-form" hidden class="min-w-0 space-y-5 sm:space-y-7">
+    <div class="min-w-0 space-y-3">
+      <div class="flex flex-wrap items-center gap-1.5 text-xs sm:gap-2 sm:text-sm">
+        <span id="wr-month" class="rounded-full border border-rule bg-paper px-2.5 py-1 font-semibold empty:hidden sm:px-3"></span>
+        <span id="wr-quota" class="rounded-full border border-rule bg-paper px-2.5 py-1 empty:hidden sm:px-3"></span>
         <AdminTooltip
           align="left"
           vi="Bấm vào ca muốn nghỉ, bấm lại để bỏ. Nghỉ đủ 3 ca trong ngày tính 1 ngày, nghỉ 2 ca tính nửa ngày, nghỉ 1 ca không tính. Vượt định mức vẫn lưu được nhưng phải chờ quản lý duyệt. Hạn đăng ký là 12:00 Thứ 7; sau giờ đó vẫn lưu được nhưng ưu tiên thấp nhất."
@@ -74,11 +75,11 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
       </div>
       <p id="wr-late" hidden class="rounded-xl border border-red-500/60 bg-red-500/15 px-3 py-2 text-sm"></p>
       <p id="wr-order" hidden class="rounded-xl border border-sky-500/60 bg-sky-500/15 px-3 py-2 text-sm"></p>
-      <div id="wr-week"></div>
+      <div id="wr-week" class="min-w-0"></div>
       <button id="wr-reload" type="button" hidden class={mainClass}>🔄 Mở phiếu tuần mới (bỏ phần đang sửa)</button>
     </div>
 
-    <div data-wr-loaded class="adm-sub adm-bar-amber space-y-3">
+    <div data-wr-loaded class="adm-sub adm-bar-amber space-y-3 max-sm:[--adm-pad:0.625rem]">
       <div class="adm-sec-bar">
         <h3 class="adm-sec-bar-title">
           📆 Đăng&nbsp;ký nghỉ trước cho các tuần sau
@@ -95,10 +96,10 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
         <select id="wr-future-week" class={selectClass}></select>
         <p id="wr-future-hold" hidden class="mt-1.5 text-xs">Tuần này đang sửa dở. Lưu hoặc hoàn&nbsp;tác rồi mới đổi sang tuần khác.</p>
       </div>
-      <div id="wr-future" hidden></div>
+      <div id="wr-future" hidden class="min-w-0"></div>
     </div>
 
-    <div data-wr-loaded class="adm-sub adm-bar-purple space-y-3">
+    <div data-wr-loaded class="adm-sub adm-bar-purple space-y-3 max-sm:[--adm-pad:0.625rem]">
       <div class="adm-sec-bar">
         <h3 class="adm-sec-bar-title">
           📊 Ngày công đã làm trong tháng
@@ -111,10 +112,10 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <label for="wr-att-month" class="text-sm font-semibold">Tháng</label>
-        <select id="wr-att-month" class={selectClass}></select>
+        <select id="wr-att-month" class={`${selectClass} max-sm:flex-1 max-sm:!w-auto`}></select>
         <button id="wr-att-load" type="button" class={pillClass}>Xem từng ngày</button>
       </div>
-      <div id="wr-att" role="status" class="space-y-2 text-sm"></div>
+      <div id="wr-att" role="status" class="min-w-0 space-y-2 text-sm"></div>
     </div>
   </div>
 </section>
@@ -590,11 +591,12 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
     show('wr-order', Boolean(data.donTuanToi));
 
     const orders = ordersOf(data);
+    const orderBtn = `${pill} max-sm:min-h-[44px]`;
     byId('wr-orders').replaceChildren(
       ...orders.map((order) => {
-        const edit = el('button', pill, '✏️ Sửa');
+        const edit = el('button', orderBtn, '✏️ Sửa');
         edit.addEventListener('click', () => pickWeek(order.khoaTuan));
-        const drop = el('button', pill, '🗑️ Hủy đơn');
+        const drop = el('button', orderBtn, '🗑️ Hủy đơn');
         drop.addEventListener('click', () => {
           if (drop.dataset.sure) return void cancelOrder(order);
           drop.dataset.sure = '1';
@@ -757,6 +759,7 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
   byId('wc-register-pick').addEventListener('click', () => {
     if (!byId('wu-form').hidden) return goUnlock();
     const find = byId('wc-find');
+    if (!find.offsetParent) document.getElementById('wc-change-person')?.click();
     find.scrollIntoView({ block: 'center' });
     find.focus({ preventScroll: true });
   });
