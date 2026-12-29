@@ -482,6 +482,7 @@ function formatLocalizedCategories(img: ImageItem) {
     type DesignMove,
   } from '../utils/design-display';
   import { adminCardToolsHtml, mountAdminCardTools } from '../utils/admin-card-tools';
+  import { decorateSale, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { normalizePrintCode } from '../utils/print-code.mjs';
   import { resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
@@ -957,6 +958,13 @@ function formatLocalizedCategories(img: ImageItem) {
       else window.addEventListener('load', schedule, { once: true });
     }
 
+    function syncSaleBadges(cards?: Iterable<HTMLElement>) {
+      const targets = cards ?? root.querySelectorAll<HTMLElement>('[data-gallery-item]:not(.hidden)');
+      for (const card of targets) {
+        decorateSale(card, card.dataset.title || '');
+      }
+    }
+
     function render(shouldScroll = false) {
       if (baseItems.length === 0) return;
       const effSize = getEffectivePageSize();
@@ -981,6 +989,7 @@ function formatLocalizedCategories(img: ImageItem) {
       }
 
       adminTools?.syncMoveButtons(pageItems);
+      syncSaleBadges(pageItems);
       syncCustomStudioCard();
       preloadShownPictures();
 
@@ -1217,6 +1226,7 @@ function formatLocalizedCategories(img: ImageItem) {
 
         gridEl.prepend(card);
         baseItems.unshift(card);
+        decorateSale(card, code);
         injectedLiveCodes.add(code);
         existingCodes.add(code);
         addedCount++;
@@ -1319,13 +1329,18 @@ function formatLocalizedCategories(img: ImageItem) {
       if (ev?.detail?.active === false) adminTools?.closePhotoMenu();
       render(false);
     };
-    const onLangChange = () => syncPlaceholder();
+    const onSaleTagsUpdated = () => syncSaleBadges();
+    const onLangChange = () => {
+      syncPlaceholder();
+      syncSaleBadges();
+    };
 
     window.addEventListener('itsme:config-updated', onConfigUpdated);
     window.addEventListener('itsme:pinned-updated', onPinnedUpdated);
     window.addEventListener('itsme:demoted-updated', onDemotedUpdated);
     window.addEventListener('itsme:design-display-updated', onDesignDisplayUpdated);
     window.addEventListener('itsme:admin-session-changed', onAdminSessionChanged);
+    window.addEventListener(SALE_TAGS_UPDATED_EVENT, onSaleTagsUpdated);
     window.addEventListener('itsme:lang-change', onLangChange);
     document.addEventListener(
       'astro:before-swap',
@@ -1335,6 +1350,7 @@ function formatLocalizedCategories(img: ImageItem) {
         window.removeEventListener('itsme:demoted-updated', onDemotedUpdated);
         window.removeEventListener('itsme:design-display-updated', onDesignDisplayUpdated);
         window.removeEventListener('itsme:admin-session-changed', onAdminSessionChanged);
+        window.removeEventListener(SALE_TAGS_UPDATED_EVENT, onSaleTagsUpdated);
         window.removeEventListener('itsme:lang-change', onLangChange);
         adminTools?.destroy();
       },

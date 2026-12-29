@@ -148,8 +148,8 @@ const pickSelect =
             <h2 id="p2d-v-code" class="truncate text-base font-bold sm:text-lg"></h2>
             <p id="p2d-v-styles" class="truncate text-xs text-muted"></p>
           </div>
-          <!-- Admin-only small Replace & Delete buttons (100% hidden for normal customers!) -->
-          <div id="p2d-v-admin-actions" class="hidden shrink-0 items-center gap-1.5 max-sm:order-last max-sm:w-full">
+          <!-- Admin-only small Replace, Delete & Sale Level controls (100% hidden for normal customers!) -->
+          <div id="p2d-v-admin-actions" class="hidden shrink-0 flex-wrap items-center gap-1.5 max-sm:order-last max-sm:w-full">
             <button
               id="p2d-v-replace"
               type="button"
@@ -167,6 +167,15 @@ const pickSelect =
               <span id="p2d-v-delete-label">Xóa ảnh</span>
             </button>
             <input id="p2d-v-file" type="file" accept="image/*" class="hidden" />
+            <div
+              id="p2d-v-sale-group"
+              class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-rose-400/35 bg-paper/85 px-2 py-0.5"
+              role="group"
+              aria-label="Mức giảm giá"
+            >
+              <span class="whitespace-nowrap text-[11px] font-semibold text-ink/90">🏷️ Mức giảm giá:</span>
+              <div id="p2d-v-sale-btns" class="inline-flex flex-wrap items-center gap-1"></div>
+            </div>
           </div>
           <div class="flex items-center gap-2 sm:gap-3" role="group" aria-label="Màu nền / Background">
             <button type="button" data-p2d-bg="white" class="p2d-bg" style="background-color:#ffffff" aria-label="Nền trắng / White"></button>
@@ -325,6 +334,7 @@ const pickSelect =
   } from '../utils/print-studio';
   import { normalizePinCode, printPageUrl } from '../utils/pins';
   import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
+  import { decorateSale, renderSaleLevelButtons, SALE_TAGS_UPDATED_EVENT, setSaleLevel } from '../utils/sale-tags';
   import { countStyles, smartSearch, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest } from '../utils/style-suggest';
   import { bindVisualIndexTriggers } from '../utils/search-index';
@@ -612,6 +622,7 @@ const pickSelect =
           favUrl: printPageUrl(base, print.code),
         });
       }
+      decorateSale(card, normalizePrintCode(print.code) || print.code);
     }
 
     /** Same look as the cards of the home page */
@@ -649,6 +660,7 @@ const pickSelect =
       img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
       card.querySelector('[data-pic]')!.prepend(img);
       decorateCardForAdmin(card);
+      decorateSale(card, code);
       card.querySelector('.p2d-tile')!.addEventListener('click', () => {
         const latest =
           found.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code) ||
@@ -1028,6 +1040,8 @@ const pickSelect =
     const viewerDeleteBtn = document.getElementById('p2d-v-delete') as HTMLButtonElement | null;
     const viewerFileInput = document.getElementById('p2d-v-file') as HTMLInputElement | null;
     const viewerAdminNote = document.getElementById('p2d-v-admin-note');
+    const viewerStage = viewer.querySelector<HTMLElement>('.p2d-v-stage');
+    const viewerSaleBtns = document.getElementById('p2d-v-sale-btns');
 
     function setViewerNote(text: string, tone: 'muted' | 'amber' | 'ok' | 'err' = 'muted') {
       if (!viewerAdminNote) return;
@@ -1048,11 +1062,53 @@ const pickSelect =
       viewerAdminNote.textContent = text;
     }
 
+    function syncViewerSaleUi() {
+      const code = viewed ? normalizePrintCode(viewed.print.code) || viewed.print.code : '';
+      if (viewerStage) decorateSale(viewerStage, code);
+      if (viewerSaleBtns) {
+        if (isAdminBrowser() && code) {
+          renderSaleLevelButtons(viewerSaleBtns, {
+            code,
+            layout: 'row',
+            disabled: viewerBusy,
+            onPick: async (level) => {
+              if (viewerBusy || !viewed || !isAdminBrowser()) return;
+              const targetCode = normalizePrintCode(viewed.print.code) || viewed.print.code;
+              if (!targetCode) return;
+              const res = await setSaleLevel(targetCode, level);
+              if (!viewer.open) return;
+              if (res.ok) {
+                setViewerNote(
+                  res.level === 1
+                    ? `✅ Đã tắt giảm giá cho ${targetCode}`
+                    : `✅ Đã lưu giảm giá mức ${res.level} cho ${targetCode}`,
+                  'ok',
+                );
+              } else if (res.error) {
+                setViewerNote(`❌ ${res.error}`, 'err');
+              }
+            },
+          });
+        } else {
+          viewerSaleBtns.replaceChildren();
+        }
+      }
+    }
+
+    function syncSaleBadges(cards?: Iterable<HTMLElement>) {
+      const targets = cards ?? grid.querySelectorAll<HTMLElement>(':scope > .p2d-card');
+      for (const card of targets) {
+        decorateSale(card, card.dataset.p2dCode || '');
+      }
+      syncViewerSaleUi();
+    }
+
     function syncViewerAdminBar() {
       if (!viewerAdminActions) return;
       const active = isAdminBrowser();
       viewerAdminActions.classList.toggle('hidden', !active);
       viewerAdminActions.classList.toggle('inline-flex', active);
+      syncViewerSaleUi();
     }
 
     function syncViewerSteps() {
@@ -1073,6 +1129,7 @@ const pickSelect =
       try3d.href = `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(print.code)}&from=${encodeURIComponent(here)}`;
       try3d.classList.toggle('hidden', !cfg.studioPageEnabled && !isStudioPreview());
       syncViewerSteps();
+      syncViewerSaleUi();
     }
 
     function openViewer(entry: Entry) {
@@ -1172,6 +1229,7 @@ const pickSelect =
     viewer.addEventListener('close', () => {
       setViewerNote('');
       if (!viewerBusy) viewed = null;
+      syncViewerSaleUi();
     });
 
     all('[data-p2d-step]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.p2dStep))));
@@ -1315,6 +1373,7 @@ const pickSelect =
       ]);
       if (settings === shownSettings) {
         applyMultiCdnToContainer(grid, storage());
+        syncSaleBadges();
         return;
       }
       shownSettings = settings;
@@ -1323,6 +1382,7 @@ const pickSelect =
       $('p2d-view-bar').classList.toggle('hidden', !prints.length);
       renderStyles();
       filter(true);
+      syncSaleBadges();
       if (viewer.open && viewed) {
         const curCode = normalizePrintCode(viewed.print.code) || viewed.print.code;
         const refreshed =
@@ -1346,12 +1406,14 @@ const pickSelect =
       search.placeholder = (en ? search.dataset.placeholderEn : search.dataset.placeholderVi) || '';
       for (const option of sort.options) option.text = (en ? option.dataset.en : option.dataset.vi) || '';
       renderStyles();
+      syncSaleBadges();
     }
 
     window.addEventListener('itsme:config-updated', applySettings, { signal });
     window.addEventListener('itsme:pinned-updated', applySettings, { signal });
     window.addEventListener('itsme:demoted-updated', applySettings, { signal });
     window.addEventListener('itsme:design-display-updated', applySettings, { signal });
+    window.addEventListener(SALE_TAGS_UPDATED_EVENT, () => syncSaleBadges(), { signal });
     window.addEventListener('itsme:admin-session-changed', ensureAdminToolsLoaded, { signal });
     window.addEventListener('itsme:lang-change', applyLanguage, { signal });
     applyLanguage();

@@ -1282,6 +1282,11 @@ const siteGraphSchema = {
         type DesignMove,
         type DesignMoveInput,
       } from '../utils/design-display';
+      import {
+        SALE_TAGS_UPDATED_EVENT,
+        sanitizeSaleTags,
+        type SaleTagsMap,
+      } from '../utils/sale-tags';
       import { getPrintImageCandidates } from '../utils/prints';
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
@@ -1647,6 +1652,36 @@ const siteGraphSchema = {
         return sanitizeHiddenDesigns((window as any).__ITSME_LIVE_CONFIG__?.hiddenDesigns);
       }
 
+      function getLiveSaleTags(): SaleTagsMap {
+        return sanitizeSaleTags((window as any).__ITSME_LIVE_CONFIG__?.saleTags);
+      }
+
+      function updateLocalSaleTagsCache(nextSaleTags: unknown) {
+        const cleanTags = sanitizeSaleTags(nextSaleTags);
+        const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
+        liveCfg.saleTags = cleanTags;
+        (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v6';
+        try {
+          const rawCache = localStorage.getItem(cacheKey);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              parsed.saleTags = cleanTags;
+              localStorage.setItem(cacheKey, JSON.stringify(parsed));
+            }
+          } else if (liveCfg?.prizes?.first) {
+            localStorage.setItem(cacheKey, JSON.stringify(liveCfg));
+          }
+        } catch {}
+        window.dispatchEvent(
+          new CustomEvent(SALE_TAGS_UPDATED_EVENT, {
+            detail: { saleTags: cleanTags },
+          }),
+        );
+      }
+
       function updateLocalDesignDisplayCache(
         nextMovesList: DesignMove[],
         nextHidden?: string[],
@@ -1960,7 +1995,9 @@ const siteGraphSchema = {
         getLiveDemotedList,
         getLiveDesignMoves,
         getLiveHiddenDesigns,
+        getLiveSaleTags,
         updateLocalDesignDisplayCache,
+        updateLocalSaleTagsCache,
         commitAdminPinnedList,
         commitAdminDemotedList,
         commitAdminDesignMove,

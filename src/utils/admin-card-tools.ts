@@ -12,6 +12,7 @@ import type { ReplacePhotoResult } from './admin-photo';
 import { planMoves, type DesignMove } from './design-display';
 import { normalizePinCode, swapPins } from './pins';
 import { normalizePrintCode } from './print-code.mjs';
+import { renderSaleLevelButtons, SALE_TAGS_UPDATED_EVENT, setSaleLevel } from './sale-tags';
 
 export type DisplayTier = 'pinned' | 'middle' | 'demoted';
 
@@ -111,10 +112,10 @@ export function adminCardToolsHtml(
   <button
     type="button"
     data-admin-photo-menu-btn="${safe}"
-    aria-label="Thay ảnh hoặc xóa ${kind} ${safe}"
+    aria-label="Thay ảnh, xóa hoặc chọn mức giảm giá ${kind} ${safe}"
     aria-haspopup="menu"
     aria-expanded="false"
-    title="Admin: Thay ảnh / Xóa ${kind} ${safe}"
+    title="Admin: Thay ảnh / Xóa / Giảm giá ${kind} ${safe}"
     class="on-dark admin-photo-more-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-xs font-bold leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-300 hover:text-amber-300"
   >
     ⋯
@@ -179,6 +180,7 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
   const { grid } = opts;
 
   let photoMenuEl: HTMLDivElement | null = null;
+  let photoMenuSaleWrap: HTMLDivElement | null = null;
   let photoMenuInput: HTMLInputElement | null = null;
   let photoMenuTrigger: HTMLButtonElement | null = null;
   let photoMenuCode = '';
@@ -330,6 +332,7 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
       photoMenuTrigger = null;
     }
     photoMenuCode = '';
+    photoMenuSaleWrap = null;
     photoMenuEl?.remove();
     photoMenuEl = null;
   }
@@ -391,6 +394,19 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
     ensurePhotoFileInput().click();
   }
 
+  function renderOpenMenuSaleButtons() {
+    if (!photoMenuSaleWrap || !photoMenuCode) return;
+    const targetCode = photoMenuCode;
+    renderSaleLevelButtons(photoMenuSaleWrap, {
+      code: targetCode,
+      layout: 'menu',
+      onPick: (level) => {
+        closePhotoMenu();
+        void setSaleLevel(targetCode, level);
+      },
+    });
+  }
+
   function openPhotoMenuFor(btn: HTMLButtonElement, code: string) {
     const same = photoMenuTrigger === btn && photoMenuEl;
     closePhotoMenu();
@@ -400,14 +416,19 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
     menu.id = 'gallery-admin-photo-menu';
     menu.setAttribute('role', 'menu');
     menu.className =
-      'fixed z-[120] min-w-[9.5rem] rounded-xl border border-rule bg-paper p-1.5 text-xs text-ink shadow-2xl space-y-1';
+      'fixed z-[120] min-w-[11.5rem] max-w-[min(14.5rem,calc(100vw-16px))] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl border border-rule bg-paper p-1.5 text-xs text-ink shadow-2xl space-y-1';
 
     const repBtn = document.createElement('button');
     repBtn.type = 'button';
     repBtn.setAttribute('role', 'menuitem');
     repBtn.className =
       'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-ink transition-colors hover:bg-amber-400/15 hover:text-amber-300';
-    repBtn.innerHTML = '<span aria-hidden="true">🔄</span><span>Thay ảnh</span>';
+    const repIcon = document.createElement('span');
+    repIcon.setAttribute('aria-hidden', 'true');
+    repIcon.textContent = '🔄';
+    const repText = document.createElement('span');
+    repText.textContent = 'Thay ảnh';
+    repBtn.append(repIcon, repText);
     repBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -420,7 +441,12 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
     delBtn.setAttribute('role', 'menuitem');
     delBtn.className =
       'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-rose-300 transition-colors hover:bg-rose-500/15';
-    delBtn.innerHTML = '<span aria-hidden="true">🗑️</span><span>Xóa ảnh</span>';
+    const delIcon = document.createElement('span');
+    delIcon.setAttribute('aria-hidden', 'true');
+    delIcon.textContent = '🗑️';
+    const delText = document.createElement('span');
+    delText.textContent = 'Xóa ảnh';
+    delBtn.append(delIcon, delText);
     delBtn.addEventListener('click', async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -443,7 +469,22 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
       }
     });
 
-    menu.append(repBtn, delBtn);
+    const saleSec = document.createElement('div');
+    saleSec.className = 'mt-1 space-y-1.5 border-t border-rule/70 px-1.5 pt-1.5 pb-0.5';
+    const saleTitle = document.createElement('p');
+    saleTitle.className = 'text-[11px] font-semibold text-ink/90';
+    saleTitle.textContent = '🏷️ Mức giảm giá';
+    const saleBtnsWrap = document.createElement('div');
+    saleBtnsWrap.className = 'space-y-1';
+    saleSec.append(saleTitle, saleBtnsWrap);
+
+    photoMenuEl = menu;
+    photoMenuSaleWrap = saleBtnsWrap;
+    photoMenuTrigger = btn;
+    photoMenuCode = code;
+    renderOpenMenuSaleButtons();
+
+    menu.append(repBtn, delBtn, saleSec);
     document.body.appendChild(menu);
 
     const rect = btn.getBoundingClientRect();
@@ -452,18 +493,17 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
     const vh = window.innerHeight || document.documentElement.clientHeight;
     let left = rect.right + 6;
     if (left + menuRect.width > vw - 8) {
-      left = Math.max(8, rect.left - menuRect.width - 6);
+      left = rect.left - menuRect.width - 6;
     }
+    left = Math.min(Math.max(8, left), Math.max(8, vw - menuRect.width - 8));
     let top = rect.top;
     if (top + menuRect.height > vh - 8) {
-      top = Math.max(8, vh - menuRect.height - 8);
+      top = vh - menuRect.height - 8;
     }
+    top = Math.min(Math.max(8, top), Math.max(8, vh - menuRect.height - 8));
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
 
-    photoMenuEl = menu;
-    photoMenuTrigger = btn;
-    photoMenuCode = code;
     btn.setAttribute('aria-expanded', 'true');
   }
 
@@ -507,11 +547,16 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
   const onScrollClosePhotoMenu = () => {
     if (photoMenuEl) closePhotoMenu();
   };
+  const onSaleMenuRefresh = () => {
+    if (photoMenuEl) renderOpenMenuSaleButtons();
+  };
 
   grid.addEventListener('click', onGridClick);
   document.addEventListener('click', onDocClickClosePhotoMenu);
   window.addEventListener('keydown', onKeyClosePhotoMenu);
   window.addEventListener('scroll', onScrollClosePhotoMenu, { passive: true });
+  window.addEventListener(SALE_TAGS_UPDATED_EVENT, onSaleMenuRefresh);
+  window.addEventListener('itsme:config-updated', onSaleMenuRefresh);
 
   return {
     syncMoveButtons,
@@ -524,6 +569,8 @@ export function mountAdminCardTools(opts: AdminCardToolsOptions): AdminCardTools
       document.removeEventListener('click', onDocClickClosePhotoMenu);
       window.removeEventListener('keydown', onKeyClosePhotoMenu);
       window.removeEventListener('scroll', onScrollClosePhotoMenu);
+      window.removeEventListener(SALE_TAGS_UPDATED_EVENT, onSaleMenuRefresh);
+      window.removeEventListener('itsme:config-updated', onSaleMenuRefresh);
       closePhotoMenu();
       photoMenuInput?.remove();
       photoMenuInput = null;

@@ -224,7 +224,7 @@ const productSchema = {
       <div class="detail-stage-col">
         <div
           data-detail-keep-open
-          class="detail-stage product-card-stage flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]"
+          class="detail-stage product-card-stage relative flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]"
           transition:name={`image-${image.id}`}
         >
           <button
@@ -413,7 +413,7 @@ const productSchema = {
                 width: 520,
               });
               return (
-                <div data-related-code={item.title}>
+                <div data-related-code={item.title} class="relative">
                   <a
                     href={withBase(BASE_URL, 'image', item.id)}
                     class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
@@ -505,7 +505,9 @@ const productSchema = {
   import { isHidden } from '../../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
   import { describePrintSwap } from '../../utils/print-swap-bridge';
+  import { decorateSale, SALE_TAGS_UPDATED_EVENT } from '../../utils/sale-tags';
   import { mountDetailShopLinks } from '../../utils/shop-links';
+  import { isSubPicCode } from '../../utils/sub-pics.mjs';
   import { trackSessionOnce } from '../../utils/track';
   import { normalizeDesignCode, withBase } from '../../utils/url';
   import { withKolTag } from '../../utils/zalo-message';
@@ -646,6 +648,35 @@ const productSchema = {
       window.removeEventListener('itsme:config-updated', onDetailCfg);
       window.removeEventListener('itsme:design-display-updated', onDetailDisplay);
     }, { once: true });
+
+    if (detailShell && detailShell.dataset.saleBound !== 'true') {
+      detailShell.dataset.saleBound = 'true';
+      const detailStage = detailShell.querySelector<HTMLElement>('.detail-stage');
+      const syncDetailSaleBadges = () => {
+        const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
+        const rawCode = (mainImg?.dataset.code || '').trim();
+        const activeMainCode = rawCode && !isSubPicCode(rawCode) ? rawCode : '';
+        if (detailStage) decorateSale(detailStage, activeMainCode);
+        detailShell.querySelectorAll<HTMLElement>('[data-related-code]').forEach((el) => {
+          decorateSale(el, el.dataset.relatedCode || '');
+        });
+      };
+      syncDetailSaleBadges();
+      window.addEventListener('itsme:config-updated', syncDetailSaleBadges);
+      window.addEventListener(SALE_TAGS_UPDATED_EVENT, syncDetailSaleBadges);
+      window.addEventListener('itsme:lang-change', syncDetailSaleBadges);
+      window.addEventListener('itsme:studio-source-updated', syncDetailSaleBadges);
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          window.removeEventListener('itsme:config-updated', syncDetailSaleBadges);
+          window.removeEventListener(SALE_TAGS_UPDATED_EVENT, syncDetailSaleBadges);
+          window.removeEventListener('itsme:lang-change', syncDetailSaleBadges);
+          window.removeEventListener('itsme:studio-source-updated', syncDetailSaleBadges);
+        },
+        { once: true },
+      );
+    }
 
     const shopLinksEl = document.getElementById('detail-shop-links');
     if (shopLinksEl) {

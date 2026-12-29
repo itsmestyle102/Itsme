@@ -53,6 +53,15 @@ const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.prop
       <span id="apt-delete-label">Xóa ảnh</span>
     </button>
     <input id="apt-file-input" type="file" accept="image/*" class="hidden" />
+    <div
+      id="apt-sale-group"
+      class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-rose-400/35 bg-paper-2/85 px-2 py-1"
+      role="group"
+      aria-label="Mức giảm giá"
+    >
+      <span class="whitespace-nowrap text-[11px] font-semibold text-ink/90">🏷️ Mức giảm giá:</span>
+      <div id="apt-sale-btns" class="inline-flex flex-wrap items-center gap-1"></div>
+    </div>
   </div>
 
   <!-- Trạng thái gọn / dòng nhắc ảnh còn nền (không chặn) -->
@@ -62,6 +71,7 @@ const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.prop
 <script>
   import { isHidden } from '../utils/design-display';
   import { normalizePrintCode } from '../utils/print-code.mjs';
+  import { renderSaleLevelButtons, SALE_TAGS_UPDATED_EVENT, setSaleLevel } from '../utils/sale-tags';
   import { isSubPicCode } from '../utils/sub-pics.mjs';
   import { normalizeDesignCode } from '../utils/url';
 
@@ -115,6 +125,7 @@ const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.prop
     const deleteBtn = document.getElementById('apt-delete-btn') as HTMLButtonElement | null;
     const deleteLabel = document.getElementById('apt-delete-label');
     const fileInput = document.getElementById('apt-file-input') as HTMLInputElement | null;
+    const saleBtnsWrap = document.getElementById('apt-sale-btns');
     const noteEl = document.getElementById('apt-note');
 
     let busy = false;
@@ -196,6 +207,24 @@ const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.prop
 
       if (deleteBtn) {
         deleteBtn.classList.toggle('hidden', mainHidden);
+      }
+
+      if (saleBtnsWrap) {
+        if (admin && eligibleNow) {
+          renderSaleLevelButtons(saleBtnsWrap, {
+            code: viewedCode,
+            layout: 'row',
+            disabled: busy,
+            onPick: (level) => {
+              if (busy || !isAdminBrowser()) return;
+              const targetCode = getViewedCode();
+              if (!isEligibleMainShirt(targetCode)) return;
+              void setSaleLevel(targetCode, level);
+            },
+          });
+        } else {
+          saleBtnsWrap.replaceChildren();
+        }
       }
     };
 
@@ -341,12 +370,14 @@ const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.prop
     };
     const onSourceUpdated = () => syncState();
     const onAdminChanged = () => syncState();
+    const onSaleUpdated = () => syncState();
 
     window.addEventListener('itsme:config-updated', onCfg);
     window.addEventListener('itsme:design-display-updated', onDisplay);
     window.addEventListener('itsme:detail-main-ready', onMainReady);
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
     window.addEventListener('itsme:admin-session-changed', onAdminChanged);
+    window.addEventListener(SALE_TAGS_UPDATED_EVENT, onSaleUpdated);
     window.addEventListener('storage', onAdminChanged);
 
     document.addEventListener(
@@ -357,6 +388,7 @@ const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.prop
         window.removeEventListener('itsme:detail-main-ready', onMainReady);
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:admin-session-changed', onAdminChanged);
+        window.removeEventListener(SALE_TAGS_UPDATED_EVENT, onSaleUpdated);
         window.removeEventListener('storage', onAdminChanged);
       },
       { once: true },
