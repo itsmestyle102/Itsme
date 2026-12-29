@@ -222,6 +222,36 @@ const sliders = [
           </div>
         </div>
 
+        <div class="cps-quickbar flex flex-wrap items-center gap-1.5">
+          <button
+            id="cps-share-btn"
+            type="button"
+            class="cps-btn min-h-11 flex-1 justify-center px-2.5 text-xs font-semibold sm:flex-none sm:px-3.5 sm:text-sm"
+            title="Chép link bản áo 3D để gửi bạn bè hoặc Zalo / Copy 3D design link"
+          >
+            <span aria-hidden="true">🔗</span>
+            <span set:html={t('Chép link bản áo', 'Copy design link')} />
+          </button>
+          <button
+            id="cps-size-price-btn"
+            type="button"
+            class="cps-btn hidden min-h-11 flex-1 justify-center px-2.5 text-xs font-semibold sm:flex-none sm:px-3.5 sm:text-sm"
+            title="Xem bảng giá tham khảo & chọn size theo cao/nặng / View reference price & size guide"
+          >
+            <span aria-hidden="true">📏</span>
+            <span id="cps-size-price-label" set:html={t('Size & giá', 'Size & Price')} />
+          </button>
+          <button
+            id="cps-price-bar"
+            type="button"
+            class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_100%] justify-between gap-2 px-3 text-left text-xs font-semibold sm:flex-[1_1_auto]"
+            title="Bấm xem bảng giá tham khảo & chọn size / Tap for reference price & size guide"
+          >
+            <span id="cps-price-bar-text" class="truncate"></span>
+            <span class="shrink-0 text-[11px] font-normal text-muted" set:html={t('Chi tiết ›', 'Details ›')} />
+          </button>
+        </div>
+
         <div class="cps-tabs grid grid-cols-4 gap-1 lg:hidden" role="group" aria-label="Công cụ / Tools">
           {
             tabs.map((tab) => (
@@ -366,11 +396,16 @@ const sliders = [
     /* Mid gray in every color mode, so black and white fabric both stand out */
     background: radial-gradient(circle at 50% 38%, #dbe0e7, #a9b2bf);
   }
-  .cps-tabs {
+  .cps-quickbar {
     order: 2;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .cps-tabs {
+    order: 3;
   }
   .cps-panel {
-    order: 3;
+    order: 4;
     border: 1px solid var(--color-rule);
     border-radius: 1rem;
     background-color: var(--color-paper-2);
@@ -426,6 +461,7 @@ const sliders = [
       box-shadow: 0 -8px 18px rgb(15 23 42 / 0.14);
     }
     .cps-left > *,
+    .cps-quickbar,
     .cps-adjust {
       flex-shrink: 0;
     }
@@ -475,6 +511,22 @@ const sliders = [
   } from '../utils/print-studio';
   import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
+  import {
+    buildStudioShareUrl,
+    decodeStudioShare,
+    defaultSpotForShareArea,
+    extractShareTokenFromHash,
+    type DecodedStudioShare,
+    type ShareGarmentArea,
+    type StudioSharePrintInput,
+  } from '../utils/studio-share';
+  import {
+    estimateStudioPrice,
+    formatVnd,
+    openSizePriceModal,
+    resolveSizePriceVisibility,
+    SIZE_PRICE_MODAL_ID,
+  } from '../utils/studio-size-price';
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { withKolTag } from '../utils/zalo-message';
@@ -502,6 +554,7 @@ const sliders = [
     let colors: ShirtColorOption[] = DEFAULT_SHIRT_COLORS;
     let shownSettings = '';
     let shownOrder = '';
+    let currentCatalogCodes: string[] = [];
 
     // What the customer chose; empty = follow the settings
     let pickedBlank = params.get('blank') || '';
@@ -511,6 +564,12 @@ const sliders = [
     /** The next picture joins the prints on this area instead of replacing the selected one */
     let addNext = false;
     let mode: 'orbit' | 'drag-print' = 'orbit';
+
+    const initialShareToken = extractShareTokenFromHash(window.location.hash);
+    let shareHandled = !initialShareToken;
+    let pendingShare: DecodedStudioShare | null = null;
+    let shareRestoring = false;
+    let shareRestoreToken = 0;
 
     let engine: ItsmeGarment3DStudio | null = null;
     let engineStarting = false;
@@ -565,7 +624,7 @@ const sliders = [
 
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape' || ev.isComposing) return;
-      const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal', 'itsme-booking-drawer'];
+      const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal', 'itsme-booking-drawer', SIZE_PRICE_MODAL_ID];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"]):not([type="file"])')) {
@@ -612,7 +671,11 @@ const sliders = [
         loadedBlankId = activeBlank.id;
         root.dataset.stage = 'ready';
         engine.focusArea(zone);
-        placePendingPrint();
+        if (pendingShare) {
+          void restorePendingSharePrints();
+        } else {
+          placePendingPrint();
+        }
       } catch (err) {
         console.warn('[print-studio] 3D is unavailable', err);
         engine?.dispose();
@@ -678,6 +741,7 @@ const sliders = [
       if (!gone && (wanted.id === currentBlank().id || loadedBlankId === currentBlank().id)) {
         root.dataset.stage = 'ready';
         syncControls();
+        if (pendingShare) void restorePendingSharePrints();
       }
     }
 
@@ -698,6 +762,7 @@ const sliders = [
     }
 
     async function usePrint(print: PrintLibraryItem) {
+      shareRestoreToken++;
       const target = zone;
       const request = (requests[target] = (requests[target] || 0) + 1);
       try {
@@ -722,6 +787,7 @@ const sliders = [
     }
 
     async function useOwnPicture(file: File) {
+      shareRestoreToken++;
       try {
         const asset = await library.addOwn(file);
         requests[zone] = (requests[zone] || 0) + 1; // a library print still loading must not replace this one
@@ -761,6 +827,7 @@ const sliders = [
             img.src = blank.previewImageUrl!;
           }
           btn.addEventListener('click', () => {
+            shareRestoreToken++;
             pickedBlank = blank.id;
             trackHabit('studio_pick', `blank:${blank.id}`, `Mẫu áo: ${blank.nameVi}`);
             applyGarment();
@@ -870,6 +937,7 @@ const sliders = [
         $(`cps-${key}-out`).textContent = `${values[key]}${{ width: ' cm', rotation: '°', blend: '%' }[key]}`;
       }
       library.setActive((engine?.printsOn(zone) || []).map((l) => l.asset.code));
+      syncSizePriceUI();
     }
 
     const bindSlider = (key: keyof typeof sliders, toLook: (value: number) => Partial<PrintLook>) =>
@@ -962,6 +1030,323 @@ const sliders = [
       if (file) void useOwnPicture(file);
     });
 
+    // ==================== Share link & Size / Reference Price ====================
+
+    function blankAreasMap(): Map<string, ShareGarmentArea[]> {
+      const map = new Map<string, ShareGarmentArea[]>();
+      for (const blank of cfg.blanks) {
+        const hasHood = Boolean(GARMENT_MODELS[blank.shapeType]?.hoodFrom) && blank.zones.includes('back');
+        const areas: ShareGarmentArea[] = [...blank.zones];
+        if (hasHood && !areas.includes('hood')) areas.push('hood');
+        map.set(blank.id, areas);
+      }
+      return map;
+    }
+
+    function collectSharePrints(): StudioSharePrintInput[] {
+      if (!engine) return [];
+      const list: StudioSharePrintInput[] = [];
+      for (const area of GARMENT_AREAS) {
+        for (const layer of engine.printsOn(area)) {
+          list.push({
+            code: layer.asset.code,
+            area: layer.area,
+            spot: layer.spot,
+            point: layer.point,
+            facing: layer.facing,
+            width: layer.width,
+            rotationDeg: layer.rotationDeg,
+            blendStrength: layer.blendStrength,
+          });
+        }
+      }
+      return list;
+    }
+
+    function collectCurrentPrintMeasures() {
+      if (!engine) return [];
+      return GARMENT_AREAS.flatMap((area) =>
+        engine!.printsOn(area).map((layer) => ({ area: layer.area, widthM: layer.width })),
+      );
+    }
+
+    function buildCurrentShare() {
+      return buildStudioShareUrl(
+        window.location.href,
+        {
+          blankId: currentBlank().id,
+          colorHex: currentHex(),
+          prints: collectSharePrints(),
+        },
+        { preservePreviewParam: !cfg.studioPageEnabled },
+      );
+    }
+
+    async function copyTextSafely(text: string): Promise<boolean> {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function syncSizePriceUI() {
+      const vis = resolveSizePriceVisibility({
+        showPriceEstimate: cfg.showPriceEstimate,
+        showSizeGuide: cfg.showSizeGuide,
+        priceTable: cfg.priceTable,
+      });
+      const btn = $('cps-size-price-btn');
+      const labelEl = $('cps-size-price-label');
+      const priceBar = $('cps-price-bar');
+      const priceBarText = $('cps-price-bar-text');
+
+      btn.classList.toggle('hidden', !vis.visible);
+      if (vis.visible) {
+        const viTxt = vis.showPrices && vis.showSizes ? 'Size & giá' : vis.showPrices ? 'Bảng giá' : 'Chọn size';
+        const enTxt = vis.showPrices && vis.showSizes ? 'Size & Price' : vis.showPrices ? 'Prices' : 'Size guide';
+        const html = bilingualHtml(viTxt, enTxt);
+        if (labelEl.innerHTML !== html) labelEl.innerHTML = html;
+      }
+
+      if (!vis.showPrices) {
+        priceBar.classList.add('hidden');
+        return;
+      }
+
+      const est = estimateStudioPrice({
+        priceTable: vis.priceLines,
+        blankId: currentBlank().id,
+        prints: collectCurrentPrintMeasures(),
+        quantity: 1,
+      });
+      if (!est) {
+        priceBar.classList.add('hidden');
+        return;
+      }
+      const sidesVi = est.printSides <= 0 ? 'Áo\u00A0trơn' : `In\u00A0${est.printSides}\u00A0mặt`;
+      const sidesEn = est.printSides <= 0 ? 'Plain blank' : `${est.printSides}-side print`;
+      priceBarText.textContent = isEn()
+        ? `💰 Reference price: ${formatVnd(est.unitPrice, 'en')} (${sidesEn})`
+        : `💰 Giá\u00A0tham\u00A0khảo: ${formatVnd(est.unitPrice, 'vi')} (${sidesVi})`;
+      priceBar.classList.remove('hidden');
+    }
+
+    function openStudioSizePrice(initialTab: 'price' | 'size' = 'price') {
+      const blank = currentBlank();
+      openSizePriceModal({
+        priceTable: cfg.priceTable,
+        showPriceEstimate: cfg.showPriceEstimate,
+        showSizeGuide: cfg.showSizeGuide,
+        studio: {
+          blankId: blank.id,
+          blankNameVi: blank.nameVi,
+          blankNameEn: blank.nameEn,
+          prints: collectCurrentPrintMeasures(),
+        },
+        initialTab,
+      });
+    }
+
+    $('cps-size-price-btn').addEventListener('click', () => openStudioSizePrice('price'));
+    $('cps-price-bar').addEventListener('click', () => openStudioSizePrice('price'));
+
+    $('cps-share-btn').addEventListener('click', async () => {
+      if (!engine || root.dataset.stage !== 'ready') {
+        say('Áo 3D đang mở, bạn chờ một chút rồi chép link nhé!', 'The 3D garment is still loading, please try again in a moment!');
+        return;
+      }
+      const res = buildCurrentShare();
+      if (res.withinLimit) {
+        try {
+          window.history.replaceState(window.history.state, '', res.hash);
+        } catch {}
+      }
+      const copied = await copyTextSafely(res.url);
+      trackHabit('studio_pick', 'share-link', 'Chép link bản áo 3D');
+      if (res.skippedOwnCount > 0) {
+        if (copied) {
+          say(
+            res.includedPrints > 0
+              ? `✓ Đã chép link! Lưu ý: ${res.skippedOwnCount} ảnh riêng không vào link — nhớ gửi kèm ảnh khi nhắn shop nhé!`
+              : '✓ Đã chép link phôi & màu! Ảnh riêng không vào link — nhớ bấm "Lưu ảnh" hoặc gửi kèm ảnh riêng nhé!',
+            res.includedPrints > 0
+              ? `✓ Link copied! Note: ${res.skippedOwnCount} personal photo(s) aren't in the link — please attach them when sharing!`
+              : '✓ Blank & color link copied! Personal photo(s) aren\'t in the link — please save & attach your image!',
+          );
+        } else {
+          say(
+            'Đã tạo link trên thanh địa chỉ — bạn chép link đó và nhớ gửi kèm ảnh riêng nhé!',
+            'Link is ready in the address bar — please copy it and attach your personal photo!',
+          );
+        }
+      } else if (copied) {
+        say(
+          '✓ Đã chép link bản áo 3D — gửi cho bạn bè hoặc dán vào Zalo nhé!',
+          '✓ 3D design link copied — share with friends or paste in Zalo!',
+        );
+      } else {
+        say(
+          'Đã cập nhật link trên thanh địa chỉ — bạn chép trực tiếp giúp ITSME nhé!',
+          'Link updated in the address bar — please copy it from there!',
+        );
+      }
+    });
+
+    function tryDecodeInitialShare(liveReady: boolean): boolean {
+      if (shareHandled || !initialShareToken) return false;
+      const decoded = decodeStudioShare(initialShareToken, {
+        validBlankIds: cfg.blanks.map((b) => b.id),
+        blankAreasById: blankAreasMap(),
+        validPrintCodes: currentCatalogCodes,
+        normalizePrintCode,
+      });
+
+      if (!liveReady && (!decoded || decoded.invalidBlank || decoded.droppedPrints > 0)) {
+        let preApplied = false;
+        if (decoded?.blankId && pickedBlank !== decoded.blankId) {
+          pickedBlank = decoded.blankId;
+          preApplied = true;
+        }
+        if (decoded?.colorHex && pickedColor !== decoded.colorHex) {
+          pickedColor = decoded.colorHex;
+          preApplied = true;
+        }
+        return preApplied;
+      }
+
+      shareHandled = true;
+      if (!decoded) {
+        say('Link bản áo không hợp lệ hoặc đã cũ.', 'This design link is invalid or outdated.');
+        return false;
+      }
+
+      if (decoded.blankId) pickedBlank = decoded.blankId;
+      if (decoded.colorHex) pickedColor = decoded.colorHex;
+      if (decoded.prints.length > 0) pendingPrint = '';
+      pendingShare = decoded;
+      return true;
+    }
+
+    async function restorePendingSharePrints() {
+      if (!pendingShare || shareRestoring || !engine || root.dataset.stage !== 'ready' || gone) return;
+      if (pendingShare.blankId && loadedBlankId !== pendingShare.blankId) return;
+
+      const share = pendingShare;
+      pendingShare = null;
+      shareRestoring = true;
+      const myToken = ++shareRestoreToken;
+
+      try {
+        const loadedEntries = await Promise.all(
+          share.prints.map(async (item) => {
+            const print = library.find(normalizePrintCode(item.code));
+            if (!print) return null;
+            try {
+              const image = await library.load(print);
+              return { item, print, image };
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (gone || !engine || myToken !== shareRestoreToken) return;
+
+        let placedCount = 0;
+        let failedLoadCount = 0;
+        let firstArea: GarmentArea | null = null;
+        let hasFront = false;
+
+        for (const entry of loadedEntries) {
+          if (!entry) {
+            failedLoadCount++;
+            continue;
+          }
+          const { item, print, image } = entry;
+          if (!engine.getAreas().includes(item.area)) {
+            failedLoadCount++;
+            continue;
+          }
+          if (!engine.placePrint(item.area, { code: print.code, title: print.title, image }, true)) {
+            break;
+          }
+          placedCount++;
+          if (!firstArea) firstArea = item.area;
+          if (item.area === 'front') hasFront = true;
+
+          const layer = engine.getSelected();
+          const blend = item.blendStrength ?? cfg.realisticBlendStrength;
+          if (item.spot && engine.hasSpot(item.spot)) {
+            engine.applySpot(item.spot);
+            engine.updateSelected({
+              width: item.width,
+              rotationDeg: item.rotationDeg,
+              blendStrength: blend,
+            });
+          } else if (item.point && item.facing && layer) {
+            layer.spot = '';
+            layer.point = [item.point[0], item.point[1], item.point[2]];
+            layer.facing = [item.facing[0], item.facing[1], item.facing[2]];
+            engine.updateSelected({
+              width: item.width,
+              rotationDeg: item.rotationDeg,
+              blendStrength: blend,
+            });
+            if (!engine.getAreas().includes(layer.area)) {
+              layer.area = item.area;
+              const fallbackSpot = defaultSpotForShareArea(item.area);
+              if (engine.hasSpot(fallbackSpot)) engine.applySpot(fallbackSpot);
+              engine.updateSelected({
+                width: item.width,
+                rotationDeg: item.rotationDeg,
+                blendStrength: blend,
+              });
+            }
+          } else {
+            engine.updateSelected({
+              width: item.width,
+              rotationDeg: item.rotationDeg,
+              blendStrength: blend,
+            });
+          }
+        }
+
+        const focusZone: GarmentArea = hasFront ? 'front' : firstArea || zone;
+        zone = focusZone;
+        setMode('orbit');
+        engine.selectArea(focusZone);
+        engine.focusArea(focusZone);
+        syncControls();
+
+        const skippedTotal = share.droppedPrints + failedLoadCount;
+        if (skippedTotal > 0) {
+          say(
+            `ℹ️ Đã mở bản áo (bỏ qua ${skippedTotal} hình không còn trong kho).`,
+            `ℹ️ Opened design (${skippedTotal} unavailable print(s) skipped).`,
+          );
+        } else if (placedCount > 0 || share.blankId || share.colorHex) {
+          say('✓ Đã mở bản áo 3D từ link chia sẻ!', '✓ Opened the shared 3D design!');
+        }
+      } finally {
+        shareRestoring = false;
+      }
+    }
+
     // ==================== Save and order ====================
 
     const saveBtn = $<HTMLButtonElement>('cps-save-btn');
@@ -1053,9 +1438,11 @@ const sliders = [
       const name = catalogCodes.length || hasCustomImage ? `Xưởng 3D • ${blank.nameVi}` : 'Áo phôi trơn 3D';
       const thumb = /^https?:\/\//i.test(blank.previewImageUrl || '') ? blank.previewImageUrl! : '';
 
+      const shareForBook = engine && root.dataset.stage === 'ready' ? buildCurrentShare() : null;
+
       (window as any).__ITSME_OPEN_BOOKING__?.({
         place: 'Xưởng 3D',
-        pageUrl: window.location.href,
+        pageUrl: shareForBook?.withinLimit ? shareForBook.url : window.location.href,
         items: [
           {
             code,
@@ -1085,8 +1472,10 @@ const sliders = [
         leftSleeve: printsOf('left-sleeve'),
         rightSleeve: printsOf('right-sleeve'),
       };
+      const shareForZalo = engine && root.dataset.stage === 'ready' ? buildCurrentShare() : null;
+      const shareSuffix = shareForZalo?.withinLimit ? `\n• Link bản áo 3D: ${shareForZalo.url}` : '';
       const message = withKolTag(
-        cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match),
+        cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match) + shareSuffix,
       );
       try {
         (window as any).__ITSME_TRACK__?.('zalo_click', {
@@ -1126,6 +1515,9 @@ const sliders = [
       cfg = resolveStudioConfig(live);
       colors = fabricPalette(live);
 
+      const known = Boolean(live?.fetchedAt) || settingsWaitOver;
+      const willOpen = cfg.studioPageEnabled || isStudioPreview();
+
       // The same settings are broadcast several times: lists are rebuilt only when something changed.
       // A new order of the blanks alone only redraws their list, the 3D garment stays as it is.
       const order = JSON.stringify([cfg.blanks.map((b) => b.id), cfg.pinnedBlanks]);
@@ -1134,26 +1526,42 @@ const sliders = [
       if (settings !== shownSettings) {
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
-        library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, live }));
+        const mergedPrints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, live });
+        currentCatalogCodes = mergedPrints.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
+        library.setPrints(mergedPrints);
         applyStudioCopy(root, cfg);
         $('cps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
+        if (willOpen) tryDecodeInitialShare(known);
         const wanted = params.get('color') || '';
         const wantedHex = HEX.test(`#${wanted.replace(/^#/, '')}`) ? `#${wanted.replace(/^#/, '')}` : '';
         pickedColor ||= colors.find((c) => c.id === wanted)?.hex || wantedHex;
         applyGarment();
-        placePendingPrint();
+        if (pendingShare) {
+          void restorePendingSharePrints();
+        } else {
+          placePendingPrint();
+        }
       } else {
         if (order !== shownOrder) renderBlanks();
         library.refreshPictures();
+        if (willOpen && tryDecodeInitialShare(known)) {
+          applyGarment();
+          if (pendingShare) void restorePendingSharePrints();
+        } else {
+          syncSizePriceUI();
+        }
       }
       shownOrder = order;
 
-      const known = Boolean(live?.fetchedAt) || settingsWaitOver;
-      setState(cfg.studioPageEnabled || isStudioPreview() ? 'open' : known ? 'closed' : 'loading');
+      setState(willOpen ? 'open' : known ? 'closed' : 'loading');
     }
 
+    const onLangChange = () => {
+      library.render();
+      syncSizePriceUI();
+    };
     window.addEventListener('itsme:config-updated', applySettings);
-    window.addEventListener('itsme:lang-change', library.render);
+    window.addEventListener('itsme:lang-change', onLangChange);
     const settingsTimer = window.setTimeout(() => {
       settingsWaitOver = true;
       applySettings();
@@ -1168,7 +1576,7 @@ const sliders = [
         window.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener('resize', measureHeader);
         window.removeEventListener('itsme:config-updated', applySettings);
-        window.removeEventListener('itsme:lang-change', library.render);
+        window.removeEventListener('itsme:lang-change', onLangChange);
         engine?.dispose();
         engine = null;
       },

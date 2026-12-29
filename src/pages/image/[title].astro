@@ -267,6 +267,24 @@ const productSchema = {
             r2Key={image.r2Key || ''}
             categories={rawCats}
           />
+          <div id="detail-size-price-wrap" class="mt-2 hidden flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="detail-size-price-btn"
+              data-code={image.title}
+              class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rule bg-paper-2 px-3.5 py-2 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent hover:text-accent sm:text-sm"
+            >
+              <span aria-hidden="true">📏</span>
+              <span data-sp-label>
+                <span class="lang-vi">Size&nbsp;&amp;&nbsp;giá</span>
+                <span class="lang-en">Size &amp; Price</span>
+              </span>
+              <span
+                data-sp-sale-pill
+                class="hidden rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+              ></span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -505,8 +523,15 @@ const productSchema = {
   import { isHidden } from '../../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
   import { describePrintSwap } from '../../utils/print-swap-bridge';
-  import { decorateSale, SALE_TAGS_UPDATED_EVENT } from '../../utils/sale-tags';
+  import { resolveStudioConfig } from '../../utils/print-studio';
+  import { decorateSale, saleLevelOf, salePercentOf, SALE_TAGS_UPDATED_EVENT } from '../../utils/sale-tags';
   import { mountDetailShopLinks } from '../../utils/shop-links';
+  import {
+    formatSalePercent,
+    openSizePriceModal,
+    resolveSizePriceVisibility,
+    SIZE_PRICE_MODAL_ID,
+  } from '../../utils/studio-size-price';
   import { isSubPicCode } from '../../utils/sub-pics.mjs';
   import { trackSessionOnce } from '../../utils/track';
   import { normalizeDesignCode, withBase } from '../../utils/url';
@@ -548,7 +573,7 @@ const productSchema = {
         if (document.body.dataset.itsmeBrushActive === 'true') return true;
         if (document.body.dataset.itsmePrintDragActive === 'true') return true;
         if (document.querySelector('#image-zoom:popover-open')) return true;
-        const modalIds = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer'];
+        const modalIds = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer', SIZE_PRICE_MODAL_ID];
         return modalIds.some((id) => {
           const el = document.getElementById(id);
           return Boolean(el && !el.classList.contains('hidden'));
@@ -681,6 +706,81 @@ const productSchema = {
     const shopLinksEl = document.getElementById('detail-shop-links');
     if (shopLinksEl) {
       mountDetailShopLinks(shopLinksEl, shopLinksEl.dataset.code || '');
+    }
+
+    const spWrap = document.getElementById('detail-size-price-wrap');
+    const spBtn = document.getElementById('detail-size-price-btn') as HTMLButtonElement | null;
+    if (spWrap && spBtn && spBtn.dataset.spBound !== 'true') {
+      spBtn.dataset.spBound = 'true';
+      const shirtCode = (spBtn.dataset.code || '').trim();
+      const labelEl = spBtn.querySelector<HTMLElement>('[data-sp-label]');
+      const salePill = spBtn.querySelector<HTMLElement>('[data-sp-sale-pill]');
+
+      const getSalePercent = (): number => {
+        const level = saleLevelOf(shirtCode);
+        return level >= 2 ? salePercentOf(level) : 0;
+      };
+
+      const syncDetailSizePrice = () => {
+        const studioCfg = resolveStudioConfig((window as any).__ITSME_LIVE_CONFIG__);
+        const vis = resolveSizePriceVisibility(studioCfg);
+        spWrap.classList.toggle('hidden', !vis.visible);
+        spWrap.classList.toggle('flex', vis.visible);
+        if (!vis.visible) return;
+
+        if (labelEl) {
+          const viSpan = labelEl.querySelector<HTMLElement>('.lang-vi');
+          const enSpan = labelEl.querySelector<HTMLElement>('.lang-en');
+          if (viSpan) {
+            viSpan.textContent =
+              vis.showPrices && vis.showSizes
+                ? 'Size\u00A0&\u00A0giá'
+                : vis.showPrices
+                  ? 'Bảng\u00A0giá'
+                  : 'Chọn\u00A0size';
+          }
+          if (enSpan) {
+            enSpan.textContent =
+              vis.showPrices && vis.showSizes
+                ? 'Size & Price'
+                : vis.showPrices
+                  ? 'Prices'
+                  : 'Size guide';
+          }
+        }
+
+        if (salePill) {
+          const pct = vis.showPrices ? getSalePercent() : 0;
+          const pctText = pct > 0 ? formatSalePercent(pct) : '';
+          salePill.textContent = pctText;
+          salePill.classList.toggle('hidden', !pctText);
+        }
+      };
+
+      spBtn.addEventListener('click', () => {
+        const studioCfg = resolveStudioConfig((window as any).__ITSME_LIVE_CONFIG__);
+        const pct = getSalePercent();
+        openSizePriceModal({
+          priceTable: studioCfg.priceTable,
+          showPriceEstimate: studioCfg.showPriceEstimate,
+          showSizeGuide: studioCfg.showSizeGuide,
+          sale: pct > 0 ? { code: shirtCode, percent: pct } : null,
+        });
+      });
+
+      syncDetailSizePrice();
+      window.addEventListener('itsme:config-updated', syncDetailSizePrice);
+      window.addEventListener(SALE_TAGS_UPDATED_EVENT, syncDetailSizePrice);
+      window.addEventListener('itsme:lang-change', syncDetailSizePrice);
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          window.removeEventListener('itsme:config-updated', syncDetailSizePrice);
+          window.removeEventListener(SALE_TAGS_UPDATED_EVENT, syncDetailSizePrice);
+          window.removeEventListener('itsme:lang-change', syncDetailSizePrice);
+        },
+        { once: true },
+      );
     }
 
     const orderBtn = document.getElementById('smart-order-zalo');

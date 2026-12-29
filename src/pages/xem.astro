@@ -99,6 +99,24 @@ const { BASE_URL } = import.meta.env;
 
         <div data-detail-keep-open class="detail-studio cursor-auto">
           <ShirtInteractiveStudio code="ITSME" imageSrc="" />
+          <div id="detail-size-price-wrap" class="mt-2 hidden flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="detail-size-price-btn"
+              data-code=""
+              class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rule bg-paper-2 px-3.5 py-2 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-accent hover:text-accent sm:text-sm"
+            >
+              <span aria-hidden="true">📏</span>
+              <span data-sp-label>
+                <span class="lang-vi">Size&nbsp;&amp;&nbsp;giá</span>
+                <span class="lang-en">Size &amp; Price</span>
+              </span>
+              <span
+                data-sp-sale-pill
+                class="hidden rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+              ></span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -170,8 +188,15 @@ const { BASE_URL } = import.meta.env;
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
   import { describePrintSwap } from '../utils/print-swap-bridge';
-  import { decorateSale, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
+  import { resolveStudioConfig } from '../utils/print-studio';
+  import { decorateSale, saleLevelOf, salePercentOf, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
   import { mountDetailShopLinks } from '../utils/shop-links';
+  import {
+    formatSalePercent,
+    openSizePriceModal,
+    resolveSizePriceVisibility,
+    SIZE_PRICE_MODAL_ID,
+  } from '../utils/studio-size-price';
   import { isSubPicCode } from '../utils/sub-pics.mjs';
   import { trackSessionOnce } from '../utils/track';
   import { STORE_ZALO_URL, withCurrentStoreZalo } from '../utils/store-contact.mjs';
@@ -203,7 +228,7 @@ const { BASE_URL } = import.meta.env;
         if (document.body.dataset.itsmeBrushActive === 'true') return true;
         if (document.body.dataset.itsmePrintDragActive === 'true') return true;
         if (document.querySelector('#image-zoom:popover-open')) return true;
-        return ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer'].some((id) => {
+        return ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer', SIZE_PRICE_MODAL_ID].some((id) => {
           const el = document.getElementById(id);
           return Boolean(el && !el.classList.contains('hidden'));
         });
@@ -331,6 +356,82 @@ const { BASE_URL } = import.meta.env;
     const shopLinksEl = document.getElementById('detail-shop-links');
     if (shopLinksEl) {
       mountDetailShopLinks(shopLinksEl, design.title || targetCode);
+    }
+
+    const spWrap = document.getElementById('detail-size-price-wrap');
+    const spBtn = document.getElementById('detail-size-price-btn') as HTMLButtonElement | null;
+    if (spWrap && spBtn && spBtn.dataset.spBound !== 'true') {
+      spBtn.dataset.spBound = 'true';
+      const shirtCode = (design.title || targetCode || '').trim();
+      spBtn.dataset.code = shirtCode;
+      const labelEl = spBtn.querySelector<HTMLElement>('[data-sp-label]');
+      const salePill = spBtn.querySelector<HTMLElement>('[data-sp-sale-pill]');
+
+      const getSalePercent = (): number => {
+        const level = saleLevelOf(shirtCode);
+        return level >= 2 ? salePercentOf(level) : 0;
+      };
+
+      const syncLiveSizePrice = () => {
+        const studioCfg = resolveStudioConfig((window as any).__ITSME_LIVE_CONFIG__);
+        const vis = resolveSizePriceVisibility(studioCfg);
+        spWrap.classList.toggle('hidden', !vis.visible);
+        spWrap.classList.toggle('flex', vis.visible);
+        if (!vis.visible) return;
+
+        if (labelEl) {
+          const viSpan = labelEl.querySelector<HTMLElement>('.lang-vi');
+          const enSpan = labelEl.querySelector<HTMLElement>('.lang-en');
+          if (viSpan) {
+            viSpan.textContent =
+              vis.showPrices && vis.showSizes
+                ? 'Size\u00A0&\u00A0giá'
+                : vis.showPrices
+                  ? 'Bảng\u00A0giá'
+                  : 'Chọn\u00A0size';
+          }
+          if (enSpan) {
+            enSpan.textContent =
+              vis.showPrices && vis.showSizes
+                ? 'Size & Price'
+                : vis.showPrices
+                  ? 'Prices'
+                  : 'Size guide';
+          }
+        }
+
+        if (salePill) {
+          const pct = vis.showPrices ? getSalePercent() : 0;
+          const pctText = pct > 0 ? formatSalePercent(pct) : '';
+          salePill.textContent = pctText;
+          salePill.classList.toggle('hidden', !pctText);
+        }
+      };
+
+      spBtn.addEventListener('click', () => {
+        const studioCfg = resolveStudioConfig((window as any).__ITSME_LIVE_CONFIG__);
+        const pct = getSalePercent();
+        openSizePriceModal({
+          priceTable: studioCfg.priceTable,
+          showPriceEstimate: studioCfg.showPriceEstimate,
+          showSizeGuide: studioCfg.showSizeGuide,
+          sale: pct > 0 ? { code: shirtCode, percent: pct } : null,
+        });
+      });
+
+      syncLiveSizePrice();
+      window.addEventListener('itsme:config-updated', syncLiveSizePrice);
+      window.addEventListener(SALE_TAGS_UPDATED_EVENT, syncLiveSizePrice);
+      window.addEventListener('itsme:lang-change', syncLiveSizePrice);
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          window.removeEventListener('itsme:config-updated', syncLiveSizePrice);
+          window.removeEventListener(SALE_TAGS_UPDATED_EVENT, syncLiveSizePrice);
+          window.removeEventListener('itsme:lang-change', syncLiveSizePrice);
+        },
+        { once: true },
+      );
     }
     const descEl = document.getElementById('ld-desc');
     if (descEl) descEl.innerHTML = formatReadableCopyHtml(design.description || '');
