@@ -31,6 +31,8 @@ interface WorkcalCommon {
   generatedAt: number;
   /** kyLich, capNhat, tieuDeCot, bangCa, dsTenNhanSu, mapChucDanh */
   lich: Record<string, any>;
+  /** Bản chỉ xem của tuần này, chỉ có khi `lich` đã sang tuần tới. Đọc qua thisWeekLich() ở page-store. */
+  lichTuanNay?: Record<string, any> | null;
   /** tuanToi, tuanTuongLai, hanDangKy, canhBaoTreHan */
   khungDangKy: Record<string, any>;
 }

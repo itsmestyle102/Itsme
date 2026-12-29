@@ -15,6 +15,8 @@ export interface WorkcalPage {
   me: StaffBadge | null;
   /** staffId của người đang chọn xem / đăng ký, rỗng là chưa chọn ai. */
   pickedId: string;
+  /** Tuần tới đang mở ở bảng lịch (khóa lichKey), rỗng là đang xem tuần này. Đọc qua isNextOpen(). */
+  nextWeek: string;
 }
 
 export interface WorkcalPerson {
@@ -26,7 +28,7 @@ export interface WorkcalPerson {
   email: string;
 }
 
-let page: WorkcalPage = { mode: 'ql', token: '', result: null, me: null, pickedId: '' };
+let page: WorkcalPage = { mode: 'ql', token: '', result: null, me: null, pickedId: '', nextWeek: '' };
 const listeners = new Set<(page: WorkcalPage) => void>();
 
 export const getPage = () => page;
@@ -42,6 +44,7 @@ export interface FreshPart {
   /** Giờ máy chủ đọc dữ liệu. Bỏ trống khi trang tự sửa tạm: coi như vừa mới hơn bản đang hiện. */
   generatedAt?: number;
   lich?: Record<string, any>;
+  lichTuanNay?: Record<string, any> | null;
   quanLy?: Record<string, any>;
 }
 
@@ -63,6 +66,7 @@ function withNewer(result: WorkcalResult<WorkcalKind>): WorkcalResult<WorkcalKin
     data: {
       ...old,
       lich: pick('lich', old.lich),
+      lichTuanNay: pick('lichTuanNay', old.lichTuanNay),
       quanLy: {
         ...quanLy,
         tongQuan: pick('tongQuan', quanLy.tongQuan),
@@ -82,7 +86,7 @@ export function mergeFresh(part: FreshPart): void {
   if (!data) return;
   const { tongQuan, dangKyNghi, quyTac } = part.quanLy ?? {};
   const ruleParts = Object.fromEntries(RULE_PARTS.map((name) => [name, quyTac?.[name]]));
-  for (const [name, value] of Object.entries({ lich: part.lich, tongQuan, dangKyNghi, ...ruleParts })) {
+  for (const [name, value] of Object.entries({ lich: part.lich, lichTuanNay: part.lichTuanNay, tongQuan, dangKyNghi, ...ruleParts })) {
     if (value === undefined || value === null) continue;
     const shownAt = Math.max(newer.get(name)?.at ?? 0, data.generatedAt);
     const at = part.generatedAt ?? shownAt + 1;
@@ -131,3 +135,21 @@ export const nameInCell = (line: string) => plain(line.replace(/^[\s•*+-]+/, '
 
 /** Ngày hôm nay ở Việt Nam, dạng dd/MM/yyyy như trên bảng lịch. */
 export const todayVn = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
+/** dd/MM/yyyy thành số so sánh được. */
+export const dayNumber = (dmy: string) => Number(dmy.split('/').reverse().join(''));
+
+const weekDays = (lich: any) => String(lich?.kyLich ?? '').match(/\d{2}\/\d{2}\/\d{4}/g) ?? [];
+export const lichKey = (lich: any) => weekDays(lich).slice(0, 2).join(' đến ');
+
+/** Lịch tuần này khi bảng thật đã sang tuần tới, null khi chỉ có 1 tuần. Tính theo giờ hiện tại nên 0 giờ thứ Hai tự hết. */
+export function thisWeekLich(p = page): Record<string, any> | null {
+  const { lich, lichTuanNay } = p.result?.data ?? {};
+  const [from, to] = weekDays(lichTuanNay);
+  const [next] = weekDays(lich);
+  const today = dayNumber(todayVn());
+  return from && to && next && lichTuanNay!.bangCa?.length && dayNumber(from) <= today && today <= dayNumber(to) && dayNumber(next) > today ? lichTuanNay! : null;
+}
+
+/** Có 2 ngăn và đang mở ngăn Tuần tới. */
+export const isNextOpen = (p = page) => Boolean(p.nextWeek && thisWeekLich(p) && p.nextWeek === lichKey(p.result?.data.lich));

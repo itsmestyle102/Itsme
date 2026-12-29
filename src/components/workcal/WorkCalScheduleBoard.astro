@@ -15,8 +15,8 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         <span class="sm:hidden">
           <AdminTooltip
             align="left"
-            vi="Bấm T2..CN để xem 4 ca từng ngày, hoặc bấm Xem cả bảng để mở bảng cả tuần. Chọn tên để tô vàng và xem dòng Ca của tôi ở trên cùng. Chỉ xem lịch thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng ở ô bên dưới."
-            en="Tap Mon..Sun to view the 4 shifts by day, or Full table for the whole week. Pick a name to highlight shifts and show My shifts at the top. No password is needed to view; enter your own password below to request leave."
+            vi="Có lịch tuần tới thì hiện 2 ngăn Tuần này và Tuần tới, bấm để đổi. Bấm T2..CN để xem 4 ca từng ngày, hoặc bấm Xem cả bảng để mở bảng cả tuần. Chọn tên để tô vàng và xem dòng Ca của tôi ở trên cùng. Chỉ xem lịch thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng ở ô bên dưới."
+            en="When next week is published, two tabs switch between this week and next week. Tap Mon..Sun to view the 4 shifts by day, or Full table for the whole week. Pick a name to highlight shifts and show My shifts at the top. No password is needed to view; enter your own password below to request leave."
           />
         </span>
       </h2>
@@ -100,7 +100,29 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     <WorkCalStaffUnlock />
   </div>
 
-  <div id="wc-week-tabs" hidden></div>
+  <div id="wc-week-tabs" hidden role="group" aria-label="Chọn tuần" class="mb-2 grid grid-cols-2 gap-1.5 sm:mb-4 sm:max-w-xl sm:gap-2.5 [&[hidden]]:hidden">
+    {
+      [
+        { id: 'now', label: 'Tuần\u00a0này' },
+        { id: 'next', label: 'Tuần\u00a0tới' },
+      ].map(({ id, label }) => (
+        <button
+          type="button"
+          data-week-tab={id}
+          aria-pressed="false"
+          class="flex min-h-[44px] cursor-pointer flex-wrap items-center justify-center gap-x-1.5 rounded-xl border-2 border-rule bg-paper px-1.5 py-1 text-sm font-bold text-ink hover:border-sky-500 aria-pressed:border-sky-600 aria-pressed:bg-sky-700 aria-pressed:text-white sm:min-h-[52px] sm:text-base"
+        >
+          {label}
+          <span data-week-dates class="text-[11px] font-semibold opacity-85 sm:text-sm"></span>
+          {id === 'next' && (
+            <span id="wc-week-new" hidden class="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white [&[hidden]]:hidden">
+              Mới
+            </span>
+          )}
+        </button>
+      ))
+    }
+  </div>
 
   <div id="wc-day-view" class="space-y-1.5 sm:hidden" role="region" aria-label="Lịch làm việc theo ngày">
     <div id="wc-day-tabs" role="group" aria-label="Chọn ngày trong tuần" class="grid grid-cols-7 gap-1"></div>
@@ -116,7 +138,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 </section>
 
 <script>
-  import { nameInCell, onPage, peopleOf, pickedPerson, plain, setPage, todayVn, type WorkcalPage } from '../../utils/workcal/page-store';
+  import { dayNumber, getPage, isNextOpen, lichKey, nameInCell, onPage, peopleOf, pickedPerson, plain, setPage, thisWeekLich, todayVn, type WorkcalPage } from '../../utils/workcal/page-store';
 
   type Lich = Record<string, any>;
   const SHORT_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -137,6 +159,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   const find = byId('wc-find') as HTMLInputElement;
   const names = byId('wc-names');
   const count = byId('wc-count');
+  const weekTabs = byId('wc-week-tabs');
   const dayView = byId('wc-day-view');
   const dayTabs = byId('wc-day-tabs');
   const dayShifts = byId('wc-day-shifts');
@@ -146,6 +169,10 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 
   let shown: WorkcalPage | null = null;
   let activeLich: Lich = {};
+  /** Ngày của lần vẽ gần nhất: trang để mở qua 0 giờ thì tự vẽ lại. */
+  let drawnOn = '';
+  /** Bản lịch tuần tới mà máy này đã mở xem, để tắt dấu "Mới". */
+  const OPENED_KEY = 'itsme-workcal-next-opened-v1';
   /** Tuần đã cuộn tới cột hôm nay (màn hình nhỏ khi bật xem cả bảng), để lần vẽ sau không giật lại. */
   let scrolledFor = '';
   /** Tuần đang mở ở chế độ xem theo ngày: sang tuần khác thì tự mở lại hôm nay (hoặc ngày đầu). */
@@ -162,7 +189,6 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     return node;
   }
 
-  const dayNumber = (dmy: string) => Number(dmy.split('/').reverse().join(''));
   const cellLines = (raw: unknown) =>
     String(raw || '')
       .split(/[\n,;]+/)
@@ -188,6 +214,33 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
       short: first.replace(/^ca\s+/i, '').trim() || first,
       sub: rest.join(' ').replace(/^[([](.*)[)\]]$/, '$1'),
     };
+  }
+
+  /** Tên gọi của tuần đang xem, để câu đếm ca nói đúng tuần. */
+  function weekWord(columns: string[]): string {
+    const days = columns.map((c) => c.match(/\d{2}\/\d{2}\/\d{4}/)?.[0]).filter(Boolean) as string[];
+    const today = todayVn();
+    if (!days.length || days.includes(today)) return 'tuần\u00a0này';
+    return dayNumber(days[0]) > dayNumber(today) ? 'tuần\u00a0tới' : `tuần ${days[0].slice(0, 5)}`;
+  }
+
+  /** Các ca từ hôm nay trở đi của 1 người trong 1 tuần, và tổng số ca cả tuần. */
+  function shiftsLeft(lich: Lich, mine: Set<string>) {
+    const columns: string[] = (lich.tieuDeCot ?? []).map(String);
+    const today = todayVn();
+    const left: Array<{ col: number; text: string; isToday: boolean }> = [];
+    let total = 0;
+    for (let i = 1; i < columns.length; i++) {
+      const dmy = columns[i].match(/\d{2}\/\d{2}\/\d{4}/)?.[0] || '';
+      const hits = ((lich.bangCa ?? []) as string[][])
+        .filter((row) => cellLines(row[i]).some((line) => mine.has(nameInCell(line))))
+        .map((row) => shiftParts(row[0]).short);
+      total += hits.length;
+      if (!hits.length || (dmy && dayNumber(dmy) < dayNumber(today))) continue;
+      const isToday = dmy === today;
+      left.push({ col: i, text: `${isToday ? '📍 Hôm\u00a0nay' : shortDayOf(columns[i], i)}${dmy ? ` ${dmy.slice(0, 5)}` : ''}: ${hits.join(', ')}`, isToday });
+    }
+    return { left, total };
   }
 
   function weekNote(columns: string[], today: string): string {
@@ -248,31 +301,17 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
       mySelf.hidden = !shown?.me || isSelf;
       clearPersonBtn.hidden = Boolean(shown?.me);
 
-      let totalInWeek = 0;
-      const remaining: Array<{ col: number; text: string; isToday: boolean }> = [];
-      for (let i = 1; i < columns.length; i++) {
-        const dmy = columns[i].match(/\d{2}\/\d{2}\/\d{4}/)?.[0] || '';
-        const hits: string[] = [];
-        for (const row of rows) {
-          if (cellLines(row[i]).some((line) => mine.has(nameInCell(line)))) {
-            totalInWeek++;
-            hits.push(shiftParts(row[0]).short);
-          }
-        }
-        if (hits.length && (!dmy || dayNumber(dmy) >= dayNumber(today))) {
-          const isToday = i === todayCol;
-          const dayLabel = isToday ? '📍 Hôm\u00a0nay' : shortDayOf(columns[i], i);
-          const datePart = dmy ? ` ${dmy.slice(0, 5)}` : '';
-          remaining.push({ col: i, text: `${dayLabel}${datePart}: ${hits.join(', ')}`, isToday });
-        }
-      }
+      // Có 2 tuần thì liệt kê cả 2, dù đang mở ngăn nào
+      const thisWeek = shown ? thisWeekLich(shown) : null;
+      const weeks = thisWeek ? [thisWeek, shown!.result!.data.lich] : [lich];
+      const parts = weeks.map((of, i) => ({ of, isNext: i === 1, ...shiftsLeft(of, mine) }));
+      const remaining = parts.flatMap(({ left, of, isNext }) => left.map((item) => ({ ...item, of, isNext })));
 
       if (!rows.length) {
         myList.replaceChildren(el('span', 'text-muted', 'Chưa có bảng lịch nào.'));
       } else if (remaining.length) {
-        myList.replaceChildren(
-          ...remaining.map((item) => {
-            const active = !fullTableMobile && item.col === dayCol;
+        const chips = remaining.map((item) => {
+            const active = !fullTableMobile && item.of === lich && item.col === dayCol;
             const tone = active
               ? 'border-amber-500 bg-amber-400 font-bold text-stone-950'
               : item.isToday
@@ -281,15 +320,19 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
             const chip = el('button', `min-h-[32px] cursor-pointer rounded-lg border px-2 py-1 text-left text-xs leading-snug ${tone}`, item.text);
             chip.type = 'button';
             chip.dataset.jumpCol = String(item.col);
+            chip.dataset.jumpWeek = item.isNext ? 'next' : 'now';
             return chip;
-          }),
-        );
+          });
+        const firstNext = remaining.findIndex((item) => item.isNext);
+        const nodes: HTMLElement[] = [...chips];
+        if (firstNext >= 0) nodes.splice(firstNext, 0, el('span', 'font-bold', 'Tuần\u00a0tới:'));
+        myList.replaceChildren(...nodes);
       } else {
         myList.replaceChildren(
           el(
             'span',
             'text-muted',
-            totalInWeek ? `Đã qua hết ca còn lại trong tuần (${totalInWeek} ca).` : 'Chưa có ca nào trong tuần này.',
+            parts[0].total ? `Đã qua hết ca trong ${weekWord((weeks[0].tieuDeCot ?? []).map(String))} (${parts[0].total} ca).` : `Chưa có ca nào trong ${weekWord((weeks[0].tieuDeCot ?? []).map(String))}.`,
           ),
         );
       }
@@ -384,7 +427,8 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     let total = 0;
 
     week.textContent = String(lich.kyLich || 'Lịch làm việc trong tuần');
-    note.textContent = shown?.result && !rows.length ? 'Chưa có bảng lịch nào.' : [weekNote(columns, today), lich.capNhat].filter(Boolean).join(' ');
+    const viewOnly = shown?.mode === 'admin' && thisWeekLich(shown) === lich ? 'Chỉ để xem. Sửa ca, rà soát và chốt công đang làm trên lịch Tuần\u00a0tới.' : '';
+    note.textContent = shown?.result && !rows.length ? 'Chưa có bảng lịch nào.' : [viewOnly || weekNote(columns, today), lich.capNhat].filter(Boolean).join(' ');
 
     const sticky = 'sticky left-0 z-10 w-28 min-w-28 whitespace-pre-line border-r border-rule bg-paper-2 px-2.5 py-2.5';
     const headRow = el('tr', '');
@@ -431,14 +475,47 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     );
     count.textContent = person
       ? total
-        ? `✨ ${person.ten} có ${total} ca trong tuần này (${perShift.join(', ')})`
-        : `${person.ten} chưa có ca nào trong bảng lịch này.`
+        ? `✨ ${person.ten} có ${total} ca trong ${weekWord(columns)} (${perShift.join(', ')})`
+        : `${person.ten} chưa có ca nào trong ${weekWord(columns)}.`
       : '';
 
     scrollTableToToday(lich);
   }
 
-  /** Vẽ cả chế độ theo ngày lẫn bảng đầy đủ từ đối tượng `lich` (sẵn sàng cho WC-10A truyền tuần bất kỳ). */
+  /** 2 ngăn Tuần này / Tuần tới, chỉ hiện khi có cả 2 tuần. Trả về lịch của ngăn đang mở. */
+  function drawWeekTabs(page: WorkcalPage): Lich {
+    const next: Lich = page.result?.data.lich ?? {};
+    const now = thisWeekLich(page);
+    weekTabs.hidden = !now;
+    if (!now) return next;
+    const nextOpen = isNextOpen(page);
+    const id = `${lichKey(next)}|${next.capNhat || ''}`;
+    let opened = '';
+    try {
+      if (nextOpen) localStorage.setItem(OPENED_KEY, id);
+      opened = localStorage.getItem(OPENED_KEY) || '';
+    } catch {}
+    byId('wc-week-new').hidden = nextOpen || opened === id;
+    weekTabs.querySelectorAll<HTMLElement>('[data-week-tab]').forEach((btn) => {
+      const isNext = btn.dataset.weekTab === 'next';
+      btn.setAttribute('aria-pressed', String(isNext === nextOpen));
+      btn.querySelector('[data-week-dates]')!.textContent = lichKey(isNext ? next : now)
+        .split(' đến ')
+        .map((d) => d.slice(0, 5))
+        .join('\u2013');
+    });
+    return nextOpen ? next : now;
+  }
+
+  function openWeek(name: string | undefined) {
+    const nextWeek = name === 'next' ? lichKey(getPage().result?.data.lich) : '';
+    if (nextWeek === getPage().nextWeek) return;
+    scrolledFor = '';
+    scroller.scrollLeft = 0;
+    setPage({ nextWeek });
+  }
+
+  /** Vẽ cả chế độ theo ngày lẫn bảng đầy đủ từ đối tượng `lich` (tuần bất kỳ). */
   function drawSchedule(lich: Lich) {
     activeLich = lich ?? {};
     drawTable(activeLich);
@@ -481,12 +558,18 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
       fullTableMobile = false;
     }
     if (page.pickedId !== shown?.pickedId) pickingMobile = false;
-    if (page.result !== shown?.result || page.pickedId !== shown?.pickedId) {
+    if (page.result !== shown?.result || page.pickedId !== shown?.pickedId || page.nextWeek !== shown?.nextWeek || drawnOn !== todayVn()) {
       shown = page;
+      drawnOn = todayVn();
       drawNames(page);
-      drawSchedule(page.result?.data.lich ?? {});
+      drawSchedule(drawWeekTabs(page));
     }
   }
+  window.setInterval(() => shown?.result && drawnOn !== todayVn() && draw(getPage()), 60_000);
+  weekTabs.addEventListener('click', (e) => {
+    const tab = (e.target as Element).closest<HTMLElement>('[data-week-tab]');
+    if (tab) openWeek(tab.dataset.weekTab);
+  });
 
   viewToggle.addEventListener('click', () => {
     fullTableMobile = !fullTableMobile;
@@ -509,8 +592,10 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   });
   clearPersonBtn.addEventListener('click', () => setPage({ pickedId: '' }));
   myList.addEventListener('click', (e) => {
-    const col = Number((e.target as Element).closest<HTMLElement>('[data-jump-col]')?.dataset.jumpCol);
+    const chip = (e.target as Element).closest<HTMLElement>('[data-jump-col]');
+    const col = Number(chip?.dataset.jumpCol);
     if (!col) return;
+    if (!weekTabs.hidden) openWeek(chip!.dataset.jumpWeek);
     dayCol = col;
     if (fullTableMobile) fullTableMobile = false;
     drawDayView(activeLich);

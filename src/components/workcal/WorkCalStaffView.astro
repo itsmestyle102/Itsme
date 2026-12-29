@@ -746,7 +746,7 @@ const selectClass =
       const res = await call(person, 'staffAttendance', { month: byId<HTMLSelectElement>('wr-att-month').value });
       if (mine !== ticket) return; // Đã sang phiếu người khác
       if (!res.ok) throw new Error(res.error || 'Chưa đọc được ngày công.');
-      box.replaceChildren(...attendanceView(res, (getPage().result?.data.lich?.tieuDeCot ?? []).map(String)));
+      box.replaceChildren(...attendanceView(res, [getPage().result?.data.lich, getPage().result?.data.lichTuanNay].flatMap((l) => l?.tieuDeCot ?? []).map(String)));
     } catch (err) {
       if (mine === ticket) box.replaceChildren(errorText(err));
     } finally {

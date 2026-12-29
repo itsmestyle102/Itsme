@@ -234,7 +234,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       import { onStaff } from '../utils/workcal/admin-staff';
       import { onLeaveNews } from '../utils/workcal/leave-news';
       import { startLive } from '../utils/workcal/live-bundle';
-      import { adminData, getPage, onPage, setPage, todayVn } from '../utils/workcal/page-store';
+      import { adminData, getPage, isNextOpen, onPage, setPage, thisWeekLich, todayVn } from '../utils/workcal/page-store';
       import {
         STAFF_EVENT,
         STAFF_PASSWORD_EVENT,
@@ -274,6 +274,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       let round = 0;
       let token = '';
       let loadedAt = 0;
+      /** Gói mới nhất tải được từ mạng (không phải bản lưu trên máy). */
+      let latest: WorkcalResult<WorkcalKind> | null = null;
 
       type Screen = 'loading' | 'gate' | 'fail' | 'app';
       function showScreen(screen: Screen) {
@@ -282,8 +284,9 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       function lock(reason = '') {
         round++;
+        latest = null;
         refreshBtn.disabled = false;
-        setPage({ token: '', result: null, me: null, pickedId: '' }); // Không để thông tin nhân sự nằm lại trong trang
+        setPage({ token: '', result: null, me: null, pickedId: '', nextWeek: '' }); // Không để thông tin nhân sự nằm lại trong trang
         document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
         byId('wc-status').textContent = '';
         gateError.textContent = reason;
@@ -305,9 +308,11 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       /**
        * Báo máy chủ là lịch tuần tới đã có người xem, 1 lần cho mỗi bản lịch trên mỗi máy.
        * Thiếu lệnh này thì có người đăng ký nghỉ trễ là hệ thống tự xếp lại cả tuần.
+       * Đang có 2 ngăn Tuần này / Tuần tới thì chỉ báo khi ngăn Tuần tới thật sự được mở.
        */
       let reported = '';
       async function reportSeen({ data: { lich }, stale }: WorkcalResult<WorkcalKind>) {
+        if (thisWeekLich() && !isNextOpen()) return;
         const days = String(lich?.kyLich || '').match(/\d{1,2}\/\d{1,2}\/\d{4}/g)?.map((d) => d.split('/').map((n) => n.padStart(2, '0')).join('/'));
         if (stale || days?.length !== 2 || !lich.bangCa?.length) return;
         const sortable = (dmy: string) => dmy.split('/').reverse().join('');
@@ -348,6 +353,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           if (mine !== round) return;
           loadedAt = Date.now();
           apply(fresh);
+          latest = fresh;
           void reportSeen(fresh);
         } catch (err) {
           if (mine !== round) return;
@@ -389,6 +395,12 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         const admin = adminData(page);
         show('wc-admin', Boolean(admin));
         if (!admin) openTab('lich');
+      });
+      let nextWasOpen = false;
+      onPage((page) => {
+        const open = isNextOpen(page);
+        if (open && !nextWasOpen && latest) void reportSeen(latest);
+        nextWasOpen = open;
       });
 
       /** Chỉ Admin có nhiều phần. Phần đang ẩn vẫn giữ nguyên nội dung đang nhập dở. */
@@ -464,7 +476,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           if (sameContent) return showStatus(result);
           loadedAt = Date.now();
           apply(result);
-          unreported = result;
+          latest = unreported = result;
         });
         for (const type of ['pointerdown', 'keydown']) {
           window.addEventListener(type, () => {
