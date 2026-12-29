@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import AdminHiddenDesigns from './AdminHiddenDesigns.astro';
 import AdminKolPanel from './AdminKolPanel.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
@@ -3710,6 +3711,8 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
+        <AdminHiddenDesigns />
+
         <!-- KHU 1B: SUB-PICTURES (codes <main>-P<n>, stored in Sheet 09) -->
         <div id="sub-pic-admin" class="adm-box adm-bar-purple bg-paper-2/85 space-y-4">
           <div class="adm-sec-bar">
@@ -4699,6 +4702,7 @@ const catalogItems = sortGalleryNewestFirst(
     type ShopLinksPayload,
   } from '../utils/shop-links';
   import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
+  import { sanitizeDesignMoves, sanitizeHiddenDesigns } from '../utils/design-display';
   import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
   import { getPrintImageCandidates } from '../utils/prints';
   import { isSubPicCode, listSubPics, parseExplicitSubPicName, parseSubPicName, shirtCodeOfFolder, splitSubPicCode } from '../utils/sub-pics.mjs';
@@ -4887,6 +4891,8 @@ const catalogItems = sortGalleryNewestFirst(
           .map(({ note, clicks, views, ...pub }: any) => pub),
         pinnedDesigns: Array.isArray(state.pinned?.codes) ? state.pinned.codes : [],
         demotedDesigns: Array.isArray(state.pinned?.demotedCodes) ? state.pinned.demotedCodes : [],
+        designMoves: sanitizeDesignMoves(state.designMoves),
+        hiddenDesigns: sanitizeHiddenDesigns(state.hiddenDesigns),
         adminHeartEmail: state.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com',
         liveDesigns: publishedQu,
         categoryOverrides: state.categoryOverrides || state.storage?.categoryOverrides || {},
@@ -4932,6 +4938,56 @@ const catalogItems = sortGalleryNewestFirst(
       }
     }
 
+    async function refreshLatestDesignDisplay() {
+      if (!state) return;
+      const applyLatest = (src: any) => {
+        if (!src || typeof src !== 'object') return false;
+        let updated = false;
+        if (Array.isArray(src.designMoves)) {
+          state.designMoves = sanitizeDesignMoves(src.designMoves);
+          updated = true;
+        }
+        if (Array.isArray(src.hiddenDesigns)) {
+          state.hiddenDesigns = sanitizeHiddenDesigns(src.hiddenDesigns);
+          updated = true;
+        }
+        if (updated) saveAdminStateCache(state);
+        return updated;
+      };
+      // Bản trên R2 được máy chủ đẩy ngay sau mỗi lần dời / ẩn mẫu: đọc trước cho nhanh, hỏng mới hỏi Google
+      if (edgeConfigUrl) {
+        try {
+          const ctrl = new AbortController();
+          const tid = window.setTimeout(() => ctrl.abort(), 3000);
+          const res = await fetch(`${edgeConfigUrl}?_t=${Date.now()}`, {
+            cache: 'no-store',
+            signal: ctrl.signal,
+          });
+          window.clearTimeout(tid);
+          if (res.ok) {
+            const edgeData = await res.json();
+            if (applyLatest(edgeData)) return;
+          }
+        } catch {}
+      }
+      if (webhook) {
+        try {
+          const ctrl = new AbortController();
+          const tid = window.setTimeout(() => ctrl.abort(), 4500);
+          const res = await fetch(`${webhook}?action=getConfig&fresh=1&_t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow',
+            signal: ctrl.signal,
+          });
+          window.clearTimeout(tid);
+          if (res.ok) {
+            const fresh = await res.json();
+            if (fresh?.ok && applyLatest(fresh)) return;
+          }
+        } catch {}
+      }
+    }
+
     async function publishEdgeConfig(silent = false): Promise<boolean> {
       const setupHelp = document.getElementById('st-edge-setup-help');
       const workerUrl = getValidEdgeWorkerUrl();
@@ -4945,6 +5001,9 @@ const catalogItems = sortGalleryNewestFirst(
             keyToUse = entered.trim();
             inMemoryEdgeKey = keyToUse;
           }
+        }
+        if (keyToUse) {
+          await refreshLatestDesignDisplay();
         }
         const payload = buildCompactEdgePayload();
         if (keyToUse && payload) {
@@ -5215,6 +5274,20 @@ const catalogItems = sortGalleryNewestFirst(
       switchTab('customers');
     });
 
+    const onDesignDisplayUpdated = (ev: any) => {
+      if (!state) return;
+      const d = ev?.detail || {};
+      if (Array.isArray(d.designMoves)) state.designMoves = sanitizeDesignMoves(d.designMoves);
+      if (Array.isArray(d.hiddenDesigns)) state.hiddenDesigns = sanitizeHiddenDesigns(d.hiddenDesigns);
+      saveAdminStateCache(state);
+    };
+    window.addEventListener('itsme:design-display-updated', onDesignDisplayUpdated);
+    document.addEventListener(
+      'astro:before-swap',
+      () => window.removeEventListener('itsme:design-display-updated', onDesignDisplayUpdated),
+      { once: true },
+    );
+
     app.querySelectorAll<HTMLButtonElement>('[data-adm-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.admTab) switchTab(btn.dataset.admTab);
@@ -5296,6 +5369,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderArchives();
       renderHistory();
       renderPcSync();
+      (window as any).__ITSME_RENDER_HIDDEN_DESIGNS__?.(state, catalog);
       renderReplaceTargetSelect();
       renderSubPics();
       renderCatSelectedCodesPreview();

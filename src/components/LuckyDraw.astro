@@ -656,6 +656,11 @@ const { BASE_URL } = import.meta.env;
   } from '../utils/readable-copy';
   import { trackSessionOnce } from '../utils/track';
   import { withCurrentStoreZalo } from '../utils/store-contact.mjs';
+  import {
+    sanitizeDesignMoves,
+    sanitizeHiddenDesigns,
+    type DesignMove,
+  } from '../utils/design-display';
 
   interface LuckyConfig {
     updatedAt?: string;
@@ -692,6 +697,8 @@ const { BASE_URL } = import.meta.env;
     promoLinks?: any[];
     pinnedDesigns?: string[];
     demotedDesigns?: string[];
+    designMoves?: DesignMove[];
+    hiddenDesigns?: string[];
     adminHeartEmail?: string;
     liveDesigns?: any[];
     categoryOverrides?: Record<string, string[]>;
@@ -1034,6 +1041,16 @@ const { BASE_URL } = import.meta.env;
           : Array.isArray(data.demotedDesigns)
             ? data.demotedDesigns
             : [],
+        designMoves: (window as any).__ITSME_DISPLAY_SYNC_LOCK__
+          ? Array.isArray((window as any).__ITSME_LIVE_CONFIG__?.designMoves)
+            ? (window as any).__ITSME_LIVE_CONFIG__.designMoves
+            : sanitizeDesignMoves(data.designMoves)
+          : sanitizeDesignMoves(data.designMoves),
+        hiddenDesigns: (window as any).__ITSME_DISPLAY_SYNC_LOCK__
+          ? Array.isArray((window as any).__ITSME_LIVE_CONFIG__?.hiddenDesigns)
+            ? (window as any).__ITSME_LIVE_CONFIG__.hiddenDesigns
+            : sanitizeHiddenDesigns(data.hiddenDesigns)
+          : sanitizeHiddenDesigns(data.hiddenDesigns),
         adminHeartEmail: data.adminHeartEmail || 'itsmestyle102@gmail.com',
         liveDesigns: Array.isArray(data.liveDesigns) ? data.liveDesigns : [],
         categoryOverrides:
@@ -1093,11 +1110,26 @@ const { BASE_URL } = import.meta.env;
               const mergedEdge = mergeAdminLocalMediaOverrides(edgeCfg);
               localStorage.setItem(cacheKey, JSON.stringify(mergedEdge));
               applyConfigToUI(mergedEdge);
-            } else if (edgeCfg.bizRules && JSON.stringify(edgeCfg.bizRules) !== JSON.stringify(liveConfig.bizRules)) {
-              // Bản lưu trên máy khách còn thiếu hoặc cũ quy tắc (gói 07)
-              const withRules = { ...liveConfig, bizRules: edgeCfg.bizRules };
-              localStorage.setItem(cacheKey, JSON.stringify(withRules));
-              applyConfigToUI(withRules);
+            } else {
+              const needRules = Boolean(
+                edgeCfg.bizRules && JSON.stringify(edgeCfg.bizRules) !== JSON.stringify(liveConfig.bizRules),
+              );
+              const needDisplay =
+                !Array.isArray(liveConfig.designMoves) || !Array.isArray(liveConfig.hiddenDesigns);
+              if (needRules || needDisplay) {
+                const patched = {
+                  ...liveConfig,
+                  ...(needRules ? { bizRules: edgeCfg.bizRules } : {}),
+                  ...(needDisplay
+                    ? {
+                        designMoves: edgeCfg.designMoves || [],
+                        hiddenDesigns: edgeCfg.hiddenDesigns || [],
+                      }
+                    : {}),
+                };
+                localStorage.setItem(cacheKey, JSON.stringify(patched));
+                applyConfigToUI(patched);
+              }
             }
           }
         }

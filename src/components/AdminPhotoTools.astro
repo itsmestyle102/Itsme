@@ -1,0 +1,370 @@
+---
+import { SITE_CONFIG } from '../config/site';
+
+interface Props {
+  code?: string;
+  homeUrl?: string;
+  backLinkId?: string;
+}
+
+const { code = '', homeUrl = '/', backLinkId = 'detail-back-link' } = Astro.props;
+---
+
+<div
+  id="admin-photo-tools"
+  data-detail-keep-open
+  data-code={code}
+  data-home-url={homeUrl}
+  data-back-link-id={backLinkId}
+  data-cache-key={SITE_CONFIG.cacheKey}
+  class="mb-2 hidden flex-wrap items-center gap-1.5"
+>
+  <!-- Dải báo cho Admin khi mở link của mẫu đang bị ẩn -->
+  <div
+    id="apt-hidden-banner"
+    class="hidden items-center gap-2 rounded-full border border-rose-400/55 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-rose-200"
+  >
+    <span>⚠️ Mẫu này đang ẩn</span>
+    <button
+      id="apt-restore-btn"
+      type="button"
+      class="cursor-pointer rounded-full bg-emerald-400 px-2.5 py-0.5 text-[11px] font-bold text-stone-950 transition-opacity hover:opacity-90 disabled:opacity-50"
+    >
+      ↩️ Khôi phục
+    </button>
+  </div>
+
+  <!-- Hàng nút nhỏ cho Admin: Thay ảnh + Xóa ảnh -->
+  <div id="apt-actions-row" class="hidden flex-wrap items-center gap-1.5">
+    <button
+      id="apt-replace-btn"
+      type="button"
+      class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-400/55 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-amber-400 hover:bg-amber-400/20 disabled:cursor-wait disabled:opacity-55"
+    >
+      <span aria-hidden="true">🔄</span>
+      <span id="apt-replace-label">Thay ảnh</span>
+    </button>
+    <button
+      id="apt-delete-btn"
+      type="button"
+      class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-400/50 bg-rose-500/12 px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-rose-400 hover:bg-rose-500/20 disabled:cursor-wait disabled:opacity-55"
+    >
+      <span aria-hidden="true">🗑️</span>
+      <span id="apt-delete-label">Xóa ảnh</span>
+    </button>
+    <input id="apt-file-input" type="file" accept="image/*" class="hidden" />
+  </div>
+
+  <!-- Trạng thái gọn / dòng nhắc ảnh còn nền (không chặn) -->
+  <p id="apt-note" class="hidden text-[11px] leading-snug text-muted"></p>
+</div>
+
+<script>
+  import { isHidden } from '../utils/design-display';
+  import { normalizePrintCode } from '../utils/print-code.mjs';
+  import { isSubPicCode } from '../utils/sub-pics.mjs';
+  import { normalizeDesignCode } from '../utils/url';
+
+  const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+
+  function isAdminBrowser(): boolean {
+    const api = (window as any).__ITSME_ADMIN_DISPLAY__;
+    if (typeof api?.getAdminHeartSession === 'function') {
+      return Boolean(api.getAdminHeartSession().active);
+    }
+    try {
+      return Boolean(localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  function isEligibleMainShirt(raw: string): boolean {
+    const s = String(raw || '').trim();
+    if (!s) return false;
+    if (normalizePrintCode(s) || isSubPicCode(s)) return false;
+    const norm = normalizeDesignCode(s);
+    return Boolean(norm && !norm.startsWith('PRINT-') && !isSubPicCode(norm));
+  }
+
+  function readCachedConfig(cacheKey: string): any {
+    const live = (window as any).__ITSME_LIVE_CONFIG__;
+    if (live && typeof live === 'object') return live;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function setupAdminPhotoTools() {
+    const root = document.getElementById('admin-photo-tools');
+    if (!root || root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const homeUrl = root.dataset.homeUrl || '/';
+    const backLinkId = root.dataset.backLinkId || 'detail-back-link';
+    const cacheKey = root.dataset.cacheKey || 'itsme-site-config-v6';
+
+    const hiddenBanner = document.getElementById('apt-hidden-banner');
+    const restoreBtn = document.getElementById('apt-restore-btn') as HTMLButtonElement | null;
+    const actionsRow = document.getElementById('apt-actions-row');
+    const replaceBtn = document.getElementById('apt-replace-btn') as HTMLButtonElement | null;
+    const replaceLabel = document.getElementById('apt-replace-label');
+    const deleteBtn = document.getElementById('apt-delete-btn') as HTMLButtonElement | null;
+    const deleteLabel = document.getElementById('apt-delete-label');
+    const fileInput = document.getElementById('apt-file-input') as HTMLInputElement | null;
+    const noteEl = document.getElementById('apt-note');
+
+    let busy = false;
+    let redirected = false;
+
+    const getMainCode = (): string => {
+      const explicit = (root.dataset.code || '').trim();
+      if (explicit) return normalizeDesignCode(explicit);
+      const fromUrl = new URLSearchParams(window.location.search).get('code') || '';
+      if (fromUrl) return normalizeDesignCode(fromUrl);
+      const imgCode = (document.getElementById('detail-main-img')?.dataset.code || '').trim();
+      return imgCode ? normalizeDesignCode(imgCode) : '';
+    };
+
+    const getViewedCode = (): string => {
+      const imgCode = (document.getElementById('detail-main-img')?.dataset.code || '').trim();
+      if (imgCode) return imgCode;
+      return getMainCode();
+    };
+
+    const setNote = (text: string, tone: 'muted' | 'amber' | 'ok' | 'err' = 'muted') => {
+      if (!noteEl) return;
+      if (!text) {
+        noteEl.textContent = '';
+        noteEl.classList.add('hidden');
+        return;
+      }
+      const color =
+        tone === 'amber'
+          ? 'text-amber-300'
+          : tone === 'ok'
+            ? 'text-emerald-300'
+            : tone === 'err'
+              ? 'text-rose-400'
+              : 'text-muted';
+      noteEl.className = `text-[11px] leading-snug ${color}`;
+      noteEl.textContent = text;
+    };
+
+    const toast = (msg: string) => {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+    };
+
+    const syncState = (cfgOverride?: any) => {
+      const mainCode = getMainCode();
+      const viewedCode = getViewedCode();
+      const cfg = cfgOverride || readCachedConfig(cacheKey);
+      const admin = isAdminBrowser();
+      const mainHidden = Boolean(mainCode && isEligibleMainShirt(mainCode) && isHidden(mainCode, cfg));
+
+      // Khách mở link mẫu đã xóa -> tự chuyển về trang chủ, không báo lỗi
+      if (mainHidden && !admin) {
+        if (!redirected) {
+          redirected = true;
+          window.location.replace(homeUrl);
+        }
+        return;
+      }
+
+      const liveContent = document.getElementById('live-detail-content');
+      const liveReady = !liveContent || !liveContent.classList.contains('hidden');
+      const eligibleNow = liveReady && isEligibleMainShirt(viewedCode);
+      const showAny = admin && liveReady && (mainHidden || eligibleNow);
+
+      root.classList.toggle('hidden', !showAny);
+      root.classList.toggle('flex', showAny);
+
+      if (hiddenBanner) {
+        hiddenBanner.classList.toggle('hidden', !(admin && mainHidden));
+        hiddenBanner.classList.toggle('inline-flex', admin && mainHidden);
+      }
+
+      if (actionsRow) {
+        actionsRow.classList.toggle('hidden', !(admin && eligibleNow));
+        actionsRow.classList.toggle('inline-flex', admin && eligibleNow);
+      }
+
+      if (deleteBtn) {
+        deleteBtn.classList.toggle('hidden', mainHidden);
+      }
+    };
+
+    replaceBtn?.addEventListener('click', () => {
+      if (busy || !isAdminBrowser()) return;
+      const code = getViewedCode();
+      if (!isEligibleMainShirt(code)) return;
+      fileInput?.click();
+    });
+
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file || busy) return;
+      const code = getViewedCode();
+      if (!isEligibleMainShirt(code)) return;
+
+      busy = true;
+      if (replaceBtn) replaceBtn.disabled = true;
+      if (deleteBtn) deleteBtn.disabled = true;
+      if (replaceLabel) replaceLabel.textContent = 'Đang thay ảnh...';
+      setNote('⏳ Đang thay ảnh...', 'amber');
+
+      try {
+        const mod = await import('../utils/admin-photo');
+        const res = await mod.replaceDesignPhoto(code, file);
+        const label = mod.shortDesignLabel(res.code);
+        if (res.hasBackground) {
+          setNote('💡 Ảnh mới còn nền — ảnh đã thay xong; cần tách nền hãy dùng App PC trong /admin.', 'amber');
+          toast(`✅ Đã thay ảnh mẫu ${label} (lưu ý: ảnh còn nền)`);
+        } else {
+          setNote('✅ Đã thay ảnh xong!', 'ok');
+          toast(`✅ Đã thay ảnh mẫu ${label}`);
+        }
+      } catch (err: any) {
+        if (err?.authCancelled) {
+          setNote('', 'muted');
+        } else {
+          const msg = err?.message || 'Thay ảnh thất bại';
+          setNote(`❌ ${msg}`, 'err');
+          toast(`❌ ${msg}`);
+        }
+      } finally {
+        busy = false;
+        if (replaceBtn) replaceBtn.disabled = false;
+        if (deleteBtn) deleteBtn.disabled = false;
+        if (replaceLabel) replaceLabel.textContent = 'Thay ảnh';
+        syncState();
+      }
+    });
+
+    deleteBtn?.addEventListener('click', async () => {
+      if (busy || !isAdminBrowser()) return;
+      const code = getViewedCode();
+      if (!isEligibleMainShirt(code)) return;
+
+      busy = true;
+      if (replaceBtn) replaceBtn.disabled = true;
+      if (deleteBtn) deleteBtn.disabled = true;
+      if (deleteLabel) deleteLabel.textContent = 'Đang xóa...';
+      setNote('⏳ Đang ẩn mẫu khỏi web...', 'amber');
+
+      try {
+        const mod = await import('../utils/admin-photo');
+        const res = await mod.hideDesign(code);
+        mod.queuePendingDeleteUndo(res.code);
+
+        // Xóa clickedCode khỏi trạng thái quay lại nhưng giữ đúng trang & vị trí cuộn
+        try {
+          const rawReturn = sessionStorage.getItem('itsme-gallery-return-state-v1');
+          if (rawReturn) {
+            const parsed = JSON.parse(rawReturn);
+            if (parsed && typeof parsed === 'object') {
+              parsed.clickedCode = '';
+              sessionStorage.setItem('itsme-gallery-return-state-v1', JSON.stringify(parsed));
+            }
+          }
+        } catch {}
+
+        const backLink = document.getElementById(backLinkId) as HTMLAnchorElement | null;
+        if (backLink) {
+          backLink.click();
+        } else {
+          window.location.href = homeUrl;
+        }
+      } catch (err: any) {
+        busy = false;
+        if (replaceBtn) replaceBtn.disabled = false;
+        if (deleteBtn) deleteBtn.disabled = false;
+        if (deleteLabel) deleteLabel.textContent = 'Xóa ảnh';
+        if (err?.authCancelled) {
+          setNote('', 'muted');
+        } else {
+          const msg = err?.message || 'Xóa ảnh thất bại';
+          setNote(`❌ ${msg}`, 'err');
+          toast(`❌ ${msg}`);
+        }
+      }
+    });
+
+    restoreBtn?.addEventListener('click', async () => {
+      if (busy || !isAdminBrowser()) return;
+      const code = getMainCode();
+      if (!isEligibleMainShirt(code)) return;
+
+      busy = true;
+      restoreBtn.disabled = true;
+      restoreBtn.textContent = '⏳ Đang khôi phục...';
+
+      try {
+        const mod = await import('../utils/admin-photo');
+        const res = await mod.restoreDesign(code);
+        const label = mod.shortDesignLabel(res.code);
+        setNote('✅ Đã khôi phục mẫu lên web!', 'ok');
+        toast(`↩️ Đã khôi phục mẫu ${label}`);
+      } catch (err: any) {
+        if (!err?.authCancelled) {
+          const msg = err?.message || 'Khôi phục thất bại';
+          setNote(`❌ ${msg}`, 'err');
+          toast(`❌ ${msg}`);
+        }
+      } finally {
+        busy = false;
+        restoreBtn.disabled = false;
+        restoreBtn.textContent = '↩️ Khôi phục';
+        syncState();
+      }
+    });
+
+    const onCfg = (ev: any) => syncState(ev?.detail);
+    const onDisplay = (ev: any) => {
+      const cfg = readCachedConfig(cacheKey) || {};
+      const detail = ev?.detail || {};
+      syncState({
+        ...cfg,
+        ...(Array.isArray(detail.hiddenDesigns) ? { hiddenDesigns: detail.hiddenDesigns } : {}),
+      });
+    };
+    const onMainReady = () => {
+      const imgCode = (document.getElementById('detail-main-img')?.dataset.code || '').trim();
+      if (imgCode && !root.dataset.code) root.dataset.code = imgCode;
+      syncState();
+    };
+    const onSourceUpdated = () => syncState();
+    const onAdminChanged = () => syncState();
+
+    window.addEventListener('itsme:config-updated', onCfg);
+    window.addEventListener('itsme:design-display-updated', onDisplay);
+    window.addEventListener('itsme:detail-main-ready', onMainReady);
+    window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
+    window.addEventListener('itsme:admin-session-changed', onAdminChanged);
+    window.addEventListener('storage', onAdminChanged);
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('itsme:config-updated', onCfg);
+        window.removeEventListener('itsme:design-display-updated', onDisplay);
+        window.removeEventListener('itsme:detail-main-ready', onMainReady);
+        window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
+        window.removeEventListener('itsme:admin-session-changed', onAdminChanged);
+        window.removeEventListener('storage', onAdminChanged);
+      },
+      { once: true },
+    );
+
+    syncState();
+  }
+
+  setupAdminPhotoTools();
+  document.addEventListener('astro:page-load', setupAdminPhotoTools);
+</script>

@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import AdminPhotoTools from '../../components/AdminPhotoTools.astro';
 import ShirtInteractiveStudio from '../../components/ShirtInteractiveStudio.astro';
 import SubPicGallery from '../../components/SubPicGallery.astro';
 import ImageZoom from '../../components/ImageZoom.astro';
@@ -217,6 +218,8 @@ const productSchema = {
       </span>
     </div>
 
+    <AdminPhotoTools code={image.title} homeUrl={withBase(BASE_URL)} backLinkId="detail-back-link" />
+
     <div class="detail-grid">
       <div class="detail-stage-col">
         <div
@@ -396,7 +399,7 @@ const productSchema = {
                 width: 520,
               });
               return (
-                <div>
+                <div data-related-code={item.title}>
                   <a
                     href={withBase(BASE_URL, 'image', item.id)}
                     class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
@@ -485,6 +488,7 @@ const productSchema = {
 
 <script>
   import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
+  import { isHidden } from '../../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
   import { describePrintSwap } from '../../utils/print-swap-bridge';
   import { mountDetailShopLinks } from '../../utils/shop-links';
@@ -603,16 +607,30 @@ const productSchema = {
       applyMultiCdnToContainer(document, storage || null);
     };
 
+    const syncRelatedHidden = (cfg: any) => {
+      document.querySelectorAll<HTMLElement>('[data-related-code]').forEach((el) => {
+        const c = el.dataset.relatedCode || '';
+        el.classList.toggle('hidden', Boolean(c && isHidden(c, cfg)));
+      });
+    };
+
     const cachedCfg = (window as any).__ITSME_LIVE_CONFIG__;
     applyDetailMultiCdn(cachedCfg?.storage || null);
     if (cachedCfg?.categoryOverrides) applyDetailCategoryOverride(cachedCfg.categoryOverrides);
+    if (cachedCfg) syncRelatedHidden(cachedCfg);
     const onDetailCfg = (ev: any) => {
       if (ev?.detail?.storage) applyDetailMultiCdn(ev.detail.storage);
       if (ev?.detail?.categoryOverrides) applyDetailCategoryOverride(ev.detail.categoryOverrides);
+      if (ev?.detail) syncRelatedHidden(ev.detail);
+    };
+    const onDetailDisplay = (ev: any) => {
+      if (ev?.detail) syncRelatedHidden(ev.detail);
     };
     window.addEventListener('itsme:config-updated', onDetailCfg);
+    window.addEventListener('itsme:design-display-updated', onDetailDisplay);
     document.addEventListener('astro:before-swap', () => {
       window.removeEventListener('itsme:config-updated', onDetailCfg);
+      window.removeEventListener('itsme:design-display-updated', onDetailDisplay);
     }, { once: true });
 
     const shopLinksEl = document.getElementById('detail-shop-links');

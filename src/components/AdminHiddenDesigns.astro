@@ -1,0 +1,218 @@
+---
+/**
+ * Khung "🗑️ Ảnh đã xóa khỏi web" trong tab Thay ảnh (pcsync) của /admin & /admin1.
+ * Gắn vào AdminDashboard.astro bằng 1 dòng <AdminHiddenDesigns /> + 1 lần gọi vẽ.
+ */
+---
+
+<div id="adm-hidden-designs-box" class="adm-box adm-bar-rose bg-paper-2/85 space-y-4">
+  <div class="adm-sec-bar">
+    <div class="min-w-0">
+      <h2 class="adm-sec-bar-title">
+        🗑️ <span class="lang-vi">Ảnh đã xóa khỏi web</span>
+        <span class="lang-en">Hidden Designs</span>
+      </h2>
+      <p class="mt-0.5 text-xs text-muted">
+        <span class="lang-vi">Mẫu bị xóa chỉ ẩn khỏi khách, ảnh gốc vẫn còn nguyên — bấm <strong>Khôi phục</strong> để hiện lại ngay trên web.</span>
+        <span class="lang-en">Deleted designs stay safely stored — click <strong>Restore</strong> to make them visible again.</span>
+      </p>
+    </div>
+    <span
+      id="adm-hidden-count-pill"
+      class="shrink-0 rounded-full border border-rose-400/45 bg-paper px-3 py-1 text-xs font-semibold text-ink"
+    >
+      0 mẫu
+    </span>
+  </div>
+
+  <p id="adm-hidden-empty" class="text-xs text-muted">
+    <span class="lang-vi">Hiện chưa có mẫu nào bị xóa khỏi web.</span>
+    <span class="lang-en">No hidden designs right now.</span>
+  </p>
+
+  <div
+    id="adm-hidden-grid"
+    class="hidden grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+  ></div>
+</div>
+
+<script>
+  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { sanitizeHiddenDesigns } from '../utils/design-display';
+  import { buildStorageCandidates, normalizeDesignCode } from '../utils/url';
+
+  interface CatalogItemLite {
+    title: string;
+    id: string;
+    thumb?: string;
+    cldSrc?: string;
+    driveId?: string;
+    r2Key?: string;
+  }
+
+  let lastState: any = null;
+  let lastCatalog: CatalogItemLite[] = [];
+
+  const esc = (v: unknown) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  function toast(msg: string) {
+    if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+      (window as any).__ITSME_SHOW_TOAST__(msg);
+    }
+  }
+
+  function renderHiddenDesigns(state?: any, catalog?: CatalogItemLite[]) {
+    if (state !== undefined) lastState = state;
+    if (Array.isArray(catalog)) lastCatalog = catalog;
+
+    const countEl = document.getElementById('adm-hidden-count-pill');
+    const emptyEl = document.getElementById('adm-hidden-empty');
+    const gridEl = document.getElementById('adm-hidden-grid');
+    if (!gridEl) return;
+
+    const hiddenList = sanitizeHiddenDesigns(lastState?.hiddenDesigns);
+    if (countEl) countEl.textContent = `${hiddenList.length} mẫu`;
+    if (emptyEl) emptyEl.classList.toggle('hidden', hiddenList.length > 0);
+    gridEl.classList.toggle('hidden', hiddenList.length === 0);
+    gridEl.classList.toggle('grid', hiddenList.length > 0);
+
+    if (hiddenList.length === 0) {
+      gridEl.innerHTML = '';
+      return;
+    }
+
+    const catByCode = new Map<string, CatalogItemLite>();
+    for (const c of lastCatalog) {
+      const norm = normalizeDesignCode(c?.title || '');
+      if (norm && !catByCode.has(norm)) catByCode.set(norm, c);
+    }
+    const quickByCode = new Map<string, any>();
+    const quickList: any[] = Array.isArray(lastState?.quickUploads) ? lastState.quickUploads : [];
+    for (const q of quickList) {
+      const norm = normalizeDesignCode(q?.title || '');
+      if (norm && !quickByCode.has(norm)) quickByCode.set(norm, q);
+    }
+
+    const st = lastState?.storage || {};
+    const runtimeStorage = {
+      ...st,
+      mediaMap: { ...(st.compactMap || {}), ...(st.overrideMap || {}), ...(st.mediaMap || {}) },
+    };
+
+    gridEl.innerHTML = hiddenList
+      .map((code) => {
+        const cat = catByCode.get(code);
+        const quick = quickByCode.get(code);
+        const cldSrc = cat?.cldSrc || quick?.cloudinaryUrl || '';
+        const driveId = cat?.driveId || quick?.driveId || '';
+        const r2Key = cat?.r2Key || quick?.r2Key || '';
+        const cands = buildStorageCandidates({
+          code,
+          cloudinaryUrl: cldSrc,
+          driveId,
+          r2Key,
+          width: 240,
+          storage: runtimeStorage,
+        });
+        const imgSrc = cands[0]?.url || cat?.thumb || '';
+        const prov = cands[0]?.provider || 'r2';
+        const href = cat?.id ? `/image/${encodeURIComponent(cat.id)}` : `/xem?code=${encodeURIComponent(code)}`;
+
+        return `
+          <div class="flex flex-col rounded-xl border border-rule bg-paper p-2.5 text-xs space-y-2">
+            <a
+              href="${esc(href)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Mở xem mẫu ${esc(code)}"
+              class="product-card-stage block aspect-square w-full overflow-hidden rounded-lg p-1.5"
+            >
+              ${
+                imgSrc
+                  ? `<img
+                      src="${esc(imgSrc)}"
+                      alt="${esc(code)}"
+                      loading="lazy"
+                      decoding="async"
+                      data-multi-cdn-img
+                      data-cdn-provider="${esc(prov)}"
+                      data-code="${esc(code)}"
+                      data-cld-src="${esc(cldSrc)}"
+                      data-drive-id="${esc(driveId)}"
+                      data-r2-key="${esc(r2Key)}"
+                      data-width="240"
+                      class="h-full w-full object-contain"
+                    />`
+                  : `<div class="flex h-full w-full items-center justify-center font-mono text-[11px] text-muted">${esc(code)}</div>`
+              }
+            </a>
+            <div class="truncate text-center font-mono text-xs font-bold text-ink">${esc(code)}</div>
+            <button
+              type="button"
+              data-adm-restore-hidden="${esc(code)}"
+              class="mt-auto w-full cursor-pointer rounded-lg border border-emerald-400/55 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:cursor-wait disabled:opacity-50"
+            >
+              ↩️ Khôi phục
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+
+    applyMultiCdnToContainer(gridEl, runtimeStorage);
+
+    gridEl.querySelectorAll<HTMLButtonElement>('[data-adm-restore-hidden]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.dataset.admRestoreHidden || '';
+        if (!code || btn.disabled) return;
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang khôi phục...';
+        try {
+          const mod = await import('../utils/admin-photo');
+          const res = await mod.restoreDesign(code);
+          if (lastState) lastState.hiddenDesigns = res.hiddenDesigns;
+          renderHiddenDesigns();
+          toast(`↩️ Đã khôi phục mẫu ${mod.shortDesignLabel(res.code)} lên web!`);
+        } catch (err: any) {
+          btn.disabled = false;
+          btn.textContent = '↩️ Khôi phục';
+          if (!err?.authCancelled) {
+            toast(`❌ ${err?.message || 'Khôi phục thất bại'}`);
+          }
+        }
+      });
+    });
+  }
+
+  function setupAdminHiddenDesigns() {
+    (window as any).__ITSME_RENDER_HIDDEN_DESIGNS__ = renderHiddenDesigns;
+    const box = document.getElementById('adm-hidden-designs-box');
+    if (!box || box.dataset.bound === 'true') return;
+    box.dataset.bound = 'true';
+
+    const onDisplayUpdated = (ev: any) => {
+      if (!lastState) return;
+      const d = ev?.detail || {};
+      if (Array.isArray(d.hiddenDesigns)) {
+        lastState.hiddenDesigns = sanitizeHiddenDesigns(d.hiddenDesigns);
+        renderHiddenDesigns();
+      }
+    };
+    window.addEventListener('itsme:design-display-updated', onDisplayUpdated);
+    document.addEventListener(
+      'astro:before-swap',
+      () => window.removeEventListener('itsme:design-display-updated', onDisplayUpdated),
+      { once: true },
+    );
+
+    if (lastState) renderHiddenDesigns();
+  }
+
+  setupAdminHiddenDesigns();
+  document.addEventListener('astro:page-load', setupAdminHiddenDesigns);
+</script>

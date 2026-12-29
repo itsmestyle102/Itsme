@@ -1242,6 +1242,13 @@ const siteGraphSchema = {
       import { initPixels } from '../utils/pixels';
       import { applyMultiCdnToContainer, describeOutage, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
       import { groupPins, isPrintPin, normalizePinCode, printPageUrl, swapPins } from '../utils/pins';
+      import {
+        nextMoves,
+        sanitizeDesignMoves,
+        sanitizeHiddenDesigns,
+        type DesignMove,
+        type DesignMoveInput,
+      } from '../utils/design-display';
       import { getPrintImageCandidates } from '../utils/prints';
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
@@ -1414,6 +1421,11 @@ const siteGraphSchema = {
       let demoteDebounceTimer: number | null = null;
       let demoteSyncInFlight = false;
       let demoteSyncDirty = false;
+      let displayDebounceTimer: number | null = null;
+      let displaySyncInFlight = false;
+      let displayUnlockTimer: number | null = null;
+      let displayPendingMoves: Array<{ code: string; before?: string; after?: string }> = [];
+      let displayRollbackMoves: DesignMove[] | null = null;
 
       function getCatalogLookup(): Record<string, CatalogMeta> {
         if (!catalogLookupCache) {
@@ -1594,6 +1606,194 @@ const siteGraphSchema = {
         }, 650);
       }
 
+      function getLiveDesignMoves(): DesignMove[] {
+        return sanitizeDesignMoves((window as any).__ITSME_LIVE_CONFIG__?.designMoves);
+      }
+
+      function getLiveHiddenDesigns(): string[] {
+        return sanitizeHiddenDesigns((window as any).__ITSME_LIVE_CONFIG__?.hiddenDesigns);
+      }
+
+      function updateLocalDesignDisplayCache(nextMovesList: DesignMove[], nextHidden?: string[]) {
+        const cleanMoves = sanitizeDesignMoves(nextMovesList);
+        const cleanHidden = Array.isArray(nextHidden)
+          ? sanitizeHiddenDesigns(nextHidden)
+          : getLiveHiddenDesigns();
+        const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
+        liveCfg.designMoves = cleanMoves;
+        liveCfg.hiddenDesigns = cleanHidden;
+        (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v6';
+        try {
+          const rawCache = localStorage.getItem(cacheKey);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            parsed.designMoves = cleanMoves;
+            parsed.hiddenDesigns = cleanHidden;
+            localStorage.setItem(cacheKey, JSON.stringify(parsed));
+          }
+        } catch {}
+        window.dispatchEvent(
+          new CustomEvent('itsme:design-display-updated', {
+            detail: { designMoves: cleanMoves, hiddenDesigns: cleanHidden },
+          }),
+        );
+      }
+
+      async function flushAdminDesignDisplayBatch() {
+        const adminSess = getAdminHeartSession();
+        const wlModalEl = document.getElementById('wishlist-modal');
+        const webhook = wlModalEl?.dataset.webhook || '';
+        if (!adminSess.active || !webhook) {
+          if (displayRollbackMoves !== null) {
+            const rb = displayRollbackMoves;
+            displayRollbackMoves = null;
+            displayPendingMoves = [];
+            updateLocalDesignDisplayCache(rb);
+          }
+          (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
+          if (adminSess.active && !webhook) {
+            showToast('❌ Chưa có đường dẫn máy chủ để lưu vị trí áo');
+          }
+          return;
+        }
+        if (displaySyncInFlight) return;
+        if (displayPendingMoves.length === 0) {
+          displayRollbackMoves = null;
+          (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
+          return;
+        }
+
+        displaySyncInFlight = true;
+        const batch = displayPendingMoves.splice(0, 200);
+        const rollbackSnapshot = displayRollbackMoves ?? getLiveDesignMoves();
+
+        let shouldUnlock = true;
+        let failed = false;
+        try {
+          const res = await fetch(webhook, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'adminSetDesignDisplay',
+              token: adminSess.token,
+              data: { moves: batch },
+            }),
+          });
+          const data = await res.json();
+          if (data?.authError) {
+            failed = true;
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            if (displayDebounceTimer !== null) {
+              window.clearTimeout(displayDebounceTimer);
+              displayDebounceTimer = null;
+            }
+            displayPendingMoves = [];
+            displayRollbackMoves = null;
+            (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
+            updateLocalDesignDisplayCache(rollbackSnapshot);
+            showToast('🔐 Phiên Admin hết hạn — vui lòng đăng nhập lại trong ♥ Đã lưu hoặc /admin!');
+            window.dispatchEvent(new CustomEvent('itsme:admin-session-changed', { detail: { active: false } }));
+            return;
+          }
+          if (!data?.ok) {
+            failed = true;
+            if (displayDebounceTimer !== null) {
+              window.clearTimeout(displayDebounceTimer);
+              displayDebounceTimer = null;
+            }
+            displayPendingMoves = [];
+            displayRollbackMoves = null;
+            (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
+            updateLocalDesignDisplayCache(rollbackSnapshot);
+            showToast(`❌ ${data?.error || 'Chưa lưu được vị trí áo — đã trả về như cũ'}`);
+            return;
+          }
+
+          const serverMoves = Array.isArray(data.designMoves)
+            ? sanitizeDesignMoves(data.designMoves)
+            : getLiveDesignMoves();
+          const serverHidden = Array.isArray(data.hiddenDesigns)
+            ? sanitizeHiddenDesigns(data.hiddenDesigns)
+            : getLiveHiddenDesigns();
+
+          if (displayPendingMoves.length > 0) {
+            displayRollbackMoves = serverMoves;
+            let combined = serverMoves;
+            for (const step of displayPendingMoves) {
+              combined = nextMoves(combined, step);
+            }
+            updateLocalDesignDisplayCache(combined, serverHidden);
+            shouldUnlock = false;
+          } else {
+            displayRollbackMoves = null;
+            updateLocalDesignDisplayCache(serverMoves, serverHidden);
+          }
+        } catch {
+          failed = true;
+          if (displayDebounceTimer !== null) {
+            window.clearTimeout(displayDebounceTimer);
+            displayDebounceTimer = null;
+          }
+          displayPendingMoves = [];
+          displayRollbackMoves = null;
+          (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
+          updateLocalDesignDisplayCache(rollbackSnapshot);
+          showToast('❌ Lỗi kết nối khi lưu vị trí áo — đã trả về như cũ');
+        } finally {
+          displaySyncInFlight = false;
+          if (!failed && displayPendingMoves.length > 0 && displayDebounceTimer === null) {
+            flushAdminDesignDisplayBatch();
+          } else if (!failed && shouldUnlock && displayPendingMoves.length === 0 && displayDebounceTimer === null) {
+            if (displayUnlockTimer !== null) window.clearTimeout(displayUnlockTimer);
+            displayUnlockTimer = window.setTimeout(() => {
+              displayUnlockTimer = null;
+              if (!displaySyncInFlight && displayPendingMoves.length === 0 && displayDebounceTimer === null) {
+                (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
+              }
+            }, 4000);
+          }
+        }
+      }
+
+      function commitAdminDesignMove(step: DesignMoveInput, toastMsg?: string): boolean {
+        const adminSess = getAdminHeartSession();
+        if (!adminSess.active) return false;
+        const code = normalizeCodeSimple(step?.code || '');
+        const hasBefore = step?.before !== undefined && step?.before !== null && String(step.before).trim() !== '';
+        const hasAfter = step?.after !== undefined && step?.after !== null && String(step.after).trim() !== '';
+        if (!code || hasBefore === hasAfter) return false;
+        const target = normalizeCodeSimple(hasBefore ? String(step.before) : String(step.after));
+        if (!target || code === target) return false;
+
+        const prevMoves = getLiveDesignMoves();
+        if (displayRollbackMoves === null) {
+          displayRollbackMoves = prevMoves;
+        }
+        const normalizedStep = hasBefore ? { code, before: target } : { code, after: target };
+        const updatedMoves = nextMoves(prevMoves, normalizedStep);
+
+        displayPendingMoves = displayPendingMoves.filter((m) => m.code !== code);
+        displayPendingMoves.push(normalizedStep);
+
+        if (displayUnlockTimer !== null) {
+          window.clearTimeout(displayUnlockTimer);
+          displayUnlockTimer = null;
+        }
+        (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = true;
+        updateLocalDesignDisplayCache(updatedMoves);
+        if (toastMsg) showToast(toastMsg);
+
+        if (displayDebounceTimer !== null) window.clearTimeout(displayDebounceTimer);
+        displayDebounceTimer = window.setTimeout(() => {
+          displayDebounceTimer = null;
+          flushAdminDesignDisplayBatch();
+        }, 700);
+        return true;
+      }
+
       function getLivePinnedSet(): Set<string> {
         return new Set(getLivePinnedList());
       }
@@ -1699,6 +1899,18 @@ const siteGraphSchema = {
           flushAdminPinnedBatch();
         }, 650);
       }
+
+      (window as any).__ITSME_ADMIN_DISPLAY__ = {
+        getAdminHeartSession,
+        getLivePinnedList,
+        getLiveDemotedList,
+        getLiveDesignMoves,
+        getLiveHiddenDesigns,
+        updateLocalDesignDisplayCache,
+        commitAdminPinnedList,
+        commitAdminDemotedList,
+        commitAdminDesignMove,
+      };
 
       let adminCdnAlertHiddenFor = '';
 
@@ -1955,6 +2167,12 @@ const siteGraphSchema = {
             : `Admin: Bấm để đẩy ${code} lùi về nhóm sau cùng (âm thầm, không gắn sao)`;
           const icon = btn.querySelector('[data-demote-icon]');
           if (icon) icon.textContent = isDemoted ? '↩' : '⬇';
+        });
+
+        // Admin-only vertical ▲ ▼ reorder buttons on gallery shirt cards (100% hidden for normal customers!)
+        document.querySelectorAll<HTMLElement>('[data-admin-move-wrap]').forEach((wrap) => {
+          wrap.classList.toggle('hidden', !adminSess.active);
+          wrap.classList.toggle('flex', adminSess.active);
         });
 
         const titleEl = document.getElementById('wishlist-title');
@@ -2723,6 +2941,14 @@ const siteGraphSchema = {
 
         syncWishlistUI();
 
+        try {
+          if (sessionStorage.getItem('itsme-pending-delete-undo-v1')) {
+            import('../utils/admin-photo')
+              .then((mod) => mod.consumePendingDeleteUndoToast())
+              .catch(() => {});
+          }
+        } catch {}
+
         const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
         if (liveCfg?.marketing) {
           applyMarketingToLayout(liveCfg.marketing);
@@ -2739,6 +2965,9 @@ const siteGraphSchema = {
         syncWishlistUI();
       });
       window.addEventListener('itsme:demoted-updated', () => {
+        syncWishlistUI();
+      });
+      window.addEventListener('itsme:design-display-updated', () => {
         syncWishlistUI();
       });
       // Cards drawn by a page itself (/kho-hinh-in-2d): only their buttons need care

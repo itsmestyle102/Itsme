@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import AdminPhotoTools from '../components/AdminPhotoTools.astro';
 import ShirtInteractiveStudio from '../components/ShirtInteractiveStudio.astro';
 import SubPicGallery from '../components/SubPicGallery.astro';
 import ImageZoom from '../components/ImageZoom.astro';
@@ -53,6 +54,8 @@ const { BASE_URL } = import.meta.env;
         <span class="lang-en">💡 <span class="sm:hidden">Tap outside / ESC</span><span class="hidden sm:inline">Click outside / ESC to go back</span></span>
       </span>
     </div>
+
+    <AdminPhotoTools code="" homeUrl={withBase(BASE_URL)} backLinkId="ld-back-link" />
 
     <div id="live-detail-loading" data-detail-keep-open class="cursor-auto rounded-2xl border border-rule bg-paper-2/70 p-10 text-center text-sm text-muted">
       ⏳ <span class="lang-vi">Đang tải thông tin mẫu áo mới từ hệ thống ITSME...</span>
@@ -152,6 +155,7 @@ const { BASE_URL } = import.meta.env;
 <script>
   import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { isHidden } from '../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
   import { describePrintSwap } from '../utils/print-swap-bridge';
@@ -255,6 +259,17 @@ const { BASE_URL } = import.meta.env;
     }
 
     loadingEl.classList.add('hidden');
+
+    const isAdmin = Boolean(
+      (window as any).__ITSME_ADMIN_DISPLAY__?.getAdminHeartSession?.().active ||
+        localStorage.getItem('itsme-admin-token-v1') ||
+        sessionStorage.getItem('itsme-admin-token-v1'),
+    );
+    if (!isAdmin && isHidden(targetCode, cfg)) {
+      window.location.replace(root.dataset.homeUrl || '/');
+      return;
+    }
+
     if (!design) {
       notFoundEl.classList.remove('hidden');
       return;
