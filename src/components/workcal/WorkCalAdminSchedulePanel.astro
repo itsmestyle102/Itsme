@@ -15,17 +15,26 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
   <div class="adm-sec-bar">
     <div>
       <h2 class="adm-sec-bar-title">
-        🧩 Bảng xếp&nbsp;lịch: bấm vào ô để đổi&nbsp;người
-        <AdminTooltip
-          align="left"
-          vi="Bấm vào 1 ô ca để thêm hoặc bớt người. Sửa bao nhiêu ô cũng được rồi bấm Lưu 1 lần. Ô chưa lưu có viền xanh đứt nét. Lưu xong, số ca và ngày công tự tính lại, nhân sự thấy lịch mới sau 1 đến 2 phút. Lưu ở đây không gửi Email và không tự xếp lại lịch."
-          en="Tap a cell to add or remove people. Edit as many cells as you like, then save once. Unsaved cells have a dashed blue border. Shift counts and workdays are recalculated on save. No emails are sent and nothing is rescheduled automatically."
-        />
+        <span id="wx-title">🧩 Bảng xếp&nbsp;lịch: bấm vào ô để đổi&nbsp;người</span>
+        <span id="wx-tip-edit">
+          <AdminTooltip
+            align="left"
+            vi="Bấm vào 1 ô ca để thêm hoặc bớt người. Sửa bao nhiêu ô cũng được rồi bấm Lưu 1 lần. Ô chưa lưu có viền xanh đứt nét. Lưu xong, số ca và ngày công tự tính lại, nhân sự thấy lịch mới sau 1 đến 2 phút. Lưu ở đây không gửi Email và không tự xếp lại lịch."
+            en="Tap a cell to add or remove people. Edit as many cells as you like, then save once. Unsaved cells have a dashed blue border. Shift counts and workdays are recalculated on save. No emails are sent and nothing is rescheduled automatically."
+          />
+        </span>
+        <span id="wx-tip-ro" hidden>
+          <AdminTooltip
+            align="left"
+            vi="Lịch làm việc đã lưu của tuần (chỉ xem). Ô viền đỏ là trống người hoặc vướng ngày xin nghỉ, ô viền vàng là thiếu Quản lý. Dấu 🚫 là đã xin nghỉ ca đó, ⏳ là đơn nghỉ đang chờ duyệt."
+            en="Saved weekly schedule (read only). Red border marks empty shifts or leave clashes, yellow marks missing manager. 🚫 means requested off, ⏳ means waiting for approval."
+          />
+        </span>
       </h2>
       <p id="wx-week" class="text-xs text-muted"></p>
     </div>
-    <div class="flex flex-wrap items-center gap-1.5">
-      <button id="wx-check" type="button" class={pillClass}>🔍 Rà&nbsp;soát lịch</button>
+    <div id="wx-check-wrap" class="flex flex-wrap items-center gap-1.5 [&[hidden]]:hidden">
+      <button id="wx-check" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>🔍 Rà&nbsp;soát lịch</button>
       <AdminTooltip
         align="right"
         vi="Kiểm tra lại cả bảng: ca nào trống người, ca nào thiếu Quản lý, ai bị xếp vào ca đã xin nghỉ, đồng thời tính lại số ca và ngày công. Không đổi người trong lịch. Bấm nhiều lần không sao, mỗi lần mất khoảng 10 đến 40 giây."
@@ -55,7 +64,7 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
     <div class="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
       <span class={legendClass}><span class={`${swatch} border-red-500 bg-red-500/25`}></span>Trống người hoặc vướng ngày xin&nbsp;nghỉ</span>
       <span class={legendClass}><span class={`${swatch} border-amber-500 bg-amber-400/30`}></span>Thiếu Quản&nbsp;lý, cần xem&nbsp;lại</span>
-      <span class={legendClass}><span class={`${swatch} border-dashed border-sky-500 bg-sky-500/20`}></span>Đã sửa, chưa&nbsp;lưu</span>
+      <span id="wx-key-edit" class={`${legendClass} [&[hidden]]:hidden`}><span class={`${swatch} border-dashed border-sky-500 bg-sky-500/20`}></span>Đã sửa, chưa&nbsp;lưu</span>
       <span id="wx-leave-hint" class="text-muted"></span>
       <AdminTooltip
         align="right"
@@ -71,9 +80,9 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
     </div>
   </div>
 
-  <div id="wx-bar" hidden class="sticky bottom-2 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-xl border-2 border-sky-500 bg-paper px-3 py-2.5 shadow-2xl">
-    <button id="wx-save" type="button" class={mainClass}></button>
-    <button id="wx-drop" type="button" class={pillClass}>↩️ Bỏ hết phần sửa&nbsp;dở</button>
+  <div id="wx-bar" hidden class="sticky bottom-2 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-xl border-2 border-sky-500 bg-paper px-3 py-2.5 shadow-2xl [&[hidden]]:hidden">
+    <button id="wx-save" type="button" class={`${mainClass} max-sm:min-h-[44px]`}></button>
+    <button id="wx-drop" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>↩️ Bỏ hết phần sửa&nbsp;dở</button>
     <span id="wx-bar-note" class="text-xs text-muted"></span>
   </div>
 </section>
@@ -113,14 +122,14 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
         />
       </label>
       <div class="flex gap-2">
-        <input id="wx-text" type="text" maxlength="80" autocomplete="off" placeholder="Ví dụ: Lan (10h-14h)" class={inputClass} />
-        <button type="submit" class={`${pillClass} shrink-0`}>➕ Thêm</button>
+        <input id="wx-text" type="text" maxlength="80" autocomplete="off" placeholder="Ví dụ: Lan (10h-14h)" class={`${inputClass} max-sm:min-h-[44px]`} />
+        <button type="submit" class={`${pillClass} shrink-0 max-sm:min-h-[44px]`}>➕ Thêm</button>
       </div>
     </form>
     <div id="wx-cell-msg" role="alert" hidden></div>
     <div class="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
-      <button id="wx-done" type="button" class={mainClass}>✓ Xong ô này</button>
-      <button id="wx-undo" type="button" class={pillClass}>↩️ Trả ô này như đã&nbsp;lưu</button>
+      <button id="wx-done" type="button" class={`${mainClass} max-sm:min-h-[44px]`}>✓ Xong ô này</button>
+      <button id="wx-undo" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>↩️ Trả ô này như đã&nbsp;lưu</button>
       <span class="text-xs text-muted">Chưa lưu ngay. Bấm nút Lưu dưới bảng khi sửa&nbsp;xong.</span>
     </div>
   </div>
@@ -145,7 +154,7 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
     type AdminData,
     type LeaveMark,
   } from '../../utils/workcal/admin-schedule';
-  import { mergeFresh, nameInCell, plain, todayVn } from '../../utils/workcal/page-store';
+  import { canSchedule, isReportReadOnly, mergeFresh, nameInCell, plain, todayVn } from '../../utils/workcal/page-store';
   import { askAgain, button, byId, el, errorText, notice, pillClass, type Tone } from '../../utils/workcal/ui';
 
   /** from: nguyên văn trên Sheet lúc bắt đầu sửa, máy chủ dùng để biết có ai sửa trước mình không. */
@@ -258,19 +267,33 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
   }
 
   function drawCell(key: string, clash: boolean): HTMLElement {
-    const lines = isMoved() ? splitLines(cellText(key)) : linesOf(key);
-    const [label, look] = cellLabel(key, lines, clash);
-    const node = button('', () => openCell(key), `flex h-full min-h-20 w-full cursor-pointer flex-col items-start gap-1 rounded-lg p-1.5 text-left hover:border-accent disabled:cursor-default ${look}`);
+    const ro = isReportReadOnly();
+    const lines = ro || isMoved() ? splitLines(cellText(key)) : linesOf(key);
+    const [label, look] = ro
+      ? !lines.length && spot(key)[0] !== 1
+        ? ['Trống người', 'border border-red-500 bg-red-500/15']
+        : toneOf(key) === 'red'
+          ? ['Vướng ngày xin nghỉ', 'border border-red-500 bg-red-500/15']
+          : toneOf(key) === 'amber'
+            ? [spot(key)[0] === 1 ? 'Cần xem lại' : 'Thiếu Quản lý', 'border border-amber-500 bg-amber-400/15']
+            : ['', 'border border-transparent']
+      : cellLabel(key, lines, clash);
+    const node = ro
+      ? el('div', `flex h-full min-h-16 w-full flex-col items-start gap-1 rounded-lg p-1.5 text-left ${look}`)
+      : button('', () => openCell(key), `flex h-full min-h-20 w-full cursor-pointer flex-col items-start gap-1 rounded-lg p-1.5 text-left hover:border-accent disabled:cursor-default ${look}`);
     node.dataset.k = key;
-    node.disabled = Boolean(busy) || isMoved();
-    node.setAttribute('aria-label', `Ca ${cellName(key)}: ${lines.map((l) => l.replace(/^[\s•]+/, '')).join(', ') || 'chưa có ai'}. ${label}. Bấm để sửa`);
+    if (!ro) {
+      (node as HTMLButtonElement).disabled = Boolean(busy) || isMoved();
+      node.setAttribute('aria-label', `Ca ${cellName(key)}: ${lines.map((l) => l.replace(/^[\s•]+/, '')).join(', ') || 'chưa có ai'}. ${label}. Bấm để sửa`);
+    }
     for (const line of lines) {
       const mark = markOfLine(line, key);
       const chip = el('span', `max-w-full break-words rounded-lg border px-2 py-0.5 text-[13px] leading-snug ${mark ? 'border-red-500 bg-paper font-semibold' : 'border-rule bg-paper'}`, mark ? `${mark} ${line}` : line);
       if (mark) chip.title = leaveWord(mark);
       node.append(chip);
     }
-    node.append(el('span', 'mt-auto text-[11px] font-semibold text-muted', label || (lines.length ? '' : '＋ Thêm người')));
+    const footText = ro ? label : label || (lines.length ? '' : '＋ Thêm người');
+    if (footText) node.append(el('span', 'mt-auto text-[11px] font-semibold text-muted', footText));
     return node;
   }
 
@@ -553,11 +576,28 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
 
   function draw() {
     if (!data) return;
+    const ro = isReportReadOnly();
     leave = leaveOfWeek(data, plain);
     const week = weekKey(data.lich?.kyLich);
-    const note = week ? noteLines(String(data.quanLy?.tongQuan?.luuY ?? '')) : 'Chưa có bảng lịch nào. Bấm nút xếp lịch ở khung đầu tiên của phần này để có lịch.';
+    byId('wx-title').textContent = ro ? '🗓️ Lịch làm\u00a0việc trong tuần' : '🧩 Bảng xếp\u00a0lịch: bấm vào ô để đổi\u00a0người';
+    byId('wx-tip-edit').hidden = ro;
+    byId('wx-tip-ro').hidden = !ro;
+    byId('wx-check-wrap').hidden = ro;
+    byId('wx-key-edit').hidden = ro;
+    const note = week
+      ? noteLines(String(data.quanLy?.tongQuan?.luuY ?? ''))
+      : ro
+        ? 'Chưa có bảng lịch nào.'
+        : 'Chưa có bảng lịch nào. Bấm nút xếp lịch ở khung đầu tiên của phần này để có lịch.';
     notice(byId('wx-note'), note, /[❌🛑]/u.test(note) ? 'error' : /⚠/u.test(note) || !week ? 'warn' : /✅/u.test(note) ? 'ok' : 'info');
-    notice(byId('wx-busy'), busy && `⏳ ${busy}`, 'info');
+    notice(byId('wx-busy'), !ro && busy ? `⏳ ${busy}` : '', 'info');
+    if (ro) {
+      notice(byId('wx-moved'), '');
+      byId('wx-clash').hidden = true;
+      byId('wx-bar').hidden = true;
+      drawTable();
+      return;
+    }
     drawMoved();
     drawClashes();
     drawTable();
@@ -585,6 +625,12 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
   onSchedule((state) => {
     busy = state.busy;
     if (!state.data) return clear();
+    if (!canSchedule()) {
+      edits.clear();
+      editWeek = open = typed.value = '';
+      notice(byId('wx-msg'), '');
+      cellBox.close();
+    }
     // Lịch vừa sang tuần khác trong lúc hộp sửa ô đang mở: cất dòng đang gõ theo tuần cũ rồi đóng hộp
     if (open && data && weekKey(state.data.lich?.kyLich) !== weekKey(data.lich?.kyLich)) {
       takeTyped();
@@ -592,7 +638,7 @@ const swatch = 'inline-block h-3.5 w-3.5 shrink-0 rounded border-2';
     }
     data = state.data;
     // Ô mà người khác (hoặc lần lưu trước) đã đưa về đúng nội dung mình muốn thì không còn là phần sửa dở
-    if (!isMoved()) for (const [key, edit] of edits) if (samePeople(edit.lines, splitLines(cellText(key)))) edits.delete(key);
+    if (canSchedule() && !isMoved()) for (const [key, edit] of edits) if (samePeople(edit.lines, splitLines(cellText(key)))) edits.delete(key);
     draw();
   });
   // Bảng nằm trong phần đang ẩn thì chưa đo được bề ngang: vẽ lại khi phần này hiện ra

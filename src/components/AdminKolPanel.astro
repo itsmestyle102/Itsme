@@ -3,6 +3,7 @@
  * Khối quản lý đối tác KOL nằm ở đầu Tab "Link KOL / Shopee" (/admin & /admin1, Sheet 21).
  * Toàn bộ logic xử lý dữ liệu, gọi API và nút chép nằm trong utils/admin-kol.ts.
  */
+import AdminTooltip from './AdminTooltip.astro';
 ---
 
 <section
@@ -15,6 +16,11 @@
       <h2 class="adm-sec-bar-title font-display">
         🤝 <span class="lang-vi">1. Quản&nbsp;lý đối&nbsp;tác KOL &amp;&nbsp;Hoa&nbsp;hồng (Sheet&nbsp;21)</span>
         <span class="lang-en">1. KOL &amp; Affiliate Partners (Sheet&nbsp;21)</span>
+        <AdminTooltip
+          align="left"
+          vi="KOL là người nổi tiếng, reviewer hoặc cộng tác viên giới thiệu áo giúp shop để nhận hoa hồng khi có đơn. Càng nhiều KOL chạy đều và ra đơn thì doanh thu càng tăng. Bấm + Thêm KOL mới để tạo mã và gửi link riêng cho từng người."
+          en="KOLs are creators, reviewers, or partners who promote your shirts for commission. More active KOLs bring steadier orders. Click + Add KOL to create a code and referral link."
+        />
       </h2>
       <p class="mt-0.5 text-xs text-muted">
         <span class="lang-vi">
@@ -33,43 +39,85 @@
       >
         0 KOL
       </span>
-      <button
-        id="kol-refresh-orders-btn"
-        type="button"
-        title="Tải lại số đơn và hoa hồng từ 500 đơn gần nhất"
-        class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent"
-      >
-        🔄 Cập&nbsp;nhật số&nbsp;đơn
-      </button>
-      <button
-        id="kol-add-btn"
-        type="button"
-        class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
-      >
-        + Thêm KOL&nbsp;mới
-      </button>
+      <span class="inline-flex items-center">
+        <button
+          id="kol-refresh-orders-btn"
+          type="button"
+          title="Tải lại số đơn và hoa hồng từ 500 đơn gần nhất"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent"
+        >
+          🔄 Cập&nbsp;nhật số&nbsp;đơn
+        </button>
+        <AdminTooltip
+          align="right"
+          vi="Tải lại số đơn và tiền hoa hồng mới nhất từ 500 đơn gần nhất (đã bỏ đơn hủy và đơn chờ xác nhận). Số tăng nghĩa là vừa có đơn mới gắn mã KOL; không đổi là chưa có thêm đơn. Bấm sau khi nhân viên vừa chốt đơn để xem liền."
+          en="Refreshes order counts and commissions from the latest 500 orders (excluding canceled & pending). Higher means new KOL orders landed. Click right after closing an order."
+        />
+      </span>
+      <span class="inline-flex items-center">
+        <button
+          id="kol-add-btn"
+          type="button"
+          class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+        >
+          + Thêm KOL&nbsp;mới
+        </button>
+        <AdminTooltip
+          align="right"
+          vi="Mở khung tạo hồ sơ và mã riêng cho một KOL mới (tự sinh link /r/<mã>). Mỗi KOL cần một mã riêng để không lẫn tiền hoa hồng. Điền xong bấm Lưu rồi bấm chép tin nhắn mẫu gửi cho họ."
+          en="Opens the form to create a new KOL profile and unique /r/<code> link. Giving each KOL their own code keeps payouts clear. Save and copy the welcome message to send them."
+        />
+      </span>
     </div>
   </div>
 
   <!-- 4 ô tổng quan nhanh (gọn trên 360px: 2x2; máy tính: 4 cột) -->
   <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
     <div class="min-w-0 rounded-2xl border border-rule bg-paper/75 p-3 sm:p-3.5">
-      <p class="text-[11px] font-medium text-muted">🤝 KOL đang&nbsp;chạy</p>
+      <p class="text-[11px] font-medium text-muted">
+        🤝 KOL đang&nbsp;chạy
+        <AdminTooltip
+          align="left"
+          vi="Số KOL đang bật hoạt động và còn hạn (dòng dưới là số người đang tạm dừng hoặc hết hạn). Càng nhiều KOL chạy đều thì lượng khách mới càng ổn định; số 0 là chưa có ai đang chạy. Bấm Chạy lại hoặc thêm KOL mới để bắt đầu."
+          en="Active, unexpired KOLs (paused and expired shown below). More active KOLs bring steadier traffic; 0 means none are running. Add or resume a partner to start."
+        />
+      </p>
       <p id="kol-kpi-active" class="mt-1 font-display text-xl font-bold text-emerald-300 sm:text-2xl">0</p>
       <p id="kol-kpi-paused" class="mt-0.5 text-[11px] text-muted">Tạm dừng: 0</p>
     </div>
     <div class="min-w-0 rounded-2xl border border-sky-400/40 bg-sky-500/8 p-3 sm:p-3.5">
-      <p class="text-[11px] font-medium text-sky-200">👆 Lượt bấm&nbsp;link</p>
+      <p class="text-[11px] font-medium text-sky-200">
+        👆 Lượt bấm&nbsp;link
+        <AdminTooltip
+          align="center"
+          vi="Tổng số lần khách bấm vào các đường link /r/<mã> của KOL (dòng dưới là riêng 30 ngày gần nhất). Cao nghĩa là bài đăng của KOL thu hút người xem; thấp là KOL chưa đăng hoặc link khó thấy. Nhắc KOL gắn link rõ hơn ở bio hoặc bình luận."
+          en="Total and 30-day clicks across all KOL /r/<code> links. High means strong audience interest; low means low visibility. Ask KOLs to place links prominently."
+        />
+      </p>
       <p id="kol-kpi-clicks" class="mt-1 font-mono text-xl font-extrabold text-sky-300 sm:text-2xl">—</p>
       <p id="kol-kpi-clicks-30d" class="mt-0.5 text-[11px] text-muted">30 ngày gần nhất: —</p>
     </div>
     <div class="min-w-0 rounded-2xl border border-amber-400/40 bg-amber-400/8 p-3 sm:p-3.5">
-      <p class="text-[11px] font-medium text-amber-200">📦 Đơn qua&nbsp;KOL</p>
+      <p class="text-[11px] font-medium text-amber-200">
+        📦 Đơn qua&nbsp;KOL
+        <AdminTooltip
+          align="center"
+          vi="Tổng số đơn có gắn mã KOL trong 500 đơn gần nhất (đã bỏ đơn Đã hủy và Chờ xác nhận). Số cao cho thấy KOL kéo đúng khách mua; số thấp dù nhiều lượt bấm nghĩa là khách vào xem nhưng chưa chốt. Xem thẻ từng KOL bên dưới để biết ai bán giỏi nhất."
+          en="Valid KOL orders in the latest 500 orders (excludes canceled & pending). High means great conversion; low despite high clicks means buyers hesitate. Check each KOL card below."
+        />
+      </p>
       <p id="kol-kpi-orders" class="mt-1 font-display text-xl font-bold text-amber-300 sm:text-2xl">—</p>
       <p class="mt-0.5 text-[11px] text-muted">Tính trên 500 đơn gần&nbsp;nhất</p>
     </div>
     <div class="min-w-0 rounded-2xl border border-purple-400/40 bg-purple-500/8 p-3 sm:p-3.5">
-      <p class="text-[11px] font-medium text-purple-200">💰 Tổng hoa&nbsp;hồng</p>
+      <p class="text-[11px] font-medium text-purple-200">
+        💰 Tổng hoa&nbsp;hồng
+        <AdminTooltip
+          align="right"
+          vi="Tổng tiền hoa hồng chia 3 mức: Tạm tính (hoa hồng tạm tính của đơn mới xong, đang chờ qua số ngày đổi trả), Đã duyệt (đã chốt lúc 5h sáng, sẵn sàng chuyển tiền) và Đã trả. Số Đã duyệt là tiền shop cần thanh toán kỳ tới. Đối chiếu vào ngày chốt kỳ hằng tháng."
+          en="Total commission split into Pending (awaiting return hold), Approved (auto-locked at 5 AM, ready to pay), and Paid. Approved is what you owe next payout. Settle on your monthly payout day."
+        />
+      </p>
       <p id="kol-kpi-commission" class="mt-1 font-mono text-lg font-extrabold text-purple-200 sm:text-xl">—</p>
       <p id="kol-kpi-commission-sub" class="mt-0.5 text-[10.5px] leading-snug text-muted">Tạm tính / Đã duyệt / Đã trả</p>
     </div>
@@ -102,7 +150,14 @@
     <form id="kol-form" class="space-y-4" novalidate>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div class="min-w-0">
-          <label for="kol-f-code" class="adm-label">Mã KOL <span class="text-rose-400">*</span></label>
+          <label for="kol-f-code" class="adm-label">
+            Mã KOL <span class="text-rose-400">*</span>
+            <AdminTooltip
+              align="left"
+              vi="Mã ngắn 3–15 chữ không dấu hoặc số, tự ghép thành link /r/<mã> và mã ưu đãi fan đọc cho shop. Mã dễ nhớ giúp khách dễ nhập lại; sau khi lưu sẽ khóa để giữ lịch sử đơn. Không đặt bắt đầu bằng ITSME."
+              en="Short 3–15 letter/digit code used for /r/<code> links and fan perks. Easy codes are remembered better; locked after saving to preserve history. Cannot start with ITSME."
+            />
+          </label>
           <input
             id="kol-f-code"
             type="text"
@@ -151,7 +206,14 @@
         </div>
 
         <div class="min-w-0">
-          <label for="kol-f-shopee" class="adm-label">Mã Shopee riêng (tùy&nbsp;chọn)</label>
+          <label for="kol-f-shopee" class="adm-label">
+            Mã Shopee riêng (tùy&nbsp;chọn)
+            <AdminTooltip
+              align="right"
+              vi="Mã giảm giá bạn tạo trên Shopee dành riêng cho KOL này (nhập đủ cả 4 ký tự đầu của shop). Có mã này giúp nhận ra đơn Shopee của đúng KOL; để trống nếu KOL chỉ bán qua web và Zalo. Nhớ tạo mã mới khi mã Shopee sắp hết hạn."
+              en="Shopee voucher code created specifically for this KOL (include your 4-character shop prefix). Helps attribute Shopee orders; leave blank if unused. Refresh before expiry."
+            />
+          </label>
           <input
             id="kol-f-shopee"
             type="text"
@@ -216,7 +278,14 @@
       <div class="adm-sub adm-bar-indigo bg-paper-2/75 space-y-3.5">
         <div class="adm-sec-bar is-compact">
           <div class="min-w-0">
-            <h4 class="adm-sec-bar-title">💎 Mức hoa&nbsp;hồng &amp;&nbsp;Ưu&nbsp;đãi riêng (để trống = theo mức&nbsp;chung)</h4>
+            <h4 class="adm-sec-bar-title">
+              💎 Mức hoa&nbsp;hồng &amp;&nbsp;Ưu&nbsp;đãi riêng (để trống = theo mức&nbsp;chung)
+              <AdminTooltip
+                align="left"
+                vi="Chỉ điền khi muốn thưởng riêng cho KOL này khác với mức chung ở tab Cài đặt quy tắc. Để trống nghĩa là tự chạy theo mức chung nên rất gọn; điền riêng khi cần đãi ngộ KOL lớn. Xóa trắng ô là quay về mức chung ngay."
+                en="Fill only if this KOL gets custom rates different from Business Rules defaults. Blank automatically inherits store defaults. Clear any field to revert to defaults."
+              />
+            </h4>
             <p class="mt-0.5 text-[11px] text-muted">
               Chỉ điền ô nào muốn đặt khác với cài&nbsp;đặt chung trong tab <strong>⚙️ Cài&nbsp;đặt quy&nbsp;tắc</strong>. Xóa trắng ô để quay về mức&nbsp;chung.
             </p>
@@ -254,7 +323,14 @@
           </div>
 
           <div class="min-w-0">
-            <label for="kol-f-holddays" class="adm-label">Số ngày chờ duyệt riêng</label>
+            <label for="kol-f-holddays" class="adm-label">
+              Số ngày chờ duyệt riêng
+              <AdminTooltip
+                align="left"
+                vi="Số ngày chờ sau khi giao xong trước khi tiền chuyển từ hoa hồng tạm tính sang Đã duyệt. Đặt nhiều ngày hơn nếu muốn chắc chắn không đổi trả; đặt ít ngày hơn để KOL nhận tiền sớm. Để trống sẽ theo mức chung (mặc định 7 ngày)."
+                en="Hold days after delivery before Pending commission becomes Approved. Longer protects against returns; shorter pays KOLs faster. Leave blank for store default (7 days)."
+              />
+            </label>
             <input
               id="kol-f-holddays"
               type="text"
@@ -266,7 +342,14 @@
           </div>
 
           <div class="min-w-0">
-            <label for="kol-f-kolmethod" class="adm-label">Tính đơn sàn Shopee / TikTok</label>
+            <label for="kol-f-kolmethod" class="adm-label">
+              Tính đơn sàn Shopee / TikTok
+              <AdminTooltip
+                align="center"
+                vi="Chọn ghi nhận đơn sàn cho KOL bằng Mã giảm giá hay Link Affiliate của sàn để tránh trả hoa hồng 2 lần. Mỗi KOL chỉ dùng 1 cách duy nhất. Để trống để theo cài đặt chung của shop."
+                en="Pick either Voucher Code or Platform Affiliate for marketplace orders to avoid double payouts. Use one method per KOL, or leave blank for default."
+              />
+            </label>
             <select id="kol-f-kolmethod" class="adm-input text-xs"></select>
           </div>
 
@@ -412,6 +495,11 @@
       <div class="flex flex-wrap items-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/8 px-3 py-1.5">
         <label for="kol-shirt-code-input" class="text-[11px] font-semibold text-sky-200 whitespace-nowrap">
           👕 Mã áo gắn&nbsp;link:
+          <AdminTooltip
+            align="right"
+            vi="Gõ mã một chiếc áo (ví dụ 51) để nút Link theo mẫu trên từng thẻ KOL tự tạo link vào thẳng đúng mẫu đó. Khách xem video áo nào bấm vào thấy ngay áo đó nên dễ chốt hơn link trang chủ. Để trống nếu chỉ cần gửi link trang chủ."
+            en="Type a shirt code (e.g. 51) so each card’s Design Link button points straight to that shirt. Direct product links convert better than homepage links. Leave blank for homepage links."
+          />
         </label>
         <input
           id="kol-shirt-code-input"

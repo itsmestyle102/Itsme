@@ -120,6 +120,17 @@ const sliders = [
     <button id="dps-reset" type="button" class="cps-btn min-h-10 flex-1 justify-center px-3 py-2 text-xs font-medium" disabled set:html={t('↺ Về hình gốc', '↺ Back to original')} />
   </div>
 
+  <button
+    id="dps-book"
+    type="button"
+    data-book-place="Trang chi tiết"
+    data-book-display="flex"
+    class="hidden w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-accent bg-paper px-3 py-2.5 text-center text-xs font-bold leading-snug text-ink shadow-sm transition-colors hover:bg-accent/12 sm:text-sm"
+  >
+    <span aria-hidden="true">📝</span>
+    <span set:html={t('Đặt áo với hình in này (Shop báo giá qua Zalo)', 'Quick order this design (Quote via Zalo)')} />
+  </button>
+
   <a
     id="dps-open-3d"
     href="/tu-thiet-ke"
@@ -779,7 +790,7 @@ const sliders = [
 
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape' || ev.isComposing || !draggable()) return;
-      const popups = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal'];
+      const popups = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer'];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"])')) return;
@@ -855,6 +866,47 @@ const sliders = [
         saveBtn.disabled = !swapped();
       }
     });
+
+    $('dps-book').addEventListener('click', () => {
+      const baseCode = studioRoot!.dataset.code || '';
+      const hasOwn = Boolean(print && isOwnPicture(print.code));
+      const fabricColor = shirtColor.nameVi || (onBlank ? nearestColor(blankHex()).nameVi : '');
+      const blankName = onBlank ? blank().nameVi : '';
+      const code = onBlank
+        ? print && !hasOwn
+          ? print.code
+          : blankName || baseCode
+        : baseCode || (print && !hasOwn ? print.code : '');
+      const name = onBlank
+        ? print && !hasOwn
+          ? blankName
+          : hasOwn
+            ? 'Đổi hình in (Ảnh riêng)'
+            : 'Áo phôi cotton trơn'
+        : '';
+      const noteParts: string[] = [];
+      if (onBlank && blankName) noteParts.push(`Áo phôi: ${blankName}`);
+      if (!onBlank && print && !hasOwn) noteParts.push(`Đổi hình in: ${print.code}`);
+      const mainImgEl = mainImg as HTMLImageElement;
+      const thumb = onBlank ? '' : mainImgEl.currentSrc || mainImgEl.src || studioRoot!.dataset.imageSrc || '';
+
+      (window as any).__ITSME_OPEN_BOOKING__?.({
+        place: 'Trang chi tiết',
+        pageUrl: window.location.href,
+        items: [
+          {
+            code,
+            name,
+            color: fabricColor,
+            note: noteParts.join(' • '),
+            thumb,
+            hasCustomImage: hasOwn,
+            qty: 1,
+          },
+        ],
+      });
+    });
+    (window as any).__ITSME_SYNC_BOOKING_TRIGGERS__?.();
 
     // ==================== The shirt studio and /admin ====================
 

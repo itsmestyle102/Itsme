@@ -37,9 +37,13 @@
 </div>
 
 <script>
+  import printsData from '../data/prints.json';
+  import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { sanitizeHiddenDesigns } from '../utils/design-display';
-  import { buildStorageCandidates, normalizeDesignCode } from '../utils/url';
+  import { printPageUrl } from '../utils/pins';
+  import { getPrintImageCandidates, normalizePrintCode } from '../utils/prints';
+  import { buildStorageCandidates, normalizeDesignCode, providerOfUrl } from '../utils/url';
 
   interface CatalogItemLite {
     title: string;
@@ -49,6 +53,10 @@
     driveId?: string;
     r2Key?: string;
   }
+
+  const PRINT_CATALOG_BY_CODE = new Map<string, PrintGraphicItem>(
+    (printsData as PrintGraphicItem[]).map((p) => [normalizePrintCode(p.code), p]),
+  );
 
   let lastState: any = null;
   let lastCatalog: CatalogItemLite[] = [];
@@ -66,6 +74,22 @@
     }
   }
 
+  function getHiddenPrintEntries(state: any): Array<{ code: string; meta: any }> {
+    const overrides = state?.customPrintStudio?.printOverrides;
+    if (!overrides || typeof overrides !== 'object') return [];
+    const seen = new Set<string>();
+    const out: Array<{ code: string; meta: any }> = [];
+    for (const [key, meta] of Object.entries<any>(overrides)) {
+      if (!meta || meta.hidden !== true) continue;
+      const code = normalizePrintCode(meta.code || key);
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        out.push({ code, meta });
+      }
+    }
+    return out;
+  }
+
   function renderHiddenDesigns(state?: any, catalog?: CatalogItemLite[]) {
     if (state !== undefined) lastState = state;
     if (Array.isArray(catalog)) lastCatalog = catalog;
@@ -75,13 +99,16 @@
     const gridEl = document.getElementById('adm-hidden-grid');
     if (!gridEl) return;
 
-    const hiddenList = sanitizeHiddenDesigns(lastState?.hiddenDesigns);
-    if (countEl) countEl.textContent = `${hiddenList.length} mẫu`;
-    if (emptyEl) emptyEl.classList.toggle('hidden', hiddenList.length > 0);
-    gridEl.classList.toggle('hidden', hiddenList.length === 0);
-    gridEl.classList.toggle('grid', hiddenList.length > 0);
+    const hiddenShirts = sanitizeHiddenDesigns(lastState?.hiddenDesigns);
+    const hiddenPrints = getHiddenPrintEntries(lastState);
+    const totalHidden = hiddenShirts.length + hiddenPrints.length;
 
-    if (hiddenList.length === 0) {
+    if (countEl) countEl.textContent = `${totalHidden} mẫu`;
+    if (emptyEl) emptyEl.classList.toggle('hidden', totalHidden > 0);
+    gridEl.classList.toggle('hidden', totalHidden === 0);
+    gridEl.classList.toggle('grid', totalHidden > 0);
+
+    if (totalHidden === 0) {
       gridEl.innerHTML = '';
       return;
     }
@@ -104,65 +131,123 @@
       mediaMap: { ...(st.compactMap || {}), ...(st.overrideMap || {}), ...(st.mediaMap || {}) },
     };
 
-    gridEl.innerHTML = hiddenList
-      .map((code) => {
-        const cat = catByCode.get(code);
-        const quick = quickByCode.get(code);
-        const cldSrc = cat?.cldSrc || quick?.cloudinaryUrl || '';
-        const driveId = cat?.driveId || quick?.driveId || '';
-        const r2Key = cat?.r2Key || quick?.r2Key || '';
-        const cands = buildStorageCandidates({
-          code,
-          cloudinaryUrl: cldSrc,
-          driveId,
-          r2Key,
-          width: 240,
-          storage: runtimeStorage,
-        });
-        const imgSrc = cands[0]?.url || cat?.thumb || '';
-        const prov = cands[0]?.provider || 'r2';
-        const href = cat?.id ? `/image/${encodeURIComponent(cat.id)}` : `/xem?code=${encodeURIComponent(code)}`;
+    const shirtCards = hiddenShirts.map((code) => {
+      const cat = catByCode.get(code);
+      const quick = quickByCode.get(code);
+      const cldSrc = cat?.cldSrc || quick?.cloudinaryUrl || '';
+      const driveId = cat?.driveId || quick?.driveId || '';
+      const r2Key = cat?.r2Key || quick?.r2Key || '';
+      const cands = buildStorageCandidates({
+        code,
+        cloudinaryUrl: cldSrc,
+        driveId,
+        r2Key,
+        width: 240,
+        storage: runtimeStorage,
+      });
+      const imgSrc = cands[0]?.url || cat?.thumb || '';
+      const prov = cands[0]?.provider || 'r2';
+      const href = cat?.id ? `/image/${encodeURIComponent(cat.id)}` : `/xem?code=${encodeURIComponent(code)}`;
 
-        return `
-          <div class="flex flex-col rounded-xl border border-rule bg-paper p-2.5 text-xs space-y-2">
-            <a
-              href="${esc(href)}"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Mở xem mẫu ${esc(code)}"
-              class="product-card-stage block aspect-square w-full overflow-hidden rounded-lg p-1.5"
-            >
-              ${
-                imgSrc
-                  ? `<img
-                      src="${esc(imgSrc)}"
-                      alt="${esc(code)}"
-                      loading="lazy"
-                      decoding="async"
-                      data-multi-cdn-img
-                      data-cdn-provider="${esc(prov)}"
-                      data-code="${esc(code)}"
-                      data-cld-src="${esc(cldSrc)}"
-                      data-drive-id="${esc(driveId)}"
-                      data-r2-key="${esc(r2Key)}"
-                      data-width="240"
-                      class="h-full w-full object-contain"
-                    />`
-                  : `<div class="flex h-full w-full items-center justify-center font-mono text-[11px] text-muted">${esc(code)}</div>`
-              }
-            </a>
-            <div class="truncate text-center font-mono text-xs font-bold text-ink">${esc(code)}</div>
-            <button
-              type="button"
-              data-adm-restore-hidden="${esc(code)}"
-              class="mt-auto w-full cursor-pointer rounded-lg border border-emerald-400/55 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:cursor-wait disabled:opacity-50"
-            >
-              ↩️ Khôi phục
-            </button>
+      return `
+        <div class="flex flex-col rounded-xl border border-rule bg-paper p-2.5 text-xs space-y-2">
+          <a
+            href="${esc(href)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở xem mẫu ${esc(code)}"
+            class="product-card-stage block aspect-square w-full overflow-hidden rounded-lg p-1.5"
+          >
+            ${
+              imgSrc
+                ? `<img
+                    src="${esc(imgSrc)}"
+                    alt="${esc(code)}"
+                    loading="lazy"
+                    decoding="async"
+                    data-multi-cdn-img
+                    data-cdn-provider="${esc(prov)}"
+                    data-code="${esc(code)}"
+                    data-cld-src="${esc(cldSrc)}"
+                    data-drive-id="${esc(driveId)}"
+                    data-r2-key="${esc(r2Key)}"
+                    data-width="240"
+                    class="h-full w-full object-contain"
+                  />`
+                : `<div class="flex h-full w-full items-center justify-center font-mono text-[11px] text-muted">${esc(code)}</div>`
+            }
+          </a>
+          <div class="truncate text-center font-mono text-xs font-bold text-ink">${esc(code)}</div>
+          <button
+            type="button"
+            data-adm-restore-hidden="${esc(code)}"
+            class="mt-auto w-full cursor-pointer rounded-lg border border-emerald-400/55 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:cursor-wait disabled:opacity-50"
+          >
+            ↩️ Khôi phục
+          </button>
+        </div>
+      `;
+    });
+
+    const printCards = hiddenPrints.map(({ code, meta }) => {
+      const staticPrint = PRINT_CATALOG_BY_CODE.get(code);
+      const uploaded = meta?.r2Key || meta?.src || meta?.driveId;
+      const pic =
+        uploaded && String(meta?.uploadedAt || '') >= String(staticPrint?.uploadedAt || '')
+          ? meta
+          : staticPrint || meta || {};
+      const rawSrc = String(pic.src || '');
+      const cldSrc = providerOfUrl(rawSrc) === 'cloudinary' ? rawSrc : '';
+      const driveId = String(pic.driveId || '');
+      const r2Key = String(pic.r2Key || '');
+      const cands = getPrintImageCandidates({ src: rawSrc, r2Key, driveId }, runtimeStorage, 240);
+      const imgSrc = cands[0]?.url || rawSrc;
+      const prov = cands[0]?.provider || 'r2';
+      const href = printPageUrl('/', code);
+
+      return `
+        <div class="flex flex-col rounded-xl border border-rule bg-paper p-2.5 text-xs space-y-2">
+          <a
+            href="${esc(href)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở Kho hình in 2D (${esc(code)})"
+            class="block aspect-square w-full overflow-hidden rounded-lg border border-rule/60 bg-[#a9b2bf] p-1.5"
+          >
+            ${
+              imgSrc
+                ? `<img
+                    src="${esc(imgSrc)}"
+                    alt="${esc(code)}"
+                    loading="lazy"
+                    decoding="async"
+                    data-multi-cdn-img
+                    data-cdn-provider="${esc(prov)}"
+                    data-cld-src="${esc(cldSrc)}"
+                    data-drive-id="${esc(driveId)}"
+                    data-r2-key="${esc(r2Key)}"
+                    data-width="240"
+                    class="h-full w-full object-contain"
+                  />`
+                : `<div class="flex h-full w-full items-center justify-center font-mono text-[11px] text-stone-900">${esc(code)}</div>`
+            }
+          </a>
+          <div class="text-center space-y-0.5">
+            <div class="truncate font-mono text-xs font-bold text-ink">${esc(code)}</div>
+            <span class="inline-block rounded-full border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">Hình in 2D</span>
           </div>
-        `;
-      })
-      .join('');
+          <button
+            type="button"
+            data-adm-restore-hidden="${esc(code)}"
+            class="mt-auto w-full cursor-pointer rounded-lg border border-emerald-400/55 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:cursor-wait disabled:opacity-50"
+          >
+            ↩️ Khôi phục
+          </button>
+        </div>
+      `;
+    });
+
+    gridEl.innerHTML = [...shirtCards, ...printCards].join('');
 
     applyMultiCdnToContainer(gridEl, runtimeStorage);
 
@@ -175,9 +260,24 @@
         try {
           const mod = await import('../utils/admin-photo');
           const res = await mod.restoreDesign(code);
-          if (lastState) lastState.hiddenDesigns = res.hiddenDesigns;
+          if (lastState) {
+            lastState.hiddenDesigns = res.hiddenDesigns;
+            if (res.customPrintStudio && typeof res.customPrintStudio === 'object') {
+              lastState.customPrintStudio = res.customPrintStudio;
+            } else {
+              const pCode = normalizePrintCode(code);
+              if (pCode && lastState.customPrintStudio?.printOverrides?.[pCode]) {
+                delete lastState.customPrintStudio.printOverrides[pCode].hidden;
+              }
+            }
+          }
           renderHiddenDesigns();
-          toast(`↩️ Đã khôi phục mẫu ${mod.shortDesignLabel(res.code)} lên web!`);
+          const isPrint = Boolean(normalizePrintCode(res.code));
+          toast(
+            isPrint
+              ? `↩️ Đã khôi phục hình in ${mod.shortDesignLabel(res.code)} lên Kho hình in 2D!`
+              : `↩️ Đã khôi phục mẫu ${mod.shortDesignLabel(res.code)} lên web!`,
+          );
         } catch (err: any) {
           btn.disabled = false;
           btn.textContent = '↩️ Khôi phục';
@@ -198,10 +298,16 @@
     const onDisplayUpdated = (ev: any) => {
       if (!lastState) return;
       const d = ev?.detail || {};
+      let changed = false;
       if (Array.isArray(d.hiddenDesigns)) {
         lastState.hiddenDesigns = sanitizeHiddenDesigns(d.hiddenDesigns);
-        renderHiddenDesigns();
+        changed = true;
       }
+      if (d.customPrintStudio && typeof d.customPrintStudio === 'object') {
+        lastState.customPrintStudio = d.customPrintStudio;
+        changed = true;
+      }
+      if (changed) renderHiddenDesigns();
     };
     window.addEventListener('itsme:design-display-updated', onDisplayUpdated);
     document.addEventListener(

@@ -8,7 +8,7 @@
 import AdminTooltip from '../AdminTooltip.astro';
 ---
 
-<section id="wl-box" class="adm-box adm-bar-emerald w-full max-w-none">
+<section id="wl-box" class="adm-box adm-bar-emerald w-full max-w-none [&[hidden]]:hidden">
   <div class="adm-sec-bar">
     <div>
       <h2 class="adm-sec-bar-title">
@@ -23,7 +23,7 @@ import AdminTooltip from '../AdminTooltip.astro';
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <span id="wl-read" class="text-xs" role="status"></span>
-      <button id="wl-reload" type="button" class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60">🔄 Tải&nbsp;lại</button>
+      <button id="wl-reload" type="button" class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px]">🔄 Tải&nbsp;lại</button>
     </div>
   </div>
 
@@ -45,7 +45,7 @@ import AdminTooltip from '../AdminTooltip.astro';
   import { DAY_NAMES, SHIFT_NAMES, ScheduleError, leaveIndex, onSchedule, readLeaves, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
   import { describe, num, toSaved } from '../../utils/workcal/leave-editor';
   import { OPEN_ORDER_EVENT } from '../../utils/workcal/leave-summary';
-  import { mergeFresh, nameInCell, plain } from '../../utils/workcal/page-store';
+  import { canSchedule, isReportReadOnly, mergeFresh, nameInCell, plain } from '../../utils/workcal/page-store';
   import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, type Tone } from '../../utils/workcal/ui';
 
   type Leave = Record<string, any>;
@@ -210,14 +210,14 @@ import AdminTooltip from '../AdminTooltip.astro';
     const [status, look] = STATUS[don.duyetCode] ?? [String(don.duyetNhan || ''), 'border-rule bg-paper'];
     const chip = (text: string, tone: string) => el('span', `rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tone}`, text);
     const row = (label: string, text: unknown) => (text ? [el('p', 'break-words text-sm', el('span', 'text-muted', `${label}: `), String(text))] : []);
-    const big = pillClass + ' !px-4 !py-2 !text-sm';
+    const big = pillClass + ' !px-4 !py-2 !text-sm max-sm:min-h-[44px]';
     const open = !don.daQuaTuan;
     const approve = () => (don.duyetCode === 'CHO_DUYET' ? void decide(don, 'approve').catch((err) => data && say(errorText(err))) : ask(don, 'approve'));
     const actions = !open
       ? []
       : [
           ...(don.duyetCode === 'CHO_DUYET' || don.duyetCode === 'KHONG'
-            ? [button(acting === don.id ? '⏳ Đang lưu...' : don.duyetCode === 'KHONG' ? 'Đổi sang duyệt' : willMail(don) ? '✅ Duyệt và gửi Email' : '✅ Duyệt, không gửi Email', approve, don.duyetCode === 'KHONG' ? big : mainClass)]
+            ? [button(acting === don.id ? '⏳ Đang lưu...' : don.duyetCode === 'KHONG' ? 'Đổi sang duyệt' : willMail(don) ? '✅ Duyệt và gửi Email' : '✅ Duyệt, không gửi Email', approve, don.duyetCode === 'KHONG' ? big : `${mainClass} max-sm:min-h-[44px]`)]
             : []),
           ...(don.duyetCode === 'KHONG' ? [] : [button(don.duyetCode === 'CO' ? 'Đổi sang từ chối' : '✕ Từ chối', () => ask(don, 'reject'), big)]),
           ...(don.duyetCode === 'CO' || don.duyetCode === 'KHONG' ? [button('Đưa về chờ duyệt', () => ask(don, 'pending'), big)] : []),
@@ -316,7 +316,7 @@ import AdminTooltip from '../AdminTooltip.astro';
     const all = allLeaves();
     byId('wl-tabs').replaceChildren(
       ...GROUPS.map(([name, , has], i) => {
-        const tab = button(`${name} (${all.filter(has).length})`, () => ((group = i), draw()), `${pillClass} aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:text-stone-950`);
+        const tab = button(`${name} (${all.filter(has).length})`, () => ((group = i), draw()), `${pillClass} max-sm:min-h-[44px] aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:text-stone-950`);
         tab.setAttribute('aria-pressed', String(i === group));
         tab.dataset.leaveTab = String(i);
         return tab;
@@ -338,7 +338,7 @@ import AdminTooltip from '../AdminTooltip.astro';
   window.addEventListener(OPEN_ORDER_EVENT, (e) => {
     const { id, code } = (e as CustomEvent).detail ?? {};
     const at = GROUPS.findIndex(([, , has]) => has({ duyetCode: code, daQuaTuan: false }));
-    if (!data || at < 0) return;
+    if (!data || !canSchedule() || isReportReadOnly() || at < 0) return;
     group = at;
     draw();
     const found = [...byId('wl-list').children].find((c) => id && (c as HTMLElement).dataset.leave === id);
@@ -346,9 +346,11 @@ import AdminTooltip from '../AdminTooltip.astro';
   });
 
   onSchedule((state) => {
-    data = state.data;
+    const allowed = Boolean(state.data) && canSchedule();
+    byId('wl-box').hidden = !allowed || isReportReadOnly();
     busy = state.busy;
-    if (!data) {
+    if (!allowed) {
+      data = null;
       group = 0;
       acting = '';
       readNote = '';
@@ -361,6 +363,7 @@ import AdminTooltip from '../AdminTooltip.astro';
       notice(byId('wl-busy'), '');
       return notice(byId('wl-msg'), '');
     }
+    data = state.data;
     // Đơn đã khác lúc bấm (đã lưu trễ, hoặc nơi khác xử lý): hết nghi ngờ, hiện đúng trạng thái mới
     if (!busy) {
       for (const [id, sent] of unsure) {

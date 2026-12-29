@@ -11,6 +11,7 @@ import WorkCalendarFooterDock from '../components/WorkCalendarFooterDock.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import HeaderBrand from '../components/HeaderBrand.astro';
 import KolWelcomeBar from '../components/KolWelcomeBar.astro';
+import QuickBookingDrawer from '../components/QuickBookingDrawer.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import printsData from '../data/prints.json';
@@ -585,6 +586,21 @@ const siteGraphSchema = {
         }
       }
 
+      @keyframes galleryMoveFlash {
+        0% {
+          box-shadow: 0 0 0 3px var(--color-accent), 0 0 22px color-mix(in oklab, var(--color-accent) 55%, transparent);
+        }
+        100% {
+          box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 0%, transparent);
+        }
+      }
+
+      .gallery-card-move-flash {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+        animation: galleryMoveFlash 750ms ease-out forwards;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .trust-ticker-enter,
         .zalo-cta-btn,
@@ -972,6 +988,18 @@ const siteGraphSchema = {
             <span class="lang-en">💬 Copy codes &amp; Order via Zalo</span>
           </button>
           <button
+            id="wishlist-quick-book-btn"
+            type="button"
+            data-book-place="Yêu thích"
+            data-book-hide-admin="true"
+            data-book-display="inline-flex"
+            class="hidden w-full cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-accent bg-paper py-2.5 text-xs font-semibold text-ink shadow-sm transition-colors hover:bg-accent/12 sm:text-sm"
+          >
+            <span aria-hidden="true">📝</span>
+            <span class="lang-vi">Đặt&nbsp;áo nhanh các mẫu đã lưu</span>
+            <span class="lang-en">Quick Order saved designs</span>
+          </button>
+          <button
             id="wishlist-clear-btn"
             type="button"
             class="w-full cursor-pointer rounded-full border border-rule bg-paper-2 py-2 text-xs text-muted transition-colors hover:border-accent hover:text-ink"
@@ -1162,6 +1190,9 @@ const siteGraphSchema = {
     <!-- Floating Lucky Draw & Weekly Winners Widget (also fetches & broadcasts live Sheet config) -->
     {!hideLuckyDraw && <LuckyDraw />}
 
+    <!-- Lazy-loaded Quick Booking Drawer (hidden & zero extra JS loaded while book.enabled is OFF) -->
+    {!hideLuckyDraw && <QuickBookingDrawer />}
+
     <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>
       (function () {
         if (window.__ITSME_TRACK_INIT__) return;
@@ -1216,11 +1247,13 @@ const siteGraphSchema = {
             ? 'prints'
             : path.startsWith('/tu-thiet-ke')
               ? 'studio'
-              : /^\/(image|xem)\b/.test(path)
-                ? 'detail'
-                : path === '/' || path.startsWith('/category')
-                  ? 'shirts'
-                  : '';
+              : /^\/bo-suu-tap(?:[/?#]|$)/.test(path)
+                ? 'collections'
+                : /^\/(image|xem)\b/.test(path)
+                  ? 'detail'
+                  : path === '/' || path.startsWith('/category')
+                    ? 'shirts'
+                    : '';
           if (!place || sGet('itsme-area-' + place)) return;
           sSet('itsme-area-' + place, '1');
           window.__ITSME_TRACK__('area_visit', { targetId: place, path: path });
@@ -1614,14 +1647,22 @@ const siteGraphSchema = {
         return sanitizeHiddenDesigns((window as any).__ITSME_LIVE_CONFIG__?.hiddenDesigns);
       }
 
-      function updateLocalDesignDisplayCache(nextMovesList: DesignMove[], nextHidden?: string[]) {
+      function updateLocalDesignDisplayCache(
+        nextMovesList: DesignMove[],
+        nextHidden?: string[],
+        nextCustomPrintStudio?: any,
+      ) {
         const cleanMoves = sanitizeDesignMoves(nextMovesList);
         const cleanHidden = Array.isArray(nextHidden)
           ? sanitizeHiddenDesigns(nextHidden)
           : getLiveHiddenDesigns();
+        const hasStudio = Boolean(nextCustomPrintStudio && typeof nextCustomPrintStudio === 'object');
         const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || {};
         liveCfg.designMoves = cleanMoves;
         liveCfg.hiddenDesigns = cleanHidden;
+        if (hasStudio) {
+          liveCfg.customPrintStudio = nextCustomPrintStudio;
+        }
         (window as any).__ITSME_LIVE_CONFIG__ = liveCfg;
         const wlModalEl = document.getElementById('wishlist-modal');
         const cacheKey = wlModalEl?.dataset.cacheKey || 'itsme-site-config-v6';
@@ -1631,12 +1672,21 @@ const siteGraphSchema = {
             const parsed = JSON.parse(rawCache);
             parsed.designMoves = cleanMoves;
             parsed.hiddenDesigns = cleanHidden;
+            if (hasStudio) {
+              parsed.customPrintStudio = nextCustomPrintStudio;
+            }
             localStorage.setItem(cacheKey, JSON.stringify(parsed));
+          } else if (liveCfg?.prizes?.first) {
+            localStorage.setItem(cacheKey, JSON.stringify(liveCfg));
           }
         } catch {}
         window.dispatchEvent(
           new CustomEvent('itsme:design-display-updated', {
-            detail: { designMoves: cleanMoves, hiddenDesigns: cleanHidden },
+            detail: {
+              designMoves: cleanMoves,
+              hiddenDesigns: cleanHidden,
+              ...(hasStudio ? { customPrintStudio: nextCustomPrintStudio } : {}),
+            },
           }),
         );
       }
@@ -1654,7 +1704,7 @@ const siteGraphSchema = {
           }
           (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
           if (adminSess.active && !webhook) {
-            showToast('❌ Chưa có đường dẫn máy chủ để lưu vị trí áo');
+            showToast('❌ Chưa có đường dẫn máy chủ để lưu vị trí');
           }
           return;
         }
@@ -1708,7 +1758,7 @@ const siteGraphSchema = {
             displayRollbackMoves = null;
             (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
             updateLocalDesignDisplayCache(rollbackSnapshot);
-            showToast(`❌ ${data?.error || 'Chưa lưu được vị trí áo — đã trả về như cũ'}`);
+            showToast(`❌ ${data?.error || 'Chưa lưu được vị trí — đã trả về như cũ'}`);
             return;
           }
 
@@ -1718,6 +1768,10 @@ const siteGraphSchema = {
           const serverHidden = Array.isArray(data.hiddenDesigns)
             ? sanitizeHiddenDesigns(data.hiddenDesigns)
             : getLiveHiddenDesigns();
+          const serverStudio =
+            data.customPrintStudio && typeof data.customPrintStudio === 'object'
+              ? data.customPrintStudio
+              : undefined;
 
           if (displayPendingMoves.length > 0) {
             displayRollbackMoves = serverMoves;
@@ -1725,11 +1779,11 @@ const siteGraphSchema = {
             for (const step of displayPendingMoves) {
               combined = nextMoves(combined, step);
             }
-            updateLocalDesignDisplayCache(combined, serverHidden);
+            updateLocalDesignDisplayCache(combined, serverHidden, serverStudio);
             shouldUnlock = false;
           } else {
             displayRollbackMoves = null;
-            updateLocalDesignDisplayCache(serverMoves, serverHidden);
+            updateLocalDesignDisplayCache(serverMoves, serverHidden, serverStudio);
           }
         } catch {
           failed = true;
@@ -1741,7 +1795,7 @@ const siteGraphSchema = {
           displayRollbackMoves = null;
           (window as any).__ITSME_DISPLAY_SYNC_LOCK__ = false;
           updateLocalDesignDisplayCache(rollbackSnapshot);
-          showToast('❌ Lỗi kết nối khi lưu vị trí áo — đã trả về như cũ');
+          showToast('❌ Lỗi kết nối khi lưu vị trí — đã trả về như cũ');
         } finally {
           displaySyncInFlight = false;
           if (!failed && displayPendingMoves.length > 0 && displayDebounceTimer === null) {
@@ -2303,6 +2357,7 @@ const siteGraphSchema = {
         }
 
         applyMultiCdnToContainer(listEl, (window as any).__ITSME_LIVE_CONFIG__?.storage || null);
+        (window as any).__ITSME_SYNC_BOOKING_TRIGGERS__?.();
       }
 
       function applyMarketingToLayout(marketing: any) {
@@ -2871,6 +2926,7 @@ const siteGraphSchema = {
         const wlClose = document.getElementById('wishlist-close-btn');
         const wlClear = document.getElementById('wishlist-clear-btn');
         const wlSendZalo = document.getElementById('wishlist-send-zalo-btn');
+        const wlQuickBook = document.getElementById('wishlist-quick-book-btn');
 
         if (wlOpen && wlModal && wlOpen.dataset.bound !== 'true') {
           wlOpen.dataset.bound = 'true';
@@ -2936,6 +2992,28 @@ const siteGraphSchema = {
             setTimeout(() => {
               window.open(zaloUrl, '_blank', 'noopener,noreferrer');
             }, 450);
+          });
+          wlQuickBook?.addEventListener('click', () => {
+            if (getAdminHeartSession().active) return;
+            const list = getWishlist();
+            if (list.length === 0) return;
+            const catalogMap = getCatalogLookup();
+            const items = list.map((item) => {
+              const meta = catalogMap[normalizeCodeSimple(item.code)];
+              return {
+                code: item.code,
+                color: '',
+                note: isPrintPin(item.code) ? 'Hình in 2D — chọn áo phôi & màu áo theo tư vấn' : '',
+                thumb: meta?.thumb || item.src || '',
+                qty: 1,
+              };
+            });
+            closeWl();
+            (window as any).__ITSME_OPEN_BOOKING__?.({
+              place: 'Yêu thích',
+              pageUrl: window.location.href,
+              items,
+            });
           });
         }
 

@@ -97,7 +97,18 @@ const sliders = [
           <span class="xl:hidden" set:html={t('Lưu ảnh', 'Save')} />
           <span class="hidden xl:inline" set:html={t('Lưu ảnh thiết kế (Trước + Sau)', 'Save picture (Front + Back)')} />
         </button>
-        <button id="cps-zalo-btn" type="button" class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-2.5 text-xs font-bold text-on-accent transition-opacity hover:opacity-90 sm:px-4 sm:text-sm" title="Gửi Zalo đặt in mẫu này / Order on Zalo">
+        <button
+          id="cps-book-btn"
+          type="button"
+          data-book-place="Xưởng 3D"
+          class="hidden min-h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border-2 border-accent bg-paper px-2 text-xs font-bold text-ink transition-colors hover:bg-accent/12 sm:gap-1.5 sm:px-3.5 sm:text-sm"
+          title="Đặt áo nhanh — Shop báo giá qua Zalo / Quick order"
+        >
+          <span class="max-[420px]:hidden" aria-hidden="true">📝</span>
+          <span class="xl:hidden" set:html={t('Đặt nhanh', 'Quick order')} />
+          <span class="hidden xl:inline" set:html={t('Đặt áo nhanh', 'Quick Order')} />
+        </button>
+        <button id="cps-zalo-btn" type="button" class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-2.5 text-xs font-bold text-on-accent transition-opacity hover:opacity-90 sm:px-4 sm:text-sm" title="Gửi Zalo đặt in mẫu này / Order on Zalo">
           <span class="max-[389px]:hidden" aria-hidden="true">💬</span>
           <span class="xl:hidden" set:html={t('Đặt in', 'Order')} />
           <span class="hidden xl:inline" set:html={t('Gửi Zalo đặt in mẫu này', 'Order this design on Zalo')} />
@@ -554,7 +565,7 @@ const sliders = [
 
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape' || ev.isComposing) return;
-      const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal'];
+      const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal', 'itsme-booking-drawer'];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"]):not([type="file"])')) {
@@ -1008,6 +1019,57 @@ const sliders = [
       }
     });
 
+    $('cps-book-btn').addEventListener('click', () => {
+      const blank = currentBlank();
+      const catalogCodes: string[] = [];
+      const seenCodes = new Set<string>();
+      const areaParts: string[] = [];
+      let hasCustomImage = false;
+
+      for (const area of GARMENT_AREAS) {
+        const layers = engine?.printsOn(area) || [];
+        if (!layers.length) continue;
+        const labels = layers.map((l) => {
+          const widthTxt = `${Math.round(l.width * 100)}cm`;
+          if (isOwnPicture(l.asset.code)) {
+            hasCustomImage = true;
+            return `Ảnh riêng (${widthTxt})`;
+          }
+          const key = l.asset.code.toUpperCase();
+          if (!seenCodes.has(key)) {
+            seenCodes.add(key);
+            catalogCodes.push(l.asset.code);
+          }
+          return `${l.asset.code} (${widthTxt})`;
+        });
+        areaParts.push(`${AREA_LABELS[area].vi}: ${labels.join(' + ')}`);
+      }
+
+      const code = catalogCodes.length
+        ? catalogCodes.slice(0, 3).join(' + ').slice(0, 60)
+        : hasCustomImage
+          ? 'Tự thiết kế 3D (Ảnh riêng)'
+          : `Phôi 3D: ${blank.nameVi}`.slice(0, 60);
+      const name = catalogCodes.length || hasCustomImage ? `Xưởng 3D • ${blank.nameVi}` : 'Áo phôi trơn 3D';
+      const thumb = /^https?:\/\//i.test(blank.previewImageUrl || '') ? blank.previewImageUrl! : '';
+
+      (window as any).__ITSME_OPEN_BOOKING__?.({
+        place: 'Xưởng 3D',
+        pageUrl: window.location.href,
+        items: [
+          {
+            code,
+            name,
+            color: colorName(),
+            note: areaParts.join(' • '),
+            thumb,
+            hasCustomImage,
+            qty: 1,
+          },
+        ],
+      });
+    });
+
     $('cps-zalo-btn').addEventListener('click', async () => {
       const printsOf = (id: GarmentArea) =>
         engine
@@ -1052,7 +1114,10 @@ const sliders = [
       // Search engines must not list a page that only says "being upgraded".
       if (robots) robots.content = state === 'closed' ? 'noindex' : robotsWhenOpen;
       $('cps-preview-note').classList.toggle('hidden', state !== 'open' || cfg.studioPageEnabled);
-      if (state === 'open') void startEngine();
+      if (state === 'open') {
+        void startEngine();
+        (window as any).__ITSME_SYNC_BOOKING_TRIGGERS__?.();
+      }
     }
 
     let settingsWaitOver = false;

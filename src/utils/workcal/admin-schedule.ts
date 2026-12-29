@@ -7,12 +7,12 @@
  * - Trả lời có phần vừa đổi (fresh) thì ghép ngay vào trang, không chờ gói R2.
  * - Máy chủ không trả lời nghĩa là CÓ THỂ đã lưu: đọc lại rồi so, không tự gửi lần hai.
  */
-import type { WorkcalDataMap } from '../workcal-edge-client';
+import { normalizeWebLevel, type WorkcalDataMap } from '../workcal-edge-client';
 import type { CheckedSchedule, SchedulerInput } from './scheduler/engine'; // Chỉ lấy kiểu: động cơ xếp ca không được tải theo trang
-import { adminData, getPage, mergeFresh, onPage } from './page-store';
+import { activeStaffToken, canSchedule, getPage, manageData, mergeFresh, onPage, revokeAccess, syncWebLevel } from './page-store';
 import { postToSheet } from './staff-identity';
 
-export type AdminData = WorkcalDataMap['admin'];
+export type AdminData = WorkcalDataMap['report'];
 export type ScheduleAction =
   | 'adminDecideLeave'
   | 'adminSaveShiftCells'
@@ -69,7 +69,7 @@ let epoch = 0;
 let unsureKey = '';
 const listeners = new Set<(s: ScheduleState) => void>();
 
-export const scheduleState = (): ScheduleState => ({ data: adminData(), busy });
+export const scheduleState = (): ScheduleState => ({ data: manageData(), busy });
 
 /** Gọi ngay 1 lần, rồi gọi lại khi dữ liệu đổi hoặc khi bắt đầu / xong 1 lệnh. */
 export function onSchedule(fn: (s: ScheduleState) => void): void {
@@ -87,11 +87,21 @@ function setBusy(text: string): void {
   tell();
 }
 
-let shown: unknown = null;
+let lastData: unknown = null;
+let lastTab = '';
+let lastLevel = '';
+let lastActor = '';
 onPage((page) => {
-  if (page.result === shown) return;
-  shown = page.result;
-  if (!adminData(page)) {
+  const nextData = manageData(page);
+  const nextActor = `${page.mode}|${page.staffAuth?.token || ''}`;
+  if (nextData === lastData && page.tab === lastTab && page.webLevel === lastLevel && nextActor === lastActor) return;
+  const actorChanged = nextActor !== lastActor;
+  const lostAccess = !nextData || (lastLevel === 'SUA_LICH' && !canSchedule(page));
+  lastData = nextData;
+  lastTab = page.tab;
+  lastLevel = page.webLevel;
+  lastActor = nextActor;
+  if (lostAccess || actorChanged) {
     epoch++;
     busy = '';
     unsureKey = '';
@@ -102,19 +112,42 @@ onPage((page) => {
 /** Trả null khi máy chủ không trả lời. */
 async function send(action: string, data: Record<string, unknown>): Promise<any> {
   const mine = epoch;
+  const p = getPage();
+  const staffToken = activeStaffToken(p);
+  const body: Record<string, unknown> = { action, token: p.token, data };
+  if (staffToken) body.staffToken = staffToken;
   let timer = 0;
   const late = new Promise<null>((done) => (timer = window.setTimeout(() => done(null), TIMEOUT_MS)));
-  const res = await Promise.race([postToSheet({ action, token: getPage().token, data }).catch(() => null), late]);
+  const res = await Promise.race([postToSheet(body).catch(() => null), late]);
   clearTimeout(timer);
-  if (mine !== epoch || !adminData()) throw new ScheduleError(LOCKED);
-  if (res?.authError) throw new ScheduleError('Phiên Admin trên máy này đã hết hạn nên lần bấm này chưa lưu. Đăng nhập lại ở trang quản trị rồi bấm lại, phần đang sửa vẫn còn ở đây.', res);
+  if (mine !== epoch || !manageData()) throw new ScheduleError(LOCKED);
+  if (res?.code === 'NO_PERMISSION') {
+    const nextLevel = res.webLevel ? normalizeWebLevel(res.webLevel) : 'DANG_KY';
+    const message = String(res.error || 'Tài khoản của bạn chưa được cấp quyền cho thao tác này.');
+    revokeAccess({ code: 'NO_PERMISSION', webLevel: nextLevel, message });
+    throw new ScheduleError(message, res);
+  }
+  if (res?.needStaff) {
+    const message = String(res.error || 'Vui lòng nhập Tên và Mật khẩu riêng của bạn để tiếp tục.');
+    revokeAccess({ code: 'NEED_STAFF', message });
+    throw new ScheduleError(message, res);
+  }
+  if (res?.authError) {
+    const message =
+      p.mode === 'admin'
+        ? 'Phiên Admin trên máy này đã hết hạn nên lần bấm này chưa lưu. Đăng nhập lại ở trang quản trị rồi bấm lại, phần đang sửa vẫn còn ở đây.'
+        : 'Phiên đăng nhập trên máy này đã hết hạn nên lần bấm này chưa lưu. Đăng nhập lại rồi bấm lại.';
+    throw new ScheduleError(message, res);
+  }
   return res;
 }
 
 /** Đọc thẳng lịch, đơn nghỉ và ngày Lễ từ Google, không qua R2. Mất 10 đến 40 giây. */
 export async function rereadSchedule(): Promise<void> {
-  const res = await send('workcalGetBundle', { kind: 'admin' });
+  const kind = getPage().mode === 'admin' ? 'admin' : 'report';
+  const res = await send('workcalGetBundle', { kind });
   if (!res?.ok || !res.data) throw new ScheduleError('Chưa đọc lại được bảng lịch từ Google. Kiểm tra mạng, chờ một lát rồi bấm lại.');
+  if (kind === 'report' && res.webLevel && normalizeWebLevel(res.webLevel) !== getPage().webLevel) syncWebLevel(res.webLevel);
   mergeFresh(res.data);
 }
 
@@ -139,7 +172,8 @@ export async function writeSchedule(action: ScheduleAction, data: Record<string,
   const key = JSON.stringify([action, data]);
   const check = async (): Promise<ScheduleReply | null> => {
     await rereadSchedule();
-    if (!landed?.(adminData()!)) return null;
+    const now = manageData();
+    if (!now || !landed?.(now)) return null;
     unsureKey = '';
     return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], unchanged: false, hasFresh: true, data: {} };
   };

@@ -143,18 +143,39 @@ const pickSelect =
     <!-- Large viewer of one cut-out print -->
     <dialog id="p2d-viewer" aria-labelledby="p2d-v-code" data-bg="gray">
       <div class="flex h-full flex-col">
-        <div class="flex items-center gap-3 border-b border-rule bg-paper-2 px-3 py-2 sm:px-5">
+        <div class="flex flex-wrap items-center gap-2 border-b border-rule bg-paper-2 px-3 py-2 sm:gap-3 sm:px-5">
           <div class="min-w-0 flex-1">
             <h2 id="p2d-v-code" class="truncate text-base font-bold sm:text-lg"></h2>
             <p id="p2d-v-styles" class="truncate text-xs text-muted"></p>
           </div>
-          <div class="flex items-center gap-3" role="group" aria-label="Màu nền / Background">
+          <!-- Admin-only small Replace & Delete buttons (100% hidden for normal customers!) -->
+          <div id="p2d-v-admin-actions" class="hidden shrink-0 items-center gap-1.5 max-sm:order-last max-sm:w-full">
+            <button
+              id="p2d-v-replace"
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-400/55 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-amber-400 hover:bg-amber-400/20 disabled:cursor-wait disabled:opacity-55"
+            >
+              <span aria-hidden="true">🔄</span>
+              <span id="p2d-v-replace-label">Thay ảnh</span>
+            </button>
+            <button
+              id="p2d-v-delete"
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-400/50 bg-rose-500/12 px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-rose-400 hover:bg-rose-500/20 disabled:cursor-wait disabled:opacity-55"
+            >
+              <span aria-hidden="true">🗑️</span>
+              <span id="p2d-v-delete-label">Xóa ảnh</span>
+            </button>
+            <input id="p2d-v-file" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div class="flex items-center gap-2 sm:gap-3" role="group" aria-label="Màu nền / Background">
             <button type="button" data-p2d-bg="white" class="p2d-bg" style="background-color:#ffffff" aria-label="Nền trắng / White"></button>
             <button type="button" data-p2d-bg="gray" class="p2d-bg" style="background-color:#a9b2bf" aria-label="Nền xám / Gray"></button>
             <button type="button" data-p2d-bg="black" class="p2d-bg" style="background-color:#16181d" aria-label="Nền đen / Black"></button>
           </div>
           <button id="p2d-v-close" type="button" aria-label="Đóng / Close" class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-lg font-bold text-on-accent">✕</button>
         </div>
+        <p id="p2d-v-admin-note" class="hidden border-b border-rule/60 bg-paper-2/90 px-3 py-1.5 text-center text-[11px] font-medium sm:px-5"></p>
         <div class="p2d-v-stage relative min-h-0 flex-1">
           <div id="p2d-v-picture" class="absolute inset-3 sm:inset-6"></div>
           <button type="button" data-p2d-step="-1" class="p2d-step left-2 sm:left-5" aria-label="Hình trước / Previous">‹</button>
@@ -162,6 +183,13 @@ const pickSelect =
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2 border-t border-rule bg-paper-2 px-3 py-3">
           <a id="p2d-v-3d" class="p2d-action bg-accent text-on-accent" set:html={t('👕 Thử lên áo 3D', '👕 Try on a 3D shirt')} />
+          <button
+            id="p2d-v-book"
+            type="button"
+            data-book-place="Kho 2D"
+            class="p2d-action hidden cursor-pointer border-2 border-accent bg-paper text-ink transition-colors hover:bg-accent/12"
+            set:html={t('📝 Đặt áo nhanh', '📝 Quick Order')}
+          />
           <button id="p2d-v-zalo" type="button" class="p2d-action cursor-pointer border border-rule bg-paper" set:html={t('💬 Nhắn Zalo in hình này', '💬 Order this print on Zalo')} />
         </div>
       </div>
@@ -285,6 +313,7 @@ const pickSelect =
   import { findStyleMeta, getStyleSlug, STYLE_GROUPS } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { applyMoves, sanitizeDesignMoves } from '../utils/design-display';
   import { printDoc } from '../utils/print-library';
   import {
     bilingualHtml,
@@ -294,7 +323,7 @@ const pickSelect =
     STUDIO_PATH,
     updateStudioCard,
   } from '../utils/print-studio';
-  import { printPageUrl } from '../utils/pins';
+  import { normalizePinCode, printPageUrl } from '../utils/pins';
   import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { countStyles, smartSearch, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest } from '../utils/style-suggest';
@@ -324,13 +353,21 @@ const pickSelect =
     const names = (lang: 'vi' | 'en') => escapeHtml(categories.map((c) => findStyleMeta(c)?.[lang] || c).join(' · '));
     return `<span class="lang-vi">${names('vi')}</span><span class="lang-en">${names('en')}</span>`;
   };
-  const listSignature = (items: Entry[]) =>
-    items
-      .map(
-        (e) =>
-          `${e.print.code}\t${e.print.title}\t${e.print.categories.join(',')}\t${e.print.r2Key || ''}\t${e.print.src || ''}\t${e.print.driveId || ''}`,
-      )
-      .join('\n');
+  const entrySig = (e: Entry) =>
+    `${e.print.code}\t${e.print.title}\t${e.print.categories.join(',')}\t${e.print.r2Key || ''}\t${e.print.src || ''}\t${e.print.driveId || ''}\t${e.print.uploadedAt || ''}`;
+  const listSignature = (items: Entry[]) => items.map(entrySig).join('\n');
+
+  function isAdminBrowser(): boolean {
+    const api = (window as any).__ITSME_ADMIN_DISPLAY__;
+    if (typeof api?.getAdminHeartSession === 'function') {
+      return Boolean(api.getAdminHeartSession().active);
+    }
+    try {
+      return Boolean(localStorage.getItem('itsme-admin-token-v1') || sessionStorage.getItem('itsme-admin-token-v1'));
+    } catch {
+      return false;
+    }
+  }
 
   function setupPrintPage() {
     const page = document.getElementById('p2d-root');
@@ -358,6 +395,10 @@ const pickSelect =
 
     let cfg: CustomPrintStudioConfig = resolveStudioConfig(liveConfig());
     let prints: Entry[] = [];
+    let pinnedSet = new Set<string>();
+    let demotedSet = new Set<string>();
+    let middleBaseCodes: string[] = [];
+    let middleOrderedCodes: string[] = [];
     /** Slug of the chosen style, '' for all */
     let style = '';
     let pageSizeMode: PageSizeMode = 'all';
@@ -369,6 +410,26 @@ const pickSelect =
     let shownSettings = '';
     /** ?print=PRINT-015: opens this print as soon as it is known */
     let wanted = normalizePrintCode(new URLSearchParams(window.location.search).get('print'));
+
+    // Admin-only tools (lazy-loaded ONLY when Admin is logged in — customers download zero extra code!)
+    type AdminCardToolsMod = typeof import('../utils/admin-card-tools');
+    type AdminCardToolsCtrl = ReturnType<AdminCardToolsMod['mountAdminCardTools']>;
+    let adminMod: AdminCardToolsMod | null = null;
+    let adminCtrl: AdminCardToolsCtrl | null = null;
+    let adminLoading: Promise<void> | null = null;
+    let viewerBusy = false;
+
+    const tierOf = (code: string): 'pinned' | 'middle' | 'demoted' => {
+      if (pinnedSet.has(code)) return 'pinned';
+      if (demotedSet.has(code)) return 'demoted';
+      return 'middle';
+    };
+
+    const showToast = (msg: string) => {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+    };
 
     // Batched renderer state (avoids main-thread stalls when showing all prints)
     let renderedListKey: string | null = null;
@@ -425,13 +486,80 @@ const pickSelect =
     // ==================== List ====================
 
     function readPrints() {
-      prints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live: liveConfig() })
+      const live = liveConfig();
+      const pinnedList = Array.isArray(live?.pinnedDesigns) ? live.pinnedDesigns : [];
+      const demotedList = Array.isArray(live?.demotedDesigns) ? live.demotedDesigns : [];
+      const designMoves = sanitizeDesignMoves(live?.designMoves);
+
+      const pinRankMap = new Map<string, number>();
+      pinnedList.forEach((raw: unknown, idx: number) => {
+        const norm = normalizePinCode(raw);
+        if (norm && !pinRankMap.has(norm)) pinRankMap.set(norm, idx);
+      });
+
+      const demoteRankMap = new Map<string, number>();
+      demotedList.forEach((raw: unknown, idx: number) => {
+        const norm = normalizePinCode(raw);
+        if (norm && !pinRankMap.has(norm) && !demoteRankMap.has(norm)) {
+          demoteRankMap.set(norm, idx);
+        }
+      });
+
+      pinnedSet = new Set(pinRankMap.keys());
+      demotedSet = new Set(demoteRankMap.keys());
+
+      const allEntries = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live })
         .filter((p) => p.r2Key || p.src || p.driveId)
         .map((print) => {
           const doc = printDoc(print);
           return { print, doc, slugs: doc.slugs, time: Date.parse(print.uploadedAt || print.date || '') || 0 };
         });
-      prints.sort((a, b) => a.print.place - b.print.place || b.time - a.time);
+
+      const tierPinned: Entry[] = [];
+      const tierMiddle: Entry[] = [];
+      const tierDemoted: Entry[] = [];
+
+      for (const entry of allEntries) {
+        const code = normalizePrintCode(entry.print.code) || entry.print.code;
+        if (pinRankMap.has(code)) tierPinned.push(entry);
+        else if (demoteRankMap.has(code)) tierDemoted.push(entry);
+        else tierMiddle.push(entry);
+      }
+
+      // 3 tầng hiển thị: [0] Ghim đầu trang -> [1] Hình thường (mới nhất trước + áp designMoves CHỈ trong tầng giữa) -> [2] Nhóm lùi cuối
+      tierPinned.sort(
+        (a, b) =>
+          pinRankMap.get(normalizePrintCode(a.print.code) || a.print.code)! -
+          pinRankMap.get(normalizePrintCode(b.print.code) || b.print.code)!,
+      );
+      tierDemoted.sort(
+        (a, b) =>
+          demoteRankMap.get(normalizePrintCode(a.print.code) || a.print.code)! -
+          demoteRankMap.get(normalizePrintCode(b.print.code) || b.print.code)!,
+      );
+      tierMiddle.sort((a, b) => b.time - a.time);
+
+      const middleByCode = new Map<string, Entry>();
+      const baseCodes: string[] = [];
+      for (const entry of tierMiddle) {
+        const code = normalizePrintCode(entry.print.code) || entry.print.code;
+        if (!middleByCode.has(code)) {
+          middleByCode.set(code, entry);
+          baseCodes.push(code);
+        }
+      }
+
+      const orderedCodes = applyMoves(baseCodes, designMoves);
+      middleBaseCodes = baseCodes;
+      middleOrderedCodes = orderedCodes;
+
+      const orderedMiddle: Entry[] = [];
+      for (const code of orderedCodes) {
+        const entry = middleByCode.get(code);
+        if (entry) orderedMiddle.push(entry);
+      }
+
+      prints = [...tierPinned, ...orderedMiddle, ...tierDemoted];
     }
 
     function picture(print: PrintLibraryItem, width: number): HTMLImageElement {
@@ -447,11 +575,53 @@ const pickSelect =
       return img;
     }
 
+    function decorateCardForAdmin(card: HTMLElement) {
+      if (!adminMod || !isAdminBrowser()) return;
+      const code = card.dataset.p2dCode || '';
+      if (!code || card.querySelector('[data-admin-move-wrap]')) return;
+      const tileBtn = card.querySelector('.p2d-tile');
+      if (tileBtn) {
+        tileBtn.insertAdjacentHTML('afterend', adminMod.adminCardToolsHtml(code, { visible: true, kind: 'hình in' }));
+      }
+    }
+
+    function updateTile(card: HTMLElement, entry: Entry, index: number) {
+      const { print } = entry;
+      card.dataset.p2dSig = entrySig(entry);
+      const picBox = card.querySelector<HTMLElement>('[data-pic]');
+      const oldImg = picBox?.querySelector<HTMLImageElement>('img');
+      const img = picture(print, 720);
+      img.width = 720;
+      img.height = 720;
+      img.loading = index < 10 ? 'eager' : 'lazy';
+      img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
+      if (oldImg) oldImg.replaceWith(img);
+      else picBox?.prepend(img);
+
+      const subEl = card.querySelector<HTMLElement>('.gallery-caption-sub');
+      if (subEl) subEl.innerHTML = stylesHtml(print.categories);
+
+      const favBtn = card.querySelector<HTMLElement>('[data-fav-toggle]');
+      if (favBtn) {
+        Object.assign(favBtn.dataset, {
+          favId: print.id,
+          favSrc: img.src,
+          favCldSrc: img.dataset.cldSrc,
+          favDriveId: img.dataset.driveId,
+          favR2Key: img.dataset.r2Key,
+          favUrl: printPageUrl(base, print.code),
+        });
+      }
+    }
+
     /** Same look as the cards of the home page */
     function tile(entry: Entry, index: number): HTMLElement {
       const { print } = entry;
+      const code = normalizePrintCode(print.code) || print.code;
       const card = document.createElement('div');
       card.className = 'gallery-card p2d-card relative';
+      card.dataset.p2dCode = code;
+      card.dataset.p2dSig = entrySig(entry);
       card.innerHTML = `
         <button type="button" class="p2d-tile product-card-stage group relative block w-full cursor-pointer overflow-hidden rounded-xl text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
           <span data-pic class="relative block aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
@@ -478,7 +648,13 @@ const pickSelect =
       img.loading = index < 10 ? 'eager' : 'lazy';
       img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
       card.querySelector('[data-pic]')!.prepend(img);
-      card.querySelector('button')!.addEventListener('click', () => openViewer(entry));
+      decorateCardForAdmin(card);
+      card.querySelector('.p2d-tile')!.addEventListener('click', () => {
+        const latest =
+          found.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code) ||
+          prints.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code);
+        if (latest) openViewer(latest);
+      });
       return card;
     }
 
@@ -620,6 +796,7 @@ const pickSelect =
       for (const card of batch) applyMultiCdnToContainer(card, storage());
       renderedCount = end;
       window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
+      adminCtrl?.syncMoveButtons(batch);
     }
 
     function scheduleNextBatches() {
@@ -651,6 +828,7 @@ const pickSelect =
           for (let i = target; i < cards.length; i++) cards[i].remove();
           renderedCount = Math.min(target, cards.length);
           updateStatusUi();
+          adminCtrl?.syncMoveButtons();
           flushPendingScroll();
           return;
         }
@@ -661,6 +839,7 @@ const pickSelect =
           scheduleNextBatches();
         } else {
           applyMultiCdnToContainer(grid, storage());
+          adminCtrl?.syncMoveButtons();
           flushPendingScroll();
         }
         return;
@@ -668,12 +847,12 @@ const pickSelect =
 
       if (prevHeight > 0) grid.style.minHeight = `${prevHeight}px`;
       renderedListKey = nextKey;
-      renderedCount = 0;
       renderTarget = target;
-      grid.replaceChildren(studioCard, empty);
       updateStatusUi();
 
       if (target === 0) {
+        renderedCount = 0;
+        grid.replaceChildren(studioCard, empty);
         grid.style.minHeight = '';
         applyMultiCdnToContainer(grid, storage());
         window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
@@ -681,7 +860,67 @@ const pickSelect =
         return;
       }
 
-      appendBatch(0, Math.min(BATCH_SIZE, renderTarget));
+      // Reconcile existing cards in place so moving/hiding/replacing one print never flashes the whole grid or jumps scroll.
+      const existingCards = new Map<string, HTMLElement>();
+      grid.querySelectorAll<HTMLElement>(':scope > .p2d-card').forEach((card) => {
+        const c = card.dataset.p2dCode || '';
+        if (c) existingCards.set(c, card);
+      });
+
+      if (existingCards.size === 0) {
+        renderedCount = 0;
+        grid.replaceChildren(studioCard, empty);
+        appendBatch(0, Math.min(BATCH_SIZE, renderTarget));
+        scheduleNextBatches();
+        return;
+      }
+
+      const syncCount = preserveScroll
+        ? Math.min(target, Math.max(renderedCount, BATCH_SIZE))
+        : Math.min(BATCH_SIZE, target);
+
+      const desiredCodes = new Set<string>();
+      for (let i = 0; i < syncCount; i++) {
+        desiredCodes.add(normalizePrintCode(found[i].print.code) || found[i].print.code);
+      }
+
+      for (const [code, card] of existingCards) {
+        if (!desiredCodes.has(code)) {
+          card.remove();
+          existingCards.delete(code);
+        }
+      }
+
+      const createdCards: HTMLElement[] = [];
+      const updatedCards: HTMLElement[] = [];
+      let cursor: Element = studioCard.nextElementSibling || empty;
+      for (let i = 0; i < syncCount; i++) {
+        const entry = found[i];
+        const code = normalizePrintCode(entry.print.code) || entry.print.code;
+        let card = existingCards.get(code);
+        if (card) {
+          if (card.dataset.p2dSig !== entrySig(entry)) {
+            updateTile(card, entry, i);
+            updatedCards.push(card);
+          }
+        } else {
+          card = tile(entry, i);
+          createdCards.push(card);
+        }
+        if (card === cursor) {
+          cursor = cursor.nextElementSibling || empty;
+        } else {
+          grid.insertBefore(card, cursor);
+        }
+      }
+
+      renderedCount = syncCount;
+      for (const card of updatedCards) applyMultiCdnToContainer(card, storage());
+      for (const card of createdCards) applyMultiCdnToContainer(card, storage());
+      if (createdCards.length > 0) {
+        window.dispatchEvent(new CustomEvent('itsme:cards-rendered'));
+      }
+      adminCtrl?.syncMoveButtons();
       scheduleNextBatches();
     }
 
@@ -783,11 +1022,47 @@ const pickSelect =
     // ==================== Large viewer ====================
 
     let viewed: Entry | null = null;
+    const viewerAdminActions = document.getElementById('p2d-v-admin-actions');
+    const viewerReplaceBtn = document.getElementById('p2d-v-replace') as HTMLButtonElement | null;
+    const viewerReplaceLabel = document.getElementById('p2d-v-replace-label');
+    const viewerDeleteBtn = document.getElementById('p2d-v-delete') as HTMLButtonElement | null;
+    const viewerFileInput = document.getElementById('p2d-v-file') as HTMLInputElement | null;
+    const viewerAdminNote = document.getElementById('p2d-v-admin-note');
 
-    function openViewer(entry: Entry) {
-      viewed = entry;
+    function setViewerNote(text: string, tone: 'muted' | 'amber' | 'ok' | 'err' = 'muted') {
+      if (!viewerAdminNote) return;
+      if (!text) {
+        viewerAdminNote.textContent = '';
+        viewerAdminNote.classList.add('hidden');
+        return;
+      }
+      const color =
+        tone === 'amber'
+          ? 'text-amber-300'
+          : tone === 'ok'
+            ? 'text-emerald-300'
+            : tone === 'err'
+              ? 'text-rose-400'
+              : 'text-muted';
+      viewerAdminNote.className = `border-b border-rule/60 bg-paper-2/90 px-3 py-1.5 text-center text-[11px] font-medium sm:px-5 ${color}`;
+      viewerAdminNote.textContent = text;
+    }
+
+    function syncViewerAdminBar() {
+      if (!viewerAdminActions) return;
+      const active = isAdminBrowser();
+      viewerAdminActions.classList.toggle('hidden', !active);
+      viewerAdminActions.classList.toggle('inline-flex', active);
+    }
+
+    function syncViewerSteps() {
+      const code = viewed ? normalizePrintCode(viewed.print.code) || viewed.print.code : '';
+      const at = code ? found.findIndex((e) => (normalizePrintCode(e.print.code) || e.print.code) === code) : -1;
+      all('[data-p2d-step]').forEach((b) => b.classList.toggle('hidden', at === -1 || !found[at + Number(b.dataset.p2dStep)]));
+    }
+
+    function renderViewerEntry(entry: Entry) {
       const { print } = entry;
-      trackHabit('print_view', print.code, print.code);
       $('p2d-v-code').textContent = !print.title || print.title === print.code ? print.code : `${print.code} – ${print.title}`;
       $('p2d-v-styles').innerHTML = stylesHtml(print.categories);
       const box = $('p2d-v-picture');
@@ -797,13 +1072,22 @@ const pickSelect =
       const try3d = $<HTMLAnchorElement>('p2d-v-3d');
       try3d.href = `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(print.code)}&from=${encodeURIComponent(here)}`;
       try3d.classList.toggle('hidden', !cfg.studioPageEnabled && !isStudioPreview());
+      syncViewerSteps();
+    }
 
-      const at = found.indexOf(entry);
-      all('[data-p2d-step]').forEach((b) => b.classList.toggle('hidden', !found[at + Number(b.dataset.p2dStep)]));
+    function openViewer(entry: Entry) {
+      viewed = entry;
+      trackHabit('print_view', entry.print.code, entry.print.code);
+      setViewerNote('');
+      syncViewerAdminBar();
+      renderViewerEntry(entry);
       if (!viewer.open) viewer.showModal();
     }
     function step(by: number) {
-      const next = viewed && found[found.indexOf(viewed) + by];
+      if (!viewed) return;
+      const code = normalizePrintCode(viewed.print.code) || viewed.print.code;
+      const at = found.findIndex((e) => (normalizePrintCode(e.print.code) || e.print.code) === code);
+      const next = at >= 0 ? found[at + by] : undefined;
       if (next) openViewer(next);
     }
     function setBackground(bg: string) {
@@ -811,6 +1095,84 @@ const pickSelect =
       all('[data-p2d-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dBg === bg)));
     }
     setBackground('gray');
+
+    viewerReplaceBtn?.addEventListener('click', () => {
+      if (viewerBusy || !viewed || !isAdminBrowser()) return;
+      viewerFileInput?.click();
+    });
+
+    viewerFileInput?.addEventListener('change', async () => {
+      const file = viewerFileInput.files?.[0];
+      viewerFileInput.value = '';
+      if (!file || viewerBusy || !viewed) return;
+      const targetCode = normalizePrintCode(viewed.print.code) || viewed.print.code;
+      if (!targetCode) return;
+
+      viewerBusy = true;
+      if (viewerReplaceBtn) viewerReplaceBtn.disabled = true;
+      if (viewerDeleteBtn) viewerDeleteBtn.disabled = true;
+      if (viewerReplaceLabel) viewerReplaceLabel.textContent = 'Đang thay...';
+      setViewerNote('⏳ Đang thay hình in...', 'amber');
+      showToast('⏳ Đang thay ảnh...');
+
+      try {
+        const mod = await import('../utils/admin-photo');
+        const res = await mod.replaceDesignPhoto(targetCode, file);
+        const label = mod.shortDesignLabel(res.code);
+        if (res.hasBackground) {
+          setViewerNote('💡 Đã thay hình in xong — lưu ý: hình còn nền (khách sẽ thấy khung nền quanh hình).', 'amber');
+          showToast(`✅ Đã thay hình in ${label} (lưu ý: hình còn nền)`);
+        } else {
+          setViewerNote(`✅ Đã thay hình in ${label} xong!`, 'ok');
+          showToast(`✅ Đã thay hình in ${label}`);
+        }
+      } catch (err: any) {
+        if (err?.authCancelled) {
+          setViewerNote('');
+        } else {
+          const msg = err?.message || 'Thay hình in thất bại';
+          setViewerNote(`❌ ${msg}`, 'err');
+          showToast(`❌ ${msg}`);
+        }
+      } finally {
+        viewerBusy = false;
+        if (viewerReplaceBtn) viewerReplaceBtn.disabled = false;
+        if (viewerDeleteBtn) viewerDeleteBtn.disabled = false;
+        if (viewerReplaceLabel) viewerReplaceLabel.textContent = 'Thay ảnh';
+        if (!viewer.open) viewed = null;
+      }
+    });
+
+    viewerDeleteBtn?.addEventListener('click', async () => {
+      if (viewerBusy || !viewed || !isAdminBrowser()) return;
+      const targetCode = normalizePrintCode(viewed.print.code) || viewed.print.code;
+      if (!targetCode) return;
+
+      // <dialog> nằm ở top-layer phía trên thông báo: đóng khung xem trước rồi mới hiện Hoàn tác 10 giây
+      viewer.close();
+      viewed = null;
+      setViewerNote('');
+
+      try {
+        const mod = await import('../utils/admin-photo');
+        const pending = mod.hideDesign(targetCode, { optimistic: true });
+        mod.showDeleteUndoToast(targetCode);
+        await pending;
+      } catch (err: any) {
+        try {
+          const mod = await import('../utils/admin-photo');
+          mod.dismissDeleteUndoToast();
+        } catch {}
+        if (!err?.authCancelled) {
+          showToast(`❌ ${err?.message || 'Xóa hình in thất bại'}`);
+        }
+      }
+    });
+
+    viewer.addEventListener('close', () => {
+      setViewerNote('');
+      if (!viewerBusy) viewed = null;
+    });
 
     all('[data-p2d-step]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.p2dStep))));
     all('[data-p2d-bg]').forEach((b) => b.addEventListener('click', () => setBackground(b.dataset.p2dBg!)));
@@ -822,6 +1184,31 @@ const pickSelect =
     $('p2d-v-3d').addEventListener('click', rememberPlace);
     studioCard.querySelector('a')!.addEventListener('click', rememberPlace);
     $('itsme-studio-pin').addEventListener('click', rememberPlace);
+    $('p2d-v-book').addEventListener('click', () => {
+      if (!viewed) return;
+      const { print } = viewed;
+      const imgEl = $('p2d-v-picture').querySelector<HTMLImageElement>('img');
+      const thumb = imgEl?.currentSrc || imgEl?.src || getPrintImageCandidates(print, storage(), 420)[0]?.url || '';
+      const pageUrl = new URL(printPageUrl(base, print.code), window.location.origin).toString();
+      // <dialog> mở bằng showModal nằm ở top-layer phía trên ngăn kéo: đóng khung xem trước rồi mới mở Đặt áo nhanh
+      viewer.close();
+      (window as any).__ITSME_OPEN_BOOKING__?.({
+        place: 'Kho 2D',
+        pageUrl,
+        items: [
+          {
+            code: print.code,
+            name: print.title && print.title !== print.code ? print.title : '',
+            color: '',
+            note: 'Hình in 2D — chọn áo phôi & màu áo theo tư vấn',
+            thumb,
+            qty: 1,
+          },
+        ],
+      });
+    });
+    (window as any).__ITSME_SYNC_BOOKING_TRIGGERS__?.();
+
     $('p2d-v-zalo').addEventListener('click', async () => {
       if (!viewed) return;
       const zaloUrl = liveConfig()?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl;
@@ -833,6 +1220,76 @@ const pickSelect =
       await navigator.clipboard?.writeText(msg).catch(() => {});
       window.open(zaloUrl, '_blank', 'noopener,noreferrer');
     });
+
+    // ==================== Admin-only card controls (lazy-loaded) ====================
+
+    function ensureAdminToolsLoaded() {
+      const active = isAdminBrowser();
+      syncViewerAdminBar();
+      if (!active) {
+        adminCtrl?.closePhotoMenu();
+        grid.querySelectorAll<HTMLElement>('[data-admin-move-wrap]').forEach((wrap) => {
+          wrap.classList.add('hidden');
+          wrap.classList.remove('flex');
+        });
+        return;
+      }
+      if (adminCtrl && adminMod) {
+        grid.querySelectorAll<HTMLElement>(':scope > .p2d-card').forEach((card) => {
+          decorateCardForAdmin(card);
+          const wrap = card.querySelector<HTMLElement>('[data-admin-move-wrap]');
+          if (wrap) {
+            wrap.classList.remove('hidden');
+            wrap.classList.add('flex');
+          }
+        });
+        adminCtrl.syncMoveButtons();
+        return;
+      }
+      if (adminLoading) return;
+      adminLoading = import('../utils/admin-card-tools')
+        .then((mod) => {
+          adminLoading = null;
+          if (signal.aborted || !root.isConnected) return;
+          adminMod = mod;
+          adminCtrl = mod.mountAdminCardTools({
+            grid,
+            getVisibleCodes: () => found.map((e) => normalizePrintCode(e.print.code) || e.print.code),
+            getTier: tierOf,
+            getMiddleBaseCodes: () => middleBaseCodes,
+            getMiddleOrderedCodes: () => middleOrderedCodes,
+            findCard: (code) => {
+              const cards = grid.querySelectorAll<HTMLElement>(':scope > .p2d-card');
+              for (const c of cards) {
+                if (c.dataset.p2dCode === code) return c;
+              }
+              return null;
+            },
+            isMoveLocked: () => sort.value === 'code',
+            canOpenPhotoMenu: (code) => Boolean(normalizePrintCode(code)),
+            ensureCardVisible: (code) => {
+              const idx = found.findIndex((e) => (normalizePrintCode(e.print.code) || e.print.code) === code);
+              if (idx === -1) return false;
+              if (pageSizeMode !== 'all' && idx >= targetShown()) {
+                shown = idx + 1;
+                renderGrid(true);
+                return true;
+              }
+              if (idx >= renderedCount) {
+                appendBatch(renderedCount, idx + 1);
+                return true;
+              }
+              return false;
+            },
+          });
+          if (!isAdminBrowser()) return;
+          grid.querySelectorAll<HTMLElement>(':scope > .p2d-card').forEach(decorateCardForAdmin);
+          adminCtrl.syncMoveButtons();
+        })
+        .catch(() => {
+          adminLoading = null;
+        });
+    }
 
     // ==================== Settings from /admin and language ====================
 
@@ -849,8 +1306,13 @@ const pickSelect =
     function applySettings() {
       cfg = resolveStudioConfig(liveConfig());
       studioCard.classList.toggle('hidden', !updateStudioCard(studioCard, cfg, here));
-      // The same settings are broadcast several times: the list is rebuilt only when a print changed.
-      const settings = JSON.stringify([cfg.printOverrides, liveConfig()?.pinnedDesigns, liveConfig()?.demotedDesigns]);
+      // The same settings are broadcast several times: the list is rebuilt only when a print or display order changed.
+      const settings = JSON.stringify([
+        cfg.printOverrides,
+        liveConfig()?.pinnedDesigns,
+        liveConfig()?.demotedDesigns,
+        liveConfig()?.designMoves,
+      ]);
       if (settings === shownSettings) {
         applyMultiCdnToContainer(grid, storage());
         return;
@@ -861,6 +1323,21 @@ const pickSelect =
       $('p2d-view-bar').classList.toggle('hidden', !prints.length);
       renderStyles();
       filter(true);
+      if (viewer.open && viewed) {
+        const curCode = normalizePrintCode(viewed.print.code) || viewed.print.code;
+        const refreshed =
+          found.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === curCode) ||
+          prints.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === curCode);
+        if (!refreshed) {
+          viewer.close();
+          viewed = null;
+        } else {
+          const changed = entrySig(refreshed) !== entrySig(viewed);
+          viewed = refreshed;
+          if (changed) renderViewerEntry(refreshed);
+          else syncViewerSteps();
+        }
+      }
       openWanted();
     }
 
@@ -874,9 +1351,12 @@ const pickSelect =
     window.addEventListener('itsme:config-updated', applySettings, { signal });
     window.addEventListener('itsme:pinned-updated', applySettings, { signal });
     window.addEventListener('itsme:demoted-updated', applySettings, { signal });
+    window.addEventListener('itsme:design-display-updated', applySettings, { signal });
+    window.addEventListener('itsme:admin-session-changed', ensureAdminToolsLoaded, { signal });
     window.addEventListener('itsme:lang-change', applyLanguage, { signal });
     applyLanguage();
     applySettings();
+    ensureAdminToolsLoaded();
 
     document.addEventListener(
       'astro:before-swap',
@@ -885,6 +1365,8 @@ const pickSelect =
         window.clearTimeout(typing);
         window.clearTimeout(scrollTimer);
         if (viewer.open) viewer.close();
+        adminCtrl?.destroy();
+        adminCtrl = null;
         ac.abort();
       },
       { once: true },

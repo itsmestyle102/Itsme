@@ -1,14 +1,14 @@
 /**
- * Trang Admin đang mở thì tự thấy đăng ký mới: mỗi phút hỏi gói R2 1 lần, chỉ khi cửa sổ đang hiện, không gọi Google.
- * Có gói mới: báo số và tên ngay, còn việc vẽ lại trang thì chờ lúc Admin không gõ, không mở hộp, không lưu dở.
+ * Trang Admin hoặc nhân sự có quyền báo cáo / xếp lịch đang mở thì tự thấy dữ liệu mới: mỗi phút hỏi gói R2 1 lần, chỉ khi cửa sổ đang hiện, không gọi Google.
+ * Có gói mới: Admin báo số và tên ngay; việc vẽ lại trang chờ lúc người dùng không gõ, không mở hộp, không lưu dở.
  */
 import { peekWorkcal, type WorkcalResult } from '../workcal-edge-client';
 import { scheduleState } from './admin-schedule';
 import { isStaffBusy } from './admin-staff';
 import { announce } from './leave-news';
-import { getPage } from './page-store';
+import { getPage, manageResult } from './page-store';
 
-type Bundle = WorkcalResult<'admin'>;
+type Bundle = WorkcalResult<'admin' | 'report'>;
 
 const EVERY_MS = 60_000;
 /** Vừa bấm, cuộn hay gõ thì chờ chừng này mới vẽ lại. */
@@ -30,7 +30,8 @@ const isCalm = () =>
   !document.querySelector('dialog[open]') && !scheduleState().busy && !isStaffBusy() && Date.now() - touchedAt >= (isTyping() ? TYPING_MS : CALM_MS);
 
 const later = (a: string, b: string) => ((Date.parse(a) || 0) >= (Date.parse(b) || 0) ? a : b);
-const shown = () => (getPage().mode === 'admin' ? (getPage().result as Bundle | null) : null);
+const activeKind = (): 'admin' | 'report' => (getPage().mode === 'admin' ? 'admin' : 'report');
+const shown = () => manageResult();
 const content = ({ data }: Bundle) => JSON.stringify({ ...data, generatedAt: 0 });
 
 /** Vẽ lại mà chỗ đang xem đứng yên, dù khung phía trên cao hơn hay thấp đi. Ô đang chọn bị vẽ lại thì chọn lại. */
@@ -50,8 +51,13 @@ function steady(draw: () => void): void {
 export function startLive(draw: (result: Bundle, sameContent: boolean) => void): void {
   const put = () => {
     const now = shown();
+    if (!now) {
+      waiting = null;
+      known = '';
+      return;
+    }
     if (!waiting) return;
-    if (!now || Date.parse(now.publishedAt) >= Date.parse(waiting.publishedAt)) return void (waiting = null);
+    if (Date.parse(now.publishedAt) >= Date.parse(waiting.publishedAt)) return void (waiting = null);
     if (document.hidden || !isCalm()) return;
     const next = waiting;
     waiting = null;
@@ -60,19 +66,20 @@ export function startLive(draw: (result: Bundle, sameContent: boolean) => void):
 
   const ask = async () => {
     const now = shown();
+    const kind = activeKind();
     if (asking || document.hidden || !now) return;
     asking = true;
     askedAt = Date.now();
     try {
       known = later(known, now.publishedAt);
-      const next = await peekWorkcal('admin', known);
+      const next = await peekWorkcal(kind, known);
       const latest = shown();
-      if (!next || !latest) return;
+      if (!next || !latest || activeKind() !== kind) return;
       known = next.publishedAt;
       if (next.data.generatedAt < latest.data.generatedAt) return; // Trang đã có bản mới hơn đọc thẳng từ Google
       if (content(next) === content(latest)) return draw(next, true); // File 2 đẩy định kỳ, không có gì đổi: không vẽ lại
       waiting = next;
-      announce(next);
+      if (kind === 'admin') announce(next as WorkcalResult<'admin'>);
       put();
     } finally {
       asking = false;

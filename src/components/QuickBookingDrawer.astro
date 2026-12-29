@@ -1,0 +1,116 @@
+---
+/**
+ * Cổng nạp chậm ngăn kéo Đặt áo nhanh.
+ * - Khi `book.enabled` đang TẮT (mặc định): không hiện nút nào, không tạo giao diện,
+ *   và KHÔNG tải chunk `utils/booking.ts` về trình duyệt khách.
+ * - Khi `book.enabled` BẬT: tự bật các nút `[data-book-place]` khớp `book.places`,
+ *   và chỉ tải `utils/booking.ts` khi khách thật sự bấm mở.
+ */
+import { SITE_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+---
+
+<div
+  id="itsme-booking-host"
+  hidden
+  data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  data-zalo-url={SITE_CONFIG.zaloUrl}
+  data-zalo-phone={SITE_CONFIG.zaloPhone}
+  data-privacy-url={withBase(BASE_URL, 'chinh-sach-bao-mat')}
+></div>
+
+<style is:global>
+  @keyframes itsmeBookingSlideIn {
+    from {
+      opacity: 0;
+      transform: translateX(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .itsme-booking-panel {
+    animation: itsmeBookingSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .itsme-booking-panel {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { rule } from '../utils/biz-rules';
+
+  interface BookingWindow extends Window {
+    __ITSME_BOOKING_BOOT_BOUND__?: boolean;
+    __ITSME_OPEN_BOOKING__?: (req: unknown) => Promise<void>;
+    __ITSME_SYNC_BOOKING_TRIGGERS__?: () => void;
+    __ITSME_ADMIN_DISPLAY__?: {
+      getAdminHeartSession?: () => { active?: boolean };
+    };
+  }
+
+  const PRIVATE_PATH_RE = /^\/(admin[^/]*|ql|kol)(\/|\.html|$)/i;
+  let loadingDrawer = false;
+
+  function isPrivatePage(): boolean {
+    return PRIVATE_PATH_RE.test(window.location.pathname || '/');
+  }
+
+  function syncQuickBookingTriggers(): void {
+    const enabled = !isPrivatePage() && rule('book.enabled');
+    const places = enabled ? rule('book.places') : [];
+    const win = window as unknown as BookingWindow;
+    const isAdminHeart = Boolean(win.__ITSME_ADMIN_DISPLAY__?.getAdminHeartSession?.().active);
+
+    document.querySelectorAll<HTMLElement>('[data-book-place]').forEach((el) => {
+      const place = el.dataset.bookPlace || '';
+      const hideForAdmin = el.dataset.bookHideAdmin === 'true' && isAdminHeart;
+      const show = Boolean(enabled && !hideForAdmin && (!place || places.includes(place)));
+      const displayCls = el.dataset.bookDisplay || 'inline-flex';
+      el.classList.toggle('hidden', !show);
+      if (displayCls) {
+        el.classList.toggle(displayCls, show);
+      }
+    });
+  }
+
+  async function openQuickBookingLazy(req: unknown): Promise<void> {
+    if (loadingDrawer || isPrivatePage() || !rule('book.enabled')) return;
+    const rawReq = req && typeof req === 'object' ? (req as { place?: unknown }) : null;
+    const place = typeof rawReq?.place === 'string' ? rawReq.place : '';
+    if (place && !rule('book.places').includes(place)) return;
+
+    loadingDrawer = true;
+    try {
+      const mod = await import('../utils/booking');
+      mod.openQuickBookingDrawer(req as Parameters<typeof mod.openQuickBookingDrawer>[0]);
+    } catch {
+      // Im lặng nếu không tải được chunk (khách vẫn dùng nút Zalo bình thường)
+    } finally {
+      loadingDrawer = false;
+    }
+  }
+
+  const win = window as unknown as BookingWindow;
+  win.__ITSME_OPEN_BOOKING__ = openQuickBookingLazy;
+  win.__ITSME_SYNC_BOOKING_TRIGGERS__ = syncQuickBookingTriggers;
+
+  if (!win.__ITSME_BOOKING_BOOT_BOUND__) {
+    win.__ITSME_BOOKING_BOOT_BOUND__ = true;
+    window.addEventListener('itsme:config-updated', syncQuickBookingTriggers);
+    window.addEventListener('itsme:admin-session-changed', syncQuickBookingTriggers);
+    window.addEventListener('itsme:open-booking', (ev: Event) => {
+      void openQuickBookingLazy((ev as CustomEvent).detail);
+    });
+    document.addEventListener('astro:page-load', syncQuickBookingTriggers);
+  }
+
+  syncQuickBookingTriggers();
+</script>

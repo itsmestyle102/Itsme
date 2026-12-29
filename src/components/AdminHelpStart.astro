@@ -1,0 +1,194 @@
+---
+/**
+ * Khung gập được "🧭 Bắt đầu từ đâu?" đặt ở đầu 3 tab:
+ * - Thống kê (insights)
+ * - Link KOL / Shopee (promos)
+ * - Cài đặt quy tắc (rules)
+ * Nhớ trạng thái gập theo từng tab trên máy (localStorage) và hỗ trợ nút nhảy tới đúng nhóm/tab.
+ */
+import { HELP_START_TASKS, type HelpTabId } from '../utils/admin-help';
+
+interface Props {
+  tab: HelpTabId;
+  color?: 'amber' | 'emerald' | 'sky' | 'purple' | 'rose' | 'cyan' | 'indigo' | 'gold';
+}
+
+const { tab, color = 'amber' } = Astro.props;
+const tasks = HELP_START_TASKS[tab] || [];
+const gridClass = tasks.length === 3 ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1 md:grid-cols-2';
+---
+
+<section
+  class={`adm-box adm-bar-${color} space-y-3`}
+  data-help-start={tab}
+  aria-label="Hướng dẫn bắt đầu nhanh"
+>
+  <div class="adm-sec-bar">
+    <div class="min-w-0">
+      <h2 class="adm-sec-bar-title font-display">
+        🧭 <span class="lang-vi">Bắt&nbsp;đầu từ&nbsp;đâu?</span>
+        <span class="lang-en">Where to start?</span>
+      </h2>
+      <p class="mt-0.5 text-xs text-muted">
+        <span class="lang-vi">Chọn đúng việc bạn đang cần làm, làm theo 2–3 bước bấm là xong — bấm biểu&nbsp;tượng <strong>?</strong> ở mọi con&nbsp;số để xem giải&nbsp;thích.</span>
+        <span class="lang-en">Pick a common task and follow 2–3 quick steps — click any <strong>?</strong> icon for plain explanations.</span>
+      </p>
+    </div>
+
+    <button
+      type="button"
+      data-help-start-toggle
+      aria-expanded="true"
+      class="shrink-0 cursor-pointer rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-bold text-ink transition-colors hover:border-accent"
+    >
+      <span data-help-toggle-open>▲ <span class="lang-vi">Thu gọn</span><span class="lang-en">Collapse</span></span>
+      <span data-help-toggle-closed class="hidden">▼ <span class="lang-vi">Mở hướng dẫn</span><span class="lang-en">Open guide</span></span>
+    </button>
+  </div>
+
+  <div data-help-start-body class={`grid gap-3 ${gridClass}`}>
+    {tasks.map((task) => (
+      <div class="min-w-0 rounded-xl border border-rule/80 bg-paper/85 p-3 sm:p-3.5 space-y-2">
+        <h3 class="text-xs font-extrabold text-ink sm:text-sm leading-snug">
+          {task.icon}{' '}
+          <span class="lang-vi">{task.titleVi}</span>
+          <span class="lang-en">{task.titleEn}</span>
+        </h3>
+
+        {task.answerVi && (
+          <p class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] font-semibold leading-snug text-emerald-200">
+            ✅ <span class="lang-vi">{task.answerVi}</span>
+            <span class="lang-en">{task.answerEn}</span>
+          </p>
+        )}
+
+        <ol class="space-y-1.5 text-xs leading-relaxed text-ink/90">
+          {task.steps.map((st, idx) => (
+            <li class="flex items-start gap-2">
+              <span class="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/20 font-mono text-[10px] font-extrabold text-accent">
+                {idx + 1}
+              </span>
+              <div class="min-w-0 flex-1 space-y-1">
+                <p>
+                  <span class="lang-vi">{st.vi}</span>
+                  <span class="lang-en">{st.en}</span>
+                </p>
+                {st.jumps && st.jumps.length > 0 && (
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {st.jumps.map((j) => (
+                      <button
+                        type="button"
+                        data-help-jump
+                        data-jump-tab={j.tab || ''}
+                        data-jump-group={j.group || ''}
+                        data-jump-rule={j.rule || ''}
+                        data-jump-target={j.target || ''}
+                        class="cursor-pointer rounded-full border border-accent/55 bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent hover:text-paper"
+                      >
+                        <span class="lang-vi">{j.labelVi}</span>
+                        <span class="lang-en">{j.labelEn}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style is:global>
+  /* Đảm bảo tooltip vẽ bằng JS (renderInlineTipHtml) chạy giống hệt AdminTooltip.astro và không tràn 360px */
+  .admin-tip:not(.is-open, :hover, :focus-within) .admin-tip-box {
+    display: none;
+  }
+  .admin-tip.is-open .admin-tip-box {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  @media (max-width: 639px) {
+    .admin-tip .admin-tip-box {
+      width: min(16rem, calc(100vw - 24px));
+      max-width: calc(100vw - 24px);
+    }
+  }
+  .adm-jump-flash {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+    transition: outline-color 300ms ease;
+  }
+</style>
+
+<script>
+  const HELP_STORAGE_KEY = 'itsme-admin-help-start-v1';
+
+  function readCollapsedMap(): Record<string, boolean> {
+    try {
+      const raw = localStorage.getItem(HELP_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeCollapsedMap(map: Record<string, boolean>) {
+    try {
+      localStorage.setItem(HELP_STORAGE_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
+  function bindAdminHelpStart() {
+    const saved = readCollapsedMap();
+
+    document.querySelectorAll<HTMLElement>('[data-help-start]').forEach((box) => {
+      const tab = box.dataset.helpStart || '';
+      const toggleBtn = box.querySelector<HTMLButtonElement>('[data-help-start-toggle]');
+      const body = box.querySelector<HTMLElement>('[data-help-start-body]');
+      const openLbl = box.querySelector<HTMLElement>('[data-help-toggle-open]');
+      const closedLbl = box.querySelector<HTMLElement>('[data-help-toggle-closed]');
+
+      const applyState = (collapsed: boolean) => {
+        body?.classList.toggle('hidden', collapsed);
+        openLbl?.classList.toggle('hidden', collapsed);
+        closedLbl?.classList.toggle('hidden', !collapsed);
+        toggleBtn?.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      };
+
+      applyState(Boolean(saved[tab]));
+
+      if (box.dataset.helpBound === 'true') return;
+      box.dataset.helpBound = 'true';
+
+      toggleBtn?.addEventListener('click', () => {
+        const nextCollapsed = !body?.classList.contains('hidden');
+        applyState(nextCollapsed);
+        const cur = readCollapsedMap();
+        cur[tab] = nextCollapsed;
+        writeCollapsedMap(cur);
+      });
+
+      box.querySelectorAll<HTMLButtonElement>('[data-help-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.dispatchEvent(
+            new CustomEvent('itsme:admin-jump', {
+              detail: {
+                tab: btn.dataset.jumpTab || '',
+                group: btn.dataset.jumpGroup || '',
+                rule: btn.dataset.jumpRule || '',
+                target: btn.dataset.jumpTarget || '',
+              },
+            }),
+          );
+        });
+      });
+    });
+  }
+
+  bindAdminHelpStart();
+  document.addEventListener('astro:page-load', bindAdminHelpStart);
+</script>

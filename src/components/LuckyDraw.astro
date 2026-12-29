@@ -1059,9 +1059,10 @@ const { BASE_URL } = import.meta.env;
             : {},
         storage: data.storage || null,
         studio: data.studio || null,
-        customPrintStudio: (window as any).__ITSME_BLANK_SYNC_LOCK__
-          ? (window as any).__ITSME_LIVE_CONFIG__?.customPrintStudio || data.customPrintStudio || null
-          : data.customPrintStudio || null,
+        customPrintStudio:
+          (window as any).__ITSME_BLANK_SYNC_LOCK__ || (window as any).__ITSME_DISPLAY_SYNC_LOCK__
+            ? (window as any).__ITSME_LIVE_CONFIG__?.customPrintStudio || data.customPrintStudio || null
+            : data.customPrintStudio || null,
         survey: data.survey && typeof data.survey === 'object' ? data.survey : null,
         source: data.source || '',
         bizRules: data.bizRules && typeof data.bizRules === 'object' ? data.bizRules : undefined,

@@ -8,7 +8,7 @@
 import AdminTooltip from '../AdminTooltip.astro';
 import WorkCalAdminLeaveClean from './WorkCalAdminLeaveClean.astro';
 
-const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60';
+const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px]';
 ---
 
 <section id="ws-box" class="adm-box adm-bar-amber w-full max-w-none scroll-mt-32 sm:scroll-mt-20">
@@ -16,11 +16,20 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     <div>
       <h2 class="adm-sec-bar-title">
         📋 Tổng hợp đăng&nbsp;ký&nbsp;nghỉ
-        <AdminTooltip
-          align="left"
-          vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Trang tự nhận đăng ký mới sau khoảng 1 đến 3 phút, không cần bấm gì; dòng mới có nhãn Mới. Bấm Tải lại nếu muốn đọc ngay từ Google. Sửa: đổi ca nghỉ thay nhân sự. Từ chối: bỏ hết ca nghỉ của người đó, có hỏi lại. Người đang có đơn thì bấm Mở đơn để duyệt hoặc từ chối."
-          en="One row per person, including those who have not registered. X marks a shift off next week. One shift off in a day counts as 0 days, two as half a day, all three as one day. New registrations appear by themselves within about 1 to 3 minutes with a New label. Reload reads Google right away. Edit changes the shifts for that person. Reject clears all their shifts off after asking once. People with a request: open it to approve or reject."
-        />
+        <span id="ws-tip-admin">
+          <AdminTooltip
+            align="left"
+            vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Trang tự nhận đăng ký mới sau khoảng 1 đến 3 phút, không cần bấm gì; dòng mới có nhãn Mới. Bấm Tải lại nếu muốn đọc ngay từ Google. Sửa: đổi ca nghỉ thay nhân sự. Từ chối: bỏ hết ca nghỉ của người đó, có hỏi lại. Người đang có đơn thì bấm Mở đơn để duyệt hoặc từ chối."
+            en="One row per person, including those who have not registered. X marks a shift off next week. One shift off in a day counts as 0 days, two as half a day, all three as one day. New registrations appear by themselves within about 1 to 3 minutes with a New label. Reload reads Google right away. Edit changes the shifts for that person. Reject clears all their shifts off after asking once. People with a request: open it to approve or reject."
+          />
+        </span>
+        <span id="ws-tip-staff" hidden>
+          <AdminTooltip
+            align="left"
+            vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Bấm Tải lại nếu muốn đọc ngay từ Google."
+            en="One row per person, including those who have not registered. X marks a shift off next week. One shift off in a day counts as 0 days, two as half a day, all three as one day. Reload reads Google right away."
+          />
+        </span>
       </h2>
       <p id="ws-week" class="text-xs text-muted"></p>
     </div>
@@ -37,7 +46,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <div id="ws-filters" role="group" aria-label="Lọc theo tình trạng đăng ký" class="flex flex-wrap items-center gap-2"></div>
     <label for="ws-role" class="text-xs font-semibold">Chức&nbsp;vụ</label>
-    <select id="ws-role" class="max-w-full rounded-full border border-rule bg-paper px-3 py-1.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-xs"></select>
+    <select id="ws-role" class="max-w-full rounded-full border border-rule bg-paper px-3 py-1.5 text-base text-ink focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:text-xs"></select>
     <AdminTooltip
       align="right"
       vi="Bấm một nhóm để chỉ xem nhóm đó, chọn thêm chức vụ để lọc hẹp hơn. File Excel tải về đúng những người đang hiện. Dấu X cần xem lại: dấu X còn sót từ tuần cũ hoặc không rõ của tuần nào."
@@ -72,17 +81,17 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     <ul id="ws-later" class="space-y-2 text-sm"></ul>
   </div>
 
-  <WorkCalAdminLeaveClean />
+  <div id="ws-clean-wrap" hidden><WorkCalAdminLeaveClean /></div>
 </section>
 
 <script>
   import { trackChanges } from '../../utils/workcal-dirty-guard';
   import { DAY_NAMES, ScheduleError, onSchedule, readLeaves, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
-  import { onStaff, staffState } from '../../utils/workcal/admin-staff';
+  import { onStaff, staffState, type StaffProfile } from '../../utils/workcal/admin-staff';
   import { NOTE_MAX, describe, makeEditor, num, pastDeadline, same, toSaved, type Draft, type Saved } from '../../utils/workcal/leave-editor';
   import { isUnseen, markSeen, orderStamp, weekStamp } from '../../utils/workcal/leave-news';
   import { OPEN_ORDER_EVENT, ORDER_LABELS, SHORT_DAYS, exportLeaves, laterOrders, leaveRows, leaveWeek, statusOf, type LeaveRow, type Raw } from '../../utils/workcal/leave-summary';
-  import { getPage, mergeFresh, plain } from '../../utils/workcal/page-store';
+  import { isAdminMode, isReportReadOnly, manageResult, mergeFresh, plain } from '../../utils/workcal/page-store';
   import { askAgain, button, byId, el, errorText, notice, pillClass, showTime, type Tone } from '../../utils/workcal/ui';
 
   const FILTERS: [id: string, name: string, has: (r: LeaveRow) => boolean][] = [
@@ -111,7 +120,8 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   /** Phần sửa đang bị giữ lại vì đã sang tuần mới hoặc không còn chắc là ai. */
   let held = false;
 
-  const isNew = (code: string) => fresh.has(code);
+  const isNew = (code: string) => isAdminMode() && fresh.has(code);
+  const activeStaff = (now: AdminData) => (staffState().ready ? staffState().active : ((now.active ?? []) as StaffProfile[]));
   const rowOf = (staffId: string, list = rows) => (staffId ? list.find((r) => r.staffId === staffId) : undefined);
   function say(text: string, tone?: Tone) {
     notice(byId('ws-msg'), text, tone);
@@ -163,7 +173,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
         {
           doing: `Đang lưu đăng ký nghỉ của ${name}, có thể mất 5 đến 20 giây. Cứ để cửa sổ này mở.`,
           landed: (now) => {
-            const found = leaveWeek(now) === week ? rowOf(staffId, leaveRows(now, staffState().active)) : undefined;
+            const found = leaveWeek(now) === week ? rowOf(staffId, leaveRows(now, activeStaff(now))) : undefined;
             return Boolean(found && same(found.saved, sent));
           },
         },
@@ -362,10 +372,17 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   }
 
   function actions(r: LeaveRow): HTMLElement[] {
+    if (isReportReadOnly()) return [];
+    const btnCls = `${pillClass} max-sm:min-h-[44px]`;
+    if (!isAdminMode()) {
+      const list = r.order ? [button('Mở đơn', () => openOrderOf(r), btnCls)] : [];
+      list.forEach((b) => (b.disabled = Boolean(busy)));
+      return list;
+    }
     if (!r.staffId || !r.known) return r.why ? [el('p', 'max-w-[18rem] text-xs text-muted', r.why)] : [];
     const list = [
-      button('✏️ Sửa', () => openEdit(r)),
-      ...(r.order ? [button('Mở đơn', () => openOrderOf(r))] : r.count ? [button('✕ Từ\u00a0chối', () => reject(r))] : []),
+      button('✏️ Sửa', () => openEdit(r), btnCls),
+      ...(r.order ? [button('Mở đơn', () => openOrderOf(r), btnCls)] : r.count ? [button('✕ Từ\u00a0chối', () => reject(r), btnCls)] : []),
     ];
     list.forEach((b) => (b.disabled = Boolean(busy)));
     return list;
@@ -406,6 +423,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   });
 
   function drawTable(list: LeaveRow[]) {
+    const showActions = !isReportReadOnly();
     const th = (text: string, span: [cols: number, rows: number], extra = '') => {
       const node = el('th', `border border-rule bg-paper-2 px-1.5 py-1.5 text-xs font-bold ${extra}`, text);
       [node.colSpan, node.rowSpan] = span;
@@ -423,7 +441,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
         th('Số ngày / định mức', [1, 2], 'min-w-[5rem]'),
         th('Ghi chú nguyện vọng', [1, 2], 'min-w-[10rem] text-left'),
         th('Trạng thái', [1, 2], 'min-w-[9rem] text-left'),
-        th('Thao tác', [1, 2], 'min-w-[11rem] text-left'),
+        ...(showActions ? [th('Thao tác', [1, 2], 'min-w-[11rem] text-left')] : []),
       ),
       el('tr', '', ...SHORT_DAYS.flatMap(() => ['S', 'C', 'T'].map((s, i) => th(s, [1, 1], `w-7 !px-0 ${i ? '' : 'border-l-2'}`)))),
     );
@@ -442,7 +460,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
         td('text-center', daysText(r)),
         td('break-words', r.saved.note),
         td('', el('div', 'flex flex-wrap gap-1', ...chips(r))),
-        td('', el('div', 'flex flex-wrap gap-1.5', ...actions(r))),
+        ...(showActions ? [td('', el('div', 'flex flex-wrap gap-1.5', ...actions(r)))] : []),
       );
       line.dataset.person = r.name;
       return line;
@@ -451,6 +469,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   }
 
   const card = (r: LeaveRow) => {
+    const acts = actions(r);
     const node = el(
       'article',
       'min-w-0 space-y-1.5 rounded-xl border border-rule bg-paper p-3',
@@ -458,14 +477,14 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
       el('div', 'flex flex-wrap gap-1', ...chips(r)),
       ...(r.known && r.count ? [el('p', 'break-words text-sm', `Nghỉ ${r.count} ca: ${describe({ shifts: r.saved.shifts, note: '' })}`), el('p', 'text-xs text-muted', `Số ngày / định mức: ${daysText(r)}`)] : []),
       ...(r.saved.note ? [el('p', 'break-words text-sm', `Ghi chú: ${r.saved.note}`)] : []),
-      el('div', 'flex flex-wrap gap-1.5', ...actions(r)),
+      ...(acts.length ? [el('div', 'flex flex-wrap gap-1.5', ...acts)] : []),
     );
     node.dataset.card = r.name;
     return node;
   };
 
   function laterLine(d: Raw) {
-    const open = button('Mở đơn', () => openOrder(String(d.id), d.duyetCode));
+    const open = !isReportReadOnly() ? [button('Mở đơn', () => openOrder(String(d.id), d.duyetCode), `${pillClass} max-sm:min-h-[44px]`)] : [];
     const line = el(
       'li',
       'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-rule bg-paper px-3 py-2',
@@ -474,7 +493,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
       chip(ORDER_LABELS[d.duyetCode] ?? String(d.duyetNhan || ''), TONES[d.duyetCode]),
       ...newMark(orderStamp(d)),
       el('span', 'min-w-0 break-words', [`Tuần ${d.khoaTuan}`, d.loai, d.tomTatCa, d.soNgayText, d.lyDo && `Lý do: ${d.lyDo}`].filter(Boolean).join(' • ')),
-      open,
+      ...open,
     );
     line.dataset.later = String(d.id);
     return line;
@@ -486,7 +505,12 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
 
   function draw() {
     if (!data) return;
-    notice(byId('ws-busy'), busy && `⏳ ${busy}`, 'info');
+    const isAdm = isAdminMode();
+    byId('ws-clean-wrap').hidden = !isAdm;
+    byId('ws-tip-admin').hidden = !isAdm;
+    byId('ws-tip-staff').hidden = isAdm;
+    if (!isAdm && editing) closeEdit();
+    notice(byId('ws-busy'), busy && !isReportReadOnly() ? `⏳ ${busy}` : '', 'info');
     byId('ws-week').textContent = week ? `Tuần tới: ${week}` : 'Chưa rõ tuần đăng ký. Bấm "Tải lại" để đọc từ Google.';
     byId('ws-read').textContent = readNote;
     const reload = byId<HTMLButtonElement>('ws-reload');
@@ -494,7 +518,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     reload.textContent = reading ? '⏳ Đang đọc...' : '🔄 Tải\u00a0lại';
 
     const orders = laterOrders(data);
-    for (const code of [...rows.map((r) => weekStamp(r.raw, week)), ...orders.map(orderStamp)]) if (isUnseen(code)) fresh.add(code);
+    if (isAdm) for (const code of [...rows.map((r) => weekStamp(r.raw, week)), ...orders.map(orderStamp)]) if (isUnseen(code)) fresh.add(code);
 
     const roles = [...new Set(rows.map((r) => r.viTri).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
     if (!roles.includes(role)) role = '';
@@ -509,7 +533,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
       ...FILTERS.flatMap(([id, name, has]) => {
         const count = rows.filter((r) => has(r) && (!role || r.viTri === role)).length;
         if (OPTIONAL.includes(id) && !rows.some(has)) return [];
-        const b = button(`${name} (${count})`, () => ((filter = id), draw()), `${pillClass} aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:text-stone-950`);
+        const b = button(`${name} (${count})`, () => ((filter = id), draw()), `${pillClass} max-sm:min-h-[44px] aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:text-stone-950`);
         b.setAttribute('aria-pressed', String(id === filter));
         b.dataset.filter = id;
         return [b];
@@ -536,7 +560,8 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     if (!data) return;
     const name = FILTERS.find(([id]) => id === filter)![1].replace('🆕 ', '');
     try {
-      exportLeaves(shownRows(), laterOrders(data), week, [name, role].filter(Boolean).join(', '), showTime(getPage().result?.publishedAt));
+      const exportRows = isAdminMode() ? shownRows() : shownRows().map((r) => ({ ...r, phone: '' }));
+      exportLeaves(exportRows, laterOrders(data), week, [name, role].filter(Boolean).join(', '), showTime(manageResult()?.publishedAt));
     } catch {
       say('Trình duyệt chưa tạo được file Excel. Tải lại trang rồi thử lại.');
     }
@@ -561,7 +586,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   function update() {
     if (!data) return;
     week = leaveWeek(data);
-    rows = leaveRows(data, staffState().active);
+    rows = leaveRows(data, activeStaff(data));
     editor.lock(Boolean(busy), saving);
     draw();
     queueMicrotask(syncEdit); // Danh sách nhân sự và đăng ký nghỉ báo đổi nối tiếp nhau: chờ đủ cả hai mới ghép với phần đang sửa
@@ -571,6 +596,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     data = state.data;
     busy = state.busy;
     if (data) return update();
+    byId('ws-clean-wrap').hidden = true;
     rows = [];
     week = role = roleKey = readNote = '';
     filter = 'all';

@@ -8,6 +8,12 @@
 
 import { adIdError } from './pixels';
 import { clearMasked, guardMaskedInput, maskedClass, maskedValue } from './masked-input';
+import {
+  buildKolCommissionExample,
+  renderInlineTipHtml,
+  RULE_EXTRA_TIPS,
+  RULE_GROUP_WHEN_USE,
+} from './admin-help';
 
 export type BizRuleFieldType =
   | 'number'
@@ -256,10 +262,8 @@ export function formatRuleDisplayValue(item: BizRuleAdminItem, val: unknown): st
   return s || 'Trống';
 }
 
-/** Gói đã lên web nhưng Apps Script còn ghi số gói: vẫn coi là đang hoạt động. */
-const SHIPPED_PACKAGES = new Set(['07']);
 function isFutureRule(item: { goi?: string }): boolean {
-  return Boolean(item.goi) && !SHIPPED_PACKAGES.has(String(item.goi));
+  return Boolean(String(item.goi || '').trim());
 }
 
 function validateRuleDraft(
@@ -609,7 +613,50 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
       if (taxFromItem) syncCardMetaDom(taxFromItem);
     }
 
+    if (item.group === 'kol') {
+      updateKolExampleDom();
+    }
+
     syncGlobalDirtyCounters();
+  }
+
+  function getLiveRuleDraft(key: string): unknown {
+    if (drafts.has(key)) return drafts.get(key);
+    const meta = itemsByKey.get(key);
+    if (!meta) return undefined;
+    return meta.value !== undefined && meta.value !== null && meta.value !== '' ? meta.value : meta.def;
+  }
+
+  function renderKolExampleInnerHtml(): string {
+    const ex = buildKolCommissionExample({
+      type: getLiveRuleDraft('kol.type'),
+      percent: getLiveRuleDraft('kol.percent'),
+      perShirt: getLiveRuleDraft('kol.perShirt'),
+      tiers: getLiveRuleDraft('kol.tiers'),
+      tierMode: getLiveRuleDraft('kol.tierMode'),
+      minOrder: getLiveRuleDraft('kol.minOrder'),
+      maxPerOrder: getLiveRuleDraft('kol.maxPerOrder'),
+      holdDays: getLiveRuleDraft('kol.holdDays'),
+    });
+    const exTip = renderInlineTipHtml(
+      {
+        vi: 'Ví dụ tính tự động theo đúng con số bạn đang chọn bên dưới (đổi số là đổi theo ngay, chưa cần bấm Lưu). Giúp bạn ước chừng tiền trả KOL trước khi chốt. Thấy hợp túi tiền thì bấm Lưu thay đổi.',
+        en: 'Live payout preview using your current edits below (updates instantly before saving). Helps check KOL costs before committing. Click Save changes once satisfied.',
+      },
+      { align: 'left' },
+    );
+    return `
+      <p class="font-bold text-amber-200">
+        🧮 Ví dụ tiền thật (tính theo số đang chọn): ${exTip}
+      </p>
+      <p class="font-semibold text-ink">${esc(ex.headline)}</p>
+      <p class="text-[11px] text-muted">${esc(ex.detail)}</p>
+    `;
+  }
+
+  function updateKolExampleDom() {
+    const box = document.getElementById('biz-rules-kol-example');
+    if (box) box.innerHTML = renderKolExampleInnerHtml();
   }
 
   function renderFieldControlHtml(item: BizRuleAdminItem): string {
@@ -924,6 +971,8 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
     const check = validateRuleDraft(item, item.type === 'secret' ? '' : drafts.get(item.key), drafts);
     const wideCard = item.type === 'tiers' || item.type === 'list' || item.type === 'multiselect';
     const defText = item.type === 'secret' ? 'Trống' : formatRuleDisplayValue(item, item.def);
+    const extraTip = RULE_EXTRA_TIPS[item.key];
+    const extraTipHtml = extraTip ? renderInlineTipHtml(extraTip, { align: 'left' }) : '';
 
     const appliesTone =
       item.applies === 'Đơn mới'
@@ -947,10 +996,9 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
           <div class="flex flex-wrap items-start justify-between gap-1.5">
             <div class="min-w-0 space-y-0.5">
               <div class="flex flex-wrap items-center gap-1.5">
-                <h3 class="text-xs font-extrabold text-ink sm:text-sm">${esc(item.label)}</h3>
+                <h3 class="text-xs font-extrabold text-ink sm:text-sm">${esc(item.label)}${extraTipHtml}</h3>
                 <span data-rule-dirty-pill class="${dirty ? '' : 'hidden'} rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-stone-950">Đang sửa</span>
               </div>
-              <p class="font-mono text-[10.5px] text-muted/80">${esc(item.key)}${item.pub ? ' • công khai web' : ' • nội bộ'}</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-1">
@@ -959,7 +1007,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
               </span>
               ${
                 isFuture
-                  ? `<span class="rounded-full border border-rule bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-muted">⏳ Sẽ hoạt động sau gói ${esc(item.goi)}</span>`
+                  ? '<span class="rounded-full border border-rule bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-muted">⏳ Sắp hoạt động</span>'
                   : '<span class="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300">🟢 Đang hoạt động</span>'
               }
             </div>
@@ -1331,6 +1379,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
       const isExpanded = Boolean(qNorm || onlyDirty || openGroups.has(grp.id));
       const gDirtyCount = groupItems.filter((it) => isItemDirty(it)).length;
       const activeNowCount = groupItems.filter((it) => !isFutureRule(it)).length;
+      const whenUse = RULE_GROUP_WHEN_USE[grp.id];
 
       groupBlocks.push(`
         <section class="adm-box adm-bar-${barColor} space-y-4" data-rule-group-box="${esc(grp.id)}">
@@ -1366,11 +1415,38 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
 
           <div data-group-body="${esc(grp.id)}" class="${isExpanded ? 'space-y-4' : 'hidden'}">
             ${
+              whenUse
+                ? `<p class="rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-xs leading-relaxed text-ink">
+                    <span class="lang-vi">🧭 <strong>${esc(whenUse.vi.slice(0, 17))}</strong>${esc(whenUse.vi.slice(17))}</span>
+                    <span class="lang-en">🧭 ${esc(whenUse.en)}</span>
+                  </p>`
+                : ''
+            }
+            ${
+              grp.id === 'kol'
+                ? `<div id="biz-rules-kol-example" class="rounded-xl border border-amber-400/55 bg-amber-400/12 px-3.5 py-2.5 space-y-1 text-xs leading-relaxed">${renderKolExampleInnerHtml()}</div>`
+                : ''
+            }
+            ${
               grp.note
                 ? `<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">💡 ${esc(grp.note)}</p>`
                 : ''
             }
-            ${grp.id === 'ads' ? '<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">💡 Số trên Google Analytics sẽ khác số ở Tab Thống kê vì hai bên đếm theo cách riêng.</p>' : ''}
+            ${
+              grp.id === 'ads'
+                ? '<p class="rounded-xl border border-amber-400/45 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">🗓️ <strong>Quảng cáo để sau Tết:</strong> Meta, TikTok và Clarity đang giữ <strong>Tắt</strong> đến sau Tết theo kế hoạch của shop (khi nào chạy mới dán mã và bật). Số trên Google Analytics sẽ khác số ở Tab Thống kê vì hai bên đếm theo cách riêng.</p>'
+                : ''
+            }
+            ${
+              grp.id === 'kol'
+                ? '<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">🤝 Thêm hoặc sửa đối tác KOL, chép link giới thiệu <code>/r/&lt;mã&gt;</code> ở tab <strong>🤝 KOL &amp; Khung nổi</strong>.</p>'
+                : ''
+            }
+            ${
+              grp.id === 'market'
+                ? '<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">🛍️ Link Shopee / TikTok theo từng mẫu áo nhập ở tab <strong>🖼️ Thay ảnh &amp; App PC</strong>; còn đối tác KOL và khung ảnh nổi góc web ở tab <strong>🤝 KOL &amp; Khung nổi</strong>.</p>'
+                : ''
+            }
             <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
               ${visibleItems.map((it) => renderRuleCardHtml(it)).join('')}
             </div>
@@ -1687,6 +1763,42 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
     if (changes && changes.length > 0) void executeSave(changes);
   });
 
+  function focusTarget(opts: { groupId?: string; ruleKey?: string }) {
+    const ruleKey = String(opts?.ruleKey || '').trim();
+    const resolvedGroup = String(opts?.groupId || '').trim() || (ruleKey ? itemsByKey.get(ruleKey)?.group || '' : '');
+    let needRender = false;
+    if (onlyDirty) {
+      onlyDirty = false;
+      filterDirtyBtn?.setAttribute('aria-pressed', 'false');
+      filterDirtyBtn?.classList.remove('border-amber-400', 'text-amber-300');
+      needRender = true;
+    }
+    if (searchInput && searchInput.value.trim()) {
+      searchInput.value = '';
+      needRender = true;
+    }
+    if (resolvedGroup && !openGroups.has(resolvedGroup)) {
+      openGroups.add(resolvedGroup);
+      needRender = true;
+    }
+    if (needRender) renderGroups();
+
+    window.setTimeout(() => {
+      const escCss = (s: string) =>
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? CSS.escape(s)
+          : s.replace(/[^a-zA-Z0-9_.-]/g, '\\$&');
+      const cardEl = ruleKey ? groupsWrap?.querySelector<HTMLElement>(`[data-rule-card="${escCss(ruleKey)}"]`) : null;
+      const groupEl = resolvedGroup ? groupsWrap?.querySelector<HTMLElement>(`[data-rule-group-box="${escCss(resolvedGroup)}"]`) : null;
+      const targetEl = cardEl || groupEl || document.getElementById('biz-rules-root');
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: cardEl ? 'center' : 'start' });
+        targetEl.classList.add('adm-jump-flash');
+        window.setTimeout(() => targetEl.classList.remove('adm-jump-flash'), 1800);
+      }
+    }, 50);
+  }
+
   return {
     render(nextRulesAdmin?: BizRulesAdminPayload | null) {
       applyServerPayload(nextRulesAdmin);
@@ -1694,5 +1806,6 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
     hasUnsavedChanges(): boolean {
       return getDirtyKeys().length > 0;
     },
+    focusTarget,
   };
 }

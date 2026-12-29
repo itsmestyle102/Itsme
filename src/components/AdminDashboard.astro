@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
+import AdminHelpStart from './AdminHelpStart.astro';
 import AdminHiddenDesigns from './AdminHiddenDesigns.astro';
 import AdminKolPanel from './AdminKolPanel.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
@@ -18,6 +19,7 @@ import {
 import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 import { STYLE_GROUPS } from '../data/styles';
 import { maskedClass } from '../utils/masked-input';
+import { INSIGHTS_TIPS as SSR_INSIGHTS_TIPS, renderInlineTipHtml as renderSsrTipHtml } from '../utils/admin-help';
 import { sortGalleryNewestFirst } from '../utils/sort';
 import { withBase, resolveInitialImage } from '../utils/url';
 
@@ -455,8 +457,8 @@ const catalogItems = sortGalleryNewestFirst(
             <button type="button" data-adm-tab="marketing" title="Sửa Banner khuyến mãi, quản lý Bộ từ khóa SEO 3 cấp quốc tế, Zalo/Messenger, Flash Sale & Từ đồng nghĩa" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
               📣 <span class="lang-vi">Marketing &amp; SEO</span><span class="lang-en">Marketing &amp; SEO</span>
             </button>
-            <button type="button" data-adm-tab="promos" title="Đăng ảnh/video nổi góc màn hình gắn link Shopee, TikTok, KOL Affiliate kèm bộ đếm click thật" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
-              🛍️ <span class="lang-vi">Link KOL / Shopee</span><span class="lang-en">KOL &amp; Affiliate</span>
+            <button type="button" data-adm-tab="promos" title="1) Quản lý đối tác KOL, link /r/<mã> & hoa hồng; 2) Khung ảnh/video nổi góc web (Shopee, TikTok, quảng bá chéo). Link Shopee/TikTok của từng mẫu áo nằm ở Tab Thay ảnh & App PC." class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+              🤝 <span class="lang-vi">KOL &amp; Khung nổi</span><span class="lang-en">KOL &amp; Corner Ads</span>
               <span id="adm-tab-promo-count" class="ml-1 rounded-full bg-paper/80 px-1.5 py-0.2 text-[10px]">0</span>
             </button>
             <button type="button" data-adm-tab="pinned" title="Sắp xếp mẫu áo và hình in 2D ưu tiên lên đầu trang, hoặc đẩy âm thầm lùi về nhóm sau cùng (khách không thấy nhãn nào)" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
@@ -2766,78 +2768,115 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </form>
 
-      <!-- ==================== TAB 3B: FLOATING AFFILIATE / KOL / SHOPEE / TIKTOK (SHEET 07) ==================== -->
+      <!-- ==================== TAB 3B: FLOATING AFFILIATE / KOL / SHOPEE / TIKTOK (SHEET 07 & 21) ==================== -->
       <div data-adm-panel="promos" class="hidden space-y-8">
-        <AdminKolPanel />
-        <div class="rounded-xl border border-accent/35 bg-accent/8 px-4 py-3 text-xs leading-relaxed text-muted space-y-1.5">
-          <p class="font-bold text-ink">💡 Công dụng &amp; Cách hiển thị của Tab "Link KOL / Shopee":</p>
+        <AdminHelpStart tab="promos" color="amber" />
+        <div class="adm-strip adm-bar-sky text-xs leading-relaxed text-muted space-y-1">
+          <p class="font-bold text-ink">🧭 Phân&nbsp;biệt nhanh 3 chỗ KOL &amp;&nbsp;Shopee trên trang quản&nbsp;trị:</p>
           <ul class="list-disc pl-5 space-y-0.5">
-            <li><strong class="text-ink">Hiển thị như thế nào trên Website?</strong> Khi bật lên, Website sẽ hiện 1 <strong>khung ảnh/video nhỏ xinh trôi nổi ở góc màn hình</strong> (trên PC hiện khung cửa sổ mini có ảnh/video + nhãn màu Shopee/TikTok/KOL + nút <em>"Xem ngay ↗"</em>; trên điện thoại tự thu thành nút bong bóng <em>"Ưu đãi"</em> gọn gàng không che áo). Nếu bật nhiều link, khung sẽ tự xoay vòng mỗi 7,5 giây!</li>
-            <li><strong class="text-ink">Dùng để làm gì?</strong> Gắn link <strong>Shopee / TikTok Shop</strong> của chính shop ITSME để khách đặt nhanh, hoặc gắn link <strong>Affiliate / sản phẩm của KOL đối tác</strong> kiếm hoa hồng chéo. Mỗi lần khách bấm vào, hệ thống <strong>tự động cộng +1 lượt click</strong> vào Sheet 07 để bạn dễ đối soát!</li>
-            <li><strong class="text-ink">3 bước dùng siêu dễ (không cần biết IT):</strong> <strong>Bước 1:</strong> Bấm <em>📤 Tải ảnh/video từ máy</em> (hoặc <em>+ Thêm link mới</em>) → <strong>Bước 2:</strong> Dán <em>Link bán hàng Shopee / TikTok / KOL</em> &amp; điền Tiêu đề → <strong>Bước 3:</strong> Tích <em>Hiển thị nổi</em> rồi bấm <em>💾 Lưu tất cả</em>!</li>
+            <li><strong class="text-ink">1. Đối tác KOL &amp; Hoa hồng (ngay khung số 1 bên dưới — Sheet 21):</strong> Thêm/sửa KOL, lấy link <code>/r/&lt;mã&gt;</code> gửi KOL và xem lượt bấm / đơn / hoa hồng.</li>
+            <li><strong class="text-ink">2. Khung ảnh/video nổi góc web (khung số 2 bên dưới — Sheet 07):</strong> Cửa sổ nhỏ nổi ở góc màn hình dẫn khách sang Shopee, TikTok hoặc ưu đãi quảng bá chéo.</li>
+            <li><strong class="text-ink">3. Link Shopee / TikTok theo từng mẫu áo (ở Tab 🖼️ Thay ảnh &amp; App PC — Sheet 25):</strong> Gắn nút mua sàn trên trang chi tiết từng mẫu áo và mã giảm Shopee riêng theo KOL.</li>
           </ul>
         </div>
+        <AdminKolPanel />
         <div class="adm-box adm-bar-purple bg-paper-2/80 space-y-4">
           <div class="adm-sec-bar">
             <div>
               <h2 class="adm-sec-bar-title">
-                🛍️ <span class="lang-vi">Quản lý Ảnh / Video nổi góc màn hình (Link KOL, Shopee, TikTok, Affiliate)</span>
-                <span class="lang-en">Floating Corner Media Links (KOL, Shopee, TikTok, Affiliate)</span>
+                🪟 <span class="lang-vi">2. Khung ảnh / video nổi góc màn hình (Sheet&nbsp;07)</span>
+                <span class="lang-en">2. Floating Corner Media Dock (Sheet&nbsp;07)</span>
                 <AdminTooltip
-                  vi="Tải trực tiếp ảnh/video ngắn từ máy lên Cloudflare R2, hoặc quét từ folder Add-Link-pic-video trên Drive/PC, dán link bán hàng Shopee/TikTok/KOL và bật 'Hiển thị nổi' → khách bấm vào là mở link & tự đếm lượt click thật!"
-                  en="Upload promo images/videos directly or scan Add-Link-pic-video, attach Shopee/TikTok/KOL links and toggle ON to float them at the corner of your site with automatic click tracking!"
+                  align="left"
+                  vi="Cửa sổ ảnh/video nhỏ nổi ở góc web để dẫn khách sang Shopee, TikTok hoặc trang ưu đãi (tự đếm lượt hiện và lượt bấm). Bật nhiều thẻ thì web tự xoay vòng; tắt khi hết đợt sale cho thoáng màn hình. Khác với danh sách KOL (khung 1) và link từng mẫu áo (Tab Thay ảnh & App PC)."
+                  en="Floating corner image/video card sending visitors to Shopee, TikTok, or promos with live view & click tracking. Multiple active cards rotate automatically; turn off after sales end."
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ 2 chiều với Sheet <code>07. Affiliate &amp; KOL | Link Quảng Bá</code> &amp; Cloudflare Edge — tự đếm lượt click thật để đối soát với KOL!</span>
-                <span class="lang-en">Synced with Sheet <code>07. Affiliate &amp; KOL</code> &amp; Cloudflare Edge — live click tracking included!</span>
+                <span class="lang-vi">Hiển thị cửa&nbsp;sổ nổi ở góc website (tự xoay vòng nếu bật nhiều mục) — đồng&nbsp;bộ Sheet <code>07. Affiliate &amp; KOL</code> &amp; tự đếm lượt bấm.</span>
+                <span class="lang-en">Floating corner promo card synced with Sheet <code>07. Affiliate &amp; KOL</code> with live click tracking.</span>
               </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <button
-                id="promo-direct-upload-btn"
-                type="button"
-                title="Chọn 1 ảnh (PNG/JPG/WebP) hoặc video ngắn (MP4/WebM dưới 6MB) từ máy tính/điện thoại để tải thẳng lên làm khung quảng bá mới ngay lập tức!"
-                class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/18 px-3.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/30"
-              >
-                📤 <span class="lang-vi">Tải ảnh / video từ máy</span><span class="lang-en">Upload Media</span>
-              </button>
+              <span class="inline-flex items-center">
+                <button
+                  id="promo-direct-upload-btn"
+                  type="button"
+                  title="Chọn 1 ảnh (PNG/JPG/WebP) hoặc video ngắn (MP4/WebM dưới 6MB) từ máy tính/điện thoại để tải thẳng lên làm khung quảng bá mới ngay lập tức!"
+                  class="cursor-pointer rounded-full border border-amber-400/60 bg-amber-400/18 px-3.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/30"
+                >
+                  📤 <span class="lang-vi">Tải ảnh / video từ máy</span><span class="lang-en">Upload Media</span>
+                </button>
+                <AdminTooltip
+                  align="center"
+                  vi="Chọn 1 ảnh hoặc video ngắn (dưới 6MB) từ máy tính/điện thoại để tự tạo ngay 1 thẻ khung nổi mới. Ảnh rõ nét, ít chữ giúp khách bấm nhiều hơn. Tải xong dán link bán hàng đích rồi bấm Lưu ở cuối khung."
+                  en="Upload an image or short video (<6MB) to create a new floating card immediately. Clean visuals earn more clicks. Paste your destination link and Save below."
+                />
+              </span>
               <input id="promo-direct-upload-input" type="file" accept="image/*,video/mp4,video/webm" class="hidden" />
-              <button
-                id="promo-scan-drive-btn"
-                type="button"
-                title="Quét thư mục Add-Link-pic-video trên Google Drive để tự thêm các file ảnh/video bạn vừa thả vào Drive"
-                class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
-              >
-                ☁️ <span class="lang-vi">Quét Drive Add-Link</span><span class="lang-en">Scan Drive Folder</span>
-              </button>
-              <a
-                id="promo-open-drive-link"
-                href="#"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Mở thư mục Add-Link-pic-video trên Google Drive để quản lý file ảnh/video quảng bá"
-                class="inline-flex items-center rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-accent"
-              >
-                📂 <span class="lang-vi">Mở Drive</span><span class="lang-en">Open Drive</span> ↗
-              </a>
-              <button
-                type="button"
-                data-trigger-pc="sync_promos"
-                title="Gửi lệnh cho App PC ITSME-Manager.exe quét thư mục Add-Link-pic-video trên máy tính shop và tải lên"
-                class="cursor-pointer rounded-full border border-accent/50 bg-accent/12 px-3.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent/25"
-              >
-                💻 <span class="lang-vi">Tải từ PC Add-Link</span><span class="lang-en">Sync PC Folder</span>
-              </button>
-              <button
-                id="promo-add-row-btn"
-                type="button"
-                title="Tạo 1 thẻ Link KOL / Shopee mới để điền tiêu đề, dán link hoặc tải ảnh trực tiếp"
-                class="cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-paper hover:opacity-90"
-              >
-                + <span class="lang-vi">Thêm link mới</span><span class="lang-en">Add Promo Link</span>
-              </button>
+              <span class="inline-flex items-center">
+                <button
+                  id="promo-scan-drive-btn"
+                  type="button"
+                  title="Quét thư mục Add-Link-pic-video trên Google Drive để tự thêm các file ảnh/video bạn vừa thả vào Drive"
+                  class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  ☁️ <span class="lang-vi">Quét Drive Add-Link</span><span class="lang-en">Scan Drive Folder</span>
+                </button>
+                <AdminTooltip
+                  align="center"
+                  vi="Tự quét thư mục Add-Link-pic-video trên Google Drive để nạp nhanh ảnh/video bạn vừa thả vào. Dùng khi muốn thêm nhiều ảnh một lúc thay vì tải từng cái. Quét xong điền link đích rồi bấm Lưu."
+                  en="Scans your Add-Link-pic-video Google Drive folder to import newly added media in bulk. Fill destination links and Save afterward."
+                />
+              </span>
+              <span class="inline-flex items-center">
+                <a
+                  id="promo-open-drive-link"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Mở thư mục Add-Link-pic-video trên Google Drive để quản lý file ảnh/video quảng bá"
+                  class="inline-flex items-center rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-accent"
+                >
+                  📂 <span class="lang-vi">Mở Drive</span><span class="lang-en">Open Drive</span> ↗
+                </a>
+                <AdminTooltip
+                  align="center"
+                  vi="Mở thẳng thư mục chứa ảnh và video khung nổi trên Google Drive trong tab mới. Tiện kiểm tra hoặc dọn bớt file cũ cho gọn. Thả file mới vào đó rồi bấm Quét Drive Add-Link."
+                  en="Opens the promo media folder on Google Drive in a new tab. Useful for organizing or cleaning old files before clicking Scan Drive."
+                />
+              </span>
+              <span class="inline-flex items-center">
+                <button
+                  type="button"
+                  data-trigger-pc="sync_promos"
+                  title="Gửi lệnh cho App PC ITSME-Manager.exe quét thư mục Add-Link-pic-video trên máy tính shop và tải lên"
+                  class="cursor-pointer rounded-full border border-accent/50 bg-accent/12 px-3.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent/25"
+                >
+                  💻 <span class="lang-vi">Tải từ PC Add-Link</span><span class="lang-en">Sync PC Folder</span>
+                </button>
+                <AdminTooltip
+                  align="right"
+                  vi="Gửi lệnh để phần mềm trên máy tính shop tự tải thư mục Add-Link-pic-video lên web. Dùng khi máy tính shop đang mở App ITSME-Manager. Nếu đang dùng điện thoại thì bấm nút Tải ảnh/video từ máy bên trái nhanh hơn."
+                  en="Tells the shop PC app to upload its Add-Link-pic-video folder. Use when the PC app is running; on phones, use Upload Media instead."
+                />
+              </span>
+              <span class="inline-flex items-center">
+                <button
+                  id="promo-add-row-btn"
+                  type="button"
+                  title="Tạo 1 thẻ Link KOL / Shopee mới để điền tiêu đề, dán link hoặc tải ảnh trực tiếp"
+                  class="cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-paper hover:opacity-90"
+                >
+                  + <span class="lang-vi">Thêm link mới</span><span class="lang-en">Add Promo Link</span>
+                </button>
+                <AdminTooltip
+                  align="right"
+                  vi="Tạo thêm 1 thẻ trống bên dưới để bạn tự điền tiêu đề, ảnh/video và link bán hàng. Cần điền đủ ảnh, link đích và tích Hiển thị nổi thì thẻ mới lên web. Xong bấm Lưu ở cuối khung."
+                  en="Adds a blank promo card below to enter title, media, and target link. Needs media, target URL, and Show checked to go live. Save at the bottom."
+                />
+              </span>
             </div>
           </div>
 
@@ -2848,8 +2887,9 @@ const catalogItems = sortGalleryNewestFirst(
                 👁️ <span class="lang-vi">Xem trước hình thức hiển thị nổi ở góc Website:</span>
                 <span class="lang-en">Live Website Corner Dock Preview:</span>
                 <AdminTooltip
-                  vi="Đây là hình ảnh mô phỏng đúng kích thước thật của khung ảnh/video nổi mà khách sẽ nhìn thấy ở góc màn hình khi truy cập itsme.style."
-                  en="Exact real-size preview of the floating promo dock visitors will see at the corner of itsme.style."
+                  align="left"
+                  vi="Hiển thị đúng hình dáng khung nổi mà khách sẽ thấy ở góc màn hình khi vào web. Nếu ô này báo chưa có link nào bật nghĩa là khách chưa thấy thẻ nào. Kiểm tra chữ và ảnh ở đây cho gọn đẹp trước khi bấm Lưu."
+                  en="Shows the exact corner card visitors will see on the storefront. Empty means no card is currently live. Verify layout and copy here before saving."
                 />
               </p>
               <span id="promo-preview-meta" class="text-[11px] text-muted">Chưa có link nào đang bật</span>
@@ -2863,30 +2903,45 @@ const catalogItems = sortGalleryNewestFirst(
             <p class="text-[11px] text-muted">
               💡 Link chỉ hiện trên Website khi đồng thời: <strong>✅ Đã tích "Hiển thị nổi"</strong> + <strong>🖼️ Có ảnh/video</strong> + <strong>🔗 Có link bán hàng đích</strong> + <strong>📅 Trong lịch &amp; đúng trang</strong>.
             </p>
-            <button
-              id="promo-save-btn"
-              type="button"
-              class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90"
-            >
-              💾 <span class="lang-vi">Lưu tất cả Link Quảng Bá &amp; KOL</span><span class="lang-en">Save All Promo Links</span>
-            </button>
+            <span class="inline-flex items-center">
+              <button
+                id="promo-save-btn"
+                type="button"
+                class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90"
+              >
+                💾 <span class="lang-vi">Lưu tất cả Link Quảng Bá &amp; KOL</span><span class="lang-en">Save All Promo Links</span>
+              </button>
+              <AdminTooltip
+                align="right"
+                vi="Ghi toàn bộ danh sách khung nổi lên Google Sheet 07 và đẩy ngay ra website (giữ nguyên số lượt hiện và lượt bấm đã đếm). Nếu quên bấm nút này thì mọi thay đổi ở khung 2 sẽ chưa lên web. Bấm xong đợi thông báo xanh là hoàn tất."
+                en="Saves all floating cards to Sheet 07 and publishes live (preserving view & click counts). Changes won't appear on the site until you click Save."
+              />
+            </span>
           </div>
         </div>
       </div>
 
       <!-- ==================== TAB 3C: SMART ANALYTICS, AI MARKETING COACH & UTM BUILDER (SHEET 08) ==================== -->
       <div data-adm-panel="insights" class="hidden space-y-8">
+        <AdminHelpStart tab="insights" color="amber" />
         <div class="adm-strip adm-bar-sky flex flex-wrap items-center justify-between gap-3 text-xs leading-relaxed text-muted">
           <div class="min-w-0 flex-1">
-            <strong class="text-ink">💡 Tab Thống kê &amp; AI dùng để làm gì?</strong> Xem số lượt khách vào Web, mẫu áo nào đang HOT được hỏi Zalo nhiều nhất, từ khóa nào khách tìm mà shop chưa có mẫu (ý tưởng làm mẫu mới!), và công cụ tạo link UTM đo hiệu quả đăng bài TikTok/Facebook. Đồng bộ với <strong>Sheet 08 &amp; Sheet 22</strong>.
+            <strong class="text-ink">💡 Tab Thống kê &amp; AI dùng để làm gì?</strong> Xem số lượt khách vào Web, mẫu áo nào đang HOT được hỏi Zalo nhiều nhất, từ khóa nào khách tìm mà shop chưa có mẫu (ý tưởng làm mẫu mới!), và công cụ tạo link đo nguồn (UTM) xem hiệu quả đăng bài TikTok/Facebook. Đồng bộ với <strong>Sheet 08 &amp; Sheet 22</strong>.
           </div>
-          <button
-            id="an-pull-stats-btn"
-            type="button"
-            class="shrink-0 cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            🔄 <span class="lang-vi">Lấy số liệu ngay</span><span class="lang-en">Pull stats now</span>
-          </button>
+          <span class="inline-flex shrink-0 items-center">
+            <button
+              id="an-pull-stats-btn"
+              type="button"
+              class="shrink-0 cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              🔄 <span class="lang-vi">Lấy số liệu ngay</span><span class="lang-en">Pull stats now</span>
+            </button>
+            <AdminTooltip
+              align="right"
+              vi="Kéo ngay lượt khách mới nhất từ web về bảng mà không phải đợi lịch tự cập nhật (mặc định 10 phút/lần). Số vừa nhích lên là đang có khách ghé thật; không đổi nghĩa là chưa có thêm lượt mới. Bấm nút này mỗi khi vừa đăng bài và muốn xem kết quả liền."
+              en="Pulls the latest web traffic immediately instead of waiting for the 10-minute auto-sync. Rising numbers mean active visitors right now. Click anytime after publishing a post."
+            />
+          </span>
         </div>
 
         <!-- BỘ LỌC THỜI GIAN, BIỂU ĐỒ THEO NGÀY, PHỄU CHUYỂN ĐỔI, NGUỒN KHÁCH & 4 GỢI Ý (GÓI 05 — SHEET 22 & 20) -->
@@ -2896,51 +2951,72 @@ const catalogItems = sortGalleryNewestFirst(
               <h2 class="adm-sec-bar-title">
                 📅 <span class="lang-vi">Phễu chuyển đổi, Nguồn khách &amp; Gợi ý theo thời gian</span>
                 <span class="lang-en">Time-Range Funnel, Traffic Sources &amp; Actionable Insights</span>
+                <AdminTooltip
+                  align="left"
+                  vi="Tổng hợp hành trình khách (phễu), tỷ lệ chuyển đổi (phần trăm khách đi tiếp sang bước mua), nguồn khách và doanh thu hoàn thành theo từng ngày từ Sheet 22. Số cao đều nghĩa là kênh bán đang khỏe; tụt mạnh ở bước nào là điểm cần sửa. Chọn 7, 30, 90 ngày hoặc so Tháng này với Tháng trước để theo dõi."
+                  en="Shows daily shopper journey (funnel), conversion rates, traffic sources, and completed revenue from Sheet 22. Spot drops at each step and compare 7d/30d/90d or monthly ranges."
+                />
               </h2>
               <p id="an-range-period-note" class="mt-0.5 text-xs text-muted">Chưa có số liệu</p>
             </div>
-            <div
-              id="an-range-tabs"
-              role="tablist"
-              aria-label="Chọn khoảng thời gian thống kê"
-              class="flex flex-wrap items-center gap-1.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected="true"
-                data-an-range="7d"
-                class="cursor-pointer rounded-xl border border-accent bg-accent px-3 py-1.5 text-xs font-extrabold text-paper shadow transition-all"
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div
+                id="an-range-tabs"
+                role="tablist"
+                aria-label="Chọn khoảng thời gian thống kê"
+                class="flex flex-wrap items-center gap-1.5"
               >
-                <span class="lang-vi">7 ngày</span><span class="lang-en">7 days</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected="false"
-                data-an-range="30d"
-                class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
-              >
-                <span class="lang-vi">30 ngày</span><span class="lang-en">30 days</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected="false"
-                data-an-range="thisMonth"
-                class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
-              >
-                <span class="lang-vi">Tháng này</span><span class="lang-en">This month</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected="false"
-                data-an-range="lastMonth"
-                class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
-              >
-                <span class="lang-vi">Tháng trước</span><span class="lang-en">Last month</span>
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-an-range="7d"
+                  class="cursor-pointer rounded-xl border border-accent bg-accent px-3 py-1.5 text-xs font-extrabold text-paper shadow transition-all"
+                >
+                  <span class="lang-vi">7 ngày</span><span class="lang-en">7 days</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-an-range="30d"
+                  class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+                >
+                  <span class="lang-vi">30 ngày</span><span class="lang-en">30 days</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-an-range="90d"
+                  class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+                >
+                  <span class="lang-vi">90 ngày</span><span class="lang-en">90 days</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-an-range="thisMonth"
+                  class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+                >
+                  <span class="lang-vi">Tháng này</span><span class="lang-en">This month</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-an-range="lastMonth"
+                  class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+                >
+                  <span class="lang-vi">Tháng trước</span><span class="lang-en">Last month</span>
+                </button>
+              </div>
+              <AdminTooltip
+                align="right"
+                vi="Đổi khoảng ngày cho biểu đồ, phễu, doanh thu và bảng nguồn khách bên dưới. 7 ngày hợp để kiểm tra bài vừa đăng; 30–90 ngày cho thấy xu hướng dài hạn. So Tháng này với Tháng trước để biết shop đang tăng hay chậm lại."
+                en="Switches the date range for the chart, funnel, revenue, and sources below. Use 7 days for recent posts and 30–90 days or month comparison for broader trends."
+              />
             </div>
           </div>
 
@@ -2956,6 +3032,11 @@ const catalogItems = sortGalleryNewestFirst(
                 <h3 class="adm-sec-bar-title">
                   📊 <span class="lang-vi">Biểu đồ theo ngày</span>
                   <span class="lang-en">Daily Visits &amp; Purchase Intent</span>
+                  <AdminTooltip
+                    align="left"
+                    vi="Cột xanh là số lượt khách thật vào web mỗi ngày, cột vàng là số lượt bấm Zalo, sang sàn, khung nổi hoặc gửi đặt áo. Cột xanh cao mà cột vàng thấp là khách chỉ xem lướt; cả hai cùng cao là ngày kéo khách rất tốt. Chạm từng cột để xem chi tiết ngày đó và nhớ lại bài đã đăng."
+                    en="Blue bars are daily real visits; amber bars are purchase-intent clicks. Tall blue with low amber means browsing without buying; both tall means great days. Tap any bar to inspect details."
+                  />
                 </h3>
               </div>
               <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted">
@@ -2975,17 +3056,27 @@ const catalogItems = sortGalleryNewestFirst(
                 <h3 class="adm-sec-bar-title">
                   🎯 <span class="lang-vi">Phễu chuyển đổi &amp; Doanh thu</span>
                   <span class="lang-en">Conversion Funnel &amp; Revenue</span>
+                  <AdminTooltip
+                    align="left"
+                    vi="Phễu là hành trình 5 bước từ vào web → xem mẫu → lưu tim/3D → bấm mua → đơn xong; số % là tỷ lệ chuyển đổi (phần trăm khách bước tiếp). Bước nào tụt phần trăm mạnh nghĩa là khách đang dừng ở đó. Tập trung sửa ảnh, mô tả hoặc phản hồi Zalo tại bước tụt mạnh nhất."
+                    en="A funnel tracks the 5 shopper steps from visit to completed order; percentages show conversion rates. Sharp drops show where shoppers hesitate. Improve photos, copy, or replies at that step."
+                  />
                 </h3>
               </div>
               <div id="an-range-funnel" class="space-y-2.5 text-xs"></div>
               <div id="an-range-revenue-box" class="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3"></div>
             </div>
 
-            <div class="adm-sub adm-bar-purple space-y-3">
+            <div id="an-range-sources-box" class="adm-sub adm-bar-purple space-y-3">
               <div class="adm-sec-bar">
                 <h3 class="adm-sec-bar-title">
                   🌐 <span class="lang-vi">Bảng Nguồn khách</span>
                   <span class="lang-en">Traffic Sources &amp; Purchase Intent</span>
+                  <AdminTooltip
+                    align="left"
+                    vi="Thống kê khách đến từ kênh nào (Facebook, TikTok, Zalo, Google, link KOL, link gắn đuôi đo nguồn UTM hay vào thẳng) và trình duyệt nhớ nguồn theo số ngày cài ở Quy tắc. Nguồn có nhiều ý định mua là kênh chất lượng; vào nhiều mà 0 lượt mua là chưa đúng tệp. Ưu tiên đăng bài đều ở nguồn đem nhiều bấm mua."
+                    en="Shows which channels (social, Google, KOL, UTM links, or direct) bring visitors and purchase clicks. Focus your posting effort on channels driving the highest intent."
+                  />
                 </h3>
                 <span id="an-range-sources-badge" class="text-[11px] font-semibold text-muted"></span>
               </div>
@@ -3000,6 +3091,11 @@ const catalogItems = sortGalleryNewestFirst(
                 <h3 class="adm-sec-bar-title">
                   💡 <span class="lang-vi">Gợi ý cần làm theo ngưỡng cài đặt</span>
                   <span class="lang-en">Plain-Language Action Suggestions</span>
+                  <AdminTooltip
+                    align="left"
+                    vi="Tự so số liệu thật với 4 ngưỡng bạn đặt ở tab Cài đặt quy tắc (xem nhiều ít đặt, khảo sát bỏ dở, từ khóa tìm thiếu, nguồn tốt nhất). Ô xanh là đang ổn; ô vàng là chỗ nên chỉnh sớm. Bấm Đổi ngưỡng nếu muốn máy nhắc sớm hay muộn hơn."
+                    en="Compares live metrics against your 4 thresholds in Business Rules. Green means healthy; amber flags items to improve. Click Change threshold to adjust sensitivity."
+                  />
                 </h3>
                 <p class="mt-0.5 text-[11px] text-muted">
                   <span class="lang-vi">Tự động nhận xét theo các con số trong tab Cài đặt quy tắc (Sheet 20).</span>
@@ -3017,8 +3113,9 @@ const catalogItems = sortGalleryNewestFirst(
             <p class="text-xs text-muted">
               <span class="lang-vi">Lượt ghé Web (7 ngày)</span><span class="lang-en">Visits (7 days)</span>
               <AdminTooltip
-                vi="Tổng lượt khách mở xem Website itsme.style trong 7 ngày gần nhất (và tổng 30 ngày ở dòng dưới)."
-                en="Total storefront visits in the last 7 days (with 30-day total below)."
+                align="left"
+                vi="Tổng lượt khách thật mở xem trang web trong 7 ngày gần nhất (dòng dưới là 30 ngày), đã bỏ máy nhân viên. Số tăng đều là lượng khách biết tới shop đang lên; giảm là lâu chưa có bài kéo khách. Chia sẻ link web lên Facebook, TikTok hoặc gửi KOL để giữ lượt ghé."
+                en="Real storefront visits in the last 7 days (30-day total below), excluding staff devices. Rising means growing reach; falling means share fresh links on social or with KOLs."
               />
             </p>
             <p id="an-views-7d" class="mt-1.5 font-display text-3xl font-semibold text-ink">0</p>
@@ -3028,8 +3125,8 @@ const catalogItems = sortGalleryNewestFirst(
             <p class="text-xs text-rose-300">
               <span class="lang-vi">❤️ Lượt Lưu / Like mẫu</span><span class="lang-en">❤️ Total Likes / Saves</span>
               <AdminTooltip
-                vi="Tổng số lần khách bấm nút Trái tim (♡ Lưu) lưu lại các mẫu áo yêu thích — thước đo trực tiếp độ hấp dẫn của thiết kế!"
-                en="Total times shoppers saved/liked designs via the Heart button."
+                vi="Tổng số lần khách bấm Trái tim (♡ Lưu) lưu lại mẫu áo thích từ trước tới nay. Số cao nghĩa là nhiều mẫu hợp gu khách; thấp là khách chưa thấy mẫu nổi bật. Xem bảng Top Lưu bên dưới để ưu tiên in mẫu trưng bày và quay video."
+                en="All-time Heart/Save taps on designs. High means designs resonate; low means covers need refreshing. Promote the top liked designs below."
               />
             </p>
             <p id="an-total-likes" class="mt-1.5 font-display text-3xl font-semibold text-rose-300">0</p>
@@ -3039,8 +3136,8 @@ const catalogItems = sortGalleryNewestFirst(
             <p class="text-xs text-muted">
               <span class="lang-vi">Click Đặt in Zalo</span><span class="lang-en">Zalo Order Clicks</span>
               <AdminTooltip
-                vi="Số lần khách bấm nút 'Đặt in mẫu này qua Zalo' trên trang chi tiết áo — chỉ số sát đơn hàng nhất!"
-                en="Number of clicks on 'Order this design on Zalo' buttons — your highest-intent metric."
+                vi="Tổng lượt bấm nút nhắn Zalo đặt áo (mỗi mẫu chỉ tính tối đa 1 lần mỗi lượt ghé); dòng dưới là tỷ lệ chuyển đổi từ xem mẫu sang hỏi Zalo. Tỷ lệ cao là ảnh và mô tả thuyết phục tốt; thấp là khách còn phân vân. Kiểm tra các mẫu xem nhiều mà ít bấm Zalo để bổ sung ảnh thật."
+                en="Zalo order clicks (capped at 1 per design per visit) and conversion rate vs views. High % means convincing product pages; low % means add clearer photos or details."
               />
             </p>
             <p id="an-zalo-clicks" class="mt-1.5 font-display text-3xl font-semibold text-accent">0</p>
@@ -3050,8 +3147,8 @@ const catalogItems = sortGalleryNewestFirst(
             <p class="text-xs text-cyan-300">
               <span class="lang-vi">🧭 Click Menu phong cách</span><span class="lang-en">🧭 Style Menu Clicks</span>
               <AdminTooltip
-                vi="Tổng lượt khách bấm vào Menu chính và Menu phụ phong cách — xem chi tiết bảng đo lường ngay phía dưới!"
-                en="Total clicks on Main and Sub style navigation menus."
+                vi="Tổng lượt khách bấm chọn Menu chính và Menu phụ để lọc áo theo phong cách (tích lũy lâu dài). Cao nghĩa là khách hay duyệt theo danh mục; thấp là khách hay gõ ô tìm kiếm. Xem bảng Menu bên dưới để biết gu nào được tìm nhiều nhất."
+                en="All-time clicks on Main and Sub style menus. High means shoppers browse by category; low means they search directly. Check the menu tables below to see top styles."
               />
             </p>
             <p id="an-menu-clicks" class="mt-1.5 font-display text-3xl font-semibold text-cyan-300">0</p>
@@ -3059,10 +3156,10 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
             <p class="text-xs text-muted">
-              <span class="lang-vi">Click Link KOL / Shopee</span><span class="lang-en">Affiliate/KOL Clicks</span>
+              <span class="lang-vi">Click Khung nổi (Shopee / KOL)</span><span class="lang-en">Corner Promo Clicks</span>
               <AdminTooltip
-                vi="Tổng lượt khách bấm vào khung ảnh/video nổi Shopee / TikTok / KOL để chuyển sang trang mua hàng đối tác."
-                en="Total clicks on floating Shopee / TikTok / KOL affiliate links."
+                vi="Tổng lượt khách bấm vào khung ảnh/video nhỏ nổi ở góc web (mục 2 tab KOL & Khung nổi). Số cao là ảnh và ưu đãi đủ thu hút; số 0 là khung đang tắt hoặc chưa bắt mắt. Đổi ảnh đẹp và ghi ưu đãi ngắn gọn để tăng lượt bấm."
+                en="Total clicks on floating corner promos (Section 2 of KOL & Corner Ads). High means strong creative; 0 means paused or unseen. Refresh visuals to lift clicks."
               />
             </p>
             <p id="an-promo-clicks" class="mt-1.5 font-display text-3xl font-semibold text-amber-400">0</p>
@@ -3072,8 +3169,9 @@ const catalogItems = sortGalleryNewestFirst(
             <p class="text-xs text-muted">
               <span class="lang-vi">Từ khóa khách tìm thiếu</span><span class="lang-en">Unmet Search Terms</span>
               <AdminTooltip
-                vi="Các từ khóa khách gõ vào ô tìm kiếm trên Web nhưng chưa có mẫu áo khớp — chính là gợi ý vàng để bạn thiết kế thêm mẫu mới bán chạy!"
-                en="Keywords customers searched that returned zero designs — direct demand ideas for new products!"
+                align="right"
+                vi="Số từ khách gõ tìm trên web nhưng không ra mẫu nào (tính 1 lần cho mỗi từ trong 1 lượt ghé). Số này càng nhiều càng rõ nhu cầu khách đang hỏi mà shop chưa có hoặc đặt tên chưa khớp tìm kiếm (SEO). Ra thêm mẫu mới hoặc thêm từ đồng nghĩa ở tab Marketing."
+                en="Keywords searched on-site with zero matches (1 per keyword per visit). High counts reveal unmet demand or missing SEO/search synonyms. Add new designs or synonyms in Marketing."
               />
             </p>
             <p id="an-missed-count" class="mt-1.5 font-display text-3xl font-semibold text-rose-400">0</p>
@@ -3083,14 +3181,15 @@ const catalogItems = sortGalleryNewestFirst(
 
         <!-- TOP 20+ MOST VIEWED DESIGNS (SCROLLABLE) & TOP MOST LIKED / SAVED DESIGNS (SCROLLABLE) -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div class="adm-box adm-bar-amber bg-paper-2/85 space-y-3">
+          <div id="an-top-viewed-box" class="adm-box adm-bar-amber bg-paper-2/85 space-y-3">
             <div class="adm-sec-bar">
               <h3 class="adm-sec-bar-title">
                 🔥 <span class="lang-vi">Top mẫu áo được XEM nhiều nhất (Cuộn xem 20+ mẫu)</span>
                 <span class="lang-en">Top Most Viewed Designs (Scroll for 20+)</span>
                 <AdminTooltip
-                  vi="Xếp hạng các mẫu áo có lượt khách click vào xem chi tiết nhiều nhất (hỗ trợ thanh trượt cuộn xem từ Top 1 đến Top 50 mẫu)!"
-                  en="Ranks top 20–50 most-clicked/most-viewed designs with vertical scrollbar."
+                  align="left"
+                  vi="Xếp hạng tối đa 50 mẫu áo khách mở xem chi tiết nhiều nhất (mỗi mẫu chỉ tính 1 lần xem trong một lượt ghé, cộng dồn từ Sheet 14). Xem nhiều kèm nhiều bấm Zalo là mẫu bán chạy; xem nhiều mà 0 Zalo là khách còn ngại. Đẩy quảng bá mẫu nhiều Zalo và xem lại ảnh/mô tả mẫu ít Zalo."
+                  en="Top 50 most viewed designs (1 view per design per visit, cumulative in Sheet 14). High views + Zalo clicks = winners; high views + 0 clicks = review photos or details."
                 />
               </h3>
               <span id="an-top-viewed-badge" class="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">0 mẫu</span>
@@ -3098,14 +3197,15 @@ const catalogItems = sortGalleryNewestFirst(
             <div id="an-top-designs" class="max-h-[440px] space-y-2 overflow-y-auto pr-1.5 text-xs"></div>
           </div>
 
-          <div class="adm-box adm-bar-rose bg-paper-2/85 space-y-3">
+          <div id="an-top-liked-box" class="adm-box adm-bar-rose bg-paper-2/85 space-y-3">
             <div class="adm-sec-bar">
               <h3 class="adm-sec-bar-title">
                 ❤️ <span class="lang-vi">Danh sách mẫu áo được LƯU / LIKE nhiều nhất</span>
                 <span class="lang-en">Most Liked / Saved Designs</span>
                 <AdminTooltip
-                  vi="Thống kê chính xác số lượt khách bấm biểu tượng Trái tim (♡ Lưu) trên từng mẫu áo — giúp bạn biết mẫu nào khách thích nhất để đẩy mạnh quảng cáo!"
-                  en="Tracks exact customer Heart/Save counts per design so you know which designs shoppers love most!"
+                  align="left"
+                  vi="Xếp hạng các mẫu áo được khách bấm Trái tim (♡ Lưu) nhiều nhất từ trước tới nay. Càng nhiều lượt lưu chứng tỏ mẫu càng đúng gu khách thích ngắm và muốn mua. Ghim các mẫu đầu bảng lên đầu trang chủ hoặc gửi KOL giới thiệu."
+                  en="Ranks designs with the most customer Heart/Save taps. High saves show strong shopper appeal. Pin top items to the homepage or share them with KOLs."
                 />
               </h3>
               <span id="an-top-liked-badge" class="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">0 lượt lưu</span>
@@ -3121,33 +3221,62 @@ const catalogItems = sortGalleryNewestFirst(
               🧠 <span class="lang-vi">Khách đang tìm gì &amp; thích gì</span>
               <span class="lang-en">What customers look for</span>
               <AdminTooltip
-                vi="Gộp thói quen của khách ở cả 4 nơi: kho mẫu áo, kho hình in 2D, trang chi tiết áo và xưởng 3D. Tìm kiếm, xem hình in, chọn mẫu và màu áo: mỗi khách chỉ được tính 1 lần cho mỗi việc trong một lượt ghé."
-                en="Habits from the shirt gallery, the 2D prints, the shirt pages and the 3D studio. Searches, print views and studio choices count once per visitor and visit."
+                align="left"
+                vi="Gộp thói quen của khách ở cả 5 khu vực: kho mẫu áo, bộ sưu tập, kho hình in 2D, trang chi tiết và xưởng 3D (mỗi hành động chỉ tính 1 lần trong một lượt ghé). Khu vực nào nhiều lượt ghé là nơi khách thích xem nhất. Dựa vào 4 bảng bên dưới để chọn mẫu mới, màu vải và từ khóa dễ tìm (SEO)."
+                en="Aggregates shopper habits across all 5 storefront areas (1 count per action per visit). Use the 4 panels below to guide new designs, fabric stock, and search/SEO keywords."
               />
             </h2>
             <p id="an-habits-note" class="mt-0.5 hidden text-xs text-amber-300">
-              Phần này cần bản Code.gs mới: bạn dán Code.gs vào Apps Script rồi triển khai phiên bản&nbsp;mới&nbsp;nhé.
+              Chưa có số liệu thói&nbsp;quen khách — bấm <strong>🔄 Lấy số liệu ngay</strong> ở đầu trang hoặc chờ khách ghé thêm.
             </p>
           </div>
-          <div id="an-areas" class="grid grid-cols-2 gap-2 lg:grid-cols-4"></div>
+          <div id="an-areas" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"></div>
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div class="adm-sub adm-bar-purple bg-paper/80 space-y-2">
-              <h3 class="adm-sec-bar adm-sec-bar-title">🏷️ Phong cách được quan tâm nhất</h3>
+              <h3 class="adm-sec-bar adm-sec-bar-title">
+                🏷️ Phong cách được quan tâm nhất
+                <AdminTooltip
+                  align="left"
+                  vi="Gộp lượt bấm menu, chọn phong cách và tìm kiếm theo từng nhóm gu (mỗi lượt ghé tính 1 lần). Phong cách đứng đầu là gu khách thích nhất; đứng cuối là ít khách tìm. Ưu tiên ra thêm mẫu mới cho 3–5 phong cách đầu bảng."
+                  en="Combines menu clicks, style picks, and searches (1 per visit). Top rows show what shoppers crave most. Focus new releases on the top 3–5 styles."
+                />
+              </h3>
               <p class="text-[11px] text-muted">Gộp bấm menu, chọn phong cách và gõ tìm&nbsp;kiếm.</p>
               <div id="an-style-demand" class="max-h-[360px] space-y-1.5 overflow-y-auto pr-1 text-xs"></div>
             </div>
-            <div class="adm-sub adm-bar-cyan bg-paper/80 space-y-2">
-              <h3 class="adm-sec-bar adm-sec-bar-title">🔎 Từ khóa khách tìm nhiều nhất</h3>
+            <div id="an-top-searches-box" class="adm-sub adm-bar-cyan bg-paper/80 space-y-2">
+              <h3 class="adm-sec-bar adm-sec-bar-title">
+                🔎 Từ khóa khách tìm nhiều nhất
+                <AdminTooltip
+                  align="left"
+                  vi="Các chữ khách tự gõ vào ô tìm kiếm trên web (chỉ tính sau khi khách gõ xong, 1 lần mỗi lượt ghé); dòng đỏ là chưa ra mẫu nào. Từ đỏ lặp lại nhiều cho thấy thiếu mẫu hoặc đặt tên/từ khóa (SEO) chưa giống cách khách gọi. Ra mẫu mới hoặc thêm từ đồng nghĩa ở tab Marketing."
+                  en="Actual words shoppers typed (counted once settled, 1/visit); red rows returned zero results. Frequent red terms mean missing designs or SEO/synonym gaps to fix in Marketing."
+                />
+              </h3>
               <p class="text-[11px] text-muted">Màu đỏ là từ khóa đang chưa có mẫu&nbsp;khớp.</p>
               <div id="an-top-searches" class="max-h-[360px] space-y-1.5 overflow-y-auto pr-1 text-xs"></div>
             </div>
             <div class="adm-sub adm-bar-amber bg-paper/80 space-y-2">
-              <h3 class="adm-sec-bar adm-sec-bar-title">🖼️ Hình in 2D được thích nhất</h3>
+              <h3 class="adm-sec-bar adm-sec-bar-title">
+                🖼️ Hình in 2D được thích nhất
+                <AdminTooltip
+                  align="left"
+                  vi="Gộp lượt khách phóng to xem, thử ghép lên áo và bấm Zalo hỏi từng hình in 2D (tính 1 lần mỗi lượt ghé). Hình đứng đầu là hình khách thích tự phối áo nhất; hình ít lượt là ít người chú ý. Đem các hình top đầu lên làm áo mẫu chụp ảnh."
+                  en="Combines 2D print zooms, shirt try-ons, and Zalo clicks (1/visit). Top prints are shopper favorites for custom tees. Turn top prints into featured sample shirts."
+                />
+              </h3>
               <p class="text-[11px] text-muted">Xem phóng to, thử lên áo và hỏi&nbsp;Zalo.</p>
               <div id="an-top-prints" class="max-h-[360px] space-y-1.5 overflow-y-auto pr-1 text-xs"></div>
             </div>
             <div class="adm-sub adm-bar-rose bg-paper/80 space-y-2">
-              <h3 class="adm-sec-bar adm-sec-bar-title">👕 Khách làm gì khi tự thiết kế</h3>
+              <h3 class="adm-sec-bar adm-sec-bar-title">
+                👕 Khách làm gì khi tự thiết kế
+                <AdminTooltip
+                  align="left"
+                  vi="Thống kê mẫu áo phôi, màu vải và thao tác khách hay chọn ở xưởng 3D và trang chi tiết áo (tính 1 lần mỗi lượt ghé). Màu và kiểu phôi đứng đầu cho biết khách thích mặc loại nào nhất. Nhập sẵn tồn kho đúng màu vải và phôi khách hay thử."
+                  en="Tracks blank garments, fabric colors, and actions chosen in 3D Studio and shirt pages (1/visit). Top colors and blanks show real demand. Stock up on the most tested colors."
+                />
+              </h3>
               <p class="text-[11px] text-muted">Mẫu áo, màu áo và thao tác ở xưởng 3D, trang chi&nbsp;tiết&nbsp;áo.</p>
               <div id="an-studio-picks" class="max-h-[360px] space-y-1.5 overflow-y-auto pr-1 text-xs"></div>
             </div>
@@ -3162,8 +3291,9 @@ const catalogItems = sortGalleryNewestFirst(
                 🧭 <span class="lang-vi">Bảng Thống Kê Lượt Click Menu Phong Cách (Menu Chính &amp; Menu Phụ)</span>
                 <span class="lang-en">Style Navigation Click Analytics (Main Menus &amp; Sub-Menus)</span>
                 <AdminTooltip
-                  vi="Đo lường chính xác khách bấm vào Menu chính (4 nhóm phong cách lớn) và Menu phụ (từng phong cách chi tiết) nào nhiều nhất để tập trung ra mẫu đúng gu khách hàng!"
-                  en="Measures clicks across Main Style Groups and Individual Sub-Style menus to see what styles shoppers explore most."
+                  align="left"
+                  vi="Đo lượt khách bấm vào từng nhóm Menu chính và từng phong cách trong Menu phụ trên thanh đầu trang (tích lũy lâu dài ở Sheet 14). Nhóm chiếm % cao là gu khách thích nhất; nhóm % thấp là ít khách tìm. Tập trung ra mẫu và gắn nhãn đúng cho các mục đầu bảng."
+                  en="Tracks clicks on Main Style Groups and Sub-Menus in the header (stored cumulatively in Sheet 14). High % shows core customer tastes. Release more shirts in top-clicked categories."
                 />
               </h2>
               <p class="mt-0.5 text-xs text-muted">
@@ -3177,7 +3307,14 @@ const catalogItems = sortGalleryNewestFirst(
             <!-- Main Menus Table -->
             <div class="adm-sub adm-bar-amber lg:col-span-5 bg-paper/80 space-y-2.5">
               <div class="adm-sec-bar">
-                <h3 class="adm-sec-bar-title">📂 Menu Chính (Nhóm lớn)</h3>
+                <h3 class="adm-sec-bar-title">
+                  📂 Menu Chính (Nhóm lớn)
+                  <AdminTooltip
+                    align="left"
+                    vi="Số lượt khách bấm vào 4 nhóm lớn trên thanh đầu trang (cột Click là tổng lượt bấm, cột Tỷ lệ là phần trăm trong tổng lượt bấm menu chính). Nhóm % cao là nhóm chủ lực của shop. Ưu tiên đưa mẫu đẹp của nhóm đầu bảng lên vị trí nổi bật."
+                    en="Clicks on main header groups (Click = total taps, % = share of main menu clicks). Highest % shows your strongest category. Highlight fresh designs in the leading group."
+                  />
+                </h3>
                 <span id="an-main-menu-total" class="text-[11px] font-semibold text-muted">0 lượt click</span>
               </div>
               <div class="max-h-[360px] overflow-y-auto rounded-lg border border-rule/70">
@@ -3186,8 +3323,8 @@ const catalogItems = sortGalleryNewestFirst(
                     <tr>
                       <th class="px-2.5 py-2 w-10">#</th>
                       <th class="px-2.5 py-2">Menu Chính</th>
-                      <th class="px-2.5 py-2 text-right">Click</th>
-                      <th class="px-2.5 py-2 text-right w-16">Tỷ lệ</th>
+                      <th class="px-2.5 py-2 text-right whitespace-nowrap">Click<Fragment set:html={renderSsrTipHtml(SSR_INSIGHTS_TIPS.menuClickCol, { align: 'right', pos: 'bottom' })} /></th>
+                      <th class="px-2.5 py-2 text-right whitespace-nowrap">Tỷ lệ<Fragment set:html={renderSsrTipHtml(SSR_INSIGHTS_TIPS.menuPctCol, { align: 'right', pos: 'bottom' })} /></th>
                     </tr>
                   </thead>
                   <tbody id="an-main-menus-body" class="divide-y divide-rule/50"></tbody>
@@ -3198,7 +3335,14 @@ const catalogItems = sortGalleryNewestFirst(
             <!-- Sub Menus Table -->
             <div class="adm-sub adm-bar-indigo lg:col-span-7 bg-paper/80 space-y-2.5">
               <div class="adm-sec-bar">
-                <h3 class="adm-sec-bar-title">🏷️ Menu Phụ (Phong cách chi tiết)</h3>
+                <h3 class="adm-sec-bar-title">
+                  🏷️ Menu Phụ (Phong cách chi tiết)
+                  <AdminTooltip
+                    align="left"
+                    vi="Số lượt khách bấm vào từng phong cách nhỏ bên trong menu (cột Click là số lần bấm, cột Tỷ lệ là phần trăm trên tổng lượt bấm menu phụ). Mục đứng đầu là xu hướng khách thích; mục 0 click có thể do ít mẫu. Gõ vào ô lọc để kiểm tra nhanh một phong cách."
+                    en="Clicks on detailed sub-styles (Click = total taps, % = share of sub-menu clicks). Top items show trending tastes; 0 clicks may need more designs. Use the filter to search quickly."
+                  />
+                </h3>
                 <div class="flex items-center gap-2">
                   <input id="an-sub-menu-search" type="text" placeholder="Lọc menu phụ..." class="adm-input w-40 py-1 text-[11px]" />
                   <span id="an-sub-menu-total" class="whitespace-nowrap text-[11px] font-semibold text-muted">0 lượt click</span>
@@ -3211,8 +3355,8 @@ const catalogItems = sortGalleryNewestFirst(
                       <th class="px-2.5 py-2 w-10">#</th>
                       <th class="px-2.5 py-2">Menu Phụ (Phong cách)</th>
                       <th class="px-2.5 py-2">Thuộc Menu Chính</th>
-                      <th class="px-2.5 py-2 text-right">Click</th>
-                      <th class="px-2.5 py-2 text-right w-16">Tỷ lệ</th>
+                      <th class="px-2.5 py-2 text-right whitespace-nowrap">Click<Fragment set:html={renderSsrTipHtml(SSR_INSIGHTS_TIPS.menuClickCol, { align: 'right', pos: 'bottom' })} /></th>
+                      <th class="px-2.5 py-2 text-right whitespace-nowrap">Tỷ lệ<Fragment set:html={renderSsrTipHtml(SSR_INSIGHTS_TIPS.menuPctCol, { align: 'right', pos: 'bottom' })} /></th>
                     </tr>
                   </thead>
                   <tbody id="an-sub-menus-body" class="divide-y divide-rule/50"></tbody>
@@ -3223,70 +3367,28 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
 
         <!-- Auto Marketing Coach & QA System Health -->
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div class="adm-box adm-bar-purple space-y-3">
-            <h2 class="adm-sec-bar adm-sec-bar-title">
-              🤖 <span class="lang-vi">Gợi ý Marketing &amp; Sức khỏe Hệ thống tự động</span>
-              <span class="lang-en">Automated Marketing &amp; System Health Checklist</span>
-              <AdminTooltip
-                vi="Hệ thống tự rà soát bảo mật, lịch quay Thứ 6, kênh Messenger, mẫu đang hot và nhu cầu còn thiếu để nhắc chủ shop tối ưu doanh số mỗi ngày."
-                en="Automatically audits security, weekly draw schedule, messaging channels, hot designs, and unmet demand."
-              />
-            </h2>
-            <div id="an-health-coach" class="space-y-2 text-xs"></div>
-          </div>
-
-          <!-- 7-Day Visual Traffic Bar Chart -->
-          <div class="adm-box adm-bar-sky bg-paper-2/80 space-y-3">
-            <h2 class="adm-sec-bar adm-sec-bar-title">
-              📊 <span class="lang-vi">Xu hướng lượt xem 7 ngày gần nhất</span>
-              <span class="lang-en">7-Day Traffic Trend</span>
-              <AdminTooltip
-                vi="Biểu đồ cột so sánh lượng khách truy cập từng ngày trong tuần qua để biết ngày nào bài đăng TikTok/Facebook kéo nhiều khách nhất."
-                en="Daily bar chart of store traffic over the past 7 days."
-              />
-            </h2>
-            <div id="an-daily-chart" class="flex h-36 items-end justify-between gap-2 pt-4"></div>
-          </div>
-        </div>
-
-        <!-- Unmet Demand Searches + Traffic Sources -->
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div class="adm-box adm-bar-rose bg-paper-2/80 space-y-3">
-            <h3 class="adm-sec-bar adm-sec-bar-title">
-              💎 <span class="lang-vi">Khách tìm nhưng chưa có mẫu</span><span class="lang-en">Zero-Result Searches</span>
-              <AdminTooltip
-                vi="Hiển thị đúng cụm từ khách gõ tìm mà chưa ra kết quả. Bạn có thể thiết kế thêm mẫu hoặc thêm từ đồng nghĩa ở tab Marketing & SEO."
-                en="Exact terms visitors searched with 0 results — design new items or add search synonyms."
-              />
-            </h3>
-            <p class="text-[11px] text-muted">
-              <span class="lang-vi">Thiết kế thêm hoặc thêm từ đồng nghĩa cho các từ này để chốt thêm đơn!</span>
-              <span class="lang-en">Add designs or search synonyms for these terms to capture demand!</span>
-            </p>
-            <div id="an-missed-list" class="max-h-[300px] space-y-1.5 overflow-y-auto pr-1 text-xs"></div>
-          </div>
-
-          <div class="adm-box adm-bar-emerald bg-paper-2/80 space-y-3">
-            <h3 class="adm-sec-bar adm-sec-bar-title">
-              🌐 <span class="lang-vi">Nguồn khách vào Website</span><span class="lang-en">Traffic Sources</span>
-              <AdminTooltip
-                vi="Thống kê khách đến từ kênh nào (TikTok, Facebook, Zalo, KOL, Google...) nhờ các link UTM bạn tạo bên dưới."
-                en="Breakdown of where visitors come from (TikTok, Facebook, Zalo, KOL, Google) via UTM links."
-              />
-            </h3>
-            <div id="an-sources-list" class="max-h-[300px] space-y-2 overflow-y-auto pr-1 text-xs"></div>
-          </div>
+        <div class="adm-box adm-bar-amber space-y-3">
+          <h2 class="adm-sec-bar adm-sec-bar-title">
+            🤖 <span class="lang-vi">Gợi ý Marketing &amp; Sức khỏe Hệ thống tự động</span>
+            <span class="lang-en">Automated Marketing &amp; System Health Checklist</span>
+            <AdminTooltip
+              align="left"
+              vi="Kiểm tra nhanh lịch quay số Thứ 6, nút chat Messenger, khung nổi, mẫu đang hot và từ khóa tìm thiếu. Dòng xanh là đã ổn; dòng vàng là việc nên làm thêm để tăng đơn. Xem qua mỗi tuần một lần và xử lý từng dòng màu vàng."
+              en="Checks Friday draw schedule, Messenger button, floating promos, hot designs, and unmet searches. Green means good; amber lists quick wins. Review weekly."
+            />
+          </h2>
+          <div id="an-health-coach" class="space-y-2 text-xs"></div>
         </div>
 
         <!-- Zero-IT UTM Campaign Link Builder -->
-        <div class="adm-box adm-bar-indigo bg-paper-2/80 space-y-3">
+        <div id="an-utm-builder-box" class="adm-box adm-bar-indigo bg-paper-2/80 space-y-3">
           <h2 class="adm-sec-bar adm-sec-bar-title">
             🔗 <span class="lang-vi">Công cụ tạo Link đo hiệu quả đăng bài (Facebook / TikTok / Zalo / KOL)</span>
             <span class="lang-en">Zero-IT Campaign Tracking Link Builder (UTM)</span>
             <AdminTooltip
-              vi="Khi đăng bài lên TikTok, Facebook hoặc gửi KOL đăng bio, dùng link tạo ra ở đây → hệ thống tự thống kê chính xác kênh nào kéo nhiều khách nhất vào bảng Nguồn khách phía trên!"
-              en="Paste this generated tracking link into your TikTok bio, Facebook posts, or KOL shares to automatically measure which channel brings the most visitors!"
+              align="left"
+              vi="Tạo link gắn đuôi đo nguồn (UTM — đoạn chữ gắn sau đường link để web tự biết khách bấm từ bài nào). Có dùng link này thì Bảng Nguồn khách hiện rõ từng bài; không dùng thì mọi lượt gộp chung vào direct. Dùng cho bài đăng shop (còn KOL dùng link ở tab KOL)."
+              en="Creates a UTM link (extra tag at the end of your URL so the site knows which post brought visitors). Without it, visits lump into direct. Use for store posts (KOLs use links from the KOL tab)."
             />
           </h2>
           <p class="text-xs text-amber-300/95">
@@ -3295,7 +3397,14 @@ const catalogItems = sortGalleryNewestFirst(
           </p>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
             <div>
-              <label class="adm-label"><span class="lang-vi">Kênh đăng bài</span><span class="lang-en">Channel</span></label>
+              <label class="adm-label">
+                <span class="lang-vi">Kênh đăng bài</span><span class="lang-en">Channel</span>
+                <AdminTooltip
+                  align="left"
+                  vi="Chọn đúng mạng xã hội nơi bạn sắp dán đường link này (Facebook, TikTok, Zalo...). Chọn đúng kênh giúp Bảng Nguồn khách tách bạch hiệu quả từng nơi. Chọn trước khi bấm Chép link."
+                  en="Pick the platform where you will paste this link so Traffic Sources groups visits accurately. Choose before copying."
+                />
+              </label>
               <select id="utm-source" class="adm-input">
                 <option value="tiktok">TikTok</option>
                 <option value="facebook">Facebook</option>
@@ -3306,17 +3415,38 @@ const catalogItems = sortGalleryNewestFirst(
               </select>
             </div>
             <div>
-              <label class="adm-label"><span class="lang-vi">Tên chiến dịch / Tên KOL</span><span class="lang-en">Campaign / KOL Name</span></label>
-              <input id="utm-campaign" type="text" class="adm-input" placeholder="vd: kol-linh, sale-tet" />
+              <label class="adm-label">
+                <span class="lang-vi">Tên chiến dịch / Tên bài đăng</span><span class="lang-en">Campaign / Post Name</span>
+                <AdminTooltip
+                  align="center"
+                  vi="Đặt tên ngắn dễ nhớ cho bài viết hoặc đợt khuyến mãi (ví dụ: sale-tet, video-ao-den). Có tên riêng sẽ biết chính xác bài nào kéo nhiều khách hơn bài nào; để trống thì chỉ gom chung theo tên kênh. Gõ không dấu, ngắn gọn là đẹp nhất."
+                  en="Short label for a specific post or sale (e.g. tet-sale). Naming each post shows which one performs best; blank groups by channel only."
+                />
+              </label>
+              <input id="utm-campaign" type="text" class="adm-input" placeholder="vd: sale-tet, video-ao-den" />
             </div>
             <div class="md:col-span-2 flex items-end gap-2">
               <div class="min-w-0 flex-1">
-                <label class="adm-label"><span class="lang-vi">Link đo nguồn sẵn sàng copy</span><span class="lang-en">Generated Tracking URL</span></label>
+                <label class="adm-label">
+                  <span class="lang-vi">Link đo nguồn sẵn sàng copy</span><span class="lang-en">Generated Tracking URL</span>
+                  <AdminTooltip
+                    align="center"
+                    vi="Đường link đã gắn sẵn đuôi đo nguồn (UTM), bấm vào vẫn mở đúng trang chủ shop bình thường. Khách bấm link này sẽ được tự động đếm vào Bảng Nguồn khách phía trên. Không cần sửa tay đoạn chữ phía sau."
+                    en="Ready-to-share URL with UTM tracking tags; opens your normal homepage while logging the source in Traffic Sources above."
+                  />
+                </label>
                 <input id="utm-output" type="text" readonly class="adm-input font-mono text-xs text-accent" />
               </div>
-              <button id="utm-copy-btn" type="button" class="shrink-0 cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-paper hover:opacity-90">
-                📋 <span class="lang-vi">Chép link</span><span class="lang-en">Copy</span>
-              </button>
+              <span class="inline-flex shrink-0 items-center">
+                <button id="utm-copy-btn" type="button" class="shrink-0 cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-paper hover:opacity-90">
+                  📋 <span class="lang-vi">Chép link</span><span class="lang-en">Copy</span>
+                </button>
+                <AdminTooltip
+                  align="right"
+                  vi="Chép nguyên đường link đo nguồn vào bộ nhớ để dán ngay vào bài viết Facebook, TikTok hoặc Zalo. Dán đúng link này thì máy mới tách riêng lượt bấm của bài đó. Sau vài hôm quay lại Bảng Nguồn khách để xem kết quả."
+                  en="Copies the tracking URL so you can paste it into your post or bio. Check Traffic Sources a few days later to see its clicks and intent."
+                />
+              </span>
             </div>
           </div>
         </div>
@@ -3925,8 +4055,8 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Chỉ nhận link <code>https://</code> thuộc <code>shopee.vn</code>, <code>shope.ee</code> hoặc <code>tiktok.com</code>. Bật/tắt nút hiển thị ở Tab Quy tắc.</span>
-                <span class="lang-en">Accepts only https:// links on shopee.vn, shope.ee, or tiktok.com.</span>
+                <span class="lang-vi">Gắn nút mua sàn hiện riêng trong trang chi tiết từng mẫu áo (khác với Đối tác KOL &amp; Khung nổi góc web ở tab <strong>🤝 KOL &amp; Khung nổi</strong>). Chỉ nhận link <code>https://</code> thuộc <code>shopee.vn</code>, <code>shope.ee</code> hoặc <code>tiktok.com</code>; bật/tắt ở tab <strong>⚙️ Cài đặt quy tắc</strong>.</span>
+                <span class="lang-en">Buy buttons shown on each design page (separate from KOL Partners &amp; Corner Ads). Accepts only https:// links on shopee.vn, shope.ee, or tiktok.com.</span>
               </p>
             </div>
             <span id="sl-links-count" class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-semibold text-ink">0 mẫu</span>
@@ -3990,7 +4120,7 @@ const catalogItems = sortGalleryNewestFirst(
               <div>
                 <h3 class="adm-sec-bar-title">🎟️ 3. Mã giảm giá Shopee theo KOL</h3>
                 <p class="mt-0.5 text-[11px] text-muted">
-                  Nhắc khi còn ≤ <strong id="sl-warn-days-label" class="text-ink">7</strong> ngày hoặc đã hết hạn. Mã hết hạn tự ẩn trên web.
+                  Gắn mã giảm giá Shopee cho KOL đã tạo ở tab <strong>🤝 KOL &amp; Khung nổi</strong>. Nhắc khi còn ≤ <strong id="sl-warn-days-label" class="text-ink">7</strong> ngày hoặc đã hết hạn; mã hết hạn tự ẩn trên web.
                 </p>
               </div>
             </div>
@@ -4691,6 +4821,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
   import { SHOW_ORDER_ENTRY } from '../config/counter-features';
   import { formatVnRuleNumber, mountAdminRules, parseVnRuleNumber } from '../utils/admin-rules';
+  import { INSIGHTS_TIPS, PROMO_CARD_TIPS, renderInlineTipHtml } from '../utils/admin-help';
   import { buildPublicBizRulesForEdge } from '../utils/biz-rules';
   import {
     daysUntilVnExpiry,
@@ -4803,7 +4934,7 @@ const catalogItems = sortGalleryNewestFirst(
     let custPage = 1;
     const CUST_PER_PAGE = 25;
     let pcPollTimer: number | null = null;
-    type StatsRangeKey = '7d' | '30d' | 'thisMonth' | 'lastMonth';
+    type StatsRangeKey = '7d' | '30d' | '90d' | 'thisMonth' | 'lastMonth';
     let selectedStatsRange: StatsRangeKey = '7d';
     let inspectedDailyIdx: number | null = null;
 
@@ -5273,6 +5404,40 @@ const catalogItems = sortGalleryNewestFirst(
     window.addEventListener('itsme:open-crm-tab', () => {
       switchTab('customers');
     });
+
+    const onAdminJump = (ev: any) => {
+      const d = ev?.detail || {};
+      const tab = String(d.tab || '').trim();
+      const group = String(d.group || '').trim();
+      const ruleKey = String(d.rule || '').trim();
+      const targetSel = String(d.target || '').trim();
+
+      if (tab) switchTab(tab);
+
+      if ((tab === 'rules' || (!tab && (group || ruleKey))) && (group || ruleKey)) {
+        if (!tab) switchTab('rules');
+        window.setTimeout(() => {
+          rulesPanel.focusTarget({ groupId: group || undefined, ruleKey: ruleKey || undefined });
+        }, 40);
+        return;
+      }
+
+      if (targetSel) {
+        window.setTimeout(() => {
+          const el = document.querySelector<HTMLElement>(targetSel);
+          if (!el) return;
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('adm-jump-flash');
+          window.setTimeout(() => el.classList.remove('adm-jump-flash'), 1800);
+        }, 50);
+      }
+    };
+    window.addEventListener('itsme:admin-jump', onAdminJump);
+    document.addEventListener(
+      'astro:before-swap',
+      () => window.removeEventListener('itsme:admin-jump', onAdminJump),
+      { once: true },
+    );
 
     const onDesignDisplayUpdated = (ev: any) => {
       if (!state) return;
@@ -9426,8 +9591,8 @@ const catalogItems = sortGalleryNewestFirst(
 
       const isVid = p.mediaType === 'video';
       const isRight = p.position === 'right';
-      const tipIcon = (text: string) =>
-        `<span title="${esc(text)}" class="ml-1 inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-accent/50 bg-accent/10 text-[9px] font-bold text-accent">?</span>`;
+      const tipHtml = (key: keyof typeof PROMO_CARD_TIPS, align: 'left' | 'center' | 'right' = 'left') =>
+        renderInlineTipHtml(PROMO_CARD_TIPS[key], { align });
 
       card.innerHTML = `
         <div class="flex flex-wrap items-start justify-between gap-2 border-b border-rule/60 pb-2.5">
@@ -9435,75 +9600,84 @@ const catalogItems = sortGalleryNewestFirst(
             <div data-pr-thumb-wrap class="shrink-0"></div>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
-                  <input type="checkbox" data-pr-enabled class="h-3.5 w-3.5 accent-cyan-400" ${p.enabled ? 'checked' : ''} />
-                  <span>Hiển thị nổi</span>
-                </label>
+                <span class="inline-flex items-center">
+                  <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
+                    <input type="checkbox" data-pr-enabled class="h-3.5 w-3.5 accent-cyan-400" ${p.enabled ? 'checked' : ''} />
+                    <span>Hiển thị nổi</span>
+                  </label>
+                  ${tipHtml('enabled', 'left')}
+                </span>
                 <span data-pr-ready-badge class="rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10.5px] font-medium text-muted">...</span>
                 <span data-pr-sched-badge class="hidden rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10.5px] font-semibold"></span>
                 ${p.id ? `<span class="font-mono text-[10px] text-muted">${esc(p.id)}</span>` : ''}
               </div>
               <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span class="rounded-full border border-sky-400/40 bg-sky-400/12 px-2 py-0.5 text-[11px] font-semibold text-sky-300">👁️ Hiện: ${esc(viewsNum)}</span>
-                <span class="rounded-full border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">👆 Bấm: ${esc(clicksNum)}</span>
-                <span class="rounded-full border border-emerald-400/40 bg-emerald-400/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">📊 Tỷ lệ: ${esc(ctrText)}</span>
+                <span class="inline-flex items-center rounded-full border border-sky-400/40 bg-sky-400/12 px-2 py-0.5 text-[11px] font-semibold text-sky-300">👁️ Hiện: ${esc(viewsNum)} ${tipHtml('views', 'left')}</span>
+                <span class="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">👆 Bấm: ${esc(clicksNum)} ${tipHtml('clicks', 'center')}</span>
+                <span class="inline-flex items-center rounded-full border border-emerald-400/40 bg-emerald-400/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">📊 Tỷ lệ: ${esc(ctrText)} ${tipHtml('ctr', 'center')}</span>
               </div>
               <p class="mt-1 text-[11px] text-muted">${esc(p.note || 'Khung ảnh/video nổi góc website — tự đếm lượt hiện & lượt bấm thật')}</p>
             </div>
           </div>
           <div class="flex shrink-0 items-center gap-1.5">
-            <button type="button" data-pr-upload-btn title="Tải ảnh hoặc video ngắn (<6MB) từ máy để điền tự động vào thẻ này" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-400/25">📤 Tải ảnh/video</button>
+            <span class="inline-flex items-center">
+              <button type="button" data-pr-upload-btn title="Tải ảnh hoặc video ngắn (<6MB) từ máy để điền tự động vào thẻ này" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-400/25">📤 Tải ảnh/video</button>
+              ${tipHtml('upload', 'right')}
+            </span>
             <input type="file" data-pr-file-input accept="image/*,video/mp4,video/webm" class="hidden" />
-            <button type="button" data-pr-del class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-500/20">Xóa</button>
+            <span class="inline-flex items-center">
+              <button type="button" data-pr-del class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-500/20">Xóa</button>
+              ${tipHtml('del', 'right')}
+            </span>
           </div>
         </div>
 
         <div class="grid grid-cols-1 gap-2.5 md:grid-cols-4">
           <div class="md:col-span-2">
-            <label class="adm-label">Tiêu đề hiển thị trên khung nổi ${tipIcon('Dòng chữ ngắn gọn hiện dưới ảnh/video trên Website (vd: Áo Hoodie ITSME — Shopee giảm 40%).')}</label>
+            <label class="adm-label">Tiêu đề hiển thị trên khung nổi ${tipHtml('title', 'left')}</label>
             <input type="text" data-pr-title class="adm-input text-xs" placeholder="Vd: Áo Hoodie KOL Minh — Shopee giảm 40%" value="${esc(p.title)}" />
           </div>
           <div>
-            <label class="adm-label">Nhãn góc (Badge) ${tipIcon('Tự đổi màu nổi bật: gõ Shopee (cam), TikTok (đen-hồng), KOL (tím), Hot/Sale (đỏ).')}</label>
+            <label class="adm-label">Nhãn góc (Badge) ${tipHtml('badge', 'center')}</label>
             <input type="text" data-pr-badge class="adm-input text-xs" placeholder="Shopee / TikTok / KOL / Hot" value="${esc(p.badge)}" />
           </div>
           <div>
-            <label class="adm-label">Đối tác / KOL ${tipIcon('Tên KOL hoặc tên shop để ghi chú trên khung ảnh & thống kê nguồn đối soát hoa hồng.')}</label>
+            <label class="adm-label">Đối tác / KOL ${tipHtml('partner', 'right')}</label>
             <input type="text" data-pr-partner class="adm-input text-xs" placeholder="Vd: KOL Linh / Shopee ITSME" value="${esc(p.partner)}" />
           </div>
 
           <div class="md:col-span-2">
-            <label class="adm-label">Link Ảnh hoặc Video ${tipIcon('Tự điền khi bạn bấm nút "📤 Tải ảnh/video" hoặc "Quét Drive". Hỗ trợ dán cả link chia sẻ Google Drive!')}</label>
+            <label class="adm-label">Link Ảnh hoặc Video ${tipHtml('media', 'left')}</label>
             <input type="url" data-pr-media class="adm-input text-xs font-mono" placeholder="Bấm '📤 Tải ảnh/video' hoặc dán https://..." value="${esc(p.mediaUrl)}" />
           </div>
           <div class="md:col-span-2">
-            <label class="adm-label">Link bán hàng đích (Shopee / TikTok / KOL) * ${tipIcon('Đường link sẽ mở ra khi khách bấm vào khung nổi (vd: https://shopee.vn/... hoặc link tiếp thị liên kết).')}</label>
+            <label class="adm-label">Link bán hàng đích (Shopee / TikTok / KOL) * ${tipHtml('target', 'right')}</label>
             <input type="url" data-pr-target class="adm-input text-xs font-mono" placeholder="https://shopee.vn/... hoặc link TikTok / Affiliate KOL" value="${esc(p.targetUrl)}" />
           </div>
 
           <div>
-            <label class="adm-label">Loại file ${tipIcon('Chọn Ảnh (PNG/JPG/WebP) hoặc Video ngắn tự phát không tiếng (MP4/WebM).')}</label>
+            <label class="adm-label">Loại file ${tipHtml('type', 'left')}</label>
             <select data-pr-type class="adm-input text-xs">
               <option value="image" ${!isVid ? 'selected' : ''}>🖼️ Ảnh (Image)</option>
               <option value="video" ${isVid ? 'selected' : ''}>🎬 Video ngắn (MP4/WebM)</option>
             </select>
           </div>
           <div>
-            <label class="adm-label">Kiểu nổi trên web ${tipIcon('Khung cửa sổ nhỏ hiện trực quan ảnh/video; Bong bóng chỉ hiện 1 nút tròn nhỏ (tiết kiệm diện tích).')}</label>
+            <label class="adm-label">Kiểu nổi trên web ${tipHtml('mode', 'center')}</label>
             <select data-pr-mode class="adm-input text-xs">
               <option value="window" ${p.displayMode !== 'bubble' ? 'selected' : ''}>🪟 Khung cửa sổ nhỏ</option>
               <option value="bubble" ${p.displayMode === 'bubble' ? 'selected' : ''}>🔵 Icon bong bóng gọn</option>
             </select>
           </div>
           <div>
-            <label class="adm-label">Vị trí góc màn hình ${tipIcon('Chọn hiện ở Góc trái (xếp trên nút Khảo sát) hoặc Góc phải (xếp trên nút Bốc thăm).')}</label>
+            <label class="adm-label">Vị trí góc màn hình ${tipHtml('position', 'center')}</label>
             <select data-pr-position class="adm-input text-xs">
               <option value="left" ${!isRight ? 'selected' : ''}>⬅️ Góc trái màn hình</option>
               <option value="right" ${isRight ? 'selected' : ''}>➡️ Góc phải màn hình</option>
             </select>
           </div>
           <div>
-            <label class="adm-label">Loại thẻ ${tipIcon('Nhãn nhỏ hiện trên ảnh: Của shop (sản phẩm/ưu đãi ITSME) hoặc Đối tác (link KOL / Affiliate).')}</label>
+            <label class="adm-label">Loại thẻ ${tipHtml('kind', 'right')}</label>
             <select data-pr-kind class="adm-input text-xs">
               <option value="partner" ${kindVal !== 'shop' ? 'selected' : ''}>🤝 Đối tác</option>
               <option value="shop" ${kindVal === 'shop' ? 'selected' : ''}>🏪 Của shop</option>
@@ -9511,20 +9685,20 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
 
           <div>
-            <label class="adm-label">Từ ngày ${tipIcon('Ngày bắt đầu hiện thẻ (giờ Việt Nam). Để trống = hiện ngay không giới hạn.')}</label>
+            <label class="adm-label">Từ ngày ${tipHtml('startDate', 'left')}</label>
             <input type="date" data-pr-start-date class="adm-input text-xs" value="${esc(startDateVal)}" />
           </div>
           <div>
-            <label class="adm-label">Đến ngày ${tipIcon('Ngày cuối cùng hiện thẻ (tính cả ngày này theo giờ Việt Nam). Để trống = không hết hạn.')}</label>
+            <label class="adm-label">Đến ngày ${tipHtml('endDate', 'center')}</label>
             <input type="date" data-pr-end-date class="adm-input text-xs" value="${esc(endDateVal)}" />
           </div>
           <div class="md:col-span-2">
-            <label class="adm-label">Ghi chú nội bộ ${tipIcon('Chỉ hiển thị cho chủ shop xem (vd: Hợp đồng KOL chạy đến 30/12), không hiện ra ngoài cho khách.')}</label>
+            <label class="adm-label">Ghi chú nội bộ ${tipHtml('note', 'right')}</label>
             <input type="text" data-pr-note class="adm-input text-xs" placeholder="Vd: Ghim cố định tháng 12" value="${esc(p.note)}" />
           </div>
 
           <div class="md:col-span-4">
-            <label class="adm-label">Trang hiển thị <span data-pr-pages-hint class="font-normal text-muted">(đang chọn: mọi trang)</span> ${tipIcon('Bỏ trống cả 4 ô = hiện trên mọi trang. Chỉ tích các trang bạn muốn thẻ này xuất hiện.')}</label>
+            <label class="adm-label">Trang hiển thị <span data-pr-pages-hint class="font-normal text-muted">(đang chọn: mọi trang)</span> ${tipHtml('pages', 'left')}</label>
             <div class="flex flex-wrap gap-2 pt-0.5">
               ${PROMO_PAGE_OPTIONS.map(
                 (opt) => `
@@ -9613,6 +9787,7 @@ const catalogItems = sortGalleryNewestFirst(
     const STATS_RANGE_LABELS: Record<StatsRangeKey, string> = {
       '7d': '7 ngày gần nhất',
       '30d': '30 ngày gần nhất',
+      '90d': '90 ngày gần nhất',
       thisMonth: 'Tháng này',
       lastMonth: 'Tháng trước',
     };
@@ -9757,7 +9932,8 @@ const catalogItems = sortGalleryNewestFirst(
                 : rows.length - 1;
 
           const compact = rows.length > 10;
-          const gapPx = rows.length > 16 ? 2 : rows.length > 8 ? 4 : 6;
+          const ultraCompact = rows.length > 45;
+          const gapPx = ultraCompact ? 1 : rows.length > 16 ? 2 : rows.length > 8 ? 4 : 6;
           const barsHtml = rows
             .map((r, idx) => {
               const visitPct = r.visits > 0 ? Math.max(6, Math.min(100, Math.round((r.visits / maxBar) * 100))) : 0;
@@ -9783,7 +9959,7 @@ const catalogItems = sortGalleryNewestFirst(
                         ? `<span class="absolute top-0.5 left-1/2 -translate-x-1/2 rounded bg-paper-2/95 px-1 font-mono text-[9px] font-bold text-sky-300">${formatVnRuleNumber(r.visits)}</span>`
                         : ''
                   }
-                  <div class="relative flex h-24 sm:h-28 w-full items-end justify-center overflow-hidden rounded-b-md px-[1px]">
+                  <div class="relative flex h-24 sm:h-28 w-full items-end justify-center overflow-hidden rounded-b-md ${ultraCompact ? 'px-0' : 'px-[1px]'}">
                     <div
                       class="w-full max-w-[26px] rounded-t-sm bg-sky-400/80 transition-all group-hover:bg-sky-300"
                       style="height:${visitPct}%"
@@ -9791,7 +9967,7 @@ const catalogItems = sortGalleryNewestFirst(
                     ${
                       intentPct > 0
                         ? `<div
-                            class="absolute bottom-0 left-[1px] right-[1px] mx-auto max-w-[26px] rounded-t-sm bg-amber-400/95"
+                            class="absolute bottom-0 ${ultraCompact ? 'left-0 right-0' : 'left-[1px] right-[1px]'} mx-auto max-w-[26px] rounded-t-sm bg-amber-400/95"
                             style="height:${intentPct}%"
                           ></div>`
                         : ''
@@ -9908,6 +10084,7 @@ const catalogItems = sortGalleryNewestFirst(
             },
           ];
 
+          const funnelTipKeys = ['funnelStep1', 'funnelStep2', 'funnelStep3', 'funnelStep4', 'funnelStep5'] as const;
           funnelEl.innerHTML = funnelSteps
             .map((st, idx) => {
               const barPct = st.val > 0 ? Math.max(4, Math.min(100, Math.round((st.val / maxFunnelVal) * 100))) : 0;
@@ -9920,7 +10097,7 @@ const catalogItems = sortGalleryNewestFirst(
               return `
                 <div class="rounded-xl border border-rule/70 bg-paper px-3 py-2 space-y-1.5">
                   <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="font-semibold text-ink">${esc(st.title)}</span>
+                    <span class="font-semibold text-ink">${esc(st.title)}${renderInlineTipHtml(INSIGHTS_TIPS[funnelTipKeys[idx]], { align: 'left' })}</span>
                     <div class="flex items-center gap-1.5">
                       ${rateBadge}
                       <span class="font-mono text-sm font-extrabold text-ink">${formatVnRuleNumber(st.val)}</span>
@@ -9937,7 +10114,7 @@ const catalogItems = sortGalleryNewestFirst(
 
           revenueEl.innerHTML = `
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <span class="text-xs font-bold text-emerald-300">💰 Doanh thu hoàn thành</span>
+              <span class="text-xs font-bold text-emerald-300">💰 Doanh thu hoàn thành${renderInlineTipHtml(INSIGHTS_TIPS.revenue, { align: 'left' })}</span>
               <span class="font-display text-xl font-extrabold text-emerald-300">${formatVnRuleNumber(revenue)}đ</span>
             </div>
             <p class="mt-1 text-[11px] leading-relaxed text-muted">
@@ -9968,9 +10145,9 @@ const catalogItems = sortGalleryNewestFirst(
             <table class="w-full border-collapse text-left text-xs">
               <thead class="sticky top-0 bg-paper-2 text-[10px] uppercase tracking-wider text-muted">
                 <tr>
-                  <th class="px-2.5 py-2">Nguồn khách</th>
-                  <th class="px-2.5 py-2 text-right whitespace-nowrap">Lượt vào</th>
-                  <th class="px-2.5 py-2 text-right whitespace-nowrap">Ý định mua</th>
+                  <th class="px-2.5 py-2">Nguồn khách${renderInlineTipHtml(INSIGHTS_TIPS.colSource, { align: 'left', pos: 'bottom' })}</th>
+                  <th class="px-2.5 py-2 text-right whitespace-nowrap">Lượt vào${renderInlineTipHtml(INSIGHTS_TIPS.colVisits, { align: 'right', pos: 'bottom' })}</th>
+                  <th class="px-2.5 py-2 text-right whitespace-nowrap">Ý định mua${renderInlineTipHtml(INSIGHTS_TIPS.colIntent, { align: 'right', pos: 'bottom' })}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-rule/50">
@@ -10222,14 +10399,17 @@ const catalogItems = sortGalleryNewestFirst(
               <div class="flex flex-col justify-between gap-2 rounded-xl border ${boxCls} p-3">
                 <div class="flex items-start justify-between gap-2">
                   <span class="font-bold text-ink">${esc(c.title)}</span>
-                  <button
-                    type="button"
-                    data-adm-tab="rules"
-                    data-rule-focus="${esc(c.ruleKey)}"
-                    class="shrink-0 cursor-pointer rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/15"
-                  >
-                    ⚙️ Đổi ngưỡng
-                  </button>
+                  <span class="inline-flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      data-adm-tab="rules"
+                      data-rule-focus="${esc(c.ruleKey)}"
+                      class="shrink-0 cursor-pointer rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/15"
+                    >
+                      ⚙️ Đổi ngưỡng
+                    </button>
+                    ${renderInlineTipHtml(INSIGHTS_TIPS.changeThreshold, { align: 'right' })}
+                  </span>
                 </div>
                 <p class="leading-relaxed text-ink/90">${c.bodyHtml}</p>
               </div>
@@ -10265,19 +10445,8 @@ const catalogItems = sortGalleryNewestFirst(
       const focusKey = btn.dataset.ruleFocus || '';
       switchTab('rules');
       window.setTimeout(() => {
-        const safeKey =
-          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-            ? CSS.escape(focusKey)
-            : focusKey.replace(/[^a-zA-Z0-9_.-]/g, '\\$&');
-        const targetCard = focusKey
-          ? document.querySelector<HTMLElement>(`[data-rule-card="${safeKey}"]`)
-          : null;
-        if (targetCard) {
-          targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else {
-          document.querySelector<HTMLElement>('[data-adm-panel="rules"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 60);
+        rulesPanel.focusTarget({ ruleKey: focusKey || undefined });
+      }, 40);
     });
 
     function renderAnalyticsAndHealth() {
@@ -10394,17 +10563,23 @@ const catalogItems = sortGalleryNewestFirst(
         applyMultiCdnToContainer(likedWrap, state?.storage || null);
       }
 
-      // Customer habits (all four places)
-      const PLACES = { shirts: 'Kho mẫu áo', prints: 'Hình in 2D', detail: 'Chi tiết áo', studio: 'Xưởng 3D' } as const;
+      // Customer habits (all five places)
+      const PLACES = {
+        shirts: 'Kho mẫu áo',
+        collections: 'Bộ sưu tập',
+        prints: 'Hình in 2D',
+        detail: 'Chi tiết áo',
+        studio: 'Xưởng 3D',
+      } as const;
       const placeKeys = Object.keys(PLACES) as Array<keyof typeof PLACES>;
       document.getElementById('an-habits-note')?.classList.toggle('hidden', !state.analytics || Boolean(an.areaStats));
       const areas = document.getElementById('an-areas');
       if (areas) {
         areas.innerHTML = placeKeys
           .map(
-            (p) => `
+            (p, idx) => `
               <div class="rounded-xl border border-rule bg-paper px-3 py-2">
-                <p class="text-[11px] text-muted">${PLACES[p]}</p>
+                <p class="text-[11px] text-muted">${PLACES[p]}${renderInlineTipHtml(INSIGHTS_TIPS.areaCard, { align: idx === 0 ? 'left' : idx === placeKeys.length - 1 ? 'right' : 'center' })}</p>
                 <p class="font-display text-xl font-semibold text-ink">${an.areaStats?.[p] || 0} <span class="text-[11px] font-normal text-muted">lượt ghé</span></p>
               </div>`,
           )
@@ -10589,8 +10764,8 @@ const catalogItems = sortGalleryNewestFirst(
             ok: (hl.activePromos || 0) > 0,
             text:
               (hl.activePromos || 0) > 0
-                ? `✅ Đang chạy ${hl.activePromos} khung nổi KOL / Shopee / Affiliate trên Website.`
-                : '💡 Bạn có thể bật khung ảnh/video nổi ở tab Link KOL / Shopee để quảng bá chéo sản phẩm kiếm thêm thu nhập!',
+                ? `✅ Đang chạy ${hl.activePromos} khung nổi góc web (Shopee / TikTok / KOL) trên Website.`
+                : '💡 Bạn có thể bật khung ảnh/video nổi ở tab KOL & Khung nổi để quảng bá chéo sản phẩm kiếm thêm thu nhập!',
           },
         ];
         if ((an.topDesigns || []).length > 0) {

@@ -16,7 +16,7 @@ const WEEKS = [
 ] as const;
 ---
 
-<section id="wz-box" class="adm-box adm-bar-cyan w-full max-w-none">
+<section id="wz-box" class="adm-box adm-bar-cyan w-full max-w-none [&[hidden]]:hidden">
   <div class="adm-sec-bar">
     <div>
       <h2 class="adm-sec-bar-title">⚡ Xếp lịch cả&nbsp;tuần</h2>
@@ -32,8 +32,8 @@ const WEEKS = [
             {name} <span data-wz-days={target} class="font-normal text-muted" />
           </p>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-wz-smart={target} class={mainClass}>⚡ Xếp lịch cho {name}</button>
-            <button type="button" data-wz-ai={target} class={pillClass}>🤖 Kết hợp Đa&nbsp;AI</button>
+            <button type="button" data-wz-smart={target} class={`${mainClass} max-sm:min-h-[44px]`}>⚡ Xếp lịch cho {name}</button>
+            <button type="button" data-wz-ai={target} class={`${pillClass} max-sm:min-h-[44px]`}>🤖 Kết hợp Đa&nbsp;AI</button>
           </div>
         </div>
       ))
@@ -106,10 +106,10 @@ const WEEKS = [
     </div>
 
     <div class="sticky bottom-2 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-xl border-2 border-amber-500 bg-paper px-3 py-2.5 shadow-2xl">
-      <button id="wz-save" type="button" class={mainClass}></button>
-      <button id="wz-past" type="button" class={pillClass}>📌 Giữ nguyên ngày đã&nbsp;qua</button>
-      <button id="wz-reset" type="button" class={pillClass}>↩️ Bỏ phần sửa&nbsp;tay</button>
-      <button id="wz-close" type="button" class={pillClass}>✕ Bỏ bản xem&nbsp;trước</button>
+      <button id="wz-save" type="button" class={`${mainClass} max-sm:min-h-[44px]`}></button>
+      <button id="wz-past" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>📌 Giữ nguyên ngày đã&nbsp;qua</button>
+      <button id="wz-reset" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>↩️ Bỏ phần sửa&nbsp;tay</button>
+      <button id="wz-close" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>✕ Bỏ bản xem&nbsp;trước</button>
       <span id="wz-bar-note" class="text-xs text-muted"></span>
     </div>
   </div>
@@ -150,14 +150,14 @@ const WEEKS = [
         />
       </label>
       <div class="flex gap-2">
-        <input id="wz-text" name="wz-shift-line" type="text" maxlength="80" autocomplete="off" placeholder="Ví dụ: Lan (10h-14h)" class={inputClass} />
-        <button type="submit" class={`${pillClass} shrink-0`}>➕ Thêm</button>
+        <input id="wz-text" name="wz-shift-line" type="text" maxlength="80" autocomplete="off" placeholder="Ví dụ: Lan (10h-14h)" class={`${inputClass} max-sm:min-h-[44px]`} />
+        <button type="submit" class={`${pillClass} shrink-0 max-sm:min-h-[44px]`}>➕ Thêm</button>
       </div>
     </form>
     <div id="wz-cell-msg" role="alert" hidden></div>
     <div class="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
-      <button id="wz-done" type="button" class={mainClass}>✓ Xong ô này</button>
-      <button id="wz-undo" type="button" class={pillClass}>↩️ Trả ô này như máy đã&nbsp;xếp</button>
+      <button id="wz-done" type="button" class={`${mainClass} max-sm:min-h-[44px]`}>✓ Xong ô này</button>
+      <button id="wz-undo" type="button" class={`${pillClass} max-sm:min-h-[44px]`}>↩️ Trả ô này như máy đã&nbsp;xếp</button>
     </div>
   </div>
 </dialog>
@@ -186,7 +186,7 @@ const WEEKS = [
     type ScheduleInputs,
     type WeekTarget,
   } from '../../utils/workcal/admin-schedule';
-  import { nameInCell, plain, todayVn } from '../../utils/workcal/page-store';
+  import { canSchedule, isAdminMode, isReportReadOnly, nameInCell, plain, todayVn } from '../../utils/workcal/page-store';
   import type { CheckedSchedule } from '../../utils/workcal/scheduler/engine';
   import { askAgain, button, byId, el, errorText, notice, pillClass, savedNote, showTime, type Tone } from '../../utils/workcal/ui';
 
@@ -305,7 +305,11 @@ const WEEKS = [
     const { runSmartSchedule } = await import('../../utils/workcal/scheduler/run');
     const result = await runSmartSchedule(inputs.engine).catch((err) => {
       console.error('[xếp lịch]', err);
-      throw new Error('Máy chưa xếp được lịch từ dữ liệu hiện có. Kiểm tra hồ sơ nhân sự và phần "Quy tắc & tham số" xem có mục nào để trống hoặc ghi sai không, rồi bấm lại.');
+      throw new Error(
+        isAdminMode()
+          ? 'Máy chưa xếp được lịch từ dữ liệu hiện có. Kiểm tra hồ sơ nhân sự và phần "Quy tắc & tham số" xem có mục nào để trống hoặc ghi sai không, rồi bấm lại.'
+          : 'Máy chưa xếp được lịch từ dữ liệu hiện có. Nhờ Admin kiểm tra hồ sơ nhân sự hoặc quy tắc xếp lịch, rồi bấm lại.',
+      );
     });
     if (alive()) await showResult(inputs, result, { source: 'smart', aiRunId: '', madeBy: 'Xếp lịch thông minh' });
   }
@@ -351,14 +355,16 @@ const WEEKS = [
 
   const startAi = (target: WeekTarget) =>
     beforeRun(false, () =>
-      void work('Đang kiểm tra khóa AI...', async (alive) => {
-        const keys = await readAiKeys().catch((err) => {
-          if (!alive() || (err instanceof ScheduleError && err.data.authError)) throw err;
-          return null; // Không đọc được danh sách khóa thì để máy chủ quyết định
-        });
-        if (!alive()) return;
-        if (keys && !keys.ds.some((k) => k.tinhTrang === 'ON')) {
-          return say('Chưa có khóa AI nào đang bật nên chưa chạy được Đa AI. Thêm hoặc bật khóa ở phần "Quy tắc & tham số", hoặc dùng nút ⚡ Xếp lịch, không cần AI.', 'warn', button('📐 Mở Quy tắc & tham số', openRulesTab));
+      void work(isAdminMode() ? 'Đang kiểm tra khóa AI...' : 'Đang giao việc cho Đa AI...', async (alive) => {
+        if (isAdminMode()) {
+          const keys = await readAiKeys().catch((err) => {
+            if (!alive() || (err instanceof ScheduleError && err.data.authError)) throw err;
+            return null; // Không đọc được danh sách khóa thì để máy chủ quyết định
+          });
+          if (!alive()) return;
+          if (keys && !keys.ds.some((k) => k.tinhTrang === 'ON')) {
+            return say('Chưa có khóa AI nào đang bật nên chưa chạy được Đa AI. Thêm hoặc bật khóa ở phần "Quy tắc & tham số", hoặc dùng nút ⚡ Xếp lịch, không cần AI.', 'warn', button('📐 Mở Quy tắc & tham số', openRulesTab));
+          }
         }
         try {
           const { run, message } = await startAiRun(target, ai?.id);
@@ -382,7 +388,7 @@ const WEEKS = [
 
   async function poll(): Promise<void> {
     clearTimeout(timer);
-    if (!data || polling || document.hidden) return; // Quay lại cửa sổ thì hỏi tiếp, xem visibilitychange
+    if (!data || !canSchedule() || polling || document.hidden) return; // Quay lại cửa sổ thì hỏi tiếp, xem visibilitychange
     const mine = round;
     polling = true;
     try {
@@ -860,19 +866,21 @@ const WEEKS = [
   // Mở phần này ra mới hỏi xem có lượt Đa AI nào đang chạy hay vừa xong, kể cả lượt bấm từ lần mở trang trước
   let shown = false;
   const firstLook = () => {
-    if (shown && data && !ai && !misses) void poll();
+    if (shown && data && canSchedule() && !isReportReadOnly() && !ai && !misses) void poll();
   };
   new IntersectionObserver((list) => {
     shown = list.some((x) => x.isIntersecting);
     firstLook();
   }).observe(byId('wz-box'));
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && (aiWorking(ai) || (shown && !ai))) void poll();
+    if (!document.hidden && data && canSchedule() && (aiWorking(ai) || (shown && !isReportReadOnly() && !ai))) void poll();
   });
 
   onSchedule((state) => {
+    const allowed = Boolean(state.data) && canSchedule();
+    byId('wz-box').hidden = !allowed || isReportReadOnly();
     busy = state.busy;
-    if (!state.data) return clear();
+    if (!allowed) return clear();
     data = state.data;
     draw();
     firstLook();

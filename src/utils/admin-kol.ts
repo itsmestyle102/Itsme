@@ -14,6 +14,7 @@ import {
   type BizRulesAdminPayload,
   type BizRuleTierRow,
 } from './admin-rules';
+import { KOL_TIPS, renderInlineTipHtml } from './admin-help';
 
 export interface KolRecord {
   code: string;
@@ -1148,43 +1149,49 @@ export function mountAdminKol(deps: MountAdminKolDeps) {
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  data-kol-edit="${esc(k.code)}"
-                  class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent"
-                >
-                  ✏️ Sửa
-                </button>
-                <button
-                  type="button"
-                  data-kol-toggle="${esc(k.code)}"
-                  class="cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                    isPaused
-                      ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30'
-                      : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
-                  }"
-                >
-                  ${isPaused ? '▶️ Chạy lại' : '⏸️ Tạm dừng'}
-                </button>
+                <span class="inline-flex items-center">
+                  <button
+                    type="button"
+                    data-kol-edit="${esc(k.code)}"
+                    class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent"
+                  >
+                    ✏️ Sửa
+                  </button>
+                  ${renderInlineTipHtml(KOL_TIPS.edit, { align: 'right' })}
+                </span>
+                <span class="inline-flex items-center">
+                  <button
+                    type="button"
+                    data-kol-toggle="${esc(k.code)}"
+                    class="cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                      isPaused
+                        ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30'
+                        : 'border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400/30'
+                    }"
+                  >
+                    ${isPaused ? '▶️ Chạy lại' : '⏸️ Tạm dừng'}
+                  </button>
+                  ${renderInlineTipHtml(KOL_TIPS.toggle, { align: 'right' })}
+                </span>
               </div>
             </div>
 
             <!-- Số liệu: Click, Số đơn, Hoa hồng, Ưu đãi & Liên hệ -->
             <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
               <div class="min-w-0 rounded-xl border border-rule/70 bg-paper/75 p-2.5">
-                <p class="text-[10.5px] text-muted">👆 Click</p>
+                <p class="text-[10.5px] text-muted">👆 Click ${renderInlineTipHtml(KOL_TIPS.clicks, { align: 'left' })}</p>
                 ${clicksHtml}
               </div>
               <div class="min-w-0 rounded-xl border border-rule/70 bg-paper/75 p-2.5">
-                <p class="text-[10.5px] text-muted">📦 Số đơn</p>
+                <p class="text-[10.5px] text-muted">📦 Số đơn ${renderInlineTipHtml(KOL_TIPS.orders, { align: 'center' })}</p>
                 ${ordersHtml}
               </div>
               <div class="col-span-2 lg:col-span-1 min-w-0 rounded-xl border border-rule/70 bg-paper/75 p-2.5">
-                <p class="text-[10.5px] text-muted mb-0.5">💰 Hoa hồng</p>
+                <p class="text-[10.5px] text-muted mb-0.5">💰 Hoa hồng ${renderInlineTipHtml(KOL_TIPS.commission, { align: 'center' })}</p>
                 ${commHtml}
               </div>
               <div class="col-span-2 lg:col-span-1 min-w-0 rounded-xl border border-rule/70 bg-paper/75 p-2.5 space-y-0.5 text-[11px]">
-                <p class="text-[10.5px] text-muted">🎁 Ưu đãi &amp; Liên hệ</p>
+                <p class="text-[10.5px] text-muted">🎁 Ưu đãi &amp; Liên hệ ${renderInlineTipHtml(KOL_TIPS.perkContact, { align: 'right' })}</p>
                 <p class="text-ink/95 break-words">🎁 ${esc(effectivePerk)}${k.perkVi ? '' : ' <span class="text-muted">(chung)</span>'}</p>
                 ${k.phone ? `<p class="font-mono text-amber-300 break-all">📞 ${esc(k.phone)}</p>` : ''}
                 ${k.bank ? `<p class="text-muted break-words">🏦 ${esc(k.bank)}</p>` : ''}
@@ -1193,59 +1200,77 @@ export function mountAdminKol(deps: MountAdminKolDeps) {
             </div>
 
             <!-- Thanh nút chép 1 chạm -->
-            <div class="flex flex-wrap items-center gap-1.5 border-t border-rule/50 pt-2.5">
-              <button
-                type="button"
-                data-kol-copy-link="${esc(k.code)}"
-                title="Chép https://itsme.style/r/${esc(k.code)}"
-                class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25"
-              >
-                🔗 Chép link chung
-              </button>
-              <button
-                type="button"
-                data-kol-copy-design="${esc(k.code)}"
-                title="Chép link theo mã áo đang gõ ở ô phía trên"
-                class="cursor-pointer rounded-full border border-sky-400/50 bg-sky-500/12 px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-500/25"
-              >
-                ${esc(shirtBtnLabel)}
-              </button>
-              <button
-                type="button"
-                data-kol-copy-code="${esc(k.code)}"
-                title="Chép mã ưu đãi ${esc(k.code)}"
-                class="cursor-pointer rounded-full border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25"
-              >
-                🏷️ Mã ưu đãi
-              </button>
+            <div class="flex flex-wrap items-center gap-2 border-t border-rule/50 pt-2.5">
+              <span class="inline-flex items-center">
+                <button
+                  type="button"
+                  data-kol-copy-link="${esc(k.code)}"
+                  title="Chép https://itsme.style/r/${esc(k.code)}"
+                  class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  🔗 Chép link chung
+                </button>
+                ${renderInlineTipHtml(KOL_TIPS.copyLink, { align: 'left' })}
+              </span>
+              <span class="inline-flex items-center">
+                <button
+                  type="button"
+                  data-kol-copy-design="${esc(k.code)}"
+                  title="Chép link theo mã áo đang gõ ở ô phía trên"
+                  class="cursor-pointer rounded-full border border-sky-400/50 bg-sky-500/12 px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-500/25"
+                >
+                  ${esc(shirtBtnLabel)}
+                </button>
+                ${renderInlineTipHtml(KOL_TIPS.copyDesign, { align: 'center' })}
+              </span>
+              <span class="inline-flex items-center">
+                <button
+                  type="button"
+                  data-kol-copy-code="${esc(k.code)}"
+                  title="Chép mã ưu đãi ${esc(k.code)}"
+                  class="cursor-pointer rounded-full border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25"
+                >
+                  🏷️ Mã ưu đãi
+                </button>
+                ${renderInlineTipHtml(KOL_TIPS.copyCode, { align: 'center' })}
+              </span>
               ${
                 k.shopeeCode
-                  ? `<button
-                      type="button"
-                      data-kol-copy-shopee="${esc(k.shopeeCode)}"
-                      title="Chép mã Shopee ${esc(k.shopeeCode)}"
-                      class="cursor-pointer rounded-full border border-orange-400/50 bg-orange-500/12 px-2.5 py-1 text-[11px] font-bold text-orange-300 hover:bg-orange-500/25"
-                    >
-                      🛒 Mã Shopee
-                    </button>`
+                  ? `<span class="inline-flex items-center">
+                      <button
+                        type="button"
+                        data-kol-copy-shopee="${esc(k.shopeeCode)}"
+                        title="Chép mã Shopee ${esc(k.shopeeCode)}"
+                        class="cursor-pointer rounded-full border border-orange-400/50 bg-orange-500/12 px-2.5 py-1 text-[11px] font-bold text-orange-300 hover:bg-orange-500/25"
+                      >
+                        🛒 Mã Shopee
+                      </button>
+                      ${renderInlineTipHtml(KOL_TIPS.copyShopee, { align: 'center' })}
+                    </span>`
                   : ''
               }
-              <button
-                type="button"
-                data-kol-report-link="${esc(k.code)}"
-                title="Tạo & chép link báo cáo /kol (trang báo cáo sắp mở)"
-                class="cursor-pointer rounded-full border border-purple-400/50 bg-purple-500/12 px-2.5 py-1 text-[11px] font-bold text-purple-200 hover:bg-purple-500/25"
-              >
-                📊 Link báo cáo
-              </button>
-              <button
-                type="button"
-                data-kol-copy-msg="${esc(k.code)}"
-                title="Chép tin nhắn mẫu có tên, link và ưu đãi gửi cho KOL"
-                class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent"
-              >
-                💬 Tin nhắn gửi KOL
-              </button>
+              <span class="inline-flex items-center">
+                <button
+                  type="button"
+                  data-kol-report-link="${esc(k.code)}"
+                  title="Tạo & chép link báo cáo /kol (trang báo cáo sắp mở)"
+                  class="cursor-pointer rounded-full border border-purple-400/50 bg-purple-500/12 px-2.5 py-1 text-[11px] font-bold text-purple-200 hover:bg-purple-500/25"
+                >
+                  📊 Link báo cáo
+                </button>
+                ${renderInlineTipHtml(KOL_TIPS.reportLink, { align: 'right' })}
+              </span>
+              <span class="inline-flex items-center">
+                <button
+                  type="button"
+                  data-kol-copy-msg="${esc(k.code)}"
+                  title="Chép tin nhắn mẫu có tên, link và ưu đãi gửi cho KOL"
+                  class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent"
+                >
+                  💬 Tin nhắn gửi KOL
+                </button>
+                ${renderInlineTipHtml(KOL_TIPS.copyMsg, { align: 'right' })}
+              </span>
             </div>
           </article>
         `;

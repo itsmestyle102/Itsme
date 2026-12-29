@@ -1,72 +1,89 @@
 ---
 /**
- * Mục "Đơn hàng & Đặt cọc" nằm trong Tab Khách hàng (/admin & /admin1): sổ theo dõi toàn bộ đơn của Sheet 16.
- * Lên đơn và sửa đơn đều mở ở form chung phía trên (CustomerCounterScreen.astro), không có form riêng ở đây.
+ * Mục "Đơn hàng" nằm trong Tab Khách hàng (/admin & /admin1): sổ theo dõi đơn của Sheet 16.
+ * Lên đơn và sửa đơn (khi bật SHOW_ORDER_ENTRY) mở ở form chung phía trên (CustomerCounterScreen.astro).
  */
+import AdminTooltip from './AdminTooltip.astro';
 import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 ---
 
 <section
   id="adm-orders-section"
-  aria-label="Đơn hàng và đặt cọc"
+  aria-label={SHOW_ORDER_ENTRY ? 'Đơn hàng và đặt cọc' : 'Sổ đơn hàng'}
   class="w-full max-w-none scroll-mt-24 space-y-7 rounded-2xl border-2 border-sky-400/50 bg-paper-2/85 p-4 shadow-lg sm:p-5"
 >
   <div class="adm-sec-bar is-compact adm-bar-sky">
     <div class="min-w-0">
-      <h2 class="adm-sec-bar-title font-display">📦 Đơn&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc (Sheet&nbsp;16)</h2>
+      <h2 class="adm-sec-bar-title font-display">
+        {SHOW_ORDER_ENTRY ? (
+          <>📦 Đơn&nbsp;hàng &amp;&nbsp;Đặt&nbsp;cọc (Sheet&nbsp;16)</>
+        ) : (
+          <>📦 Đơn&nbsp;hàng (Sheet&nbsp;16)</>
+        )}
+        <AdminTooltip
+          align="left"
+          vi="Đơn bán tại quầy tính bằng máy KiotViet. Bảng này giữ các đơn cũ trên Sheet 16 và theo dõi đơn từ Web, KOL hoặc sàn."
+          en="In-store sales are billed on KiotViet. This ledger keeps previous Sheet 16 orders and tracks Web, KOL or marketplace orders."
+        />
+      </h2>
       <p class="mt-0.5 text-[11px] text-muted">
-        Theo&nbsp;dõi tiền cọc và tiền còn phải&nbsp;thu, chốt thu&nbsp;đủ, gửi lại Email xác&nbsp;nhận cọc.{SHOW_ORDER_ENTRY ? ' Bấm Sửa thì đơn mở ra ở bảng nhập phía trên.' : ' Chỉ còn các đơn cũ, đơn mới tính bằng máy KiotViet.'}
+        {SHOW_ORDER_ENTRY
+          ? 'Theo dõi tiền cọc và tiền còn phải thu, chốt thu đủ, gửi lại Email xác nhận cọc. Bấm Sửa thì đơn mở ra ở bảng nhập phía trên.'
+          : 'Đơn bán tại quầy tính bằng máy KiotViet. Bảng này giữ các đơn cũ trên Sheet 16 để tra cứu và chốt giao.'}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <span id="ord-list-count" class="rounded-full border border-sky-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-sky-300">0 đơn</span>
-      <button
-        id="ord-open-email-tpl-btn"
-        type="button"
-        class="cursor-pointer rounded-full border border-sky-400/50 bg-sky-500/12 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
-      >
-        ✏️ Sửa mẫu Email đặt&nbsp;cọc
-      </button>
-      <button
-        id="ord-new-btn"
-        type="button"
-        style={SHOW_ORDER_ENTRY ? undefined : 'display:none'}
-        title="Lên ô tìm khách ở đầu trang: khách cũ thì tìm, khách mới thì nhập thẳng vào bảng bên dưới ô tìm"
-        class="cursor-pointer rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
-      >
-        ⬆️ Lên đơn&nbsp;mới
-      </button>
+      {SHOW_ORDER_ENTRY && (
+        <button
+          id="ord-open-email-tpl-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-sky-400/50 bg-sky-500/12 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
+        >
+          ✏️ Sửa mẫu Email đặt&nbsp;cọc
+        </button>
+      )}
+      {SHOW_ORDER_ENTRY && (
+        <button
+          id="ord-new-btn"
+          type="button"
+          title="Lên ô tìm khách ở đầu trang: khách cũ thì tìm, khách mới thì nhập thẳng vào bảng bên dưới ô tìm"
+          class="cursor-pointer rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+        >
+          ⬆️ Lên đơn&nbsp;mới
+        </button>
+      )}
     </div>
   </div>
 
   <!-- KPI Summary Strip -->
   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
     <div class="rounded-2xl border border-rule bg-paper-2/85 p-4">
-      <p class="text-xs text-muted">📦 Tổng đơn đặt&nbsp;hàng</p>
+      <p class="text-xs text-muted">{SHOW_ORDER_ENTRY ? '📦 Tổng đơn đặt hàng' : '📦 Tổng đơn hàng'}</p>
       <p id="ord-kpi-active" class="mt-1.5 font-display text-2xl font-bold text-ink sm:text-3xl">0</p>
       <p id="ord-kpi-completed" class="mt-0.5 text-[11px] text-emerald-300">Hoàn thành: 0</p>
     </div>
     <div class="rounded-2xl border border-amber-400/40 bg-amber-400/8 p-4">
-      <p class="text-xs font-medium text-amber-200">⏳ Đơn đang cọc / Còn thu</p>
+      <p class="text-xs font-medium text-amber-200">{SHOW_ORDER_ENTRY ? '⏳ Đơn đang cọc / Còn thu' : '⏳ Đơn chưa thu đủ'}</p>
       <p id="ord-kpi-pending" class="mt-1.5 font-display text-2xl font-bold text-amber-300 sm:text-3xl">0</p>
-      <p class="mt-0.5 text-[11px] text-muted">Còn tiền thanh&nbsp;toán khi nhận</p>
+      <p class="mt-0.5 text-[11px] text-muted">{SHOW_ORDER_ENTRY ? 'Còn tiền thanh toán khi nhận' : 'Đơn cũ còn tiền chưa chốt'}</p>
     </div>
     <div class="rounded-2xl border border-emerald-500/40 bg-emerald-500/8 p-4">
-      <p class="text-xs font-medium text-emerald-200">💵 Tổng tiền đã đặt&nbsp;cọc / thu</p>
+      <p class="text-xs font-medium text-emerald-200">{SHOW_ORDER_ENTRY ? '💵 Tổng tiền đã đặt cọc / thu' : '💵 Tổng tiền đã thu'}</p>
       <p id="ord-kpi-deposited" class="mt-1.5 font-mono text-xl font-extrabold text-emerald-300 sm:text-2xl">0đ</p>
       <p id="ord-kpi-total-val" class="mt-0.5 text-[11px] text-muted">Tổng giá&nbsp;trị: 0đ</p>
     </div>
     <div class="rounded-2xl border border-sky-400/45 bg-sky-500/10 p-4">
-      <p class="text-xs font-medium text-sky-200">💳 Còn thu khi nhận&nbsp;hàng</p>
+      <p class="text-xs font-medium text-sky-200">{SHOW_ORDER_ENTRY ? '💳 Còn thu khi nhận hàng' : '💳 Tiền còn phải thu'}</p>
       <p id="ord-kpi-remaining" class="mt-1.5 font-mono text-xl font-extrabold text-sky-300 sm:text-2xl">0đ</p>
-      <p class="mt-0.5 text-[11px] text-muted">Tự trừ tiền đã&nbsp;cọc</p>
+      <p class="mt-0.5 text-[11px] text-muted">{SHOW_ORDER_ENTRY ? 'Tự trừ tiền đã cọc' : 'Tổng trừ phần đã thu'}</p>
     </div>
   </div>
 
   <!-- Orders List & Filterable Table -->
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
         <input
           id="ord-search-input"
           type="search"
@@ -104,8 +121,8 @@ import { SHOW_ORDER_ENTRY } from '../config/counter-features';
             <th class="px-3 py-2.5">Mã đơn / Trạng thái</th>
             <th class="px-3 py-2.5">Khách hàng</th>
             <th class="px-3 py-2.5">Sản phẩm đặt (Mã SP • Màu • Size • Giá)</th>
-            <th class="px-3 py-2.5">Tổng / Đã cọc / Còn lại</th>
-            <th class="px-3 py-2.5">Ghi chú cọc &amp; Email</th>
+            <th class="px-3 py-2.5">{SHOW_ORDER_ENTRY ? 'Tổng / Đã cọc / Còn lại' : 'Tổng / Đã thu / Còn lại'}</th>
+            <th class="px-3 py-2.5">{SHOW_ORDER_ENTRY ? 'Ghi chú cọc & Email' : 'Ghi chú & Email'}</th>
             <th class="px-3 py-2.5 text-right">Thao tác</th>
           </tr>
         </thead>

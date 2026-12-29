@@ -29,11 +29,11 @@ import '../styles/global.css';
 
 const { BASE_URL } = import.meta.env;
 const pillClass =
-  'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60';
+  'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60 [&[hidden]]:hidden';
 const mainBtnClass =
-  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60';
+  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60 [&[hidden]]:hidden';
 const tabClass =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-4 py-2 text-sm font-semibold text-ink hover:border-accent aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:font-bold aria-pressed:text-stone-950';
+  'inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-4 py-2 text-sm font-semibold text-ink hover:border-accent aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:font-bold aria-pressed:text-stone-950 [&[hidden]]:hidden';
 const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent hover:underline';
 ---
 
@@ -179,6 +179,31 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           </div>
         </section>
 
+        <!-- Thanh quyền báo cáo / xếp lịch cho nhân sự ở ?mode=ql (ẩn với Admin và nhân sự mức Đăng ký nghỉ & xem lịch ở máy cá nhân) -->
+        <section id="wc-staff-bar" class="adm-strip adm-bar-indigo hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="wc-staff-bar-title" class="adm-sec-bar-title text-sm sm:text-base"></h2>
+              <p id="wc-staff-bar-sub" class="mt-0.5 text-xs text-muted empty:hidden"></p>
+            </div>
+            <div id="wc-counter-controls" hidden class="flex flex-wrap items-center gap-2 [&[hidden]]:hidden">
+              <button id="wc-unlock-btn" type="button" class={`${mainBtnClass} min-h-[44px]`}>🔓 Mở báo&nbsp;cáo / xếp&nbsp;lịch</button>
+              <button id="wc-switch-staff" type="button" hidden class={`${pillClass} min-h-[44px]`}>👤 Đổi&nbsp;người</button>
+              <button id="wc-lock-staff" type="button" hidden class={`${pillClass} min-h-[44px]`}>🔒 Khóa&nbsp;lại</button>
+            </div>
+          </div>
+          <div id="wc-staff-tabs" hidden role="group" aria-label="Chọn phần được cấp quyền" class="mt-3 flex flex-wrap items-center gap-2 [&[hidden]]:hidden">
+            <button type="button" data-wc-tab="lich" aria-pressed="true" class={tabClass}>🗓️ Lịch &amp; đăng&nbsp;ký nghỉ</button>
+            <button type="button" data-wc-tab="bao-cao" aria-pressed="false" hidden class={tabClass}>📊 Báo&nbsp;cáo</button>
+            <button type="button" data-wc-tab="xep-lich" aria-pressed="false" hidden class={tabClass}>🧩 Xếp&nbsp;lịch &amp; duyệt&nbsp;nghỉ</button>
+            <AdminTooltip
+              align="left"
+              vi="Báo cáo: chỉ xem tổng hợp đăng ký nghỉ, bảng công và lịch tuần, không có nút sửa. Xếp lịch và duyệt nghỉ (nếu được cấp): xếp lịch, duyệt đơn nghỉ, đổi ca, rà soát lịch, chốt công và danh sách ngày Lễ. Quy tắc, nhân sự và nhật ký chỉ có ở trang Admin."
+              en="Reports: read-only leave summary, timesheet and weekly schedule. Scheduling & leave (when granted): build schedules, decide leave requests, edit shifts, check schedule, close attendance and holidays. Rules, HR and logs are Admin-only."
+            />
+          </div>
+        </section>
+
         <!-- Không có đề xuất và không có câu báo thì ẩn hẳn, không để lại khoảng trống -->
         <div class="hidden space-y-3 has-[>:not([hidden],script)]:block"><WorkCalStaffPendingPanel /></div>
 
@@ -187,13 +212,21 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           <WorkCalStaffView />
         </div>
 
-        <!-- Chỉ Admin mở được phần này -->
-        <div data-wc-view="xep-lich" hidden class="space-y-10 sm:space-y-12">
-          <WorkCalAdminAutoSchedule />
-          <WorkCalAdminLeaveSummary />
-          <WorkCalAdminLeavePanel />
-          <WorkCalAdminSchedulePanel />
-          <WorkCalAdminTimesheetPanel />
+        <!-- Admin (?mode=admin) và nhân sự có quyền (?mode=ql: bao-cao / xep-lich) dùng chung các khung này -->
+        <div data-wc-view="xep-lich" data-wc-views="bao-cao xep-lich" hidden class="space-y-10 sm:space-y-12 [&[hidden]]:hidden">
+          <p id="wc-report-loading" hidden class="py-10 text-center text-sm text-muted">⏳ Đang tải dữ liệu báo&nbsp;cáo...</p>
+          <div id="wc-report-fail" hidden class="adm-box adm-bar-rose space-y-3 [&[hidden]]:hidden">
+            <h2 class="adm-sec-bar adm-sec-bar-title">📡 Chưa tải được dữ liệu báo&nbsp;cáo</h2>
+            <p id="wc-report-fail-text" class="text-sm"></p>
+            <button id="wc-report-retry" type="button" class={`${mainBtnClass} min-h-[44px]`}>🔄 Thử tải&nbsp;lại</button>
+          </div>
+          <div id="wc-manage-panels" class="space-y-10 sm:space-y-12 [&[hidden]]:hidden">
+            <WorkCalAdminAutoSchedule />
+            <WorkCalAdminLeaveSummary />
+            <WorkCalAdminLeavePanel />
+            <WorkCalAdminSchedulePanel />
+            <WorkCalAdminTimesheetPanel />
+          </div>
         </div>
 
         <div data-wc-view="quy-tac" hidden class="space-y-10 sm:space-y-12">
@@ -216,6 +249,61 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
     <StaffIdentityDialog />
     <WorkCalStaffPasswordDialog />
+    <dialog
+      id="wc-unlock-dialog"
+      aria-labelledby="wc-unlock-title"
+      class="m-auto max-h-[92dvh] w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border-2 border-amber-400/60 bg-paper p-5 text-ink shadow-2xl backdrop:bg-black/65"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <h2 id="wc-unlock-title" class="font-display text-lg font-semibold">🔐 Mở báo&nbsp;cáo &amp; xếp&nbsp;lịch</h2>
+        <button
+          type="button"
+          id="wc-unlock-close"
+          aria-label="Đóng"
+          class="min-h-[44px] min-w-[44px] cursor-pointer rounded-full border border-rule px-2.5 py-1 text-sm text-muted hover:text-ink"
+        >
+          ✕
+        </button>
+      </div>
+      <p class="mt-1 text-xs leading-relaxed text-muted">
+        Nhập Tên và Mật&nbsp;khẩu riêng của bạn. Xong việc hoặc đổi người, bấm "Khóa&nbsp;lại" để bảo&nbsp;vệ dữ&nbsp;liệu.
+      </p>
+      <form id="wc-unlock-form" class="mt-4 space-y-3.5" autocomplete="off">
+        <div>
+          <label for="wc-unlock-id" class="mb-1 block text-xs font-semibold">Tên, biệt&nbsp;danh, Email hoặc SĐT</label>
+          <input
+            id="wc-unlock-id"
+            type="text"
+            required
+            autocomplete="off"
+            list="wc-unlock-names"
+            class="min-h-[44px] w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+          />
+          <datalist id="wc-unlock-names"></datalist>
+        </div>
+        <div>
+          <label for="wc-unlock-pw" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu riêng</label>
+          <input
+            id="wc-unlock-pw"
+            type="password"
+            required
+            autocomplete="new-password"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            class="min-h-[44px] w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+          />
+        </div>
+        <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-muted">
+          <input id="wc-unlock-show" type="checkbox" class="h-4 w-4 accent-amber-400" /> Hiện mật&nbsp;khẩu
+        </label>
+        <p id="wc-unlock-msg" role="alert" class="hidden rounded-xl border border-red-500/60 bg-red-500/15 px-3 py-2 text-xs leading-relaxed"></p>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button id="wc-unlock-submit" type="submit" class={`${mainBtnClass} min-h-[44px] flex-1`}>🔓 Mở quyền của&nbsp;tôi</button>
+          <button id="wc-unlock-cancel" type="button" class={`${pillClass} min-h-[44px]`}>Đóng</button>
+        </div>
+      </form>
+    </dialog>
     <p
       id="wc-toast"
       role="status"
@@ -224,19 +312,42 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
     <script>
       import {
+        WorkcalAccessError,
         WorkcalAuthError,
         clearWorkcalAccess,
+        clearWorkcalKind,
         loadWorkcal,
+        normalizeWebLevel,
         readCachedWorkcal,
         saveWorkcalKeys,
+        type WebLevel,
         type WorkcalKind,
         type WorkcalResult,
       } from '../utils/workcal-edge-client';
-      import { requestExit, setupWindowGuard } from '../utils/workcal-dirty-guard';
+      import { hasUnsavedChanges, requestExit, setupWindowGuard } from '../utils/workcal-dirty-guard';
+      import { scheduleState } from '../utils/workcal/admin-schedule';
       import { onStaff } from '../utils/workcal/admin-staff';
       import { onLeaveNews } from '../utils/workcal/leave-news';
       import { startLive } from '../utils/workcal/live-bundle';
-      import { adminData, getPage, isNextOpen, onPage, setPage, thisWeekLich, todayVn } from '../utils/workcal/page-store';
+      import {
+        activeStaffToken,
+        adminData,
+        canReport,
+        canSchedule,
+        getPage,
+        isNextOpen,
+        manageData,
+        manageResult,
+        onAccessRevoked,
+        onPage,
+        revokeAccess,
+        setPage,
+        syncWebLevel,
+        thisWeekLich,
+        todayVn,
+        type ElevatedStaff,
+        type WorkcalTab,
+      } from '../utils/workcal/page-store';
       import {
         STAFF_EVENT,
         STAFF_PASSWORD_EVENT,
@@ -244,21 +355,26 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         postToSheet,
         qlSessionKind,
         readPersonalStaff,
+        readStaffOnDuty,
         tokenStaffId,
       } from '../utils/workcal/staff-identity';
+      import { askAgain } from '../utils/workcal/ui';
 
       const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
       const QL_TOKEN_KEY = 'itsme-ql-token-v1';
+      const DUTY_KEY = 'itsme-ql-staff-on-duty-v1';
       const SEEN_KEY = 'itsme-workcal-seen-v1';
       /** Quay lại cửa sổ sau chừng này thì tự tải bản mới. */
       const REFRESH_AFTER_MS = 2 * 60_000;
+      /** Quầy chung để yên chừng này (không bận, không sửa dở) thì tự khóa lại phần báo cáo / xếp lịch. */
+      const COUNTER_IDLE_MS = 15 * 60_000;
 
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const refreshBtn = byId<HTMLButtonElement>('wc-refresh');
       const gateError = byId('wc-gate-error');
       const show = (id: string, on: boolean) => byId(id).classList.toggle('hidden', !on);
 
-      const mode: WorkcalKind = new URLSearchParams(location.search).get('mode') === 'admin' ? 'admin' : 'ql';
+      const mode: 'ql' | 'admin' = new URLSearchParams(location.search).get('mode') === 'admin' ? 'admin' : 'ql';
       const isAdmin = mode === 'admin';
 
       /** Phiên đang dùng được cho chế độ này. Đăng nhập /ql bằng mật khẩu Admin cũng là phiên Admin. */
@@ -274,21 +390,49 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       /** Tăng mỗi lần tải hoặc khóa: kết quả của lượt cũ không được vẽ đè. */
       let round = 0;
+      let reportRound = 0;
+      let reportLoading = false;
+      let reportError = '';
       let token = '';
       let loadedAt = 0;
       /** Gói mới nhất tải được từ mạng (không phải bản lưu trên máy). */
       let latest: WorkcalResult<WorkcalKind> | null = null;
+      /** Người trực quầy lúc vừa mở quyền ở quầy chung, để đổi người trực thì tự khóa lại. */
+      let dutyAtUnlock = '';
+      let elevatedTouchedAt = Date.now();
 
       type Screen = 'loading' | 'gate' | 'fail' | 'app';
       function showScreen(screen: Screen) {
         for (const id of ['loading', 'gate', 'fail', 'app'] as const) show(`wc-${id}`, id === screen);
       }
 
+      let toastTimer = 0;
+      function showToast(text: string) {
+        byId('wc-toast').textContent = text;
+        clearTimeout(toastTimer);
+        if (text) toastTimer = window.setTimeout(() => (byId('wc-toast').textContent = ''), 5000);
+      }
+      (window as any).__ITSME_SHOW_TOAST__ = showToast;
+
       function lock(reason = '') {
         round++;
+        reportRound++;
+        reportLoading = false;
+        reportError = '';
         latest = null;
+        dutyAtUnlock = '';
         refreshBtn.disabled = false;
-        setPage({ token: '', result: null, me: null, pickedId: '', nextWeek: '' }); // Không để thông tin nhân sự nằm lại trong trang
+        setPage({
+          token: '',
+          result: null,
+          report: null,
+          webLevel: isAdmin ? 'SUA_LICH' : 'DANG_KY',
+          staffAuth: null,
+          tab: 'lich',
+          me: null,
+          pickedId: '',
+          nextWeek: '',
+        }); // Không để thông tin nhân sự nằm lại trong trang
         document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
         byId('wc-status').textContent = '';
         gateError.textContent = reason;
@@ -301,7 +445,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       /** Người đăng nhập cá nhân được chọn sẵn để thấy ngay ca của mình. */
       function syncIdentity() {
-        const me = !isAdmin && qlSessionKind() === 'personal' ? readPersonalStaff() : null;
+        const me = !isAdmin && qlSessionKind(token) === 'personal' ? readPersonalStaff() : null;
         const old = getPage();
         if (me?.staffId !== old.me?.staffId) setPage({ token, me, pickedId: me?.staffId || '' });
         else if (token !== old.token) setPage({ token });
@@ -332,10 +476,87 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         statusEl.textContent = `Cập nhật ${at}${result.stale ? ' • Mất kết nối, đang xem bản lưu trên máy' : result.source === 'google' ? ' • Đang dùng đường dự phòng Google' : ''}`;
         statusEl.classList.toggle('max-sm:hidden', !result.stale && result.source !== 'google');
       }
+
+      function resolveQlWebLevel(qlResult: WorkcalResult<'ql'>): WebLevel {
+        const kind = qlSessionKind(token);
+        if (kind === 'admin') return 'SUA_LICH';
+        if (kind === 'shared') {
+          const auth = getPage().staffAuth;
+          if (!auth) return 'DANG_KY';
+          const mine = qlResult.data.staff.find((s) => s.staffId === auth.staffId);
+          if (!mine) return 'DANG_KY';
+          return mine.quyenWeb !== undefined ? normalizeWebLevel(mine.quyenWeb) : auth.webLevel;
+        }
+        if (qlResult.webLevel) return qlResult.webLevel;
+        const myId = tokenStaffId(token) || getPage().me?.staffId || '';
+        const mine = qlResult.data.staff.find((s) => s.staffId === myId);
+        return normalizeWebLevel(mine?.quyenWeb);
+      }
+
       function apply(result: WorkcalResult<WorkcalKind>) {
         showStatus(result);
         if (getPage().result?.publishedAt !== result.publishedAt) setPage({ result });
+        if (!isAdmin) {
+          const level = resolveQlWebLevel(result as WorkcalResult<'ql'>);
+          if (level === 'DANG_KY') {
+            if (getPage().webLevel !== 'DANG_KY' || getPage().report) syncWebLevel('DANG_KY');
+            else clearWorkcalKind('report'); // Xóa bản đệm cũ nếu vừa bị hạ quyền
+          } else if (level !== getPage().webLevel) {
+            syncWebLevel(level);
+          }
+        }
         showScreen('app');
+      }
+
+      function paintReportState() {
+        const p = getPage();
+        const inManageTab = !isAdmin && (p.tab === 'bao-cao' || p.tab === 'xep-lich');
+        const hasData = Boolean(manageData(p));
+        byId('wc-report-loading').hidden = !(inManageTab && !hasData && reportLoading);
+        byId('wc-report-fail').hidden = !(inManageTab && !hasData && !reportLoading && reportError);
+        byId('wc-report-fail-text').textContent = reportError;
+        byId('wc-manage-panels').hidden = !isAdmin && !hasData;
+      }
+
+      async function loadReport() {
+        if (isAdmin) return;
+        const p = getPage();
+        if (!token || !canReport(p)) return;
+        const kind = qlSessionKind(token);
+        const staffToken = activeStaffToken(p);
+        if (kind === 'shared' && !staffToken) return;
+        const mine = ++reportRound;
+        const persistCache = kind !== 'shared';
+        reportLoading = true;
+        reportError = '';
+        paintReportState();
+        try {
+          if (persistCache && !getPage().report) {
+            const cached = await readCachedWorkcal('report');
+            if (mine !== reportRound) return;
+            if (cached && canReport()) setPage({ report: cached });
+          }
+          const fresh = await loadWorkcal('report', { token, staffToken, persistCache });
+          if (mine !== reportRound) return;
+          if (fresh.webLevel && fresh.webLevel !== getPage().webLevel) syncWebLevel(fresh.webLevel);
+          if (canReport()) {
+            setPage({ report: fresh });
+            if (getPage().tab === 'bao-cao' || getPage().tab === 'xep-lich') showStatus(fresh);
+          }
+        } catch (err) {
+          if (mine !== reportRound) return;
+          if (err instanceof WorkcalAuthError) return lock('Phiên đăng nhập trên máy này đã hết hạn. Vui lòng đăng nhập lại.');
+          if (err instanceof WorkcalAccessError) {
+            revokeAccess({ code: err.code, webLevel: err.webLevel, message: err.message });
+            return;
+          }
+          reportError = err instanceof Error && err.message ? err.message : 'Kiểm tra mạng rồi bấm "Thử tải lại".';
+        } finally {
+          if (mine === reportRound) {
+            reportLoading = false;
+            paintReportState();
+          }
+        }
       }
 
       async function load() {
@@ -351,12 +572,16 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
             if (mine !== round) return;
             if (cached) apply(cached);
           }
-          const fresh = await loadWorkcal(mode);
+          const fresh = await loadWorkcal(mode, { token });
           if (mine !== round) return;
           loadedAt = Date.now();
           apply(fresh);
           latest = fresh;
           void reportSeen(fresh);
+          if (!isAdmin) {
+            if (canReport()) void loadReport();
+            else clearWorkcalKind('report');
+          }
         } catch (err) {
           if (mine !== round) return;
           if (err instanceof WorkcalAuthError) return lock('Phiên đăng nhập trên máy này đã hết hạn. Vui lòng đăng nhập lại.');
@@ -390,14 +615,226 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         }
       });
 
+      /* ---------- Quầy chung: mở quyền bằng Tên & Mật khẩu riêng, khóa lại khi xong / đổi người ---------- */
+
+      const unlockDialog = byId<HTMLDialogElement>('wc-unlock-dialog');
+      const unlockForm = byId<HTMLFormElement>('wc-unlock-form');
+      const unlockId = byId<HTMLInputElement>('wc-unlock-id');
+      const unlockPw = byId<HTMLInputElement>('wc-unlock-pw');
+      const unlockShow = byId<HTMLInputElement>('wc-unlock-show');
+      const unlockMsg = byId('wc-unlock-msg');
+      const unlockSubmit = byId<HTMLButtonElement>('wc-unlock-submit');
+      let unlockRound = 0;
+
+      function sayUnlock(text: string) {
+        unlockMsg.textContent = text;
+        unlockMsg.classList.toggle('hidden', !text);
+      }
+
+      function openUnlockDialog() {
+        if (isAdmin || qlSessionKind(token) !== 'shared') return;
+        const staffList = ((getPage().result?.data as { staff?: Array<{ ten?: string; hoTen?: string; viTri?: string }> } | undefined)?.staff ?? []);
+        byId('wc-unlock-names').replaceChildren(
+          ...staffList.map((s) => {
+            const o = document.createElement('option');
+            o.value = s.ten || s.hoTen || '';
+            o.label = s.viTri || '';
+            return o;
+          }),
+        );
+        unlockForm.reset();
+        unlockPw.type = 'password';
+        unlockSubmit.disabled = false;
+        sayUnlock('');
+        const duty = readStaffOnDuty();
+        if (duty?.name) unlockId.value = duty.name;
+        unlockDialog.showModal();
+        (unlockId.value ? unlockPw : unlockId).focus();
+      }
+
+      function doLockCounter(reason = '', reopenAfter = false) {
+        reportRound++;
+        reportLoading = false;
+        reportError = '';
+        dutyAtUnlock = '';
+        clearWorkcalKind('report');
+        document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
+        setPage({ staffAuth: null, report: null, webLevel: 'DANG_KY', tab: 'lich' });
+        if (reason) showToast(reason);
+        if (reopenAfter) queueMicrotask(openUnlockDialog);
+      }
+
+      function lockCounterElevated(reason = '', reopenAfter = false, force = false) {
+        if (!force && hasUnsavedChanges()) {
+          askAgain({
+            title: reopenAfter ? 'Đổi người đang mở báo cáo / xếp lịch?' : 'Khóa phần báo cáo & xếp lịch?',
+            text: 'Còn phần sửa chưa lưu sẽ mất nếu khóa ngay lúc này.',
+            yes: reopenAfter ? '👤 Khóa và đổi người' : '🔒 Khóa và bỏ phần chưa lưu',
+            no: 'Quay lại',
+            run: async () => doLockCounter(reason, reopenAfter),
+            onError: showToast,
+          });
+          return;
+        }
+        doLockCounter(reason, reopenAfter);
+      }
+
+      unlockForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const identifier = unlockId.value.trim();
+        const password = unlockPw.value;
+        if (!identifier || !password.trim()) {
+          sayUnlock('Vui lòng nhập đủ Tên và Mật khẩu riêng.');
+          (identifier ? unlockPw : unlockId).focus();
+          return;
+        }
+        const mine = ++unlockRound;
+        unlockSubmit.disabled = true;
+        unlockSubmit.textContent = '⏳ Đang kiểm tra...';
+        sayUnlock('');
+        try {
+          const res = await postToSheet({ action: 'staffLeaveOpen', token, data: { identifier, password, leave: false } }).catch(() => null);
+          if (mine !== unlockRound) return;
+          if (!res) return sayUnlock('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+          if (res.authError) {
+            unlockDialog.close();
+            return lock('Phiên đăng nhập trên máy này đã hết hạn. Vui lòng đăng nhập lại.');
+          }
+          if (!res.ok) return sayUnlock(String(res.error || 'Tên đăng nhập hoặc mật khẩu riêng không đúng.'));
+          const level = normalizeWebLevel(res.staff?.quyenWeb);
+          const displayName = String(res.staff?.tenHienThi || identifier);
+          if (level === 'DANG_KY') {
+            unlockPw.value = '';
+            return sayUnlock(`Tài khoản của ${displayName} đang ở mức "Đăng ký nghỉ & xem lịch", chưa được cấp quyền xem báo cáo hay xếp lịch.`);
+          }
+          const auth: ElevatedStaff = {
+            staffId: String(res.staff?.staffId || res.staffId || ''),
+            name: displayName,
+            viTri: String(res.staff?.viTri || ''),
+            token: String(res.staffToken || ''),
+            webLevel: level,
+            expiresAt: Date.now() + (Number(res.expiresIn) * 1000 || 12 * 3600_000),
+          };
+          clearWorkcalKind('report');
+          dutyAtUnlock = readStaffOnDuty()?.staffId || '';
+          elevatedTouchedAt = Date.now();
+          unlockDialog.close();
+          setPage({ staffAuth: auth, webLevel: level, report: null });
+          openTab(level === 'SUA_LICH' ? 'xep-lich' : 'bao-cao');
+          showToast(`🔓 Đã mở quyền cho ${auth.name}`);
+        } finally {
+          if (mine === unlockRound) {
+            unlockSubmit.disabled = false;
+            unlockSubmit.textContent = '🔓 Mở quyền của\u00a0tôi';
+          }
+        }
+      });
+
+      unlockShow.addEventListener('change', () => (unlockPw.type = unlockShow.checked ? 'text' : 'password'));
+      byId('wc-unlock-close').addEventListener('click', () => unlockDialog.close());
+      byId('wc-unlock-cancel').addEventListener('click', () => unlockDialog.close());
+      unlockDialog.addEventListener('close', () => {
+        unlockRound++;
+        unlockForm.reset();
+        unlockPw.type = 'password';
+        sayUnlock('');
+      });
+      unlockDialog.addEventListener('keydown', (e) => e.stopPropagation());
+
+      byId('wc-unlock-btn').addEventListener('click', openUnlockDialog);
+      byId('wc-switch-staff').addEventListener('click', () => lockCounterElevated('', true));
+      byId('wc-lock-staff').addEventListener('click', () => lockCounterElevated('🔒 Đã khóa phần báo cáo & xếp lịch.'));
+      byId('wc-report-retry').addEventListener('click', () => void loadReport());
+
+      /* ---------- Chuyển ngăn & đồng bộ giao diện ---------- */
+
+      function paintTabVisibility(name: WorkcalTab) {
+        document.querySelectorAll<HTMLElement>('[data-wc-view]').forEach((v) => {
+          const views = (v.dataset.wcViews || v.dataset.wcView || '').split(/\s+/);
+          v.hidden = !views.includes(name);
+        });
+        document.querySelectorAll<HTMLElement>('[data-wc-tab]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.wcTab === name));
+        });
+      }
+
+      function openTab(name: WorkcalTab) {
+        const p = getPage();
+        if (!isAdmin) {
+          if (name === 'quy-tac' || name === 'nhan-su') name = 'lich';
+          if (name === 'xep-lich' && !canSchedule(p)) name = canReport(p) ? 'bao-cao' : 'lich';
+          if (name === 'bao-cao' && !canReport(p)) name = 'lich';
+        } else if (name === 'bao-cao') {
+          name = 'xep-lich';
+        }
+        if (p.tab !== name) setPage({ tab: name });
+        else paintTabVisibility(name);
+        const statusRes = !isAdmin && (name === 'bao-cao' || name === 'xep-lich') ? manageResult() : getPage().result;
+        if (statusRes) showStatus(statusRes);
+        if (!isAdmin && (name === 'bao-cao' || name === 'xep-lich') && !getPage().report && !reportLoading && canReport()) {
+          void loadReport();
+        }
+      }
+
       onPage((page) => {
-        const kind = page.result && !isAdmin ? qlSessionKind() : '';
-        byId('wc-who').textContent = !page.result ? '' : isAdmin || kind === 'admin' ? '👑 Quản lý' : page.me ? `👤 ${page.me.name}` : '🏪 Quầy chung';
+        const kind = page.result && !isAdmin ? qlSessionKind(page.token) : '';
+        byId('wc-who').textContent = !page.result
+          ? ''
+          : isAdmin || kind === 'admin'
+            ? '👑 Quản lý'
+            : page.me
+              ? `👤 ${page.me.name}`
+              : page.staffAuth
+                ? `🏪 Quầy • ${page.staffAuth.name}`
+                : '🏪 Quầy chung';
 
         const admin = adminData(page);
         show('wc-admin', Boolean(admin));
-        if (!admin) openTab('lich');
+
+        const shared = !isAdmin && Boolean(page.result) && kind === 'shared';
+        const showStaffBar = !isAdmin && Boolean(page.result) && (shared || canReport(page));
+        show('wc-staff-bar', showStaffBar);
+        if (showStaffBar) {
+          const unlocked = Boolean(page.staffAuth);
+          byId('wc-counter-controls').hidden = !shared;
+          byId('wc-unlock-btn').hidden = !shared || unlocked;
+          byId('wc-switch-staff').hidden = !shared || !unlocked;
+          byId('wc-lock-staff').hidden = !shared || !unlocked;
+          byId('wc-staff-tabs').hidden = shared && !unlocked;
+          byId('wc-staff-tabs').querySelector<HTMLElement>('[data-wc-tab="bao-cao"]')!.hidden = !canReport(page);
+          byId('wc-staff-tabs').querySelector<HTMLElement>('[data-wc-tab="xep-lich"]')!.hidden = !canSchedule(page);
+          byId('wc-staff-bar-title').textContent = shared
+            ? unlocked
+              ? canSchedule(page)
+                ? '🧩 Xếp\u00a0lịch & báo\u00a0cáo'
+                : '📊 Xem báo\u00a0cáo'
+              : '🔐 Báo\u00a0cáo & xếp\u00a0lịch'
+            : kind === 'admin'
+              ? '👑 Báo\u00a0cáo & xếp\u00a0lịch'
+              : canSchedule(page)
+                ? '🧩 Quyền sửa & xếp\u00a0lịch'
+                : '📊 Quyền xem báo\u00a0cáo';
+          byId('wc-staff-bar-sub').textContent = shared
+            ? unlocked
+              ? `Đang mở bằng quyền của ${page.staffAuth!.name}. Xong việc hoặc đổi người nhớ bấm Khóa\u00a0lại.`
+              : 'Dành cho nhân\u00a0sự được cấp quyền. Nhập Tên & Mật\u00a0khẩu riêng để mở.'
+            : '';
+        }
+
+        paintTabVisibility(page.tab);
+        paintReportState();
       });
+
+      onAccessRevoked((info) => {
+        reportRound++;
+        reportLoading = false;
+        reportError = '';
+        if (!getPage().staffAuth) dutyAtUnlock = '';
+        document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
+        paintReportState();
+        showToast(info.message || 'Quyền xem phần này vừa thay đổi nên ngăn đã đóng lại.');
+      });
+
       let nextWasOpen = false;
       onPage((page) => {
         const open = isNextOpen(page);
@@ -405,12 +842,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         nextWasOpen = open;
       });
 
-      /** Chỉ Admin có nhiều phần. Phần đang ẩn vẫn giữ nguyên nội dung đang nhập dở. */
-      function openTab(name: string) {
-        document.querySelectorAll<HTMLElement>('[data-wc-view]').forEach((v) => (v.hidden = v.dataset.wcView !== name));
-        document.querySelectorAll('[data-wc-tab]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.wcTab === name)));
-      }
-      document.querySelectorAll<HTMLElement>('[data-wc-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.wcTab!)));
+      document.querySelectorAll<HTMLElement>('[data-wc-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.wcTab as WorkcalTab)));
 
       let staffCounts: string[] = [];
       let leaveCounts: string[] = [];
@@ -438,48 +870,92 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       const google = byId<HTMLAnchorElement>('wc-google');
       if (isAdmin) google.href = google.dataset.adminUrl!;
 
+      function checkCounterDutySwitch() {
+        if (isAdmin || qlSessionKind(token) !== 'shared') return;
+        const auth = getPage().staffAuth;
+        if (!auth) return;
+        const nowDuty = readStaffOnDuty()?.staffId || '';
+        if (nowDuty !== dutyAtUnlock && nowDuty !== auth.staffId) {
+          lockCounterElevated('Người trực quầy vừa thay đổi nên phần báo cáo & xếp lịch đã tự khóa lại.', false, true);
+        }
+      }
+
       // Đăng nhập, khóa quầy hay đăng xuất ở cửa sổ khác thì cửa sổ này theo ngay
       window.addEventListener('storage', (e) => {
         if (e.key && ![ADMIN_TOKEN_KEY, QL_TOKEN_KEY].includes(e.key)) {
+          if (e.key === DUTY_KEY) checkCounterDutySwitch();
           if (e.key.startsWith('itsme-ql-staff-') && token) syncIdentity();
           return;
         }
         const now = sessionToken();
         if (now === token) return;
         token = now;
-        if (now) return void load();
+        if (now) {
+          setPage({ report: null, staffAuth: null, webLevel: isAdmin ? 'SUA_LICH' : 'DANG_KY', tab: 'lich' });
+          return void load();
+        }
         clearWorkcalAccess(); // Lượt tải đang dở không được ghi khóa đọc trở lại máy
         lock();
       });
-      window.addEventListener(STAFF_EVENT, () => token && syncIdentity());
-      // Đổi mật khẩu làm token cũ của chính người đó hỏng: thay ngay, không bắt đăng nhập lại
+      window.addEventListener(STAFF_EVENT, () => {
+        if (token) syncIdentity();
+        checkCounterDutySwitch();
+      });
+      // Đổi mật khẩu làm token cũ của chính người đó hỏng: thay ngay cho máy cá nhân, khóa lại ở quầy chung
       window.addEventListener(STAFF_PASSWORD_EVENT, (e) => {
         const fresh = String((e as CustomEvent).detail?.token || '');
-        if (isAdmin || !tokenStaffId(fresh) || tokenStaffId(fresh) !== tokenStaffId(token)) return;
+        const staffId = tokenStaffId(fresh);
+        if (!isAdmin && getPage().staffAuth?.staffId && staffId === getPage().staffAuth!.staffId) {
+          lockCounterElevated('Mật khẩu vừa được đổi. Nhập lại để mở phần báo cáo & xếp lịch.', false, true);
+          return;
+        }
+        if (isAdmin || !staffId || staffId !== tokenStaffId(token)) return;
         token = fresh;
         localStorage.setItem(QL_TOKEN_KEY, fresh);
         setPage({ token });
       });
 
-      let toastTimer = 0;
-      (window as any).__ITSME_SHOW_TOAST__ = (text: string) => {
-        byId('wc-toast').textContent = text;
-        clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(() => (byId('wc-toast').textContent = ''), 5000);
-      };
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && getPage().result && Date.now() - loadedAt > REFRESH_AFTER_MS) void load();
       });
 
-      // Admin để trang mở: có gói mới trên R2 thì tự hiện. Báo "đã xem lịch" chỉ khi có người thật bấm hay gõ sau đó
+      // Quầy chung: tự khóa nếu để yên lâu hoặc rời trang, không để lại gói report trên máy
+      if (!isAdmin) {
+        for (const type of ['pointerdown', 'keydown', 'input', 'scroll']) {
+          window.addEventListener(type, () => (elevatedTouchedAt = Date.now()), { capture: true, passive: true });
+        }
+        window.setInterval(() => {
+          const auth = getPage().staffAuth;
+          if (!auth) return;
+          if (auth.expiresAt <= Date.now() || (Date.now() - elevatedTouchedAt >= COUNTER_IDLE_MS && !scheduleState().busy && !hasUnsavedChanges())) {
+            lockCounterElevated('🔒 Đã tự khóa phần báo cáo & xếp lịch do để yên lâu.', false, true);
+          }
+        }, 30_000);
+        window.addEventListener('pagehide', () => {
+          if (qlSessionKind(token) === 'shared') clearWorkcalKind('report');
+        });
+      }
+
+      // Admin hoặc nhân sự có quyền báo cáo / xếp lịch để trang mở: có gói mới trên R2 thì tự hiện
       let unreported: WorkcalResult<WorkcalKind> | null = null;
-      if (isAdmin) {
-        startLive((result, sameContent) => {
+      startLive((result, sameContent) => {
+        if (isAdmin) {
           if (sameContent) return showStatus(result);
           loadedAt = Date.now();
           apply(result);
           latest = unreported = result;
-        });
+          return;
+        }
+        if (!canReport()) return;
+        const rep = result as WorkcalResult<'report'>;
+        if (sameContent) {
+          if (getPage().tab === 'bao-cao' || getPage().tab === 'xep-lich') showStatus(rep);
+          return;
+        }
+        setPage({ report: rep });
+        if (getPage().tab === 'bao-cao' || getPage().tab === 'xep-lich') showStatus(rep);
+      });
+      if (isAdmin) {
         for (const type of ['pointerdown', 'keydown']) {
           window.addEventListener(type, () => {
             if (!unreported || !getPage().result) return;
@@ -489,7 +965,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         }
       }
 
-      setPage({ mode });
+      setPage({ mode, webLevel: isAdmin ? 'SUA_LICH' : 'DANG_KY' });
       setupWindowGuard(isAdmin ? '/admin' : '/ql');
       void load();
     </script>

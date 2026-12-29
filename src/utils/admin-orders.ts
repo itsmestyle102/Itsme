@@ -230,8 +230,9 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
     if (!tableBodyEl) return;
 
     if (filtered.length === 0) {
-      tableBodyEl.innerHTML =
-        '<tr><td colspan="6" class="px-4 py-8 text-center text-muted">Chưa có đơn đặt hàng nào khớp bộ lọc. Bấm “Lên đơn mới” để lên bảng nhập phía trên!</td></tr>';
+      tableBodyEl.innerHTML = SHOW_ORDER_ENTRY
+        ? '<tr><td colspan="6" class="px-4 py-8 text-center text-muted">Chưa có đơn đặt hàng nào khớp bộ lọc. Bấm “Lên đơn mới” để lên bảng nhập phía trên!</td></tr>'
+        : '<tr><td colspan="6" class="px-4 py-8 text-center text-muted">Chưa có đơn hàng nào khớp bộ lọc. Đơn bán tại quầy tính bằng máy KiotViet.</td></tr>';
       return;
     }
 
@@ -280,7 +281,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
           <td class="px-3 py-2.5 max-w-[300px] space-y-1">${itemsHtml}</td>
           <td class="px-3 py-2.5 whitespace-nowrap font-mono space-y-0.5">
             <div class="text-[11px] text-muted">Tổng: <strong class="text-ink">${esc(formatVndOrder(o.totalAmount))}</strong></div>
-            <div class="text-[11px] text-emerald-300">${o.remainingAmount > 0 || o.status === 'Đã hủy' ? 'Đã cọc' : 'Đã trả'}: <strong>${esc(formatVndOrder(o.status === 'Đã thanh toán đủ & Giao' ? o.totalAmount : o.depositAmount))}</strong></div>
+            <div class="text-[11px] text-emerald-300">${SHOW_ORDER_ENTRY ? (o.remainingAmount > 0 || o.status === 'Đã hủy' ? 'Đã cọc' : 'Đã trả') : 'Đã thu'}: <strong>${esc(formatVndOrder(o.status === 'Đã thanh toán đủ & Giao' ? o.totalAmount : o.depositAmount))}</strong></div>
             <div class="text-xs font-extrabold ${o.remainingAmount > 0 ? 'text-amber-300' : 'text-emerald-400'}">
               ${o.remainingAmount > 0 ? `Còn thu: ${esc(formatVndOrder(o.remainingAmount))}` : o.status === 'Đã hủy' ? 'Đã hủy' : '✅ Đã thu đủ (0đ)'}
             </div>
@@ -299,7 +300,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
                     : ''
                 }
                 ${
-                  o.email
+                  SHOW_ORDER_ENTRY && o.email
                     ? `<button type="button" data-ord-mail="${esc(o.orderId)}" data-ord-row="${o.rowIndex}" title="Gửi lại Email xác nhận đặt cọc cho ${esc(o.email)}" class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/12 px-2 py-1 text-[10.5px] font-semibold text-sky-300 hover:bg-sky-500/25">📧 Gửi Email</button>`
                     : ''
                 }

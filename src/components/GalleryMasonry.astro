@@ -2,6 +2,7 @@
 import { findStyleMeta, getStyleSlug } from '../data/styles';
 import { searchTextOf } from '../utils/smart-search';
 import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
+import { adminCardToolsHtml } from '../utils/admin-card-tools';
 import StudioCard from './StudioCard.astro';
 import StudioPin from './StudioPin.astro';
 import {
@@ -322,43 +323,8 @@ function formatLocalizedCategories(img: ImageItem) {
                   </div>
                 </a>
 
-                <!-- Admin-Only Vertical ▲ ▼ Reorder Buttons (100% hidden for normal customers!) -->
-                <div
-                  data-admin-move-wrap={image.title}
-                  class="hidden absolute top-2 left-2 z-10 flex-col gap-1"
-                >
-                  <button
-                    type="button"
-                    data-move-design={image.title}
-                    data-move-dir="up"
-                    aria-label={`Đưa mẫu ${image.title} lên trước 1 vị trí`}
-                    title={`Admin: Đưa ${image.title} lên trước 1 vị trí`}
-                    class="on-dark move-design-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-[10px] leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-sky-300 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    ▲
-                  </button>
-                  <button
-                    type="button"
-                    data-move-design={image.title}
-                    data-move-dir="down"
-                    aria-label={`Đưa mẫu ${image.title} xuống sau 1 vị trí`}
-                    title={`Admin: Đưa ${image.title} xuống sau 1 vị trí`}
-                    class="on-dark move-design-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-[10px] leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-sky-300 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    ▼
-                  </button>
-                  <button
-                    type="button"
-                    data-admin-photo-menu-btn={image.title}
-                    aria-label={`Thay ảnh hoặc xóa mẫu ${image.title}`}
-                    aria-haspopup="menu"
-                    aria-expanded="false"
-                    title={`Admin: Thay ảnh / Xóa mẫu ${image.title}`}
-                    class="on-dark admin-photo-more-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-xs font-bold leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-300 hover:text-amber-300"
-                  >
-                    ⋯
-                  </button>
-                </div>
+                <!-- Admin-Only Vertical ▲ ▼ ⋯ Card Controls (100% hidden for normal customers!) -->
+                <Fragment set:html={adminCardToolsHtml(image.title)} />
 
                 <!-- Admin-Only Silent Demote-to-Bottom Toggle (100% hidden for normal customers!) -->
                 <button
@@ -499,21 +465,6 @@ function formatLocalizedCategories(img: ImageItem) {
     animation: galleryReturnPulse 2.1s ease-out forwards;
   }
 
-  @keyframes galleryMoveFlash {
-    0% {
-      box-shadow: 0 0 0 3px var(--color-accent), 0 0 22px color-mix(in oklab, var(--color-accent) 55%, transparent);
-    }
-    100% {
-      box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 0%, transparent);
-    }
-  }
-
-  :global(.gallery-card-move-flash) {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    animation: galleryMoveFlash 750ms ease-out forwards;
-  }
-
   :global(.gallery-card:has([data-admin-move-wrap]:not(.hidden)) [data-live-new-badge]) {
     left: 2.75rem;
   }
@@ -521,17 +472,16 @@ function formatLocalizedCategories(img: ImageItem) {
 
 <script>
   import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
-  import { normalizePinCode, swapPins } from '../utils/pins';
+  import { normalizePinCode } from '../utils/pins';
   import {
     applyMoves,
     hiddenSetOf,
     isHidden,
-    planMoves,
     sanitizeDesignMoves,
     sanitizeHiddenDesigns,
     type DesignMove,
-    type DesignMoveInput,
   } from '../utils/design-display';
+  import { adminCardToolsHtml, mountAdminCardTools } from '../utils/admin-card-tools';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { normalizePrintCode } from '../utils/print-code.mjs';
   import { resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
@@ -594,14 +544,6 @@ function formatLocalizedCategories(img: ImageItem) {
       if (activePinnedSet.has(code)) return 'pinned';
       if (activeDemotedSet.has(code)) return 'demoted';
       return 'middle';
-    }
-
-    function isAdminModeActive(): boolean {
-      const api = (window as any).__ITSME_ADMIN_DISPLAY__;
-      if (typeof api?.getAdminHeartSession === 'function') {
-        return Boolean(api.getAdminHeartSession().active);
-      }
-      return Boolean(localStorage.getItem('itsme-admin-token-v1'));
     }
 
     function applyDisplayOrder(
@@ -808,337 +750,32 @@ function formatLocalizedCategories(img: ImageItem) {
       { capture: true },
     );
 
-    const moveFlashTimers = new WeakMap<HTMLElement, number>();
-
-    /** Các bước dời để `code` đứng đúng cạnh áo kề bên; thường 1 bước, thêm bước khi nhiều áo từng dời chồng lên nhau */
-    function pickMiddleSteps(
-      code: string,
-      neighborCode: string,
-      dir: 'up' | 'down',
-      curMoves: DesignMove[],
-    ): DesignMoveInput[] {
-      return planMoves(activeMiddleBaseCodes, curMoves, code, neighborCode, dir);
-    }
-
-    function focusMovedCard(code: string) {
-      const newIdx = filtered.findIndex((el) => normalizePinCode(el.dataset.title || '') === code);
-      if (newIdx === -1) return;
-      const effSize = getEffectivePageSize();
-      const neededPage = pageSizeMode === 'all' ? 1 : Math.floor(newIdx / effSize) + 1;
-      const pageChanged = neededPage !== currentPage;
-      if (pageChanged) {
-        currentPage = neededPage;
-        render(false);
-      }
-
-      const card = filtered[newIdx];
-      if (!card || card.classList.contains('hidden')) return;
-
-      const stage = card.querySelector<HTMLElement>('.product-card-stage') || card;
-      const prevTid = moveFlashTimers.get(stage);
-      if (prevTid !== undefined) window.clearTimeout(prevTid);
-      stage.classList.remove('gallery-card-move-flash');
-      void stage.offsetWidth;
-      stage.classList.add('gallery-card-move-flash');
-      moveFlashTimers.set(
-        stage,
-        window.setTimeout(() => {
-          stage.classList.remove('gallery-card-move-flash');
-          moveFlashTimers.delete(stage);
-        }, 780),
-      );
-
-      requestAnimationFrame(() => {
-        const rect = card.getBoundingClientRect();
-        const headerH = (document.querySelector('header')?.getBoundingClientRect().height || 64) + 12;
-        const vh = window.innerHeight || document.documentElement.clientHeight;
-        if (pageChanged || rect.bottom < headerH || rect.top > vh) {
-          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else if (rect.top < headerH) {
-          window.scrollBy({ top: rect.top - headerH - 8, behavior: 'smooth' });
-        } else if (rect.bottom > vh - 16) {
-          window.scrollBy({ top: rect.bottom - vh + 24, behavior: 'smooth' });
-        }
-      });
-    }
-
-    function handleAdminMoveClick(code: string, dir: 'up' | 'down') {
-      const api = (window as any).__ITSME_ADMIN_DISPLAY__;
-      if (!api?.getAdminHeartSession?.().active) return;
-
-      const showToast = (msg: string) => {
-        if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
-          (window as any).__ITSME_SHOW_TOAST__(msg);
-        }
-      };
-
-      if (!Array.isArray((window as any).__ITSME_LIVE_CONFIG__?.pinnedDesigns)) {
-        showToast('⏳ Đang tải danh sách ghim, bạn bấm lại sau vài giây nhé!');
-        return;
-      }
-
-      const idx = filtered.findIndex((el) => normalizePinCode(el.dataset.title || '') === code);
-      if (idx === -1) return;
-
-      const tier = tierOf(code);
-      const neighborIdx = dir === 'up' ? idx - 1 : idx + 1;
-      const neighborEl = neighborIdx >= 0 && neighborIdx < filtered.length ? filtered[neighborIdx] : null;
-      const neighborCode = neighborEl ? normalizePinCode(neighborEl.dataset.title || '') : '';
-      const neighborTier = neighborCode ? tierOf(neighborCode) : null;
-
-      // 1. Hai áo cùng ở nhóm ghim: đổi chỗ trong danh sách ghim
-      if (tier === 'pinned' && neighborTier === 'pinned' && neighborCode) {
-        const curPinned: string[] = api.getLivePinnedList();
-        api.commitAdminPinnedList(swapPins(curPinned, code, neighborCode));
-        focusMovedCard(code);
-        return;
-      }
-
-      // 2. Áo cuối nhóm ghim bấm ▼: ra khỏi ghim và đứng đầu tầng giữa
-      if (tier === 'pinned' && dir === 'down') {
-        const curPinned: string[] = api.getLivePinnedList();
-        const nextPinned = curPinned.filter((x) => x !== code);
-        const firstMiddle =
-          neighborTier === 'middle' && neighborCode
-            ? neighborCode
-            : activeMiddleOrderedCodes.find((c) => c !== code) || '';
-        if (firstMiddle) {
-          api.commitAdminDesignMove({ code, before: firstMiddle });
-        }
-        api.commitAdminPinnedList(nextPinned, `Đã bỏ ghim ${code} và đặt đầu nhóm thường`);
-        focusMovedCard(code);
-        return;
-      }
-
-      // 3. Áo đầu tầng giữa bấm ▲: vào cuối nhóm ghim
-      if (tier === 'middle' && dir === 'up' && (!neighborCode || neighborTier === 'pinned')) {
-        const curPinned: string[] = api.getLivePinnedList();
-        const nextPinned = [...curPinned.filter((x) => x !== code), code];
-        api.commitAdminPinnedList(nextPinned, `👑 Đã đưa ${code} vào cuối nhóm ghim`);
-        focusMovedCard(code);
-        return;
-      }
-
-      // 4. Tầng giữa: đặt trước/sau áo kề bên đang nhìn thấy
-      if (tier === 'middle' && neighborTier === 'middle' && neighborCode) {
-        const curMoves: DesignMove[] = api.getLiveDesignMoves();
-        for (const step of pickMiddleSteps(code, neighborCode, dir, curMoves)) api.commitAdminDesignMove(step);
-        focusMovedCard(code);
-        return;
-      }
-
-      // 5. Áo cuối tầng giữa bấm ▼: không làm gì
-      if (tier === 'middle' && dir === 'down') {
-        return;
-      }
-
-      // 6. Hai áo cùng ở nhóm lùi cuối: đổi chỗ trong danh sách lùi
-      if (tier === 'demoted' && neighborTier === 'demoted' && neighborCode) {
-        const curDemoted: string[] = api.getLiveDemotedList();
-        api.commitAdminDemotedList(swapPins(curDemoted, code, neighborCode));
-        focusMovedCard(code);
-      }
-    }
-
-    gridEl?.addEventListener('click', (ev) => {
-      const target = ev.target as HTMLElement | null;
-      const btn = target?.closest<HTMLButtonElement>('[data-move-design]');
-      if (!btn) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (btn.disabled) return;
-      const code = normalizePinCode(btn.dataset.moveDesign || '');
-      const dir = btn.dataset.moveDir === 'up' ? 'up' : btn.dataset.moveDir === 'down' ? 'down' : '';
-      if (!code || !dir) return;
-      handleAdminMoveClick(code, dir);
-    });
-
-    // Admin-Only "⋯" Photo Menu on Grid Cards (lazy-imports utils/admin-photo ONLY when Admin acts)
-    let photoMenuEl: HTMLDivElement | null = null;
-    let photoMenuInput: HTMLInputElement | null = null;
-    let photoMenuTrigger: HTMLButtonElement | null = null;
-    let photoMenuCode = '';
-    let photoPickCode = '';
-
-    function closePhotoMenu() {
-      if (photoMenuTrigger) {
-        photoMenuTrigger.setAttribute('aria-expanded', 'false');
-        photoMenuTrigger = null;
-      }
-      photoMenuCode = '';
-      photoMenuEl?.remove();
-      photoMenuEl = null;
-    }
-
-    function setCardReplacingOverlay(code: string, active: boolean) {
-      const norm = normalizeDesignCode(code);
-      const card = baseItems.find((el) => normalizeDesignCode(el.dataset.title || '') === norm);
-      if (!card) return;
-      const prev = card.querySelector('[data-admin-replacing-badge]');
-      if (!active) {
-        prev?.remove();
-        return;
-      }
-      if (prev) return;
-      const badge = document.createElement('div');
-      badge.setAttribute('data-admin-replacing-badge', '');
-      badge.className =
-        'pointer-events-none absolute inset-x-2 bottom-12 z-20 rounded-full border border-amber-400/60 bg-black/80 px-2.5 py-1 text-center text-[11px] font-semibold text-amber-200 backdrop-blur-sm';
-      badge.textContent = '⏳ Đang thay ảnh...';
-      card.appendChild(badge);
-    }
-
-    function ensurePhotoFileInput(): HTMLInputElement {
-      if (photoMenuInput && photoMenuInput.isConnected) return photoMenuInput;
-      const inp = document.createElement('input');
-      inp.type = 'file';
-      inp.accept = 'image/*';
-      inp.className = 'hidden';
-      inp.addEventListener('change', async () => {
-        const file = inp.files?.[0];
-        const targetCode = photoPickCode;
-        inp.value = '';
-        photoPickCode = '';
-        if (!file || !targetCode) return;
-
-        const showToast = (msg: string) => {
-          if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
-            (window as any).__ITSME_SHOW_TOAST__(msg);
-          }
-        };
-
-        setCardReplacingOverlay(targetCode, true);
-        showToast('⏳ Đang thay ảnh...');
-        try {
-          const mod = await import('../utils/admin-photo');
-          const res = await mod.replaceDesignPhoto(targetCode, file);
-          const label = mod.shortDesignLabel(res.code);
-          showToast(
-            res.hasBackground
-              ? `✅ Đã thay ảnh mẫu ${label} (lưu ý: ảnh còn nền — cần tách nền dùng App PC trong /admin)`
-              : `✅ Đã thay ảnh mẫu ${label}`,
-          );
-        } catch (err: any) {
-          if (!err?.authCancelled) {
-            showToast(`❌ ${err?.message || 'Thay ảnh thất bại'}`);
-          }
-        } finally {
-          setCardReplacingOverlay(targetCode, false);
-        }
-      });
-      document.body.appendChild(inp);
-      photoMenuInput = inp;
-      return inp;
-    }
-
-    function openPhotoMenuFor(btn: HTMLButtonElement, code: string) {
-      const same = photoMenuTrigger === btn && photoMenuEl;
-      closePhotoMenu();
-      if (same) return;
-
-      const menu = document.createElement('div');
-      menu.id = 'gallery-admin-photo-menu';
-      menu.setAttribute('role', 'menu');
-      menu.className =
-        'fixed z-[120] min-w-[9.5rem] rounded-xl border border-rule bg-paper p-1.5 text-xs text-ink shadow-2xl space-y-1';
-
-      const repBtn = document.createElement('button');
-      repBtn.type = 'button';
-      repBtn.setAttribute('role', 'menuitem');
-      repBtn.className =
-        'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-ink transition-colors hover:bg-amber-400/15 hover:text-amber-300';
-      repBtn.innerHTML = '<span aria-hidden="true">🔄</span><span>Thay ảnh</span>';
-      repBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const picked = photoMenuCode || code;
-        closePhotoMenu();
-        photoPickCode = picked;
-        ensurePhotoFileInput().click();
-      });
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.setAttribute('role', 'menuitem');
-      delBtn.className =
-        'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-rose-300 transition-colors hover:bg-rose-500/15';
-      delBtn.innerHTML = '<span aria-hidden="true">🗑️</span><span>Xóa ảnh</span>';
-      delBtn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const targetCode = photoMenuCode || code;
-        closePhotoMenu();
-        const showToast = (msg: string) => {
-          if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
-            (window as any).__ITSME_SHOW_TOAST__(msg);
-          }
-        };
-        try {
-          const mod = await import('../utils/admin-photo');
-          const pending = mod.hideDesign(targetCode, { optimistic: true });
-          mod.showDeleteUndoToast(targetCode);
-          await pending;
-        } catch (err: any) {
-          try {
-            const mod = await import('../utils/admin-photo');
-            mod.dismissDeleteUndoToast();
-          } catch {}
-          if (!err?.authCancelled) {
-            showToast(`❌ ${err?.message || 'Xóa ảnh thất bại'}`);
-          }
-        }
-      });
-
-      menu.append(repBtn, delBtn);
-      document.body.appendChild(menu);
-
-      const rect = btn.getBoundingClientRect();
-      const menuRect = menu.getBoundingClientRect();
-      const vw = window.innerWidth || document.documentElement.clientWidth;
-      const vh = window.innerHeight || document.documentElement.clientHeight;
-      let left = rect.right + 6;
-      if (left + menuRect.width > vw - 8) {
-        left = Math.max(8, rect.left - menuRect.width - 6);
-      }
-      let top = rect.top;
-      if (top + menuRect.height > vh - 8) {
-        top = Math.max(8, vh - menuRect.height - 8);
-      }
-      menu.style.left = `${Math.round(left)}px`;
-      menu.style.top = `${Math.round(top)}px`;
-
-      photoMenuEl = menu;
-      photoMenuTrigger = btn;
-      photoMenuCode = code;
-      btn.setAttribute('aria-expanded', 'true');
-    }
-
-    gridEl?.addEventListener('click', (ev) => {
-      const target = ev.target as HTMLElement | null;
-      const btn = target?.closest<HTMLButtonElement>('[data-admin-photo-menu-btn]');
-      if (!btn || !isAdminModeActive()) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      const code = normalizeDesignCode(btn.dataset.adminPhotoMenuBtn || '');
-      if (!code || normalizePrintCode(code)) return;
-      openPhotoMenuFor(btn, code);
-    });
-
-    const onDocClickClosePhotoMenu = (ev: MouseEvent) => {
-      if (!photoMenuEl) return;
-      const t = ev.target as HTMLElement | null;
-      if (t && (photoMenuEl.contains(t) || photoMenuTrigger?.contains(t))) return;
-      closePhotoMenu();
-    };
-    const onKeyClosePhotoMenu = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && photoMenuEl) closePhotoMenu();
-    };
-    const onScrollClosePhotoMenu = () => {
-      if (photoMenuEl) closePhotoMenu();
-    };
-    document.addEventListener('click', onDocClickClosePhotoMenu);
-    window.addEventListener('keydown', onKeyClosePhotoMenu);
-    window.addEventListener('scroll', onScrollClosePhotoMenu, { passive: true });
+    const adminTools = gridEl
+      ? mountAdminCardTools({
+          grid: gridEl,
+          getVisibleCodes: () => filtered.map((el) => normalizePinCode(el.dataset.title || '')),
+          getTier: tierOf,
+          getMiddleBaseCodes: () => activeMiddleBaseCodes,
+          getMiddleOrderedCodes: () => activeMiddleOrderedCodes,
+          findCard: (code) =>
+            filtered.find((el) => normalizePinCode(el.dataset.title || '') === code) ||
+            baseItems.find((el) => normalizePinCode(el.dataset.title || '') === code) ||
+            null,
+          canOpenPhotoMenu: (code) => Boolean(code && !normalizePrintCode(code)),
+          ensureCardVisible: (code) => {
+            const newIdx = filtered.findIndex((el) => normalizePinCode(el.dataset.title || '') === code);
+            if (newIdx === -1) return false;
+            const effSize = getEffectivePageSize();
+            const neededPage = pageSizeMode === 'all' ? 1 : Math.floor(newIdx / effSize) + 1;
+            if (neededPage !== currentPage) {
+              currentPage = neededPage;
+              render(false);
+              return true;
+            }
+            return false;
+          },
+        })
+      : null;
 
     for (const id of ['itsme-side-arrow', 'itsme-studio-pin']) {
       document.getElementById(id)?.addEventListener('click', () => saveReturnStateForCard(null));
@@ -1320,38 +957,6 @@ function formatLocalizedCategories(img: ImageItem) {
       else window.addEventListener('load', schedule, { once: true });
     }
 
-    function syncMoveButtonsState(pageItems: HTMLElement[], startIdx: number) {
-      if (!isAdminModeActive()) return;
-      for (let i = 0; i < pageItems.length; i++) {
-        const card = pageItems[i];
-        const globalIdx = startIdx + i;
-        const code = normalizePinCode(card.dataset.title || '');
-        const tier = tierOf(code);
-        const prevEl = globalIdx > 0 ? filtered[globalIdx - 1] : null;
-        const nextEl = globalIdx < filtered.length - 1 ? filtered[globalIdx + 1] : null;
-        const prevTier = prevEl ? tierOf(normalizePinCode(prevEl.dataset.title || '')) : null;
-        const nextTier = nextEl ? tierOf(normalizePinCode(nextEl.dataset.title || '')) : null;
-
-        const canUp =
-          tier === 'pinned'
-            ? prevTier === 'pinned'
-            : tier === 'middle'
-              ? true
-              : prevTier === 'demoted';
-        const canDown =
-          tier === 'pinned'
-            ? true
-            : tier === 'middle'
-              ? nextTier === 'middle'
-              : nextTier === 'demoted';
-
-        const upBtn = card.querySelector<HTMLButtonElement>('[data-move-design][data-move-dir="up"]');
-        const downBtn = card.querySelector<HTMLButtonElement>('[data-move-design][data-move-dir="down"]');
-        if (upBtn) upBtn.disabled = !canUp;
-        if (downBtn) downBtn.disabled = !canDown;
-      }
-    }
-
     function render(shouldScroll = false) {
       if (baseItems.length === 0) return;
       const effSize = getEffectivePageSize();
@@ -1375,7 +980,7 @@ function formatLocalizedCategories(img: ImageItem) {
         }
       }
 
-      syncMoveButtonsState(pageItems, start);
+      adminTools?.syncMoveButtons(pageItems);
       syncCustomStudioCard();
       preloadShownPictures();
 
@@ -1583,42 +1188,7 @@ function formatLocalizedCategories(img: ImageItem) {
             </div>
           </a>
           <span data-live-new-badge class="pointer-events-none absolute top-2 left-2 z-[5] rounded-full border border-emerald-400/50 bg-emerald-500/85 px-2 py-0.5 text-[9px] font-bold text-stone-950">✨ Mới</span>
-          <div
-            data-admin-move-wrap="${escAttr(code)}"
-            class="hidden absolute top-2 left-2 z-10 flex-col gap-1"
-          >
-            <button
-              type="button"
-              data-move-design="${escAttr(code)}"
-              data-move-dir="up"
-              aria-label="Đưa mẫu ${escAttr(code)} lên trước 1 vị trí"
-              title="Admin: Đưa ${escAttr(code)} lên trước 1 vị trí"
-              class="on-dark move-design-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-[10px] leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-sky-300 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              ▲
-            </button>
-            <button
-              type="button"
-              data-move-design="${escAttr(code)}"
-              data-move-dir="down"
-              aria-label="Đưa mẫu ${escAttr(code)} xuống sau 1 vị trí"
-              title="Admin: Đưa ${escAttr(code)} xuống sau 1 vị trí"
-              class="on-dark move-design-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-[10px] leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-sky-300 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              ▼
-            </button>
-            <button
-              type="button"
-              data-admin-photo-menu-btn="${escAttr(code)}"
-              aria-label="Thay ảnh hoặc xóa mẫu ${escAttr(code)}"
-              aria-haspopup="menu"
-              aria-expanded="false"
-              title="Admin: Thay ảnh / Xóa mẫu ${escAttr(code)}"
-              class="on-dark admin-photo-more-btn inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-xs font-bold leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-300 hover:text-amber-300"
-            >
-              ⋯
-            </button>
-          </div>
+          ${adminCardToolsHtml(code)}
           <button
             type="button"
             data-demote-toggle="${escAttr(code)}"
@@ -1745,7 +1315,10 @@ function formatLocalizedCategories(img: ImageItem) {
         Array.isArray(detail.hiddenDesigns) ? detail.hiddenDesigns : undefined,
       );
     };
-    const onAdminSessionChanged = () => render(false);
+    const onAdminSessionChanged = (ev: any) => {
+      if (ev?.detail?.active === false) adminTools?.closePhotoMenu();
+      render(false);
+    };
     const onLangChange = () => syncPlaceholder();
 
     window.addEventListener('itsme:config-updated', onConfigUpdated);
@@ -1763,12 +1336,7 @@ function formatLocalizedCategories(img: ImageItem) {
         window.removeEventListener('itsme:design-display-updated', onDesignDisplayUpdated);
         window.removeEventListener('itsme:admin-session-changed', onAdminSessionChanged);
         window.removeEventListener('itsme:lang-change', onLangChange);
-        document.removeEventListener('click', onDocClickClosePhotoMenu);
-        window.removeEventListener('keydown', onKeyClosePhotoMenu);
-        window.removeEventListener('scroll', onScrollClosePhotoMenu);
-        closePhotoMenu();
-        photoMenuInput?.remove();
-        photoMenuInput = null;
+        adminTools?.destroy();
       },
       { once: true },
     );

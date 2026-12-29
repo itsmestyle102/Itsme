@@ -1,7 +1,9 @@
 import { SITE_CONFIG } from '../config/site';
 import { attachSafeCdnFailover, mirrorToCloudinary } from './cdn-failover';
 import { sanitizeDesignMoves, sanitizeHiddenDesigns } from './design-display';
+import { normalizePinCode } from './pins';
 import { normalizePrintCode } from './print-code.mjs';
+import { getPrintImageCandidates } from './prints';
 import { isSubPicCode } from './sub-pics.mjs';
 import { normalizeDesignCode } from './url';
 
@@ -35,6 +37,7 @@ export interface DisplayMutationResult {
   code: string;
   hiddenDesigns: string[];
   designMoves: ReturnType<typeof sanitizeDesignMoves>;
+  customPrintStudio?: any;
   edgePublished: boolean;
 }
 
@@ -42,8 +45,10 @@ const displayQueues = new Map<string, Promise<unknown>>();
 let displayUnlockTimer: number | null = null;
 let undoToastTimer: number | null = null;
 
-/** Trả về nhãn gọn để hiện trên thông báo (vd: ITSME-051 -> 051). */
+/** Trả về nhãn gọn để hiện trên thông báo (vd: ITSME-051 -> 051, PRINT-015 -> PRINT-015). */
 export function shortDesignLabel(raw: string): string {
+  const printCode = normalizePrintCode(raw);
+  if (printCode) return printCode;
   const norm = normalizeDesignCode(raw);
   if (!norm) return String(raw || '').trim();
   return norm.replace(/^ITSME-/i, '') || norm;
@@ -285,7 +290,8 @@ function promptAdminPhotoReauth(reasonText?: string): Promise<string> {
       </div>
     `;
 
-    document.body.appendChild(overlay);
+    const openDialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+    (openDialog || document.body).appendChild(overlay);
     const form = overlay.querySelector<HTMLFormElement>('[data-reauth-form]')!;
     const input = overlay.querySelector<HTMLInputElement>('[data-reauth-input]')!;
     const errEl = overlay.querySelector<HTMLElement>('[data-reauth-err]')!;
@@ -486,10 +492,171 @@ function persistReplacedPhotoLocally(
   window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: cfg }));
 }
 
-/** Thay ảnh trực tiếp cho 1 mẫu áo chính (giữ nguyên phân loại & từ khóa, tự xử lý re-auth không mất file). */
+function cloneObj<T>(val: T): T {
+  try {
+    return structuredClone(val);
+  } catch {
+    return JSON.parse(JSON.stringify(val));
+  }
+}
+
+function getLocalCustomPrintStudio(): Record<string, any> {
+  const cfg = readSiteConfig();
+  return cfg.customPrintStudio && typeof cfg.customPrintStudio === 'object'
+    ? cloneObj(cfg.customPrintStudio)
+    : {};
+}
+
+function setPrintHiddenInStudio(studio: any, printCode: string, hidden: boolean): Record<string, any> {
+  const next = studio && typeof studio === 'object' ? cloneObj(studio) : {};
+  const overrides =
+    next.printOverrides && typeof next.printOverrides === 'object' ? { ...next.printOverrides } : {};
+  const cur =
+    overrides[printCode] && typeof overrides[printCode] === 'object'
+      ? { ...overrides[printCode] }
+      : { code: printCode };
+  if (hidden) {
+    cur.code = printCode;
+    cur.hidden = true;
+    overrides[printCode] = cur;
+  } else {
+    delete cur.hidden;
+    const keys = Object.keys(cur).filter((k) => k !== 'code');
+    if (keys.length > 0) {
+      cur.code = printCode;
+      overrides[printCode] = cur;
+    } else {
+      delete overrides[printCode];
+    }
+  }
+  next.printOverrides = overrides;
+  return next;
+}
+
+function restorePrintOverrideInStudio(currentStudio: any, printCode: string, prevOverride: any): Record<string, any> {
+  const next = currentStudio && typeof currentStudio === 'object' ? cloneObj(currentStudio) : {};
+  const overrides =
+    next.printOverrides && typeof next.printOverrides === 'object' ? { ...next.printOverrides } : {};
+  if (prevOverride !== undefined) {
+    overrides[printCode] = cloneObj(prevOverride);
+  } else {
+    delete overrides[printCode];
+  }
+  next.printOverrides = overrides;
+  return next;
+}
+
+/** Ghi đè bản hình in mới vào customPrintStudio trên máy & phát sự kiện cập nhật ngay lập tức. */
+function persistReplacedPrintLocally(printCode: string, nextPrint: Record<string, any>, serverUpdatedAt?: string): string {
+  const nowMs = Date.now();
+  const nowIso = String(serverUpdatedAt || nextPrint.uploadedAt || new Date().toISOString());
+
+  const cfg = readSiteConfig();
+  const prevStudio =
+    cfg.customPrintStudio && typeof cfg.customPrintStudio === 'object' ? cfg.customPrintStudio : {};
+  const prevOverrides =
+    prevStudio.printOverrides && typeof prevStudio.printOverrides === 'object' ? prevStudio.printOverrides : {};
+
+  const savedEntry = {
+    ...nextPrint,
+    code: printCode,
+    uploadedAt: String(nextPrint.uploadedAt || nowIso),
+  };
+  const nextStudio = {
+    ...prevStudio,
+    printOverrides: {
+      ...prevOverrides,
+      [printCode]: savedEntry,
+    },
+  };
+
+  cfg.customPrintStudio = nextStudio;
+  cfg.updatedAt = nowIso;
+  cfg.fetchedAt = nowMs;
+  (window as any).__ITSME_LIVE_CONFIG__ = cfg;
+
+  try {
+    localStorage.setItem(SITE_CONFIG.cacheKey, JSON.stringify(cfg));
+  } catch {}
+  clearStaleSiteCaches();
+
+  const cands = getPrintImageCandidates(
+    {
+      src: String(savedEntry.src || ''),
+      r2Key: String(savedEntry.r2Key || ''),
+      driveId: String(savedEntry.driveId || ''),
+    },
+    cfg.storage || null,
+    720,
+  );
+  const overrideUrl = cands[0]?.url || String(savedEntry.src || '');
+
+  try {
+    if (overrideUrl) mirrorToCloudinary([overrideUrl], cfg.storage?.r2PublicUrl);
+  } catch {}
+
+  window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: cfg }));
+  return overrideUrl;
+}
+
+async function replacePrintPhoto(printCode: string, file: File): Promise<ReplacePhotoResult> {
+  const { encodePrintFile } = await import('./admin-print-studio');
+  const encoded = await encodePrintFile(file);
+
+  holdDisplaySyncLock();
+  try {
+    const data = await callAdminPhotoApi(
+      {
+        action: 'adminQuickUploadPrint',
+        code: printCode,
+        replace: true,
+        base64: encoded.base64,
+        mimeType: encoded.mimeType,
+      },
+      `Phiên Admin đã hết hạn — nhập lại mật khẩu để tiếp tục thay hình in ${printCode} (file bạn chọn vẫn được giữ nguyên).`,
+    );
+
+    const nextPrint = data?.print;
+    if (!nextPrint || typeof nextPrint !== 'object') {
+      throw new Error('Máy chủ chưa trả về thông tin hình in mới sau khi thay.');
+    }
+
+    const overrideUrl = persistReplacedPrintLocally(printCode, nextPrint, data.updatedAt);
+
+    let edgePublished = Boolean(data.edgePublished);
+    if (!edgePublished) {
+      try {
+        const pub = await callAdminPhotoApi(
+          { action: 'adminPublishEdgeConfig' },
+          'Phiên Admin đã hết hạn — nhập lại mật khẩu để đồng bộ hình in mới ra web khách.',
+        );
+        edgePublished = Boolean(pub?.published || pub?.ok);
+      } catch {
+        // Hình in đã lưu trên Google Sheet & kho ảnh; khách sẽ nhận ở đợt đồng bộ kế tiếp
+      }
+    }
+
+    return {
+      code: printCode,
+      overrideUrl,
+      hasBackground: encoded.hasBackground,
+      r2Updated: Boolean(data.r2Updated),
+      edgePublished,
+      kb: encoded.kb,
+    };
+  } finally {
+    releaseDisplaySyncLockLater();
+  }
+}
+
+/** Thay ảnh trực tiếp cho 1 mẫu áo chính hoặc 1 hình in 2D (giữ nguyên phân loại & từ khóa, tự xử lý re-auth không mất file). */
 export async function replaceDesignPhoto(rawCode: string, file: File): Promise<ReplacePhotoResult> {
+  const printCode = normalizePrintCode(rawCode);
+  if (printCode) {
+    return replacePrintPhoto(printCode, file);
+  }
   if (!isEligibleShirtCode(rawCode)) {
-    throw new Error('Không áp dụng thay ảnh nhanh cho hình in 2D hoặc ảnh phụ.');
+    throw new Error('Không áp dụng thay ảnh nhanh cho ảnh phụ hoặc mã không hợp lệ.');
   }
   const normCode = normalizeDesignCode(rawCode);
   const encoded = await compressPhotoForReplace(file);
@@ -537,20 +704,28 @@ function getLocalDisplayState(): { moves: ReturnType<typeof sanitizeDesignMoves>
   };
 }
 
-function applyLocalHiddenDesigns(nextHidden: string[], nextMoves?: ReturnType<typeof sanitizeDesignMoves>) {
+function applyLocalDesignDisplay(
+  nextHidden: string[],
+  nextMoves?: ReturnType<typeof sanitizeDesignMoves>,
+  nextCustomPrintStudio?: any,
+) {
   const cleanHidden = sanitizeHiddenDesigns(nextHidden);
   const cur = getLocalDisplayState();
   const cleanMoves = Array.isArray(nextMoves) ? sanitizeDesignMoves(nextMoves) : cur.moves;
+  const hasStudio = Boolean(nextCustomPrintStudio && typeof nextCustomPrintStudio === 'object');
 
   const api = (window as any).__ITSME_ADMIN_DISPLAY__;
   if (typeof api?.updateLocalDesignDisplayCache === 'function') {
-    api.updateLocalDesignDisplayCache(cleanMoves, cleanHidden);
+    api.updateLocalDesignDisplayCache(cleanMoves, cleanHidden, hasStudio ? nextCustomPrintStudio : undefined);
     return;
   }
 
   const cfg = readSiteConfig();
   cfg.designMoves = cleanMoves;
   cfg.hiddenDesigns = cleanHidden;
+  if (hasStudio) {
+    cfg.customPrintStudio = nextCustomPrintStudio;
+  }
   (window as any).__ITSME_LIVE_CONFIG__ = cfg;
   try {
     const raw = localStorage.getItem(SITE_CONFIG.cacheKey);
@@ -558,12 +733,21 @@ function applyLocalHiddenDesigns(nextHidden: string[], nextMoves?: ReturnType<ty
       const parsed = JSON.parse(raw);
       parsed.designMoves = cleanMoves;
       parsed.hiddenDesigns = cleanHidden;
+      if (hasStudio) {
+        parsed.customPrintStudio = nextCustomPrintStudio;
+      }
       localStorage.setItem(SITE_CONFIG.cacheKey, JSON.stringify(parsed));
+    } else if (cfg?.prizes?.first) {
+      localStorage.setItem(SITE_CONFIG.cacheKey, JSON.stringify(cfg));
     }
   } catch {}
   window.dispatchEvent(
     new CustomEvent('itsme:design-display-updated', {
-      detail: { designMoves: cleanMoves, hiddenDesigns: cleanHidden },
+      detail: {
+        designMoves: cleanMoves,
+        hiddenDesigns: cleanHidden,
+        ...(hasStudio ? { customPrintStudio: nextCustomPrintStudio } : {}),
+      },
     }),
   );
 }
@@ -594,18 +778,79 @@ function enqueueForCode<T>(code: string, task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Ẩn mẫu áo khỏi web (Sheet 26 hiddenDesigns, không xóa file ảnh gốc). */
+/** Ẩn mẫu áo (Sheet 26 hiddenDesigns) hoặc hình in 2D (customPrintStudio.printOverrides[mã].hidden) khỏi web. */
 export function hideDesign(rawCode: string, opts?: { optimistic?: boolean }): Promise<DisplayMutationResult> {
+  const printCode = normalizePrintCode(rawCode);
+  const optimistic = Boolean(opts?.optimistic);
+
+  if (printCode) {
+    const prevStudio = getLocalCustomPrintStudio();
+    const hadOverride = Object.prototype.hasOwnProperty.call(prevStudio?.printOverrides || {}, printCode);
+    const prevOverride = hadOverride ? cloneObj(prevStudio.printOverrides[printCode]) : undefined;
+
+    if (optimistic) {
+      holdDisplaySyncLock();
+      applyLocalDesignDisplay(
+        getLocalDisplayState().hidden,
+        undefined,
+        setPrintHiddenInStudio(prevStudio, printCode, true),
+      );
+    }
+
+    return enqueueForCode('__PRINT_DISPLAY__', async () => {
+      holdDisplaySyncLock();
+      try {
+        const data = await callAdminPhotoApi(
+          {
+            action: 'adminSetDesignDisplay',
+            data: { hide: [printCode] },
+          },
+          `Phiên Admin đã hết hạn — nhập lại mật khẩu để xóa hình in ${shortDesignLabel(printCode)}.`,
+        );
+        const serverMoves = Array.isArray(data.designMoves)
+          ? sanitizeDesignMoves(data.designMoves)
+          : getLocalDisplayState().moves;
+        const serverHidden = Array.isArray(data.hiddenDesigns)
+          ? sanitizeHiddenDesigns(data.hiddenDesigns)
+          : getLocalDisplayState().hidden;
+        const serverStudio =
+          data.customPrintStudio && typeof data.customPrintStudio === 'object'
+            ? data.customPrintStudio
+            : setPrintHiddenInStudio(getLocalCustomPrintStudio(), printCode, true);
+
+        applyLocalDesignDisplay(serverHidden, serverMoves, serverStudio);
+        clearStaleSiteCaches();
+        return {
+          code: printCode,
+          hiddenDesigns: serverHidden,
+          designMoves: serverMoves,
+          customPrintStudio: serverStudio,
+          edgePublished: Boolean(data.edgePublished),
+        };
+      } catch (err) {
+        if (optimistic) {
+          applyLocalDesignDisplay(
+            getLocalDisplayState().hidden,
+            undefined,
+            restorePrintOverrideInStudio(getLocalCustomPrintStudio(), printCode, prevOverride),
+          );
+        }
+        throw err;
+      } finally {
+        releaseDisplaySyncLockLater();
+      }
+    });
+  }
+
   if (!isEligibleShirtCode(rawCode)) {
-    return Promise.reject(new Error('Không áp dụng ẩn mẫu cho hình in 2D hoặc ảnh phụ.'));
+    return Promise.reject(new Error('Không áp dụng ẩn mẫu cho ảnh phụ hoặc mã không hợp lệ.'));
   }
   const normCode = normalizeDesignCode(rawCode);
-  const optimistic = Boolean(opts?.optimistic);
   const prevHidden = getLocalDisplayState().hidden;
 
   if (optimistic) {
     holdDisplaySyncLock();
-    applyLocalHiddenDesigns([...prevHidden, normCode]);
+    applyLocalDesignDisplay([...prevHidden, normCode]);
   }
 
   return enqueueForCode(normCode, async () => {
@@ -625,7 +870,7 @@ export function hideDesign(rawCode: string, opts?: { optimistic?: boolean }): Pr
         ? sanitizeHiddenDesigns(data.hiddenDesigns)
         : sanitizeHiddenDesigns([...getLocalDisplayState().hidden, normCode]);
 
-      applyLocalHiddenDesigns(serverHidden, serverMoves);
+      applyLocalDesignDisplay(serverHidden, serverMoves);
       clearStaleSiteCaches();
       return {
         code: normCode,
@@ -635,7 +880,7 @@ export function hideDesign(rawCode: string, opts?: { optimistic?: boolean }): Pr
       };
     } catch (err) {
       if (optimistic) {
-        applyLocalHiddenDesigns(prevHidden);
+        applyLocalDesignDisplay(prevHidden);
       }
       throw err;
     } finally {
@@ -644,18 +889,79 @@ export function hideDesign(rawCode: string, opts?: { optimistic?: boolean }): Pr
   });
 }
 
-/** Khôi phục mẫu áo đã ẩn trở lại web (Sheet 26 show). */
+/** Khôi phục mẫu áo hoặc hình in 2D đã ẩn trở lại web (adminSetDesignDisplay show). */
 export function restoreDesign(rawCode: string, opts?: { optimistic?: boolean }): Promise<DisplayMutationResult> {
+  const printCode = normalizePrintCode(rawCode);
+  const optimistic = Boolean(opts?.optimistic);
+
+  if (printCode) {
+    const prevStudio = getLocalCustomPrintStudio();
+    const hadOverride = Object.prototype.hasOwnProperty.call(prevStudio?.printOverrides || {}, printCode);
+    const prevOverride = hadOverride ? cloneObj(prevStudio.printOverrides[printCode]) : undefined;
+
+    if (optimistic) {
+      holdDisplaySyncLock();
+      applyLocalDesignDisplay(
+        getLocalDisplayState().hidden,
+        undefined,
+        setPrintHiddenInStudio(prevStudio, printCode, false),
+      );
+    }
+
+    return enqueueForCode('__PRINT_DISPLAY__', async () => {
+      holdDisplaySyncLock();
+      try {
+        const data = await callAdminPhotoApi(
+          {
+            action: 'adminSetDesignDisplay',
+            data: { show: [printCode] },
+          },
+          `Phiên Admin đã hết hạn — nhập lại mật khẩu để khôi phục hình in ${shortDesignLabel(printCode)}.`,
+        );
+        const serverMoves = Array.isArray(data.designMoves)
+          ? sanitizeDesignMoves(data.designMoves)
+          : getLocalDisplayState().moves;
+        const serverHidden = Array.isArray(data.hiddenDesigns)
+          ? sanitizeHiddenDesigns(data.hiddenDesigns)
+          : getLocalDisplayState().hidden;
+        const serverStudio =
+          data.customPrintStudio && typeof data.customPrintStudio === 'object'
+            ? data.customPrintStudio
+            : setPrintHiddenInStudio(getLocalCustomPrintStudio(), printCode, false);
+
+        applyLocalDesignDisplay(serverHidden, serverMoves, serverStudio);
+        clearStaleSiteCaches();
+        return {
+          code: printCode,
+          hiddenDesigns: serverHidden,
+          designMoves: serverMoves,
+          customPrintStudio: serverStudio,
+          edgePublished: Boolean(data.edgePublished),
+        };
+      } catch (err) {
+        if (optimistic) {
+          applyLocalDesignDisplay(
+            getLocalDisplayState().hidden,
+            undefined,
+            restorePrintOverrideInStudio(getLocalCustomPrintStudio(), printCode, prevOverride),
+          );
+        }
+        throw err;
+      } finally {
+        releaseDisplaySyncLockLater();
+      }
+    });
+  }
+
   if (!isEligibleShirtCode(rawCode)) {
     return Promise.reject(new Error('Mã mẫu không hợp lệ để khôi phục.'));
   }
   const normCode = normalizeDesignCode(rawCode);
-  const optimistic = Boolean(opts?.optimistic);
   const prevHidden = getLocalDisplayState().hidden;
 
   if (optimistic) {
     holdDisplaySyncLock();
-    applyLocalHiddenDesigns(prevHidden.filter((c) => c !== normCode));
+    applyLocalDesignDisplay(prevHidden.filter((c) => c !== normCode));
   }
 
   return enqueueForCode(normCode, async () => {
@@ -675,7 +981,7 @@ export function restoreDesign(rawCode: string, opts?: { optimistic?: boolean }):
         ? sanitizeHiddenDesigns(data.hiddenDesigns)
         : getLocalDisplayState().hidden.filter((c) => c !== normCode);
 
-      applyLocalHiddenDesigns(serverHidden, serverMoves);
+      applyLocalDesignDisplay(serverHidden, serverMoves);
       clearStaleSiteCaches();
       return {
         code: normCode,
@@ -685,7 +991,7 @@ export function restoreDesign(rawCode: string, opts?: { optimistic?: boolean }):
       };
     } catch (err) {
       if (optimistic) {
-        applyLocalHiddenDesigns(prevHidden);
+        applyLocalDesignDisplay(prevHidden);
       }
       throw err;
     } finally {
@@ -696,7 +1002,7 @@ export function restoreDesign(rawCode: string, opts?: { optimistic?: boolean }):
 
 /** Ghi nhớ mã vừa xóa trước khi chuyển về trang danh sách để hiện nút Hoàn tác 10 giây. */
 export function queuePendingDeleteUndo(rawCode: string) {
-  const normCode = normalizeDesignCode(rawCode);
+  const normCode = normalizePinCode(rawCode);
   if (!normCode) return;
   try {
     sessionStorage.setItem(PENDING_DELETE_UNDO_KEY, JSON.stringify({ code: normCode, at: Date.now() }));
@@ -711,10 +1017,11 @@ export function dismissDeleteUndoToast() {
   document.getElementById('itsme-delete-undo-toast')?.remove();
 }
 
-/** Hiện thông báo "Đã xóa mẫu 051" kèm nút Hoàn tác bấm được trong 10 giây. */
+/** Hiện thông báo "Đã xóa mẫu 051" / "Đã xóa hình in PRINT-015" kèm nút Hoàn tác bấm được trong 10 giây. */
 export function showDeleteUndoToast(rawCode: string, onRestored?: () => void) {
-  const normCode = normalizeDesignCode(rawCode);
+  const normCode = normalizePinCode(rawCode);
   if (!normCode) return;
+  const isPrint = Boolean(normalizePrintCode(normCode));
   const label = shortDesignLabel(normCode);
 
   dismissDeleteUndoToast();
@@ -728,7 +1035,7 @@ export function showDeleteUndoToast(rawCode: string, onRestored?: () => void) {
 
   const text = document.createElement('span');
   text.className = 'truncate';
-  text.textContent = `🗑️ Đã xóa mẫu ${label}`;
+  text.textContent = isPrint ? `🗑️ Đã xóa hình in ${label}` : `🗑️ Đã xóa mẫu ${label}`;
 
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
@@ -746,7 +1053,7 @@ export function showDeleteUndoToast(rawCode: string, onRestored?: () => void) {
     try {
       await restoreDesign(normCode, { optimistic: true });
       dismissDeleteUndoToast();
-      showSiteToast(`↩️ Đã khôi phục mẫu ${label}`);
+      showSiteToast(isPrint ? `↩️ Đã khôi phục hình in ${label}` : `↩️ Đã khôi phục mẫu ${label}`);
       onRestored?.();
     } catch (err: any) {
       dismissDeleteUndoToast();
@@ -771,7 +1078,7 @@ export function consumePendingDeleteUndoToast() {
     if (!raw) return;
     sessionStorage.removeItem(PENDING_DELETE_UNDO_KEY);
     const parsed = JSON.parse(raw);
-    const code = normalizeDesignCode(parsed?.code || '');
+    const code = normalizePinCode(parsed?.code || '');
     const age = Date.now() - Number(parsed?.at || 0);
     if (!code || age > 15_000) return;
     showDeleteUndoToast(code);
