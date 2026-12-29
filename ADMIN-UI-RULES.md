@@ -59,3 +59,8 @@ Kiểu dáng nằm trong `src/styles/global.css` (mục ADMIN & MANAGEMENT). Kh�
 1. Mọi chức năng đều có thanh màu, không có hai khung cạnh nhau trùng màu.
 2. Đọc rõ ở cả nền sáng và nền tối, trên máy tính và điện thoại.
 3. `/admin` và `/admin1` dùng chung `AdminDashboard.astro` nên sửa một nơi là đủ; kiểm tra thêm `/ql` nếu sửa `SurveyManagerSection.astro`, `CustomerCounterScreen.astro` hoặc `CounterCrmInlineForm.astro`.
+
+## 7. Trang chủ và Kho hình in 2D luôn sửa cùng nhau (BẮT BUỘC)
+
+- Trang chủ (kho áo) và trang "Kho hình in 2D" phải giống nhau về giao diện và cách dùng: nút ▲ ▼ ⋯ của Admin, thay ảnh, xóa ảnh, hoàn tác, chọn 50 / 100 / tất cả, ô tìm kiếm, kiểu thẻ ảnh.
+- Sửa giao diện trang này thì sửa luôn trang kia trong cùng một lần, dùng chung một đoạn code, không chép thành hai bản.
