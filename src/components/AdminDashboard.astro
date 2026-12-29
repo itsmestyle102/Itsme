@@ -7,6 +7,7 @@ import AdminKolPanel from './AdminKolPanel.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
 import AdminRulesPanel from './AdminRulesPanel.astro';
+import AdminStyleSuggestPanel from './AdminStyleSuggestPanel.astro';
 import AdminTooltip from './AdminTooltip.astro';
 import CustomerCounterScreen from './CustomerCounterScreen.astro';
 import SurveyManagerSection from './SurveyManagerSection.astro';
@@ -20,6 +21,7 @@ import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 import { STYLE_GROUPS } from '../data/styles';
 import { maskedClass } from '../utils/masked-input';
 import { INSIGHTS_TIPS as SSR_INSIGHTS_TIPS, renderInlineTipHtml as renderSsrTipHtml } from '../utils/admin-help';
+import { searchTextOf } from '../utils/smart-search';
 import { sortGalleryNewestFirst } from '../utils/sort';
 import { withBase, resolveInitialImage } from '../utils/url';
 
@@ -41,6 +43,21 @@ const catalogItems = sortGalleryNewestFirst(
     driveId: img.driveId,
     width: 220,
   });
+  const cats = Array.isArray(img.categories)
+    ? img.categories
+    : img.category
+      ? [img.category]
+      : ['Unisex'];
+  const baseStyleSet = new Set(searchTextOf([], cats).split(' | ').filter(Boolean));
+  const altCustom = /^Mẫu in áo DTG /i.test(String(img.alt || '')) ? '' : img.alt;
+  const descCustom = /^Mẫu thiết kế in DTG /i.test(String(img.description || '')) ? '' : img.description;
+  const extraSearch = searchTextOf(
+    [altCustom, descCustom, ...(Array.isArray(img.keywords) ? img.keywords : [])],
+    [],
+  )
+    .split(' | ')
+    .filter((seg) => seg && !baseStyleSet.has(seg))
+    .join(' | ');
   return {
     title: img.title,
     id: img.id,
@@ -49,11 +66,8 @@ const catalogItems = sortGalleryNewestFirst(
     cldSrc: img.src,
     driveId: img.driveId || '',
     r2Key: img.r2Key || '',
-    categories: Array.isArray(img.categories)
-      ? img.categories
-      : img.category
-        ? [img.category]
-        : ['Unisex'],
+    categories: cats,
+    ...(extraSearch ? { extraSearch } : {}),
     hasDrive: Boolean(img.driveId),
     hasR2: Boolean(img.r2Key),
   };
@@ -3283,6 +3297,32 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
+        <!-- MISSED SEARCH DIAGNOSTICS (SMART SEARCH + SEARCH-INDEX.JSON, LAZY ON TAB OPEN) -->
+        <div id="an-missed-box" class="adm-box adm-bar-rose bg-paper-2/85 space-y-3">
+          <div class="adm-sec-bar">
+            <div class="min-w-0">
+              <h2 class="adm-sec-bar-title">
+                🔍 <span class="lang-vi">Chẩn đoán từ khóa khách tìm không ra</span>
+                <span class="lang-en">Unmet Search Keyword Diagnostics</span>
+                <AdminTooltip
+                  align="left"
+                  vi="Gộp các từ khách gõ tìm thiếu (bỏ dấu, không phân biệt hoa thường) và chạy thử ngay trên kho áo + hình in 2D hiện tại. Nhãn xanh là đã khớp; nhãn vàng là chỉ gần đúng (thiếu từ đồng nghĩa); nhãn đỏ là shop chưa có mẫu phù hợp. Bấm Thêm từ đồng nghĩa để mở sẵn dòng mới ở tab Marketing."
+                  en="Groups missed keywords (accent/case-insensitive) and tests each against current shirts and 2D prints. Green = matched; amber = near match (missing synonym); red = no matching design yet. Click Add Synonym to prefill a row in Marketing."
+                />
+              </h2>
+              <p id="an-missed-summary" class="mt-0.5 text-xs text-muted">
+                <span class="lang-vi">Gộp từ giống nhau và kiểm tra ngay trên kho mẫu áo + hình in 2D hiện có.</span>
+                <span class="lang-en">Groups similar terms and tests against current shirts and 2D prints.</span>
+              </p>
+            </div>
+            <span
+              id="an-missed-status-pill"
+              class="shrink-0 rounded-full border border-[var(--adm-bar-border)] bg-[var(--adm-bar-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--adm-bar-fg)]"
+            >0 từ khóa</span>
+          </div>
+          <div id="an-missed-list" class="max-h-[460px] space-y-2 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+
         <!-- STYLE MENU CLICK ANALYTICS TABLE (MAIN MENUS & SUB MENUS) -->
         <div class="adm-box adm-bar-cyan bg-paper-2/85 space-y-4">
           <div class="adm-sec-bar">
@@ -4052,6 +4092,8 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
           </div>
         </div>
+
+        <AdminStyleSuggestPanel />
 
         <!-- KHU 2B: LINK SHOPEE, TIKTOK THEO MẪU & MÃ GIẢM KOL (GÓI 19) -->
         <div id="shop-links-admin-box" class="adm-box adm-bar-amber bg-paper-2/85 space-y-4 hidden">
@@ -4832,6 +4874,9 @@ const catalogItems = sortGalleryNewestFirst(
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
   import { SHOW_ORDER_ENTRY } from '../config/counter-features';
   import { formatVnRuleNumber, mountAdminRules, parseVnRuleNumber } from '../utils/admin-rules';
+  import { mountAdminStyleSuggest } from '../utils/admin-style-suggest';
+  import { mountAdminMissedSearch } from '../utils/admin-missed-search';
+  import { words } from '../utils/smart-search';
   import { INSIGHTS_TIPS, PROMO_CARD_TIPS, renderInlineTipHtml } from '../utils/admin-help';
   import { buildPublicBizRulesForEdge } from '../utils/biz-rules';
   import {
@@ -4919,6 +4964,7 @@ const catalogItems = sortGalleryNewestFirst(
       driveId?: string;
       r2Key?: string;
       categories?: string[];
+      extraSearch?: string;
       hasDrive?: boolean;
       hasR2?: boolean;
     }> = [];
@@ -4933,6 +4979,8 @@ const catalogItems = sortGalleryNewestFirst(
     // Giữ khóa Edge tạm thời trong RAM phiên trình duyệt hiện tại (TUYỆT ĐỐI không lưu vào code hay localStorage!)
     let inMemoryEdgeKey = '';
     let state: any = null;
+    let marketingFormReady = false;
+    let pendingSynonymKeywords: string[] = [];
     let workingPinnedCodes: string[] = [];
     let workingDemotedCodes: string[] = [];
     /** Page arranged in the tab "Ghim & Lùi cuối" */
@@ -5391,6 +5439,9 @@ const catalogItems = sortGalleryNewestFirst(
       clearWorkcalAccess();
       stopPcAutoPoll();
       kolPanel.reset();
+      missedSearchPanel.reset();
+      marketingFormReady = false;
+      pendingSynonymKeywords = [];
       dashboard.classList.add('hidden');
       loginScreen.classList.remove('hidden');
       pwInput.value = '';
@@ -5409,6 +5460,9 @@ const catalogItems = sortGalleryNewestFirst(
       }
       if (tabName === 'promos') {
         kolPanel.onTabOpen();
+      }
+      if (tabName === 'insights') {
+        missedSearchPanel.onTabOpen();
       }
     }
 
@@ -5550,6 +5604,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderSubPics();
       renderCatSelectedCodesPreview();
       renderCatPickerGrid();
+      styleSuggestPanel.refresh();
       renderShopLinksAdmin();
       updateUtmPreview();
     }
@@ -7453,6 +7508,7 @@ const catalogItems = sortGalleryNewestFirst(
         saveAdminStateCache(state);
         renderPinPage(); // new, hidden or deleted prints
         renderReplaceTargetSelect();
+        missedSearchPanel.refresh();
         const pushed = edgePublished ? true : await publishEdgeConfig(true);
         mirrorNewPictures();
         return pushed;
@@ -7535,6 +7591,44 @@ const catalogItems = sortGalleryNewestFirst(
         }
       },
       onStale: () => refreshStateFromServer(true),
+    });
+
+    const styleSuggestPanel = mountAdminStyleSuggest({
+      apiPost,
+      toast,
+      getDesigns: () => getAllKnownDesigns(),
+      getPrints: () => printStudio.listPrints(),
+      findPrint: (code) => printStudio.findPrint(code),
+      getStorage: () => state?.storage || null,
+      async onApplied(res) {
+        if (!state) return;
+        if (res.categoryOverrides) state.categoryOverrides = res.categoryOverrides;
+        if (res.storage) state.storage = res.storage;
+        if (res.quickUploads) state.quickUploads = res.quickUploads;
+        if (res.customPrintStudio) {
+          state.customPrintStudio = res.customPrintStudio;
+          printStudio.render(state.customPrintStudio);
+        }
+        clearPublicSiteCaches();
+        saveAdminStateCache(state);
+        renderCatSelectedCodesPreview();
+        renderCatPickerGrid();
+        renderReplaceTargetSelect();
+        renderQuickUploadsPanel();
+        missedSearchPanel.refresh();
+        if (!res.edgePublished) {
+          await publishEdgeConfig(true);
+        }
+      },
+    });
+
+    const missedSearchPanel = mountAdminMissedSearch({
+      baseUrl: app.dataset.homeUrl || '/',
+      getDesigns: () => getAllKnownDesigns(),
+      getPrints: () => printStudio.listPrints(),
+      getHiddenDesigns: () => state?.hiddenDesigns || [],
+      getSynonyms: () => state?.marketing?.synonyms,
+      onAddSynonym: (kw) => openAddSynonymFromMissed(kw),
     });
 
     // Đồng bộ ngay đơn hàng, tiền cọc & hồ sơ KH vừa cập nhật từ khối "➕ Thêm khách hàng mới" sang mục Đơn hàng & Đặt cọc và bảng CRM!
@@ -9019,11 +9113,12 @@ const catalogItems = sortGalleryNewestFirst(
         .join('');
     }
 
-    function appendSynonymRow(triggers = '', expandsTo = '', note = '') {
+    function appendSynonymRow(triggers = '', expandsTo = '', note = '', isDraft = false): HTMLDivElement | null {
       const list = document.getElementById('mk-synonyms-list');
-      if (!list) return;
+      if (!list) return null;
       const row = document.createElement('div');
       row.className = 'syn-row grid grid-cols-1 gap-2 rounded-xl border border-rule/80 bg-paper p-2.5 md:grid-cols-12';
+      if (isDraft) row.dataset.synDraft = '1';
       row.innerHTML = `
         <input type="text" data-syn-triggers class="adm-input md:col-span-4 text-xs" placeholder="Từ khách gõ (vd: cafe, trà sữa)" value="${esc(triggers)}" />
         <input type="text" data-syn-expands class="adm-input md:col-span-4 text-xs" placeholder="Từ khóa khớp web (vd: ẩm thực cà phê)" value="${esc(expandsTo)}" />
@@ -9032,6 +9127,72 @@ const catalogItems = sortGalleryNewestFirst(
       `;
       row.querySelector('[data-syn-del]')?.addEventListener('click', () => row.remove());
       list.appendChild(row);
+      return row;
+    }
+
+    function synonymTriggerTokens(raw: string): string[] {
+      const out: string[] = [];
+      const whole = words(raw);
+      if (whole) out.push(whole);
+      for (const part of String(raw || '').split(/[,;\n]+/)) {
+        const w = words(part);
+        if (w && !out.includes(w)) out.push(w);
+      }
+      return out;
+    }
+
+    function findSynonymRowByKeyword(keyword: string): HTMLElement | null {
+      const targetKey = words(keyword);
+      if (!targetKey) return null;
+      const rows = document.querySelectorAll<HTMLElement>('#mk-synonyms-list .syn-row');
+      for (const row of rows) {
+        const raw = (row.querySelector('[data-syn-triggers]') as HTMLInputElement | null)?.value || '';
+        if (synonymTriggerTokens(raw).includes(targetKey)) return row;
+      }
+      return null;
+    }
+
+    function focusAndScrollSynonymRow(row: HTMLElement | null) {
+      if (!row) return;
+      window.setTimeout(() => {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('adm-jump-flash');
+        window.setTimeout(() => row.classList.remove('adm-jump-flash'), 1800);
+        const triggersEl = row.querySelector<HTMLInputElement>('[data-syn-triggers]');
+        const expandsEl = row.querySelector<HTMLInputElement>('[data-syn-expands]');
+        const targetInput =
+          expandsEl && !expandsEl.value.trim()
+            ? expandsEl
+            : triggersEl && !triggersEl.value.trim()
+              ? triggersEl
+              : expandsEl || triggersEl;
+        targetInput?.focus({ preventScroll: true });
+      }, 45);
+    }
+
+    function openAddSynonymFromMissed(rawKeyword: string) {
+      const keyword = String(rawKeyword || '').replace(/\s+/g, ' ').trim();
+      const targetKey = words(keyword);
+      if (!targetKey) return;
+
+      switchTab('marketing');
+
+      // Bảo vệ: nếu form Marketing chưa nạp xong dữ liệu từ Sheet, không tạo dòng lẻ kẻo mất danh sách cũ khi lưu
+      if (!marketingFormReady) {
+        if (state?.marketing) {
+          renderMarketingForm();
+        } else {
+          if (!pendingSynonymKeywords.some((k) => words(k) === targetKey)) {
+            pendingSynonymKeywords.push(keyword);
+          }
+          toast('⏳ Đang nạp bảng từ đồng nghĩa — dòng mới sẽ tự thêm ngay khi tải xong.');
+          return;
+        }
+      }
+
+      const existing = findSynonymRowByKeyword(keyword);
+      const row = existing || appendSynonymRow(keyword, '', '', true);
+      focusAndScrollSynonymRow(row);
     }
 
     function renderMarketingForm() {
@@ -9079,11 +9240,62 @@ const catalogItems = sortGalleryNewestFirst(
 
       const synList = document.getElementById('mk-synonyms-list');
       if (synList) {
+        // Giữ lại các dòng nháp vừa bấm "Thêm từ đồng nghĩa" nếu có lượt đồng bộ nền chạy đè vào
+        const activeEl = document.activeElement;
+        const preservedDrafts: Array<{
+          triggers: string;
+          expandsTo: string;
+          note: string;
+          focusedField: 'triggers' | 'expands' | 'note' | null;
+        }> = [];
+        synList.querySelectorAll<HTMLElement>('.syn-row[data-syn-draft="1"]').forEach((row) => {
+          const tEl = row.querySelector<HTMLInputElement>('[data-syn-triggers]');
+          const exEl = row.querySelector<HTMLInputElement>('[data-syn-expands]');
+          const nEl = row.querySelector<HTMLInputElement>('[data-syn-note]');
+          const triggers = tEl?.value || '';
+          const expandsTo = exEl?.value || '';
+          const note = nEl?.value || '';
+          if (!triggers.trim() && !expandsTo.trim() && !note.trim()) return;
+          const focusedField =
+            activeEl === tEl ? 'triggers' : activeEl === exEl ? 'expands' : activeEl === nEl ? 'note' : null;
+          preservedDrafts.push({ triggers, expandsTo, note, focusedField });
+        });
+
         synList.innerHTML = '';
         (mk.synonyms || []).forEach((s: any) => {
-          appendSynonymRow((s.triggers || []).join(', '), s.expandsTo || '', s.note || '');
+          const trigStr = Array.isArray(s.triggers) ? s.triggers.join(', ') : String(s.triggers || '');
+          appendSynonymRow(trigStr, s.expandsTo || '', s.note || '');
         });
+
+        for (const draft of preservedDrafts) {
+          const existing = draft.triggers.trim() ? findSynonymRowByKeyword(draft.triggers) : null;
+          if (existing) continue;
+          const row = appendSynonymRow(draft.triggers, draft.expandsTo, draft.note, true);
+          if (row && draft.focusedField) {
+            const sel =
+              draft.focusedField === 'triggers'
+                ? '[data-syn-triggers]'
+                : draft.focusedField === 'expands'
+                  ? '[data-syn-expands]'
+                  : '[data-syn-note]';
+            row.querySelector<HTMLInputElement>(sel)?.focus({ preventScroll: true });
+          }
+        }
+
+        let lastQueuedRow: HTMLElement | null = null;
+        if (pendingSynonymKeywords.length > 0) {
+          const queued = pendingSynonymKeywords.splice(0, pendingSynonymKeywords.length);
+          for (const kw of queued) {
+            lastQueuedRow = findSynonymRowByKeyword(kw) || appendSynonymRow(kw, '', '', true);
+          }
+        }
+
+        const mkPanel = document.querySelector<HTMLElement>('[data-adm-panel="marketing"]');
+        if (lastQueuedRow && mkPanel && !mkPanel.classList.contains('hidden')) {
+          focusAndScrollSynonymRow(lastQueuedRow);
+        }
       }
+      marketingFormReady = true;
 
       updateBannerPreview();
       updateHotKwPreview();
@@ -10485,7 +10697,14 @@ const catalogItems = sortGalleryNewestFirst(
       setText('an-menu-clicks', String(an.totalMenuClicks ?? 0));
       setText('an-menu-split', `Chính: ${an.totalMainMenuClicks ?? 0} • Phụ: ${an.totalSubMenuClicks ?? 0}`);
       setText('an-promo-clicks', String(an.totalPromoClicks ?? 0));
-      setText('an-missed-count', String((an.missedSearches || []).length));
+      const missedRawList: any[] =
+        Array.isArray(an.missedSearches) && an.missedSearches.length > 0
+          ? an.missedSearches
+          : Array.isArray(an.ranges?.['90d']?.missedSearches)
+            ? an.ranges['90d'].missedSearches
+            : [];
+      const mergedMissedCount = missedSearchPanel.render(missedRawList);
+      setText('an-missed-count', String(mergedMissedCount));
 
       // 7-day bar chart
       const chart = document.getElementById('an-daily-chart');
@@ -10717,24 +10936,7 @@ const catalogItems = sortGalleryNewestFirst(
         subSearchEl.addEventListener('input', () => renderAnalyticsAndHealth());
       }
 
-      // Missed search keywords
-      const missWrap = document.getElementById('an-missed-list');
-      if (missWrap) {
-        const list: any[] = an.missedSearches || [];
-        missWrap.innerHTML =
-          list.length === 0
-            ? '<p class="text-muted">Chưa có từ khóa tìm thiếu nào.</p>'
-            : list
-                .map(
-                  (m) => `
-                  <div class="flex items-center justify-between rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5">
-                    <span class="font-medium text-ink">"${esc(m.keyword)}"</span>
-                    <span class="rounded-full bg-paper px-2 py-0.5 text-[10px] font-bold text-rose-400">${m.count} lượt</span>
-                  </div>
-                `,
-                )
-                .join('');
-      }
+      // Missed search keywords rendered & diagnosed lazily via missedSearchPanel (admin-missed-search.ts)
 
       // Traffic sources
       const srcWrap = document.getElementById('an-sources-list');
@@ -12403,6 +12605,10 @@ const catalogItems = sortGalleryNewestFirst(
 
     document.getElementById('adm-marketing-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!marketingFormReady) {
+        toast('⏳ Bảng Marketing & Từ đồng nghĩa chưa nạp xong dữ liệu, vui lòng đợi giây lát rồi bấm Lưu!');
+        return;
+      }
       const btn = document.getElementById('mk-save-btn') as HTMLButtonElement;
       btn.disabled = true;
       try {
@@ -12487,6 +12693,13 @@ const catalogItems = sortGalleryNewestFirst(
 
         clearPublicSiteCaches();
         saveAdminStateCache(state);
+        pendingSynonymKeywords = [];
+        document.querySelectorAll<HTMLElement>('#mk-synonyms-list .syn-row[data-syn-draft="1"]').forEach((row) => {
+          const t = (row.querySelector('[data-syn-triggers]') as HTMLInputElement | null)?.value.trim();
+          const ex = (row.querySelector('[data-syn-expands]') as HTMLInputElement | null)?.value.trim();
+          if (t && ex) delete row.dataset.synDraft;
+        });
+        missedSearchPanel.refresh();
         const edgePushed = await publishEdgeConfig(true);
         toast(`✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Chữ hiển thị Website lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
@@ -12687,11 +12900,24 @@ const catalogItems = sortGalleryNewestFirst(
       thumb: string;
       categories: string[];
       source: 'catalog' | 'quick';
+      alt?: string;
+      description?: string;
+      keywords?: string[];
+      extraSearch?: string;
     }> {
       const overrides: Record<string, string[]> =
         state?.categoryOverrides || state?.storage?.categoryOverrides || {};
       const mapOverride = state?.storage?.compactMap || {};
-      const out: Array<{ code: string; thumb: string; categories: string[]; source: 'catalog' | 'quick' }> = [];
+      const out: Array<{
+        code: string;
+        thumb: string;
+        categories: string[];
+        source: 'catalog' | 'quick';
+        alt?: string;
+        description?: string;
+        keywords?: string[];
+        extraSearch?: string;
+      }> = [];
       const seen = new Set<string>();
 
       const quickList: any[] = Array.isArray(state?.quickUploads) ? state.quickUploads : [];
@@ -12704,7 +12930,15 @@ const catalogItems = sortGalleryNewestFirst(
           ov?.o ||
           (u.driveId ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(u.driveId)}=w240` : '');
         const cats = overrides[code] || (Array.isArray(u.categories) ? u.categories : ['Unisex']);
-        out.push({ code, thumb, categories: cats, source: 'quick' });
+        out.push({
+          code,
+          thumb,
+          categories: cats,
+          source: 'quick',
+          alt: u.alt || undefined,
+          description: u.description || undefined,
+          keywords: Array.isArray(u.keywords) ? u.keywords : undefined,
+        });
       }
 
       for (const c of catalog) {
@@ -12714,7 +12948,13 @@ const catalogItems = sortGalleryNewestFirst(
         const ov = mapOverride[code];
         const thumb = ov?.o || c.thumb;
         const cats = overrides[code] || c.categories || ['Unisex'];
-        out.push({ code, thumb, categories: cats, source: 'catalog' });
+        out.push({
+          code,
+          thumb,
+          categories: cats,
+          source: 'catalog',
+          extraSearch: c.extraSearch || undefined,
+        });
       }
       return out;
     }
@@ -13463,6 +13703,8 @@ const catalogItems = sortGalleryNewestFirst(
         saveAdminStateCache(state);
         renderCatSelectedCodesPreview();
         renderCatPickerGrid();
+        styleSuggestPanel.refresh();
+        missedSearchPanel.refresh();
         renderReplaceTargetSelect();
         renderQuickUploadsPanel();
         const edgePushed = res.edgePublished || (await publishEdgeConfig(true));

@@ -1,0 +1,221 @@
+---
+/**
+ * Khung "Duyệt phân loại AI gợi ý" trong Tab 6 (panel data-adm-panel="pcsync") của /admin & /admin1.
+ * Chỉ tải /data/style-suggestions.json khi người dùng bấm mở khung.
+ * Logic điều khiển nằm tại src/utils/admin-style-suggest.ts.
+ */
+import AdminTooltip from './AdminTooltip.astro';
+import { withBase } from '../utils/url';
+
+const suggestUrl = withBase(import.meta.env.BASE_URL, 'data/style-suggestions.json');
+---
+
+<div
+  id="adm-style-suggest-box"
+  data-suggest-url={suggestUrl}
+  class="adm-box adm-bar-indigo bg-paper-2/85 space-y-4"
+>
+  <div class="adm-sec-bar">
+    <div class="min-w-0">
+      <h2 class="adm-sec-bar-title">
+        ✨ <span class="lang-vi">2A. Duyệt phân&nbsp;loại do&nbsp;AI gợi&nbsp;ý (Áo &amp; Hình&nbsp;in)</span>
+        <span class="lang-en">2A. Review AI Style Suggestions (Shirts &amp; Prints)</span>
+        <AdminTooltip
+          align="left"
+          vi="Xem lại danh sách phong cách mà AI trên máy tính gợi ý thêm hoặc nghi gắn sai cho cả mẫu áo và hình in 2D. Chip xanh (gợi ý thêm) tích sẵn khi AI chắc chắn; chip vàng (nghi sai) luôn để trống để bạn tự quyết. Chỉ các dòng bạn tick chọn mới được lưu."
+          en="Review style additions and suspected mismatches suggested by PC AI for both shirts and 2D prints. Green chips pre-select on high confidence; yellow chips default off. Only checked rows are applied."
+        />
+      </h2>
+      <p class="mt-1 text-xs text-muted">
+        <span class="lang-vi">Bấm <strong>Mở khung duyệt</strong> để đối chiếu từng mẫu với phân&nbsp;loại đang&nbsp;có trên web và lưu hàng&nbsp;loạt trong 1&nbsp;lần.</span>
+        <span class="lang-en">Open to review AI style suggestions against live storefront categories and apply in one batch.</span>
+      </p>
+    </div>
+
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <span
+        id="ass-summary-pill"
+        class="rounded-full border border-indigo-400/45 bg-paper px-3 py-1 text-xs font-semibold text-ink"
+      >
+        Chưa mở
+      </span>
+      <button
+        id="ass-toggle-btn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="ass-body"
+        class="cursor-pointer rounded-full bg-indigo-500 px-4 py-1.5 text-xs font-bold text-white shadow hover:bg-indigo-400"
+      >
+        📂 Mở khung duyệt
+      </button>
+    </div>
+  </div>
+
+  <!-- Nội dung khung duyệt (ẩn ban đầu — chỉ tải JSON khi bấm mở) -->
+  <div id="ass-body" class="hidden space-y-3">
+    <!-- Dải báo lỗi (giữ nguyên toàn bộ lựa chọn khi máy chủ lỗi) -->
+    <div
+      id="ass-error-strip"
+      role="alert"
+      class="adm-strip adm-bar-rose hidden flex-wrap items-center justify-between gap-2 text-xs"
+    >
+      <p id="ass-error-text" class="min-w-0 flex-1 font-medium text-ink"></p>
+      <button
+        id="ass-error-close"
+        type="button"
+        aria-label="Đóng thông báo lỗi"
+        class="shrink-0 cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-muted hover:text-ink"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- Dải Hoàn tác (hiện 10 giây sau khi áp dụng thành công) -->
+    <div
+      id="ass-undo-strip"
+      role="status"
+      aria-live="polite"
+      class="adm-strip adm-bar-emerald hidden flex-wrap items-center justify-between gap-2 text-xs"
+    >
+      <p id="ass-undo-text" class="min-w-0 flex-1 font-medium text-ink"></p>
+      <button
+        id="ass-undo-btn"
+        type="button"
+        class="shrink-0 cursor-pointer rounded-full border border-amber-400/70 bg-amber-400/20 px-3.5 py-1 text-xs font-bold text-amber-200 hover:bg-amber-400/35 disabled:cursor-wait disabled:opacity-50"
+      >
+        ↩️ Hoàn tác (10s)
+      </button>
+    </div>
+
+    <!-- Trạng thái đang tải file JSON -->
+    <div id="ass-loading" class="hidden rounded-xl border border-rule bg-paper px-4 py-6 text-center text-xs text-muted">
+      ⏳ Đang tải danh sách gợi ý phân loại từ AI...
+    </div>
+
+    <!-- Khu điều khiển lọc + tìm mã + hành động lô -->
+    <div id="ass-workspace" class="hidden space-y-3">
+      <!-- Hàng lọc + tìm nhanh -->
+      <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div id="ass-filters" class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-ass-filter="pending"
+            aria-pressed="true"
+            class="ass-pill cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+          >
+            Chưa duyệt <span data-ass-count="pending" class="opacity-80">(0)</span>
+          </button>
+          <button
+            type="button"
+            data-ass-filter="add"
+            aria-pressed="false"
+            class="ass-pill cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+          >
+            Thiếu <span data-ass-count="add" class="opacity-80">(0)</span>
+          </button>
+          <button
+            type="button"
+            data-ass-filter="rem"
+            aria-pressed="false"
+            class="ass-pill cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+          >
+            Nghi sai <span data-ass-count="rem" class="opacity-80">(0)</span>
+          </button>
+          <button
+            type="button"
+            data-ass-filter="shirt"
+            aria-pressed="false"
+            class="ass-pill cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+          >
+            Áo <span data-ass-count="shirt" class="opacity-80">(0)</span>
+          </button>
+          <button
+            type="button"
+            data-ass-filter="print"
+            aria-pressed="false"
+            class="ass-pill cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+          >
+            Hình in <span data-ass-count="print" class="opacity-80">(0)</span>
+          </button>
+        </div>
+
+        <div class="flex min-w-0 items-center gap-1.5">
+          <input
+            id="ass-search"
+            type="search"
+            placeholder="🔍 Tìm mã hoặc tên phong cách..."
+            class="adm-input min-w-0 flex-1 py-1.5 text-xs sm:w-52"
+          />
+          <button
+            id="ass-reload-btn"
+            type="button"
+            title="Tải lại file gợi ý mới nhất"
+            class="shrink-0 cursor-pointer rounded-xl border border-rule bg-paper px-2.5 py-1.5 text-xs text-muted hover:border-indigo-400 hover:text-ink"
+          >
+            🔄
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh chọn lô & nút Áp dụng -->
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule bg-paper/90 px-3 py-2">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            id="ass-select-page-btn"
+            type="button"
+            class="cursor-pointer rounded-lg border border-indigo-400/50 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-indigo-500/25"
+          >
+            ☑️ Chọn cả trang
+          </button>
+          <button
+            id="ass-clear-sel-btn"
+            type="button"
+            class="hidden cursor-pointer rounded-lg border border-rule bg-paper-2 px-2.5 py-1.5 text-xs text-muted hover:text-ink"
+          >
+            Bỏ chọn hết
+          </button>
+          <span class="text-[11px] text-muted">
+            <span class="font-semibold text-emerald-400">Chip xanh</span> = thêm ·
+            <span class="font-semibold text-amber-400">Chip vàng</span> = bỏ
+          </span>
+        </div>
+
+        <button
+          id="ass-apply-btn"
+          type="button"
+          disabled
+          class="cursor-pointer rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-bold text-stone-950 shadow hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          💾 Áp dụng đã chọn (0)
+        </button>
+      </div>
+
+      <!-- Trạng thái rỗng -->
+      <p id="ass-empty" class="hidden rounded-xl border border-rule bg-paper px-4 py-6 text-center text-xs text-muted">
+        Không có gợi ý nào khớp bộ lọc hiện tại.
+      </p>
+
+      <!-- Danh sách dòng duyệt (30 dòng/trang) -->
+      <div id="ass-list" class="space-y-2.5"></div>
+
+      <!-- Phân trang -->
+      <div id="ass-pager" class="hidden flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+        <button
+          id="ass-prev-btn"
+          type="button"
+          class="cursor-pointer rounded-lg border border-rule bg-paper px-3 py-1.5 font-semibold text-ink hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          ‹ Trang trước
+        </button>
+        <span id="ass-page-info" class="text-muted">Trang 1 / 1</span>
+        <button
+          id="ass-next-btn"
+          type="button"
+          class="cursor-pointer rounded-lg border border-rule bg-paper px-3 py-1.5 font-semibold text-ink hover:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Trang sau ›
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
