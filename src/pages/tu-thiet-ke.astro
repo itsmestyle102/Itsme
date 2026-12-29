@@ -466,6 +466,7 @@ const sliders = [
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
+  import { withKolTag } from '../utils/zalo-message';
 
   /** How long to wait for the live settings before treating the studio as closed */
   const SETTINGS_WAIT_MS = 5000;
@@ -1022,7 +1023,9 @@ const sliders = [
         leftSleeve: printsOf('left-sleeve'),
         rightSleeve: printsOf('right-sleeve'),
       };
-      const message = cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+      const message = withKolTag(
+        cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match),
+      );
       try {
         (window as any).__ITSME_TRACK__?.('zalo_click', {
           targetId: 'nut:studio',

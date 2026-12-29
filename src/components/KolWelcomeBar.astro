@@ -1,0 +1,241 @@
+---
+/**
+ * Thanh ưu đãi KOL thay chỗ #itsme-announcement-bar khi khách có mã KOL còn hiệu lực.
+ * - Không thêm lớp nổi; gọn từ 360px trở lên; đóng được trong phiên tab.
+ * - Chỉ hiện sau khi /api/kol-perk xác nhận { ok: true }; lỗi mạng hoặc mã sai thì giữ thanh cũ.
+ * - Chèn chữ bằng textContent, không dùng innerHTML.
+ */
+---
+
+<div
+  id="itsme-kol-welcome-bar"
+  role="region"
+  aria-label="Ưu đãi đối tác KOL / Partner Perk"
+  class="relative z-20 hidden border-b border-accent/35 bg-accent/14 px-2.5 py-1.5 pr-8 text-center text-xs text-ink sm:px-6"
+>
+  <div class="mx-auto flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 leading-snug">
+    <span class="inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-bold text-paper">
+      <span aria-hidden="true">🎁</span>
+      <span class="lang-vi truncate"><span data-kol-bar-label-vi></span></span>
+      <span class="lang-en truncate"><span data-kol-bar-label-en></span></span>
+    </span>
+    <span class="min-w-0 font-medium text-ink">
+      <span data-kol-bar-perk-vi class="lang-vi"></span>
+      <span data-kol-bar-perk-en class="lang-en"></span>
+    </span>
+  </div>
+  <button
+    id="itsme-kol-welcome-close"
+    type="button"
+    aria-label="Đóng thanh ưu đãi / Dismiss perk bar"
+    class="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-xs text-muted transition-colors hover:bg-paper-2/70 hover:text-ink sm:right-2"
+  >
+    ✕
+  </button>
+</div>
+
+<script>
+  import {
+    cleanKolCode,
+    getKolAttribution,
+    getKolCode,
+    isExcludedTrackingPath,
+    updateKolPerkMeta,
+  } from '../utils/attribution';
+
+  interface VerifiedKolPerk {
+    ok: boolean;
+    code: string;
+    name: string;
+    perkVi: string;
+    perkEn: string;
+    checkedAt: number;
+  }
+
+  interface KolBarWindow extends Window {
+    __ITSME_KOL_BAR_ACTIVE__?: boolean;
+    __ITSME_LIVE_CONFIG__?: {
+      marketing?: unknown;
+    };
+  }
+
+  const VERIFY_CACHE_TTL_MS = 10 * 60_000;
+  const verifiedCache = new Map<string, VerifiedKolPerk>();
+  const inFlightRequests = new Map<string, Promise<VerifiedKolPerk | null>>();
+  let kolBarDismissedInMemory = false;
+
+  function setKolSlotActive(active: boolean): void {
+    const win = window as unknown as KolBarWindow;
+    const prev = Boolean(win.__ITSME_KOL_BAR_ACTIVE__);
+    win.__ITSME_KOL_BAR_ACTIVE__ = active;
+
+    const annBar = document.getElementById('itsme-announcement-bar');
+    if (active) {
+      if (annBar) {
+        annBar.classList.add('hidden', 'md:hidden');
+        annBar.classList.remove('md:block');
+      }
+    } else if (prev) {
+      // Khôi phục lại thanh thông báo cũ nếu mã KOL mới không hợp lệ
+      const liveCfg = win.__ITSME_LIVE_CONFIG__;
+      if (liveCfg) {
+        window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: liveCfg }));
+      }
+    }
+  }
+
+  function hideKolBarDom(): void {
+    const bar = document.getElementById('itsme-kol-welcome-bar');
+    if (bar) {
+      bar.classList.add('hidden');
+    }
+  }
+
+  function renderVerifiedKolBar(perk: VerifiedKolPerk): void {
+    setKolSlotActive(true);
+
+    const bar = document.getElementById('itsme-kol-welcome-bar');
+    if (!bar) return;
+
+    const displayName = perk.name || perk.code;
+    const labelVi = bar.querySelector('[data-kol-bar-label-vi]');
+    const labelEn = bar.querySelector('[data-kol-bar-label-en]');
+    const perkViEl = bar.querySelector('[data-kol-bar-perk-vi]');
+    const perkEnEl = bar.querySelector('[data-kol-bar-perk-en]');
+
+    if (labelVi) {
+      labelVi.textContent = perk.name ? `Ưu đãi ${displayName}` : `Ưu đãi KOL ${perk.code}`;
+    }
+    if (labelEn) {
+      labelEn.textContent = perk.name ? `${displayName} Perk` : `KOL ${perk.code}`;
+    }
+    if (perkViEl) {
+      perkViEl.textContent = perk.perkVi || perk.perkEn || `Mã ưu đãi ${perk.code}`;
+    }
+    if (perkEnEl) {
+      perkEnEl.textContent = perk.perkEn || perk.perkVi || `Partner code ${perk.code}`;
+    }
+
+    bar.classList.toggle('hidden', kolBarDismissedInMemory);
+  }
+
+  function bindCloseButton(): void {
+    const closeBtn = document.getElementById('itsme-kol-welcome-close');
+    if (!closeBtn || closeBtn.dataset.bound === 'true') return;
+    closeBtn.dataset.bound = 'true';
+    closeBtn.addEventListener('click', () => {
+      kolBarDismissedInMemory = true;
+      hideKolBarDom();
+    });
+  }
+
+  function fetchKolPerkOnce(code: string): Promise<VerifiedKolPerk | null> {
+    const existing = inFlightRequests.get(code);
+    if (existing) return existing;
+
+    const at = getKolAttribution()?.at || 0;
+    const task = fetch(`/api/kol-perk?code=${encodeURIComponent(code)}&at=${at}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (res): Promise<VerifiedKolPerk | null> => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          ok?: unknown;
+          code?: unknown;
+          name?: unknown;
+          perkVi?: unknown;
+          perkEn?: unknown;
+        };
+        if (data && data.ok === true) {
+          const resolvedCode = cleanKolCode(data.code) || code;
+          const name = typeof data.name === 'string' ? data.name.trim() : '';
+          const perkVi = typeof data.perkVi === 'string' ? data.perkVi.trim() : '';
+          const perkEn = typeof data.perkEn === 'string' ? data.perkEn.trim() : '';
+
+          updateKolPerkMeta({
+            code: resolvedCode,
+            name,
+            perkVi,
+            perkEn,
+          });
+
+          const entry: VerifiedKolPerk = {
+            ok: true,
+            code: resolvedCode,
+            name,
+            perkVi,
+            perkEn,
+            checkedAt: Date.now(),
+          };
+          verifiedCache.set(code, entry);
+          verifiedCache.set(resolvedCode, entry);
+          return entry;
+        }
+
+        const invalidEntry: VerifiedKolPerk = {
+          ok: false,
+          code,
+          name: '',
+          perkVi: '',
+          perkEn: '',
+          checkedAt: Date.now(),
+        };
+        verifiedCache.set(code, invalidEntry);
+        return invalidEntry;
+      })
+      .catch((): null => null)
+      .finally(() => {
+        inFlightRequests.delete(code);
+      });
+
+    inFlightRequests.set(code, task);
+    return task;
+  }
+
+  async function verifyAndMountKolBar(): Promise<void> {
+    if (typeof window === 'undefined' || isExcludedTrackingPath()) return;
+    bindCloseButton();
+
+    const code = cleanKolCode(getKolCode());
+    if (!code) {
+      hideKolBarDom();
+      setKolSlotActive(false);
+      return;
+    }
+
+    const now = Date.now();
+    const cached = verifiedCache.get(code);
+    if (cached && now - cached.checkedAt < VERIFY_CACHE_TTL_MS) {
+      if (cached.ok) {
+        renderVerifiedKolBar(cached);
+      } else {
+        hideKolBarDom();
+        setKolSlotActive(false);
+      }
+      return;
+    }
+
+    const result = await fetchKolPerkOnce(code);
+    if (isExcludedTrackingPath()) return;
+    const currentCode = cleanKolCode(getKolCode());
+    if (currentCode !== code) return;
+
+    if (result && result.ok) {
+      renderVerifiedKolBar(result);
+    } else {
+      // Lỗi mạng hoặc mã không hợp lệ: giữ nguyên thanh thông báo cũ của shop
+      hideKolBarDom();
+      setKolSlotActive(false);
+    }
+  }
+
+  void verifyAndMountKolBar();
+  document.addEventListener('astro:after-swap', () => {
+    void verifyAndMountKolBar();
+  });
+  document.addEventListener('astro:page-load', () => {
+    void verifyAndMountKolBar();
+  });
+</script>

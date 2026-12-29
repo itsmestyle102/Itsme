@@ -3,32 +3,32 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (2791 dòng, 128.0 KB)
+## `src/layouts/Layout.astro` (2805 dòng, 128.9 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
-- `170: <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>`
-- `171: <script is:inline>`
-- `177: <script is:inline>`
-- `245: <script is:inline>`
-- `400: <style is:inline>`
-- `404: <style is:global>`
-- `626: id="itsme-announcement-bar"`
-- `660: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
-- `766: <footer`
-- `767: id="itsme-site-footer"`
-- `1043: id="itsme-promo-toast"`
-- `1096: id="itsme-trust-ticker"`
-- `1160: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
-- `1235: <script>`
+- `171: <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>`
+- `172: <script is:inline>`
+- `178: <script is:inline>`
+- `246: <script is:inline>`
+- `401: <style is:inline>`
+- `405: <style is:global>`
+- `630: id="itsme-announcement-bar"`
+- `665: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
+- `771: <footer`
+- `772: id="itsme-site-footer"`
+- `1048: id="itsme-promo-toast"`
+- `1101: id="itsme-trust-ticker"`
+- `1165: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
+- `1240: <script>`
 
 **Hàm JS/TS (33 hàm — `dòng:tênHàm`):**
-- `173:gtag` · `1168:sGet` · `1175:sSet` · `1181:isPrivateTrackPath` · `1200:trackSessionPageViewOnce` · `1207:trackAreaOnce`
-- `1412:getCatalogLookup` · `1460:normalizeCodeSimple` · `1464:getAdminHeartSession` · `1474:getLivePinnedList` · `1489:getLiveDemotedList` · `1504:updateLocalDemotedCache`
-- `1527:flushAdminDemotedBatch` · `1580:commitAdminDemotedList` · `1591:getLivePinnedSet` · `1595:setPinSyncBanner` · `1602:updateLocalPinnedCache` · `1620:flushAdminPinnedBatch`
-- `1685:commitAdminPinnedList` · `1700:updateAdminCdnPill` · `1741:syncFloatingBottomLeftStack` · `1777:renderPromoToastVisibility` · `1792:renderTrustTicker` · `1841:startTrustTickerLoop`
-- `1856:getWishlist` · `1865:saveWishlist` · `1869:showToast` · `1882:updateLangPills` · `1891:applyLang` · `1899:syncWishlistUI`
-- `2084:applyMarketingToLayout` · `2290:bindCardButtons` · `2403:setupLayoutControls`
+- `174:gtag` · `1173:sGet` · `1180:sSet` · `1186:isPrivateTrackPath` · `1205:trackSessionPageViewOnce` · `1212:trackAreaOnce`
+- `1418:getCatalogLookup` · `1466:normalizeCodeSimple` · `1470:getAdminHeartSession` · `1480:getLivePinnedList` · `1495:getLiveDemotedList` · `1510:updateLocalDemotedCache`
+- `1533:flushAdminDemotedBatch` · `1586:commitAdminDemotedList` · `1597:getLivePinnedSet` · `1601:setPinSyncBanner` · `1608:updateLocalPinnedCache` · `1626:flushAdminPinnedBatch`
+- `1691:commitAdminPinnedList` · `1706:updateAdminCdnPill` · `1747:syncFloatingBottomLeftStack` · `1783:renderPromoToastVisibility` · `1798:renderTrustTicker` · `1847:startTrustTickerLoop`
+- `1862:getWishlist` · `1871:saveWishlist` · `1875:showToast` · `1888:updateLangPills` · `1897:applyLang` · `1905:syncWishlistUI`
+- `2090:applyMarketingToLayout` · `2301:bindCardButtons` · `2414:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`
 

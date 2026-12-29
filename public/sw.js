@@ -2,7 +2,7 @@
 // - Auto-purges legacy v1 cache on activation so no browser ever gets stuck on stale HTML/CSS!
 // - NEVER intercepts /_astro/ hashed CSS/JS assets, /admin, /admin1, /ql, /lich-lam-viec, or external APIs.
 // - Strictly verifies Content-Type before caching to prevent MIME-mismatch stylesheet poisoning.
-const CACHE_NAME = 'itsme-pwa-v2';
+const CACHE_NAME = 'itsme-pwa-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -26,11 +26,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // NEVER intercept Admin, Counter, Service Worker, or Astro versioned CSS/JS bundles!
+  // NEVER intercept Admin, Counter, Redirects (/r/, /go/), APIs (/api/), Service Worker, or Astro versioned CSS/JS bundles!
   if (
     url.pathname.startsWith('/_astro/') ||
+    url.pathname === '/r' ||
+    url.pathname.startsWith('/r/') ||
+    url.pathname === '/go' ||
+    url.pathname.startsWith('/go/') ||
+    url.pathname === '/api' ||
+    url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin') ||
     url.pathname.startsWith('/ql') ||
+    url.pathname.startsWith('/kol') ||
     url.pathname.startsWith('/lich-lam-viec') ||
     url.pathname === '/sw.js' ||
     req.destination === 'style' ||

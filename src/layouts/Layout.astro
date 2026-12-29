@@ -10,6 +10,7 @@ import SideArrow from '../components/SideArrow.astro';
 import WorkCalendarFooterDock from '../components/WorkCalendarFooterDock.astro';
 import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import HeaderBrand from '../components/HeaderBrand.astro';
+import KolWelcomeBar from '../components/KolWelcomeBar.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import printsData from '../data/prints.json';
@@ -620,6 +621,9 @@ const siteGraphSchema = {
       </span>
     </div>
 
+    <!-- KOL Partner Perk Bar (replaces #itsme-announcement-bar when visitor has an active KOL code) -->
+    {!isPrivatePage && <KolWelcomeBar />}
+
     <!-- Live Announcement Promo Bar (Desktop/Tablet only so mobile stays clean & image-first) -->
     {!hideCategoryNav && (
     <div
@@ -637,6 +641,7 @@ const siteGraphSchema = {
           id="itsme-announcement-cta"
           href={DEFAULT_MARKETING_CONFIG.announcement.ctaUrl}
           data-track-place="header"
+          data-astro-prefetch="false"
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-paper transition-opacity hover:opacity-90"
@@ -1242,6 +1247,7 @@ const siteGraphSchema = {
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
       import { trackSessionOnce } from '../utils/track';
+      import { withKolTag } from '../utils/zalo-message';
 
       initPixels(shouldSkipTracking); // trước bộ đếm để không lọt sự kiện đầu phiên
       initAttributionTracker();
@@ -2084,10 +2090,15 @@ const siteGraphSchema = {
       function applyMarketingToLayout(marketing: any) {
         if (!marketing) return;
 
-        // 1. Top Announcement Bar (Desktop md+ only; F5 always restores if enabled in Admin/Sheet)
+        // 1. Top Announcement Bar (Desktop md+ only; F5 always restores if enabled in Admin/Sheet; hidden when KolWelcomeBar owns the slot)
         const annBar = document.getElementById('itsme-announcement-bar');
         if (annBar && marketing.announcement) {
-          const enabled = marketing.announcement.enabled !== false && !annDismissedInMemory;
+          const kolBarActive = Boolean((window as any).__ITSME_KOL_BAR_ACTIVE__);
+          const enabled =
+            !kolBarActive && marketing.announcement.enabled !== false && !annDismissedInMemory;
+          if (kolBarActive) {
+            annBar.classList.add('hidden');
+          }
           annBar.classList.toggle('md:block', enabled);
           annBar.classList.toggle('md:hidden', !enabled);
           const vi = annBar.querySelector('[data-ann-vi]');
@@ -2403,11 +2414,13 @@ const siteGraphSchema = {
       function setupLayoutControls() {
         const current = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         applyLang(document.documentElement, current);
+        // Link đếm lượt /go/ không được tải trước, kẻo tính là một lượt bấm
+        document.getElementById('promo-dock-link')?.setAttribute('data-astro-prefetch', 'false');
 
-        // Announcement dismiss (in-memory only — F5 restores!)
+        // Announcement dismiss (in-memory only — F5 restores!; never re-enable over KolWelcomeBar)
         const annBar = document.getElementById('itsme-announcement-bar');
         const annClose = document.getElementById('itsme-announcement-close');
-        if (annBar && annDismissedInMemory) {
+        if (annBar && (annDismissedInMemory || (window as any).__ITSME_KOL_BAR_ACTIVE__)) {
           annBar.classList.remove('md:block');
           annBar.classList.add('md:hidden');
         }
@@ -2692,7 +2705,8 @@ const siteGraphSchema = {
                 });
               } catch {}
             }
-            const msg = `Chào ITSME! Mình thích các mẫu: ${codes} — tư vấn giúp mình size áo & giá in DTG nhé!`;
+            const rawMsg = `Chào ITSME! Mình thích các mẫu: ${codes} — tư vấn giúp mình size áo & giá in DTG nhé!`;
+            const msg = adminSess.active ? rawMsg : withKolTag(rawMsg);
             try {
               await navigator.clipboard.writeText(msg);
               showToast(`✓ Đã chép sẵn tin nhắn (${codes}) — hãy dán vào Zalo nhé!`);

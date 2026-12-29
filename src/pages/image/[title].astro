@@ -490,6 +490,7 @@ const productSchema = {
   import { mountDetailShopLinks } from '../../utils/shop-links';
   import { trackSessionOnce } from '../../utils/track';
   import { normalizeDesignCode, withBase } from '../../utils/url';
+  import { withKolTag } from '../../utils/zalo-message';
 
   function setupDetailActions() {
     const toast = (msg: string) => {
@@ -643,10 +644,11 @@ const productSchema = {
 
         const pickedColor = (window as any).__ITSME_SELECTED_COLOR__;
         const colorSuffix = (pickedColor?.nameVi ? ` — Màu áo: ${pickedColor.nameVi}` : '') + describePrintSwap();
-        const message =
+        const message = withKolTag(
           template
             .replace(/\{code\}/gi, code)
-            .replace(/\{link\}/gi, link) + colorSuffix;
+            .replace(/\{link\}/gi, link) + colorSuffix,
+        );
 
         try {
           await navigator.clipboard.writeText(message);
