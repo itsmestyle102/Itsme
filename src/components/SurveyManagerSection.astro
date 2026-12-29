@@ -3618,7 +3618,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             toast(`✅ Đã chốt đơn ${orderId} — Thanh toán đủ & Giao hàng!`);
           } catch (err: any) {
             btn.disabled = false;
-            toast(`❌ ${err?.message || 'Không cập nhật được đơn hàng'}`);
+            await reportClaimError(err, 'Không cập nhật được đơn hàng');
           }
         });
       });
@@ -3639,7 +3639,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           } catch (err: any) {
             btn.disabled = false;
             btn.textContent = orig;
-            toast(`❌ ${err?.message || 'Không gửi được Email'}`);
+            await reportClaimError(err, 'Không gửi được Email');
           }
         });
       });

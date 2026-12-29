@@ -112,6 +112,7 @@
 - `../Cloudflare-CDN/worker-gdrive-cache.js` (454 dòng, 19 KB — đã có chỉ mục route trong `FRONTEND-MAP.md`) & `../Cloudflare-CDN/wrangler.toml`.
 - `../Upload-Tools/sync-storage-providers.mjs` (32.8 KB) — Đồng bộ 3 kho ảnh & `--publish-edge-config` lên Cloudflare R2.
 - `../Upload-Tools/deploy-apps-script.mjs` (16.1 KB) — Kiểm tra cú pháp V8 toàn bộ 18 file `../Google-Apps-Script/*.gs`, đẩy qua `clasp push` + `clasp redeploy` (giữ nguyên Deployment ID & URL Web App) và chạy smoke-test API sống.
+- `../Google-Apps-Script/tests/orders.test.mjs` — Thử sổ đơn Sheet 16 trên dữ liệu giả (`node`, không đụng Sheet thật).
 - `../Upload-Tools/update-code-maps.mjs` — Tự quét và cập nhật chỉ mục dòng chính xác ra `FRONTEND-MAP.md` & `../FRONTEND-MAP.md`, kèm `../../Work-Calendar/WORKCAL_MAP.md`.
 - `../Upload-Tools/backup-project-to-drive.mjs` (8.3 KB), `upload-and-publish.mjs` (64.5 KB), `sync-folders.mjs` (6.7 KB), `process-images.py` (13.5 KB), `lib/print-graphics.mjs` (3 KB), `app/ItsmeManager.cs` (49.1 KB).
 

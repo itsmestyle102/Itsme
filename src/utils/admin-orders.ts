@@ -69,6 +69,8 @@ interface MountAdminOrdersDeps {
   /** Đơn vừa đổi trạng thái (status) hoặc bị xóa (null) ở bảng này. */
   onOrderChanged: (orderId: string, status: string | null) => void;
   onOpenEmailTemplate: () => void;
+  /** Đơn đã bị người khác sửa / xóa: tải lại danh sách từ Sheet. */
+  onStale: () => Promise<void>;
 }
 
 const esc = (v: unknown) =>
@@ -126,6 +128,12 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
   const listCountEl = $('ord-list-count');
   const tableBodyEl = $('ord-table-body');
   const exportCsvBtn = $<HTMLButtonElement>('ord-export-csv-btn');
+
+  /** Báo lỗi thao tác; đơn đã đổi ở máy khác thì tải lại danh sách ngay. */
+  async function reportOrderError(err: any, fallback: string) {
+    deps.toast(`${err?.conflict ? '⚠️' : '❌'} ${err?.message || fallback}`);
+    if (err?.conflict) await deps.onStale();
+  }
 
   function computeLocalStats(list: OrderRecord[]): OrderStats {
     let activeCount = 0;
@@ -328,7 +336,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
           applyServerResponse(res);
           deps.toast(`✅ Đã chốt đơn ${orderId} — Thanh toán đủ & Giao hàng!`);
         } catch (err: any) {
-          deps.toast(`❌ ${err?.message || 'Không cập nhật được trạng thái đơn'}`);
+          await reportOrderError(err, 'Không cập nhật được trạng thái đơn');
           btn.disabled = false;
         }
       });
@@ -352,7 +360,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
           applyServerResponse(res);
           deps.toast(`📧 Đã gửi Email xác nhận đơn ${orderId} tới ${ord.email} (${res.detail || res.provider || 'OK'})!`);
         } catch (err: any) {
-          deps.toast(`❌ ${err?.message || 'Không gửi được Email'}`);
+          await reportOrderError(err, 'Không gửi được Email');
           btn.disabled = false;
           btn.textContent = orig;
         }
@@ -374,7 +382,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
           deps.onOrderChanged(orderId, null);
           deps.toast(`🗑️ Đã xóa đơn ${orderId}`);
         } catch (err: any) {
-          deps.toast(`❌ ${err?.message || 'Không xóa được đơn'}`);
+          await reportOrderError(err, 'Không xóa được đơn');
           btn.disabled = false;
         }
       });
