@@ -45,9 +45,9 @@ const pickSelect =
     data-zalo-url={SITE_CONFIG.zaloUrl}
     class="w-full px-3 pb-4 pt-2 text-ink max-sm:min-h-dvh sm:px-6 sm:pb-5 lg:px-28"
   >
-    <!-- Title, search and order share one slim row; count + 50/100/All sit beside them on lg+ or in one compact strip below on phones/tablets -->
-    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 sm:gap-x-3 lg:flex-nowrap lg:gap-x-4">
-      <div class="flex w-full min-w-0 items-center gap-1.5 sm:gap-3 lg:w-auto lg:flex-1">
+    <!-- Title, search and order share one slim row; count + 50/100/All sit beside them on xl+ or wrap cleanly below on phones/tablets -->
+    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 sm:gap-x-3 xl:flex-nowrap xl:gap-x-4">
+      <div class="flex w-full min-w-0 items-center gap-1.5 sm:gap-3 xl:w-auto xl:flex-1">
         <h1 class="shrink-0 whitespace-nowrap font-display text-base font-semibold sm:text-2xl" set:html={t('Kho hình in 2D', '2D Print Library')} />
         <div id="p2d-tools" class:list={['flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2', !printsData.length && 'hidden']}>
           <div class="relative min-w-0 flex-1 sm:max-w-sm">
@@ -81,7 +81,17 @@ const pickSelect =
         </div>
       </div>
 
-      <div id="p2d-view-bar" class:list={['flex w-full shrink-0 items-center justify-between gap-2 sm:justify-end lg:ml-auto lg:w-auto', !printsData.length && 'hidden']}>
+      <label
+        id="p2d-own-trigger"
+        class="hidden min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-accent bg-paper-2 px-3.5 text-sm font-bold text-ink shadow-sm transition-colors hover:bg-accent hover:text-on-accent focus-within:ring-2 focus-within:ring-accent max-sm:w-full sm:px-4"
+        title="Chọn ảnh từ máy bạn (chỉ xem trên máy, không gửi lên mạng) / Choose a photo from your device (stays local)"
+      >
+        <span aria-hidden="true">📷</span>
+        <span set:html={t('Dùng ảnh của bạn', 'Use your photo')} />
+        <input id="p2d-own-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
+      </label>
+
+      <div id="p2d-view-bar" class:list={['flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-end lg:ml-auto', !printsData.length && 'hidden']}>
         <p id="p2d-count" class="min-w-0 truncate text-xs text-muted sm:text-sm lg:whitespace-nowrap" role="status"></p>
         <div
           class="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-rule bg-paper-2 p-0.5 text-[11px]"
@@ -203,6 +213,47 @@ const pickSelect =
         </div>
       </div>
     </dialog>
+
+    <!-- Local-only preview & background removal for the customer's own picture (never uploaded, never enters shop prints or stats) -->
+    <dialog id="p2d-own-viewer" aria-labelledby="p2d-own-title" data-bg="gray">
+      <div class="flex h-full flex-col">
+        <div class="flex flex-wrap items-center gap-2 border-b border-rule bg-paper-2 px-3 py-2 sm:gap-3 sm:px-5">
+          <div class="min-w-0 flex-1">
+            <h2 id="p2d-own-title" class="truncate text-base font-bold sm:text-lg" set:html={t('📷 Ảnh của bạn', '📷 Your photo')} />
+            <p class="text-xs leading-snug text-muted" set:html={t('Chỉ lưu trên máy bạn · Không gửi lên mạng', 'Stays on your device · Never uploaded')} />
+          </div>
+          <div class="flex items-center gap-2 sm:gap-3" role="group" aria-label="Màu nền / Background">
+            <button type="button" data-p2d-own-bg="white" class="p2d-bg" style="background-color:#ffffff" aria-label="Nền trắng / White"></button>
+            <button type="button" data-p2d-own-bg="gray" class="p2d-bg p2d-bg-checker" aria-label="Nền caro xám / Gray checker"></button>
+            <button type="button" data-p2d-own-bg="black" class="p2d-bg" style="background-color:#16181d" aria-label="Nền đen / Black"></button>
+          </div>
+          <button id="p2d-own-close" type="button" aria-label="Đóng / Close" class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-lg font-bold text-on-accent">✕</button>
+        </div>
+
+        <div class="p2d-own-stage relative min-h-0 flex-1">
+          <div id="p2d-own-picture" class="absolute inset-3 flex items-center justify-center sm:inset-6"></div>
+        </div>
+
+        <div class="space-y-2 border-t border-rule bg-paper-2 px-3 py-2.5 sm:px-5 sm:py-3">
+          <div id="p2d-own-bg-bar" class="mx-auto hidden w-full max-w-xl"></div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <a
+              id="p2d-own-3d"
+              href="/tu-thiet-ke"
+              class="p2d-action min-h-11 bg-accent text-on-accent max-sm:flex-1 max-sm:justify-center"
+              set:html={t('👕 Thử lên áo 3D', '👕 Try on a 3D shirt')}
+            />
+            <label
+              id="p2d-own-change"
+              class="p2d-action min-h-11 cursor-pointer border border-rule bg-paper max-sm:flex-1 max-sm:justify-center"
+            >
+              <span set:html={t('📷 Đổi ảnh khác', '📷 Change photo')} />
+              <input id="p2d-own-dialog-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </dialog>
   </div>
 </Layout>
 
@@ -243,10 +294,12 @@ const pickSelect =
     grid-column: 2 / -1;
   }
 
-  html:has(#p2d-viewer[open]) {
+  html:has(#p2d-viewer[open]),
+  html:has(#p2d-own-viewer[open]) {
     overflow: hidden;
   }
-  #p2d-viewer {
+  #p2d-viewer,
+  #p2d-own-viewer {
     width: 100%;
     max-width: none;
     height: 100dvh;
@@ -260,16 +313,66 @@ const pickSelect =
   .p2d-v-stage {
     background-color: #a9b2bf;
   }
-  #p2d-viewer[data-bg='white'] .p2d-v-stage {
-    background-color: #ffffff;
+  .p2d-own-stage,
+  .p2d-bg-checker {
+    background: repeating-conic-gradient(#b3bac4 0% 25%, #c9ced6 0% 50%) 0 0 / 1rem 1rem;
   }
-  #p2d-viewer[data-bg='black'] .p2d-v-stage {
-    background-color: #16181d;
+  #p2d-viewer[data-bg='white'] .p2d-v-stage,
+  #p2d-own-viewer[data-bg='white'] .p2d-own-stage {
+    background: #ffffff;
+  }
+  #p2d-viewer[data-bg='black'] .p2d-v-stage,
+  #p2d-own-viewer[data-bg='black'] .p2d-own-stage {
+    background: #16181d;
   }
   #p2d-v-picture img {
     width: 100%;
     height: 100%;
     object-fit: contain;
+  }
+  #p2d-own-picture canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+  /* Shared control look for mountOwnBgRemovalBar inside #p2d-own-viewer without loading print-studio.css globally */
+  #p2d-own-viewer .cps-btn {
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.75rem;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    transition:
+      border-color 150ms,
+      background-color 150ms;
+  }
+  #p2d-own-viewer .cps-btn.hidden {
+    display: none;
+  }
+  #p2d-own-viewer .cps-btn:hover,
+  #p2d-own-viewer .cps-btn:focus-within {
+    border-color: var(--color-accent);
+  }
+  #p2d-own-viewer .cps-btn.is-active {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  #p2d-own-viewer .cps-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  #p2d-own-viewer .cps-range {
+    width: 100%;
+    height: 1.75rem;
+    cursor: pointer;
+    accent-color: var(--color-accent);
   }
   .p2d-bg {
     width: 2rem;
@@ -323,10 +426,12 @@ const pickSelect =
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { applyMoves, sanitizeDesignMoves } from '../utils/design-display';
-  import { printDoc } from '../utils/print-library';
+  import { printDoc } from '../utils/print-doc';
   import {
     bilingualHtml,
+    isCustomerBgRemoveEnabled,
     isStudioPreview,
+    PREVIEW_PARAM,
     resolveStudioConfig,
     resolveStudioReturnUrl,
     STUDIO_PATH,
@@ -399,9 +504,18 @@ const pickSelect =
     const sort = $<HTMLSelectElement>('p2d-sort');
     const stylePick = $<HTMLSelectElement>('p2d-style');
     const viewer = $<HTMLDialogElement>('p2d-viewer');
+    const ownTrigger = $('p2d-own-trigger');
+    const ownInput = $<HTMLInputElement>('p2d-own-input');
+    const ownViewer = $<HTMLDialogElement>('p2d-own-viewer');
+    const ownPictureBox = $('p2d-own-picture');
+    const ownBgBarBox = $('p2d-own-bg-bar');
+    const own3dLink = $<HTMLAnchorElement>('p2d-own-3d');
+    const ownDialogInput = $<HTMLInputElement>('p2d-own-dialog-input');
     const studioCard = $('gallery-custom-studio-card');
     const empty = $('p2d-empty');
     const pageSizeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-page-size-btn]'));
+
+    const isPreviewParam = new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1';
 
     let cfg: CustomPrintStudioConfig = resolveStudioConfig(liveConfig());
     let prints: Entry[] = [];
@@ -1279,6 +1393,114 @@ const pickSelect =
       window.open(zaloUrl, '_blank', 'noopener,noreferrer');
     });
 
+    // ==================== Local-only customer picture (lazy-loaded on click) ====================
+
+    type PrintLibraryMod = typeof import('../utils/print-library');
+    type OwnPictureType = import('../utils/print-library').OwnPicture;
+    let ownLibMod: PrintLibraryMod | null = null;
+    let ownBgBar: ReturnType<PrintLibraryMod['mountOwnBgRemovalBar']> | null = null;
+    let currentOwnCode: string | null = null;
+    let ownBusy = false;
+
+    function buildOwn3dHref(): string {
+      const qs = new URLSearchParams({ own: '1', from: here });
+      if (isPreviewParam) qs.set(PREVIEW_PARAM, '1');
+      return `${withBase(base, STUDIO_PATH)}?${qs.toString()}`;
+    }
+
+    function setOwnBackground(bg: string) {
+      ownViewer.dataset.bg = bg;
+      all('[data-p2d-own-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p2dOwnBg === bg)));
+    }
+    setOwnBackground('gray');
+
+    function syncOwnFeatureUi() {
+      const ownAllowed = cfg.allowCustomerUploadPreview || isPreviewParam;
+      ownTrigger.classList.toggle('hidden', !ownAllowed);
+      ownTrigger.classList.toggle('inline-flex', ownAllowed);
+      own3dLink.href = buildOwn3dHref();
+      own3dLink.classList.toggle('hidden', !cfg.studioPageEnabled && !isStudioPreview());
+      ownBgBar?.sync();
+    }
+
+    function renderOwnCanvas(own: OwnPictureType) {
+      ownPictureBox.replaceChildren(own.image);
+    }
+
+    function openOwnViewer(own: OwnPictureType) {
+      currentOwnCode = own.code;
+      renderOwnCanvas(own);
+      if (!ownBgBar && ownLibMod) {
+        const lib = ownLibMod;
+        ownBgBar = lib.mountOwnBgRemovalBar({
+          container: ownBgBarBox,
+          library: {
+            getOwn: lib.getOwnPicture,
+            removeOwnBg: lib.removeOwnPictureBg,
+            restoreOwnOriginal: lib.restoreOwnPictureOriginal,
+          },
+          isEnabled: () => (cfg.allowCustomerUploadPreview || isPreviewParam) && isCustomerBgRemoveEnabled(cfg),
+          track: false,
+          onUpdated: (updated) => {
+            if (updated.code === currentOwnCode && ownViewer.open) {
+              renderOwnCanvas(updated);
+            }
+          },
+          onToast: (vi, en) => showToast(document.documentElement.dataset.lang === 'en' ? en : vi),
+        });
+      }
+      ownBgBar?.setTarget(own.code);
+      syncOwnFeatureUi();
+      if (!ownViewer.open) ownViewer.showModal();
+    }
+
+    async function handleOwnFile(file: File) {
+      if (ownBusy) return;
+      ownBusy = true;
+      try {
+        ownLibMod ??= await import('../utils/print-library');
+        if (signal.aborted || !root.isConnected) return;
+        const own = await ownLibMod.addOwnPicture(file);
+        if (signal.aborted || !root.isConnected) return;
+        openOwnViewer(own);
+      } catch {
+        const en = document.documentElement.dataset.lang === 'en';
+        showToast(
+          en
+            ? 'This picture could not be opened, please choose a PNG, JPG or WebP!'
+            : 'Ảnh này chưa mở được, bạn chọn ảnh PNG, JPG hoặc WebP nhé!',
+        );
+      } finally {
+        ownBusy = false;
+      }
+    }
+
+    const bindOwnFileInput = (input: HTMLInputElement) => {
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        input.value = '';
+        if (file) void handleOwnFile(file);
+      });
+    };
+    bindOwnFileInput(ownInput);
+    bindOwnFileInput(ownDialogInput);
+
+    all('[data-p2d-own-bg]').forEach((b) =>
+      b.addEventListener('click', () => setOwnBackground(b.dataset.p2dOwnBg!)),
+    );
+    $('p2d-own-close').addEventListener('click', () => ownViewer.close());
+    own3dLink.addEventListener('click', () => {
+      rememberPlace();
+      if (currentOwnCode && ownLibMod) {
+        ownLibMod.stageOwnForStudio(currentOwnCode);
+      }
+    });
+    ownViewer.addEventListener('close', () => {
+      ownPictureBox.replaceChildren();
+      ownBgBar?.setTarget(null);
+      currentOwnCode = null;
+    });
+
     // ==================== Admin-only card controls (lazy-loaded) ====================
 
     function ensureAdminToolsLoaded() {
@@ -1364,6 +1586,7 @@ const pickSelect =
     function applySettings() {
       cfg = resolveStudioConfig(liveConfig());
       studioCard.classList.toggle('hidden', !updateStudioCard(studioCard, cfg, here));
+      syncOwnFeatureUi();
       // The same settings are broadcast several times: the list is rebuilt only when a print or display order changed.
       const settings = JSON.stringify([
         cfg.printOverrides,
@@ -1427,6 +1650,10 @@ const pickSelect =
         window.clearTimeout(typing);
         window.clearTimeout(scrollTimer);
         if (viewer.open) viewer.close();
+        if (ownViewer.open) ownViewer.close();
+        ownBgBar?.dispose();
+        ownBgBar = null;
+        ownLibMod?.disposeOwnBgSessions();
         adminCtrl?.destroy();
         adminCtrl = null;
         ac.abort();

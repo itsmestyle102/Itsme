@@ -321,6 +321,7 @@ const sliders = [
           <span set:html={t('📤 Thử ảnh từ máy bạn (chỉ xem trên máy)', '📤 Try your own picture (stays on your device)')} />
           <input id="cps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
         </label>
+        <div id="cps-bg-bar" class="mt-2 hidden"></div>
         <div id="cps-prints" class="cps-print-grid mt-2.5"></div>
         <p id="cps-prints-empty" class="hidden px-3 py-6 text-center text-sm text-muted"></p>
       </section>
@@ -505,11 +506,13 @@ const sliders = [
     bilingualHtml,
     buildDownloadFileName,
     fabricPalette,
+    isCustomerBgRemoveEnabled,
     isStudioPreview,
+    PREVIEW_PARAM,
     resolveStudioConfig,
     resolveStudioReturnUrl,
   } from '../utils/print-studio';
-  import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
+  import { consumeStagedOwnForStudio, isOwnPicture, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     buildStudioShareUrl,
@@ -557,9 +560,12 @@ const sliders = [
     let currentCatalogCodes: string[] = [];
 
     // What the customer chose; empty = follow the settings
+    const isPreviewParam = params.get(PREVIEW_PARAM) === '1';
     let pickedBlank = params.get('blank') || '';
     let pickedColor = '';
     let pendingPrint = normalizePrintCode(params.get('print'));
+    let pendingOwn = params.get('own') === '1';
+    let pendingOwnLoading = false;
     let zone: GarmentArea = 'front';
     /** The next picture joins the prints on this area instead of replacing the selected one */
     let addNext = false;
@@ -673,6 +679,8 @@ const sliders = [
         engine.focusArea(zone);
         if (pendingShare) {
           void restorePendingSharePrints();
+        } else if (pendingOwn) {
+          void placePendingOwn();
         } else {
           placePendingPrint();
         }
@@ -742,6 +750,7 @@ const sliders = [
         root.dataset.stage = 'ready';
         syncControls();
         if (pendingShare) void restorePendingSharePrints();
+        else if (pendingOwn) void placePendingOwn();
       }
     }
 
@@ -784,6 +793,42 @@ const sliders = [
       pendingPrint = '';
       zone = 'front';
       void usePrint(print);
+    }
+
+    function stripOwnQueryParam() {
+      try {
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has('own')) return;
+        url.searchParams.delete('own');
+        window.history.replaceState(window.history.state, '', url);
+      } catch {}
+    }
+
+    /** A local picture handed off from /kho-hinh-in-2d (?own=1), stays strictly on the customer's device */
+    async function placePendingOwn() {
+      if (!pendingOwn || pendingOwnLoading || root.dataset.stage !== 'ready') return;
+      const allowed = cfg.allowCustomerUploadPreview || isPreviewParam;
+      if (!allowed) {
+        if (Boolean(liveConfig()?.fetchedAt) || settingsWaitOver) {
+          pendingOwn = false;
+          stripOwnQueryParam();
+        }
+        return;
+      }
+      pendingOwn = false;
+      pendingOwnLoading = true;
+      const req = (requests.front = (requests.front || 0) + 1);
+      try {
+        const own = await consumeStagedOwnForStudio();
+        if (gone || !engine || req !== requests.front) return;
+        stripOwnQueryParam();
+        if (!own) return;
+        library.render();
+        zone = 'front';
+        placePrint('front', own);
+      } finally {
+        pendingOwnLoading = false;
+      }
     }
 
     async function useOwnPicture(file: File) {
@@ -901,6 +946,29 @@ const sliders = [
       onPickOwn: (own) => placePrint(zone, own),
     });
 
+    const bgBar = mountOwnBgRemovalBar({
+      container: $('cps-bg-bar'),
+      library,
+      isEnabled: () => (cfg.allowCustomerUploadPreview || isPreviewParam) && isCustomerBgRemoveEnabled(cfg),
+      onUpdated(own) {
+        if (!engine) return;
+        let touched = false;
+        for (const area of GARMENT_AREAS) {
+          for (const layer of engine.printsOn(area)) {
+            if (layer.asset.code === own.code) {
+              layer.asset = { code: own.code, title: own.title, image: own.image };
+              touched = true;
+            }
+          }
+        }
+        if (touched) {
+          if (engine.getSelected()) engine.updateSelected({});
+          else engine.setInteractionMode(mode);
+        }
+      },
+      onToast: say,
+    });
+
     // ==================== Controls ====================
 
     const sliders = {
@@ -937,6 +1005,7 @@ const sliders = [
         $(`cps-${key}-out`).textContent = `${values[key]}${{ width: ' cm', rotation: '°', blend: '%' }[key]}`;
       }
       library.setActive((engine?.printsOn(zone) || []).map((l) => l.asset.code));
+      bgBar.setTarget(layer && isOwnPicture(layer.asset.code) ? layer.asset.code : null);
       syncSizePriceUI();
     }
 
@@ -1538,6 +1607,8 @@ const sliders = [
         applyGarment();
         if (pendingShare) {
           void restorePendingSharePrints();
+        } else if (pendingOwn) {
+          void placePendingOwn();
         } else {
           placePendingPrint();
         }
@@ -1548,10 +1619,12 @@ const sliders = [
           applyGarment();
           if (pendingShare) void restorePendingSharePrints();
         } else {
+          if (pendingOwn) void placePendingOwn();
           syncSizePriceUI();
         }
       }
       shownOrder = order;
+      bgBar.sync();
 
       setState(willOpen ? 'open' : known ? 'closed' : 'loading');
     }
@@ -1577,6 +1650,8 @@ const sliders = [
         window.removeEventListener('resize', measureHeader);
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
+        bgBar.dispose();
+        library.dispose();
         engine?.dispose();
         engine = null;
       },

@@ -714,6 +714,9 @@ export interface PrintOverrideMeta {
   uploadedAt?: string;
 }
 
+/** Customer-side local background removal mode for uploaded pictures. */
+export type BgRemoveCustomerMode = 'off' | 'solid';
+
 /** Print library + 3D blank garment studio. Every public switch stays false until the owner turns it on in /admin. */
 export interface CustomPrintStudioConfig {
   /** Blank garment card at position #1 of the home page grid */
@@ -757,6 +760,8 @@ export interface CustomPrintStudioConfig {
   realisticBlendStrength: number;
   /** Customers may try a picture from their own device (never uploaded) */
   allowCustomerUploadPreview: boolean;
+  /** Local on-device background removal for customer uploads ('off' | 'solid', default 'off') */
+  bgRemoveCustomerMode: BgRemoveCustomerMode;
 
   blanks: BlankGarmentPreset[];
   /** Ids of the blanks as arranged by the admin; empty = order of the list above. See utils/blank-order.ts */
@@ -1160,6 +1165,7 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   defaultBlankId: 'oversize-tee',
   realisticBlendStrength: 0.82,
   allowCustomerUploadPreview: true,
+  bgRemoveCustomerMode: 'off',
 
   blanks: DEFAULT_BLANK_GARMENTS,
   blankOrder: [],

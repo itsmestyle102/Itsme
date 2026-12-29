@@ -45,6 +45,7 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
   merged.blanks = sortBlanks(blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks), merged);
   merged.showSizeGuide = live?.showSizeGuide === true;
   merged.showPriceEstimate = live?.showPriceEstimate === true;
+  merged.bgRemoveCustomerMode = live?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(live?.priceTable).filter((line) => line.enabled);
   return merged;
 }
@@ -64,6 +65,11 @@ export function isStudioPreview(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Local background removal for customer uploads: on when set to 'solid' in /admin, or while previewing (?previewStudio=1 / admin). */
+export function isCustomerBgRemoveEnabled(cfg: Pick<CustomPrintStudioConfig, 'bgRemoveCustomerMode'>): boolean {
+  return cfg.bgRemoveCustomerMode === 'solid' || isStudioPreview();
 }
 
 /** Both languages as safe HTML; the page shows the one in use. Vietnamese compound words never break across lines. */

@@ -210,16 +210,16 @@ _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Ca
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminPermanentRecolor`, `adminRestoreOriginalImage`
 
-## `src/config/site.ts` (1170 dòng, 45.6 KB)
+## `src/config/site.ts` (1176 dòng, 45.9 KB)
 _Cấu hình trung tâm, URL Apps Script / R2 CDN, kiểu dữ liệu & giá trị mặc định_
 
-**Exports (31):**
+**Exports (32):**
 - `18:SynonymRule` · `23:SeoKeywordTiers` · `29:WebsiteDisplayCopyConfig` · `57:DEFAULT_WEBSITE_COPY` · `91:SiteMarketingConfig` · `127:StorageProviderId`
 - `129:DefaultStorageConfig` · `141:DEFAULT_STORAGE_CONFIG` · `154:CLOUDINARY_MIRROR` · `160:ShirtColorOption` · `168:SeoCollectionItem` · `178:DEFAULT_SHIRT_COLORS`
 - `191:DEFAULT_SEO_COLLECTIONS` · `227:CustomerEmailTemplateItem` · `235:CustomerEmailTemplatesConfig` · `244:SurveyQuestionItem` · `253:SurveyInternalGiftItem` · `260:SurveyCampaignRecord`
 - `292:SurveyConfig` · `351:SURVEY_PRESET_SOURCES` · `360:DEFAULT_SURVEY_CONFIG` · `434:DEFAULT_EMAIL_TEMPLATES` · `491:SITE_CONFIG` · `515:DEFAULT_MARKETING_CONFIG`
-- `651:PrintZoneId` · `652:BlankShapeType` · `687:BlankGarmentPreset` · `704:PrintOverrideMeta` · `718:CustomPrintStudioConfig` · `775:DEFAULT_BLANK_GARMENTS`
-- `1130:DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG`
+- `651:PrintZoneId` · `652:BlankShapeType` · `687:BlankGarmentPreset` · `704:PrintOverrideMeta` · `718:BgRemoveCustomerMode` · `721:CustomPrintStudioConfig`
+- `780:DEFAULT_BLANK_GARMENTS` · `1135:DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG`
 
 ## `../Cloudflare-CDN/worker-gdrive-cache.js` (416 dòng, 17.0 KB)
 _Cloudflare Worker Edge Proxy (/d/, /r2/, /config, /admin/r2-*, /email/send)_

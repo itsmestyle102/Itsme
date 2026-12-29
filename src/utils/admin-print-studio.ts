@@ -40,6 +40,7 @@ const SWITCHES = [
   'showCardOnCategoryPages',
   'showSizeGuide',
   'showPriceEstimate',
+  'bgRemoveCustomerMode',
 ] as const;
 const CATALOG = printsData as PrintGraphicItem[];
 const CATALOG_BY_CODE = new Map(CATALOG.map((p) => [normalizePrintCode(p.code), p]));
@@ -68,6 +69,7 @@ function toEditable(stored: any): CustomPrintStudioConfig {
   merged.printOverrides ||= {};
   merged.showSizeGuide = stored?.showSizeGuide === true;
   merged.showPriceEstimate = stored?.showPriceEstimate === true;
+  merged.bgRemoveCustomerMode = stored?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(stored?.priceTable);
   return merged;
 }
@@ -182,7 +184,9 @@ export function mountAdminPrintStudio(options: {
   let busy = false;
   const openPriceAdvanced = new Set<string>();
 
-  const fields = Array.from(root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-aps]'));
+  const fields = Array.from(
+    root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-aps]'),
+  );
   const unsavedBadges = Array.from(root.querySelectorAll<HTMLElement>('[data-aps-unsaved]'));
   const isCheckbox = (el: Element) => el instanceof HTMLInputElement && el.type === 'checkbox';
 
@@ -217,6 +221,7 @@ export function mountAdminPrintStudio(options: {
       live.galleryCardEnabled && 'Thẻ #1',
       live.studioPageEnabled && 'Trang Xưởng 3D',
       live.detailPrintSwapEnabled && 'Nút đổi hình in',
+      live.bgRemoveCustomerMode === 'solid' && 'Tách nền ảnh khách',
       live.showPriceEstimate && 'Bảng giá tham khảo',
       live.showSizeGuide && 'Bảng size',
     ].filter(Boolean);
@@ -252,18 +257,27 @@ export function mountAdminPrintStudio(options: {
     for (const el of fields) {
       const value = (cfg as any)[el.dataset.aps!];
       if (isCheckbox(el)) (el as HTMLInputElement).checked = value === true;
-      else el.value = String(value);
+      else el.value = String(value ?? '');
     }
     $('aps-blend-value').textContent = `${Math.round(cfg.realisticBlendStrength * 100)}%`;
   }
 
   for (const el of fields) {
-    el.addEventListener('input', () => {
+    const syncField = () => {
       const key = el.dataset.aps!;
-      (cfg as any)[key] = isCheckbox(el) ? (el as HTMLInputElement).checked : el.type === 'range' ? Number(el.value) : el.value;
+      if (key === 'bgRemoveCustomerMode') {
+        cfg.bgRemoveCustomerMode = el.value === 'solid' ? 'solid' : 'off';
+      } else {
+        (cfg as any)[key] = isCheckbox(el)
+          ? (el as HTMLInputElement).checked
+          : el.type === 'range'
+            ? Number(el.value)
+            : el.value;
+      }
       if (key === 'realisticBlendStrength') $('aps-blend-value').textContent = `${Math.round(Number(el.value) * 100)}%`;
       markUnsaved();
-    });
+    };
+    el.addEventListener(el instanceof HTMLSelectElement ? 'change' : 'input', syncField);
   }
 
   /* ---------- Cotton blanks ---------- */

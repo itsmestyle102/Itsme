@@ -86,6 +86,7 @@ const sliders = [
         <input id="dps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
       </label>
     </div>
+    <div id="dps-bg-bar" class="mt-2 hidden"></div>
     <div id="dps-prints" class="dps-strip dps-prints mt-2"></div>
     <p id="dps-empty" class="hidden px-3 py-4 text-center text-sm text-muted"></p>
   </div>
@@ -269,12 +270,13 @@ const sliders = [
     type PrintPlacement2D,
   } from '../utils/print-fabric-blender';
   import { mountBlankArranger } from '../utils/blank-arrange';
-  import { isOwnPicture, mountPrintLibrary } from '../utils/print-library';
+  import { isOwnPicture, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     applyStudioCopy,
     bilingualHtml,
     fabricPalette,
+    isCustomerBgRemoveEnabled,
     isStudioPreview,
     PREVIEW_PARAM,
     resolveStudioConfig,
@@ -529,6 +531,23 @@ const sliders = [
       },
     });
 
+    const bgBar = mountOwnBgRemovalBar({
+      container: $('dps-bg-bar'),
+      library,
+      isEnabled: () => cfg.allowCustomerUploadPreview && isCustomerBgRemoveEnabled(cfg),
+      onUpdated(own) {
+        if (!print || print.code !== own.code) return;
+        print = { code: own.code, title: own.title, image: own.image };
+        if (base && swapped() && !brushOn()) {
+          paintSoon();
+          settle();
+        } else if (swapped() && !brushOn()) {
+          void refresh();
+        }
+      },
+      onToast: say,
+    });
+
     let picks = 0;
     async function usePrint(item: PrintLibraryItem) {
       const pick = ++picks;
@@ -587,6 +606,7 @@ const sliders = [
       $('dps-blank-box').classList.toggle('hidden', !onBlank);
       dock!.style.setProperty('--cps-fabric', blankHex());
       library.setActive(print ? [print.code] : []);
+      bgBar.setTarget(print && isOwnPicture(print.code) ? print.code : null);
 
       $<HTMLFieldSetElement>('dps-adjust').disabled = !print || brushOn();
       $<HTMLButtonElement>('dps-save').disabled = !swapped();
@@ -967,6 +987,7 @@ const sliders = [
       const settings = JSON.stringify([cfg, live?.pinnedDesigns, live?.demotedDesigns, live?.studio, parentCode, studioRoot!.dataset.categories]);
       if (settings === shownSettings) {
         library.refreshPictures();
+        bgBar.sync();
         return;
       }
       shownSettings = settings;
@@ -977,6 +998,7 @@ const sliders = [
       const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
       library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live }));
       renderBlanks();
+      bgBar.sync();
       void refresh();
     }
 
@@ -1029,6 +1051,8 @@ const sliders = [
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
+        bgBar.dispose();
+        library.dispose();
         delete printSwapBridge.swap;
         delete printSwapBridge.studio;
         document.body.dataset.itsmePrintDragActive = 'false';
