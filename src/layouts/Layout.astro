@@ -53,6 +53,8 @@ const {
 
 const { BASE_URL } = import.meta.env;
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.siteUrl).toString();
+// Trang quản trị, quầy, KOL có SĐT khách: không tải GTM. Xét theo đường dẫn, không theo noIndex (trang khách /xem cũng noIndex)
+const isPrivatePage = /^\/(admin1?|ql|kol)(\/|\.html|$)/.test(Astro.url.pathname);
 const isDefaultOg = ogImage === SITE_CONFIG.defaultOgImage;
 const defaultSeoTiers = parseSeoKeywordTiers(
   DEFAULT_MARKETING_CONFIG.seoKeywords,
@@ -164,11 +166,26 @@ const siteGraphSchema = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>
+    {!isPrivatePage && (
+      <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>
+      <script is:inline>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+      </script>
+    )}
     <script is:inline>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
+      // GTM còn trong bộ nhớ khi chuyển trang mềm: qua lại giữa trang khách và trang quản trị luôn tải lại hẳn
+      if (!window.__itsmePrivateNav) {
+        window.__itsmePrivateNav = true;
+        document.addEventListener('astro:before-preparation', function (ev) {
+          var isPrivate = function (u) { return /^\/(admin1?|ql|kol)(\/|$)/.test(u.pathname); };
+          if (isPrivate(ev.from) === isPrivate(ev.to)) return;
+          ev.preventDefault();
+          if (ev.navigationType === 'traverse') location.reload();
+          else location.href = ev.to.href;
+        });
+      }
     </script>
     <meta
       name="robots"
