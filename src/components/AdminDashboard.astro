@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
+import AdminRulesPanel from './AdminRulesPanel.astro';
 import AdminTooltip from './AdminTooltip.astro';
 import CustomerCounterScreen from './CustomerCounterScreen.astro';
 import SurveyManagerSection from './SurveyManagerSection.astro';
@@ -460,6 +461,15 @@ const catalogItems = sortGalleryNewestFirst(
             </button>
             <button type="button" data-adm-tab="pcsync" title="Thay thế ảnh cũ trực tiếp trên Web (giữ nguyên SEO & phong cách), sửa phân loại phong cách hàng loạt, hoặc chạy App PC có AI tách nền" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
               🖼️ <span class="lang-vi">Thay ảnh &amp; App PC</span><span class="lang-en">Replace &amp; PC App</span>
+            </button>
+          </div>
+        </div>
+        <div class="adm-tab-group adm-bar-rose">
+          <p class="adm-tab-group-label"><span class="lang-vi">Quy tắc &amp; Con số</span><span class="lang-en">Business Rules</span></p>
+          <div class="adm-tab-group-row">
+            <button type="button" data-adm-tab="rules" title="Chỉnh mọi con số kinh doanh, phần trăm hoa hồng, hạn mức VIP, công tắc Đặt áo nhanh & công cụ quảng cáo (Sheet 20)" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+              ⚙️ <span class="lang-vi">Cài đặt quy tắc</span><span class="lang-en">Rules</span>
+              <span id="adm-tab-rules-badge" class="hidden ml-1 rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">0</span>
             </button>
           </div>
         </div>
@@ -3894,6 +3904,11 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </div>
 
+      <!-- ==================== TAB RULES: BUSINESS RULES & THRESHOLDS (SHEET 20) ==================== -->
+      <div data-adm-panel="rules" class="hidden">
+        <AdminRulesPanel />
+      </div>
+
       <!-- ==================== TAB 7: NON-IT OWNER HANDBOOK ==================== -->
       <div data-adm-panel="guide" class="hidden space-y-8">
         <div class="adm-box adm-bar-sky bg-paper-2/80 space-y-6 text-xs sm:text-sm leading-relaxed text-muted">
@@ -4382,6 +4397,8 @@ const catalogItems = sortGalleryNewestFirst(
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
+  import { mountAdminRules } from '../utils/admin-rules';
+  import { buildPublicBizRulesForEdge } from '../utils/biz-rules';
   import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
   import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
   import { getPrintImageCandidates } from '../utils/prints';
@@ -4550,6 +4567,7 @@ const catalogItems = sortGalleryNewestFirst(
           storeAddress: state.lucky?.storeAddress || 'Cửa hàng ITSME — 80 Bà Triệu, TP. Huế',
           companyEmail: state.lucky?.companyEmail || defaultCompanyEmail,
         },
+        bizRules: buildPublicBizRulesForEdge(state.bizRulesAdmin),
         recentDraws: Array.isArray(state.history) ? state.history.slice(0, 6) : [],
         marketing: {
           ...mk,
@@ -4955,6 +4973,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderOverview();
       renderSurveyAdminTab();
       ordersPanel.render(state.orders, state.orderStats);
+      rulesPanel.render(state.bizRulesAdmin);
       printStudio.render(state.customPrintStudio); // before the pins: their pictures come from it
       renderPinnedPanel();
       renderStorageAndStudioPanel();
@@ -6922,6 +6941,21 @@ const catalogItems = sortGalleryNewestFirst(
       },
       onOpenEmailTemplate() {
         openEmailPreviewModal('orderDepositVi');
+      },
+      onStale: () => refreshStateFromServer(true),
+    });
+
+    const rulesPanel = mountAdminRules({
+      apiPost,
+      toast,
+      async onRulesSynced(nextRulesAdmin, pubChanged, edgePublished) {
+        if (!state) return;
+        state.bizRulesAdmin = nextRulesAdmin;
+        saveAdminStateCache(state);
+        if (pubChanged) {
+          clearPublicSiteCaches();
+          if (!edgePublished) await publishEdgeConfig(true);
+        }
       },
       onStale: () => refreshStateFromServer(true),
     });

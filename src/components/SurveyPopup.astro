@@ -579,6 +579,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 </style>
 
 <script>
+  import { getSurveyAttributionSource } from '../utils/attribution';
   import {
     customerSafeMessage,
     formatReadableCopyHtml,
@@ -594,11 +595,11 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
   } from '../utils/survey-schedule';
 
   const SURVEY_SUBMITTED_KEY = 'itsme-survey-submitted-v2';
-  const SURVEY_SRC_KEY = 'itsme-survey-src-v1';
   const LUCKY_TICKET_KEY = 'itsme-lucky-ticket-v2';
 
   let surveyTuckedInMemory = false;
   let surveyAutoOpenedOnce = false;
+  let customTriggerSource = '';
 
   function escAttr(raw: string): string {
     return String(raw || '')
@@ -620,23 +621,9 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         hash === '#survey' ||
         hash === '#khaosat';
 
-      const rawSrc = (
-        params.get('src') ||
-        params.get('source') ||
-        params.get('utm_source') ||
-        ''
-      )
-        .trim()
-        .replace(/[^a-zA-Z0-9._-]/g, '_')
-        .slice(0, 60);
-
-      if (rawSrc) {
-        sessionStorage.setItem(SURVEY_SRC_KEY, rawSrc);
-      }
-      const savedSrc = sessionStorage.getItem(SURVEY_SRC_KEY) || '';
-      return { shouldAutoOpen, source: rawSrc || savedSrc };
+      return { shouldAutoOpen, source: getSurveyAttributionSource('web_icon') };
     } catch {
-      return { shouldAutoOpen: false, source: '' };
+      return { shouldAutoOpen: false, source: 'web_icon' };
     }
   }
 
@@ -1060,9 +1047,8 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
     }
 
     function openModal(triggerSource?: string) {
-      if (triggerSource) {
-        const curSrc = sessionStorage.getItem(SURVEY_SRC_KEY) || '';
-        if (!curSrc) sessionStorage.setItem(SURVEY_SRC_KEY, triggerSource);
+      if (triggerSource && triggerSource !== 'web_icon' && !customTriggerSource) {
+        customTriggerSource = triggerSource;
       }
       try {
         const saved = JSON.parse(localStorage.getItem(SURVEY_SUBMITTED_KEY) || 'null');
@@ -1141,7 +1127,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           liveSched.shouldShowDock
         ) {
           surveyAutoOpenedOnce = true;
-          openModal(urlIntent.source || 'direct_link');
+          openModal();
         }
       }
       if (ev?.detail?.marketing?.contact?.mapsUrl) {
@@ -1243,7 +1229,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         if (i === 0) primaryAnswer = val;
       }
 
-      const source = sessionStorage.getItem(SURVEY_SRC_KEY) || 'web_icon';
+      const source = getSurveyAttributionSource(customTriggerSource || 'web_icon');
 
       submitBtn.disabled = true;
       form.classList.add('hidden');
@@ -1361,7 +1347,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       initialSched.shouldShowDock
     ) {
       surveyAutoOpenedOnce = true;
-      openModal(intent.source || 'direct_link');
+      openModal();
     }
   }
 

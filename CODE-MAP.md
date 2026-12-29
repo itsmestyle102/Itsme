@@ -68,6 +68,7 @@
 - `src/components/CounterCrmInlineForm.astro` — Form CRM khu quầy: khách, sản phẩm, 3 kiểu trả tiền (trả đủ / đặt cọc / chưa trả), quà tay & Email xác nhận đơn.
 - `src/utils/counter-quick-picks.ts` — Các nút bấm nhanh tự sửa được (số SP, mức tiền, % cọc, tiền cọc, quà), lưu riêng từng máy.
 - `src/components/AdminOrdersPanel.astro` + `src/utils/admin-orders.ts` — Sổ **Đơn hàng & Đặt cọc** trong Tab Khách hàng `/admin` & `/admin1` (lọc, chốt thu đủ, gửi lại Email, xóa, xuất Excel; **Sheet 16**). Lên đơn / sửa đơn mở ở form khu quầy, không có form riêng.
+- `src/components/AdminRulesPanel.astro` + `src/utils/admin-rules.ts` — Tab **⚙️ Cài đặt quy tắc** `/admin` (tự vẽ từ máy chủ, Sheet 20). `src/utils/biz-rules.ts`: web đọc cài đặt công khai `rule(khóa)`. `src/utils/attribution.ts`: nguồn khách, dấu KOL, bỏ lượt nội bộ.
 - `src/components/AdminTooltip.astro` (103 dòng, 4 KB) — Tooltip hướng dẫn song ngữ trong `/admin`.
 - `src/pages/admin.astro` & `src/pages/admin1.astro` (5 dòng, 0.1 KB) — Cổng Admin chính & dự phòng (cùng gọi `AdminDashboard.astro`).
 

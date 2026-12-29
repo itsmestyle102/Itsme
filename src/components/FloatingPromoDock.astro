@@ -261,10 +261,15 @@ import { SITE_CONFIG } from '../config/site';
       if (!item) return;
       const tracker = (window as any).__ITSME_TRACK__;
       if (typeof tracker === 'function') {
+        const title = String(item.title || '').trim();
+        const partner = String(item.partner || '').trim();
+        const combinedLabel =
+          title && partner && title.toLowerCase() !== partner.toLowerCase()
+            ? `${title} • ${partner}`
+            : title || partner;
         tracker('promo_click', {
           targetId: item.id || '',
-          label: item.title || '',
-          source: item.partner || '',
+          label: combinedLabel.slice(0, 140),
         });
       }
     }

@@ -1,0 +1,193 @@
+---
+/**
+ * Tab "⚙️ Cài đặt quy tắc" trong /admin & /admin1 (Sheet 20. Rules | Cài Đặt Quy Tắc).
+ * Giao diện bên trong hoàn toàn TỰ VẼ từ danh sách bizRulesAdmin máy chủ gửi về (utils/admin-rules.ts).
+ */
+---
+
+<div id="biz-rules-root" class="w-full max-w-none space-y-10 sm:space-y-12">
+  <!-- Khung điều khiển đầu tab: Tìm nhanh, Mở/Gập 10 nhóm, Lọc ô đang sửa, Nút Lưu -->
+  <div class="adm-box adm-bar-indigo space-y-4">
+    <div class="adm-sec-bar">
+      <div class="min-w-0">
+        <h2 class="adm-sec-bar-title font-display">
+          ⚙️ <span class="lang-vi">Cài&nbsp;đặt quy&nbsp;tắc kinh&nbsp;doanh (Sheet&nbsp;20)</span>
+          <span class="lang-en">Business Rules &amp; Thresholds (Sheet&nbsp;20)</span>
+        </h2>
+        <p class="mt-0.5 text-xs text-muted">
+          <span class="lang-vi">Chỉnh mọi con&nbsp;số, phần&nbsp;trăm, hạn&nbsp;mức và công&nbsp;tắc ngay tại đây, đồng&nbsp;bộ hai&nbsp;chiều với Sheet&nbsp;20 mà không&nbsp;cần sửa&nbsp;code.</span>
+          <span class="lang-en">Adjust numbers, percentages, limits, and feature switches synced two-way with Sheet&nbsp;20.</span>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          id="biz-rules-summary-pill"
+          class="rounded-full border border-indigo-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-indigo-300"
+        >
+          10 nhóm
+        </span>
+        <button
+          id="biz-rules-discard-top-btn"
+          type="button"
+          class="hidden cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-muted hover:border-rose-400/60 hover:text-rose-300"
+        >
+          ↺ Hủy sửa&nbsp;dở
+        </button>
+        <button
+          id="biz-rules-save-top-btn"
+          type="button"
+          disabled
+          class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          💾 Lưu thay&nbsp;đổi
+        </button>
+      </div>
+    </div>
+
+    <!-- Cảnh báo xung đột khi người khác vừa sửa trên máy khác / trực tiếp trên Sheet -->
+    <div
+      id="biz-rules-conflict-strip"
+      role="alert"
+      class="adm-strip adm-bar-rose hidden flex-wrap items-center justify-between gap-3"
+    >
+      <div class="min-w-0 space-y-0.5">
+        <p class="adm-sec-bar-title">⚠️ Có người khác vừa đổi cài&nbsp;đặt trên Google&nbsp;Sheet</p>
+        <p id="biz-rules-conflict-msg" class="text-xs text-ink/90">
+          Giá&nbsp;trị cũ không còn khớp. Hãy bấm Tải&nbsp;lại để lấy bản mới&nbsp;nhất rồi chỉnh lại, tránh ghi&nbsp;đè nhầm.
+        </p>
+      </div>
+      <button
+        id="biz-rules-reload-btn"
+        type="button"
+        class="cursor-pointer rounded-full border border-rose-400/60 bg-rose-500/20 px-3.5 py-1.5 text-xs font-extrabold text-rose-200 hover:bg-rose-500/35"
+      >
+        🔄 Tải&nbsp;lại từ&nbsp;Sheet
+      </button>
+    </div>
+
+    <!-- Thanh tìm kiếm & mở/gập nhóm (vừa vặn 360px không tràn ngang) -->
+    <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div class="relative min-w-0 flex-1 sm:max-w-md">
+        <input
+          id="biz-rules-search"
+          type="search"
+          placeholder="🔍 Tìm tên cài đặt, giải thích, nhóm hoặc mã khóa..."
+          class="w-full min-w-0 rounded-xl border border-rule bg-paper px-3.5 py-2 pr-8 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
+        />
+        <button
+          id="biz-rules-search-clear"
+          type="button"
+          aria-label="Xóa ô tìm"
+          class="hidden absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-full px-1.5 py-0.5 text-xs text-muted hover:text-ink"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          id="biz-rules-filter-dirty-btn"
+          type="button"
+          aria-pressed="false"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent"
+        >
+          ✏️ Chỉ ô đang&nbsp;sửa (<span id="biz-rules-dirty-count">0</span>)
+        </button>
+        <button
+          id="biz-rules-expand-all-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-accent"
+        >
+          📂 Mở cả 10&nbsp;nhóm
+        </button>
+        <button
+          id="biz-rules-collapse-all-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-accent"
+        >
+          📁 Thu&nbsp;gọn
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thông báo nhẹ khi máy chủ Apps Script chưa cập nhật bizRulesAdmin -->
+  <div id="biz-rules-empty-notice" class="adm-strip adm-bar-amber hidden space-y-1">
+    <p class="adm-sec-bar-title">⏳ Máy&nbsp;chủ chưa gửi danh&nbsp;sách Cài&nbsp;đặt quy&nbsp;tắc</p>
+    <p class="text-xs text-muted">
+      Trang quản&nbsp;trị vẫn hoạt&nbsp;động bình&nbsp;thường. Sau khi cập&nbsp;nhật bản Google&nbsp;Apps&nbsp;Script mới&nbsp;nhất, bấm <strong>Tải&nbsp;lại Sheet</strong> ở góc trên để hiện đủ 10&nbsp;nhóm quy&nbsp;tắc.
+    </p>
+  </div>
+
+  <!-- Danh sách 10 nhóm được TỰ VẼ động từ bizRulesAdmin -->
+  <div id="biz-rules-groups-wrap" class="w-full max-w-none space-y-10 sm:space-y-12"></div>
+
+  <!-- Thanh nổi dưới đáy khi có ô đã sửa chưa lưu -->
+  <div
+    id="biz-rules-sticky-bar"
+    class="hidden sticky bottom-3 z-30 rounded-2xl border-2 border-emerald-400/60 bg-paper-2/95 p-3 shadow-2xl backdrop-blur-md"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <p id="biz-rules-sticky-text" class="min-w-0 text-xs font-bold text-emerald-300 sm:text-sm">
+        Đang có thay&nbsp;đổi chưa&nbsp;lưu
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="biz-rules-discard-bottom-btn"
+          type="button"
+          class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-muted hover:border-rose-400/60 hover:text-rose-300"
+        >
+          ↺ Hủy thay&nbsp;đổi
+        </button>
+        <button
+          id="biz-rules-save-bottom-btn"
+          type="button"
+          class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+        >
+          💾 Lưu vào Sheet&nbsp;20
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hộp xác nhận trước khi lưu các thay đổi liên quan đến tiền / đơn hàng (portal ra document.body z-[200]) -->
+<div
+  id="biz-rules-confirm-modal"
+  class="fixed inset-0 z-[200] hidden items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="biz-rules-confirm-title"
+>
+  <div class="adm-box adm-bar-amber w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-paper text-ink shadow-2xl space-y-4">
+    <div class="adm-sec-bar">
+      <div class="min-w-0">
+        <h3 id="biz-rules-confirm-title" class="adm-sec-bar-title">
+          💰 Xác&nbsp;nhận thay&nbsp;đổi quy&nbsp;tắc tiền &amp;&nbsp;ưu&nbsp;đãi
+        </h3>
+        <p class="mt-0.5 text-xs text-muted">
+          Kiểm&nbsp;tra kỹ mức <strong>Cũ → Mới</strong> trước khi lưu. Các đơn đã tạo trước đó vẫn giữ nguyên mức&nbsp;cũ.
+        </p>
+      </div>
+    </div>
+
+    <div id="biz-rules-confirm-list" class="space-y-2.5 text-xs"></div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+      <button
+        id="biz-rules-confirm-cancel"
+        type="button"
+        class="cursor-pointer rounded-full border border-rule bg-paper-2 px-4 py-2 text-xs font-semibold text-ink hover:border-accent"
+      >
+        Quay&nbsp;lại xem
+      </button>
+      <button
+        id="biz-rules-confirm-ok"
+        type="button"
+        class="cursor-pointer rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95"
+      >
+        ✅ Xác&nbsp;nhận &amp;&nbsp;Lưu ngay
+      </button>
+    </div>
+  </div>
+</div>
