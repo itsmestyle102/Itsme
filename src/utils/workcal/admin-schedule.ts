@@ -22,7 +22,9 @@ export type ScheduleAction =
   | 'adminSaveScheduleParams'
   | 'adminSaveAlertEmail'
   | 'adminSaveRules'
-  | 'adminSaveSchedule';
+  | 'adminSaveSchedule'
+  | 'adminClearOldMarks'
+  | 'staffLeaveSaveWeek';
 
 export interface ScheduleState {
   /** null khi trang khóa hoặc không ở chế độ Admin: khung nào cũng phải xóa dữ liệu và phần đang nhập dở. */
@@ -42,6 +44,8 @@ export interface ScheduleReply {
   emailSent?: boolean;
   /** Chỉ lệnh chốt công có. */
   nothingToClose?: boolean;
+  /** Nguyên trả lời của máy chủ, rỗng khi phải đọc lại mới biết đã lưu. */
+  data: Record<string, any>;
 }
 
 /** Lệnh không thành công. data là nguyên trả lời của máy chủ (code, conflicts, current...). maybeSaved: chưa rõ đã lưu chưa. */
@@ -137,7 +141,7 @@ export async function writeSchedule(action: ScheduleAction, data: Record<string,
     await rereadSchedule();
     if (!landed?.(adminData()!)) return null;
     unsureKey = '';
-    return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], unchanged: false, hasFresh: true };
+    return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], unchanged: false, hasFresh: true, data: {} };
   };
   setBusy(unsureKey === key ? 'Đang kiểm tra xem lần bấm trước đã lưu chưa...' : doing);
   try {
@@ -168,6 +172,7 @@ export async function writeSchedule(action: ScheduleAction, data: Record<string,
       hasFresh: Boolean(res.fresh),
       emailSent: res.emailSent,
       nothingToClose: res.nothingToClose,
+      data: res,
     };
   } finally {
     if (mine === epoch) setBusy('');

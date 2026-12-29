@@ -73,6 +73,9 @@ function withNewer(result: WorkcalResult<WorkcalKind>): WorkcalResult<WorkcalKin
   };
 }
 
+/** Gói vừa tải về nhưng chưa đưa lên trang: xem trước nội dung sẽ hiện. */
+export const previewOf = (result: WorkcalResult<WorkcalKind>) => withNewer(result).data as WorkcalDataMap['admin'];
+
 /** Ghép phần vừa lưu vào dữ liệu đang hiện, rồi báo mọi khung vẽ lại. Trang đang khóa thì bỏ qua. */
 export function mergeFresh(part: FreshPart): void {
   const data = adminData();

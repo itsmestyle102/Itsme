@@ -1,0 +1,587 @@
+---
+/**
+ * Tổng hợp đăng ký nghỉ ở /lich-lam-viec?mode=admin, phần "Xếp lịch & duyệt nghỉ": mỗi nhân sự 1 dòng, 21 ca tuần tới, lọc, tải Excel, đơn nghỉ xa.
+ * Admin sửa thay hoặc từ chối đăng ký không có đơn ngay tại đây. Đăng ký có đơn thì từ chối ở khung duyệt để nhân sự nhận được Email.
+ * Chỉ dòng khớp chắc chắn đúng 1 hồ sơ (row.staffId) mới sửa được. Lưu luôn gửi kèm bản đang thấy, đã đổi ở nơi khác thì để Admin chọn.
+ * Máy tính hiện bảng, điện thoại hiện thẻ. Dòng mới được coi là đã xem khi nằm trên màn hình 1 giây.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import WorkCalAdminLeaveClean from './WorkCalAdminLeaveClean.astro';
+
+const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60';
+---
+
+<section id="ws-box" class="adm-box adm-bar-amber w-full max-w-none scroll-mt-32 sm:scroll-mt-20">
+  <div class="adm-sec-bar">
+    <div>
+      <h2 class="adm-sec-bar-title">
+        📋 Tổng hợp đăng&nbsp;ký&nbsp;nghỉ
+        <AdminTooltip
+          align="left"
+          vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Trang tự nhận đăng ký mới sau khoảng 1 đến 3 phút, không cần bấm gì; dòng mới có nhãn Mới. Bấm Tải lại nếu muốn đọc ngay từ Google. Sửa: đổi ca nghỉ thay nhân sự. Từ chối: bỏ hết ca nghỉ của người đó, có hỏi lại. Người đang có đơn thì bấm Mở đơn để duyệt hoặc từ chối."
+          en="One row per person, including those who have not registered. X marks a shift off next week. One shift off in a day counts as 0 days, two as half a day, all three as one day. New registrations appear by themselves within about 1 to 3 minutes with a New label. Reload reads Google right away. Edit changes the shifts for that person. Reject clears all their shifts off after asking once. People with a request: open it to approve or reject."
+        />
+      </h2>
+      <p id="ws-week" class="text-xs text-muted"></p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="ws-read" class="text-xs" role="status"></span>
+      <button id="ws-reload" type="button" class={pill}>🔄 Tải&nbsp;lại</button>
+      <button id="ws-excel" type="button" class={pill}>⬇️ Tải&nbsp;Excel</button>
+    </div>
+  </div>
+
+  <div id="ws-busy" class="mb-4" role="status" hidden></div>
+  <div id="ws-msg" class="mb-4 scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
+
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <div id="ws-filters" role="group" aria-label="Lọc theo tình trạng đăng ký" class="flex flex-wrap items-center gap-2"></div>
+    <label for="ws-role" class="text-xs font-semibold">Chức&nbsp;vụ</label>
+    <select id="ws-role" class="max-w-full rounded-full border border-rule bg-paper px-3 py-1.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-xs"></select>
+    <AdminTooltip
+      align="right"
+      vi="Bấm một nhóm để chỉ xem nhóm đó, chọn thêm chức vụ để lọc hẹp hơn. File Excel tải về đúng những người đang hiện. Dấu X cần xem lại: dấu X còn sót từ tuần cũ hoặc không rõ của tuần nào."
+      en="Pick a group to see only those people; add a position to narrow it down. The Excel file contains exactly the people shown. Marks to check: X marks left from a past week or with an unknown week."
+    />
+  </div>
+
+  <div id="ws-edit" hidden class="adm-sub adm-bar-sky mb-7 scroll-mt-32 sm:scroll-mt-20">
+    <div class="adm-sec-bar">
+      <h3 class="adm-sec-bar-title">✏️ <span id="ws-edit-name"></span></h3>
+      <button id="ws-edit-close" type="button" class={pill}>✕ Đóng phần&nbsp;sửa</button>
+    </div>
+    <p id="ws-edit-effect" class="mb-3 whitespace-pre-line text-sm"></p>
+    <div id="ws-editor"></div>
+  </div>
+
+  <div class="hidden overflow-x-auto rounded-xl border border-rule lg:block">
+    <table id="ws-table" class="w-full border-collapse text-sm"></table>
+  </div>
+  <div id="ws-cards" class="grid gap-3 sm:grid-cols-2 lg:hidden"></div>
+  <p id="ws-empty" class="py-3 text-sm text-muted" hidden></p>
+
+  <div class="adm-sub adm-bar-purple">
+    <h3 class="adm-sec-bar adm-sec-bar-title">
+      📆 Nghỉ xa các tuần&nbsp;sau
+      <AdminTooltip
+        align="left"
+        vi="Đơn nhân sự gửi trước cho các tuần sau tuần tới. Trong định mức thì không cần duyệt. Bấm Mở đơn để duyệt, từ chối hoặc đổi ý ở khung bên dưới."
+        en="Requests for weeks after next week. Within quota needs no approval. Open the request to approve, reject or change a decision in the panel below."
+      />
+    </h3>
+    <ul id="ws-later" class="space-y-2 text-sm"></ul>
+  </div>
+
+  <WorkCalAdminLeaveClean />
+</section>
+
+<script>
+  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { DAY_NAMES, ScheduleError, onSchedule, readLeaves, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { onStaff, staffState } from '../../utils/workcal/admin-staff';
+  import { NOTE_MAX, describe, makeEditor, num, pastDeadline, same, toSaved, type Draft, type Saved } from '../../utils/workcal/leave-editor';
+  import { isUnseen, markSeen, orderStamp, weekStamp } from '../../utils/workcal/leave-news';
+  import { OPEN_ORDER_EVENT, ORDER_LABELS, SHORT_DAYS, exportLeaves, laterOrders, leaveRows, leaveWeek, statusOf, type LeaveRow, type Raw } from '../../utils/workcal/leave-summary';
+  import { getPage, mergeFresh, plain } from '../../utils/workcal/page-store';
+  import { askAgain, button, byId, el, errorText, notice, pillClass, showTime, type Tone } from '../../utils/workcal/ui';
+
+  const FILTERS: [id: string, name: string, has: (r: LeaveRow) => boolean][] = [
+    ['all', 'Tất cả', () => true],
+    ['yes', 'Đã đăng ký', (r) => r.registered && r.marks !== 'CU'],
+    ['no', 'Chưa đăng ký', (r) => !r.registered && !r.offDuty],
+    ['over', 'Vượt định mức', (r) => r.over],
+    ['new', '🆕 Mới', (r) => isNew(weekStamp(r.raw, week))],
+    ['old', 'Dấu X cần xem lại', (r) => r.marks === 'CU' || r.marks === 'KHONG_RO'],
+  ];
+  /** Nhóm không có ai thì không hiện nút. */
+  const OPTIONAL = ['new', 'old'];
+
+  let data: AdminData | null = null;
+  let busy = '';
+  let week = '';
+  let rows: LeaveRow[] = [];
+  let filter = 'all';
+  let role = '';
+  let reading = false;
+  let readNote = '';
+  /** Đăng ký mới của lần mở trang này: xem rồi vẫn giữ nhãn Mới để Admin không mất dấu. */
+  const fresh = new Set<string>();
+  let editing: { staffId: string; name: string } | null = null;
+  let saving = false;
+  /** Phần sửa đang bị giữ lại vì đã sang tuần mới hoặc không còn chắc là ai. */
+  let held = false;
+
+  const isNew = (code: string) => fresh.has(code);
+  const rowOf = (staffId: string, list = rows) => (staffId ? list.find((r) => r.staffId === staffId) : undefined);
+  function say(text: string, tone?: Tone) {
+    notice(byId('ws-msg'), text, tone);
+    if (text) byId('ws-msg').scrollIntoView({ block: 'nearest' });
+  }
+
+  /* ---------- Lưu thay nhân sự ---------- */
+
+  /** Chưa có số liệu mới từ Google: sửa tạm đúng dòng đó. Số ngày chưa biết thì để trống, không ghi 0. */
+  function patchRow(staffId: string, saved: Saved, quota: Raw = {}, order?: Raw | null) {
+    const list = data?.quanLy?.dangKyNghi;
+    const raw = rowOf(staffId)?.raw;
+    if (!list || !raw) return;
+    const count = saved.shifts.filter(Boolean).length;
+    const next: Raw = {
+      ...raw,
+      mangNghi21: saved.shifts,
+      soCaNghi: count,
+      ghiChuNguyenVong: saved.note,
+      daDangKy: count > 0 || Boolean(saved.note),
+      soNgayNghi: quota.soNgayNghiQuyDoi,
+      dinhMucNgay: quota.dinhMucNgay ?? raw.dinhMucNgay,
+      vuotTheoSoCa: Boolean(quota.vuot),
+      ghiChuFile1: saved.note,
+      dauX: { tinhTrang: count || saved.note ? 'TOI' : '', tuan: week, bit21: saved.shifts.map((v) => (v ? '1' : '0')).join('') },
+      ...(order === undefined ? {} : { duyetCode: order?.duyetCode ?? '', duyetNhan: order?.duyetNhan ?? '', vuotDinhMuc: Boolean(order?.vuotDinhMuc), uuTienCao: Boolean(order?.uuTienCao) }),
+    };
+    const orders: Raw[] = list.dsDonNghiTruoc ?? [];
+    const dsDonNghiTruoc = order?.id ? [...orders.filter((d) => d.id !== order.id), order] : orders;
+    mergeFresh({
+      quanLy: {
+        dangKyNghi: {
+          ...list,
+          danhSach: list.danhSach.map((x: Raw) => (x === raw ? next : x)),
+          dsDonNghiTruoc,
+          soDonChoDuyet: dsDonNghiTruoc.filter((d) => d.duyetCode === 'CHO_DUYET' && !d.daQuaTuan).length,
+        },
+      },
+    });
+  }
+
+  /** Lưu đăng ký tuần tới thay 1 người, trả các câu báo kèm theo. Đổi ở nơi khác thì ném lỗi có code LEAVE_CHANGED, bản mới đã nằm trên bảng. */
+  async function push(row: LeaveRow, sent: Draft, base: Saved): Promise<string[]> {
+    const { staffId, name } = row;
+    try {
+      const { data: res, hasFresh } = await writeSchedule(
+        'staffLeaveSaveWeek',
+        { staffId, week, shifts: sent.shifts, note: sent.note, base: { shifts: base.shifts, note: base.raw } },
+        {
+          doing: `Đang lưu đăng ký nghỉ của ${name}, có thể mất 5 đến 20 giây. Cứ để cửa sổ này mở.`,
+          landed: (now) => {
+            const found = leaveWeek(now) === week ? rowOf(staffId, leaveRows(now, staffState().active)) : undefined;
+            return Boolean(found && same(found.saved, sent));
+          },
+        },
+      );
+      if (!hasFresh) patchRow(staffId, toSaved(sent.shifts, sent.note), { ...res.thongTinDinhMuc, vuot: res.vuotDinhMuc }, res.donTuanToi ?? null);
+      markSeen([weekStamp(rowOf(staffId)?.raw ?? null, week)]); // Chính Admin vừa sửa, không phải tin mới
+      return [
+        res.vuotDinhMuc && '⚠️ Vượt định mức nên có 1 đơn chờ duyệt ở khung Duyệt đơn nghỉ bên dưới.',
+        res.daGuiEmailVuotDM && '📧 Đã gửi Email báo quản lý về phần vượt.',
+        res.daTuXepLai && '🔄 Lịch tuần tới đã tự xếp lại. Bảng lịch có bản mới sau 1 đến 2 phút.',
+        res.daGuiEmailQL && '📧 Đăng ký trễ hạn, lịch đã có người xem nên hệ thống gửi Email nhờ quản lý sắp xếp.',
+      ].filter(Boolean) as string[];
+    } catch (err) {
+      if (!data || !(err instanceof ScheduleError)) throw err;
+      const { code, leave } = err.data;
+      if (code === 'LEAVE_CHANGED' && leave?.dangKyHienTai?.mangNghi21?.length === 21 && weekKey(leave.kyDangKy?.khoaTuan) === week) {
+        patchRow(staffId, toSaved(leave.dangKyHienTai.mangNghi21, leave.dangKyHienTai.ghiChuNguyenVong), {}, leave.donTuanToi ?? null);
+      }
+      if (code) void readLeaves().catch(() => {}); // Máy chủ nói dữ liệu đã khác: lấy bản đủ để vẽ lại
+      throw err;
+    }
+  }
+
+  /** Lưu xong có kéo theo việc gì ngoài đăng ký này không, để Admin biết trước khi bấm. */
+  function sideEffects(): string {
+    return pastDeadline(data?.khungDangKy?.hanDangKy)
+      ? '⏰ Đã quá hạn đăng ký tuần tới. Nếu lịch tuần tới đã xếp mà chưa ai xem thì lưu xong hệ thống tự xếp lại cả lịch; đã có người xem thì hệ thống gửi Email cho quản lý.'
+      : '';
+  }
+
+  /* ---------- Sửa thay ---------- */
+
+  const editor = makeEditor(
+    byId('ws-editor'),
+    { save: '💾 Lưu thay nhân sự', note: `Ghi chú nguyện vọng (tối đa ${NOTE_MAX} ký tự)`, hint: 'Ví dụ: Thứ 5 bận học tới 19h' },
+    {
+      onSave: () => void press(),
+      rule: () => {
+        const quota = rowOf(editing?.staffId ?? '')?.quota;
+        return { dinhMucNgay: quota, khongApDung: !quota }; // 0 = không áp dụng, chưa biết thì không đoán
+      },
+      onEdit: () => {},
+    },
+  );
+  const isDirty = () => Boolean(editing) && editor.isDirty();
+
+  function closeEdit() {
+    editing = null;
+    held = false;
+    byId('ws-edit').hidden = true;
+    editor.load('', toSaved());
+  }
+
+  function openEdit(row: LeaveRow) {
+    if (busy || !data || !week) return;
+    if (isDirty() && editing!.staffId !== row.staffId) return say(`Đang sửa dở đăng ký của ${editing!.name}. Lưu hoặc đóng phần đó rồi mới sửa người khác.`, 'warn');
+    say('');
+    if (!isDirty()) {
+      editing = { staffId: row.staffId, name: row.name };
+      byId('ws-edit-name').textContent = `Sửa đăng ký nghỉ tuần tới của ${row.name}`;
+      byId('ws-edit').hidden = false;
+      editor.load(week, row.saved);
+    }
+    byId('ws-edit-effect').textContent = ['Lưu ở đây là lưu thay nhân sự, không gửi Email cho người đó.', 'Nghỉ vượt định mức thì hệ thống tạo đơn chờ duyệt và gửi Email báo quản lý.', sideEffects()].filter(Boolean).join('\n');
+    byId('ws-edit').scrollIntoView({ block: 'start' });
+  }
+
+  /** Dữ liệu mới về trong lúc đang mở phần sửa: chưa sửa gì thì theo bản mới, đang sửa dở thì giữ nguyên và cho chọn. */
+  function syncEdit() {
+    if (!editing || saving) return;
+    const row = rowOf(editing.staffId);
+    if (!isDirty()) {
+      if (!row?.known) return closeEdit();
+      if (editor.week !== week || !same(editor.base(), row.saved)) editor.load(week, row.saved);
+      return;
+    }
+    if (!row || editor.week !== week) {
+      held = true;
+      return editor.say(blocked(row), 'warn');
+    }
+    if (held) editor.say('');
+    held = false;
+    if (same(row.saved, editor.base())) {
+      if (editor.hasConflict()) editor.rebase(row.saved);
+    } else if (same(editor.draft(), row.saved)) {
+      editor.load(week, row.saved);
+      editor.say('✅ Bản mới nhất đã giống phần bạn sửa, không cần lưu nữa.', 'ok');
+    } else editor.conflict(row.saved);
+  }
+  const blocked = (row?: LeaveRow) =>
+    row
+      ? 'Đã sang tuần đăng ký mới, phần này là của tuần trước nên không lưu được nữa. Chép lại điều cần giữ rồi đóng phần sửa.'
+      : 'Không còn chắc dòng này là của ai vì bảng nhân sự hoặc bảng đăng ký vừa đổi, nên chưa lưu. Bấm "Tải lại" ở đầu bảng.';
+
+  async function save(): Promise<void> {
+    if (!editing || saving || busy) throw new Error('Đang xử lý, vui lòng chờ một chút.');
+    const row = rowOf(editing.staffId);
+    if (!row || editor.week !== week) throw new Error(blocked(row));
+    if (editor.hasConflict()) throw new Error(`Đăng ký của ${row.name} vừa được đổi ở nơi khác. Hãy chọn giữ bản nào trong phần sửa trước.`);
+    const sent = editor.draft();
+    saving = true;
+    editor.say('');
+    editor.lock(true, true);
+    try {
+      const notes = await push(row, sent, editor.base());
+      closeEdit();
+      say([`✅ Đã lưu đăng ký nghỉ của ${row.name}: ${describe(sent)}.`, ...notes].join('\n'), notes.length ? 'warn' : 'ok');
+    } finally {
+      saving = false;
+      editor.lock(Boolean(busy));
+      syncEdit();
+    }
+  }
+  async function press() {
+    if (!editor.isDirty()) return editor.say('Bạn chưa sửa gì.', 'info');
+    try {
+      await save();
+    } catch (err) {
+      if (editing && !editor.hasConflict()) editor.say(errorText(err)); // Khung chọn bản nào đã nói rõ
+    }
+  }
+
+  byId('ws-edit-close').addEventListener('click', () => {
+    if (saving) return;
+    if (!isDirty()) return closeEdit();
+    askAgain({
+      title: `Bỏ phần đang sửa của ${editing!.name}?`,
+      text: 'Phần vừa đổi chưa lưu sẽ mất. Đăng ký trên hệ thống giữ nguyên.',
+      yes: 'Bỏ phần đang sửa',
+      no: 'Không, sửa tiếp',
+      run: async () => closeEdit(),
+      onError: () => {},
+    });
+  });
+  trackChanges({
+    feeds: 'input',
+    get label() {
+      return `đăng ký nghỉ của ${editing?.name ?? ''}`;
+    },
+    isDirty,
+    save,
+  });
+
+  /* ---------- Từ chối, mở đơn ---------- */
+
+  function reject(row: LeaveRow) {
+    if (busy || !data) return;
+    if (isDirty() && editing!.staffId === row.staffId) return say(`Đang sửa dở đăng ký của ${row.name}. Lưu hoặc đóng phần đó trước.`, 'warn');
+    askAgain({
+      title: `Từ chối đăng ký nghỉ của ${row.name}?`,
+      text: [
+        `Bỏ hết ${row.count} ca nghỉ tuần tới: ${describe({ shifts: row.saved.shifts, note: '' })}. Khi xếp lịch, hệ thống có thể xếp ${row.name} vào các ca đó.`,
+        row.saved.note && `Ghi chú nguyện vọng vẫn giữ: ${row.saved.note}`,
+        `Hệ thống không gửi Email cho ${row.name}, bạn nhớ nhắn cho người đó.`,
+        sideEffects(),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      yes: '✕ Từ chối, bỏ hết ca nghỉ',
+      doing: '⏳ Đang lưu, có thể mất 5 đến 20 giây...',
+      run: async () => {
+        try {
+          const notes = await push(row, toSaved([], row.saved.note), row.saved);
+          say([`✅ Đã từ chối, bỏ ${row.count} ca nghỉ tuần tới của ${row.name}.`, ...notes].join('\n'), notes.length ? 'warn' : 'ok');
+        } catch (err) {
+          if (!data || !(err instanceof ScheduleError) || err.data.code !== 'LEAVE_CHANGED') throw err;
+          say(`Chưa từ chối: ${row.name} vừa đổi đăng ký. Xem lại dòng của người này rồi bấm lại nếu vẫn muốn từ chối.`, 'warn');
+        }
+      },
+      onError: (text) => data && say(text),
+    });
+  }
+
+  const openOrder = (id: string, code: string) => window.dispatchEvent(new CustomEvent(OPEN_ORDER_EVENT, { detail: { id, code } }));
+  function openOrderOf(row: LeaveRow) {
+    const found = ((data?.quanLy?.dangKyNghi?.dsDonNghiTruoc ?? []) as Raw[]).filter(
+      (d) => !d.daQuaTuan && weekKey(d.khoaTuan) === week && d.duyetCode === row.order && plain(d.tenHienThi) === plain(row.name),
+    );
+    openOrder(found.length === 1 ? String(found[0].id) : '', row.order);
+  }
+
+  /* ---------- Vẽ ---------- */
+
+  const chip = (text: string, tone = 'border-rule bg-paper') => el('span', `inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`, text);
+  const TONES: Record<string, string> = { CHO_DUYET: 'border-amber-500 bg-amber-400/25', CO: 'border-emerald-500 bg-emerald-500/20', KHONG: 'border-red-500 bg-red-500/15' };
+  const daysText = (r: LeaveRow) => (!r.known || r.days === undefined ? '–' : r.quota === 0 ? `${num(r.days)} (không áp dụng định\u00a0mức)` : `${num(r.days)} / ${r.quota === undefined ? '–' : num(r.quota)}`);
+
+  function chips(r: LeaveRow): HTMLElement[] {
+    const status = statusOf(r);
+    return [
+      chip(status, TONES[r.order] ?? (r.marks === 'CU' || status.startsWith('⚠️') ? TONES.CHO_DUYET : undefined)),
+      ...(r.over ? [chip('Vượt định mức', TONES.KHONG)] : []),
+      ...(r.raw?.uuTienCao ? [chip('⭐ Đăng ký sớm')] : []),
+      ...(r.marks === 'KHONG_RO' ? [chip('❓ Dấu X chưa rõ tuần', TONES.CHO_DUYET)] : []),
+    ];
+  }
+
+  function actions(r: LeaveRow): HTMLElement[] {
+    if (!r.staffId || !r.known) return r.why ? [el('p', 'max-w-[18rem] text-xs text-muted', r.why)] : [];
+    const list = [
+      button('✏️ Sửa', () => openEdit(r)),
+      ...(r.order ? [button('Mở đơn', () => openOrderOf(r))] : r.count && r.marks !== 'CU' ? [button('✕ Từ\u00a0chối', () => reject(r))] : []),
+    ];
+    list.forEach((b) => (b.disabled = Boolean(busy)));
+    return list;
+  }
+
+  /** Phần tử mang mã đăng ký mới: nằm trên màn hình 1 giây thì tính là đã xem. */
+  function newMark(code: string): HTMLElement[] {
+    if (!isNew(code)) return [];
+    const mark = chip('🆕 Mới', 'border-emerald-500 bg-emerald-500/20');
+    mark.dataset.new = code;
+    if (isUnseen(code)) watcher.observe(mark);
+    return [mark];
+  }
+  const onScreen = new WeakSet<Element>();
+  const watcher = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) {
+          onScreen.delete(target);
+          continue;
+        }
+        onScreen.add(target);
+        window.setTimeout(() => {
+          if (!onScreen.has(target) || !target.isConnected || document.hidden) return;
+          watcher.unobserve(target);
+          markSeen([(target as HTMLElement).dataset.new!]);
+        }, 1000);
+      }
+    },
+    { threshold: 0.9 },
+  );
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    byId('ws-box').querySelectorAll<HTMLElement>('[data-new]').forEach((m) => {
+      watcher.unobserve(m);
+      if (isUnseen(m.dataset.new!)) watcher.observe(m);
+    });
+  });
+
+  function drawTable(list: LeaveRow[]) {
+    const th = (text: string, span: [cols: number, rows: number], extra = '') => {
+      const node = el('th', `border border-rule bg-paper-2 px-1.5 py-1.5 text-xs font-bold ${extra}`, text);
+      [node.colSpan, node.rowSpan] = span;
+      return node;
+    };
+    const head = el(
+      'thead',
+      '',
+      el(
+        'tr',
+        '',
+        th('Nhân sự', [1, 2], 'sticky left-0 z-10 min-w-[9.5rem] text-left'),
+        ...SHORT_DAYS.map((d) => th(d, [3, 1], 'border-l-2')),
+        th('Số ca', [1, 2]),
+        th('Số ngày / định mức', [1, 2], 'min-w-[5rem]'),
+        th('Ghi chú nguyện vọng', [1, 2], 'min-w-[10rem] text-left'),
+        th('Trạng thái', [1, 2], 'min-w-[9rem] text-left'),
+        th('Thao tác', [1, 2], 'min-w-[11rem] text-left'),
+      ),
+      el('tr', '', ...SHORT_DAYS.flatMap(() => ['S', 'C', 'T'].map((s, i) => th(s, [1, 1], `w-7 !px-0 ${i ? '' : 'border-l-2'}`)))),
+    );
+    const td = (cls: string, ...children: (Node | string)[]) => el('td', `border border-rule px-1.5 py-1.5 align-top ${cls}`, ...children);
+    const body = list.map((r) => {
+      const line = el(
+        'tr',
+        r.offDuty ? 'text-muted' : '',
+        td('sticky left-0 z-10 bg-paper', el('p', 'break-words font-bold', r.name), el('p', 'text-xs text-muted', r.viTri), ...newMark(weekStamp(r.raw, week))),
+        ...r.saved.shifts.map((off, i) => {
+          const cell = td(`!px-0 text-center font-bold ${i % 3 ? '' : 'border-l-2'} ${off ? 'bg-red-600 text-white' : ''}`, off ? 'X' : r.known ? '' : '·');
+          if (off) cell.title = `${r.name} nghỉ ca ${['Sáng', 'Chiều', 'Tối'][i % 3]} ${DAY_NAMES[Math.floor(i / 3)]}`;
+          return cell;
+        }),
+        td('text-center font-bold', r.known ? String(r.count) : '–'),
+        td('text-center', daysText(r)),
+        td('break-words', r.saved.note),
+        td('', el('div', 'flex flex-wrap gap-1', ...chips(r))),
+        td('', el('div', 'flex flex-wrap gap-1.5', ...actions(r))),
+      );
+      line.dataset.person = r.name;
+      return line;
+    });
+    byId('ws-table').replaceChildren(head, el('tbody', '', ...body));
+  }
+
+  const card = (r: LeaveRow) => {
+    const node = el(
+      'article',
+      'min-w-0 space-y-1.5 rounded-xl border border-rule bg-paper p-3',
+      el('div', 'flex flex-wrap items-center gap-1.5', el('h3', 'mr-1 break-words text-base font-bold', r.name), el('span', 'text-xs text-muted', r.viTri), ...newMark(weekStamp(r.raw, week))),
+      el('div', 'flex flex-wrap gap-1', ...chips(r)),
+      ...(r.known && r.count ? [el('p', 'break-words text-sm', `Nghỉ ${r.count} ca: ${describe({ shifts: r.saved.shifts, note: '' })}`), el('p', 'text-xs text-muted', `Số ngày / định mức: ${daysText(r)}`)] : []),
+      ...(r.saved.note ? [el('p', 'break-words text-sm', `Ghi chú: ${r.saved.note}`)] : []),
+      el('div', 'flex flex-wrap gap-1.5', ...actions(r)),
+    );
+    node.dataset.card = r.name;
+    return node;
+  };
+
+  function laterLine(d: Raw) {
+    const open = button('Mở đơn', () => openOrder(String(d.id), d.duyetCode));
+    const line = el(
+      'li',
+      'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-rule bg-paper px-3 py-2',
+      el('b', 'break-words', String(d.tenHienThi)),
+      ...(d.viTri ? [el('span', 'text-xs text-muted', String(d.viTri))] : []),
+      chip(ORDER_LABELS[d.duyetCode] ?? String(d.duyetNhan || ''), TONES[d.duyetCode]),
+      ...newMark(orderStamp(d)),
+      el('span', 'min-w-0 break-words', [`Tuần ${d.khoaTuan}`, d.loai, d.tomTatCa, d.soNgayText, d.lyDo && `Lý do: ${d.lyDo}`].filter(Boolean).join(' • ')),
+      open,
+    );
+    line.dataset.later = String(d.id);
+    return line;
+  }
+
+  const shownRows = () => rows.filter((r) => FILTERS.find(([id]) => id === filter)![2](r) && (!role || r.viTri === role));
+  const roleSelect = byId<HTMLSelectElement>('ws-role');
+  let roleKey = '';
+
+  function draw() {
+    if (!data) return;
+    notice(byId('ws-busy'), busy && `⏳ ${busy}`, 'info');
+    byId('ws-week').textContent = week ? `Tuần tới: ${week}` : 'Chưa rõ tuần đăng ký. Bấm "Tải lại" để đọc từ Google.';
+    byId('ws-read').textContent = readNote;
+    const reload = byId<HTMLButtonElement>('ws-reload');
+    reload.disabled = reading || Boolean(busy);
+    reload.textContent = reading ? '⏳ Đang đọc...' : '🔄 Tải\u00a0lại';
+
+    const orders = laterOrders(data);
+    for (const code of [...rows.map((r) => weekStamp(r.raw, week)), ...orders.map(orderStamp)]) if (isUnseen(code)) fresh.add(code);
+
+    const roles = [...new Set(rows.map((r) => r.viTri).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+    if (!roles.includes(role)) role = '';
+    if (roleKey !== roles.join('|')) {
+      roleKey = roles.join('|');
+      roleSelect.replaceChildren(...[['', 'Tất cả chức vụ'], ...roles.map((r) => [r, r])].map(([value, text]) => new Option(text, value)));
+    }
+    roleSelect.value = role;
+
+    if (OPTIONAL.includes(filter) && !rows.some(FILTERS.find(([id]) => id === filter)![2])) filter = 'all';
+    byId('ws-filters').replaceChildren(
+      ...FILTERS.flatMap(([id, name, has]) => {
+        const count = rows.filter((r) => has(r) && (!role || r.viTri === role)).length;
+        if (OPTIONAL.includes(id) && !rows.some(has)) return [];
+        const b = button(`${name} (${count})`, () => ((filter = id), draw()), `${pillClass} aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:text-stone-950`);
+        b.setAttribute('aria-pressed', String(id === filter));
+        b.dataset.filter = id;
+        return [b];
+      }),
+    );
+
+    const list = shownRows();
+    watcher.disconnect();
+    drawTable(list);
+    byId('ws-cards').replaceChildren(...list.map(card));
+    byId('ws-empty').hidden = Boolean(list.length);
+    byId('ws-empty').textContent = rows.length ? 'Không có ai trong nhóm đang chọn.' : 'Chưa có danh sách nhân sự. Bấm "Tải lại" để đọc từ Google.';
+    const excel = byId<HTMLButtonElement>('ws-excel');
+    excel.textContent = `⬇️ Tải\u00a0Excel (${list.length}\u00a0người)`;
+    excel.disabled = !rows.length;
+    byId('ws-later').replaceChildren(...(orders.length ? orders.map(laterLine) : [el('li', 'text-muted', 'Chưa có đơn nghỉ xa nào.')]));
+  }
+
+  roleSelect.addEventListener('change', () => {
+    role = roleSelect.value;
+    draw();
+  });
+  byId('ws-excel').addEventListener('click', () => {
+    if (!data) return;
+    const name = FILTERS.find(([id]) => id === filter)![1].replace('🆕 ', '');
+    try {
+      exportLeaves(shownRows(), laterOrders(data), week, [name, role].filter(Boolean).join(', '), showTime(getPage().result?.publishedAt));
+    } catch {
+      say('Trình duyệt chưa tạo được file Excel. Tải lại trang rồi thử lại.');
+    }
+  });
+  byId('ws-reload').addEventListener('click', async () => {
+    if (reading || busy || !data) return;
+    reading = true;
+    readNote = 'Đang đọc thẳng từ Google, có thể mất 10 đến 30 giây.';
+    draw();
+    try {
+      await readLeaves();
+      readNote = `Mới nhất từ Google lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+    } catch (err) {
+      readNote = '';
+      if (data) say(errorText(err));
+    } finally {
+      reading = false;
+      draw();
+    }
+  });
+
+  function update() {
+    if (!data) return;
+    week = leaveWeek(data);
+    rows = leaveRows(data, staffState().active);
+    editor.lock(Boolean(busy), saving);
+    draw();
+    queueMicrotask(syncEdit); // Danh sách nhân sự và đăng ký nghỉ báo đổi nối tiếp nhau: chờ đủ cả hai mới ghép với phần đang sửa
+  }
+
+  onSchedule((state) => {
+    data = state.data;
+    busy = state.busy;
+    if (data) return update();
+    rows = [];
+    week = role = roleKey = readNote = '';
+    filter = 'all';
+    fresh.clear();
+    watcher.disconnect();
+    closeEdit();
+    byId('ws-edit-name').textContent = byId('ws-week').textContent = byId('ws-read').textContent = '';
+    for (const id of ['ws-table', 'ws-cards', 'ws-later', 'ws-filters', 'ws-role']) byId(id).replaceChildren();
+    notice(byId('ws-busy'), '');
+    notice(byId('ws-msg'), '');
+  });
+  // Hồ sơ vừa sửa ở phần Nhân sự: ghép lại ngay để không sửa nhầm người
+  onStaff(() => update());
+</script>

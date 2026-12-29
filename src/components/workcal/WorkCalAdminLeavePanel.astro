@@ -44,6 +44,7 @@ import AdminTooltip from '../AdminTooltip.astro';
 <script>
   import { DAY_NAMES, SHIFT_NAMES, ScheduleError, leaveIndex, onSchedule, readLeaves, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
   import { describe, num, toSaved } from '../../utils/workcal/leave-editor';
+  import { OPEN_ORDER_EVENT } from '../../utils/workcal/leave-summary';
   import { mergeFresh, nameInCell, plain } from '../../utils/workcal/page-store';
   import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, type Tone } from '../../utils/workcal/ui';
 
@@ -333,6 +334,17 @@ import AdminTooltip from '../AdminTooltip.astro';
       ...(more > 0 ? [el('p', 'text-sm text-muted lg:col-span-2', `Còn ${more} đơn nữa không hiện ở đây.`)] : []),
     );
   }
+
+  // Nút "Mở đơn" ở bảng tổng hợp: chuyển đúng nhóm rồi đưa tới đúng thẻ
+  window.addEventListener(OPEN_ORDER_EVENT, (e) => {
+    const { id, code } = (e as CustomEvent).detail ?? {};
+    const at = GROUPS.findIndex(([, , has]) => has({ duyetCode: code, daQuaTuan: false }));
+    if (!data || at < 0) return;
+    group = at;
+    draw();
+    const found = [...byId('wl-list').children].find((c) => id && (c as HTMLElement).dataset.leave === id);
+    (found ?? byId('wl-box')).scrollIntoView({ block: found ? 'center' : 'start' });
+  });
 
   onSchedule((state) => {
     data = state.data;

@@ -62,6 +62,13 @@ export function describe({ shifts, note }: Draft): string {
   return [days.length ? days.join(' • ') : 'không nghỉ ca nào', note && `Ghi chú: ${note}`].filter(Boolean).join(' • ');
 }
 
+/** Đã qua hạn đăng ký tuần tới chưa. Tính theo giờ Việt Nam, không phụ thuộc giờ cài trên máy. */
+export function pastDeadline(han: { isoThu?: unknown; gio?: unknown } = {}): boolean {
+  const vn = new Date(Date.now() + 7 * 3600_000);
+  const day = vn.getUTCDay() || 7;
+  return day * 24 + vn.getUTCHours() >= Number(han.isoThu ?? 6) * 24 + Number(han.gio ?? 12);
+}
+
 /** Cùng cách tính với máy chủ, để báo vượt định mức ngay khi đang tích. */
 function quotaOf(shifts: boolean[], rule: any = {}) {
   let days = 0;

@@ -173,6 +173,8 @@ async function decrypt<K extends WorkcalKind>(env: Envelope, readKey: string): P
 
 /* ---------- Tải dữ liệu ---------- */
 
+const packUrl = (kind: WorkcalKind) => `${new URL(SITE_CONFIG.edgeConfigUrl).origin}/workcal/${kind}-bundle.enc.json`;
+
 async function fetchText(url: string, timeoutMs: number, init: RequestInit = {}): Promise<string> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -218,7 +220,7 @@ async function loadFromEdge<K extends WorkcalKind>(kind: K): Promise<WorkcalResu
   let text: string;
   let env: Envelope;
   try {
-    text = await fetchText(`${new URL(SITE_CONFIG.edgeConfigUrl).origin}/workcal/${kind}-bundle.enc.json`, EDGE_TIMEOUT_MS);
+    text = await fetchText(packUrl(kind), EDGE_TIMEOUT_MS);
     env = parseEnvelope(text);
   } catch {
     return null;
@@ -260,6 +262,27 @@ async function loadFresh<K extends WorkcalKind>(kind: K): Promise<WorkcalResult<
     const cached = await readCachedWorkcal(kind);
     if (cached) return { ...cached, stale: true };
     throw err;
+  }
+}
+
+/**
+ * Hỏi R2 xem có gói mới hơn không, KHÔNG BAO GIỜ gọi Google: dùng để hỏi thăm định kỳ khi trang đang mở.
+ * Trả null khi chưa có gì mới, R2 lỗi hoặc khóa đọc trên máy không còn dùng được.
+ */
+export async function peekWorkcal<K extends WorkcalKind>(kind: K, knownPublishedAt: string): Promise<WorkcalResult<K> | null> {
+  const startedIn = session;
+  const readKey = getReadKey(kind);
+  if (!readKey || !tokensFor(kind).length) return null;
+  try {
+    const text = await fetchText(packUrl(kind), EDGE_TIMEOUT_MS);
+    const env = parseEnvelope(text);
+    if (Date.parse(env.publishedAt) <= Date.parse(knownPublishedAt)) return null;
+    const data = await decrypt<K>(env, readKey);
+    if (!data || session !== startedIn) return null;
+    writeStore(packName(kind), text);
+    return { data, source: 'edge', publishedAt: env.publishedAt };
+  } catch {
+    return null;
   }
 }
 

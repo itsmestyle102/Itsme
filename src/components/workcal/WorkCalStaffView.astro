@@ -122,7 +122,7 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
 <script>
   import { trackChanges } from '../../utils/workcal-dirty-guard';
   import { attendanceView } from '../../utils/workcal/leave-attendance';
-  import { NOTE_MAX, makeEditor, num, same, sayIn, toSaved, type Draft, type LeaveEditor, type Saved } from '../../utils/workcal/leave-editor';
+  import { NOTE_MAX, makeEditor, num, pastDeadline, same, sayIn, toSaved, type Draft, type LeaveEditor, type Saved } from '../../utils/workcal/leave-editor';
   import { getPage, onPage, pickedPerson, setPage, todayVn, type WorkcalPerson } from '../../utils/workcal/page-store';
   import { STAFF_PASSWORD_EVENT, confirmOwner, postToSheet, qlSessionKind, readStaffOnDuty, tokenStaffId } from '../../utils/workcal/staff-identity';
   import { byId, el, errorText, pillClass as pill, toast, type Tone } from '../../utils/workcal/ui';
@@ -169,13 +169,7 @@ const selectClass = 'max-w-full rounded-xl border border-rule bg-paper px-3 py-2
   const leaveIn = (res: any): Leave | null => (res?.leave?.dangKyHienTai?.mangNghi21?.length === 21 && res.leave.kyDangKy?.khoaTuan ? res.leave : null);
   const baseOf = ({ shifts, raw }: Saved) => ({ shifts, note: raw });
 
-  /** Hạn đăng ký tính theo giờ Việt Nam, không phụ thuộc giờ cài trên máy. */
-  function isLate(): boolean {
-    const han = getPage().result?.data.khungDangKy?.hanDangKy ?? {};
-    const vn = new Date(Date.now() + 7 * 3600_000);
-    const day = vn.getUTCDay() || 7;
-    return day * 24 + vn.getUTCHours() >= Number(han.isoThu ?? 6) * 24 + Number(han.gio ?? 12);
-  }
+  const isLate = () => pastDeadline(getPage().result?.data.khungDangKy?.hanDangKy);
 
   /* ---------- Trạng thái ---------- */
 

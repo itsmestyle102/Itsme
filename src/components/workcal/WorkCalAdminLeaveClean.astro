@@ -1,0 +1,168 @@
+---
+/**
+ * Dọn dấu X tuần cũ, nằm cuối khung tổng hợp đăng ký nghỉ (id `wq-`). Hỏi đúng 1 lần, kể tên từng người và số ca sẽ dọn.
+ * Dấu X chắc chắn cũ được chọn sẵn. Không rõ của tuần nào thì để nhóm riêng, mặc định giữ. Đăng ký tuần tới không bao giờ có trong danh sách.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+---
+
+<div id="wq-box" class="adm-sub adm-bar-rose">
+  <h3 class="adm-sec-bar adm-sec-bar-title">
+    🧹 Dọn dấu&nbsp;X tuần&nbsp;cũ
+    <AdminTooltip
+      align="left"
+      vi="Dấu X của tuần đã qua còn nằm trong bảng đăng ký thì dễ bị hiểu nhầm là xin nghỉ tuần tới. Bấm nút dọn sẽ hiện tên từng người và số ca sắp xóa để bạn chọn, xác nhận 1 lần là xong. Đăng ký của tuần tới và đơn nghỉ xa không bị đụng tới. Dấu X không rõ của tuần nào thì được giữ, trừ khi bạn tự chọn."
+      en="X marks left over from a past week can look like leave for next week. The button lists each person and the shifts to clear so you can choose, then confirm once. Next week's registrations and advance requests are never touched. Marks with an unknown week are kept unless you select them."
+    />
+  </h3>
+  <div id="wq-msg" class="mb-3" role="status" hidden></div>
+  <div class="flex flex-wrap items-center gap-3">
+    <p id="wq-text" class="text-sm"></p>
+    <button
+      id="wq-open"
+      type="button"
+      hidden
+      class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-4 py-2 text-sm font-semibold text-ink hover:border-accent disabled:cursor-wait disabled:opacity-60">🧹 Dọn dấu&nbsp;X tuần&nbsp;cũ</button
+    >
+  </div>
+</div>
+
+<script>
+  import { ScheduleError, onSchedule, scheduleState, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { describe, toSaved } from '../../utils/workcal/leave-editor';
+  import { leaveWeek, type Raw } from '../../utils/workcal/leave-summary';
+  import { askAgain, byId, el, notice, savedNote } from '../../utils/workcal/ui';
+
+  /** Máy chủ không dọn ai vì danh sách đã khác: vẽ lại danh sách trong hộp, chọn lại từ đầu. */
+  const STALE = ['NEXT_WEEK', 'LEAVE_CHANGED', 'WEEK_CHANGED', 'STAFF_MISMATCH', 'STAFF_AMBIGUOUS'];
+
+  let data: AdminData | null = null;
+  let busy = '';
+
+  const people = (d = data): Raw[] => d?.quanLy?.dangKyNghi?.danhSach ?? [];
+  const bitsOf = (x: Raw) => String(x.dauX?.bit21 || '');
+  const hasBits = (x: Raw) => bitsOf(x).length === 21 && bitsOf(x).includes('1');
+  const oldOnes = () => people().filter((x) => x.dauX?.tinhTrang === 'CU' && hasBits(x));
+  const unclear = () => people().filter((x) => x.dauX?.tinhTrang === 'KHONG_RO' && hasBits(x));
+  /** Chỉ còn ghi chú, không rõ của tuần nào. Ghi chú của tuần tới có tinhTrang TOI nên không nằm ở đây. */
+  const onlyNotes = () => people().filter((x) => x.dauX && !x.dauX.tinhTrang && bitsOf(x).length === 21 && x.ghiChuFile1);
+  const countOf = (x: Raw) => [...bitsOf(x)].filter((c) => c === '1').length;
+  const keyOf = (x: Raw) => JSON.stringify([x.hoTen, x.bietDanh, x.sdt, x.email]);
+
+  function ask() {
+    if (!data || busy) return;
+    const picked = new Map<string, Raw>(oldOnes().map((x) => [keyOf(x), x]));
+    let week = leaveWeek(data);
+    const notes = el('input', 'h-5 w-5 shrink-0 accent-amber-500');
+    notes.type = 'checkbox';
+    notes.id = 'wq-notes';
+    const lists = el('div', 'max-h-[45dvh] space-y-3 overflow-y-auto');
+    const total = el('p', 'text-sm font-bold');
+    total.id = 'wq-total';
+    total.setAttribute('role', 'status');
+
+    const count = () => {
+      const list = [...picked.values()];
+      total.textContent = list.length
+        ? `Sẽ dọn ${list.length} người, ${list.reduce((n, x) => n + countOf(x), 0)} ca${notes.checked ? ', xóa cả ghi chú nguyện vọng của những người này' : ''}.`
+        : 'Chưa chọn ai.';
+    };
+    const line = (x: Raw) => {
+      const box = el('input', 'mt-0.5 h-5 w-5 shrink-0 accent-amber-500');
+      box.type = 'checkbox';
+      box.checked = picked.has(keyOf(x));
+      box.dataset.clean = String(x.tenHienThi);
+      box.addEventListener('change', () => {
+        if (box.checked) picked.set(keyOf(x), x);
+        else picked.delete(keyOf(x));
+        count();
+      });
+      const n = countOf(x);
+      const text = [n ? `${n} ca (${describe(toSaved([...bitsOf(x)].map((c) => c === '1')))})` : 'không có dấu X', x.dauX.tuan && `tuần ${x.dauX.tuan}`, x.ghiChuFile1 && `ghi chú: ${x.ghiChuFile1}`].filter(Boolean).join(' • ');
+      return el('label', 'flex cursor-pointer items-start gap-2 text-sm', box, el('span', 'min-w-0 break-words', el('b', '', String(x.tenHienThi)), `: ${text}`));
+    };
+    const group = (title: string, list: Raw[], tone: string) => (list.length ? [el('div', `space-y-2 rounded-xl border p-3 ${tone}`, el('p', 'text-sm font-semibold', title), ...list.map(line))] : []);
+    const paint = () => {
+      const calm = 'border-rule bg-paper-2';
+      lists.replaceChildren(
+        ...group('Chắc chắn là của tuần đã qua:', oldOnes(), calm),
+        ...group('Không rõ của tuần nào, có thể là đăng ký tuần tới. Chỉ chọn khi bạn chắc là dấu cũ:', unclear(), 'border-amber-500/60 bg-amber-400/15'),
+        ...(notes.checked ? group('Chỉ có ghi chú, không rõ viết cho tuần nào:', onlyNotes(), 'border-amber-500/60 bg-amber-400/15') : []),
+      );
+      count();
+    };
+    notes.addEventListener('change', () => {
+      if (!notes.checked) for (const x of onlyNotes()) picked.delete(keyOf(x));
+      paint();
+    });
+    paint();
+
+    askAgain({
+      title: 'Dọn dấu X tuần cũ?',
+      text: 'Dấu X của những người được chọn sẽ bị xóa khỏi bảng đăng ký nghỉ, không lấy lại được. Đăng ký tuần tới và đơn nghỉ xa giữ nguyên.',
+      body: el('div', 'space-y-3', lists, el('label', 'flex cursor-pointer items-center gap-2 text-sm font-semibold', notes, 'Xóa cả ghi chú nguyện vọng'), total),
+      yes: '🧹 Dọn những người đã chọn',
+      doing: '⏳ Đang dọn, có thể mất 10 đến 40 giây...',
+      run: async () => {
+        const list = [...picked.values()];
+        if (!list.length) throw new Error('Chưa chọn ai để dọn.');
+        const clearNotes = notes.checked;
+        lists.inert = notes.disabled = true;
+        try {
+          const reply = await writeSchedule(
+            'adminClearOldMarks',
+            {
+              week,
+              clearNotes,
+              people: list.map((x) => ({ hoTen: x.hoTen, bietDanh: x.bietDanh, sdt: x.sdt, email: x.email, seenShifts: bitsOf(x), seenNote: x.ghiChuFile1 ?? '', unknownWeek: x.dauX.tinhTrang !== 'CU' })),
+            },
+            {
+              doing: `Đang dọn dấu X tuần cũ của ${list.length} người, có thể mất 10 đến 40 giây. Cứ để cửa sổ này mở.`,
+              landed: (now) =>
+                list.every((x) => {
+                  const same = people(now).find((y) => keyOf(y) === keyOf(x));
+                  return Boolean(same?.dauX) && (!hasBits(same!) || bitsOf(same!) !== bitsOf(x)) && !(clearNotes && x.ghiChuFile1 && same!.ghiChuFile1 === x.ghiChuFile1);
+                }),
+            },
+          );
+          notice(byId('wq-msg'), ...savedNote(reply.message, reply.warnings));
+        } catch (err) {
+          if (data && err instanceof ScheduleError && STALE.includes(err.data.code)) {
+            picked.clear();
+            for (const x of oldOnes()) picked.set(keyOf(x), x);
+            week = leaveWeek(data);
+            paint();
+          }
+          throw err;
+        } finally {
+          lists.inert = notes.disabled = false;
+        }
+      },
+      onError: (text) => scheduleState().data && notice(byId('wq-msg'), text),
+    });
+  }
+  byId('wq-open').addEventListener('click', ask);
+
+  onSchedule((state) => {
+    data = state.data;
+    busy = state.busy;
+    const text = byId('wq-text');
+    const open = byId<HTMLButtonElement>('wq-open');
+    open.hidden = true;
+    open.disabled = Boolean(busy);
+    if (!data) {
+      text.textContent = '';
+      return notice(byId('wq-msg'), '');
+    }
+    const known = people().some((x) => x.dauX);
+    const [a, b, c] = [oldOnes().length, unclear().length, onlyNotes().length];
+    open.hidden = !(a || b || c);
+    text.textContent = !known
+      ? 'Chưa biết dấu X nào là của tuần cũ. Bấm "Tải lại" ở đầu bảng để đọc từ Google.'
+      : a || b
+        ? [a && `${a} người còn dấu X của tuần đã qua.`, b && `${b} người có dấu X không rõ của tuần nào.`].filter(Boolean).join(' ')
+        : c
+          ? `Không còn dấu X tuần cũ. ${c} người còn ghi chú không rõ viết cho tuần nào.`
+          : '✅ Không còn dấu X nào của tuần cũ.';
+  });
+</script>
