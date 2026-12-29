@@ -50,6 +50,12 @@ function parseSafeHttpUrl(raw: unknown): string {
   }
 }
 
+/** Trình duyệt tải trước trang khi khách mới lướt qua nút: không phải lượt bấm. */
+function isPrefetch(request: Request): boolean {
+  const purpose = `${request.headers.get('Sec-Purpose') || ''} ${request.headers.get('Purpose') || ''} ${request.headers.get('X-Moz') || ''}`;
+  return /prefetch|prerender|preview/i.test(purpose);
+}
+
 function redirect302(location: string): Response {
   return new Response(null, {
     status: 302,
@@ -116,7 +122,7 @@ export const onRequestGet: PagesFunction<Env, 'id'> = async ({
   } catch {}
 
   const ua = request.headers.get('User-Agent') || '';
-  if (env.STATS_DB && VISITOR_ID_RE.test(visitor) && !isBotUserAgent(ua)) {
+  if (env.STATS_DB && VISITOR_ID_RE.test(visitor) && !isBotUserAgent(ua) && !isPrefetch(request)) {
     const now = Date.now();
     const day = toVnDay(now);
     const title = cleanField(matched.title, 140);
