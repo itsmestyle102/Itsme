@@ -3,7 +3,7 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (2789 dòng, 127.8 KB)
+## `src/layouts/Layout.astro` (2791 dòng, 128.0 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
@@ -24,11 +24,11 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 
 **Hàm JS/TS (33 hàm — `dòng:tênHàm`):**
 - `173:gtag` · `1168:sGet` · `1175:sSet` · `1181:isPrivateTrackPath` · `1200:trackSessionPageViewOnce` · `1207:trackAreaOnce`
-- `1410:getCatalogLookup` · `1458:normalizeCodeSimple` · `1462:getAdminHeartSession` · `1472:getLivePinnedList` · `1487:getLiveDemotedList` · `1502:updateLocalDemotedCache`
-- `1525:flushAdminDemotedBatch` · `1578:commitAdminDemotedList` · `1589:getLivePinnedSet` · `1593:setPinSyncBanner` · `1600:updateLocalPinnedCache` · `1618:flushAdminPinnedBatch`
-- `1683:commitAdminPinnedList` · `1698:updateAdminCdnPill` · `1739:syncFloatingBottomLeftStack` · `1775:renderPromoToastVisibility` · `1790:renderTrustTicker` · `1839:startTrustTickerLoop`
-- `1854:getWishlist` · `1863:saveWishlist` · `1867:showToast` · `1880:updateLangPills` · `1889:applyLang` · `1897:syncWishlistUI`
-- `2082:applyMarketingToLayout` · `2288:bindCardButtons` · `2401:setupLayoutControls`
+- `1412:getCatalogLookup` · `1460:normalizeCodeSimple` · `1464:getAdminHeartSession` · `1474:getLivePinnedList` · `1489:getLiveDemotedList` · `1504:updateLocalDemotedCache`
+- `1527:flushAdminDemotedBatch` · `1580:commitAdminDemotedList` · `1591:getLivePinnedSet` · `1595:setPinSyncBanner` · `1602:updateLocalPinnedCache` · `1620:flushAdminPinnedBatch`
+- `1685:commitAdminPinnedList` · `1700:updateAdminCdnPill` · `1741:syncFloatingBottomLeftStack` · `1777:renderPromoToastVisibility` · `1792:renderTrustTicker` · `1841:startTrustTickerLoop`
+- `1856:getWishlist` · `1865:saveWishlist` · `1869:showToast` · `1882:updateLangPills` · `1891:applyLang` · `1899:syncWishlistUI`
+- `2084:applyMarketingToLayout` · `2290:bindCardButtons` · `2403:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`
 

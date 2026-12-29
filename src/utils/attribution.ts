@@ -1091,6 +1091,9 @@ function enqueueTrackEvent(eventType: string, meta?: TrackEventMeta, explicitAt?
       at: clickAt,
     };
 
+    // Cho công cụ quảng cáo (pixels.ts) dùng chung bộ sự kiện
+    window.dispatchEvent(new CustomEvent('itsme:track', { detail: { t: wireEvent.t, i: wireEvent.i } }));
+
     pendingTrackEvents.push(wireEvent);
     pendingTrackApproxBytes += utf8ByteLength(JSON.stringify(wireEvent)) + 1;
 

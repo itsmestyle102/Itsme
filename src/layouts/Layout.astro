@@ -1233,7 +1233,8 @@ const siteGraphSchema = {
     </script>
 
     <script>
-      import { initAttributionTracker } from '../utils/attribution';
+      import { initAttributionTracker, shouldSkipTracking } from '../utils/attribution';
+      import { initPixels } from '../utils/pixels';
       import { applyMultiCdnToContainer, describeOutage, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
       import { groupPins, isPrintPin, normalizePinCode, printPageUrl, swapPins } from '../utils/pins';
       import { getPrintImageCandidates } from '../utils/prints';
@@ -1242,6 +1243,7 @@ const siteGraphSchema = {
       import { formatReadableCopyHtml } from '../utils/readable-copy';
       import { trackSessionOnce } from '../utils/track';
 
+      initPixels(shouldSkipTracking); // trước bộ đếm để không lọt sự kiện đầu phiên
       initAttributionTracker();
 
       // One delegated capture click listener across soft navigations for Zalo / Messenger / Maps & Flash Sale CTAs

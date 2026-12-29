@@ -6,6 +6,7 @@
  * - Nhóm có tiền / áp dụng cho đơn mới: hiện hộp xác nhận "Cũ → Mới, áp dụng cho đơn tạo từ bây giờ" trước khi lưu.
  */
 
+import { adIdError } from './pixels';
 import { clearMasked, guardMaskedInput, maskedClass, maskedValue } from './masked-input';
 
 export type BizRuleFieldType =
@@ -255,6 +256,12 @@ export function formatRuleDisplayValue(item: BizRuleAdminItem, val: unknown): st
   return s || 'Trống';
 }
 
+/** Gói đã lên web nhưng Apps Script còn ghi số gói: vẫn coi là đang hoạt động. */
+const SHIPPED_PACKAGES = new Set(['07']);
+function isFutureRule(item: { goi?: string }): boolean {
+  return Boolean(item.goi) && !SHIPPED_PACKAGES.has(String(item.goi));
+}
+
 function validateRuleDraft(
   item: BizRuleAdminItem,
   draft: unknown,
@@ -433,6 +440,8 @@ function validateRuleDraft(
 
   // type === 'text'
   const str = String(draft ?? '').trim();
+  const adError = adIdError(item.key, str);
+  if (adError) return { ok: false, value: str, error: adError };
   if (!str && item.def !== '' && !item.allowEmpty) {
     return { ok: false, value: str, error: `Ô "${item.label}" không được để trống.` };
   }
@@ -909,7 +918,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
   }
 
   function renderRuleCardHtml(item: BizRuleAdminItem): string {
-    const isFuture = Boolean(item.goi);
+    const isFuture = isFutureRule(item);
     const dirty = isItemDirty(item);
     const atDef = isItemAtDefault(item);
     const check = validateRuleDraft(item, item.type === 'secret' ? '' : drafts.get(item.key), drafts);
@@ -1321,7 +1330,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
 
       const isExpanded = Boolean(qNorm || onlyDirty || openGroups.has(grp.id));
       const gDirtyCount = groupItems.filter((it) => isItemDirty(it)).length;
-      const activeNowCount = groupItems.filter((it) => !it.goi).length;
+      const activeNowCount = groupItems.filter((it) => !isFutureRule(it)).length;
 
       groupBlocks.push(`
         <section class="adm-box adm-bar-${barColor} space-y-4" data-rule-group-box="${esc(grp.id)}">
@@ -1361,6 +1370,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
                 ? `<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">💡 ${esc(grp.note)}</p>`
                 : ''
             }
+            ${grp.id === 'ads' ? '<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">💡 Số trên Google Analytics sẽ khác số ở Tab Thống kê vì hai bên đếm theo cách riêng.</p>' : ''}
             <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
               ${visibleItems.map((it) => renderRuleCardHtml(it)).join('')}
             </div>
