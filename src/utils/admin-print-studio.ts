@@ -9,6 +9,7 @@ import {
   type BlankShapeType,
   type CustomPrintStudioConfig,
   type PrintOverrideMeta,
+  type StudioPriceLine,
 } from '../config/site';
 import printsData from '../data/prints.json';
 import { ALL_STYLES, findStyleMeta } from '../data/styles';
@@ -18,11 +19,28 @@ import { blankToolsHtml, moveBlank, sortBlanks, type BlankMove } from './blank-o
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from './prints';
+import {
+  COMMON_SIZE_LABELS,
+  formatDiscountTier,
+  formatVnd,
+  hasAnyPrice,
+  moveArrayItem,
+  sanitizePriceTable,
+  type DiscountType,
+  type RowMoveDirection,
+} from './studio-size-price';
 import { shirtCodeOfFolder } from './sub-pics.mjs';
 import { normalizeDesignCode, providerOfUrl, type StorageRuntimeConfig } from './url';
 
 const DEFAULTS = DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG;
-const SWITCHES = ['galleryCardEnabled', 'studioPageEnabled', 'detailPrintSwapEnabled', 'showCardOnCategoryPages'] as const;
+const SWITCHES = [
+  'galleryCardEnabled',
+  'studioPageEnabled',
+  'detailPrintSwapEnabled',
+  'showCardOnCategoryPages',
+  'showSizeGuide',
+  'showPriceEstimate',
+] as const;
 const CATALOG = printsData as PrintGraphicItem[];
 const CATALOG_BY_CODE = new Map(CATALOG.map((p) => [normalizePrintCode(p.code), p]));
 
@@ -48,15 +66,25 @@ function toEditable(stored: any): CustomPrintStudioConfig {
   const merged: any = structuredClone({ ...DEFAULTS, ...(stored || {}) });
   if (!Array.isArray(merged.blanks) || !merged.blanks.length) merged.blanks = structuredClone(DEFAULTS.blanks);
   merged.printOverrides ||= {};
+  merged.showSizeGuide = stored?.showSizeGuide === true;
+  merged.showPriceEstimate = stored?.showPriceEstimate === true;
+  merged.priceTable = sanitizePriceTable(stored?.priceTable);
   return merged;
 }
 
-/** Only what differs from the defaults; the public switches are always written out. */
+/** Only what differs from the defaults; the public switches and price table are always written out. */
 function toStored(cfg: CustomPrintStudioConfig): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(cfg)) {
     const isSwitch = (SWITCHES as readonly string[]).includes(key);
-    if (isSwitch || key === 'printOverrides' || (value !== '' && !same(value, (DEFAULTS as any)[key]))) out[key] = value;
+    if (
+      isSwitch ||
+      key === 'printOverrides' ||
+      key === 'priceTable' ||
+      (value !== '' && !same(value, (DEFAULTS as any)[key]))
+    ) {
+      out[key] = value;
+    }
   }
   return out;
 }
@@ -137,6 +165,10 @@ export function mountAdminPrintStudio(options: {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const root = $('adm-print-studio');
   const saveBtn = $<HTMLButtonElement>('aps-save');
+  const priceSaveBtn = document.getElementById('aps-price-save') as HTMLButtonElement | null;
+  const addPriceBtn = document.getElementById('aps-add-price-line') as HTMLButtonElement | null;
+  const addPriceFromBlank = document.getElementById('aps-add-price-from-blank') as HTMLSelectElement | null;
+  const priceLinesEl = document.getElementById('aps-price-lines');
   const filesInput = $<HTMLInputElement>('aps-up-files');
   const folderInput = document.getElementById('aps-up-folder') as HTMLInputElement | null;
   const dropzone = document.getElementById('aps-up-dropzone');
@@ -148,18 +180,23 @@ export function mountAdminPrintStudio(options: {
   let shownPrints = PRINTS_PER_PAGE;
   let unsaved = false;
   let busy = false;
+  const openPriceAdvanced = new Set<string>();
 
   const fields = Array.from(root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-aps]'));
+  const unsavedBadges = Array.from(root.querySelectorAll<HTMLElement>('[data-aps-unsaved]'));
   const isCheckbox = (el: Element) => el instanceof HTMLInputElement && el.type === 'checkbox';
 
   function markUnsaved(on = true) {
     unsaved = on;
-    $('aps-unsaved').classList.toggle('hidden', !on);
+    for (const badge of unsavedBadges) badge.classList.toggle('hidden', !on);
   }
 
   function syncButtons() {
     const ready = stored !== undefined && !busy;
     saveBtn.disabled = !ready;
+    if (priceSaveBtn) priceSaveBtn.disabled = !ready;
+    if (addPriceBtn) addPriceBtn.disabled = !ready;
+    if (addPriceFromBlank) addPriceFromBlank.disabled = !ready;
     filesInput.disabled = !ready;
     filesInput.closest('label')!.setAttribute('aria-disabled', String(!ready));
     if (folderInput) {
@@ -180,6 +217,8 @@ export function mountAdminPrintStudio(options: {
       live.galleryCardEnabled && 'Thẻ #1',
       live.studioPageEnabled && 'Trang Xưởng 3D',
       live.detailPrintSwapEnabled && 'Nút đổi hình in',
+      live.showPriceEstimate && 'Bảng giá tham khảo',
+      live.showSizeGuide && 'Bảng size',
     ].filter(Boolean);
     const status = $('aps-status');
     status.textContent = on.length ? `🟢 Khách đang thấy: ${on.join(', ')}` : '🔒 Đang ẨN với khách, chỉ bạn xem thử được';
@@ -187,6 +226,24 @@ export function mountAdminPrintStudio(options: {
     status.classList.toggle('text-emerald-300', on.length > 0);
     status.classList.toggle('border-amber-400/50', !on.length);
     status.classList.toggle('text-amber-300', !on.length);
+
+    const priceBadge = document.getElementById('aps-price-live-badge');
+    if (priceBadge) {
+      const pricedCount = live.priceTable.filter((line) => line.enabled && hasAnyPrice(line)).length;
+      const priceParts = [
+        live.showPriceEstimate && (pricedCount ? `Bảng giá (${pricedCount} dòng)` : 'Bảng giá (chưa có dòng nhập giá)'),
+        live.showSizeGuide && 'Bảng size',
+      ].filter(Boolean);
+      const isLive = priceParts.length > 0;
+      const warnEmpty = live.showPriceEstimate && pricedCount === 0;
+      priceBadge.textContent = isLive
+        ? `${warnEmpty ? '⚠️' : '🟢'} Khách đang thấy: ${priceParts.join(', ')}`
+        : '🔒 Đang ẩn bảng giá & size với khách';
+      priceBadge.classList.toggle('border-emerald-500/50', isLive && !warnEmpty);
+      priceBadge.classList.toggle('text-emerald-300', isLive && !warnEmpty);
+      priceBadge.classList.toggle('border-amber-400/50', !isLive || warnEmpty);
+      priceBadge.classList.toggle('text-amber-300', !isLive || warnEmpty);
+    }
   }
 
   /* ---------- Switches and texts ---------- */
@@ -267,6 +324,7 @@ export function mountAdminPrintStudio(options: {
     if (!btn) return;
     cfg.blanks.splice(Number(btn.closest<HTMLElement>('[data-blank]')!.dataset.blank), 1);
     renderBlanks();
+    renderPriceTable();
     markUnsaved();
   });
   $('aps-add-blank').addEventListener('click', () => {
@@ -279,6 +337,7 @@ export function mountAdminPrintStudio(options: {
       fabricNoteEn: '',
     });
     renderBlanks();
+    renderPriceTable();
     markUnsaved();
     $('aps-blanks').lastElementChild?.querySelector<HTMLInputElement>('[data-key="nameVi"]')?.select();
   });
@@ -289,6 +348,7 @@ export function mountAdminPrintStudio(options: {
     cfg.blankOrder = [];
     cfg.pinnedBlanks = [];
     renderBlanks();
+    renderPriceTable();
     markUnsaved();
   });
   // Arranged on the website in another tab: a later save here must not bring the old order back
@@ -298,6 +358,453 @@ export function mountAdminPrintStudio(options: {
     Object.assign(stored, order);
     Object.assign(cfg, structuredClone(order));
     renderBlanks();
+    renderPriceTable();
+  });
+
+  /* ---------- Reference price & size table ---------- */
+
+  function makeEmptyPriceLine(preset?: BlankGarmentPreset): StudioPriceLine {
+    return {
+      id: `line-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      enabled: true,
+      nameVi: preset?.nameVi || '',
+      nameEn: preset?.nameEn || '',
+      blankIds: preset ? [preset.id] : [],
+      blankPrice: null,
+      print1SidePrice: null,
+      print2SidesPrice: null,
+      extraSidePrice: null,
+      largePrintSurcharge: null,
+      largePrintMinWidthCm: null,
+      bulkDiscounts: [],
+      noteVi: '',
+      noteEn: '',
+      sizes: [],
+    };
+  }
+
+  function priceLineSummaryText(line: StudioPriceLine): string {
+    const parts: string[] = [];
+    if (line.blankPrice !== null && line.blankPrice > 0) parts.push(`Áo trơn ${formatVnd(line.blankPrice)}`);
+    if (line.print1SidePrice !== null && line.print1SidePrice > 0) parts.push(`In 1 mặt ${formatVnd(line.print1SidePrice)}`);
+    if (line.print2SidesPrice !== null && line.print2SidesPrice > 0) parts.push(`In 2 mặt ${formatVnd(line.print2SidesPrice)}`);
+    const validTiers = line.bulkDiscounts.filter(
+      (t) => t.minQty >= 2 && t.value >= 1 && (t.type === 'amount' || t.value < 100),
+    );
+    if (validTiers.length) parts.push(validTiers.map((t) => formatDiscountTier(t)).join(', '));
+    return parts.length
+      ? `💡 Xem nhanh: ${parts.join(' • ')}`
+      : 'ℹ️ Chưa nhập giá — dòng này sẽ không hiện giá với khách.';
+  }
+
+  function parseDraftNumber(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? Math.round(n) : null;
+  }
+
+  function renderBlankQuickPicker() {
+    if (!addPriceFromBlank) return;
+    const sorted = sortBlanks(cfg.blanks, cfg);
+    addPriceFromBlank.innerHTML =
+      '<option value="">+ Tạo dòng nhanh từ phôi có sẵn...</option>' +
+      sorted.map((b) => `<option value="${esc(b.id)}">${esc(b.nameVi)}</option>`).join('');
+  }
+
+  function renderPriceLineCard(line: StudioPriceLine, idx: number, total: number, sortedBlanks: BlankGarmentPreset[]): string {
+    const first = idx === 0;
+    const last = idx === total - 1;
+    const moveBtn = (dir: RowMoveDirection, icon: string, label: string, off: boolean) =>
+      `<button type="button" data-price-move="${dir}" title="${label}" aria-label="${label}" ${off ? 'disabled' : ''} class="aps-btn aps-touch min-w-11 justify-center px-2">${icon}</button>`;
+
+    const tiersHtml = line.bulkDiscounts.length
+      ? line.bulkDiscounts
+          .map(
+            (tier, tIdx) => `
+          <div class="flex flex-wrap items-center gap-2 rounded-lg border border-rule/70 bg-paper-2/50 p-2 text-xs" data-tier-idx="${tIdx}">
+            <span class="text-muted">Từ</span>
+            <input type="number" inputmode="numeric" min="2" step="1" data-tier-field="minQty" aria-label="Số lượng áo tối thiểu" class="aps-input aps-touch w-20" value="${tier.minQty || ''}" placeholder="5" />
+            <span class="text-muted">áo, giảm</span>
+            <input type="number" inputmode="numeric" min="1" step="1" data-tier-field="value" aria-label="Mức giảm" class="aps-input aps-touch w-24" value="${tier.value || ''}" placeholder="${tier.type === 'percent' ? '10' : '20000'}" />
+            <select data-tier-field="type" aria-label="Đơn vị giảm" class="aps-input aps-touch w-24">
+              <option value="percent" ${tier.type === 'percent' ? 'selected' : ''}>%</option>
+              <option value="amount" ${tier.type === 'amount' ? 'selected' : ''}>đ/áo</option>
+            </select>
+            <button type="button" data-price-remove-tier aria-label="Xóa mức giảm" class="aps-btn aps-touch ml-auto min-w-11 justify-center px-2 text-red-400">✕</button>
+          </div>`,
+          )
+          .join('')
+      : '<p class="text-[11px] text-muted">Chưa có mức giảm theo số lượng.</p>';
+
+    const sizesHtml = line.sizes.length
+      ? `<div class="hidden gap-2 px-2 text-[11px] font-medium text-muted sm:grid sm:grid-cols-[5.5rem_repeat(4,minmax(0,1fr))_2.75rem]">
+          <span>Size</span><span>Cao từ (cm)</span><span>Cao đến (cm)</span><span>Nặng từ (kg)</span><span>Nặng đến (kg)</span><span></span>
+        </div>` +
+        line.sizes
+          .map(
+            (s, sIdx) => `
+          <div class="aps-price-size-grid rounded-lg border border-rule/70 bg-paper-2/50 p-2" data-size-idx="${sIdx}">
+            <div class="aps-price-size-top">
+              <label class="min-w-0 flex-1">
+                <span class="aps-label sm:hidden">Size</span>
+                <input type="text" data-size-field="size" aria-label="Tên size" class="aps-input aps-touch" value="${esc(s.size)}" placeholder="S, M, L..." />
+              </label>
+              <button type="button" data-price-remove-size aria-label="Xóa size ${esc(s.size)}" class="aps-btn aps-touch aps-price-size-del min-w-11 shrink-0 justify-center px-2 text-red-400">✕</button>
+            </div>
+            <label class="min-w-0">
+              <span class="aps-label sm:hidden">Cao từ (cm)</span>
+              <input type="number" inputmode="numeric" min="50" max="250" step="1" data-size-num="heightMin" aria-label="Chiều cao tối thiểu (cm)" class="aps-input aps-touch" value="${s.heightMin ?? ''}" placeholder="cm" />
+            </label>
+            <label class="min-w-0">
+              <span class="aps-label sm:hidden">Cao đến (cm)</span>
+              <input type="number" inputmode="numeric" min="50" max="250" step="1" data-size-num="heightMax" aria-label="Chiều cao tối đa (cm)" class="aps-input aps-touch" value="${s.heightMax ?? ''}" placeholder="cm" />
+            </label>
+            <label class="min-w-0">
+              <span class="aps-label sm:hidden">Nặng từ (kg)</span>
+              <input type="number" inputmode="numeric" min="10" max="250" step="1" data-size-num="weightMin" aria-label="Cân nặng tối thiểu (kg)" class="aps-input aps-touch" value="${s.weightMin ?? ''}" placeholder="kg" />
+            </label>
+            <label class="min-w-0">
+              <span class="aps-label sm:hidden">Nặng đến (kg)</span>
+              <input type="number" inputmode="numeric" min="10" max="250" step="1" data-size-num="weightMax" aria-label="Cân nặng tối đa (kg)" class="aps-input aps-touch" value="${s.weightMax ?? ''}" placeholder="kg" />
+            </label>
+          </div>`,
+          )
+          .join('')
+      : '<p class="text-[11px] text-muted">Chưa có dòng size. Bấm "+ Thêm size" hoặc "+ Tạo nhanh S → 2XL" để nhập chiều cao và cân nặng.</p>';
+
+    const blankChecks = sortedBlanks
+      .map(
+        (b) => `
+        <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rule/70 bg-paper px-2.5 py-1.5 text-xs text-ink">
+          <input type="checkbox" data-price-blank-id="${esc(b.id)}" class="h-4 w-4 shrink-0 accent-emerald-400" ${line.blankIds.includes(b.id) ? 'checked' : ''} />
+          <span class="truncate">${esc(b.nameVi)}</span>
+        </label>`,
+      )
+      .join('');
+
+    return `
+      <div class="aps-item space-y-3 ${line.enabled ? '' : 'is-off'}" data-price-row="${idx}" data-price-id="${esc(line.id)}">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink">
+          <span class="rounded-full border border-rule px-2.5 py-1 text-muted">#${idx + 1}</span>
+          <div class="flex flex-wrap gap-1.5">
+            ${moveBtn('top', '⤒', 'Đưa lên đầu', first)}
+            ${moveBtn('up', '↑', 'Lên 1 dòng', first)}
+            ${moveBtn('down', '↓', 'Xuống 1 dòng', last)}
+            ${moveBtn('bottom', '⤓', 'Đưa xuống cuối', last)}
+          </div>
+          <label class="flex min-h-11 cursor-pointer items-center gap-2 px-1">
+            <input type="checkbox" data-price-field="enabled" class="h-5 w-5 accent-emerald-400" ${line.enabled ? 'checked' : ''} />
+            <span>Đang bật</span>
+          </label>
+          <button type="button" data-price-remove class="aps-btn aps-touch ml-auto text-red-400" aria-label="Xóa dòng ${esc(line.nameVi || `#${idx + 1}`)}">✕ Xóa</button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="min-w-0">
+            <span class="aps-label">Tên dòng áo (Tiếng Việt) *</span>
+            <input type="text" data-price-field="nameVi" class="aps-input aps-touch" value="${esc(line.nameVi)}" placeholder="Vd: Áo thun Oversize 250gsm" />
+          </label>
+          <label class="min-w-0">
+            <span class="aps-label">Tên dòng áo (English)</span>
+            <input type="text" data-price-field="nameEn" class="aps-input aps-touch" value="${esc(line.nameEn)}" placeholder="e.g. Oversize Tee 250gsm" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label class="min-w-0">
+            <span class="aps-label">Giá áo trơn (đ)</span>
+            <input type="number" inputmode="numeric" min="0" step="1000" data-price-num="blankPrice" class="aps-input aps-touch" value="${line.blankPrice ?? ''}" placeholder="Trống = không hiện" />
+          </label>
+          <label class="min-w-0">
+            <span class="aps-label">Áo + in 1 mặt (đ)</span>
+            <input type="number" inputmode="numeric" min="0" step="1000" data-price-num="print1SidePrice" class="aps-input aps-touch" value="${line.print1SidePrice ?? ''}" placeholder="Trống = không hiện" />
+          </label>
+          <label class="min-w-0">
+            <span class="aps-label">Áo + in 2 mặt (đ)</span>
+            <input type="number" inputmode="numeric" min="0" step="1000" data-price-num="print2SidesPrice" class="aps-input aps-touch" value="${line.print2SidesPrice ?? ''}" placeholder="Trống = không hiện" />
+          </label>
+        </div>
+
+        <p data-price-preview class="rounded-lg bg-paper-2/60 px-3 py-2 text-[11px] leading-relaxed text-muted">${esc(priceLineSummaryText(line))}</p>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="min-w-0">
+            <span class="aps-label">Ghi chú cho khách (Tiếng Việt)</span>
+            <input type="text" data-price-field="noteVi" class="aps-input aps-touch" value="${esc(line.noteVi)}" placeholder="Vd: Cotton 100% 250gsm • Giá tham khảo" />
+          </label>
+          <label class="min-w-0">
+            <span class="aps-label">Ghi chú cho khách (English)</span>
+            <input type="text" data-price-field="noteEn" class="aps-input aps-touch" value="${esc(line.noteEn)}" placeholder="e.g. 100% cotton 250gsm • Reference price" />
+          </label>
+        </div>
+
+        <div class="space-y-2 rounded-xl border border-rule/80 bg-paper-2/30 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">🏷️ Giảm theo số lượng</span>
+            <button type="button" data-price-add-tier class="aps-btn aps-touch">+ Thêm mức giảm</button>
+          </div>
+          <div class="space-y-2">${tiersHtml}</div>
+        </div>
+
+        <div class="space-y-2 rounded-xl border border-rule/80 bg-paper-2/30 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">📏 Bảng size (chiều cao &amp; cân nặng)</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-price-add-size class="aps-btn aps-touch">+ Thêm size</button>
+              <button type="button" data-price-fill-sizes class="aps-btn aps-touch">+ Tạo nhanh S → 2XL</button>
+            </div>
+          </div>
+          <div class="space-y-2">${sizesHtml}</div>
+        </div>
+
+        <details class="aps-price-adv rounded-xl border border-rule/80 bg-paper-2/30 px-3 py-1" data-price-adv ${openPriceAdvanced.has(line.id) ? 'open' : ''}>
+          <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-muted">
+            <span class="min-w-0 flex-1">⚙️ Gắn phôi 3D &amp; tùy chọn thêm (mặt thứ 3+, hình lớn)</span>
+            <span data-price-adv-count class="shrink-0 text-[11px] text-accent">${line.blankIds.length ? `(${line.blankIds.length} phôi)` : ''}</span>
+          </summary>
+          <div class="space-y-3 pb-3 pt-2">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label class="min-w-0">
+                <span class="aps-label">Phụ thu mặt thứ 3+ (tay/mũ, đ)</span>
+                <input type="number" inputmode="numeric" min="0" step="1000" data-price-num="extraSidePrice" class="aps-input aps-touch" value="${line.extraSidePrice ?? ''}" placeholder="Không bắt buộc" />
+              </label>
+              <label class="min-w-0">
+                <span class="aps-label">Phụ thu hình lớn (đ/mặt)</span>
+                <input type="number" inputmode="numeric" min="0" step="1000" data-price-num="largePrintSurcharge" class="aps-input aps-touch" value="${line.largePrintSurcharge ?? ''}" placeholder="Không bắt buộc" />
+              </label>
+              <label class="min-w-0">
+                <span class="aps-label">Tính hình lớn từ (cm)</span>
+                <input type="number" inputmode="numeric" min="1" max="100" step="1" data-price-num="largePrintMinWidthCm" class="aps-input aps-touch" value="${line.largePrintMinWidthCm ?? ''}" placeholder="Mặc định 30" />
+              </label>
+            </div>
+            <div class="space-y-2">
+              <p class="text-[11px] font-medium text-muted">Áp dụng dòng giá &amp; bảng size này khi khách chọn phôi 3D:</p>
+              <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">${blankChecks}</div>
+            </div>
+          </div>
+        </details>
+      </div>`;
+  }
+
+  function renderPriceTable() {
+    renderBlankQuickPicker();
+    const countEl = document.getElementById('aps-price-count');
+    const emptyEl = document.getElementById('aps-price-empty');
+    const enabledCount = cfg.priceTable.filter((line) => line.enabled).length;
+    if (countEl) {
+      countEl.textContent = cfg.priceTable.length
+        ? `(${enabledCount}/${cfg.priceTable.length} dòng đang bật)`
+        : '(chưa có dòng nào)';
+    }
+    if (emptyEl) {
+      emptyEl.textContent = cfg.priceTable.length
+        ? ''
+        : 'Bảng giá đang để trống (web không tự bịa giá). Bấm "+ Thêm dòng áo" hoặc chọn phôi có sẵn bên dưới để nhập giá và bảng size thật của shop.';
+    }
+    if (!priceLinesEl) return;
+    const sortedBlanks = sortBlanks(cfg.blanks, cfg);
+    priceLinesEl.innerHTML = cfg.priceTable
+      .map((line, idx) => renderPriceLineCard(line, idx, cfg.priceTable.length, sortedBlanks))
+      .join('');
+  }
+
+  addPriceBtn?.addEventListener('click', () => {
+    cfg.priceTable.push(makeEmptyPriceLine());
+    renderPriceTable();
+    markUnsaved();
+    priceLinesEl?.lastElementChild?.querySelector<HTMLInputElement>('[data-price-field="nameVi"]')?.focus();
+  });
+
+  addPriceFromBlank?.addEventListener('change', () => {
+    const blankId = addPriceFromBlank.value;
+    addPriceFromBlank.value = '';
+    if (!blankId) return;
+    const preset = cfg.blanks.find((b) => b.id === blankId);
+    if (!preset) return;
+    cfg.priceTable.push(makeEmptyPriceLine(preset));
+    renderPriceTable();
+    markUnsaved();
+    priceLinesEl?.lastElementChild?.querySelector<HTMLInputElement>('[data-price-num="blankPrice"]')?.focus();
+  });
+
+  priceLinesEl?.addEventListener('toggle', (ev) => {
+    const details = ev.target as HTMLDetailsElement;
+    if (!details.matches('[data-price-adv]')) return;
+    const id = details.closest<HTMLElement>('[data-price-id]')?.dataset.priceId;
+    if (!id) return;
+    if (details.open) openPriceAdvanced.add(id);
+    else openPriceAdvanced.delete(id);
+  }, true);
+
+  priceLinesEl?.addEventListener('input', (ev) => {
+    const el = ev.target as HTMLInputElement | HTMLSelectElement;
+    const card = el.closest<HTMLElement>('[data-price-row]');
+    if (!card) return;
+    const line = cfg.priceTable[Number(card.dataset.priceRow)];
+    if (!line) return;
+
+    if (el.dataset.priceField) {
+      const key = el.dataset.priceField as 'enabled' | 'nameVi' | 'nameEn' | 'noteVi' | 'noteEn';
+      if (key === 'enabled') {
+        line.enabled = (el as HTMLInputElement).checked;
+        card.classList.toggle('is-off', !line.enabled);
+        const countEl = document.getElementById('aps-price-count');
+        if (countEl) countEl.textContent = `(${cfg.priceTable.filter((x) => x.enabled).length}/${cfg.priceTable.length} dòng đang bật)`;
+      } else {
+        line[key] = el.value;
+      }
+      markUnsaved();
+      return;
+    }
+
+    if (el.dataset.priceNum) {
+      const key = el.dataset.priceNum as
+        | 'blankPrice'
+        | 'print1SidePrice'
+        | 'print2SidesPrice'
+        | 'extraSidePrice'
+        | 'largePrintSurcharge'
+        | 'largePrintMinWidthCm';
+      line[key] = parseDraftNumber(el.value);
+      const preview = card.querySelector<HTMLElement>('[data-price-preview]');
+      if (preview) preview.textContent = priceLineSummaryText(line);
+      markUnsaved();
+      return;
+    }
+
+    if (el.dataset.tierField) {
+      const tierEl = el.closest<HTMLElement>('[data-tier-idx]');
+      const tier = tierEl ? line.bulkDiscounts[Number(tierEl.dataset.tierIdx)] : undefined;
+      if (!tier) return;
+      const key = el.dataset.tierField;
+      if (key === 'type') {
+        tier.type = (el.value === 'amount' ? 'amount' : 'percent') as DiscountType;
+        const valInput = tierEl?.querySelector<HTMLInputElement>('[data-tier-field="value"]');
+        if (valInput) valInput.placeholder = tier.type === 'percent' ? '10' : '20000';
+      } else if (key === 'minQty') {
+        tier.minQty = parseDraftNumber(el.value) ?? 0;
+      } else if (key === 'value') {
+        tier.value = parseDraftNumber(el.value) ?? 0;
+      }
+      const preview = card.querySelector<HTMLElement>('[data-price-preview]');
+      if (preview) preview.textContent = priceLineSummaryText(line);
+      markUnsaved();
+      return;
+    }
+
+    if (el.dataset.sizeField === 'size') {
+      const sizeEl = el.closest<HTMLElement>('[data-size-idx]');
+      const row = sizeEl ? line.sizes[Number(sizeEl.dataset.sizeIdx)] : undefined;
+      if (!row) return;
+      row.size = el.value;
+      markUnsaved();
+      return;
+    }
+
+    if (el.dataset.sizeNum) {
+      const sizeEl = el.closest<HTMLElement>('[data-size-idx]');
+      const row = sizeEl ? line.sizes[Number(sizeEl.dataset.sizeIdx)] : undefined;
+      if (!row) return;
+      const key = el.dataset.sizeNum as 'heightMin' | 'heightMax' | 'weightMin' | 'weightMax';
+      row[key] = parseDraftNumber(el.value);
+      markUnsaved();
+      return;
+    }
+
+    if (el.dataset.priceBlankId) {
+      const blankId = el.dataset.priceBlankId;
+      const checked = (el as HTMLInputElement).checked;
+      line.blankIds = checked
+        ? [...new Set([...line.blankIds, blankId])]
+        : line.blankIds.filter((id) => id !== blankId);
+      const countSpan = card.querySelector<HTMLElement>('[data-price-adv-count]');
+      if (countSpan) countSpan.textContent = line.blankIds.length ? `(${line.blankIds.length} phôi)` : '';
+      markUnsaved();
+    }
+  });
+
+  priceLinesEl?.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!btn) return;
+    const card = btn.closest<HTMLElement>('[data-price-row]');
+    if (!card) return;
+    const idx = Number(card.dataset.priceRow);
+    const line = cfg.priceTable[idx];
+    if (!line) return;
+
+    if (btn.dataset.priceMove) {
+      cfg.priceTable = moveArrayItem(cfg.priceTable, idx, btn.dataset.priceMove as RowMoveDirection);
+      renderPriceTable();
+      markUnsaved();
+      return;
+    }
+
+    if ('priceRemove' in btn.dataset) {
+      const hasData = Boolean(
+        line.nameVi.trim() || hasAnyPrice(line) || line.bulkDiscounts.length || line.sizes.length,
+      );
+      if (hasData && !window.confirm(`Xóa dòng "${line.nameVi.trim() || `#${idx + 1}`}" khỏi bảng giá?`)) return;
+      openPriceAdvanced.delete(line.id);
+      cfg.priceTable.splice(idx, 1);
+      renderPriceTable();
+      markUnsaved();
+      return;
+    }
+
+    if ('priceAddTier' in btn.dataset) {
+      line.bulkDiscounts.push({ minQty: 0, type: 'percent', value: 0 });
+      renderPriceTable();
+      markUnsaved();
+      const updatedCard = priceLinesEl.querySelector<HTMLElement>(`[data-price-row="${idx}"]`);
+      updatedCard?.querySelector<HTMLInputElement>('[data-tier-idx]:last-child [data-tier-field="minQty"]')?.focus();
+      return;
+    }
+
+    if ('priceRemoveTier' in btn.dataset) {
+      const tierIdx = Number(btn.closest<HTMLElement>('[data-tier-idx]')?.dataset.tierIdx);
+      if (Number.isInteger(tierIdx) && tierIdx >= 0) {
+        line.bulkDiscounts.splice(tierIdx, 1);
+        renderPriceTable();
+        markUnsaved();
+      }
+      return;
+    }
+
+    if ('priceAddSize' in btn.dataset) {
+      line.sizes.push({ size: '', heightMin: null, heightMax: null, weightMin: null, weightMax: null });
+      renderPriceTable();
+      markUnsaved();
+      const updatedCard = priceLinesEl.querySelector<HTMLElement>(`[data-price-row="${idx}"]`);
+      updatedCard?.querySelector<HTMLInputElement>('[data-size-idx]:last-child [data-size-field="size"]')?.focus();
+      return;
+    }
+
+    if ('priceFillSizes' in btn.dataset) {
+      const existing = new Set(line.sizes.map((s) => s.size.trim().toUpperCase()));
+      let added = 0;
+      for (const label of COMMON_SIZE_LABELS.slice(0, 5)) {
+        if (existing.has(label)) continue;
+        line.sizes.push({ size: label, heightMin: null, heightMax: null, weightMin: null, weightMax: null });
+        added++;
+      }
+      if (!added) {
+        toast('ℹ️ Dòng này đã có đủ các size S → 2XL.');
+        return;
+      }
+      renderPriceTable();
+      markUnsaved();
+      return;
+    }
+
+    if ('priceRemoveSize' in btn.dataset) {
+      const sizeIdx = Number(btn.closest<HTMLElement>('[data-size-idx]')?.dataset.sizeIdx);
+      if (Number.isInteger(sizeIdx) && sizeIdx >= 0) {
+        line.sizes.splice(sizeIdx, 1);
+        renderPriceTable();
+        markUnsaved();
+      }
+    }
   });
 
   /* ---------- Print library ---------- */
@@ -551,10 +1058,65 @@ export function mountAdminPrintStudio(options: {
     if (cfg.blanks.some((b) => !b.nameVi.trim())) return 'Có mẫu áo phôi chưa đặt tên Tiếng Việt.';
     const links = [cfg.cardPreviewImageUrl, ...cfg.blanks.flatMap((b) => [b.previewImageUrl, b.customGlbUrl])];
     const bad = links.find((url) => url && !/^https:\/\//i.test(url));
-    return bad ? `Link này phải bắt đầu bằng https:// — ${bad}` : '';
+    if (bad) return `Link này phải bắt đầu bằng https:// — ${bad}`;
+
+    for (let i = 0; i < cfg.priceTable.length; i++) {
+      const line = cfg.priceTable[i];
+      const label = line.nameVi.trim() || `Dòng #${i + 1}`;
+      if (!line.nameVi.trim()) return `Bảng giá tham khảo: Dòng #${i + 1} chưa đặt tên Tiếng Việt.`;
+      const moneyFields = [
+        line.blankPrice,
+        line.print1SidePrice,
+        line.print2SidesPrice,
+        line.extraSidePrice,
+        line.largePrintSurcharge,
+      ];
+      if (moneyFields.some((v) => v !== null && v < 0)) {
+        return `Bảng giá "${label}": số tiền không được âm.`;
+      }
+      if (
+        line.largePrintMinWidthCm !== null &&
+        (line.largePrintMinWidthCm < 1 || line.largePrintMinWidthCm > 100)
+      ) {
+        return `Bảng giá "${label}": bề ngang tính hình lớn phải từ 1 đến 100 cm.`;
+      }
+      for (const tier of line.bulkDiscounts) {
+        if (!tier.minQty && !tier.value) continue;
+        if (tier.minQty < 2) return `Bảng giá "${label}": mức giảm theo số lượng phải từ 2 áo trở lên.`;
+        if (tier.value < 1) return `Bảng giá "${label}": giá trị giảm theo số lượng phải lớn hơn 0.`;
+        if (tier.type === 'percent' && tier.value >= 100) {
+          return `Bảng giá "${label}": giảm theo % phải từ 1 đến 99%.`;
+        }
+      }
+      for (const s of line.sizes) {
+        const hasMeasure =
+          s.heightMin !== null || s.heightMax !== null || s.weightMin !== null || s.weightMax !== null;
+        if (!s.size.trim() && !hasMeasure) continue;
+        if (!s.size.trim()) return `Bảng size "${label}": có dòng đã nhập số đo nhưng chưa nhập tên size.`;
+        if (
+          (s.heightMin !== null && (s.heightMin < 50 || s.heightMin > 250)) ||
+          (s.heightMax !== null && (s.heightMax < 50 || s.heightMax > 250))
+        ) {
+          return `Bảng size "${label}" (${s.size.trim()}): chiều cao phải từ 50 đến 250 cm.`;
+        }
+        if (
+          (s.weightMin !== null && (s.weightMin < 10 || s.weightMin > 250)) ||
+          (s.weightMax !== null && (s.weightMax < 10 || s.weightMax > 250))
+        ) {
+          return `Bảng size "${label}" (${s.size.trim()}): cân nặng phải từ 10 đến 250 kg.`;
+        }
+        if (s.heightMin !== null && s.heightMax !== null && s.heightMin > s.heightMax) {
+          return `Bảng size "${label}" (${s.size.trim()}): chiều cao "từ" đang lớn hơn "đến".`;
+        }
+        if (s.weightMin !== null && s.weightMax !== null && s.weightMin > s.weightMax) {
+          return `Bảng size "${label}" (${s.size.trim()}): cân nặng "từ" đang lớn hơn "đến".`;
+        }
+      }
+    }
+    return '';
   }
 
-  saveBtn.addEventListener('click', async () => {
+  async function saveAll() {
     cfg.cardPreviewImageUrl = toPictureUrl(cfg.cardPreviewImageUrl.trim());
     for (const [key, value] of Object.entries(cfg)) if (typeof value === 'string') (cfg as any)[key] = value.trim();
     for (const b of cfg.blanks) {
@@ -566,6 +1128,7 @@ export function mountAdminPrintStudio(options: {
     }
     const problem = findProblem();
     if (problem) return toast(`❌ ${problem}`);
+    cfg.priceTable = sanitizePriceTable(cfg.priceTable);
     if (!cfg.blanks.some((b) => b.enabled && b.id === cfg.defaultBlankId)) cfg.defaultBlankId = cfg.blanks.find((b) => b.enabled)!.id;
 
     setBusy(true);
@@ -574,14 +1137,17 @@ export function mountAdminPrintStudio(options: {
       const res = await api({ action: 'adminSaveCustomPrintStudio', data: { ...toStored(cfg), removedPrints } });
       render(res.customPrintStudio);
       await options.onStored(stored, Boolean(res.edgePublished));
-      toast('✅ Đã lưu Xưởng Hình In & Áo Phôi 3D lên Website!');
+      toast('✅ Đã lưu Xưởng Hình In, Bảng Giá & Áo Phôi 3D lên Website!');
     } catch (err: any) {
       markUnsaved();
       toast(`❌ ${err?.message || 'Chưa lưu được, hãy thử lại.'}`);
     } finally {
       setBusy(false);
     }
-  });
+  }
+
+  saveBtn.addEventListener('click', saveAll);
+  priceSaveBtn?.addEventListener('click', saveAll);
 
   /** Shows the settings of the Sheet; undefined = the Sheet runs a Code.gs without this section. */
   function render(fromSheet: any) {
@@ -595,6 +1161,7 @@ export function mountAdminPrintStudio(options: {
     removedPrints = [];
     renderFields();
     renderBlanks();
+    renderPriceTable();
     renderPrints();
   }
 

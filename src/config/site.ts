@@ -1,4 +1,19 @@
 import { STORE_ZALO_PHONE, STORE_ZALO_URL } from '../utils/store-contact.mjs';
+import type {
+  DiscountType,
+  FitPreference,
+  QuantityDiscountTier,
+  SizeChartRow,
+  StudioPriceLine,
+} from '../utils/studio-size-price';
+
+export type {
+  DiscountType,
+  FitPreference,
+  QuantityDiscountTier,
+  SizeChartRow,
+  StudioPriceLine,
+};
 
 export interface SynonymRule {
   triggers: string[];
@@ -709,6 +724,10 @@ export interface CustomPrintStudioConfig {
   detailPrintSwapEnabled: boolean;
   /** Also show the #1 card on category pages */
   showCardOnCategoryPages: boolean;
+  /** Show height/weight size guide to customers (default false) */
+  showSizeGuide: boolean;
+  /** Show reference price table and estimate to customers (default false) */
+  showPriceEstimate: boolean;
 
   cardBadgeVi: string;
   cardBadgeEn: string;
@@ -746,6 +765,8 @@ export interface CustomPrintStudioConfig {
   pinnedBlanks: string[];
   /** Keyed by print code, e.g. PRINT-051-1 */
   printOverrides: Record<string, PrintOverrideMeta>;
+  /** Reference price and size table per garment line edited in /admin Section 2B (empty by default) */
+  priceTable: StudioPriceLine[];
 }
 
 const ALL_PRINT_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
@@ -1111,6 +1132,8 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   studioPageEnabled: false,
   detailPrintSwapEnabled: false,
   showCardOnCategoryPages: false,
+  showSizeGuide: false,
+  showPriceEstimate: false,
 
   cardBadgeVi: '✨ Tự thiết kế 3D',
   cardBadgeEn: '✨ 3D Custom Studio',
@@ -1142,4 +1165,5 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   blankOrder: [],
   pinnedBlanks: [],
   printOverrides: {},
+  priceTable: [],
 };

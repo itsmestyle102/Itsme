@@ -225,6 +225,78 @@ const textGroups = [
     </div>
   </details>
 
+  <div id="aps-price-section" class="adm-sub adm-bar-rose space-y-4">
+    <div class="adm-sec-bar">
+      <div class="min-w-0 space-y-1">
+        <h3 class="adm-sec-bar-title">
+          💰 <span class="lang-vi">Bảng giá tham khảo</span><span class="lang-en">Reference price guide</span>
+          <span id="aps-price-count" class="ml-1 font-normal text-muted"></span>
+          <AdminTooltip
+            align="left"
+            vi="Gạt công tắc bên dưới rồi bấm Lưu để hiện hoặc ẩn bảng giá và bảng size cho khách. Bảng để trống lúc đầu; dòng chưa nhập giá sẽ không hiện giá với khách."
+            en="Toggle the switches below and click Save to show or hide reference prices and size charts. Rows without prices stay hidden from customers."
+          />
+        </h3>
+        <p class="text-xs text-muted">
+          <span class="lang-vi">Sửa giá từng dòng sản phẩm (áo trơn, in 1 mặt, 2 mặt, giảm theo số lượng) và bảng size theo chiều cao / cân nặng.</span>
+          <span class="lang-en">Edit reference prices per garment line (blank, 1-side, 2-side, bulk discounts) and height/weight size charts.</span>
+        </p>
+      </div>
+      <p id="aps-price-live-badge" class="inline-block rounded-full border px-3 py-1 text-xs font-semibold"></p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-2.5 text-xs">
+        <span class="font-semibold text-ink">
+          <span class="lang-vi">Hiện bảng giá tham khảo cho khách</span>
+          <span class="lang-en">Show reference price guide to customers</span>
+          <AdminTooltip
+            align="left"
+            vi="Chỉ cần gạt ON/OFF rồi bấm Lưu là nút xem bảng giá và giá ước lượng hiện hoặc ẩn với khách. Dòng chưa có giá vẫn tự ẩn."
+            en="Switch ON/OFF and Save to show or hide the reference price button and estimate for customers."
+          />
+        </span>
+        <input type="checkbox" data-aps="showPriceEstimate" class="h-5 w-5 shrink-0 accent-emerald-400" />
+      </label>
+      <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-2.5 text-xs">
+        <span class="font-semibold text-ink">
+          <span class="lang-vi">Hiện bảng chọn size theo cao / nặng cho khách</span>
+          <span class="lang-en">Show height &amp; weight size guide to customers</span>
+          <AdminTooltip
+            align="left"
+            vi="Bật để khách xem bảng size và tự chọn size theo chiều cao, cân nặng cho từng dòng áo."
+            en="Turn on so customers can view size charts and get height/weight recommendations per garment line."
+          />
+        </span>
+        <input type="checkbox" data-aps="showSizeGuide" class="h-5 w-5 shrink-0 accent-emerald-400" />
+      </label>
+    </div>
+
+    <p id="aps-price-empty" class="rounded-xl border border-dashed border-rule bg-paper px-4 py-3 text-xs leading-relaxed text-muted empty:hidden"></p>
+    <div id="aps-price-lines" class="space-y-4"></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rule/60 pt-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="aps-add-price-line" type="button" class="aps-btn aps-touch">
+          + <span class="lang-vi">Thêm dòng áo</span><span class="lang-en">Add garment line</span>
+        </button>
+        <select
+          id="aps-add-price-from-blank"
+          aria-label="Thêm nhanh từ phôi có sẵn"
+          class="aps-input aps-touch w-full sm:w-auto sm:max-w-[16rem]"
+        ></select>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <span data-aps-unsaved class="hidden text-xs font-semibold text-amber-300">
+          <span class="lang-vi">Có thay đổi chưa lưu</span><span class="lang-en">Unsaved changes</span>
+        </span>
+        <button id="aps-price-save" type="button" class="aps-btn aps-main aps-touch">
+          💾 <span class="lang-vi">Lưu bảng giá &amp; Mục 2B</span><span class="lang-en">Save Prices &amp; Section 2B</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <details class="aps-box adm-sub adm-bar-indigo" open>
     <summary class="adm-sec-bar">
       <span class="adm-sec-bar-title">
@@ -300,10 +372,10 @@ const textGroups = [
   </details>
 
   <div class="flex flex-wrap items-center justify-end gap-3 border-t border-rule/60 pt-3">
-    <span id="aps-unsaved" class="hidden text-xs font-semibold text-amber-300">
+    <span id="aps-unsaved" data-aps-unsaved class="hidden text-xs font-semibold text-amber-300">
       <span class="lang-vi">Có thay đổi chưa lưu</span><span class="lang-en">Unsaved changes</span>
     </span>
-    <button id="aps-save" type="button" class="aps-btn aps-main">
+    <button id="aps-save" type="button" class="aps-btn aps-main aps-touch">
       💾 <span class="lang-vi">Lưu Cấu Hình Xưởng Hình In &amp; Áo Phôi 3D</span><span class="lang-en">Save Print Studio Settings</span>
     </button>
   </div>
@@ -394,5 +466,46 @@ const textGroups = [
   }
   .aps .aps-item.is-off .cps-print-pic {
     opacity: 0.35;
+  }
+  .aps .aps-touch {
+    min-height: 2.75rem;
+  }
+  .aps .aps-price-size-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: end;
+  }
+  .aps .aps-price-size-top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+  @media (min-width: 640px) {
+    .aps .aps-price-size-grid {
+      grid-template-columns: 5.5rem repeat(4, minmax(0, 1fr)) 2.75rem;
+      align-items: center;
+    }
+    .aps .aps-price-size-top {
+      display: contents;
+    }
+    .aps .aps-price-size-del {
+      order: 6;
+    }
+  }
+  .aps .aps-price-adv > summary {
+    list-style: none;
+  }
+  .aps .aps-price-adv > summary::-webkit-details-marker {
+    display: none;
+  }
+  .aps .aps-price-adv > summary::before {
+    content: '▸';
+    margin-right: 0.4rem;
+    color: var(--adm-bar-fg, var(--color-accent));
+  }
+  .aps .aps-price-adv[open] > summary::before {
+    content: '▾';
   }
 </style>

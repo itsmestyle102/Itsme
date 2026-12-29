@@ -15,6 +15,7 @@ import { sortBlanks } from './blank-order';
 import { loadImageWithCorsFailover } from './cdn-failover';
 import { getPrintImageCandidates } from './prints';
 import { formatVietnameseInlineHtml } from './readable-copy';
+import { sanitizePriceTable } from './studio-size-price';
 import type { StorageRuntimeConfig } from './url';
 
 export const STUDIO_PATH = '/tu-thiet-ke';
@@ -42,6 +43,9 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
       .map((b) => ({ ...b, zones: b.zones?.length ? b.zones : ALL_ZONES }));
   const blanks = usable(merged.blanks);
   merged.blanks = sortBlanks(blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks), merged);
+  merged.showSizeGuide = live?.showSizeGuide === true;
+  merged.showPriceEstimate = live?.showPriceEstimate === true;
+  merged.priceTable = sanitizePriceTable(live?.priceTable).filter((line) => line.enabled);
   return merged;
 }
 
