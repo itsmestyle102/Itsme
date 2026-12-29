@@ -683,6 +683,9 @@ export type BlankShapeType =
   | 'shirt-long'
   | 'tote-bag';
 
+/** How a custom .glb garment handles fabric color: recolorable by default, or keep the file's own color/texture. */
+export type CustomGlbColorMode = 'recolor' | 'keep-file';
+
 /** A plain cotton garment customers can place prints on in the 3D studio. */
 export interface BlankGarmentPreset {
   /** One of the built-in ids, or a custom id added in /admin */
@@ -696,6 +699,8 @@ export interface BlankGarmentPreset {
   defaultColorHex: string;
   /** Optional .glb model used instead of the built-in shape */
   customGlbUrl?: string;
+  /** Fabric color handling for customGlbUrl: 'recolor' (default) or 'keep-file' */
+  customGlbColorMode?: CustomGlbColorMode;
   previewImageUrl?: string;
   zones: PrintZoneId[];
 }
@@ -760,6 +765,8 @@ export interface CustomPrintStudioConfig {
   realisticBlendStrength: number;
   /** Customers may try a picture from their own device (never uploaded) */
   allowCustomerUploadPreview: boolean;
+  /** Customers may add custom Vietnamese text prints on 2D/3D garments (default false) */
+  allowCustomerTextPrint: boolean;
   /** Local on-device background removal for customer uploads ('off' | 'solid', default 'off') */
   bgRemoveCustomerMode: BgRemoveCustomerMode;
 
@@ -1165,6 +1172,7 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   defaultBlankId: 'oversize-tee',
   realisticBlendStrength: 0.82,
   allowCustomerUploadPreview: true,
+  allowCustomerTextPrint: false,
   bgRemoveCustomerMode: 'off',
 
   blanks: DEFAULT_BLANK_GARMENTS,

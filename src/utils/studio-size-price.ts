@@ -69,6 +69,8 @@ export interface PrintLayerMeasure {
   widthCm?: number | null;
   /** Print width in meters (from 3D PrintLayer3D.width, e.g. 0.28 = 28 cm) */
   widthM?: number | null;
+  /** Layer kind ('graphic' | 'text'); text layers count as prints in reference pricing */
+  kind?: 'graphic' | 'text';
 }
 
 export interface EstimatePriceInput {
@@ -1410,8 +1412,12 @@ export function openSizePriceModal(options: SizePriceModalOptions): SizePriceMod
       const distinctAreas = new Set(
         printLayers.map((p) => (typeof p?.area === 'string' ? p.area.trim().toLowerCase() : '')).filter(Boolean),
       ).size;
+      const hasTextLayer = printLayers.some((p) => p?.kind === 'text');
+      const sidesLabel = hasTextLayer && distinctAreas > 0
+        ? `${formatSidesText(distinctAreas, lang)} (${lang === 'en' ? 'incl. text' : 'gồm chữ\u00A0in'})`
+        : formatSidesText(distinctAreas, lang);
 
-      const metaLine = el('p', 'itsme-sp-subnote', `${lineLabel} • ${formatSidesText(distinctAreas, lang)}`);
+      const metaLine = el('p', 'itsme-sp-subnote', `${lineLabel} • ${sidesLabel}`);
 
       const qtyRow = el('div', 'itsme-sp-qty-row');
       qtyRow.append(el('span', 'itsme-sp-label', lang === 'en' ? 'Quantity:' : 'Số\u00A0lượng:'));

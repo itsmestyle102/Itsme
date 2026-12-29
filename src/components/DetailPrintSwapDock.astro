@@ -81,11 +81,21 @@ const sliders = [
         aria-label="Lọc phong cách / Filter by style"
         class="min-h-10 min-w-0 flex-[1_1_8rem] cursor-pointer rounded-xl border border-rule bg-paper px-2 text-base text-ink focus:border-accent focus:outline-none lg:text-sm"
       ></select>
-      <label id="dps-upload" class="cps-btn hidden min-h-10 flex-[1_1_12rem] justify-center border-dashed px-3 py-1.5 text-center text-xs font-semibold">
+      <button
+        id="dps-text-btn"
+        type="button"
+        aria-expanded="false"
+        class="cps-btn hidden min-h-11 flex-[1_1_9rem] justify-center border-accent/60 px-3 py-1.5 text-center text-xs font-semibold"
+      >
+        <span set:html={t('🔤 Thêm chữ', '🔤 Add text')} />
+      </button>
+      <label id="dps-upload" class="cps-btn hidden min-h-11 flex-[1_1_11rem] justify-center border-dashed px-3 py-1.5 text-center text-xs font-semibold">
         <span set:html={t('📤 Thử ảnh từ máy bạn', '📤 Try your own picture')} />
         <input id="dps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
       </label>
     </div>
+    <div id="dps-text-chips" class="mt-2 hidden flex flex-wrap gap-1.5"></div>
+    <div id="dps-text-editor" class="mt-2 hidden"></div>
     <div id="dps-bg-bar" class="mt-2 hidden"></div>
     <div id="dps-prints" class="dps-strip dps-prints mt-2"></div>
     <p id="dps-empty" class="hidden px-3 py-4 text-center text-sm text-muted"></p>
@@ -93,10 +103,11 @@ const sliders = [
 
   <fieldset id="dps-adjust" class="min-w-0" disabled>
     <div class="flex flex-wrap gap-1.5">
-      <button id="dps-drag" type="button" class="cps-btn px-3 py-2 text-xs font-medium" set:html={t('✋ Kéo hình trên áo', '✋ Drag the print')} />
+      <button id="dps-drag" type="button" class="cps-btn min-h-11 px-3 py-2 text-xs font-medium" set:html={t('✋ Kéo hình trên áo', '✋ Drag the print')} />
+      <button id="dps-edit-text" type="button" class="cps-btn hidden min-h-11 border-accent/60 px-3 py-2 text-xs font-semibold" set:html={t('✏️ Sửa chữ này', '✏️ Edit this text')} />
       {
         spots.map((s) => (
-          <button type="button" data-dps-spot={s.id} class="cps-btn px-3 py-2 text-xs font-medium" set:html={t(s.vi, s.en)} />
+          <button type="button" data-dps-spot={s.id} class="cps-btn min-h-11 px-3 py-2 text-xs font-medium" set:html={t(s.vi, s.en)} />
         ))
       }
     </div>
@@ -277,6 +288,7 @@ const sliders = [
     bilingualHtml,
     fabricPalette,
     isCustomerBgRemoveEnabled,
+    isCustomerTextPrintEnabled,
     isStudioPreview,
     PREVIEW_PARAM,
     resolveStudioConfig,
@@ -294,12 +306,51 @@ const sliders = [
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { hexToRgb, rgbToLab } from '../utils/shirt-recolor-engine';
+  import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
 
   type Spot = 'center' | 'left-chest';
   interface ChosenPrint {
     code: string;
     title: string;
     image: PrintImage;
+    textSpec?: TextPrintSpec;
+    summaryVi?: string;
+    summaryEn?: string;
+  }
+
+  const isTextPrint = (
+    p: ChosenPrint | null | undefined,
+  ): p is ChosenPrint & { textSpec: TextPrintSpec; summaryVi: string; summaryEn: string } => Boolean(p?.textSpec);
+
+  const shortTextTitle = (raw: string) => {
+    const first = String(raw || '')
+      .split('\n')
+      .map((s) => s.trim())
+      .find(Boolean) || '';
+    return first.length > 22 ? `${first.slice(0, 21)}…` : first;
+  };
+
+  function pointInPrintQuad(
+    px: number,
+    py: number,
+    corners: Array<[number, number]>,
+    margin: number,
+  ): boolean {
+    if (corners.length < 4) return false;
+    const [c0, c1, , c3] = corners;
+    const cx = (corners[0][0] + corners[1][0] + corners[2][0] + corners[3][0]) / 4;
+    const cy = (corners[0][1] + corners[1][1] + corners[2][1] + corners[3][1]) / 4;
+    const ux = c1[0] - c0[0];
+    const uy = c1[1] - c0[1];
+    const uLen = Math.hypot(ux, uy) || 1;
+    const vx = c3[0] - c0[0];
+    const vy = c3[1] - c0[1];
+    const vLen = Math.hypot(vx, vy) || 1;
+    const dx = px - cx;
+    const dy = py - cy;
+    const alongU = Math.abs((dx * ux + dy * uy) / uLen);
+    const alongV = Math.abs((dx * vx + dy * vy) / vLen);
+    return alongU <= uLen / 2 + margin && alongV <= vLen / 2 + margin;
   }
 
   const HD_BLANK = { width: 1200, height: 1280 };
@@ -354,7 +405,15 @@ const sliders = [
     let shirtColor: ShirtColorDetail = { hex: '', nameVi: '' };
     let base: CleanShirtBase | null = null;
     let baseKey: unknown[] = [];
-    let drag: { pointer: number; x: number; y: number; from: PrintPlacement2D } | null = null;
+    let drag: { pointer: number; x: number; y: number; from: PrintPlacement2D; moved: boolean } | null = null;
+
+    let textSeq = 0;
+    const savedTexts: ChosenPrint[] = [];
+    let editingTextCode: string | null = null;
+    let textComposerPromise: Promise<typeof import('../utils/text-print-composer')> | null = null;
+    let textEditor: TextPrintEditorHandle | null = null;
+    let studioLinkSeq = 0;
+    const loadTextComposer = () => (textComposerPromise ??= import('../utils/text-print-composer'));
 
     const swapped = () => onBlank || Boolean(print);
     const brushOn = () => document.body.dataset.itsmeBrushActive === 'true';
@@ -505,6 +564,7 @@ const sliders = [
 
     function reset() {
       picks += 1;
+      textEditor?.close();
       onBlank = false;
       garmentChosen = false;
       print = null;
@@ -524,8 +584,12 @@ const sliders = [
       search: $<HTMLInputElement>('dps-search'),
       style: $<HTMLSelectElement>('dps-style'),
       storage: () => liveConfig()?.storage || null,
-      onPick: (item) => void usePrint(item),
+      onPick: (item) => {
+        textEditor?.close();
+        void usePrint(item);
+      },
       onPickOwn: (own) => {
+        textEditor?.close();
         picks += 1;
         void wear(own);
       },
@@ -548,8 +612,166 @@ const sliders = [
       onToast: say,
     });
 
+    function syncTextEditorVisibility() {
+      const editorOpen = Boolean(textEditor?.isOpen());
+      const btn = $('dps-text-btn');
+      setActive(btn, editorOpen);
+      btn.setAttribute('aria-expanded', String(editorOpen));
+      $('dps-prints').classList.toggle('hidden', editorOpen);
+      if (editorOpen) {
+        $('dps-empty').classList.add('hidden');
+      } else {
+        library.render();
+      }
+    }
+
+    function renderTextChips() {
+      const wrap = $('dps-text-chips');
+      if (!savedTexts.length || !isCustomerTextPrintEnabled(cfg)) {
+        wrap.replaceChildren();
+        wrap.classList.add('hidden');
+        return;
+      }
+      const chips = savedTexts.map((entry) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isCurrent = editingTextCode === entry.code || (!editingTextCode && print?.code === entry.code);
+        btn.className = `cps-btn min-h-11 max-w-full px-3 py-1.5 text-left text-xs font-semibold${isCurrent ? ' is-active' : ''}`;
+        btn.textContent = `✏️ "${entry.title}"`;
+        btn.title = isEn() ? 'Tap to edit this text' : 'Bấm để sửa chữ này';
+        btn.addEventListener('click', () => {
+          if (print?.code !== entry.code) {
+            picks += 1;
+            void wear(entry);
+          }
+          void openEditTextEditor(entry);
+        });
+        return btn;
+      });
+      wrap.replaceChildren(...chips);
+      wrap.classList.remove('hidden');
+    }
+
+    async function ensureTextEditor(): Promise<TextPrintEditorHandle> {
+      const mod = await loadTextComposer();
+      if (!textEditor) {
+        textEditor = mod.mountTextPrintEditor({
+          container: $('dps-text-editor'),
+          onApply(composed: ComposedTextPrint, meta) {
+            if (gone) return;
+            const summaryVi = mod.describeText(composed.spec, 'vi');
+            const summaryEn = mod.describeText(composed.spec, 'en');
+            const title = shortTextTitle(composed.spec.text);
+
+            if (meta.isFirstCommit || !editingTextCode) {
+              const code = `TXT-${++textSeq}`;
+              const next: ChosenPrint = {
+                code,
+                title,
+                image: composed.canvas,
+                textSpec: composed.spec,
+                summaryVi,
+                summaryEn,
+              };
+              editingTextCode = code;
+              savedTexts.unshift(next);
+              if (savedTexts.length > 6) savedTexts.length = 6;
+              picks += 1;
+              void wear(next);
+              trackHabit('studio_pick', 'text-print', 'Thêm chữ ở Đổi hình in');
+              return;
+            }
+
+            const existingIdx = savedTexts.findIndex((t) => t.code === editingTextCode);
+            const updated: ChosenPrint = {
+              code: editingTextCode,
+              title,
+              image: composed.canvas,
+              textSpec: composed.spec,
+              summaryVi,
+              summaryEn,
+            };
+            if (existingIdx >= 0) savedTexts[existingIdx] = updated;
+            else savedTexts.unshift(updated);
+
+            if (print && print.code === editingTextCode && base && swapped() && !brushOn()) {
+              print = updated;
+              paintSoon();
+              syncControls();
+              settle();
+            } else {
+              picks += 1;
+              void wear(updated);
+            }
+          },
+          onDelete() {
+            if (!editingTextCode) return;
+            const code = editingTextCode;
+            editingTextCode = null;
+            const idx = savedTexts.findIndex((t) => t.code === code);
+            if (idx >= 0) savedTexts.splice(idx, 1);
+            if (print?.code === code) {
+              print = null;
+              dragWanted = false;
+              void apply();
+            }
+            syncTextEditorVisibility();
+            renderTextChips();
+          },
+          onClose() {
+            editingTextCode = null;
+            syncTextEditorVisibility();
+            syncControls();
+          },
+        });
+      }
+      return textEditor;
+    }
+
+    async function openNewOrActiveTextEditor() {
+      if (!isCustomerTextPrintEnabled(cfg)) return;
+      if (brushOn()) {
+        say(
+          'Đang bật cọ sửa vải — tắt cọ trước khi thêm chữ nhé!',
+          'Fabric brush is active — turn it off first to add text!',
+        );
+        return;
+      }
+      if (textEditor?.isOpen()) {
+        textEditor.close();
+        return;
+      }
+      if (isTextPrint(print)) {
+        await openEditTextEditor(print);
+        return;
+      }
+      const editor = await ensureTextEditor();
+      if (gone) return;
+      editingTextCode = null;
+      editor.open({ mode: 'create', fabricHex: blankHex(), canDelete: true });
+      syncTextEditorVisibility();
+    }
+
+    async function openEditTextEditor(target: ChosenPrint) {
+      if (!isCustomerTextPrintEnabled(cfg) || !isTextPrint(target)) return;
+      if (brushOn()) {
+        say(
+          'Đang bật cọ sửa vải — tắt cọ trước khi sửa chữ nhé!',
+          'Fabric brush is active — turn it off first to edit text!',
+        );
+        return;
+      }
+      const editor = await ensureTextEditor();
+      if (gone) return;
+      editingTextCode = target.code;
+      editor.open({ mode: 'edit', initialSpec: target.textSpec, fabricHex: blankHex(), canDelete: true });
+      syncTextEditorVisibility();
+      syncControls();
+    }
+
     let picks = 0;
     async function usePrint(item: PrintLibraryItem) {
+      textEditor?.close();
       const pick = ++picks;
       try {
         const image = await library.load(item);
@@ -591,7 +813,8 @@ const sliders = [
 
     function syncActivePrint() {
       const open = !dock!.classList.contains('hidden');
-      const code = open && print && !isOwnPicture(print.code) ? normalizePrintCode(print.code) : '';
+      const code =
+        open && print && !isOwnPicture(print.code) && !isTextPrint(print) ? normalizePrintCode(print.code) : '';
       setActiveSwapPrintCode(code);
     }
 
@@ -606,7 +829,13 @@ const sliders = [
       $('dps-blank-box').classList.toggle('hidden', !onBlank);
       dock!.style.setProperty('--cps-fabric', blankHex());
       library.setActive(print ? [print.code] : []);
+      // Text layers are transparent by design and never go through background removal
       bgBar.setTarget(print && isOwnPicture(print.code) ? print.code : null);
+      $('dps-edit-text').classList.toggle(
+        'hidden',
+        !(isTextPrint(print) && isCustomerTextPrintEnabled(cfg) && !brushOn()),
+      );
+      renderTextChips();
 
       $<HTMLFieldSetElement>('dps-adjust').disabled = !print || brushOn();
       $<HTMLButtonElement>('dps-save').disabled = !swapped();
@@ -626,12 +855,26 @@ const sliders = [
       syncActivePrint();
       const colorNote = shirtColor.hex ? '' : photoHex() ? ' cùng màu áo trong ảnh' : ` màu ${nearestColor(blankHex()).nameVi}`;
       const ownStem = print && isOwnPicture(print.code) ? String(print.title || '').replace(/\.[^./\\]+$/, '').trim() : '';
-      const printLabel = !print ? '' : isOwnPicture(print.code) ? ownStem || (isEn() ? 'Own picture' : 'Ảnh riêng') : print.code;
+      const printLabel = !print
+        ? ''
+        : isTextPrint(print)
+          ? isEn()
+            ? `Text "${print.title}"`
+            : `Chữ "${print.title}"`
+          : isOwnPicture(print.code)
+            ? ownStem || (isEn() ? 'Own picture' : 'Ảnh riêng')
+            : print.code;
       const blankLabel = onBlank ? (isEn() ? blank().nameEn || blank().nameVi : blank().nameVi) : '';
       setSelectedPrintSwap(
         swapped()
           ? {
-              code: !print ? '' : isOwnPicture(print.code) ? 'ảnh riêng của mình (gửi kèm)' : print.code,
+              code: !print
+                ? ''
+                : isTextPrint(print)
+                  ? print.summaryVi
+                  : isOwnPicture(print.code)
+                    ? 'ảnh riêng của mình (gửi kèm)'
+                    : print.code,
               title: print?.title || '',
               blankNameVi: onBlank ? blank().nameVi + colorNote : '',
               blankLabel,
@@ -667,21 +910,52 @@ const sliders = [
       syncStage();
     }
 
-    /** The 3D studio opens with the same print, blank and color. */
+    /** The 3D studio opens with the same print (or text layer via #d=), blank and color. */
     function syncStudioLink() {
       const link = $<HTMLAnchorElement>('dps-open-3d');
       const open = cfg.studioPageEnabled || isStudioPreview();
       link.classList.toggle('hidden', !open);
       link.classList.toggle('flex', open);
       const params = new URLSearchParams();
-      if (print && !isOwnPicture(print.code)) params.set('print', print.code);
+      if (print && !isOwnPicture(print.code) && !isTextPrint(print)) params.set('print', print.code);
       const fabric = onBlank ? blankHex() : photoHex();
       const hex = shirtColor.hex || (fabric && nearestColor(fabric).hex);
       if (hex) params.set('color', hex.toLowerCase());
       if (onBlank) params.set('blank', blank().id);
       params.set('from', window.location.pathname + window.location.search);
       if (new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1') params.set(PREVIEW_PARAM, '1');
-      link.href = `${STUDIO_PATH}?${params}`;
+      const baseHref = `${STUDIO_PATH}?${params}`;
+      link.href = baseHref;
+
+      const mySeq = ++studioLinkSeq;
+      if (isTextPrint(print)) {
+        const currentText = print;
+        const targetBlankId = blank().id;
+        const targetHex = hex || blankHex();
+        const targetSpot = spot === 'left-chest' ? 'left-chest' : 'center';
+        const targetWidth = clamp(placement.scale * 0.65, 0.08, 0.48);
+        const targetRot = Math.round(placement.rotationDeg);
+        const targetBlend = placement.blendStrength;
+        void import('../utils/studio-share').then(({ encodeStudioShare }) => {
+          if (gone || mySeq !== studioLinkSeq) return;
+          const res = encodeStudioShare({
+            blankId: targetBlankId,
+            colorHex: targetHex,
+            prints: [
+              {
+                code: currentText.code,
+                text: currentText.textSpec,
+                area: 'front',
+                spot: targetSpot,
+                width: targetWidth,
+                rotationDeg: targetRot,
+                blendStrength: targetBlend,
+              },
+            ],
+          });
+          if (res.withinLimit && res.hash) link.href = `${baseHref}${res.hash}`;
+        });
+      }
     }
 
     const arranger = mountBlankArranger({ list: $('dps-blanks'), render: () => (renderBlanks(), syncControls()) });
@@ -758,6 +1032,10 @@ const sliders = [
       labelEn: 'Fabric blend',
     });
 
+    $('dps-text-btn').addEventListener('click', () => void openNewOrActiveTextEditor());
+    $('dps-edit-text').addEventListener('click', () => {
+      if (isTextPrint(print)) void openEditTextEditor(print);
+    });
     $('dps-drag').addEventListener('click', () => setDragWanted(!dragWanted));
     bindButtonDoubleClickReset(
       $('dps-drag'),
@@ -775,6 +1053,7 @@ const sliders = [
       const file = uploadInput.files?.[0];
       uploadInput.value = '';
       if (!file) return;
+      textEditor?.close();
       const pick = ++picks;
       try {
         const own = await library.addOwn(file);
@@ -800,12 +1079,16 @@ const sliders = [
     zoomTrigger.addEventListener('pointerdown', (ev) => {
       if (!draggable() || drag || ev.button !== 0) return;
       ev.preventDefault();
-      drag = { pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, from: { ...placement } };
+      drag = { pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, from: { ...placement }, moved: false };
       zoomTrigger.setPointerCapture(ev.pointerId);
       paintSoon();
     });
     zoomTrigger.addEventListener('pointermove', (ev) => {
       if (!drag || drag.pointer !== ev.pointerId || !base) return;
+      if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6) {
+        drag.moved = true;
+      }
+      if (!drag.moved) return;
       const px = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
       const { minX, maxX, minY, maxY } = base.bbox;
       spot = null;
@@ -815,7 +1098,19 @@ const sliders = [
     });
     const endDrag = (ev: PointerEvent) => {
       if (drag?.pointer !== ev.pointerId) return;
+      const wasTap = ev.type === 'pointerup' && !drag.moved;
       drag = null;
+      if (wasTap && isTextPrint(print) && isCustomerTextPrintEnabled(cfg) && base) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const cx = ((ev.clientX - rect.left) * canvas.width) / rect.width;
+          const cy = ((ev.clientY - rect.top) * canvas.height) / rect.height;
+          const marginPx = (16 * canvas.width) / rect.width;
+          if (pointInPrintQuad(cx, cy, getPrintCorners(base.bbox, print.image, placement), marginPx)) {
+            void openEditTextEditor(print);
+          }
+        }
+      }
       syncControls();
       paintSoon();
       settle();
@@ -824,9 +1119,17 @@ const sliders = [
     zoomTrigger.addEventListener('pointercancel', endDrag);
 
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape' || ev.isComposing || !draggable()) return;
+      if (ev.key !== 'Escape' || ev.isComposing) return;
       const popups = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer'];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
+      if (textEditor?.isOpen()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        textEditor.close();
+        return;
+      }
+      if (!draggable()) return;
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"])')) return;
       if (el && dock.contains(el)) el.blur();
@@ -844,6 +1147,7 @@ const sliders = [
       openBtn.classList.toggle('is-studio-tab-active', open);
       if (!open) {
         picks += 1;
+        textEditor?.close();
         setDragWanted(false);
         // Only looked around: the page shows its own shirt again
         if (onBlank && !print && !garmentChosen) void reset();
@@ -911,35 +1215,45 @@ const sliders = [
     $('dps-book').addEventListener('click', () => {
       const baseCode = studioRoot!.dataset.code || '';
       const hasOwn = Boolean(print && isOwnPicture(print.code));
+      const hasText = isTextPrint(print);
       const fabricColor = shirtColor.nameVi || (onBlank ? nearestColor(blankHex()).nameVi : '');
       const blankName = onBlank ? blank().nameVi : '';
       const code = onBlank
-        ? print && !hasOwn
-          ? print.code
-          : blankName || baseCode
-        : baseCode || (print && !hasOwn ? print.code : '');
+        ? hasText
+          ? `In chữ • ${blankName || baseCode}`.slice(0, 60)
+          : print && !hasOwn
+            ? print.code
+            : blankName || baseCode
+        : baseCode || (hasText ? 'In chữ' : print && !hasOwn ? print.code : '');
       const name = onBlank
-        ? print && !hasOwn
-          ? blankName
-          : hasOwn
-            ? 'Đổi hình in (Ảnh riêng)'
-            : 'Áo phôi cotton trơn'
-        : '';
+        ? hasText
+          ? blankName || 'Áo phôi in chữ'
+          : print && !hasOwn
+            ? blankName
+            : hasOwn
+              ? 'Đổi hình in (Ảnh riêng)'
+              : 'Áo phôi cotton trơn'
+        : hasText
+          ? 'Đổi sang in chữ'
+          : '';
       const noteParts: string[] = [];
       if (onBlank && blankName) noteParts.push(`Áo phôi: ${blankName}`);
-      if (!onBlank && print && !hasOwn) noteParts.push(`Đổi hình in: ${print.code}`);
+      if (hasText) noteParts.push(print.summaryVi);
+      else if (!onBlank && print && !hasOwn) noteParts.push(`Đổi hình in: ${print.code}`);
+      const joinedNote = noteParts.join(' • ');
       const mainImgEl = mainImg as HTMLImageElement;
       const thumb = onBlank ? '' : mainImgEl.currentSrc || mainImgEl.src || studioRoot!.dataset.imageSrc || '';
 
       (window as any).__ITSME_OPEN_BOOKING__?.({
         place: 'Trang chi tiết',
         pageUrl: window.location.href,
+        note: hasText && joinedNote.length > 200 ? print.summaryVi : '',
         items: [
           {
             code,
             name,
             color: fabricColor,
-            note: noteParts.join(' • '),
+            note: joinedNote,
             thumb,
             hasCustomImage: hasOwn,
             qty: 1,
@@ -982,6 +1296,11 @@ const sliders = [
         if (swapped()) void reset();
         return;
       }
+
+      const textAllowed = isCustomerTextPrintEnabled(cfg);
+      $('dps-text-btn').classList.toggle('hidden', !textAllowed);
+      if (!textAllowed && textEditor?.isOpen()) textEditor.close();
+      renderTextChips();
 
       const parentCode = studioRoot!.dataset.code?.match(/ITSME-\d+/i)?.[0];
       const settings = JSON.stringify([cfg, live?.pinnedDesigns, live?.demotedDesigns, live?.studio, parentCode, studioRoot!.dataset.categories]);
@@ -1028,6 +1347,7 @@ const sliders = [
 
     const onLangChange = () => {
       library.render();
+      textEditor?.refreshLang();
       syncControls();
     };
     window.addEventListener(SHIRT_COLOR_EVENT, onShirtColor);
@@ -1051,6 +1371,7 @@ const sliders = [
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
+        textEditor?.dispose();
         bgBar.dispose();
         library.dispose();
         delete printSwapBridge.swap;

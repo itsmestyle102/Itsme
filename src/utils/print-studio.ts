@@ -6,6 +6,7 @@ import {
   DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG,
   DEFAULT_SHIRT_COLORS,
   type BlankGarmentPreset,
+  type CustomGlbColorMode,
   type CustomPrintStudioConfig,
   type PrintZoneId,
   type ShirtColorOption,
@@ -26,6 +27,33 @@ const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
 const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
 const ALL_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
 
+/** How a custom .glb garment handles fabric colors: recolorable by default. */
+export function normalizeCustomGlbColorMode(raw: unknown): CustomGlbColorMode {
+  return raw === 'keep-file' ? 'keep-file' : 'recolor';
+}
+
+/** Keeps a valid https:// .glb URL untouched (never passed through image rewriting). Invalid or Drive links return ''. */
+export function sanitizeCustomGlbUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const url = raw.trim();
+  if (!url || !/^https:\/\//i.test(url)) return '';
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'drive.google.com' ||
+      host === 'docs.google.com' ||
+      host.endsWith('.googleusercontent.com') ||
+      host === 'googleusercontent.com'
+    ) {
+      return '';
+    }
+    return parsed.pathname.toLowerCase().endsWith('.glb') ? url : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Live settings on top of the defaults. A missing, empty or mistyped value never replaces its default, so switches stay off. */
 export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
   const live = liveConfig?.customPrintStudio;
@@ -40,11 +68,23 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
   const usable = (list: unknown): BlankGarmentPreset[] =>
     (Array.isArray(list) ? list : [])
       .filter((b) => b?.id && b.shapeType && b.enabled !== false)
-      .map((b) => ({ ...b, zones: b.zones?.length ? b.zones : ALL_ZONES }));
+      .map((b) => {
+        const customGlbUrl = sanitizeCustomGlbUrl(b.customGlbUrl);
+        const next: BlankGarmentPreset = { ...b, zones: b.zones?.length ? b.zones : ALL_ZONES };
+        if (customGlbUrl) {
+          next.customGlbUrl = customGlbUrl;
+          next.customGlbColorMode = normalizeCustomGlbColorMode(b.customGlbColorMode);
+        } else {
+          delete next.customGlbUrl;
+          delete next.customGlbColorMode;
+        }
+        return next;
+      });
   const blanks = usable(merged.blanks);
   merged.blanks = sortBlanks(blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks), merged);
   merged.showSizeGuide = live?.showSizeGuide === true;
   merged.showPriceEstimate = live?.showPriceEstimate === true;
+  merged.allowCustomerTextPrint = live?.allowCustomerTextPrint === true;
   merged.bgRemoveCustomerMode = live?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(live?.priceTable).filter((line) => line.enabled);
   return merged;
@@ -70,6 +110,11 @@ export function isStudioPreview(): boolean {
 /** Local background removal for customer uploads: on when set to 'solid' in /admin, or while previewing (?previewStudio=1 / admin). */
 export function isCustomerBgRemoveEnabled(cfg: Pick<CustomPrintStudioConfig, 'bgRemoveCustomerMode'>): boolean {
   return cfg.bgRemoveCustomerMode === 'solid' || isStudioPreview();
+}
+
+/** Customer text printing: on when enabled in /admin, or while previewing (?previewStudio=1 / admin). */
+export function isCustomerTextPrintEnabled(cfg: Pick<CustomPrintStudioConfig, 'allowCustomerTextPrint'>): boolean {
+  return cfg.allowCustomerTextPrint === true || isStudioPreview();
 }
 
 /** Both languages as safe HTML; the page shows the one in use. Vietnamese compound words never break across lines. */

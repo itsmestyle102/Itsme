@@ -7,6 +7,7 @@ import {
   DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG,
   type BlankGarmentPreset,
   type BlankShapeType,
+  type CustomGlbColorMode,
   type CustomPrintStudioConfig,
   type PrintOverrideMeta,
   type StudioPriceLine,
@@ -17,7 +18,17 @@ import type { PrintGraphicItem } from '../types';
 import { BLANK_ORDER_KEY } from './blank-arrange';
 import { blankToolsHtml, moveBlank, sortBlanks, type BlankMove } from './blank-order';
 import { applyMultiCdnToContainer } from './cdn-failover';
+import type { ItsmeGarment3DStudio } from './garment-3d-studio';
+import {
+  checkCustomGlbUrlSyntax,
+  CUSTOM_GLB_RECOMMENDED_BYTES,
+  CustomGlbError,
+  fetchCustomGlb,
+  formatGlbSizeMb,
+  type CustomGlbInspection,
+} from './garment-models';
 import { parsePrintCode } from './print-code.mjs';
+import { fabricPalette, normalizeCustomGlbColorMode } from './print-studio';
 import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from './prints';
 import {
   COMMON_SIZE_LABELS,
@@ -40,6 +51,7 @@ const SWITCHES = [
   'showCardOnCategoryPages',
   'showSizeGuide',
   'showPriceEstimate',
+  'allowCustomerTextPrint',
   'bgRemoveCustomerMode',
 ] as const;
 const CATALOG = printsData as PrintGraphicItem[];
@@ -69,6 +81,7 @@ function toEditable(stored: any): CustomPrintStudioConfig {
   merged.printOverrides ||= {};
   merged.showSizeGuide = stored?.showSizeGuide === true;
   merged.showPriceEstimate = stored?.showPriceEstimate === true;
+  merged.allowCustomerTextPrint = stored?.allowCustomerTextPrint === true;
   merged.bgRemoveCustomerMode = stored?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(stored?.priceTable);
   return merged;
@@ -183,6 +196,25 @@ export function mountAdminPrintStudio(options: {
   let unsaved = false;
   let busy = false;
   const openPriceAdvanced = new Set<string>();
+  const glbFeedback = new Map<string, { kind: 'ok' | 'warn' | 'err'; text: string }>();
+  const verifiedGlbUrls = new Set<string>();
+
+  const isEnLang = () => document.documentElement.dataset.lang === 'en';
+  const formatStatusClass = (kind: 'ok' | 'warn' | 'err') =>
+    kind === 'ok' ? 'text-emerald-300' : kind === 'warn' ? 'text-amber-300' : 'text-red-400';
+
+  function setBlankGlbStatus(
+    card: HTMLElement | null,
+    blankId: string,
+    feedback: { kind: 'ok' | 'warn' | 'err'; text: string } | null,
+  ) {
+    if (feedback) glbFeedback.set(blankId, feedback);
+    else glbFeedback.delete(blankId);
+    const statusEl = card?.querySelector<HTMLElement>('[data-glb-status]');
+    if (!statusEl) return;
+    statusEl.className = `text-[11px] leading-relaxed empty:hidden ${feedback ? formatStatusClass(feedback.kind) : ''}`;
+    statusEl.textContent = feedback ? feedback.text : '';
+  }
 
   const fields = Array.from(
     root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-aps]'),
@@ -221,6 +253,7 @@ export function mountAdminPrintStudio(options: {
       live.galleryCardEnabled && 'Thẻ #1',
       live.studioPageEnabled && 'Trang Xưởng 3D',
       live.detailPrintSwapEnabled && 'Nút đổi hình in',
+      live.allowCustomerTextPrint && 'Thêm chữ lên áo',
       live.bgRemoveCustomerMode === 'solid' && 'Tách nền ảnh khách',
       live.showPriceEstimate && 'Bảng giá tham khảo',
       live.showSizeGuide && 'Bảng size',
@@ -289,9 +322,15 @@ export function mountAdminPrintStudio(options: {
     const sorted = sortBlanks(cfg.blanks, cfg);
     const order = sorted.map((b) => b.id);
     $('aps-blanks').innerHTML = sorted
-      .map(
-        (b, at) => `
-        <div class="aps-item space-y-3 ${b.enabled ? '' : 'is-off'}" data-blank="${cfg.blanks.indexOf(b)}">
+      .map((b, at) => {
+        const idx = cfg.blanks.indexOf(b);
+        const glbUrl = String(b.customGlbUrl || '').trim();
+        const colorMode: CustomGlbColorMode = normalizeCustomGlbColorMode(b.customGlbColorMode);
+        const syntaxErr = glbUrl ? checkCustomGlbUrlSyntax(glbUrl) : null;
+        const status =
+          glbFeedback.get(b.id) || (syntaxErr ? { kind: 'err' as const, text: `⚠️ ${syntaxErr.messageVi}` } : null);
+        return `
+        <div class="aps-item space-y-3 ${b.enabled ? '' : 'is-off'}" data-blank="${idx}">
           <div class="flex items-center gap-2 text-xs font-semibold text-muted"><span class="w-7 shrink-0">#${at + 1}</span>${blankToolsHtml(order, cfg.pinnedBlanks, b.id)}</div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-ink">
             <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" data-key="enabled" class="h-4 w-4 accent-emerald-400" ${b.enabled ? 'checked' : ''} /> Đang bán</label>
@@ -307,24 +346,74 @@ export function mountAdminPrintStudio(options: {
               ([shape, name]) => `<option value="${shape}" ${shape === b.shapeType ? 'selected' : ''}>${esc(name)}</option>`,
             ).join('')}</select></label>
             <label class="min-w-0"><span class="aps-label">Màu vải ban đầu</span><input type="color" data-key="defaultColorHex" class="h-9 w-full cursor-pointer rounded-xl border border-rule bg-transparent" value="${esc(b.defaultColorHex)}" /></label>
-            ${text(b, 'previewImageUrl', 'Link ảnh nhỏ (không bắt buộc)', 'url')}
-            ${text(b, 'customGlbUrl', 'Link file 3D .glb riêng (không bắt buộc)', 'url')}
+            <div class="min-w-0 sm:col-span-2">
+              ${text(b, 'previewImageUrl', 'Link ảnh nhỏ (không bắt buộc)', 'url')}
+            </div>
+            <div class="min-w-0 space-y-2 rounded-xl border border-rule/80 bg-paper-2/40 p-2.5 sm:col-span-2">
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label class="min-w-0 flex-1">
+                  <span class="aps-label">Link file 3D .glb riêng (không bắt buộc)</span>
+                  <input type="url" data-key="customGlbUrl" class="aps-input aps-touch" value="${esc(b.customGlbUrl)}" placeholder="https://img.itsme.style/.../ao-phoi.glb" />
+                </label>
+                <button type="button" data-preview-glb class="aps-btn aps-touch shrink-0 justify-center" ${glbUrl ? '' : 'disabled'}>
+                  👁️ Xem thử
+                </button>
+              </div>
+              <label class="block min-w-0">
+                <span class="aps-label">Màu vải của file 3D riêng (nếu file có màu / ảnh vải sẵn)</span>
+                <select data-key="customGlbColorMode" class="aps-input aps-touch">
+                  <option value="recolor" ${colorMode === 'recolor' ? 'selected' : ''}>🎨 Đổi được màu vải (mặc định)</option>
+                  <option value="keep-file" ${colorMode === 'keep-file' ? 'selected' : ''}>🖼️ Giữ màu của file</option>
+                </select>
+              </label>
+              <p class="text-[11px] leading-relaxed text-muted">
+                Yêu cầu: đuôi <code>.glb</code> • gấu áo chạm đất • mặt trước quay ra trước • dưới 3 MB là tốt nhất (tối đa 8 MB).
+              </p>
+              <p data-glb-status class="text-[11px] leading-relaxed empty:hidden ${status ? formatStatusClass(status.kind) : ''}">${status ? esc(status.text) : ''}</p>
+            </div>
           </div>
-        </div>`,
-      )
+        </div>`;
+      })
       .join('');
   }
 
-  $('aps-blanks').addEventListener('input', (ev) => {
-    const el = ev.target as HTMLInputElement;
-    const card = el.closest<HTMLElement>('[data-blank]')!;
+  function handleBlankFieldChange(ev: Event) {
+    const el = ev.target as HTMLInputElement | HTMLSelectElement;
+    const card = el.closest<HTMLElement>('[data-blank]');
+    if (!card) return;
     const blank = cfg.blanks[Number(card.dataset.blank)];
-    if ('defaultBlank' in el.dataset) cfg.defaultBlankId = blank.id;
-    else (blank as any)[el.dataset.key!] = isCheckbox(el) ? el.checked : el.value;
+    if (!blank) return;
+    if ('defaultBlank' in el.dataset) {
+      cfg.defaultBlankId = blank.id;
+    } else if (el.dataset.key === 'customGlbColorMode') {
+      const mode = normalizeCustomGlbColorMode(el.value);
+      if (mode === 'keep-file') blank.customGlbColorMode = 'keep-file';
+      else delete blank.customGlbColorMode;
+    } else if (el.dataset.key) {
+      (blank as any)[el.dataset.key] = isCheckbox(el) ? (el as HTMLInputElement).checked : el.value;
+    }
+    if (el.dataset.key === 'customGlbUrl') {
+      const trimmed = el.value.trim();
+      const previewBtn = card.querySelector<HTMLButtonElement>('[data-preview-glb]');
+      if (previewBtn) previewBtn.disabled = !trimmed;
+      const syntaxErr = trimmed ? checkCustomGlbUrlSyntax(trimmed) : null;
+      setBlankGlbStatus(card, blank.id, syntaxErr ? { kind: 'err', text: `⚠️ ${syntaxErr.messageVi}` } : null);
+    }
     if (el.dataset.key === 'enabled') renderBlanks();
     markUnsaved();
+  }
+
+  $('aps-blanks').addEventListener('input', handleBlankFieldChange);
+  $('aps-blanks').addEventListener('change', (ev) => {
+    if (ev.target instanceof HTMLSelectElement) handleBlankFieldChange(ev);
   });
   $('aps-blanks').addEventListener('click', (ev) => {
+    const previewBtn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-preview-glb]');
+    if (previewBtn) {
+      const idx = Number(previewBtn.closest<HTMLElement>('[data-blank]')?.dataset.blank);
+      if (Number.isInteger(idx) && idx >= 0) void openGlbPreview(idx);
+      return;
+    }
     const tool = (ev.target as HTMLElement).closest<HTMLElement>('[data-blank-move]');
     if (tool) {
       const { id } = cfg.blanks[Number(tool.closest<HTMLElement>('[data-blank]')!.dataset.blank)];
@@ -336,11 +425,315 @@ export function mountAdminPrintStudio(options: {
     }
     const btn = (ev.target as HTMLElement).closest('[data-remove-blank]');
     if (!btn) return;
-    cfg.blanks.splice(Number(btn.closest<HTMLElement>('[data-blank]')!.dataset.blank), 1);
+    const removedIdx = Number(btn.closest<HTMLElement>('[data-blank]')!.dataset.blank);
+    const removedBlank = cfg.blanks[removedIdx];
+    if (removedBlank) glbFeedback.delete(removedBlank.id);
+    cfg.blanks.splice(removedIdx, 1);
     renderBlanks();
     renderPriceTable();
     markUnsaved();
   });
+
+  /* ---------- Custom 3D .glb preview modal ---------- */
+
+  const glbModal = document.getElementById('aps-glb-preview-modal');
+  const glbTitleEl = document.getElementById('aps-glb-preview-title');
+  const glbUrlEl = document.getElementById('aps-glb-preview-url');
+  const glbStageEl = document.getElementById('aps-glb-preview-stage');
+  const glbLoadingEl = document.getElementById('aps-glb-preview-loading');
+  const glbErrorEl = document.getElementById('aps-glb-preview-error');
+  const glbErrorTextEl = document.getElementById('aps-glb-preview-error-text');
+  const glbMetaEl = document.getElementById('aps-glb-preview-meta');
+  const glbWarningsEl = document.getElementById('aps-glb-preview-warnings');
+  const glbControlsEl = document.getElementById('aps-glb-preview-controls');
+  const glbColorsEl = document.getElementById('aps-glb-preview-colors');
+  const glbColorInput = document.getElementById('aps-glb-color-input') as HTMLInputElement | null;
+  const glbKeepNoteEl = document.getElementById('aps-glb-keep-note');
+  const glbSpinBtn = document.getElementById('aps-glb-view-spin') as HTMLButtonElement | null;
+
+  let previewStudio: ItsmeGarment3DStudio | null = null;
+  let previewBlankIndex: number | null = null;
+  let previewRunSeq = 0;
+  let previewHex = '#f4f5f7';
+  let previewSpin = false;
+
+  const findBlankCard = (idx: number) =>
+    $('aps-blanks').querySelector<HTMLElement>(`[data-blank="${idx}"]`);
+
+  function setPreviewOverlay(state: 'loading' | 'ready' | 'error', errorMessage = '') {
+    glbLoadingEl?.classList.toggle('hidden', state !== 'loading');
+    glbLoadingEl?.classList.toggle('flex', state === 'loading');
+    glbErrorEl?.classList.toggle('hidden', state !== 'error');
+    glbErrorEl?.classList.toggle('flex', state === 'error');
+    if (glbErrorTextEl) glbErrorTextEl.textContent = errorMessage;
+    glbControlsEl?.classList.toggle('hidden', state === 'error');
+  }
+
+  function renderPreviewColors() {
+    if (!glbColorsEl) return;
+    const hexNow = previewHex.toLowerCase();
+    const palette = fabricPalette((window as any).__ITSME_LIVE_CONFIG__);
+    glbColorsEl.innerHTML = palette
+      .map(
+        (c) => `
+      <button type="button" data-aps-glb-hex="${esc(c.hex)}" class="aps-btn aps-touch px-2.5 ${c.hex.toLowerCase() === hexNow ? 'is-on' : ''}">
+        <span class="cps-swatch" style="background-color:${esc(c.hex)}"></span>
+        <span>${esc(isEnLang() ? c.nameEn || c.nameVi : c.nameVi)}</span>
+      </button>`,
+      )
+      .join('');
+    if (glbColorInput) glbColorInput.value = /^#[0-9a-f]{6}$/i.test(previewHex) ? previewHex : '#f4f5f7';
+  }
+
+  function syncPreviewColorModeUi(mode: CustomGlbColorMode) {
+    glbModal?.querySelectorAll<HTMLButtonElement>('[data-aps-glb-mode]').forEach((btn) => {
+      const active = btn.dataset.apsGlbMode === mode;
+      btn.classList.toggle('is-on', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    glbKeepNoteEl?.classList.toggle('hidden', mode !== 'keep-file');
+    glbColorsEl?.classList.toggle('opacity-50', mode === 'keep-file');
+  }
+
+  function renderPreviewInspection(info: CustomGlbInspection | undefined) {
+    if (!glbMetaEl || !glbWarningsEl) return;
+    if (!info) {
+      glbMetaEl.classList.add('hidden');
+      glbMetaEl.classList.remove('flex');
+      glbWarningsEl.classList.add('hidden');
+      return;
+    }
+    const en = isEnLang();
+    const sizeText = formatGlbSizeMb(info.bytes, en ? 'en' : 'vi');
+    const triK = Math.max(1, Math.round(info.triangleCount / 1000));
+    const hasOwnColor = info.hasColorMap || info.hasMaterialColor || info.hasVertexColor;
+    const colorHint = hasOwnColor
+      ? en
+        ? 'File has color/texture — test both modes below'
+        : 'File có sẵn màu/ảnh vải — thử chuyển 2 chế độ bên dưới'
+      : en
+        ? 'Plain mesh — best with Recolorable mode'
+        : 'Phôi trơn — hợp nhất với chế độ Đổi được màu vải';
+    glbMetaEl.innerHTML = [
+      `<span>✅ <strong>${esc(sizeText)}</strong></span>`,
+      `<span>• ${esc(en ? info.compressionLabelEn : info.compressionLabelVi)}</span>`,
+      `<span>• ~${triK}k ${en ? 'triangles' : 'mặt'} (${info.meshCount} mesh)</span>`,
+      `<span>• ${esc(colorHint)}</span>`,
+    ].join('');
+    glbMetaEl.classList.remove('hidden');
+    glbMetaEl.classList.add('flex');
+
+    const warnings = en ? info.warningsEn : info.warningsVi;
+    if (warnings.length) {
+      glbWarningsEl.innerHTML = warnings.map((w) => `<p>⚠️ ${esc(w)}</p>`).join('');
+      glbWarningsEl.classList.remove('hidden');
+    } else {
+      glbWarningsEl.classList.add('hidden');
+      glbWarningsEl.innerHTML = '';
+    }
+  }
+
+  function closeGlbPreview() {
+    previewRunSeq++;
+    previewBlankIndex = null;
+    previewSpin = false;
+    if (glbSpinBtn) {
+      glbSpinBtn.classList.remove('is-on');
+      glbSpinBtn.setAttribute('aria-pressed', 'false');
+    }
+    previewStudio?.dispose();
+    previewStudio = null;
+    if (glbModal) {
+      glbModal.classList.add('hidden');
+      glbModal.classList.remove('flex');
+    }
+  }
+
+  async function openGlbPreview(idx: number) {
+    const blank = cfg.blanks[idx];
+    if (!blank || !glbModal || !glbStageEl) return;
+    const url = String(blank.customGlbUrl || '').trim();
+    if (!url) {
+      toast('⚠️ Hãy dán link file 3D .glb trước khi bấm Xem thử.');
+      return;
+    }
+
+    if (glbModal.parentElement !== document.body) document.body.appendChild(glbModal);
+    previewBlankIndex = idx;
+    const myRun = ++previewRunSeq;
+    const colorMode = normalizeCustomGlbColorMode(blank.customGlbColorMode);
+    previewHex = /^#[0-9a-f]{6}$/i.test(blank.defaultColorHex || '') ? blank.defaultColorHex : '#f4f5f7';
+    previewSpin = false;
+    if (glbSpinBtn) {
+      glbSpinBtn.classList.remove('is-on');
+      glbSpinBtn.setAttribute('aria-pressed', 'false');
+    }
+
+    if (glbTitleEl) {
+      glbTitleEl.textContent = isEnLang()
+        ? `👁️ Preview 3D: ${blank.nameEn || blank.nameVi || blank.id}`
+        : `👁️ Xem thử phôi 3D: ${blank.nameVi || blank.id}`;
+    }
+    if (glbUrlEl) glbUrlEl.textContent = url;
+    renderPreviewInspection(undefined);
+    renderPreviewColors();
+    syncPreviewColorModeUi(colorMode);
+    glbModal.classList.remove('hidden');
+    glbModal.classList.add('flex');
+
+    previewStudio?.dispose();
+    previewStudio = null;
+    glbStageEl.replaceChildren();
+
+    const syntaxErr = checkCustomGlbUrlSyntax(url);
+    if (syntaxErr) {
+      const msg = isEnLang() ? syntaxErr.messageEn : syntaxErr.messageVi;
+      setPreviewOverlay('error', msg);
+      setBlankGlbStatus(findBlankCard(idx), blank.id, { kind: 'err', text: `❌ ${syntaxErr.messageVi}` });
+      return;
+    }
+
+    setPreviewOverlay('loading');
+    try {
+      const { ItsmeGarment3DStudio } = await import('./garment-3d-studio');
+      if (myRun !== previewRunSeq) return;
+      let loadedInfo: CustomGlbInspection | undefined;
+      const studio = new ItsmeGarment3DStudio(glbStageEl, {
+        strictCustomGlb: true,
+        onCustomGlbStatus(status) {
+          if (status.ok && status.inspection) loadedInfo = status.inspection;
+        },
+      });
+      previewStudio = studio;
+      studio.setFabricColor(previewHex);
+      await studio.setBlankType({
+        ...blank,
+        customGlbUrl: url,
+        customGlbColorMode: colorMode,
+      });
+      await studio.init();
+      if (myRun !== previewRunSeq) {
+        studio.dispose();
+        return;
+      }
+      verifiedGlbUrls.add(url);
+      const info = loadedInfo || studio.getCustomGlbInspection() || undefined;
+      setPreviewOverlay('ready');
+      renderPreviewInspection(info);
+      const warnCard = info && info.warningsVi.length > 0;
+      setBlankGlbStatus(
+        findBlankCard(idx),
+        blank.id,
+        info
+          ? warnCard
+            ? {
+                kind: 'warn',
+                text: `⚠️ Đã xem thử OK (${formatGlbSizeMb(info.bytes, 'vi')}) — ${info.warningsVi[0]}`,
+              }
+            : {
+                kind: 'ok',
+                text: `✅ Đã xem thử OK (${formatGlbSizeMb(info.bytes, 'vi')}, ${info.compressionLabelVi}).`,
+              }
+          : { kind: 'ok', text: '✅ Đã xem thử file 3D thành công.' },
+      );
+    } catch (err: any) {
+      if (myRun !== previewRunSeq) return;
+      previewStudio?.dispose();
+      previewStudio = null;
+      const viMsg =
+        err instanceof CustomGlbError
+          ? err.messageVi
+          : 'Không mở được file 3D này (file hỏng, bị chặn CORS hoặc máy chưa hỗ trợ WebGL).';
+      const msg = err instanceof CustomGlbError && isEnLang() ? err.messageEn : viMsg;
+      setPreviewOverlay('error', msg);
+      setBlankGlbStatus(findBlankCard(idx), blank.id, { kind: 'err', text: `❌ ${viMsg}` });
+    }
+  }
+
+  document.getElementById('aps-glb-preview-close')?.addEventListener('click', closeGlbPreview);
+  glbModal?.addEventListener('click', (ev) => {
+    if (ev.target === glbModal) closeGlbPreview();
+  });
+  const onGlbModalKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape' && glbModal && !glbModal.classList.contains('hidden')) {
+      ev.preventDefault();
+      closeGlbPreview();
+    }
+  };
+  window.addEventListener('keydown', onGlbModalKeyDown);
+
+  glbModal?.querySelectorAll<HTMLButtonElement>('[data-aps-glb-mode]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const mode = normalizeCustomGlbColorMode(btn.dataset.apsGlbMode);
+      syncPreviewColorModeUi(mode);
+      if (previewBlankIndex === null) return;
+      const blank = cfg.blanks[previewBlankIndex];
+      if (!blank) return;
+      const prevMode = normalizeCustomGlbColorMode(blank.customGlbColorMode);
+      if (mode === 'keep-file') blank.customGlbColorMode = 'keep-file';
+      else delete blank.customGlbColorMode;
+      const cardSelect = findBlankCard(previewBlankIndex)?.querySelector<HTMLSelectElement>(
+        '[data-key="customGlbColorMode"]',
+      );
+      if (cardSelect) cardSelect.value = mode;
+      if (mode !== prevMode) markUnsaved();
+      if (previewStudio) {
+        try {
+          await previewStudio.setBlankType({
+            ...blank,
+            customGlbUrl: String(blank.customGlbUrl || '').trim(),
+            customGlbColorMode: mode,
+          });
+          previewStudio.setFabricColor(previewHex);
+        } catch (err: any) {
+          if (err instanceof CustomGlbError) toast(`❌ ${err.messageVi}`);
+        }
+      }
+    });
+  });
+
+  glbColorsEl?.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-aps-glb-hex]');
+    if (!btn?.dataset.apsGlbHex) return;
+    previewHex = btn.dataset.apsGlbHex;
+    renderPreviewColors();
+    previewStudio?.setFabricColor(previewHex);
+  });
+  glbColorInput?.addEventListener('input', () => {
+    previewHex = glbColorInput.value;
+    renderPreviewColors();
+    previewStudio?.setFabricColor(previewHex);
+  });
+  document.getElementById('aps-glb-view-front')?.addEventListener('click', () => {
+    previewSpin = false;
+    glbSpinBtn?.classList.remove('is-on');
+    glbSpinBtn?.setAttribute('aria-pressed', 'false');
+    previewStudio?.setAutoSpin(false);
+    previewStudio?.focusArea('front');
+  });
+  document.getElementById('aps-glb-view-back')?.addEventListener('click', () => {
+    previewSpin = false;
+    glbSpinBtn?.classList.remove('is-on');
+    glbSpinBtn?.setAttribute('aria-pressed', 'false');
+    previewStudio?.setAutoSpin(false);
+    previewStudio?.focusArea('back');
+  });
+  glbSpinBtn?.addEventListener('click', () => {
+    previewSpin = !previewSpin;
+    glbSpinBtn.classList.toggle('is-on', previewSpin);
+    glbSpinBtn.setAttribute('aria-pressed', String(previewSpin));
+    previewStudio?.setAutoSpin(previewSpin);
+  });
+
+  document.addEventListener(
+    'astro:before-swap',
+    () => {
+      closeGlbPreview();
+      window.removeEventListener('keydown', onGlbModalKeyDown);
+      if (glbModal?.parentElement === document.body) glbModal.remove();
+    },
+    { once: true },
+  );
   $('aps-add-blank').addEventListener('click', () => {
     cfg.blanks.push({
       ...structuredClone(DEFAULTS.blanks[0]),
@@ -1070,9 +1463,19 @@ export function mountAdminPrintStudio(options: {
     const on = cfg.blanks.filter((b) => b.enabled);
     if (!on.length) return 'Hãy bật ít nhất 1 mẫu áo phôi.';
     if (cfg.blanks.some((b) => !b.nameVi.trim())) return 'Có mẫu áo phôi chưa đặt tên Tiếng Việt.';
-    const links = [cfg.cardPreviewImageUrl, ...cfg.blanks.flatMap((b) => [b.previewImageUrl, b.customGlbUrl])];
-    const bad = links.find((url) => url && !/^https:\/\//i.test(url));
-    if (bad) return `Link này phải bắt đầu bằng https:// — ${bad}`;
+    const pictureLinks = [cfg.cardPreviewImageUrl, ...cfg.blanks.map((b) => b.previewImageUrl)];
+    const bad = pictureLinks.find((url) => url && !/^https:\/\//i.test(url));
+    if (bad) return `Link ảnh này phải bắt đầu bằng https:// — ${bad}`;
+
+    for (let i = 0; i < cfg.blanks.length; i++) {
+      const b = cfg.blanks[i];
+      if (!b.customGlbUrl) continue;
+      const glbErr = checkCustomGlbUrlSyntax(b.customGlbUrl);
+      if (glbErr) {
+        setBlankGlbStatus(findBlankCard(i), b.id, { kind: 'err', text: `❌ ${glbErr.messageVi}` });
+        return `Phôi "${b.nameVi.trim() || b.id}": ${glbErr.messageVi}`;
+      }
+    }
 
     for (let i = 0; i < cfg.priceTable.length; i++) {
       const line = cfg.priceTable[i];
@@ -1134,10 +1537,19 @@ export function mountAdminPrintStudio(options: {
     cfg.cardPreviewImageUrl = toPictureUrl(cfg.cardPreviewImageUrl.trim());
     for (const [key, value] of Object.entries(cfg)) if (typeof value === 'string') (cfg as any)[key] = value.trim();
     for (const b of cfg.blanks) {
-      for (const key of ['previewImageUrl', 'customGlbUrl'] as const) {
-        const url = toPictureUrl((b[key] || '').trim());
-        if (url) b[key] = url;
-        else delete b[key];
+      const previewUrl = toPictureUrl((b.previewImageUrl || '').trim());
+      if (previewUrl) b.previewImageUrl = previewUrl;
+      else delete b.previewImageUrl;
+
+      // Custom 3D .glb URL MUST never go through toPictureUrl() (image rewriter breaks binary 3D files).
+      const glbUrl = (b.customGlbUrl || '').trim();
+      if (glbUrl) {
+        b.customGlbUrl = glbUrl;
+        if (b.customGlbColorMode === 'keep-file') b.customGlbColorMode = 'keep-file';
+        else delete b.customGlbColorMode;
+      } else {
+        delete b.customGlbUrl;
+        delete b.customGlbColorMode;
       }
     }
     const problem = findProblem();
@@ -1145,7 +1557,52 @@ export function mountAdminPrintStudio(options: {
     cfg.priceTable = sanitizePriceTable(cfg.priceTable);
     if (!cfg.blanks.some((b) => b.enabled && b.id === cfg.defaultBlankId)) cfg.defaultBlankId = cfg.blanks.find((b) => b.enabled)!.id;
 
+    // Validate any newly added or edited custom .glb URL (size <= 8 MB, valid binary header, supported compression) before saving.
+    const storedGlbById = new Map<string, string>(
+      (Array.isArray(stored?.blanks) ? stored.blanks : []).map((b: any) => [String(b?.id || ''), String(b?.customGlbUrl || '').trim()]),
+    );
+    const toVerify = cfg.blanks
+      .map((b, idx) => ({ blank: b, idx, url: b.customGlbUrl || '' }))
+      .filter(({ blank, url }) => url && url !== storedGlbById.get(blank.id) && !verifiedGlbUrls.has(url));
+
     setBusy(true);
+    if (toVerify.length) {
+      let currentCheck = toVerify[0];
+      try {
+        for (const item of toVerify) {
+          currentCheck = item;
+          const { blank, idx, url } = item;
+          const { header } = await fetchCustomGlb(url);
+          verifiedGlbUrls.add(url);
+          const warnHeavy = header.bytes > CUSTOM_GLB_RECOMMENDED_BYTES;
+          setBlankGlbStatus(
+            findBlankCard(idx),
+            blank.id,
+            warnHeavy
+              ? {
+                  kind: 'warn',
+                  text: `⚠️ File ${formatGlbSizeMb(header.bytes, 'vi')} (${header.compressionLabelVi}) — vẫn dùng được, nhưng dưới 3 MB sẽ mở nhanh hơn cho khách.`,
+                }
+              : {
+                  kind: 'ok',
+                  text: `✅ File .glb hợp lệ (${formatGlbSizeMb(header.bytes, 'vi')}, ${header.compressionLabelVi}).`,
+                },
+          );
+        }
+      } catch (err: any) {
+        setBusy(false);
+        const msg =
+          err instanceof CustomGlbError
+            ? err.messageVi
+            : 'Không kiểm tra được file 3D .glb này. Hãy bấm "👁️ Xem thử" để kiểm tra trước khi lưu.';
+        if (currentCheck) {
+          setBlankGlbStatus(findBlankCard(currentCheck.idx), currentCheck.blank.id, { kind: 'err', text: `❌ ${msg}` });
+        }
+        toast(`❌ Phôi "${currentCheck.blank.nameVi || currentCheck.blank.id}": ${msg}`);
+        return;
+      }
+    }
+
     markUnsaved(false); // from here on, "unsaved" means typed while this save was on its way
     try {
       const res = await api({ action: 'adminSaveCustomPrintStudio', data: { ...toStored(cfg), removedPrints } });

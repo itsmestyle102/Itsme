@@ -6,15 +6,28 @@
  * so it runs across pockets, seams, sleeves and hood without a gap and never disappears behind another piece.
  * Left and right are the wearer's: the left sleeve is at +X, the front faces +Z. Units are meters.
  */
-import type { BlankGarmentPreset, PrintZoneId } from '../config/site';
-import { GARMENT_MODELS, guessLayout, type FabricKind, type GarmentArea, type GarmentLayout } from './garment-models';
+import type { BlankGarmentPreset, CustomGlbColorMode, PrintZoneId } from '../config/site';
+import {
+  CUSTOM_GLB_RECOMMENDED_BYTES,
+  CustomGlbError,
+  fetchCustomGlb,
+  formatGlbSizeMb,
+  GARMENT_MODELS,
+  guessLayout,
+  type CustomGlbHeaderInfo,
+  type CustomGlbInspection,
+  type FabricKind,
+  type GarmentArea,
+  type GarmentLayout,
+} from './garment-models';
 import type { PrintImage } from './print-fabric-blender';
 
 /** The CDN build of Three.js has no types in this project. */
 type Three = any;
 type Vec3 = [number, number, number];
 
-export type { GarmentArea, PrintZoneId };
+export { CustomGlbError };
+export type { CustomGlbInspection, GarmentArea, PrintZoneId };
 
 export const GARMENT_AREAS: GarmentArea[] = ['front', 'back', 'left-sleeve', 'right-sleeve', 'hood'];
 /** All prints on one garment. Every print needs one of the 16 texture slots a phone has. */
@@ -67,11 +80,23 @@ export interface PrintLayer3D extends PrintLook {
   up: Vec3;
 }
 
+export interface CustomGlbLoadStatus {
+  url: string;
+  ok: boolean;
+  fallbackUsed: boolean;
+  inspection?: CustomGlbInspection;
+  error?: CustomGlbError;
+}
+
 export interface GarmentStudioOptions {
   /** Prints, their position or the selected print changed: refresh buttons and sliders */
   onChange?: () => void;
   /** Default for new prints, see realisticBlendStrength in the studio config */
   blendStrength?: number;
+  /** Admin preview: reject when a custom .glb fails instead of silently falling back to the built-in shape */
+  strictCustomGlb?: boolean;
+  /** Reports custom .glb inspection info or fallback errors */
+  onCustomGlbStatus?: (status: CustomGlbLoadStatus) => void;
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -104,6 +129,43 @@ interface ThreeKit {
   THREE: Three;
   OrbitControls: Three;
   loadGltf: (url: string) => Promise<Three>;
+  parseGltf: (buffer: ArrayBuffer, resourcePath: string, needsDraco: boolean) => Promise<Three>;
+}
+
+const DRACO_DECODER_URLS = [
+  'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/gltf/',
+  'https://unpkg.com/three@0.169.0/examples/jsm/libs/draco/gltf/',
+];
+
+function classifyGltfParseError(err: unknown, usedDraco: boolean): CustomGlbError {
+  if (err instanceof CustomGlbError) return err;
+  const msg = String((err as any)?.message || err || '');
+  if (/KHR_texture_basisu|ktx2|basis/i.test(msg)) {
+    return new CustomGlbError(
+      'unsupported-compression',
+      'File 3D đang dùng nén ảnh KTX2 chưa hỗ trợ. Hãy xuất lại .glb với ảnh PNG, JPG hoặc WebP.',
+      'Unsupported KTX2 texture compression. Re-export the .glb using PNG, JPG or WebP textures.',
+    );
+  }
+  if (/unknown extension|unsupported.*extension|extension.*required/i.test(msg)) {
+    return new CustomGlbError(
+      'unsupported-compression',
+      'File 3D dùng kiểu nén hoặc mở rộng chưa hỗ trợ. Hãy xuất lại .glb chuẩn (không nén, Meshopt hoặc Draco).',
+      'Unsupported .glb compression or extension. Export as standard, Meshopt or Draco .glb.',
+    );
+  }
+  if (usedDraco && /draco|wasm|worker|fetch|network/i.test(msg)) {
+    return new CustomGlbError(
+      'draco-load-failed',
+      'Không giải nén được file Draco (lỗi tải bộ giải mã hoặc dữ liệu Draco bị hỏng). Bạn thử lại hoặc nén file bằng Meshopt.',
+      'Could not decode Draco geometry (decoder failed to load or stream is corrupted). Try again or use Meshopt.',
+    );
+  }
+  return new CustomGlbError(
+    'corrupt-glb',
+    'File 3D .glb bị hỏng hoặc sai cấu trúc bên trong nên không dựng được áo.',
+    'The .glb file is corrupted or malformed and could not be rendered.',
+  );
 }
 
 let threeKit: Promise<ThreeKit> | null = null;
@@ -118,7 +180,42 @@ function loadThree(): Promise<ThreeKit> {
       import(/* @vite-ignore */ addon('libs/meshopt_decoder.module.js')),
     ]);
     const loader = new gltf.GLTFLoader().setMeshoptDecoder(meshopt.MeshoptDecoder);
-    return { THREE, OrbitControls: orbit.OrbitControls, loadGltf: (url) => loader.loadAsync(url) };
+    let dracoLoader: Three = null;
+    let dracoModPromise: Promise<Three> | null = null;
+    const attachDraco = async (decoderBase: string) => {
+      dracoModPromise ??= import(/* @vite-ignore */ addon('loaders/DRACOLoader.js')).catch((err) => {
+        dracoModPromise = null;
+        throw err;
+      });
+      const mod = await dracoModPromise;
+      if (dracoLoader) dracoLoader.dispose?.();
+      dracoLoader = new mod.DRACOLoader();
+      dracoLoader.setDecoderPath(decoderBase);
+      loader.setDRACOLoader(dracoLoader);
+    };
+
+    const parseGltf = async (buffer: ArrayBuffer, resourcePath: string, needsDraco: boolean): Promise<Three> => {
+      if (needsDraco) {
+        let lastErr: unknown;
+        for (let i = 0; i < DRACO_DECODER_URLS.length; i++) {
+          try {
+            if (!dracoLoader || i > 0) await attachDraco(DRACO_DECODER_URLS[i]);
+            const slice = i < DRACO_DECODER_URLS.length - 1 ? buffer.slice(0) : buffer;
+            return await loader.parseAsync(slice, resourcePath);
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw classifyGltfParseError(lastErr, true);
+      }
+      try {
+        return await loader.parseAsync(buffer, resourcePath);
+      } catch (err) {
+        throw classifyGltfParseError(err, false);
+      }
+    };
+
+    return { THREE, OrbitControls: orbit.OrbitControls, loadGltf: (url) => loader.loadAsync(url), parseGltf };
   };
   threeKit ??= from('https://esm.sh/three@0.169.0', (p) => `https://esm.sh/three@0.169.0/examples/jsm/${p}`)
     .catch(() =>
@@ -204,9 +301,37 @@ function createFabricMaps(kind: FabricKind): { normal: HTMLCanvasElement; roughn
 
 type PartKind = 'body' | 'rib' | 'trim';
 
+interface CustomMaterialData {
+  baseColor: [number, number, number];
+  map: Three | null;
+  recolorMap: Three | null;
+  normalMap: Three | null;
+  normalScale: [number, number];
+  roughnessMap: Three | null;
+  roughness: number;
+  metalnessMap: Three | null;
+  metalness: number;
+  aoMap: Three | null;
+  aoMapIntensity: number;
+  alphaTest: number;
+  transparent: boolean;
+  opacity: number;
+  hasVertexColor: boolean;
+  clothUvChannel: number;
+}
+
+interface GarmentPart {
+  kind: PartKind;
+  geometry: Three;
+  customMat?: CustomMaterialData;
+}
+
 interface Garment {
+  isCustom: boolean;
   layout: GarmentLayout;
-  parts: { kind: PartKind; geometry: Three }[];
+  parts: GarmentPart[];
+  ownedTextures: Three[];
+  inspection?: CustomGlbInspection;
   height: number;
   halfWidth: number;
   /** From the armhole to the cuff */
@@ -215,6 +340,76 @@ interface Garment {
   pos: Float32Array;
   normal: Float32Array;
   outside: Float32Array;
+}
+
+/** Extracts neutral grayscale fold/seam shading from a .glb diffuse texture so fabric recoloring keeps depth without color cast. */
+function createRecolorShadingMap(THREE: Three, sourceTex: Three): Three | null {
+  const img = sourceTex?.image;
+  if (!img) return null;
+  const srcW = Number(img.naturalWidth || img.width || 0);
+  const srcH = Number(img.naturalHeight || img.height || 0);
+  if (srcW < 2 || srcH < 2) return null;
+  try {
+    const maxSide = 1024;
+    const ratio = Math.min(1, maxSide / Math.max(srcW, srcH));
+    const w = Math.max(2, Math.round(srcW * ratio));
+    const h = Math.max(2, Math.round(srcH * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+    const frame = ctx.getImageData(0, 0, w, h);
+    const data = frame.data;
+    const hist = new Uint32Array(256);
+    let opaque = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 20) continue;
+      const lum = Math.min(255, Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]));
+      hist[lum]++;
+      opaque++;
+    }
+    if (!opaque) return null;
+
+    const percentile = (target: number) => {
+      let acc = 0;
+      const cut = opaque * target;
+      for (let v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc >= cut) return v;
+      }
+      return 255;
+    };
+    const p88 = percentile(0.88);
+    // Nearly pitch-black textures amplify 8-bit quantization noise if stretched; skip them in recolor mode.
+    if (p88 < 18) return null;
+    const gain = 248 / Math.max(p88, 28);
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      const shade = clamp(Math.round(lum * gain), 72, 255);
+      data[i] = shade;
+      data[i + 1] = shade;
+      data[i + 2] = shade;
+    }
+    ctx.putImageData(frame, 0, 0);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.flipY = sourceTex.flipY;
+    tex.wrapS = sourceTex.wrapS;
+    tex.wrapT = sourceTex.wrapT;
+    if (sourceTex.repeat) tex.repeat.copy(sourceTex.repeat);
+    if (sourceTex.offset) tex.offset.copy(sourceTex.offset);
+    if (sourceTex.center) tex.center.copy(sourceTex.center);
+    tex.rotation = sourceTex.rotation || 0;
+    tex.channel = sourceTex.channel ?? 0;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  } catch {
+    return null;
+  }
 }
 
 /** Distance of the armhole seam from the middle at this height */
@@ -241,17 +436,48 @@ const nearestOn = ([a, b]: [Vec3, Vec3], p: Vec3): Vec3 => {
 };
 
 /** Plain arrays in meters, whatever compression or node transform the file uses. `root` must be an upright garment facing +Z. */
-function readGarment(THREE: Three, root: Three, known: GarmentLayout | null, fabric: FabricKind): Garment {
+function readGarment(
+  THREE: Three,
+  root: Three,
+  known: GarmentLayout | null,
+  fabric: FabricKind,
+  shapeRef?: GarmentLayout,
+  header?: CustomGlbHeaderInfo,
+): Garment {
   root.updateMatrixWorld(true);
   const meshes: Three[] = [];
   root.traverse((node: Three) => {
-    if (node.isMesh && node.geometry.attributes.position) meshes.push(node);
+    if (node.isMesh && node.geometry?.attributes?.position?.count) meshes.push(node);
   });
-  if (!meshes.length) throw new Error('The model has no surface');
+  if (!meshes.length) {
+    throw new CustomGlbError(
+      'empty-mesh',
+      'File 3D không có bề mặt áo nào để hiển thị.',
+      'The 3D file has no garment surface.',
+    );
+  }
 
   // A shop-supplied file may use any unit; the built-in ones are in meters already.
   const box = new THREE.Box3().setFromObject(root);
-  const scale = known ? 1 : 0.72 / (box.max.y - box.min.y || 1);
+  const sizeX = box.max.x - box.min.x;
+  const sizeY = box.max.y - box.min.y;
+  const sizeZ = box.max.z - box.min.z;
+  if (
+    box.isEmpty() ||
+    !Number.isFinite(sizeX) ||
+    !Number.isFinite(sizeY) ||
+    !Number.isFinite(sizeZ) ||
+    sizeY <= 1e-5 ||
+    (sizeX <= 1e-5 && sizeZ <= 1e-5)
+  ) {
+    throw new CustomGlbError(
+      'empty-mesh',
+      'Kích thước áo trong file 3D không hợp lệ (bị dẹt hoặc rỗng).',
+      'The garment geometry in this 3D file has invalid or empty dimensions.',
+    );
+  }
+
+  const scale = known ? 1 : 0.72 / sizeY;
   const place = new THREE.Matrix4()
     .makeScale(scale, scale, scale)
     .multiply(
@@ -260,33 +486,195 @@ function readGarment(THREE: Three, root: Three, known: GarmentLayout | null, fab
         : new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2),
     );
   const height = known ? box.max.y : 0.72;
-  const halfWidth = ((box.max.x - box.min.x) / 2) * scale;
-  const layout = known || guessLayout(height, halfWidth, fabric);
+  const halfWidth = (sizeX / 2) * scale;
+
+  const ownedTextures: Three[] = [];
+  const seenTextures = new Set<Three>();
+  const recolorMapCache = new Map<Three, Three | null>();
+  const trackTex = (tex: Three | null | undefined) => {
+    if (tex && !seenTextures.has(tex)) {
+      seenTextures.add(tex);
+      ownedTextures.push(tex);
+    }
+    return tex || null;
+  };
+
+  let triangleCount = 0;
+  let hasColorMap = false;
+  let hasMaterialColor = false;
+  let hasVertexColor = false;
 
   const parts = meshes.map((mesh) => {
     const matrix = place.clone().multiply(mesh.matrixWorld);
+    const flipped = !known && matrix.determinant() < 0;
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
     const source = mesh.geometry;
     if (!source.attributes.normal) source.computeVertexNormals();
-    const { position, normal, uv, color } = source.attributes;
+    const { position, normal, uv, uv1, color } = source.attributes;
     const count = position.count;
     const pos = new Float32Array(count * 3);
     const nor = new Float32Array(count * 3);
     const cloth = new Float32Array(count * 3); // baked shadow, outside, distance to a stitched edge
-    const uvs = new Float32Array(count * 2);
+    const clothUvs = new Float32Array(count * 2);
+    const hasFileUv = !known && Boolean(uv);
+    const hasFileUv1 = !known && Boolean(uv1);
+    const fileUvs = hasFileUv ? new Float32Array(count * 2) : null;
+    const fileUv1s = hasFileUv1 ? new Float32Array(count * 2) : null;
+    const vertexColors = !known && color ? new Float32Array(count * 3) : null;
+    const customVertLum = vertexColors ? new Float32Array(count) : null;
+
     const v = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
-      v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(pos, i * 3);
-      v.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize().toArray(nor, i * 3);
-      cloth[i * 3] = known && color ? color.getX(i) : 1;
-      cloth[i * 3 + 2] = known && color ? color.getZ(i) : 1;
-      // Built-in models measure UVs in meters of cloth; for others the height and width of the garment do.
-      uvs[i * 2] = known && uv ? uv.getX(i) : pos[i * 3] + pos[i * 3 + 2];
-      uvs[i * 2 + 1] = known && uv ? uv.getY(i) : pos[i * 3 + 1];
+      // For mirrored non-indexed meshes, swap triangle vertices 1 and 2 to keep outward winding.
+      const srcIdx =
+        flipped && !source.index && i - (i % 3) + 2 < count
+          ? i % 3 === 1
+            ? i + 1
+            : i % 3 === 2
+              ? i - 1
+              : i
+          : i;
+
+      v.fromBufferAttribute(position, srcIdx).applyMatrix4(matrix);
+      const px = Number.isFinite(v.x) ? v.x : 0;
+      const py = Number.isFinite(v.y) ? v.y : 0;
+      const pz = Number.isFinite(v.z) ? v.z : 0;
+      pos[i * 3] = px;
+      pos[i * 3 + 1] = py;
+      pos[i * 3 + 2] = pz;
+
+      v.fromBufferAttribute(normal, srcIdx).applyMatrix3(normalMatrix);
+      const nLen = v.length();
+      if (!Number.isFinite(nLen) || nLen < 1e-5) {
+        const radial = Math.hypot(px, pz);
+        nor[i * 3] = radial > 1e-4 ? px / radial : 0;
+        nor[i * 3 + 1] = 0;
+        nor[i * 3 + 2] = radial > 1e-4 ? pz / radial : 1;
+      } else {
+        nor[i * 3] = v.x / nLen;
+        nor[i * 3 + 1] = v.y / nLen;
+        nor[i * 3 + 2] = v.z / nLen;
+      }
+
+      cloth[i * 3] = known && color ? color.getX(srcIdx) : 1;
+      cloth[i * 3 + 2] = known && color ? color.getZ(srcIdx) : 1;
+
+      if (known && uv) {
+        clothUvs[i * 2] = uv.getX(srcIdx);
+        clothUvs[i * 2 + 1] = uv.getY(srcIdx);
+      } else {
+        clothUvs[i * 2] = px + pz;
+        clothUvs[i * 2 + 1] = py;
+      }
+      if (fileUvs && uv) {
+        const u = uv.getX(srcIdx);
+        const w = uv.getY(srcIdx);
+        fileUvs[i * 2] = Number.isFinite(u) ? u : 0;
+        fileUvs[i * 2 + 1] = Number.isFinite(w) ? w : 0;
+      }
+      if (fileUv1s && uv1) {
+        const u = uv1.getX(srcIdx);
+        const w = uv1.getY(srcIdx);
+        fileUv1s[i * 2] = Number.isFinite(u) ? u : 0;
+        fileUv1s[i * 2 + 1] = Number.isFinite(w) ? w : 0;
+      }
+      if (vertexColors && customVertLum && color) {
+        const r = clamp(color.getX(srcIdx), 0, 1);
+        const g = clamp(color.getY(srcIdx), 0, 1);
+        const b = clamp(color.getZ(srcIdx), 0, 1);
+        vertexColors[i * 3] = r;
+        vertexColors[i * 3 + 1] = g;
+        vertexColors[i * 3 + 2] = b;
+        customVertLum[i] = Math.pow(clamp(0.2126 * r + 0.7152 * g + 0.0722 * b, 0, 1), 1 / 2.2);
+        if (Math.max(r, g, b) < 0.94 || Math.max(r, g, b) - Math.min(r, g, b) > 0.06) hasVertexColor = true;
+      }
     }
-    const kind: PartKind = /^(rib|trim)$/.test(mesh.material?.name) ? mesh.material.name : 'body';
-    return { kind, pos, nor, cloth, uvs, index: source.index };
+
+    // Normalize custom vertex-color luminance into vCloth.x for 'recolor' mode so baked AO folds stay without darkening flat colors.
+    if (customVertLum && count > 0) {
+      const sortedLum = Array.from(customVertLum).sort((a, b) => a - b);
+      const p90 = sortedLum[Math.min(count - 1, Math.floor(count * 0.9))];
+      const p10 = sortedLum[Math.floor(count * 0.1)];
+      if (p90 > 0.08 && p90 - p10 > 0.04) {
+        for (let i = 0; i < count; i++) {
+          cloth[i * 3] = clamp(customVertLum[i] / p90, 0.35, 1);
+        }
+      }
+    }
+
+    let indexAttr = source.index;
+    if (flipped && indexAttr) {
+      const arr = new Uint32Array(indexAttr.count);
+      for (let i = 0; i < indexAttr.count; i += 3) {
+        arr[i] = indexAttr.getX(i);
+        arr[i + 1] = indexAttr.getX(i + 2);
+        arr[i + 2] = indexAttr.getX(i + 1);
+      }
+      indexAttr = new THREE.BufferAttribute(arr, 1);
+    }
+    triangleCount += Math.floor((indexAttr ? indexAttr.count : count) / 3);
+
+    const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const matName = String(srcMat?.name || '').toLowerCase();
+    const kind: PartKind = /^(rib|trim)$/.test(matName) ? (matName as PartKind) : 'body';
+
+    let customMat: CustomMaterialData | undefined;
+    if (!known) {
+      const c = srcMat?.color;
+      const baseColor: [number, number, number] = c ? [c.r, c.g, c.b] : [1, 1, 1];
+      if (Math.max(...baseColor) < 0.92 || Math.max(...baseColor) - Math.min(...baseColor) > 0.06) {
+        hasMaterialColor = true;
+      }
+      const map = trackTex(srcMat?.map);
+      let recolorMap: Three | null = null;
+      if (map) {
+        hasColorMap = true;
+        if (!recolorMapCache.has(map)) {
+          recolorMapCache.set(map, trackTex(createRecolorShadingMap(THREE, map)));
+        }
+        recolorMap = recolorMapCache.get(map) || null;
+      }
+      const normalMap = trackTex(srcMat?.normalMap);
+      const roughnessMap = trackTex(srcMat?.roughnessMap);
+      const metalnessMap = trackTex(srcMat?.metalnessMap);
+      const aoMap = trackTex(srcMat?.aoMap);
+      const ns = srcMat?.normalScale;
+      customMat = {
+        baseColor,
+        map,
+        recolorMap,
+        normalMap,
+        normalScale: ns ? [ns.x, ns.y] : [1, 1],
+        roughnessMap,
+        roughness: typeof srcMat?.roughness === 'number' ? srcMat.roughness : 0.9,
+        metalnessMap,
+        metalness: typeof srcMat?.metalness === 'number' ? srcMat.metalness : 0,
+        aoMap,
+        aoMapIntensity: typeof srcMat?.aoMapIntensity === 'number' ? srcMat.aoMapIntensity : 1,
+        alphaTest: typeof srcMat?.alphaTest === 'number' ? srcMat.alphaTest : 0,
+        transparent: Boolean(srcMat?.transparent),
+        opacity: typeof srcMat?.opacity === 'number' ? srcMat.opacity : 1,
+        hasVertexColor: Boolean(vertexColors),
+        clothUvChannel: hasFileUv ? (hasFileUv1 ? 2 : 1) : 0,
+      };
+    }
+
+    return { kind, pos, nor, cloth, clothUvs, fileUvs, fileUv1s, vertexColors, index: indexAttr, customMat };
   });
+
+  const printable = parts.filter((part) => part.kind !== 'trim');
+  const join = (pick: (part: (typeof parts)[number]) => Float32Array) => {
+    const lists = printable.map(pick);
+    const all = new Float32Array(lists.reduce((sum, list) => sum + list.length, 0));
+    let offset = 0;
+    for (const list of lists) {
+      all.set(list, offset);
+      offset += list.length;
+    }
+    return all;
+  };
+  const allPrintablePos = join((part) => part.pos);
+  const layout = known || guessLayout(height, halfWidth, fabric, { positions: allPrintablePos, reference: shapeRef });
 
   // Middle line of each sleeve
   const arm = (side: 1 | -1): [Vec3, Vec3] => {
@@ -311,45 +699,99 @@ function readGarment(THREE: Three, root: Three, known: GarmentLayout | null, fab
   const arms = { 'left-sleeve': arm(1), 'right-sleeve': arm(-1) };
 
   // Inside or outside: the outside faces away from the middle line of its body part.
-  const spine: [Vec3, Vec3] = [[0, 0, 0], [0, layout.seam[1][0], -0.01]];
+  // Custom meshes extend the spine to upper chest and use a gentler threshold so rough folds/scans keep prints intact.
+  const spineTop = known ? layout.seam[1][0] : Math.max(layout.chestTop, layout.backTop, layout.seam[1][0]);
+  const spine: [Vec3, Vec3] = [[0, 0, 0], [0, spineTop, -0.01]];
   const hood: [Vec3, Vec3] = [[0, (layout.hoodFrom || 0) + 0.08, 0], [0, height - 0.14, 0]];
+  const outsideCutoff = known ? -0.12 : -0.35;
+  let totalVerts = 0;
+  let outsideVerts = 0;
   for (const { pos, nor, cloth } of parts) {
     for (let i = 0; i < pos.length; i += 3) {
       const p: Vec3 = [pos[i], pos[i + 1], pos[i + 2]];
       const n: Vec3 = [nor[i], nor[i + 1], nor[i + 2]];
       const area = areaAt(layout, p, n);
       const line = area === 'hood' ? hood : area === 'front' || area === 'back' ? spine : arms[area];
-      cloth[i + 1] = dot(n, unit(minus(p, nearestOn(line, p)))) > -0.12 ? 1 : 0;
+      const isOut = dot(n, unit(minus(p, nearestOn(line, p)))) > outsideCutoff ? 1 : 0;
+      cloth[i + 1] = isOut;
+      totalVerts++;
+      if (isOut) outsideVerts++;
+    }
+  }
+  // Safety net for custom .glb files with inverted vertex normals: let gl_FrontFacing guard the inside so prints never vanish.
+  if (!known && totalVerts > 0 && outsideVerts / totalVerts < 0.2) {
+    for (const { cloth } of parts) {
+      for (let i = 0; i < cloth.length; i += 3) cloth[i + 1] = 1;
     }
   }
 
-  const printable = parts.filter((part) => part.kind !== 'trim');
-  const join = (pick: (part: (typeof parts)[number]) => Float32Array) => {
-    const lists = printable.map(pick);
-    const all = new Float32Array(lists.reduce((sum, list) => sum + list.length, 0));
-    let offset = 0;
-    for (const list of lists) {
-      all.set(list, offset);
-      offset += list.length;
+  let inspection: CustomGlbInspection | undefined;
+  if (!known && header) {
+    const warningsVi: string[] = [];
+    const warningsEn: string[] = [];
+    if (header.bytes > CUSTOM_GLB_RECOMMENDED_BYTES) {
+      warningsVi.push(
+        `File nặng ${formatGlbSizeMb(header.bytes, 'vi')} — dưới 3 MB sẽ mở nhanh hơn cho khách dùng 4G.`,
+      );
+      warningsEn.push(`File is ${formatGlbSizeMb(header.bytes, 'en')} — under 3 MB loads faster on mobile.`);
     }
-    return all;
-  };
+    if (triangleCount > 120_000) {
+      const k = Math.round(triangleCount / 1000);
+      warningsVi.push(`Lưới áo khá dày (${k}k mặt) — điện thoại yếu có thể xoay hơi chậm.`);
+      warningsEn.push(`High polygon count (${k}k triangles) — older phones may rotate slower.`);
+    }
+    if (sizeY < Math.max(sizeX, sizeZ) * 0.45) {
+      warningsVi.push('Áo có vẻ đang nằm ngang thay vì dựng đứng. Hãy kiểm tra góc trong khung xem thử và dựng áo đứng (trục +Y lên trên).');
+      warningsEn.push('The garment appears to be lying flat. Check the preview and orient upright (+Y up).');
+    } else if (sizeZ > sizeX * 1.15) {
+      warningsVi.push('Áo có vẻ đang quay ngang thay vì hướng mặt trước ra trước (+Z). Hãy kiểm tra góc trong khung xem thử.');
+      warningsEn.push('The garment appears turned sideways instead of facing forward (+Z).');
+    }
+    if (Math.abs(box.min.y) > sizeY * 0.15) {
+      warningsVi.push('Gấu áo trong file gốc chưa chạm mặt đất (y = 0) — web đã tự căn lại, nhưng xuất gấu chạm đất sẽ chuẩn nhất.');
+      warningsEn.push('Original hem is not on the floor (y = 0) — auto-aligned on web, though grounding it in the file is best.');
+    }
+    inspection = {
+      ...header,
+      triangleCount,
+      hasColorMap,
+      hasMaterialColor,
+      hasVertexColor,
+      warningsVi,
+      warningsEn,
+    };
+  }
+
   return {
+    isCustom: !known,
     layout,
+    ownedTextures,
+    inspection,
     height,
     halfWidth,
     arms,
-    pos: join((part) => part.pos),
+    pos: allPrintablePos,
     normal: join((part) => part.nor),
     outside: join((part) => part.cloth.filter((_, i) => i % 3 === 1)),
-    parts: parts.map(({ kind, pos, nor, cloth, uvs, index }) => {
+    parts: parts.map(({ kind, pos, nor, cloth, clothUvs, fileUvs, fileUv1s, vertexColors, index, customMat }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      if (fileUvs) {
+        geometry.setAttribute('uv', new THREE.BufferAttribute(fileUvs, 2));
+        if (fileUv1s) {
+          geometry.setAttribute('uv1', new THREE.BufferAttribute(fileUv1s, 2));
+          geometry.setAttribute('uv2', new THREE.BufferAttribute(clothUvs, 2));
+        } else {
+          geometry.setAttribute('uv1', new THREE.BufferAttribute(clothUvs, 2));
+        }
+      } else {
+        geometry.setAttribute('uv', new THREE.BufferAttribute(clothUvs, 2));
+      }
+      if (vertexColors) geometry.setAttribute('color', new THREE.BufferAttribute(vertexColors, 3));
       geometry.setAttribute('cloth', new THREE.BufferAttribute(cloth, 3));
       geometry.setIndex(index);
-      return { kind, geometry };
+      return { kind, geometry, customMat };
     }),
   };
 }
@@ -418,23 +860,35 @@ vec3 layInk(vec3 below, vec3 fabric, sampler2D map, mat4 toPrint, vec4 size, vec
 }
 #endif`;
 
-const shaderInk = (count: number) => /* glsl */ `
+const shaderInk = (count: number, applyClothShade = true) => /* glsl */ `
 float outside = gl_FrontFacing ? smoothstep(0.35, 0.65, vCloth.y) : 0.0;
 vec3 fabric = diffuseColor.rgb;
+#ifdef USE_ROUGHNESSMAP
 float threadGap = clamp((texture2D(roughnessMap, vRoughnessMapUv).g - 0.82) / 0.18, 0.0, 1.0);
+#else
+float threadGap = 0.25;
+#endif
 ${Array.from(
   { length: count },
   (_, i) =>
     `diffuseColor.rgb = layInk(diffuseColor.rgb, fabric, uPrintMap[${i}], uPrintMatrix[${i}], uPrintSize[${i}], uPrintLook[${i}], outside, threadGap);`,
 ).join('\n')}
-// Two lines of thread along a folded edge
+${
+  applyClothShade
+    ? `// Two lines of thread along a folded edge
 float toEdge = vCloth.z * 50.0; // millimeters
 float pixel = max(fwidth(toEdge), 0.05);
 vec2 thread = (1.0 - smoothstep(0.35, 0.35 + pixel, abs(vec2(toEdge) - vec2(19.0, 24.5)))) * min(1.0, 0.9 / pixel);
+#ifdef USE_ROUGHNESSMAP
 float dash = smoothstep(0.2, 0.35, abs(fract((vRoughnessMapUv.x + vRoughnessMapUv.y) * 26.0) - 0.5));
+#else
+float dash = 0.5;
+#endif
 diffuseColor.rgb *= 1.0 - (thread.x + thread.y) * mix(0.16, 0.42, dash) - 0.1 * (1.0 - smoothstep(0.0, 1.5 + pixel, abs(toEdge - 27.0)));
 float shade = smoothstep(0.0, 0.95, vCloth.x);
-diffuseColor.rgb *= mix(0.34, 1.0, shade) * (gl_FrontFacing ? 1.0 : 0.6);`;
+diffuseColor.rgb *= mix(0.34, 1.0, shade) * (gl_FrontFacing ? 1.0 : 0.6);`
+    : `diffuseColor.rgb *= (gl_FrontFacing ? 1.0 : 0.65);`
+}`;
 
 // ==================== STUDIO ====================
 
@@ -474,7 +928,9 @@ export class ItsmeGarment3DStudio {
   private group: Three = null;
   private surfaces: Three[] = [];
   private materials: Three[] = [];
-  private fabricTextures = new Map<FabricKind, { normal: Three; roughness: Three }>();
+  private fabricCanvases = new Map<FabricKind, { normal: HTMLCanvasElement; roughness: HTMLCanvasElement }>();
+  private fabricTextures = new Map<string, { normal: Three; roughness: Three }>();
+  private ownedTextures = new Set<Three>();
   private printTextures = new Map<PrintImage, Three>();
   private printUniforms = {
     uPrintMap: { value: [] as Three[] },
@@ -577,6 +1033,10 @@ export class ItsmeGarment3DStudio {
       normal.dispose();
       roughness.dispose();
     }
+    this.fabricTextures.clear();
+    this.fabricCanvases.clear();
+    for (const texture of this.ownedTextures) texture.dispose();
+    this.ownedTextures.clear();
     this.printTextures.forEach((texture) => texture.dispose());
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -625,6 +1085,16 @@ export class ItsmeGarment3DStudio {
   /** Areas of this garment that take prints */
   getAreas(): GarmentArea[] {
     return this.areas;
+  }
+
+  /** Inspection diagnostics of the active custom .glb, or null when using a built-in garment */
+  getCustomGlbInspection(): CustomGlbInspection | null {
+    return this.garment?.isCustom ? this.garment.inspection || null : null;
+  }
+
+  /** True when the active garment keeps its own .glb colors/textures instead of fabric recoloring */
+  isKeepingFileColor(): boolean {
+    return Boolean(this.garment?.isCustom && this.preset?.customGlbColorMode === 'keep-file');
   }
 
   setFabricColor(hex: string): void {
@@ -853,27 +1323,48 @@ export class ItsmeGarment3DStudio {
     this.scene.add(this.floor);
   }
 
-  private fabricMaps(kind: FabricKind): { normal: Three; roughness: Three } {
+  private fabricMaps(kind: FabricKind, channel = 0): { normal: Three; roughness: Three } {
     const { THREE } = this.kit!;
-    let maps = this.fabricTextures.get(kind);
+    const cacheKey = `${kind}:${channel}`;
+    let maps = this.fabricTextures.get(cacheKey);
     if (!maps) {
-      const canvases = createFabricMaps(kind);
+      let canvases = this.fabricCanvases.get(kind);
+      if (!canvases) {
+        canvases = createFabricMaps(kind);
+        this.fabricCanvases.set(kind, canvases);
+      }
       const toTexture = (canvas: HTMLCanvasElement) => {
         const texture = new THREE.CanvasTexture(canvas);
         texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.setScalar(1 / FABRIC_TILE[kind]);
+        texture.channel = channel;
         texture.anisotropy = 8;
         return texture;
       };
       maps = { normal: toTexture(canvases.normal), roughness: toTexture(canvases.roughness) };
-      this.fabricTextures.set(kind, maps);
+      this.fabricTextures.set(cacheKey, maps);
     }
     return maps;
   }
 
+  private attachPrintShader(material: Three, printable: boolean, applyClothShade: boolean): Three {
+    const count = () => (printable ? this.prints.length : 0);
+    material.customProgramCacheKey = () => `itsme-cloth-${count()}-${applyClothShade ? 1 : 0}`;
+    material.onBeforeCompile = (shader: Three) => {
+      if (printable) Object.assign(shader.uniforms, this.printUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${SHADER_VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${SHADER_VERTEX_BODY}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#define PRINT_COUNT ${count()}\n#include <common>${SHADER_FRAGMENT_HEAD}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>${shaderInk(count(), applyClothShade)}`);
+    };
+    return material;
+  }
+
   private createFabricMaterial(kind: FabricKind, printable: boolean): Three {
     const { THREE } = this.kit!;
-    const maps = this.fabricMaps(kind);
+    const maps = this.fabricMaps(kind, 0);
     const depth = kind === 'rib' ? 0.8 : 0.34;
     const material = new THREE.MeshPhysicalMaterial({
       side: THREE.DoubleSide,
@@ -885,29 +1376,71 @@ export class ItsmeGarment3DStudio {
       sheen: 1,
       sheenRoughness: 0.8,
     });
-    const count = () => (printable ? this.prints.length : 0);
-    material.customProgramCacheKey = () => `itsme-cloth-${count()}`;
-    material.onBeforeCompile = (shader: Three) => {
-      if (printable) Object.assign(shader.uniforms, this.printUniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${SHADER_VERTEX_HEAD}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>${SHADER_VERTEX_BODY}`);
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#define PRINT_COUNT ${count()}\n#include <common>${SHADER_FRAGMENT_HEAD}`)
-        .replace('#include <map_fragment>', `#include <map_fragment>${shaderInk(count())}`);
+    return this.attachPrintShader(material, printable, true);
+  }
+
+  private createCustomFabricMaterial(
+    kind: FabricKind,
+    printable: boolean,
+    customMat: CustomMaterialData,
+    colorMode: CustomGlbColorMode,
+  ): Three {
+    const { THREE } = this.kit!;
+    const fallbackMaps = this.fabricMaps(kind, customMat.clothUvChannel);
+    const keepFile = colorMode === 'keep-file';
+    const depth = kind === 'rib' ? 0.8 : 0.34;
+
+    const params: Record<string, any> = {
+      side: THREE.DoubleSide,
+      normalMap: customMat.normalMap || fallbackMaps.normal,
+      normalScale: customMat.normalMap
+        ? new THREE.Vector2(customMat.normalScale[0], customMat.normalScale[1])
+        : new THREE.Vector2(keepFile ? 0.16 : depth, keepFile ? 0.16 : depth),
+      roughnessMap: customMat.roughnessMap || fallbackMaps.roughness,
+      roughness: keepFile
+        ? customMat.roughness
+        : customMat.roughnessMap
+          ? Math.max(0.85, customMat.roughness)
+          : 1,
+      metalness: keepFile ? customMat.metalness : 0,
+      specularIntensity: 0.3,
+      sheen: keepFile ? (customMat.metalness > 0.3 ? 0 : 0.45) : 1,
+      sheenRoughness: 0.8,
+      alphaTest: customMat.alphaTest,
+      transparent: customMat.transparent,
+      opacity: customMat.opacity,
     };
-    return material;
+
+    if (customMat.aoMap) {
+      params.aoMap = customMat.aoMap;
+      params.aoMapIntensity = customMat.aoMapIntensity;
+    }
+
+    if (keepFile) {
+      params.color = new THREE.Color().setRGB(...customMat.baseColor);
+      if (customMat.map) params.map = customMat.map;
+      if (customMat.metalnessMap) params.metalnessMap = customMat.metalnessMap;
+      if (customMat.hasVertexColor) params.vertexColors = true;
+    } else if (customMat.recolorMap) {
+      params.map = customMat.recolorMap;
+    }
+
+    const material = new THREE.MeshPhysicalMaterial(params);
+    material.userData.keepFileColor = keepFile;
+    if (keepFile) material.userData.baseColor = new THREE.Color().setRGB(...customMat.baseColor);
+    return this.attachPrintShader(material, printable, !keepFile);
   }
 
   private async buildGarment(): Promise<void> {
     const shape = this.preset?.shapeType || 'oversize-tee';
     const info = GARMENT_MODELS[shape] || GARMENT_MODELS['oversize-tee'];
     const customUrl = this.preset?.customGlbUrl?.trim();
-    const key = customUrl || info.url;
+    const colorMode: CustomGlbColorMode = this.preset?.customGlbColorMode === 'keep-file' ? 'keep-file' : 'recolor';
+    const key = customUrl ? `${customUrl}::${shape}::${colorMode}` : info.url;
     const version = ++this.buildVersion;
     if (key === this.garmentKey) return;
 
-    const load = (url: string, layout: GarmentLayout | null): Promise<Garment> => {
+    const loadBuiltin = (url: string, layout: GarmentLayout): Promise<Garment> => {
       let garment = this.garments.get(url);
       if (!garment) {
         const { THREE, loadGltf } = this.kit!;
@@ -919,13 +1452,66 @@ export class ItsmeGarment3DStudio {
       }
       return garment;
     };
-    const garment = await (customUrl
-      ? load(customUrl, null).catch((err) => {
-          console.warn('[garment-3d] custom model failed, using the built-in one', err);
-          return load(info.url, info);
-        })
-      : load(info.url, info));
+
+    const loadCustom = (url: string): Promise<Garment> => {
+      const cacheKey = `${url}::${shape}`;
+      let garment = this.garments.get(cacheKey);
+      if (!garment) {
+        const { THREE, parseGltf } = this.kit!;
+        garment = fetchCustomGlb(url).then(async ({ buffer, header }) => {
+          const basePath = url.startsWith('blob:') ? '' : url.slice(0, url.lastIndexOf('/') + 1);
+          const gltf = await parseGltf(buffer, basePath, header.usesDraco);
+          const parsed = readGarment(THREE, gltf.scene, null, info.fabric, info, header);
+          if (this.disposed) {
+            for (const tex of parsed.ownedTextures) tex.dispose();
+          } else {
+            for (const tex of parsed.ownedTextures) this.ownedTextures.add(tex);
+          }
+          return parsed;
+        });
+        garment.catch(() => this.garments.delete(cacheKey));
+        this.garments.set(cacheKey, garment);
+      }
+      return garment;
+    };
+
+    let garment: Garment;
+    let fallbackUsed = false;
+    let customErr: CustomGlbError | undefined;
+    if (customUrl) {
+      try {
+        garment = await loadCustom(customUrl);
+      } catch (rawErr) {
+        customErr =
+          rawErr instanceof CustomGlbError
+            ? rawErr
+            : new CustomGlbError(
+                'corrupt-glb',
+                'Không mở được file 3D riêng này. Hãy kiểm tra lại link hoặc file .glb.',
+                'Could not open this custom 3D file. Please check the .glb link or file.',
+              );
+        if (this.options.strictCustomGlb) {
+          if (!this.disposed && version === this.buildVersion) {
+            this.options.onCustomGlbStatus?.({ url: customUrl, ok: false, fallbackUsed: false, error: customErr });
+          }
+          throw customErr;
+        }
+        console.warn('[garment-3d] custom model failed, using the built-in one:', customErr.messageVi, rawErr);
+        fallbackUsed = true;
+        garment = await loadBuiltin(info.url, info);
+      }
+    } else {
+      garment = await loadBuiltin(info.url, info);
+    }
     if (this.disposed || version !== this.buildVersion) return;
+
+    if (customUrl) {
+      this.options.onCustomGlbStatus?.(
+        fallbackUsed
+          ? { url: customUrl, ok: false, fallbackUsed: true, error: customErr }
+          : { url: customUrl, ok: true, fallbackUsed: false, inspection: garment.inspection },
+      );
+    }
 
     const old = this.garment;
     this.clearGarment();
@@ -933,9 +1519,12 @@ export class ItsmeGarment3DStudio {
     this.garmentKey = key;
     const { THREE } = this.kit!;
     this.group = new THREE.Group();
-    for (const { kind, geometry } of garment.parts) {
+    for (const { kind, geometry, customMat } of garment.parts) {
       const fabric: FabricKind = kind === 'body' ? garment.layout.fabric : 'rib';
-      const material = this.createFabricMaterial(fabric, kind !== 'trim');
+      const material =
+        garment.isCustom && customMat
+          ? this.createCustomFabricMaterial(fabric, kind !== 'trim', customMat, colorMode)
+          : this.createFabricMaterial(fabric, kind !== 'trim');
       material.userData.tone = kind === 'trim' ? 0.88 : 1; // buttons and cords stand out a little
       this.materials.push(material);
       const mesh = new THREE.Mesh(geometry, material);
@@ -951,7 +1540,7 @@ export class ItsmeGarment3DStudio {
     this.prints = this.prints.filter((layer) => this.areas.includes(layer.area));
     if (this.selected && !this.prints.includes(this.selected)) this.selected = null;
     for (const layer of this.prints) this.carryOver(layer, old);
-    if (old) {
+    if (old && old !== garment) {
       this.controls.maxDistance = this.fitDistance() * 1.7;
       this.placeCamera(this.viewOf(this.selected?.area || 'front'));
     }
@@ -978,6 +1567,11 @@ export class ItsmeGarment3DStudio {
     const { THREE } = this.kit;
     const fabric = new THREE.Color(this.fabricHex);
     for (const material of this.materials) {
+      if (material.userData.keepFileColor) {
+        if (material.userData.baseColor) material.color.copy(material.userData.baseColor);
+        material.sheenColor.setRGB(0.09, 0.09, 0.09);
+        continue;
+      }
       // Even black cotton reflects some light; without it the folds of a black garment disappear.
       material.color.copy(fabric).lerp(new THREE.Color(0xffffff), 0.018).multiplyScalar(material.userData.tone);
       material.sheenColor.copy(fabric).multiplyScalar(0.05).addScalar(0.07);
@@ -1007,7 +1601,7 @@ export class ItsmeGarment3DStudio {
 
   private firstHit(): { point: Vec3; facing: Vec3 } | null {
     const hit = this.raycaster.intersectObjects(this.surfaces, false)[0];
-    if (!hit) return null;
+    if (!hit?.face?.normal) return null;
     let facing = hit.face.normal.toArray() as Vec3;
     const { x, y, z } = this.raycaster.ray.direction;
     if (dot(facing, [x, y, z]) > 0) facing = [-facing[0], -facing[1], -facing[2]];
@@ -1022,17 +1616,31 @@ export class ItsmeGarment3DStudio {
 
   /** Aligns the print with the cloth around it: single wrinkles must not tilt it. */
   private settle(layer: PrintLayer3D): void {
-    const { pos, normal, outside, layout } = this.garment!;
+    const { pos, normal, outside, layout, isCustom } = this.garment!;
     const { point, facing } = layer;
     const radius = clamp(layer.width * 0.35, 0.02, 0.09);
     const limit = (radius * 2) ** 2;
     let sum: Vec3 = [facing[0] * 0.01, facing[1] * 0.01, facing[2] * 0.01];
+    let matches = 0;
     for (let i = 0; i < pos.length; i += 3) {
       if (!outside[i / 3]) continue;
       const d2 = (pos[i] - point[0]) ** 2 + (pos[i + 1] - point[1]) ** 2 + (pos[i + 2] - point[2]) ** 2;
       if (d2 > limit) continue;
       const n: Vec3 = [normal[i], normal[i + 1], normal[i + 2]];
-      if (dot(n, facing) > 0.1) sum = plus(sum, n, Math.exp(-d2 / radius ** 2));
+      if (dot(n, facing) > 0.1) {
+        sum = plus(sum, n, Math.exp(-d2 / radius ** 2));
+        matches++;
+      }
+    }
+    // Rough scanned/custom meshes may hit a steep wrinkle triangle; fall back to wider neighborhood averaging.
+    if (isCustom && matches === 0) {
+      for (let i = 0; i < pos.length; i += 3) {
+        if (!outside[i / 3]) continue;
+        const d2 = (pos[i] - point[0]) ** 2 + (pos[i + 1] - point[1]) ** 2 + (pos[i + 2] - point[2]) ** 2;
+        if (d2 > limit) continue;
+        const n: Vec3 = [normal[i], normal[i + 1], normal[i + 2]];
+        if (dot(n, facing) > -0.25) sum = plus(sum, n, Math.exp(-d2 / radius ** 2));
+      }
     }
     layer.normal = unit(sum);
     layer.area = areaAt(layout, point, layer.normal);
@@ -1074,7 +1682,24 @@ export class ItsmeGarment3DStudio {
     const back = layer.area === 'back';
     const [chestWidth, chestHeight] = layout.chest;
     let hit: { point: Vec3; facing: Vec3 } | null = null;
-    const onBody = (x: number, y: number, side = back ? -1 : 1) => this.hitCloth([x, y, side], [0, 0, -side]);
+    const onBody = (x: number, y: number, side = back ? -1 : 1) => {
+      const direct = this.hitCloth([x, y, side], [0, 0, -side]);
+      if (direct || !this.garment!.isCustom) return direct;
+      // Custom .glb files may have a V-neck, open placket or tiny hole at center: try nearby offsets.
+      for (const [dx, dy] of [
+        [0, -0.04],
+        [0, 0.04],
+        [0.035, 0],
+        [-0.035, 0],
+        [0, -0.08],
+        [0.06, -0.04],
+        [-0.06, -0.04],
+      ]) {
+        const nearby = this.hitCloth([x + dx, y + dy, side], [0, 0, -side]);
+        if (nearby) return nearby;
+      }
+      return null;
+    };
 
     if (spot === 'center') {
       const size = fit(chestWidth, back ? Math.max(chestHeight, 0.33) : chestHeight);

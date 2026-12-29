@@ -5,8 +5,10 @@
  * - Zero runtime imports so `node --test` runs directly and storefront pages add 0 B until used.
  * - Own/personal pictures (`OWN-*`) are NEVER encoded into share links; callers receive `skippedOwnCount`
  *   to remind customers to attach their personal image when sharing.
- * - All link payloads are treated as untrusted input: strict type checks, finite numeric bounds,
- *   length caps, catalog-only blank/print whitelists, and zero raw HTML injection.
+ * - Text layers (`text`) ARE encoded compactly and strictly validated (type checks, fixed font
+ *   whitelist, length/line caps, hex colors, numeric bounds) for canvas-only rendering.
+ * - Oversized links return empty `encoded`/`hash`/`url` with `withinLimit: false` so broken links
+ *   are never produced. Old `#d=` links without text layers remain 100% backwards-compatible.
  */
 
 export type ShareGarmentArea = 'front' | 'back' | 'left-sleeve' | 'right-sleeve' | 'hood';
@@ -26,10 +28,36 @@ export type SharePrintSpot =
   | 'hood-right'
   | 'hood-back';
 
+export type ShareTextFontId =
+  | 'be-vietnam'
+  | 'anton'
+  | 'oswald'
+  | 'paytone'
+  | 'quicksand'
+  | 'playfair'
+  | 'dancing'
+  | 'pacifico'
+  | 'lobster'
+  | 'space-mono';
+
+export type ShareTextAlign = 'center' | 'left' | 'right';
+
+export interface ShareTextSpec {
+  text: string;
+  fontId: ShareTextFontId;
+  color: string;
+  outlineColor: string;
+  outlineWidth: number;
+  curve: number;
+  align: ShareTextAlign;
+}
+
 export type ShareVec3 = [number, number, number];
 
 export interface StudioSharePrintInput {
   code: string;
+  /** Present when this layer is a customer text print instead of a catalog print */
+  text?: Readonly<ShareTextSpec> | null;
   area: ShareGarmentArea;
   spot?: SharePrintSpot | '' | null;
   point?: Readonly<ShareVec3> | null;
@@ -63,8 +91,10 @@ export interface StudioShareUrlResult extends StudioShareEncodeResult {
 }
 
 export interface DecodedStudioSharePrint {
-  /** Canonical print code owned by the studio catalog */
+  /** Canonical print code owned by the studio catalog, or '' when this entry is a text layer */
   code: string;
+  /** Strictly validated text specification when this entry is a text layer (omitted on catalog prints) */
+  text?: ShareTextSpec;
   area: ShareGarmentArea;
   /** Valid preset spot for this area, or '' when custom dragged point/facing is used */
   spot: SharePrintSpot | '';
@@ -121,6 +151,66 @@ const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SAFE_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/;
 const HEX6_RE = /^#?([0-9a-f]{6})$/i;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
+const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const COMBINING_MARK_RE = /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]/;
+
+const SHARE_TEXT_MAX_LENGTH = 140;
+const SHARE_TEXT_MAX_LINES = 6;
+const SHARE_TEXT_RAW_MAX_CHARS = 600;
+const SHARE_TEXT_DEFAULT_FONT: ShareTextFontId = 'be-vietnam';
+const SHARE_TEXT_DEFAULT_COLOR = '#111827';
+const SHARE_TEXT_DEFAULT_OUTLINE = 4;
+
+const TEXT_FONT_TO_SHORT: Readonly<Record<ShareTextFontId, string>> = Object.freeze({
+  'be-vietnam': 'bv',
+  anton: 'an',
+  oswald: 'os',
+  paytone: 'pt',
+  quicksand: 'qs',
+  playfair: 'pf',
+  dancing: 'da',
+  pacifico: 'pa',
+  lobster: 'lo',
+  'space-mono': 'sm',
+});
+
+const SHORT_TO_TEXT_FONT: Readonly<Record<string, ShareTextFontId>> = Object.freeze({
+  bv: 'be-vietnam',
+  an: 'anton',
+  os: 'oswald',
+  pt: 'paytone',
+  qs: 'quicksand',
+  pf: 'playfair',
+  da: 'dancing',
+  pa: 'pacifico',
+  lo: 'lobster',
+  sm: 'space-mono',
+  'be-vietnam': 'be-vietnam',
+  anton: 'anton',
+  oswald: 'oswald',
+  paytone: 'paytone',
+  quicksand: 'quicksand',
+  playfair: 'playfair',
+  dancing: 'dancing',
+  pacifico: 'pacifico',
+  lobster: 'lobster',
+  'space-mono': 'space-mono',
+});
+
+const TEXT_ALIGN_TO_SHORT: Readonly<Record<ShareTextAlign, string>> = Object.freeze({
+  center: 'c',
+  left: 'l',
+  right: 'r',
+});
+
+const SHORT_TO_TEXT_ALIGN: Readonly<Record<string, ShareTextAlign>> = Object.freeze({
+  c: 'center',
+  l: 'left',
+  r: 'right',
+  center: 'center',
+  left: 'left',
+  right: 'right',
+});
 
 const AREA_TO_SHORT: Readonly<Record<ShareGarmentArea, string>> = Object.freeze({
   front: 'f',
@@ -204,8 +294,19 @@ const DEFAULT_SPOT_BY_AREA: Readonly<Record<ShareGarmentArea, SharePrintSpot>> =
   hood: 'hood-left',
 });
 
+interface WireTextSpec {
+  tx: string;
+  f?: string;
+  cl?: string;
+  oc?: string;
+  ow?: number;
+  cv?: number;
+  al?: string;
+}
+
 interface WirePrintEntry {
-  k: string;
+  k?: string;
+  t?: WireTextSpec;
   a: string;
   s?: string;
   pt?: ShareVec3;
@@ -267,6 +368,169 @@ function parseHexColor(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const match = HEX6_RE.exec(raw.trim());
   return match ? `#${match[1].toLowerCase()}` : '';
+}
+
+interface ShareGraphemeSegmenter {
+  segment(input: string): Iterable<{ segment: string }>;
+}
+
+let cachedShareSegmenter: ShareGraphemeSegmenter | null | undefined;
+
+function splitShareGraphemes(text: string): string[] {
+  const nfc = String(text || '').normalize('NFC');
+  if (!nfc) return [];
+  if (cachedShareSegmenter === undefined) {
+    try {
+      const Seg = (
+        Intl as unknown as { Segmenter?: new (locale: string, opts: { granularity: string }) => ShareGraphemeSegmenter }
+      ).Segmenter;
+      cachedShareSegmenter = typeof Seg === 'function' ? new Seg('vi', { granularity: 'grapheme' }) : null;
+    } catch {
+      cachedShareSegmenter = null;
+    }
+  }
+  if (cachedShareSegmenter) {
+    const out: string[] = [];
+    for (const part of cachedShareSegmenter.segment(nfc)) out.push(part.segment);
+    return out;
+  }
+  const chars = Array.from(nfc);
+  const clusters: string[] = [];
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (clusters.length > 0 && (COMBINING_MARK_RE.test(ch) || ch === '\u200d')) {
+      clusters[clusters.length - 1] += ch;
+      if (ch === '\u200d' && i + 1 < chars.length) {
+        clusters[clusters.length - 1] += chars[++i];
+      }
+    } else {
+      clusters.push(ch);
+    }
+  }
+  return clusters;
+}
+
+function sanitizeShareTextContent(raw: unknown): string {
+  if (typeof raw !== 'string' || raw.length > SHARE_TEXT_RAW_MAX_CHARS) return '';
+  const cleaned = raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\t\u00A0]+/g, ' ')
+    .replace(CONTROL_CHARS_RE, '')
+    .normalize('NFC');
+
+  const rawLines = cleaned.split('\n').map((line) => line.replace(/[ ]+$/g, '').replace(/^[ ]+/g, ''));
+  let start = 0;
+  let end = rawLines.length - 1;
+  while (start <= end && rawLines[start] === '') start++;
+  while (end >= start && rawLines[end] === '') end--;
+  if (start > end) return '';
+
+  const lines = rawLines.slice(start, end + 1).slice(0, SHARE_TEXT_MAX_LINES);
+  let joined = lines.join('\n').replace(/\n+$/g, '');
+  const graphemes = splitShareGraphemes(joined);
+  if (graphemes.length > SHARE_TEXT_MAX_LENGTH) {
+    joined = graphemes.slice(0, SHARE_TEXT_MAX_LENGTH).join('').replace(/[ \n]+$/g, '');
+  }
+  return joined;
+}
+
+function normalizeShareTextInput(raw: Readonly<ShareTextSpec> | null | undefined): ShareTextSpec | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const text = sanitizeShareTextContent(raw.text);
+  if (!text) return null;
+
+  const fontId =
+    typeof raw.fontId === 'string'
+      ? (ownProp(SHORT_TO_TEXT_FONT, raw.fontId.trim()) ?? SHARE_TEXT_DEFAULT_FONT)
+      : SHARE_TEXT_DEFAULT_FONT;
+  const color = parseHexColor(raw.color) || SHARE_TEXT_DEFAULT_COLOR;
+  const parsedOc = parseHexColor(raw.outlineColor);
+  const rawOw = typeof raw.outlineWidth === 'number' && Number.isFinite(raw.outlineWidth) ? raw.outlineWidth : null;
+  let outlineWidth = rawOw !== null ? Math.round(clamp(rawOw, 0, 10)) : parsedOc ? SHARE_TEXT_DEFAULT_OUTLINE : 0;
+  let outlineColor = parsedOc;
+  if (!outlineColor || outlineWidth <= 0) {
+    outlineColor = '';
+    outlineWidth = 0;
+  }
+  const rawCurve = typeof raw.curve === 'number' && Number.isFinite(raw.curve) ? raw.curve : 0;
+  const curve = roundTo(Math.round(clamp(rawCurve, -100, 100)), 0);
+  const align: ShareTextAlign =
+    typeof raw.align === 'string' ? (ownProp(SHORT_TO_TEXT_ALIGN, raw.align.trim()) ?? 'center') : 'center';
+
+  return { text, fontId, color, outlineColor, outlineWidth, curve, align };
+}
+
+function encodeWireTextSpec(spec: ShareTextSpec): WireTextSpec {
+  const wire: WireTextSpec = { tx: spec.text };
+  if (spec.fontId !== SHARE_TEXT_DEFAULT_FONT) {
+    wire.f = TEXT_FONT_TO_SHORT[spec.fontId];
+  }
+  if (spec.color !== SHARE_TEXT_DEFAULT_COLOR) {
+    wire.cl = spec.color.slice(1);
+  }
+  if (spec.outlineColor && spec.outlineWidth > 0) {
+    wire.oc = spec.outlineColor.slice(1);
+    wire.ow = spec.outlineWidth;
+  }
+  if (spec.curve !== 0) {
+    wire.cv = spec.curve;
+  }
+  if (spec.align !== 'center') {
+    wire.al = TEXT_ALIGN_TO_SHORT[spec.align];
+  }
+  return wire;
+}
+
+function decodeWireTextSpec(raw: unknown): ShareTextSpec | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(rec, key);
+
+  if (!has('tx') || typeof rec.tx !== 'string') return null;
+  const text = sanitizeShareTextContent(rec.tx);
+  if (!text) return null;
+
+  let fontId: ShareTextFontId = SHARE_TEXT_DEFAULT_FONT;
+  if (has('f') && rec.f !== undefined) {
+    if (typeof rec.f !== 'string') return null;
+    fontId = ownProp(SHORT_TO_TEXT_FONT, rec.f.trim()) ?? SHARE_TEXT_DEFAULT_FONT;
+  }
+
+  let color = SHARE_TEXT_DEFAULT_COLOR;
+  if (has('cl') && rec.cl !== undefined) {
+    if (typeof rec.cl !== 'string') return null;
+    color = parseHexColor(rec.cl) || SHARE_TEXT_DEFAULT_COLOR;
+  }
+
+  let outlineColor = '';
+  if (has('oc') && rec.oc !== undefined) {
+    if (typeof rec.oc !== 'string') return null;
+    outlineColor = parseHexColor(rec.oc);
+  }
+
+  let outlineWidth = outlineColor ? SHARE_TEXT_DEFAULT_OUTLINE : 0;
+  if (has('ow') && rec.ow !== undefined) {
+    if (typeof rec.ow !== 'number' || !Number.isFinite(rec.ow)) return null;
+    outlineWidth = Math.round(clamp(rec.ow, 0, 10));
+  }
+  if (!outlineColor || outlineWidth <= 0) {
+    outlineColor = '';
+    outlineWidth = 0;
+  }
+
+  let curve = 0;
+  if (has('cv') && rec.cv !== undefined) {
+    if (typeof rec.cv !== 'number' || !Number.isFinite(rec.cv)) return null;
+    curve = roundTo(Math.round(clamp(rec.cv, -100, 100)), 0);
+  }
+
+  let align: ShareTextAlign = 'center';
+  if (has('al') && rec.al !== undefined) {
+    if (typeof rec.al !== 'string') return null;
+    align = ownProp(SHORT_TO_TEXT_ALIGN, rec.al.trim()) ?? 'center';
+  }
+
+  return { text, fontId, color, outlineColor, outlineWidth, curve, align };
 }
 
 function parseBoundedPoint(raw: unknown): ShareVec3 | null {
@@ -372,14 +636,14 @@ export function encodeStudioShare(input: StudioShareInput): StudioShareEncodeRes
   if (Array.isArray(input?.prints)) {
     for (const layer of input.prints) {
       if (!layer || typeof layer !== 'object') continue;
-      if (isOwnShareCode(layer.code)) {
+      const hasTextProp = layer.text !== undefined && layer.text !== null;
+      const textSpec = hasTextProp ? normalizeShareTextInput(layer.text) : null;
+      if (hasTextProp && !textSpec) continue;
+      if (!textSpec && isOwnShareCode(layer.code)) {
         skippedOwnCount++;
         continue;
       }
       if (wirePrints.length >= MAX_SHARE_PRINTS) continue;
-
-      const code = typeof layer.code === 'string' ? layer.code.trim().toUpperCase() : '';
-      if (!code || !SAFE_CODE_RE.test(code)) continue;
 
       const area = parseArea(layer.area);
       if (!area) continue;
@@ -389,11 +653,22 @@ export function encodeStudioShare(input: StudioShareInput): StudioShareEncodeRes
           ? roundTo(clamp(layer.width, PRINT_WIDTH_MIN, PRINT_WIDTH_MAX), 3)
           : 0.28;
 
-      const entry: WirePrintEntry = {
-        k: code,
-        a: AREA_TO_SHORT[area],
-        w: width,
-      };
+      let entry: WirePrintEntry;
+      if (textSpec) {
+        entry = {
+          t: encodeWireTextSpec(textSpec),
+          a: AREA_TO_SHORT[area],
+          w: width,
+        };
+      } else {
+        const code = typeof layer.code === 'string' ? layer.code.trim().toUpperCase() : '';
+        if (!code || !SAFE_CODE_RE.test(code) || code.startsWith('TXT')) continue;
+        entry = {
+          k: code,
+          a: AREA_TO_SHORT[area],
+          w: width,
+        };
+      }
 
       const spot = parseSpotForArea(layer.spot, area);
       if (spot) {
@@ -426,24 +701,44 @@ export function encodeStudioShare(input: StudioShareInput): StudioShareEncodeRes
     payload.p = wirePrints;
   }
 
-  const encoded = encodeBase64Url(JSON.stringify(payload));
+  const jsonText = JSON.stringify(payload);
+  const encoded = encodeBase64Url(jsonText);
+  const withinLimit = encoded.length <= MAX_SHARE_ENCODED_LEN && jsonText.length <= MAX_DECODED_JSON_LEN;
+  if (!withinLimit) {
+    return {
+      encoded: '',
+      hash: '',
+      includedPrints: wirePrints.length,
+      skippedOwnCount,
+      withinLimit: false,
+    };
+  }
   const hash = `#${SHARE_HASH_KEY}=${encoded}`;
   return {
     encoded,
     hash,
     includedPrints: wirePrints.length,
     skippedOwnCount,
-    withinLimit: encoded.length <= MAX_SHARE_ENCODED_LEN,
+    withinLimit: true,
   };
 }
 
-/** Builds a clean shareable URL (`https://.../tu-thiet-ke#d=...`) under 2,000 chars. */
+/** Builds a clean shareable URL (`https://.../tu-thiet-ke#d=...`) under 2,000 chars. Returns empty url when oversized. */
 export function buildStudioShareUrl(
   baseUrl: string,
   input: StudioShareInput,
   options?: { preservePreviewParam?: boolean },
 ): StudioShareUrlResult {
   const result = encodeStudioShare(input);
+  if (!result.withinLimit || !result.hash) {
+    return {
+      ...result,
+      encoded: '',
+      hash: '',
+      withinLimit: false,
+      url: '',
+    };
+  }
   let url = result.hash;
   try {
     const parsed = new URL(baseUrl);
@@ -455,9 +750,18 @@ export function buildStudioShareUrl(
   } catch {
     url = `${String(baseUrl || '').split(/[?#]/)[0]}${result.hash}`;
   }
+  if (url.length > MAX_SHARE_URL_LEN) {
+    return {
+      ...result,
+      encoded: '',
+      hash: '',
+      withinLimit: false,
+      url: '',
+    };
+  }
   return {
     ...result,
-    withinLimit: result.withinLimit && url.length <= MAX_SHARE_URL_LEN,
+    withinLimit: true,
     url,
   };
 }
@@ -560,20 +864,33 @@ export function decodeStudioShare(
         continue;
       }
       const rec = item as Record<string, unknown>;
+      const hasTextField = Object.prototype.hasOwnProperty.call(rec, 't') && rec.t !== undefined;
 
-      if (typeof rec.k !== 'string') {
-        droppedPrints++;
-        continue;
-      }
-      const rawCode = rec.k.trim();
-      if (!rawCode || !SAFE_CODE_RE.test(rawCode) || isOwnShareCode(rawCode)) {
-        droppedPrints++;
-        continue;
-      }
-      const canonicalCode = validPrintMap.get(normalize(rawCode));
-      if (!canonicalCode) {
-        droppedPrints++;
-        continue;
+      let canonicalCode = '';
+      let decodedText: ShareTextSpec | null = null;
+
+      if (hasTextField) {
+        decodedText = decodeWireTextSpec(rec.t);
+        if (!decodedText) {
+          droppedPrints++;
+          continue;
+        }
+      } else {
+        if (typeof rec.k !== 'string') {
+          droppedPrints++;
+          continue;
+        }
+        const rawCode = rec.k.trim();
+        if (!rawCode || !SAFE_CODE_RE.test(rawCode) || isOwnShareCode(rawCode)) {
+          droppedPrints++;
+          continue;
+        }
+        const matchedCode = validPrintMap.get(normalize(rawCode));
+        if (!matchedCode) {
+          droppedPrints++;
+          continue;
+        }
+        canonicalCode = matchedCode;
       }
 
       const area = parseArea(rec.a);
@@ -613,7 +930,7 @@ export function decodeStudioShare(
           ? roundTo(clamp(rec.bl, 0, 1), 2)
           : null;
 
-      prints.push({
+      const decodedEntry: DecodedStudioSharePrint = {
         code: canonicalCode,
         area,
         spot,
@@ -622,7 +939,11 @@ export function decodeStudioShare(
         width,
         rotationDeg,
         blendStrength,
-      });
+      };
+      if (decodedText) {
+        decodedEntry.text = decodedText;
+      }
+      prints.push(decodedEntry);
     }
   }
 

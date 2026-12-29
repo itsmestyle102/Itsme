@@ -542,15 +542,517 @@ export const GARMENT_MODELS: Record<BlankShapeType, GarmentModelInfo> = {
   },
 };
 
-/** A shop-supplied .glb: proportions of an average shirt with this height and body width */
-export function guessLayout(height: number, halfWidth: number, fabric: FabricKind): GarmentLayout {
-  const x = halfWidth * 0.62;
+export const CUSTOM_GLB_MAX_BYTES = 8 * 1024 * 1024;
+export const CUSTOM_GLB_RECOMMENDED_BYTES = 3 * 1024 * 1024;
+export const CUSTOM_GLB_FETCH_TIMEOUT_MS = 25_000;
+
+export type CustomGlbErrorCode =
+  | 'invalid-url'
+  | 'drive-link'
+  | 'wrong-extension'
+  | 'network-or-cors'
+  | 'timeout'
+  | 'http-error'
+  | 'not-glb'
+  | 'too-large'
+  | 'unsupported-compression'
+  | 'external-assets'
+  | 'corrupt-glb'
+  | 'empty-mesh'
+  | 'draco-load-failed';
+
+export class CustomGlbError extends Error {
+  readonly code: CustomGlbErrorCode;
+  readonly messageVi: string;
+  readonly messageEn: string;
+
+  constructor(code: CustomGlbErrorCode, messageVi: string, messageEn: string) {
+    super(messageVi);
+    this.name = 'CustomGlbError';
+    this.code = code;
+    this.messageVi = messageVi;
+    this.messageEn = messageEn;
+  }
+}
+
+export interface CustomGlbHeaderInfo {
+  bytes: number;
+  usesDraco: boolean;
+  usesMeshopt: boolean;
+  compressionLabelVi: string;
+  compressionLabelEn: string;
+  meshCount: number;
+}
+
+export interface CustomGlbInspection extends CustomGlbHeaderInfo {
+  triangleCount: number;
+  hasColorMap: boolean;
+  hasMaterialColor: boolean;
+  hasVertexColor: boolean;
+  warningsVi: string[];
+  warningsEn: string[];
+}
+
+export interface GuessLayoutHint {
+  /** Normalized garment vertices in meters (x, y, z triples) */
+  positions?: Float32Array;
+  /** Reference built-in layout for hood / long-sleeve hints */
+  reference?: GarmentLayout;
+}
+
+const SUPPORTED_GLTF_EXTENSIONS = new Set([
+  'EXT_meshopt_compression',
+  'KHR_draco_mesh_compression',
+  'KHR_mesh_quantization',
+  'KHR_texture_transform',
+  'KHR_materials_pbrSpecularGlossiness',
+  'KHR_materials_unlit',
+  'KHR_materials_ior',
+  'KHR_materials_sheen',
+  'KHR_materials_specular',
+  'KHR_materials_clearcoat',
+  'KHR_materials_transmission',
+  'KHR_materials_volume',
+  'KHR_materials_emissive_strength',
+  'KHR_materials_variants',
+  'KHR_materials_anisotropy',
+  'KHR_materials_iridescence',
+  'KHR_materials_dispersion',
+  'KHR_lights_punctual',
+  'EXT_texture_webp',
+  'EXT_materials_bump',
+]);
+
+export function formatGlbSizeMb(bytes: number, lang: 'vi' | 'en' = 'vi'): string {
+  const mb = (bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 1 : 2);
+  return `${lang === 'vi' ? mb.replace('.', ',') : mb} MB`;
+}
+
+function tooLargeError(bytes: number): CustomGlbError {
+  return new CustomGlbError(
+    'too-large',
+    `File 3D quá nặng (${formatGlbSizeMb(bytes, 'vi')}, vượt giới hạn 8 MB). Hãy giảm lưới hoặc nén Meshopt/Draco xuống dưới 3 MB rồi thử lại.`,
+    `The 3D file is too large (${formatGlbSizeMb(bytes, 'en')}, over the 8 MB limit). Please simplify or compress it under 3 MB.`,
+  );
+}
+
+/** Fast syntax check before fetching or saving a custom .glb URL. Returns null when valid or empty. */
+export function checkCustomGlbUrlSyntax(raw: string, opts?: { allowBlob?: boolean }): CustomGlbError | null {
+  const url = String(raw || '').trim();
+  if (!url) return null;
+  if (opts?.allowBlob && url.startsWith('blob:')) return null;
+  if (!/^https:\/\//i.test(url)) {
+    return new CustomGlbError(
+      'invalid-url',
+      'Link file 3D phải bắt đầu bằng https://.',
+      'Custom 3D file link must start with https://.',
+    );
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return new CustomGlbError(
+      'invalid-url',
+      'Đường dẫn file 3D không hợp lệ, vui lòng kiểm tra lại.',
+      'The 3D file URL is not valid.',
+    );
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'drive.google.com' ||
+    host === 'docs.google.com' ||
+    host.endsWith('.googleusercontent.com') ||
+    host === 'googleusercontent.com'
+  ) {
+    return new CustomGlbError(
+      'drive-link',
+      'Link Google Drive không tải trực tiếp file 3D .glb lên web được (bị chặn CORS). Hãy đưa file .glb lên Cloudflare R2 rồi dán link https://...glb vào đây.',
+      'Google Drive links cannot stream .glb files directly to the browser (CORS blocked). Please host the .glb on Cloudflare R2.',
+    );
+  }
+  const pathLower = parsed.pathname.toLowerCase();
+  if (!pathLower.endsWith('.glb')) {
+    const extMatch = pathLower.match(/\.([a-z0-9]{1,8})$/);
+    const extText = extMatch ? ` (đang là .${extMatch[1]})` : '';
+    const extTextEn = extMatch ? ` (found .${extMatch[1]})` : '';
+    return new CustomGlbError(
+      'wrong-extension',
+      `Link file 3D cần có đuôi .glb${extText}. Hãy xuất trọn bộ thành 1 file .glb duy nhất.`,
+      `Custom 3D file link must end with .glb${extTextEn}. Export as a single self-contained .glb file.`,
+    );
+  }
+  return null;
+}
+
+/** Validates a binary .glb buffer (size, magic header, JSON chunk, compression support, embedded assets). */
+export function inspectGlbBuffer(buffer: ArrayBuffer): CustomGlbHeaderInfo {
+  const bytes = buffer.byteLength;
+  if (bytes > CUSTOM_GLB_MAX_BYTES) throw tooLargeError(bytes);
+  if (bytes < 20) {
+    throw new CustomGlbError(
+      'corrupt-glb',
+      'File 3D bị trống hoặc bị hỏng (dung lượng quá nhỏ, không đọc được).',
+      'The 3D file is empty or corrupted.',
+    );
+  }
+
+  const headBytes = new Uint8Array(buffer, 0, Math.min(bytes, 32));
+  const headText = new TextDecoder('utf-8', { fatal: false }).decode(headBytes).trimStart();
+  if (headText.startsWith('<')) {
+    throw new CustomGlbError(
+      'not-glb',
+      'Link này đang trả về trang web (HTML) thay vì file 3D .glb. Hãy dùng link tải trực tiếp tới file .glb.',
+      'This URL returned an HTML page instead of a .glb 3D file.',
+    );
+  }
+  if (headText.startsWith('{')) {
+    throw new CustomGlbError(
+      'not-glb',
+      'Đây là file .gltf dạng chữ, không phải .glb nhị phân. Hãy xuất lại thành 1 file .glb đóng gói trọn bộ.',
+      'This is a plain-text .gltf file. Please export as a single binary .glb file.',
+    );
+  }
+
+  const view = new DataView(buffer);
+  const magic = view.getUint32(0, true);
+  if (magic !== 0x46546c67) {
+    throw new CustomGlbError(
+      'corrupt-glb',
+      'File không phải định dạng 3D .glb hợp lệ hoặc đã bị hỏng.',
+      'This file is not a valid .glb 3D file or is corrupted.',
+    );
+  }
+  const version = view.getUint32(4, true);
+  if (version !== 2) {
+    throw new CustomGlbError(
+      'unsupported-compression',
+      `File 3D dùng phiên bản glTF ${version} cũ chưa hỗ trợ. Hãy xuất lại định dạng glTF 2.0 (.glb).`,
+      `glTF version ${version} is not supported. Please export as glTF 2.0 (.glb).`,
+    );
+  }
+  const declaredLen = view.getUint32(8, true);
+  const chunkLen = view.getUint32(12, true);
+  const chunkType = view.getUint32(16, true);
+  if (declaredLen > bytes || chunkType !== 0x4e4f534a || 20 + chunkLen > bytes) {
+    throw new CustomGlbError(
+      'corrupt-glb',
+      'File 3D .glb bị cắt dở hoặc hỏng cấu trúc bên trong.',
+      'The .glb file is truncated or has a corrupted header.',
+    );
+  }
+
+  let json: any;
+  try {
+    const jsonText = new TextDecoder('utf-8').decode(new Uint8Array(buffer, 20, chunkLen));
+    json = JSON.parse(jsonText);
+  } catch {
+    throw new CustomGlbError(
+      'corrupt-glb',
+      'Không đọc được dữ liệu mô tả bên trong file .glb (file bị hỏng).',
+      'Could not parse the JSON chunk inside this .glb file.',
+    );
+  }
+
+  const required: string[] = Array.isArray(json?.extensionsRequired) ? json.extensionsRequired.map(String) : [];
+  const used: string[] = Array.isArray(json?.extensionsUsed) ? json.extensionsUsed.map(String) : [];
+
+  const unsupported = required.filter((ext) => !SUPPORTED_GLTF_EXTENSIONS.has(ext));
+  if (unsupported.length) {
+    if (unsupported.includes('KHR_texture_basisu')) {
+      throw new CustomGlbError(
+        'unsupported-compression',
+        'File 3D đang nén ảnh vải kiểu KTX2 (KHR_texture_basisu) chưa hỗ trợ. Hãy xuất lại .glb dùng ảnh PNG, JPG hoặc WebP (có thể nén lưới Meshopt hoặc Draco).',
+        'This .glb uses unsupported KTX2 texture compression (KHR_texture_basisu). Re-export with PNG, JPG or WebP textures.',
+      );
+    }
+    throw new CustomGlbError(
+      'unsupported-compression',
+      `File 3D dùng kiểu nén / mở rộng chưa hỗ trợ (${unsupported.join(', ')}). Hãy xuất lại .glb chuẩn (không nén, Meshopt hoặc Draco; ảnh PNG/JPG/WebP).`,
+      `Unsupported .glb compression or extension (${unsupported.join(', ')}). Re-export using Meshopt, Draco, or uncompressed glTF 2.0.`,
+    );
+  }
+
+  const checkExternalUri = (items: unknown): string => {
+    if (!Array.isArray(items)) return '';
+    for (const item of items) {
+      const uri = typeof item?.uri === 'string' ? item.uri.trim() : '';
+      if (uri && !uri.startsWith('data:') && !/^https:\/\//i.test(uri)) return uri;
+    }
+    return '';
+  };
+  const externalUri = checkExternalUri(json?.buffers) || checkExternalUri(json?.images);
+  if (externalUri) {
+    throw new CustomGlbError(
+      'external-assets',
+      `File .glb còn tham chiếu file rời bên ngoài (${externalUri}). Hãy xuất dạng gộp toàn bộ ảnh và lưới vào 1 file .glb duy nhất.`,
+      `This .glb references an external file (${externalUri}). Export as a single self-contained .glb file.`,
+    );
+  }
+
+  const meshCount = Array.isArray(json?.meshes) ? json.meshes.length : 0;
+  if (!meshCount) {
+    throw new CustomGlbError(
+      'empty-mesh',
+      'File 3D không chứa bề mặt áo nào (mesh trống).',
+      'This 3D file contains no garment mesh.',
+    );
+  }
+
+  const usesDraco = required.includes('KHR_draco_mesh_compression') || used.includes('KHR_draco_mesh_compression');
+  const usesMeshopt = required.includes('EXT_meshopt_compression') || used.includes('EXT_meshopt_compression');
+  const compressionLabelVi =
+    usesMeshopt && usesDraco
+      ? 'Nén Meshopt + Draco'
+      : usesMeshopt
+        ? 'Nén Meshopt'
+        : usesDraco
+          ? 'Nén Draco'
+          : 'Không nén';
+  const compressionLabelEn =
+    usesMeshopt && usesDraco
+      ? 'Meshopt + Draco'
+      : usesMeshopt
+        ? 'Meshopt'
+        : usesDraco
+          ? 'Draco'
+          : 'Uncompressed';
+
+  return { bytes, usesDraco, usesMeshopt, compressionLabelVi, compressionLabelEn, meshCount };
+}
+
+/** Downloads and validates a custom .glb with a strict 8 MB streaming ceiling and clear bilingual errors. */
+export async function fetchCustomGlb(url: string): Promise<{ buffer: ArrayBuffer; header: CustomGlbHeaderInfo }> {
+  const cleanUrl = String(url || '').trim();
+  const syntaxErr = checkCustomGlbUrlSyntax(cleanUrl, { allowBlob: true });
+  if (syntaxErr) throw syntaxErr;
+
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), CUSTOM_GLB_FETCH_TIMEOUT_MS);
+  let abortedForSize = false;
+  let observedBytes = 0;
+
+  try {
+    let res: Response;
+    try {
+      res = await fetch(cleanUrl, { mode: 'cors', signal: controller.signal });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new CustomGlbError(
+          'timeout',
+          'Tải file 3D quá lâu (quá 25 giây). Hãy kiểm tra mạng hoặc nén file nhẹ dưới 3 MB.',
+          'Loading the 3D file timed out (over 25s). Check the link or compress under 3 MB.',
+        );
+      }
+      throw new CustomGlbError(
+        'network-or-cors',
+        'Không tải được file 3D (sai link, mất mạng, hoặc nơi lưu file đang chặn CORS — nên đặt file trên Cloudflare R2).',
+        'Could not download the 3D file (network error or CORS blocked — host on Cloudflare R2).',
+      );
+    }
+
+    if (!res.ok) {
+      throw new CustomGlbError(
+        'http-error',
+        `Không mở được link file 3D (mã lỗi ${res.status}). Hãy kiểm tra file đã công khai và đúng đường dẫn chưa.`,
+        `Could not open the 3D file URL (HTTP ${res.status}).`,
+      );
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (/text\/html|application\/xhtml/i.test(contentType)) {
+      controller.abort();
+      throw new CustomGlbError(
+        'not-glb',
+        'Link này trả về trang web (HTML), không phải file 3D .glb.',
+        'This URL returned an HTML page instead of a .glb file.',
+      );
+    }
+
+    const declaredHeaderLen = Number(res.headers.get('content-length') || 0);
+    if (Number.isFinite(declaredHeaderLen) && declaredHeaderLen > CUSTOM_GLB_MAX_BYTES) {
+      controller.abort();
+      throw tooLargeError(declaredHeaderLen);
+    }
+
+    let buffer: ArrayBuffer;
+    if (res.body?.getReader) {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        observedBytes = total;
+        if (total > CUSTOM_GLB_MAX_BYTES) {
+          abortedForSize = true;
+          controller.abort();
+          try {
+            await reader.cancel();
+          } catch {}
+          throw tooLargeError(total);
+        }
+        chunks.push(value);
+      }
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      buffer = merged.buffer;
+    } else {
+      buffer = await res.arrayBuffer();
+      if (buffer.byteLength > CUSTOM_GLB_MAX_BYTES) throw tooLargeError(buffer.byteLength);
+    }
+
+    const header = inspectGlbBuffer(buffer);
+    return { buffer, header };
+  } catch (err: any) {
+    if (err instanceof CustomGlbError) throw err;
+    if (abortedForSize) throw tooLargeError(observedBytes);
+    if (err?.name === 'AbortError') {
+      throw new CustomGlbError(
+        'timeout',
+        'Tải file 3D quá lâu (quá 25 giây). Hãy kiểm tra mạng hoặc nén file nhẹ dưới 3 MB.',
+        'Loading the 3D file timed out (over 25s).',
+      );
+    }
+    throw new CustomGlbError(
+      'network-or-cors',
+      'Không tải được file 3D. Kiểm tra đường dẫn và quyền truy cập công khai của file .glb.',
+      'Could not load the custom 3D file.',
+    );
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+/** A shop-supplied .glb: estimates torso seam & print bounds from actual vertices when available (resilient to rough scans or hangers). */
+export function guessLayout(
+  height: number,
+  halfWidth: number,
+  fabric: FabricKind,
+  hint?: GuessLayoutHint,
+): GarmentLayout {
+  const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+  const scaleRef = Math.max(0.4, height / 0.72);
+  let effectiveTop = height;
+  let torsoHalfX = clamp(halfWidth * 0.62, 0.14 * scaleRef, 0.3 * scaleRef);
+  let detectedLongSleeves = false;
+
+  const pos = hint?.positions;
+  if (pos && pos.length >= 9) {
+    const count = pos.length / 3;
+    const bands = 24;
+    const bandCounts = new Int32Array(bands);
+    const bandMinX = new Float32Array(bands).fill(Infinity);
+    const bandMaxX = new Float32Array(bands).fill(-Infinity);
+
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i];
+      const y = pos[i + 1];
+      const b = clamp(Math.floor((y / Math.max(height, 1e-4)) * bands), 0, bands - 1);
+      bandCounts[b]++;
+      if (x < bandMinX[b]) bandMinX[b] = x;
+      if (x > bandMaxX[b]) bandMaxX[b] = x;
+    }
+
+    const midSpans: number[] = [];
+    for (let b = 4; b <= 18; b++) {
+      if (bandCounts[b] > 0 && bandMaxX[b] > bandMinX[b]) midSpans.push(bandMaxX[b] - bandMinX[b]);
+    }
+    midSpans.sort((a, b) => a - b);
+    const medianSpan = midSpans.length ? midSpans[Math.floor(midSpans.length / 2)] : halfWidth * 1.4;
+
+    // Trim narrow top artifacts (e.g. a hanger hook) from print-height estimation
+    let topBand = bands - 1;
+    while (topBand > Math.floor(bands * 0.7)) {
+      const span = bandCounts[topBand] > 0 ? bandMaxX[topBand] - bandMinX[topBand] : 0;
+      const sparse = bandCounts[topBand] < count * 0.006;
+      if (bandCounts[topBand] === 0 || (sparse && span < medianSpan * 0.24)) {
+        topBand--;
+      } else {
+        break;
+      }
+    }
+    effectiveTop = clamp(((topBand + 1) / bands) * height, height * 0.72, height);
+
+    // Measure torso width from lower-mid body slices, separating hanging long sleeves if there is an X gap
+    const binSize = 0.015 * scaleRef;
+    const binCount = Math.max(12, Math.min(80, Math.ceil(halfWidth / binSize) + 1));
+    const midBins = new Int32Array(binCount);
+    const hemAbsX: number[] = [];
+    const yLo = effectiveTop * 0.12;
+    const yHi = effectiveTop * 0.48;
+    const hemLo = effectiveTop * 0.08;
+    const hemHi = effectiveTop * 0.3;
+
+    for (let i = 0; i < pos.length; i += 3) {
+      const ax = Math.abs(pos[i]);
+      const y = pos[i + 1];
+      if (y >= yLo && y <= yHi) {
+        const idx = Math.min(binCount - 1, Math.floor(ax / binSize));
+        midBins[idx]++;
+      }
+      if (y >= hemLo && y <= hemHi) {
+        hemAbsX.push(ax);
+      }
+    }
+
+    const coreEnd = Math.min(binCount, Math.ceil((0.2 * scaleRef) / binSize));
+    let corePeak = 0;
+    for (let i = 0; i < coreEnd; i++) if (midBins[i] > corePeak) corePeak = midBins[i];
+
+    let gapEdge = 0;
+    if (corePeak > 0) {
+      const startBin = Math.max(2, Math.floor((0.12 * scaleRef) / binSize));
+      const maxTorsoBin = Math.min(binCount - 3, Math.ceil((0.32 * scaleRef) / binSize));
+      const valley = Math.max(1, Math.floor(corePeak * 0.06));
+      for (let i = startBin; i <= maxTorsoBin; i++) {
+        if (midBins[i] <= valley && midBins[i + 1] <= valley) {
+          let outerCount = 0;
+          for (let j = i + 2; j < binCount; j++) outerCount += midBins[j];
+          if (outerCount > corePeak * 0.4) {
+            gapEdge = i * binSize;
+            detectedLongSleeves = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (gapEdge > 0) {
+      torsoHalfX = clamp(gapEdge, 0.15 * scaleRef, 0.31 * scaleRef);
+    } else if (hemAbsX.length >= 16) {
+      hemAbsX.sort((a, b) => a - b);
+      const p95 = hemAbsX[Math.min(hemAbsX.length - 1, Math.floor(hemAbsX.length * 0.95))];
+      torsoHalfX = clamp(p95, 0.14 * scaleRef, Math.min(halfWidth * 0.96, 0.31 * scaleRef));
+    }
+  }
+
+  const ref = hint?.reference;
+  const hasHood = Boolean(ref?.hoodFrom);
+  const hoodFrom = hasHood ? effectiveTop * 0.76 : undefined;
+  const bodyCap = hoodFrom ?? effectiveTop;
+  const chestTop = bodyCap * (hasHood ? 0.84 : 0.8);
+  const backTop = bodyCap * (hasHood ? 0.88 : 0.83);
+  const longSleeves = Boolean(ref?.longSleeves || detectedLongSleeves);
+
   return {
     fabric,
-    seam: [[height * 0.87, x], [height * 0.55, x], [0, x]],
-    chestTop: height * 0.8,
-    chest: [x * 1.35, height * 0.5],
-    backTop: height * 0.83,
-    bellyY: height * 0.2,
+    seam: [
+      [bodyCap * 0.87, torsoHalfX],
+      [bodyCap * 0.55, torsoHalfX * 0.97],
+      [0, torsoHalfX],
+    ],
+    chestTop,
+    chest: [torsoHalfX * 1.32, bodyCap * (hasHood ? 0.42 : 0.5)],
+    backTop,
+    bellyY: bodyCap * 0.21,
+    ...(hoodFrom ? { hoodFrom } : {}),
+    ...(longSleeves ? { longSleeves: true } : {}),
   };
 }

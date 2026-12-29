@@ -120,7 +120,7 @@ const textGroups = [
   <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
     {
       switches.map((s) => (
-        <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs">
+        <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs">
           <span class="font-semibold text-ink">
             <span class="lang-vi">{s.vi}</span>
             <span class="lang-en">{s.en}</span>
@@ -130,6 +130,18 @@ const textGroups = [
         </label>
       ))
     }
+    <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs md:col-span-2">
+      <span class="font-semibold text-ink">
+        🔤 <span class="lang-vi">Cho khách tự thêm chữ lên áo (Tự thiết kế &amp; Đổi hình in)</span>
+        <span class="lang-en">Customer text print tool (3D Studio &amp; Print Swap)</span>
+        <AdminTooltip
+          align="left"
+          vi='Hiện nút "🔤 Thêm chữ" để khách tự gõ tên, ngày kỷ niệm, chọn kiểu chữ tiếng Việt, màu, viền và độ cong ngay trên áo. Mặc định Tắt; vẫn xem thử được qua nút Xem thử (?previewStudio=1) ở trên.'
+          en='Shows the "🔤 Add text" button so customers can type text, pick Vietnamese fonts, colors, outlines and curves right on the garment. Off by default; preview anytime with ?previewStudio=1 above.'
+        />
+      </span>
+      <input type="checkbox" data-aps="allowCustomerTextPrint" class="h-5 w-5 shrink-0 accent-emerald-400" />
+    </label>
     <div class="flex flex-col gap-2 rounded-xl border border-rule bg-paper px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between md:col-span-2">
       <label for="aps-bg-remove-customer-mode" class="font-semibold text-ink">
         ✂️ <span class="lang-vi">Tách nền cho ảnh khách tự tải (Tự thiết kế &amp; Đổi hình in)</span>
@@ -232,12 +244,30 @@ const textGroups = [
         <span class="lang-vi">📌 ghim luôn đứng đầu, ⤒ lên trên cùng, ↑ ↓ từng bậc, ⤓ về sau cùng. Thứ tự dùng chung cho danh sách phôi 2D và 3D; nhớ bấm Lưu ở cuối mục.</span>
         <span class="lang-en">📌 pin first, ⤒ to the top, ↑ ↓ one step, ⤓ to the end. The same order is used in 2D and 3D; press Save below.</span>
       </p>
+      <div class="rounded-xl border border-amber-400/40 bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+        <p class="font-semibold text-ink">
+          🧊 <span class="lang-vi">Yêu cầu khi dùng file phôi 3D riêng:</span>
+          <span class="lang-en">Requirements for custom 3D blank files:</span>
+        </p>
+        <p class="mt-1">
+          <span class="lang-vi">
+            • Đuôi <code>.glb</code> (đặt trên Cloudflare R2 / link <code>https://</code> có CORS, không dùng link chia sẻ Google Drive).<br />
+            • <strong>Gấu áo chạm đất</strong>, <strong>mặt trước quay ra trước</strong>, dung lượng <strong>dưới 3 MB là tốt nhất</strong> (tối đa 8 MB; hỗ trợ không nén, Meshopt và Draco).<br />
+            • Bấm <strong>👁️ Xem thử</strong> ngay trên từng phôi trước khi lưu. Nếu file hỏng, quá nặng hoặc nén chưa hỗ trợ, khách vẫn thấy phôi mẫu sẵn, không bị trắng trang.
+          </span>
+          <span class="lang-en">
+            • Must be a <code>.glb</code> file on a CORS-enabled <code>https://</code> host (e.g. Cloudflare R2; Google Drive share links are blocked).<br />
+            • <strong>Hem touching the floor</strong>, <strong>front facing forward</strong>, <strong>under 3 MB recommended</strong> (max 8 MB; uncompressed, Meshopt and Draco supported).<br />
+            • Click <strong>👁️ Preview</strong> on each blank before saving. Broken or oversized files fall back safely to the built-in garment for customers.
+          </span>
+        </p>
+      </div>
       <div id="aps-blanks" class="grid grid-cols-1 gap-3 xl:grid-cols-2"></div>
       <div class="flex flex-wrap gap-2">
-        <button id="aps-add-blank" type="button" class="aps-btn">
+        <button id="aps-add-blank" type="button" class="aps-btn aps-touch">
           + <span class="lang-vi">Thêm mẫu phôi</span><span class="lang-en">Add blank</span>
         </button>
-        <button id="aps-reset-blanks" type="button" class="aps-btn">
+        <button id="aps-reset-blanks" type="button" class="aps-btn aps-touch">
           ↺ <span class="lang-vi">Về danh sách phôi gốc</span><span class="lang-en">Reset to built-in blanks</span>
         </button>
       </div>
@@ -398,6 +428,103 @@ const textGroups = [
       💾 <span class="lang-vi">Lưu Cấu Hình Xưởng Hình In &amp; Áo Phôi 3D</span><span class="lang-en">Save Print Studio Settings</span>
     </button>
   </div>
+
+  <!-- Custom 3D .glb Preview Modal (portaled to document.body at z-[200] by admin-print-studio.ts) -->
+  <div
+    id="aps-glb-preview-modal"
+    class="aps fixed inset-0 z-[200] hidden items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="aps-glb-preview-title"
+  >
+    <div class="w-full max-w-3xl max-h-[94dvh] space-y-3 overflow-y-auto rounded-2xl border border-rule bg-paper-2 p-3 text-ink shadow-2xl sm:p-4">
+      <div class="flex items-start justify-between gap-2 border-b border-rule/70 pb-3">
+        <div class="min-w-0 space-y-0.5">
+          <h3 id="aps-glb-preview-title" class="truncate text-sm font-bold text-ink sm:text-base">
+            👁️ <span class="lang-vi">Xem thử phôi 3D riêng</span><span class="lang-en">Preview custom 3D blank</span>
+          </h3>
+          <p id="aps-glb-preview-url" class="break-all text-[11px] leading-snug text-muted"></p>
+        </div>
+        <button id="aps-glb-preview-close" type="button" class="aps-btn aps-touch min-w-11 shrink-0 justify-center px-3">
+          ✕ <span class="lang-vi">Đóng</span><span class="lang-en">Close</span>
+        </button>
+      </div>
+
+      <div class="aps-glb-stage-wrap relative h-[46dvh] min-h-[250px] max-h-[420px] w-full overflow-hidden rounded-xl border border-rule">
+        <div id="aps-glb-preview-stage" class="absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+        <div id="aps-glb-preview-loading" class="hidden absolute inset-0 flex-col items-center justify-center gap-2.5 bg-paper/70 px-4 text-center backdrop-blur-[2px]">
+          <span class="cps-spinner" aria-hidden="true"></span>
+          <p class="text-xs font-semibold text-ink sm:text-sm">
+            <span class="lang-vi">Đang tải &amp; kiểm tra file 3D .glb…</span>
+            <span class="lang-en">Loading &amp; checking custom .glb…</span>
+          </p>
+        </div>
+
+        <div id="aps-glb-preview-error" class="hidden absolute inset-0 flex-col items-center justify-center gap-2.5 bg-paper/92 p-4 text-center">
+          <p class="text-sm font-bold text-red-400">
+            ❌ <span class="lang-vi">Không mở được file 3D riêng này</span>
+            <span class="lang-en">Could not load this custom 3D file</span>
+          </p>
+          <p id="aps-glb-preview-error-text" class="max-w-lg text-xs leading-relaxed text-ink"></p>
+          <p class="max-w-lg rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] leading-relaxed text-amber-300">
+            🛡️ <span class="lang-vi">Khách trên website vẫn sẽ thấy phôi mẫu sẵn, không bị trắng trang.</span>
+            <span class="lang-en">Customers on the website still see the built-in garment safely, never a blank page.</span>
+          </p>
+        </div>
+      </div>
+
+      <div id="aps-glb-preview-meta" class="hidden flex-wrap items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300"></div>
+
+      <div id="aps-glb-preview-warnings" class="hidden space-y-1 rounded-xl border border-amber-400/45 bg-amber-400/10 px-3 py-2.5 text-xs leading-relaxed text-amber-300"></div>
+
+      <div id="aps-glb-preview-controls" class="space-y-3 rounded-xl border border-rule bg-paper p-3">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label="Chế độ màu file 3D / Custom 3D color mode">
+          <button type="button" data-aps-glb-mode="recolor" class="aps-btn aps-touch w-full justify-center">
+            🎨 <span class="lang-vi">Đổi được màu vải (mặc định)</span><span class="lang-en">Recolorable fabric (default)</span>
+          </button>
+          <button type="button" data-aps-glb-mode="keep-file" class="aps-btn aps-touch w-full justify-center">
+            🖼️ <span class="lang-vi">Giữ màu của file</span><span class="lang-en">Keep file color</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="aps-glb-view-front" type="button" class="aps-btn aps-touch flex-1 justify-center sm:flex-none">
+            👕 <span class="lang-vi">Mặt trước</span><span class="lang-en">Front</span>
+          </button>
+          <button id="aps-glb-view-back" type="button" class="aps-btn aps-touch flex-1 justify-center sm:flex-none">
+            🔙 <span class="lang-vi">Lưng áo</span><span class="lang-en">Back</span>
+          </button>
+          <button id="aps-glb-view-spin" type="button" aria-pressed="false" class="aps-btn aps-touch flex-1 justify-center sm:flex-none">
+            🔁 <span class="lang-vi">Tự xoay</span><span class="lang-en">Auto spin</span>
+          </button>
+        </div>
+
+        <div id="aps-glb-color-bar" class="space-y-2 border-t border-rule/60 pt-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">
+              🎨 <span class="lang-vi">Thử đổi màu vải trên phôi này:</span>
+              <span class="lang-en">Test fabric colors on this blank:</span>
+            </span>
+            <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-rule bg-paper-2 px-3 text-xs font-semibold text-ink">
+              <span><span class="lang-vi">Màu khác</span><span class="lang-en">Custom</span></span>
+              <input id="aps-glb-color-input" type="color" value="#f4f5f7" class="h-7 w-10 cursor-pointer rounded border border-rule bg-transparent" aria-label="Chọn màu vải thử / Pick test fabric color" />
+            </label>
+          </div>
+          <div id="aps-glb-preview-colors" class="flex flex-wrap gap-1.5"></div>
+          <p id="aps-glb-keep-note" class="hidden text-[11px] leading-relaxed text-muted">
+            ℹ️ <span class="lang-vi">Đang chọn "Giữ màu của file" — màu vải trên áo giữ nguyên theo file 3D gốc, khách không đổi màu phôi này.</span>
+            <span class="lang-en">"Keep file color" is active — the garment keeps its original colors/textures from the .glb file.</span>
+          </p>
+        </div>
+      </div>
+
+      <p class="text-[11px] leading-relaxed text-muted">
+        📌 <span class="lang-vi">Yêu cầu file: đuôi <code>.glb</code> • gấu áo chạm đất • mặt trước quay ra trước • dưới 3 MB là tốt nhất (tối đa 8 MB). Kéo trên khung hình để xoay 360° kiểm tra mọi mặt.</span>
+        <span class="lang-en">File checklist: <code>.glb</code> • hem on floor • front facing forward • under 3 MB recommended (max 8 MB). Drag on the preview to inspect all sides.</span>
+      </p>
+    </div>
+  </div>
 </div>
 
 <style is:global>
@@ -488,6 +615,12 @@ const textGroups = [
   }
   .aps .aps-touch {
     min-height: 2.75rem;
+  }
+  .aps .aps-glb-stage-wrap {
+    background: radial-gradient(circle at 50% 38%, #dbe0e7, #a9b2bf);
+  }
+  .aps .aps-btn.is-on {
+    background-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-paper));
   }
   .aps .aps-price-size-grid {
     display: grid;

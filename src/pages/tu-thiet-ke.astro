@@ -273,8 +273,9 @@ const sliders = [
                   <button type="button" data-cps-preset={p.position} data-for={p.zones} class="cps-btn px-3 py-2 text-xs font-medium" set:html={t(p.vi, p.en)} />
                 ))
               }
-              <button id="cps-add-btn" type="button" aria-pressed="false" class="cps-btn px-3 py-2 text-xs font-semibold" set:html={t('➕ Thêm hình nữa', '➕ Add another print')} />
-              <button id="cps-clear-btn" type="button" class="cps-btn px-3 py-2 text-xs font-medium text-rose-400" set:html={t('✕ Xóa hình đang chọn', '✕ Remove this print')} />
+              <button id="cps-edit-text-btn" type="button" class="cps-btn hidden min-h-11 border-accent/60 px-3 py-2 text-xs font-semibold" set:html={t('✏️ Sửa chữ này', '✏️ Edit this text')} />
+              <button id="cps-add-btn" type="button" aria-pressed="false" class="cps-btn min-h-11 px-3 py-2 text-xs font-semibold" set:html={t('➕ Thêm hình nữa', '➕ Add another print')} />
+              <button id="cps-clear-btn" type="button" class="cps-btn min-h-11 px-3 py-2 text-xs font-medium text-rose-400" set:html={t('✕ Xóa hình đang chọn', '✕ Remove this print')} />
             </div>
             <div class="mt-2.5 grid gap-x-5 gap-y-2 sm:grid-cols-3 sm:items-end">
               {
@@ -317,10 +318,22 @@ const sliders = [
             class="min-h-10 min-w-0 flex-[1_1_8rem] cursor-pointer rounded-xl border border-rule bg-paper px-2 text-base text-ink focus:border-accent focus:outline-none lg:text-sm"
           ></select>
         </div>
-        <label id="cps-upload" class="cps-btn mt-2 hidden w-full justify-center border-dashed px-3 py-2 text-center text-xs font-semibold">
-          <span set:html={t('📤 Thử ảnh từ máy bạn (chỉ xem trên máy)', '📤 Try your own picture (stays on your device)')} />
-          <input id="cps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
-        </label>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button
+            id="cps-text-btn"
+            type="button"
+            aria-expanded="false"
+            class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_9rem] justify-center border-accent/60 px-3 py-2 text-center text-xs font-semibold"
+          >
+            <span set:html={t('🔤 Thêm chữ', '🔤 Add text')} />
+          </button>
+          <label id="cps-upload" class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_11rem] justify-center border-dashed px-3 py-2 text-center text-xs font-semibold">
+            <span set:html={t('📤 Thử ảnh từ máy bạn', '📤 Try your own picture')} />
+            <input id="cps-upload-input" type="file" accept="image/png,image/webp,image/jpeg" class="sr-only" />
+          </label>
+        </div>
+        <div id="cps-text-chips" class="mt-2 hidden flex flex-wrap gap-1.5"></div>
+        <div id="cps-text-editor" class="mt-2 hidden"></div>
         <div id="cps-bg-bar" class="mt-2 hidden"></div>
         <div id="cps-prints" class="cps-print-grid mt-2.5"></div>
         <p id="cps-prints-empty" class="hidden px-3 py-6 text-center text-sm text-muted"></p>
@@ -507,6 +520,7 @@ const sliders = [
     buildDownloadFileName,
     fabricPalette,
     isCustomerBgRemoveEnabled,
+    isCustomerTextPrintEnabled,
     isStudioPreview,
     PREVIEW_PARAM,
     resolveStudioConfig,
@@ -530,6 +544,7 @@ const sliders = [
     resolveSizePriceVisibility,
     SIZE_PRICE_MODAL_ID,
   } from '../utils/studio-size-price';
+  import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { withKolTag } from '../utils/zalo-message';
@@ -583,6 +598,28 @@ const sliders = [
     let gone = false;
     const requests: Partial<Record<GarmentArea, number>> = {};
 
+    interface StudioTextLayer {
+      code: string;
+      spec: TextPrintSpec;
+      summaryVi: string;
+      summaryEn: string;
+      autoFit: boolean;
+    }
+    let textSeq = 0;
+    const textLayers = new Map<string, StudioTextLayer>();
+    let editingTextCode: string | null = null;
+    let textComposerPromise: Promise<typeof import('../utils/text-print-composer')> | null = null;
+    let textEditor: TextPrintEditorHandle | null = null;
+    const loadTextComposer = () => (textComposerPromise ??= import('../utils/text-print-composer'));
+    const isTextCode = (code: string) => textLayers.has(code);
+    const shortTextTitle = (raw: string) => {
+      const first = String(raw || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .find(Boolean) || '';
+      return first.length > 22 ? `${first.slice(0, 21)}…` : first;
+    };
+
     const currentBlank = () =>
       cfg.blanks.find((b) => b.id === pickedBlank) ||
       cfg.blanks.find((b) => b.shapeType === pickedBlank) ||
@@ -607,6 +644,11 @@ const sliders = [
       return isEn() ? `Color ${hexCode}` : `Màu ${hexCode}`;
     };
     const printLabelOf = (layer: PrintLayer3D) => {
+      const textRec = textLayers.get(layer.asset.code);
+      if (textRec) {
+        const short = shortTextTitle(textRec.spec.text);
+        return isEn() ? `Text "${short}"` : `Chữ "${short}"`;
+      }
       if (!isOwnPicture(layer.asset.code)) return layer.asset.code;
       const stem = String(layer.asset.title || '').replace(/\.[^./\\]+$/, '').trim();
       return stem || (isEn() ? 'Own picture' : 'Ảnh riêng');
@@ -632,6 +674,11 @@ const sliders = [
       if (ev.key !== 'Escape' || ev.isComposing) return;
       const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal', 'itsme-booking-drawer', SIZE_PRICE_MODAL_ID];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
+      if (textEditor?.isOpen()) {
+        ev.preventDefault();
+        textEditor.close();
+        return;
+      }
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"]):not([type="file"])')) {
         el.blur(); // the next ESC leaves the page
@@ -663,7 +710,12 @@ const sliders = [
           blendStrength: cfg.realisticBlendStrength,
           onChange: () => {
             // A print dragged from the chest to a sleeve takes the buttons with it.
-            zone = engine?.getSelected()?.area || zone;
+            const sel = engine?.getSelected() || null;
+            if (sel && sel.spot === '') {
+              const textRec = textLayers.get(sel.asset.code);
+              if (textRec) textRec.autoFit = false;
+            }
+            zone = sel?.area || zone;
             syncControls();
           },
         });
@@ -714,6 +766,12 @@ const sliders = [
     }
 
     function selectZone(next: GarmentArea) {
+      if (textEditor?.isOpen() && editingTextCode) {
+        const activeLayer = findLayerByCode(editingTextCode);
+        if (activeLayer && activeLayer.area !== next) {
+          textEditor.close();
+        }
+      }
       zone = next;
       setSpin(false);
       engine?.selectArea(next);
@@ -756,7 +814,210 @@ const sliders = [
 
     // ==================== Prints ====================
 
+    function findLayerByCode(code: string): PrintLayer3D | null {
+      if (!engine || !code) return null;
+      for (const area of GARMENT_AREAS) {
+        for (const layer of engine.printsOn(area)) {
+          if (layer.asset.code === code) return layer;
+        }
+      }
+      return null;
+    }
+
+    function totalPlacedPrints(): number {
+      if (!engine) return 0;
+      let count = 0;
+      for (const area of GARMENT_AREAS) count += engine.printsOn(area).length;
+      return count;
+    }
+
+    function syncTextEditorVisibility() {
+      const editorOpen = Boolean(textEditor?.isOpen());
+      const textBtn = $('cps-text-btn');
+      setActive(textBtn, editorOpen);
+      textBtn.setAttribute('aria-expanded', String(editorOpen));
+      $('cps-prints').classList.toggle('hidden', editorOpen);
+      if (editorOpen) {
+        $('cps-prints-empty').classList.add('hidden');
+      } else {
+        library.render();
+      }
+    }
+
+    function renderTextChips() {
+      const chipsWrap = $('cps-text-chips');
+      const allow = isCustomerTextPrintEnabled(cfg);
+      if (!engine || !allow) {
+        chipsWrap.replaceChildren();
+        chipsWrap.classList.add('hidden');
+        return;
+      }
+      const activeLayers: Array<{ layer: PrintLayer3D; rec: StudioTextLayer }> = [];
+      for (const area of GARMENT_AREAS) {
+        for (const layer of engine.printsOn(area)) {
+          const rec = textLayers.get(layer.asset.code);
+          if (rec) activeLayers.push({ layer, rec });
+        }
+      }
+      if (!activeLayers.length) {
+        chipsWrap.replaceChildren();
+        chipsWrap.classList.add('hidden');
+        return;
+      }
+      const selectedCode = engine.getSelected()?.asset.code || '';
+      const chips = activeLayers.map(({ layer, rec }) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isCurrent = editingTextCode === rec.code || (!editingTextCode && selectedCode === rec.code);
+        btn.className = `cps-btn min-h-11 max-w-full px-3 py-1.5 text-left text-xs font-semibold${isCurrent ? ' is-active' : ''}`;
+        const areaTxt = isEn() ? AREA_LABELS[layer.area].en : AREA_LABELS[layer.area].vi;
+        const snippet = shortTextTitle(rec.spec.text);
+        btn.textContent = `✏️ "${snippet}" (${areaTxt})`;
+        btn.title = isEn() ? 'Tap to edit this text' : 'Bấm để sửa chữ này';
+        btn.addEventListener('click', () => void openEditTextEditor(rec.code));
+        return btn;
+      });
+      chipsWrap.replaceChildren(...chips);
+      chipsWrap.classList.remove('hidden');
+    }
+
+    async function ensureTextEditor(): Promise<TextPrintEditorHandle> {
+      const mod = await loadTextComposer();
+      if (!textEditor) {
+        textEditor = mod.mountTextPrintEditor({
+          container: $('cps-text-editor'),
+          onApply(composed: ComposedTextPrint, meta) {
+            if (gone || !engine) return;
+            const summaryVi = mod.describeText(composed.spec, 'vi');
+            const summaryEn = mod.describeText(composed.spec, 'en');
+            const title = shortTextTitle(composed.spec.text);
+
+            if (meta.isFirstCommit || !editingTextCode) {
+              const code = `TXT-${++textSeq}`;
+              if (!engine.placePrint(zone, { code, title, image: composed.canvas }, true)) {
+                say('Áo đã đủ 8 hình in, bạn xóa bớt một hình rồi thêm nhé!', 'The garment already holds 8 prints, please remove one first!');
+                textEditor?.close();
+                return;
+              }
+              editingTextCode = code;
+              textLayers.set(code, { code, spec: composed.spec, summaryVi, summaryEn, autoFit: true });
+              setAddNext(false);
+              setMode('drag-print');
+              const placedArea = engine.getSelected()?.area || zone;
+              zone = placedArea;
+              setSpin(false);
+              engine.focusArea(placedArea);
+              syncControls();
+              trackHabit('studio_pick', 'text-print', 'Thêm chữ lên áo');
+              return;
+            }
+
+            const existingLayer = findLayerByCode(editingTextCode);
+            const rec = textLayers.get(editingTextCode);
+            if (!existingLayer || !rec) {
+              const code = editingTextCode;
+              if (!engine.placePrint(zone, { code, title, image: composed.canvas }, true)) {
+                say('Áo đã đủ 8 hình in, bạn xóa bớt một hình rồi thêm nhé!', 'The garment already holds 8 prints, please remove one first!');
+                textEditor?.close();
+                return;
+              }
+              textLayers.set(code, { code, spec: composed.spec, summaryVi, summaryEn, autoFit: true });
+              setMode('drag-print');
+              const placedArea = engine.getSelected()?.area || zone;
+              zone = placedArea;
+              setSpin(false);
+              engine.focusArea(placedArea);
+              syncControls();
+              return;
+            }
+
+            rec.spec = composed.spec;
+            rec.summaryVi = summaryVi;
+            rec.summaryEn = summaryEn;
+            existingLayer.asset = { code: editingTextCode, title, image: composed.canvas };
+            if (rec.autoFit && existingLayer.spot && engine.getSelected() === existingLayer) {
+              engine.applySpot(existingLayer.spot);
+            } else if (engine.getSelected()) {
+              engine.updateSelected({});
+            } else {
+              engine.setInteractionMode(mode);
+            }
+            syncControls();
+          },
+          onDelete() {
+            if (!editingTextCode || !engine) return;
+            const code = editingTextCode;
+            editingTextCode = null;
+            const layer = findLayerByCode(code);
+            if (layer) {
+              if (engine.getSelected() !== layer && engine.printsOn(layer.area).length === 1) {
+                engine.selectArea(layer.area);
+              }
+              if (engine.getSelected() === layer) {
+                engine.removeSelected();
+              }
+            }
+            textLayers.delete(code);
+            syncTextEditorVisibility();
+            syncControls();
+          },
+          onClose() {
+            editingTextCode = null;
+            syncTextEditorVisibility();
+            syncControls();
+          },
+        });
+      }
+      return textEditor;
+    }
+
+    async function openNewTextEditor() {
+      if (!isCustomerTextPrintEnabled(cfg)) return;
+      if (!engine || root.dataset.stage !== 'ready') {
+        say('Áo 3D đang mở, bạn chờ một chút rồi thêm chữ nhé!', 'The 3D garment is still opening, please try again in a moment!');
+        return;
+      }
+      if (textEditor?.isOpen() && textEditor.getMode() === 'create' && !editingTextCode) {
+        textEditor.close();
+        return;
+      }
+      if (totalPlacedPrints() >= 8) {
+        say('Áo đã đủ 8 hình in, bạn xóa bớt một hình rồi thêm nhé!', 'The garment already holds 8 prints, please remove one first!');
+        return;
+      }
+      shareRestoreToken++;
+      showTab('prints');
+      const editor = await ensureTextEditor();
+      if (gone || !engine) return;
+      editingTextCode = null;
+      editor.open({ mode: 'create', fabricHex: currentHex(), canDelete: true });
+      syncTextEditorVisibility();
+    }
+
+    async function openEditTextEditor(code: string) {
+      if (!isCustomerTextPrintEnabled(cfg) || !engine) return;
+      const rec = textLayers.get(code);
+      const layer = findLayerByCode(code);
+      if (!rec || !layer) return;
+      rec.autoFit = false;
+      zone = layer.area;
+      setSpin(false);
+      if (engine.getSelected() !== layer && engine.printsOn(layer.area).length === 1) {
+        engine.selectArea(layer.area);
+      }
+      engine.focusArea(layer.area);
+      showTab('prints');
+      const editor = await ensureTextEditor();
+      if (gone || !engine) return;
+      editingTextCode = code;
+      const canDelete = engine.getSelected() === layer || engine.printsOn(layer.area).length === 1;
+      editor.open({ mode: 'edit', initialSpec: rec.spec, fabricHex: currentHex(), canDelete });
+      syncTextEditorVisibility();
+      syncControls();
+    }
+
     function placePrint(target: GarmentArea, asset: PrintAsset3D) {
+      if (textEditor?.isOpen()) textEditor.close();
       if (!engine) {
         say('Áo 3D đang mở, bạn chờ một chút rồi chọn lại hình nhé!', 'The 3D garment is still opening, please pick the print again in a moment!');
         return;
@@ -994,6 +1255,8 @@ const sliders = [
       $<HTMLFieldSetElement>('cps-adjust').disabled = !layer;
       $('cps-adjust-hint').classList.toggle('hidden', Boolean(layer));
       $('cps-move-hint').classList.toggle('hidden', !layer);
+      const selectedText = Boolean(layer && isTextCode(layer.asset.code) && isCustomerTextPrintEnabled(cfg));
+      $('cps-edit-text-btn').classList.toggle('hidden', !selectedText);
       if (!layer && addNext) setAddNext(false);
       const values = {
         width: Math.round((layer?.width ?? 0.28) * 100),
@@ -1005,12 +1268,19 @@ const sliders = [
         $(`cps-${key}-out`).textContent = `${values[key]}${{ width: ' cm', rotation: '°', blend: '%' }[key]}`;
       }
       library.setActive((engine?.printsOn(zone) || []).map((l) => l.asset.code));
+      // Text layers are transparent by design and never go through background removal
       bgBar.setTarget(layer && isOwnPicture(layer.asset.code) ? layer.asset.code : null);
+      renderTextChips();
       syncSizePriceUI();
     }
 
     const bindSlider = (key: keyof typeof sliders, toLook: (value: number) => Partial<PrintLook>) =>
       sliders[key].addEventListener('input', () => {
+        if (key === 'width' || key === 'rotation') {
+          const sel = engine?.getSelected();
+          const textRec = sel ? textLayers.get(sel.asset.code) : null;
+          if (textRec) textRec.autoFit = false;
+        }
         engine?.updateSelected(toLook(Number(sliders[key].value)));
         syncControls();
       });
@@ -1052,6 +1322,9 @@ const sliders = [
     });
     all('[data-cps-preset]').forEach((b) =>
       b.addEventListener('click', () => {
+        const sel = engine?.getSelected();
+        const textRec = sel ? textLayers.get(sel.asset.code) : null;
+        if (textRec) textRec.autoFit = false;
         setSpin(false);
         engine?.applySpot(b.dataset.cpsPreset as PrintSpot);
       }),
@@ -1063,6 +1336,43 @@ const sliders = [
     all('[data-cps-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.cpsTab!)));
     showTab('prints');
 
+    $('cps-text-btn').addEventListener('click', () => void openNewTextEditor());
+    $('cps-edit-text-btn').addEventListener('click', () => {
+      const sel = engine?.getSelected();
+      if (sel && isTextCode(sel.asset.code)) void openEditTextEditor(sel.asset.code);
+    });
+
+    // Direct tap on placed text on the 3D garment opens the editor right away
+    const stageBox = root.querySelector<HTMLElement>('.cps-stage-box');
+    let stageTap: { pointerId: number; x: number; y: number; time: number; hitPrint: boolean } | null = null;
+    const onStageDownCapture = (ev: PointerEvent) => {
+      if (mode !== 'drag-print' || !engine || !isCustomerTextPrintEnabled(cfg)) {
+        stageTap = null;
+        return;
+      }
+      const target = ev.target as HTMLElement | null;
+      if (!target || !target.closest('#cps-stage')) {
+        stageTap = null;
+        return;
+      }
+      stageTap = { pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY, time: Date.now(), hitPrint: true };
+    };
+    const onStageDownBubble = (ev: PointerEvent) => {
+      if (stageTap && stageTap.pointerId === ev.pointerId) stageTap.hitPrint = false;
+    };
+    const onStageUp = (ev: PointerEvent) => {
+      const tap = stageTap;
+      stageTap = null;
+      if (!tap || tap.pointerId !== ev.pointerId || !tap.hitPrint) return;
+      if (Date.now() - tap.time > 400 || Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 8) return;
+      const sel = engine?.getSelected();
+      if (!sel || !isTextCode(sel.asset.code)) return;
+      void openEditTextEditor(sel.asset.code);
+    };
+    stageBox?.addEventListener('pointerdown', onStageDownCapture, true);
+    stageBox?.addEventListener('pointerdown', onStageDownBubble);
+    window.addEventListener('pointerup', onStageUp);
+
     $('cps-spin-btn').addEventListener('click', () => {
       const on = $('cps-spin-btn').getAttribute('aria-pressed') !== 'true';
       if (on) setMode('orbit');
@@ -1070,10 +1380,20 @@ const sliders = [
     });
     $('cps-clear-btn').addEventListener('click', () => {
       requests[zone] = (requests[zone] || 0) + 1;
+      const removedCode = engine?.getSelected()?.asset.code || '';
       engine?.removeSelected();
+      if (removedCode && isTextCode(removedCode)) {
+        textLayers.delete(removedCode);
+        if (editingTextCode === removedCode) {
+          editingTextCode = null;
+          textEditor?.close({ silent: true });
+          syncTextEditorVisibility();
+        }
+      }
       syncControls();
     });
     $('cps-add-btn').addEventListener('click', () => {
+      if (textEditor?.isOpen()) textEditor.close();
       setAddNext(!addNext);
       if (!addNext) return;
       showTab('prints');
@@ -1117,8 +1437,10 @@ const sliders = [
       const list: StudioSharePrintInput[] = [];
       for (const area of GARMENT_AREAS) {
         for (const layer of engine.printsOn(area)) {
+          const textRec = textLayers.get(layer.asset.code);
           list.push({
             code: layer.asset.code,
+            text: textRec ? textRec.spec : undefined,
             area: layer.area,
             spot: layer.spot,
             point: layer.point,
@@ -1135,19 +1457,25 @@ const sliders = [
     function collectCurrentPrintMeasures() {
       if (!engine) return [];
       return GARMENT_AREAS.flatMap((area) =>
-        engine!.printsOn(area).map((layer) => ({ area: layer.area, widthM: layer.width })),
+        engine!.printsOn(area).map((layer) => ({
+          area: layer.area,
+          widthM: layer.width,
+          kind: (isTextCode(layer.asset.code) ? 'text' : 'graphic') as 'text' | 'graphic',
+        })),
       );
     }
 
     function buildCurrentShare() {
+      const prints = collectSharePrints();
+      const hasText = prints.some((p) => Boolean(p.text));
       return buildStudioShareUrl(
         window.location.href,
         {
           blankId: currentBlank().id,
           colorHex: currentHex(),
-          prints: collectSharePrints(),
+          prints,
         },
-        { preservePreviewParam: !cfg.studioPageEnabled },
+        { preservePreviewParam: !cfg.studioPageEnabled || (hasText && !cfg.allowCustomerTextPrint) },
       );
     }
 
@@ -1241,11 +1569,16 @@ const sliders = [
         return;
       }
       const res = buildCurrentShare();
-      if (res.withinLimit) {
-        try {
-          window.history.replaceState(window.history.state, '', res.hash);
-        } catch {}
+      if (!res.withinLimit || !res.url) {
+        say(
+          'Nội dung chữ hoặc số hình trên áo đang quá dài để tạo link — bạn rút gọn bớt chữ hoặc bấm "Lưu ảnh" gửi shop nhé!',
+          'Your design has too much text or too many prints for a link — shorten the text or tap "Save" to share the picture!',
+        );
+        return;
       }
+      try {
+        window.history.replaceState(window.history.state, '', res.hash);
+      } catch {}
       const copied = await copyTextSafely(res.url);
       trackHabit('studio_pick', 'share-link', 'Chép link bản áo 3D');
       if (res.skippedOwnCount > 0) {
@@ -1322,13 +1655,54 @@ const sliders = [
       const myToken = ++shareRestoreToken;
 
       try {
-        const loadedEntries = await Promise.all(
+        const hasTextLayers = share.prints.some((p) => Boolean(p.text));
+        const composer = hasTextLayers ? await loadTextComposer() : null;
+        if (gone || !engine || myToken !== shareRestoreToken) return;
+
+        type LoadedShareEntry =
+          | {
+              kind: 'catalog';
+              item: (typeof share.prints)[number];
+              code: string;
+              title: string;
+              image: HTMLImageElement;
+            }
+          | {
+              kind: 'text';
+              item: (typeof share.prints)[number];
+              code: string;
+              title: string;
+              image: HTMLCanvasElement;
+              spec: TextPrintSpec;
+              summaryVi: string;
+              summaryEn: string;
+            };
+
+        const loadedEntries: Array<LoadedShareEntry | null> = await Promise.all(
           share.prints.map(async (item) => {
+            if (item.text && composer) {
+              try {
+                const composed = await composer.composeTextPrintCanvas(item.text, { maxSize: 1600 });
+                const code = `TXT-${++textSeq}`;
+                return {
+                  kind: 'text',
+                  item,
+                  code,
+                  title: shortTextTitle(composed.spec.text),
+                  image: composed.canvas,
+                  spec: composed.spec,
+                  summaryVi: composer.describeText(composed.spec, 'vi'),
+                  summaryEn: composer.describeText(composed.spec, 'en'),
+                };
+              } catch {
+                return null;
+              }
+            }
             const print = library.find(normalizePrintCode(item.code));
             if (!print) return null;
             try {
               const image = await library.load(print);
-              return { item, print, image };
+              return { kind: 'catalog', item, code: print.code, title: print.title, image };
             } catch {
               return null;
             }
@@ -1346,13 +1720,22 @@ const sliders = [
             failedLoadCount++;
             continue;
           }
-          const { item, print, image } = entry;
+          const { item } = entry;
           if (!engine.getAreas().includes(item.area)) {
             failedLoadCount++;
             continue;
           }
-          if (!engine.placePrint(item.area, { code: print.code, title: print.title, image }, true)) {
+          if (!engine.placePrint(item.area, { code: entry.code, title: entry.title, image: entry.image }, true)) {
             break;
+          }
+          if (entry.kind === 'text') {
+            textLayers.set(entry.code, {
+              code: entry.code,
+              spec: entry.spec,
+              summaryVi: entry.summaryVi,
+              summaryEn: entry.summaryEn,
+              autoFit: false,
+            });
           }
           placedCount++;
           if (!firstArea) firstArea = item.area;
@@ -1478,13 +1861,22 @@ const sliders = [
       const catalogCodes: string[] = [];
       const seenCodes = new Set<string>();
       const areaParts: string[] = [];
+      const textNotes: string[] = [];
       let hasCustomImage = false;
+      let hasText = false;
 
       for (const area of GARMENT_AREAS) {
         const layers = engine?.printsOn(area) || [];
         if (!layers.length) continue;
         const labels = layers.map((l) => {
           const widthTxt = `${Math.round(l.width * 100)}cm`;
+          const textRec = textLayers.get(l.asset.code);
+          if (textRec) {
+            hasText = true;
+            const textDetail = `${textRec.summaryVi} (${widthTxt})`;
+            textNotes.push(`${AREA_LABELS[area].vi}: ${textDetail}`);
+            return textDetail;
+          }
           if (isOwnPicture(l.asset.code)) {
             hasCustomImage = true;
             return `Ảnh riêng (${widthTxt})`;
@@ -1500,24 +1892,31 @@ const sliders = [
       }
 
       const code = catalogCodes.length
-        ? catalogCodes.slice(0, 3).join(' + ').slice(0, 60)
-        : hasCustomImage
-          ? 'Tự thiết kế 3D (Ảnh riêng)'
-          : `Phôi 3D: ${blank.nameVi}`.slice(0, 60);
-      const name = catalogCodes.length || hasCustomImage ? `Xưởng 3D • ${blank.nameVi}` : 'Áo phôi trơn 3D';
+        ? (catalogCodes.slice(0, 3).join(' + ') + (hasText ? ' + In chữ' : '')).slice(0, 60)
+        : hasText && hasCustomImage
+          ? 'Tự thiết kế 3D (In chữ + Ảnh riêng)'
+          : hasText
+            ? 'Tự thiết kế 3D (In chữ)'
+            : hasCustomImage
+              ? 'Tự thiết kế 3D (Ảnh riêng)'
+              : `Phôi 3D: ${blank.nameVi}`.slice(0, 60);
+      const name =
+        catalogCodes.length || hasCustomImage || hasText ? `Xưởng 3D • ${blank.nameVi}` : 'Áo phôi trơn 3D';
       const thumb = /^https?:\/\//i.test(blank.previewImageUrl || '') ? blank.previewImageUrl! : '';
 
       const shareForBook = engine && root.dataset.stage === 'ready' ? buildCurrentShare() : null;
+      const joinedAreas = areaParts.join(' • ');
 
       (window as any).__ITSME_OPEN_BOOKING__?.({
         place: 'Xưởng 3D',
-        pageUrl: shareForBook?.withinLimit ? shareForBook.url : window.location.href,
+        pageUrl: shareForBook?.withinLimit && shareForBook.url ? shareForBook.url : window.location.href,
+        note: joinedAreas.length > 200 && textNotes.length ? textNotes.join(' | ') : '',
         items: [
           {
             code,
             name,
             color: colorName(),
-            note: areaParts.join(' • '),
+            note: joinedAreas,
             thumb,
             hasCustomImage,
             qty: 1,
@@ -1530,7 +1929,15 @@ const sliders = [
       const printsOf = (id: GarmentArea) =>
         engine
           ?.printsOn(id)
-          .map((l) => `${isOwnPicture(l.asset.code) ? 'Ảnh riêng của mình (gửi kèm)' : l.asset.code} – ngang ${Math.round(l.width * 100)} cm`)
+          .map((l) => {
+            const textRec = textLayers.get(l.asset.code);
+            const desc = textRec
+              ? textRec.summaryVi
+              : isOwnPicture(l.asset.code)
+                ? 'Ảnh riêng của mình (gửi kèm)'
+                : l.asset.code;
+            return `${desc} – ngang ${Math.round(l.width * 100)} cm`;
+          })
           .join(' + ') || 'Không in';
       const onHood = engine?.printsOn('hood').length ? `\n• Mũ áo: ${printsOf('hood')}` : '';
       const values: Record<string, string> = {
@@ -1542,7 +1949,7 @@ const sliders = [
         rightSleeve: printsOf('right-sleeve'),
       };
       const shareForZalo = engine && root.dataset.stage === 'ready' ? buildCurrentShare() : null;
-      const shareSuffix = shareForZalo?.withinLimit ? `\n• Link bản áo 3D: ${shareForZalo.url}` : '';
+      const shareSuffix = shareForZalo?.withinLimit && shareForZalo.url ? `\n• Link bản áo 3D: ${shareForZalo.url}` : '';
       const message = withKolTag(
         cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match) + shareSuffix,
       );
@@ -1600,6 +2007,9 @@ const sliders = [
         library.setPrints(mergedPrints);
         applyStudioCopy(root, cfg);
         $('cps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
+        const textAllowed = isCustomerTextPrintEnabled(cfg);
+        $('cps-text-btn').classList.toggle('hidden', !textAllowed);
+        if (!textAllowed && textEditor?.isOpen()) textEditor.close();
         if (willOpen) tryDecodeInitialShare(known);
         const wanted = params.get('color') || '';
         const wantedHex = HEX.test(`#${wanted.replace(/^#/, '')}`) ? `#${wanted.replace(/^#/, '')}` : '';
@@ -1624,13 +2034,19 @@ const sliders = [
         }
       }
       shownOrder = order;
+      const textAllowedNow = isCustomerTextPrintEnabled(cfg);
+      $('cps-text-btn').classList.toggle('hidden', !textAllowedNow);
+      if (!textAllowedNow && textEditor?.isOpen()) textEditor.close();
       bgBar.sync();
+      renderTextChips();
 
       setState(willOpen ? 'open' : known ? 'closed' : 'loading');
     }
 
     const onLangChange = () => {
       library.render();
+      textEditor?.refreshLang();
+      renderTextChips();
       syncSizePriceUI();
     };
     window.addEventListener('itsme:config-updated', applySettings);
@@ -1650,6 +2066,10 @@ const sliders = [
         window.removeEventListener('resize', measureHeader);
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
+        stageBox?.removeEventListener('pointerdown', onStageDownCapture, true);
+        stageBox?.removeEventListener('pointerdown', onStageDownBubble);
+        window.removeEventListener('pointerup', onStageUp);
+        textEditor?.dispose();
         bgBar.dispose();
         library.dispose();
         engine?.dispose();
