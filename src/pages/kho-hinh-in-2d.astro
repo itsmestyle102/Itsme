@@ -298,7 +298,8 @@ const pickSelect =
   import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { countStyles, smartSearch, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest } from '../utils/style-suggest';
-  import { flushSearch, trackHabit, trackSearch, trackSessionOnce } from '../utils/track';
+  import { bindVisualIndexTriggers } from '../utils/search-index';
+  import { correctSearch, flushSearch, trackHabit, trackSearch, trackSessionOnce } from '../utils/track';
   import { providerOfUrl, withBase } from '../utils/url';
   import { withKolTag } from '../utils/zalo-message';
 
@@ -725,6 +726,12 @@ const pickSelect =
       },
       onEnter: searchNow,
     });
+    const stopIndex = bindVisualIndexTriggers(search, {
+      onReady: () => {
+        if (search.isConnected && search.value.trim()) correctSearch(search.value, filter(true));
+      },
+    });
+    signal.addEventListener('abort', stopIndex, { once: true });
     sort.addEventListener('change', () => filter());
     stylePick.addEventListener('change', () => pickStyle(stylePick.value));
     for (const link of menuLinks) {

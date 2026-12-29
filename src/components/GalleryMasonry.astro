@@ -538,7 +538,8 @@ function formatLocalizedCategories(img: ImageItem) {
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { countStyles, searchTextOf, smartSearch, words, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest, styleName } from '../utils/style-suggest';
-  import { flushSearch, trackSearch } from '../utils/track';
+  import { bindVisualIndexTriggers } from '../utils/search-index';
+  import { correctSearch, flushSearch, trackSearch } from '../utils/track';
 
   interface GalleryReturnState {
     returnUrl: string;
@@ -1436,6 +1437,7 @@ function formatLocalizedCategories(img: ImageItem) {
       nearNote?.classList.toggle('hidden', !result.near);
       if (!filtered.length) renderNoResultStyles();
       if (resetPage) trackSearch(searchInput.value, result); // false: the settings of the shop were refreshed
+      else correctSearch(searchInput.value, result);
 
       if (resetPage) currentPage = 1;
       render(false);
@@ -1460,6 +1462,14 @@ function formatLocalizedCategories(img: ImageItem) {
     searchInput?.addEventListener('input', () => runSearch(true));
     if (searchInput) {
       mountStyleSuggest({ input: searchInput, counts: styleCounts, onPick: searchStyle, onEnter: flushSearch });
+      // What each picture shows (search-index.json): loaded on the first touch of the field, on ?q=, or while idle
+      const stopIndex = bindVisualIndexTriggers(searchInput, {
+        immediate: new URLSearchParams(window.location.search).has('q'),
+        onReady: () => {
+          if (searchInput?.isConnected && searchInput.value.trim()) runSearch(false);
+        },
+      });
+      document.addEventListener('astro:before-swap', stopIndex, { once: true });
     }
     clearSearchBtn?.addEventListener('click', () => {
       if (searchInput) {

@@ -1,13 +1,16 @@
 /**
  * The box under a search field: menu styles that fit what is typed, with how many designs each has (smart-search.ts).
  * The field must sit in a `position: relative` parent. Closes by itself on Enter, Escape and when the field loses focus.
+ * Also kicks off the silent one-time load of `/data/search-index.json` when the visitor focuses or taps the field.
  */
 import { ALL_STYLES } from '../data/styles';
+import { loadVisualIndex, onVisualIndexReady, type VisualSearchIndex } from './search-index';
 import { suggestStyles } from './smart-search';
 
 export function styleName(slug: string): string {
   const style = ALL_STYLES.find((s) => s.slug === slug);
-  return (document.documentElement.dataset.lang === 'en' ? style?.en : style?.vi) || slug;
+  const isEn = typeof document !== 'undefined' && document.documentElement.dataset.lang === 'en';
+  return (isEn ? style?.en : style?.vi) || slug;
 }
 
 export function mountStyleSuggest(options: {
@@ -16,8 +19,12 @@ export function mountStyleSuggest(options: {
   onPick: (slug: string) => void;
   /** Enter on what is typed, no suggestion chosen */
   onEnter: () => void;
+  /** Optional: called once when `/data/search-index.json` finishes loading */
+  onIndexReady?: (index: VisualSearchIndex) => void;
+  /** Optional: disable triggering lazy load of `search-index.json` on focus/pointerdown */
+  preloadIndex?: boolean;
 }): { close: () => void } {
-  const { input, counts, onPick, onEnter } = options;
+  const { input, counts, onPick, onEnter, onIndexReady, preloadIndex = true } = options;
   const id = `${input.id}-suggest`;
   const box = document.createElement('ul');
   box.id = id;
@@ -69,7 +76,7 @@ export function mountStyleSuggest(options: {
         name.textContent = styleName(slug);
         const count = document.createElement('span');
         count.className = 'text-xs font-semibold tabular-nums text-accent';
-        count.textContent = String(sizes.get(slug));
+        count.textContent = String(sizes.get(slug) ?? 0);
         li.append(name, count);
         li.addEventListener('pointerdown', (ev) => ev.preventDefault()); // keeps the focus in the field until the click
         li.addEventListener('click', () => pick(slug));
@@ -79,6 +86,21 @@ export function mountStyleSuggest(options: {
     box.classList.toggle('hidden', !slugs.length);
     input.setAttribute('aria-expanded', String(slugs.length > 0));
     mark(-1);
+  }
+
+  if (preloadIndex) {
+    const startIndex = () => {
+      void loadVisualIndex();
+    };
+    input.addEventListener('focus', startIndex, { once: true, passive: true });
+    input.addEventListener('pointerdown', startIndex, { once: true, passive: true });
+  }
+
+  if (onIndexReady) {
+    const unsub = onVisualIndexReady((index) => {
+      if (input.isConnected) onIndexReady(index);
+    });
+    document.addEventListener('astro:before-swap', unsub, { once: true });
   }
 
   input.addEventListener('input', open);

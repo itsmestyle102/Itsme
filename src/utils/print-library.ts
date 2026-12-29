@@ -8,7 +8,8 @@ import { bilingualHtml, loadPrintImage } from './print-studio';
 import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, normalizePrintCode, type PrintLibraryItem } from './prints';
 import { searchTextOf, smartSearch, type SearchDoc } from './smart-search';
-import { flushSearch, trackHabit, trackSearch } from './track';
+import { loadVisualIndex } from './search-index';
+import { correctSearch, flushSearch, trackHabit, trackSearch } from './track';
 import { providerOfUrl, type StorageRuntimeConfig } from './url';
 
 const OWN_CODE = 'OWN';
@@ -146,6 +147,13 @@ export function mountPrintLibrary(options: {
   }
 
   search.addEventListener('input', () => trackSearch(search.value, renderTiles()));
+  search.addEventListener(
+    'focus',
+    async () => {
+      if ((await loadVisualIndex()) && search.isConnected && search.value.trim()) correctSearch(search.value, renderTiles());
+    },
+    { once: true },
+  );
   search.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') flushSearch();
   });

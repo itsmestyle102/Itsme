@@ -95,5 +95,10 @@ export function trackSearch(rawQuery: string, result: SearchResult<unknown>): vo
   timer = window.setTimeout(flushSearch, SEARCH_PAUSE_MS);
 }
 
+/** Same words, better result (search-index.json arrived): corrects the search still waiting, never counts it twice. */
+export function correctSearch(rawQuery: string, result: SearchResult<unknown>): void {
+  if (waiting) trackSearch(rawQuery, result);
+}
+
 document.addEventListener('astro:before-swap', flushSearch);
 window.addEventListener('pagehide', flushSearch);
