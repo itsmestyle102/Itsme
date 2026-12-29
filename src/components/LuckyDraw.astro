@@ -1,6 +1,9 @@
 ---
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
 import ThemeDots from './ThemeDots.astro';
+
+const { BASE_URL } = import.meta.env;
 ---
 
 <ThemeDots />
@@ -305,6 +308,47 @@ import ThemeDots from './ThemeDots.astro';
           <span data-lucky-submit-vi class="lang-vi">🎉 Bốc thăm &amp; Nhận mã số qua Email!</span>
           <span data-lucky-submit-en class="lang-en">🎉 Register &amp; Get My Lucky Code via Email!</span>
         </button>
+
+        <div class="space-y-1.5 pt-0.5">
+          <label
+            for="lucky-marketing-ok"
+            class="flex cursor-pointer items-start justify-center gap-2 text-[11.5px] leading-snug text-muted transition-colors hover:text-ink"
+          >
+            <input
+              id="lucky-marketing-ok"
+              name="marketingOk"
+              type="checkbox"
+              class="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-rule accent-accent"
+            />
+            <span class="lang-vi copy-balance">Nhận ưu&nbsp;đãi qua&nbsp;email, Zalo <span class="opacity-75">(không&nbsp;bắt&nbsp;buộc)</span></span>
+            <span class="lang-en copy-balance">Receive offers via&nbsp;email, Zalo <span class="opacity-75">(optional)</span></span>
+          </label>
+          <p class="copy-balance text-center text-[11px] leading-relaxed text-muted">
+            <span class="lang-vi">
+              Khi đăng&nbsp;ký, bạn đồng&nbsp;ý với{' '}
+              <a
+                href={withBase(BASE_URL, 'chinh-sach-bao-mat')}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-medium text-ink underline decoration-rule underline-offset-2 transition-colors hover:text-accent"
+              >
+                Chính&nbsp;sách bảo&nbsp;mật
+              </a>{' '}
+              của&nbsp;ITSME.
+            </span>
+            <span class="lang-en">
+              By registering, you agree to ITSME&rsquo;s{' '}
+              <a
+                href={withBase(BASE_URL, 'chinh-sach-bao-mat')}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-medium text-ink underline decoration-rule underline-offset-2 transition-colors hover:text-accent"
+              >
+                Privacy Policy
+              </a>.
+            </span>
+          </p>
+        </div>
       </form>
 
       <!-- Loading / Generating State -->
@@ -610,6 +654,7 @@ import ThemeDots from './ThemeDots.astro';
     formatReadableCopyHtml,
     formatVietnameseInlineHtml,
   } from '../utils/readable-copy';
+  import { trackSessionOnce } from '../utils/track';
   import { withCurrentStoreZalo } from '../utils/store-contact.mjs';
 
   interface LuckyConfig {
@@ -1231,6 +1276,14 @@ import ThemeDots from './ThemeDots.astro';
       modal.classList.add('flex');
       document.body.style.overflow = 'hidden';
 
+      trackSessionOnce(
+        'lucky_open',
+        tab === 'winners' ? 'click:winners' : 'click:register',
+        tab === 'winners' ? 'Mở kết quả bốc thăm tuần' : 'Mở đăng ký bốc thăm',
+        undefined,
+        'lucky',
+      );
+
       if (!liveConfig.fetchedAt || Date.now() - liveConfig.fetchedAt > 60_000) {
         fetchLiveConfig(false);
       }
@@ -1278,7 +1331,7 @@ import ThemeDots from './ThemeDots.astro';
 
     goWinnersBtn?.addEventListener('click', () => {
       switchTab('winners');
-      runCodeCheck();
+      runCodeCheck(true);
     });
 
     newRegisterBtn?.addEventListener('click', () => {
@@ -1314,7 +1367,7 @@ import ThemeDots from './ThemeDots.astro';
       return cleaned.replace(/\s+/g, '-');
     }
 
-    function runCodeCheck() {
+    function runCodeCheck(isUserAction = false) {
       if (!checkInput || !checkResultEl) return;
       const code = normalizeLuckyCheckCode(checkInput.value);
       if (!code) {
@@ -1341,6 +1394,21 @@ import ThemeDots from './ThemeDots.astro';
       const cleanSp = (s: string) => escapeHtml(String(s || '').replace(/\s{2,}/g, ' ').trim());
 
       checkResultEl.classList.remove('hidden', 'text-amber-400', 'text-emerald-400', 'text-muted', 'font-semibold');
+
+      const matchedPrize =
+        isDrawPublished &&
+        winEnabled &&
+        ((pubSlots.includes(1) && code === c1 && c1 && c1 !== '---' && c1 !== 'CHƯA CÔNG BỐ') ||
+          (pubSlots.includes(2) && code === c2 && c2 && c2 !== '---' && c2 !== 'CHƯA CÔNG BỐ') ||
+          (pubSlots.includes(3) && code === c3 && c3 && c3 !== '---' && c3 !== 'CHƯA CÔNG BỐ'));
+      if (isUserAction) {
+        try {
+          (window as any).__ITSME_TRACK__?.('lucky_check', {
+            targetId: !isDrawPublished ? 'pending' : matchedPrize ? 'win' : 'no_win',
+            label: 'Dò mã bốc thăm tuần',
+          });
+        } catch {}
+      }
 
       if (!isDrawPublished) {
         checkResultEl.classList.add('text-muted');
@@ -1373,11 +1441,11 @@ import ThemeDots from './ThemeDots.astro';
       }
     }
 
-    checkBtn?.addEventListener('click', runCodeCheck);
+    checkBtn?.addEventListener('click', () => runCodeCheck(true));
     checkInput?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        runCodeCheck();
+        runCodeCheck(true);
       }
     });
 
@@ -1388,6 +1456,7 @@ import ThemeDots from './ThemeDots.astro';
       const email = String(formData.get('email') || '').trim();
       const phone = String(formData.get('phone') || '').trim();
       const note = String(formData.get('note') || '').trim();
+      const marketingOk = (form.querySelector('#lucky-marketing-ok') as HTMLInputElement | null)?.checked === true;
       if (!name || !email || !phone) return;
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -1427,6 +1496,7 @@ import ThemeDots from './ThemeDots.astro';
             phone,
             note,
             lang: isEn() ? 'en' : 'vi',
+            marketingOk,
           }),
         });
 
@@ -1458,6 +1528,12 @@ import ThemeDots from './ThemeDots.astro';
 
         localStorage.setItem(TICKET_KEY, JSON.stringify(ticket));
         showTicketResult(ticket);
+        try {
+          (window as any).__ITSME_TRACK__?.('lucky_submit', {
+            targetId: ticket.alreadyRegistered ? 'returning' : 'new',
+            label: ticket.alreadyRegistered ? 'Tra cứu lại mã bốc thăm' : 'Đăng ký bốc thăm mới',
+          });
+        } catch {}
 
         if (data.prizes?.first) {
           applyConfigToUI({

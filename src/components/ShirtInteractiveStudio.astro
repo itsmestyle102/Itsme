@@ -2455,6 +2455,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     async function startArCamera() {
       if (!arVideo || !arCanvas) return;
       try {
+        const curCode = getCode();
+        trackHabit('ar_try', curCode, `Thử áo AR: ${curCode}`);
+      } catch {}
+      try {
         await ensureSourceCanvas().catch(() => {});
         arStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },

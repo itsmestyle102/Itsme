@@ -1023,7 +1023,12 @@ const sliders = [
         rightSleeve: printsOf('right-sleeve'),
       };
       const message = cfg.zaloOrderTemplateVi.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
-      (window as any).__ITSME_TRACK__?.('zalo_click', { label: 'Xưởng tự thiết kế 3D' });
+      try {
+        (window as any).__ITSME_TRACK__?.('zalo_click', {
+          targetId: 'nut:studio',
+          label: 'Xưởng tự thiết kế 3D',
+        });
+      } catch {}
       try {
         await navigator.clipboard.writeText(message);
         say('✓ Đã chép sẵn mẫu thiết kế — bạn chỉ cần dán vào Zalo!', '✓ Your design is copied — just paste it into Zalo!');

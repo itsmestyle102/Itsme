@@ -208,6 +208,8 @@ const { src = '', alt = '', imgId, provider, code, cldSrc, driveId, r2Key } = As
 </style>
 
 <script>
+  import { trackSessionOnce } from '../utils/track';
+
   const MAX_SCALE = 5;
   const CLICK_SCALE = 2.5;
   const DRAG_THRESHOLD_PX = 6;
@@ -335,10 +337,20 @@ const { src = '', alt = '', imgId, provider, code, cldSrc, driveId, r2Key } = As
     popover.querySelector('[data-zoom-in]')?.addEventListener('click', () => zoomCentre(scale * 1.5));
     popover.querySelector('[data-zoom-out]')?.addEventListener('click', () => zoomCentre(scale / 1.5));
     level?.addEventListener('click', reset);
-    popover.addEventListener('beforetoggle', () => {
+    popover.addEventListener('beforetoggle', (ev: Event) => {
       pointers.clear();
       stage.classList.remove('is-moving');
       reset();
+      if ((ev as any).newState === 'open') {
+        try {
+          const code = (
+            img.dataset.code ||
+            document.getElementById('detail-main-img')?.dataset.code ||
+            ''
+          ).trim();
+          trackSessionOnce('design_zoom', code || 'zoom', code || img.alt || 'Phóng to mẫu áo');
+        } catch {}
+      }
     });
   }
 

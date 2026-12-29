@@ -32,6 +32,7 @@ export const GET: APIRoute = async () => {
     `  <url>\n    <loc>${xmlEscape(`${base}/`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
     `  <url>\n    <loc>${xmlEscape(`${base}/bo-suu-tap`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`,
     `  <url>\n    <loc>${xmlEscape(`${base}/kho-hinh-in-2d`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+    `  <url>\n    <loc>${xmlEscape(`${base}/chinh-sach-bao-mat`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.5</priority>\n  </url>`,
   ];
 
   for (const slug of categorySlugs) {

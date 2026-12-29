@@ -40,6 +40,7 @@
 - `src/pages/image/[title].astro` (654 dòng, 28 KB) — Trang chi tiết 1 mẫu áo (`ShirtInteractiveStudio`, `SubPicGallery`, `ImageZoom`).
 - `src/components/SubPicGallery.astro` (206 dòng, 8 KB) & `src/components/ImageZoom.astro` (314 dòng, 9.7 KB) — Thư viện ảnh phụ & zoom ảnh.
 - `src/pages/bo-suu-tap.astro` (267 dòng, 12.6 KB) — Trang bộ sưu tập theo chủ đề SEO.
+- `src/pages/chinh-sach-bao-mat.astro` — Trang Chính sách bảo mật (VI/EN), link ở chân trang.
 - `src/pages/kho-hinh-in-2d.astro` (597 dòng, 29.5 KB) — Trang Kho hình in 2D tách riêng (`prints.json` + Mục 2B `/admin`), mở thẳng bằng `?print=PRINT-015`.
 - `src/pages/xem.astro` (339 dòng, 17.1 KB) — Trang xem nhanh mẫu mới đăng theo mã `?code=...`.
 - `src/pages/sitemap.xml.ts` (57 dòng, 2.7 KB) & `src/pages/404.astro` (29 dòng, 1.5 KB) — Sitemap XML động & trang 404.

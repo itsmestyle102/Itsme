@@ -2869,6 +2869,129 @@ const catalogItems = sortGalleryNewestFirst(
             🔄 <span class="lang-vi">Lấy số liệu ngay</span><span class="lang-en">Pull stats now</span>
           </button>
         </div>
+
+        <!-- BỘ LỌC THỜI GIAN, BIỂU ĐỒ THEO NGÀY, PHỄU CHUYỂN ĐỔI, NGUỒN KHÁCH & 4 GỢI Ý (GÓI 05 — SHEET 22 & 20) -->
+        <div id="an-range-dashboard" class="adm-box adm-bar-emerald space-y-4">
+          <div class="adm-sec-bar">
+            <div>
+              <h2 class="adm-sec-bar-title">
+                📅 <span class="lang-vi">Phễu chuyển đổi, Nguồn khách &amp; Gợi ý theo thời gian</span>
+                <span class="lang-en">Time-Range Funnel, Traffic Sources &amp; Actionable Insights</span>
+              </h2>
+              <p id="an-range-period-note" class="mt-0.5 text-xs text-muted">Chưa có số liệu</p>
+            </div>
+            <div
+              id="an-range-tabs"
+              role="tablist"
+              aria-label="Chọn khoảng thời gian thống kê"
+              class="flex flex-wrap items-center gap-1.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected="true"
+                data-an-range="7d"
+                class="cursor-pointer rounded-xl border border-accent bg-accent px-3 py-1.5 text-xs font-extrabold text-paper shadow transition-all"
+              >
+                <span class="lang-vi">7 ngày</span><span class="lang-en">7 days</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                data-an-range="30d"
+                class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+              >
+                <span class="lang-vi">30 ngày</span><span class="lang-en">30 days</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                data-an-range="thisMonth"
+                class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+              >
+                <span class="lang-vi">Tháng này</span><span class="lang-en">This month</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                data-an-range="lastMonth"
+                class="cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60"
+              >
+                <span class="lang-vi">Tháng trước</span><span class="lang-en">Last month</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="rounded-xl border border-rule/70 bg-paper/75 px-3 py-2 text-[11px] leading-relaxed text-muted">
+            📌 <span class="lang-vi">Ghi chú: Từ ngày đổi cách đếm mới (29/12/2026 — mỗi mẫu áo chỉ tính tối đa 1 lần xem và 1 lần bấm Zalo trong mỗi lượt ghé), <strong>số trước ngày đổi cách đếm không so được</strong> trực tiếp với số mới.</span>
+            <span class="lang-en">Note: Numbers recorded before the deduplicated counting update (29/12/2026) cannot be directly compared with newer data.</span>
+          </p>
+
+          <!-- 1. Biểu đồ theo ngày (CSS/SVG thuần, đọc rõ ở 360px) -->
+          <div class="adm-sub adm-bar-sky space-y-3">
+            <div class="adm-sec-bar">
+              <div>
+                <h3 class="adm-sec-bar-title">
+                  📊 <span class="lang-vi">Biểu đồ theo ngày</span>
+                  <span class="lang-en">Daily Visits &amp; Purchase Intent</span>
+                </h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted">
+                <span class="inline-flex items-center gap-1"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-sky-400/85"></span> Lượt vào</span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-amber-400"></span> Ý định mua</span>
+              </div>
+            </div>
+            <div id="an-range-chart-summary" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted"></div>
+            <div id="an-range-daily-chart" class="min-w-0 overflow-hidden"></div>
+            <p id="an-range-chart-inspect" class="text-[11px] leading-relaxed text-muted"></p>
+          </div>
+
+          <!-- 2. Phễu chuyển đổi + Doanh thu & 3. Bảng Nguồn khách -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div class="adm-sub adm-bar-amber space-y-3">
+              <div class="adm-sec-bar">
+                <h3 class="adm-sec-bar-title">
+                  🎯 <span class="lang-vi">Phễu chuyển đổi &amp; Doanh thu</span>
+                  <span class="lang-en">Conversion Funnel &amp; Revenue</span>
+                </h3>
+              </div>
+              <div id="an-range-funnel" class="space-y-2.5 text-xs"></div>
+              <div id="an-range-revenue-box" class="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3"></div>
+            </div>
+
+            <div class="adm-sub adm-bar-purple space-y-3">
+              <div class="adm-sec-bar">
+                <h3 class="adm-sec-bar-title">
+                  🌐 <span class="lang-vi">Bảng Nguồn khách</span>
+                  <span class="lang-en">Traffic Sources &amp; Purchase Intent</span>
+                </h3>
+                <span id="an-range-sources-badge" class="text-[11px] font-semibold text-muted"></span>
+              </div>
+              <div id="an-range-sources-wrap" class="max-h-[360px] overflow-x-auto overflow-y-auto rounded-xl border border-rule/70 bg-paper"></div>
+            </div>
+          </div>
+
+          <!-- 4. Bốn gợi ý hành động bằng lời thường + link Đổi ngưỡng -->
+          <div class="adm-sub adm-bar-rose space-y-3">
+            <div class="adm-sec-bar">
+              <div>
+                <h3 class="adm-sec-bar-title">
+                  💡 <span class="lang-vi">Gợi ý cần làm theo ngưỡng cài đặt</span>
+                  <span class="lang-en">Plain-Language Action Suggestions</span>
+                </h3>
+                <p class="mt-0.5 text-[11px] text-muted">
+                  <span class="lang-vi">Tự động nhận xét theo các con số trong tab Cài đặt quy tắc (Sheet 20).</span>
+                  <span class="lang-en">Evaluated against your thresholds in Business Rules (Sheet 20).</span>
+                </p>
+              </div>
+            </div>
+            <div id="an-action-suggestions" class="grid grid-cols-1 gap-2.5 md:grid-cols-2 text-xs"></div>
+          </div>
+        </div>
+
         <!-- Real-Time KPIs -->
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           <div class="rounded-2xl border border-rule bg-paper-2/80 p-4">
@@ -3147,6 +3270,10 @@ const catalogItems = sortGalleryNewestFirst(
               en="Paste this generated tracking link into your TikTok bio, Facebook posts, or KOL shares to automatically measure which channel brings the most visitors!"
             />
           </h2>
+          <p class="text-xs text-amber-300/95">
+            💡 <span class="lang-vi">Dùng link dưới đây cho bài đăng và quảng cáo của shop — <strong>KOL thì dùng link ở mục KOL</strong> để gắn đúng mã ưu đãi và hoa hồng.</span>
+            <span class="lang-en">Use this UTM link for store posts/ads — for KOL partners, use the link in the KOL section.</span>
+          </p>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
             <div>
               <label class="adm-label"><span class="lang-vi">Kênh đăng bài</span><span class="lang-en">Channel</span></label>
@@ -4406,7 +4533,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import { encodePrintFile, mountAdminPrintStudio } from '../utils/admin-print-studio';
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
-  import { mountAdminRules } from '../utils/admin-rules';
+  import { formatVnRuleNumber, mountAdminRules, parseVnRuleNumber } from '../utils/admin-rules';
   import { buildPublicBizRulesForEdge } from '../utils/biz-rules';
   import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
   import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
@@ -4509,6 +4636,9 @@ const catalogItems = sortGalleryNewestFirst(
     let custPage = 1;
     const CUST_PER_PAGE = 25;
     let pcPollTimer: number | null = null;
+    type StatsRangeKey = '7d' | '30d' | 'thisMonth' | 'lastMonth';
+    let selectedStatsRange: StatsRangeKey = '7d';
+    let inspectedDailyIdx: number | null = null;
 
     function isEn() {
       return document.documentElement.dataset.lang === 'en';
@@ -4901,7 +5031,7 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     function switchTab(tabName: string) {
-      app.querySelectorAll<HTMLButtonElement>('[data-adm-tab]').forEach((b) => {
+      app.querySelectorAll<HTMLButtonElement>('.adm-gtab[data-adm-tab]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.admTab === tabName);
       });
       app.querySelectorAll<HTMLElement>('[data-adm-panel]').forEach((p) => {
@@ -6961,6 +7091,7 @@ const catalogItems = sortGalleryNewestFirst(
         if (!state) return;
         state.bizRulesAdmin = nextRulesAdmin;
         saveAdminStateCache(state);
+        renderAnalyticsAndHealth();
         if (pubChanged) {
           clearPublicSiteCaches();
           if (!edgePublished) await publishEdgeConfig(true);
@@ -9051,6 +9182,672 @@ const catalogItems = sortGalleryNewestFirst(
     }
 
     // ==================== ANALYTICS, AI COACH & UTM BUILDER ====================
+    const STATS_RANGE_LABELS: Record<StatsRangeKey, string> = {
+      '7d': '7 ngày gần nhất',
+      '30d': '30 ngày gần nhất',
+      thisMonth: 'Tháng này',
+      lastMonth: 'Tháng trước',
+    };
+
+    function safeStatsInt(v: unknown): number {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    }
+
+    function formatIsoToVnShort(iso: unknown, withYear = false): string {
+      const s = String(iso || '').trim();
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return withYear ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}/${m[2]}`;
+      const md = s.match(/^(\d{2})-(\d{2})$/);
+      if (md) return `${md[2]}/${md[1]}`;
+      return s;
+    }
+
+    function formatStatsPct(num: number, den: number): string {
+      if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0 || num <= 0) return '0%';
+      const raw = (num / den) * 100;
+      if (!Number.isFinite(raw)) return '0%';
+      const rounded = raw >= 10 ? Math.round(raw) : Math.round(raw * 10) / 10;
+      return `${formatVnRuleNumber(rounded)}%`;
+    }
+
+    function readAdminBizRuleNumber(key: string): number | null {
+      const items = state?.bizRulesAdmin?.items;
+      if (!Array.isArray(items)) return null;
+      const found = items.find((it: any) => it && it.key === key);
+      if (!found) return null;
+      const raw =
+        found.value !== undefined && found.value !== null && found.value !== ''
+          ? found.value
+          : found.def;
+      const parsed = parseVnRuleNumber(raw);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+
+    function renderRangeAnalyticsSection() {
+      const an = state?.analytics || {};
+      const rangesObj = an.ranges && typeof an.ranges === 'object' ? an.ranges : null;
+      const range = rangesObj ? rangesObj[selectedStatsRange] || null : null;
+
+      // 1. Highlight active range button
+      const tabsWrap = document.getElementById('an-range-tabs');
+      if (tabsWrap) {
+        tabsWrap.querySelectorAll<HTMLButtonElement>('[data-an-range]').forEach((btn) => {
+          const active = btn.dataset.anRange === selectedStatsRange;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.className = active
+            ? 'cursor-pointer rounded-xl border border-accent bg-accent px-3 py-1.5 text-xs font-extrabold text-paper shadow transition-all'
+            : 'cursor-pointer rounded-xl border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:border-accent/60';
+        });
+      }
+
+      const periodEl = document.getElementById('an-range-period-note');
+      const chartSummaryEl = document.getElementById('an-range-chart-summary');
+      const chartEl = document.getElementById('an-range-daily-chart');
+      const chartInspectEl = document.getElementById('an-range-chart-inspect');
+      const funnelEl = document.getElementById('an-range-funnel');
+      const revenueEl = document.getElementById('an-range-revenue-box');
+      const srcBadgeEl = document.getElementById('an-range-sources-badge');
+      const srcWrapEl = document.getElementById('an-range-sources-wrap');
+      const suggestEl = document.getElementById('an-action-suggestions');
+
+      const labelText = STATS_RANGE_LABELS[selectedStatsRange] || '7 ngày gần nhất';
+      if (periodEl) {
+        if (!range) {
+          periodEl.textContent = `${labelText}: Chưa có số liệu`;
+        } else {
+          const fromVn = formatIsoToVnShort(range.from, true);
+          const toVn = formatIsoToVnShort(range.to, true);
+          const dayCnt = safeStatsInt(range.days) || (Array.isArray(range.daily) ? range.daily.length : 0);
+          periodEl.textContent =
+            fromVn && toVn
+              ? `${labelText}: ${fromVn} – ${toVn}${dayCnt > 0 ? ` (${formatVnRuleNumber(dayCnt)} ngày)` : ''}`
+              : labelText;
+        }
+      }
+
+      // 2. Biểu đồ theo ngày (CSS Grid/SVG thuần, 0 tràn ngang ở 360px)
+      const dailyList: any[] = Array.isArray(range?.daily) ? range.daily : [];
+      if (chartEl && chartSummaryEl && chartInspectEl) {
+        if (!range || dailyList.length === 0) {
+          chartSummaryEl.innerHTML = '';
+          chartEl.innerHTML = '<p class="rounded-xl border border-rule/70 bg-paper px-3 py-4 text-xs text-muted">Chưa có số liệu</p>';
+          chartInspectEl.textContent = '';
+        } else {
+          const rows = dailyList.map((d: any) => {
+            const visits = safeStatsInt(d?.pageViews);
+            const uniq = safeStatsInt(d?.uniqueVisitors);
+            const dViews = safeStatsInt(d?.designViews);
+            const intent =
+              safeStatsInt(d?.zaloClicks) +
+              safeStatsInt(d?.marketClicks) +
+              safeStatsInt(d?.promoClicks) +
+              safeStatsInt(d?.bookingSubmits);
+            const orders = safeStatsInt(d?.completedOrders);
+            const rev = safeStatsInt(d?.revenue);
+            const dayIso = String(d?.day || d?.date || '');
+            return {
+              dayIso,
+              shortDate: formatIsoToVnShort(dayIso || d?.date, false),
+              fullDate: formatIsoToVnShort(dayIso || d?.date, true) || formatIsoToVnShort(d?.date, false),
+              visits,
+              uniq,
+              dViews,
+              intent,
+              orders,
+              rev,
+            };
+          });
+
+          const totalVisits = rows.reduce((acc, r) => acc + r.visits, 0);
+          const totalIntent = rows.reduce((acc, r) => acc + r.intent, 0);
+          const maxBar = Math.max(1, ...rows.map((r) => Math.max(r.visits, r.intent)));
+          let peakIdx = 0;
+          for (let i = 1; i < rows.length; i++) {
+            if (rows[i].visits > rows[peakIdx].visits || (rows[i].visits === rows[peakIdx].visits && rows[i].intent > rows[peakIdx].intent)) {
+              peakIdx = i;
+            }
+          }
+          const avgVisits = rows.length > 0 ? Math.round((totalVisits / rows.length) * 10) / 10 : 0;
+
+          chartSummaryEl.innerHTML = `
+            <span>Tổng lượt vào: <strong class="text-ink">${formatVnRuleNumber(totalVisits)}</strong></span>
+            <span>Trung bình: <strong class="text-ink">${formatVnRuleNumber(avgVisits)}/ngày</strong></span>
+            <span>Ý định mua: <strong class="text-amber-300">${formatVnRuleNumber(totalIntent)}</strong></span>
+            ${
+              totalVisits > 0 || totalIntent > 0
+                ? `<span>Cao nhất: <strong class="text-sky-300">${esc(rows[peakIdx].shortDate)} (${formatVnRuleNumber(rows[peakIdx].visits)} lượt)</strong></span>`
+                : '<span>Chưa có lượt ghi nhận trong kỳ này</span>'
+            }
+          `;
+
+          const activeIdx =
+            inspectedDailyIdx !== null && inspectedDailyIdx >= 0 && inspectedDailyIdx < rows.length
+              ? inspectedDailyIdx
+              : totalVisits > 0 || totalIntent > 0
+                ? peakIdx
+                : rows.length - 1;
+
+          const compact = rows.length > 10;
+          const gapPx = rows.length > 16 ? 2 : rows.length > 8 ? 4 : 6;
+          const barsHtml = rows
+            .map((r, idx) => {
+              const visitPct = r.visits > 0 ? Math.max(6, Math.min(100, Math.round((r.visits / maxBar) * 100))) : 0;
+              const intentPct = r.intent > 0 ? Math.max(5, Math.min(100, Math.round((r.intent / maxBar) * 100))) : 0;
+              const isSelected = idx === activeIdx;
+              const tip = `${r.fullDate}: ${formatVnRuleNumber(r.visits)} lượt vào • ${formatVnRuleNumber(r.intent)} ý định mua • ${formatVnRuleNumber(r.orders)} đơn`;
+              return `
+                <button
+                  type="button"
+                  data-an-day-idx="${idx}"
+                  title="${esc(tip)}"
+                  aria-label="${esc(tip)}"
+                  class="group relative flex h-32 sm:h-36 min-w-0 cursor-pointer flex-col items-center justify-end rounded-md ${
+                    isSelected ? 'bg-sky-500/15 ring-1 ring-sky-400/70' : 'bg-paper/80 hover:bg-paper-2'
+                  } focus:outline-none"
+                >
+                  ${
+                    !compact
+                      ? `<span class="mb-1 truncate font-mono text-[10px] font-bold ${
+                          r.visits > 0 ? 'text-sky-300' : 'text-muted/60'
+                        }">${formatVnRuleNumber(r.visits)}</span>`
+                      : idx === peakIdx && r.visits > 0
+                        ? `<span class="absolute top-0.5 left-1/2 -translate-x-1/2 rounded bg-paper-2/95 px-1 font-mono text-[9px] font-bold text-sky-300">${formatVnRuleNumber(r.visits)}</span>`
+                        : ''
+                  }
+                  <div class="relative flex h-24 sm:h-28 w-full items-end justify-center overflow-hidden rounded-b-md px-[1px]">
+                    <div
+                      class="w-full max-w-[26px] rounded-t-sm bg-sky-400/80 transition-all group-hover:bg-sky-300"
+                      style="height:${visitPct}%"
+                    ></div>
+                    ${
+                      intentPct > 0
+                        ? `<div
+                            class="absolute bottom-0 left-[1px] right-[1px] mx-auto max-w-[26px] rounded-t-sm bg-amber-400/95"
+                            style="height:${intentPct}%"
+                          ></div>`
+                        : ''
+                    }
+                  </div>
+                </button>
+              `;
+            })
+            .join('');
+
+          let xAxisHtml = '';
+          if (rows.length <= 8) {
+            xAxisHtml = `
+              <div style="display:grid;grid-template-columns:repeat(${rows.length},minmax(0,1fr));gap:${gapPx}px" class="mt-1.5 text-center font-mono text-[10px] text-muted">
+                ${rows.map((r, idx) => `<span class="truncate ${idx === activeIdx ? 'font-bold text-ink' : ''}">${esc(r.shortDate)}</span>`).join('')}
+              </div>
+            `;
+          } else {
+            const tickPositions = Array.from(
+              new Set([
+                0,
+                Math.round((rows.length - 1) * 0.25),
+                Math.round((rows.length - 1) * 0.5),
+                Math.round((rows.length - 1) * 0.75),
+                rows.length - 1,
+              ]),
+            ).sort((a, b) => a - b);
+            xAxisHtml = `
+              <div class="mt-1.5 flex items-center justify-between gap-1 font-mono text-[10px] text-muted">
+                ${tickPositions.map((pos) => `<span>${esc(rows[pos].shortDate)}</span>`).join('')}
+              </div>
+            `;
+          }
+
+          chartEl.innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(${rows.length},minmax(0,1fr));gap:${gapPx}px" class="w-full">
+              ${barsHtml}
+            </div>
+            ${xAxisHtml}
+          `;
+
+          const picked = rows[activeIdx];
+          if (picked) {
+            chartInspectEl.textContent = `📅 Ngày ${picked.fullDate}: ${formatVnRuleNumber(picked.visits)} lượt vào${
+              picked.uniq > 0 ? ` (${formatVnRuleNumber(picked.uniq)} khách duy nhất)` : ''
+            } • ${formatVnRuleNumber(picked.dViews)} xem mẫu • ${formatVnRuleNumber(picked.intent)} ý định mua • ${formatVnRuleNumber(picked.orders)} đơn hoàn thành${
+              picked.rev > 0 ? ` (${formatVnRuleNumber(picked.rev)}đ)` : ''
+            }. (Chạm vào cột để xem từng ngày)`;
+          } else {
+            chartInspectEl.textContent = '';
+          }
+        }
+      }
+
+      // 3. Phễu chuyển đổi + Doanh thu (mục G.8: không cộng tiền cọc đang giữ)
+      if (funnelEl && revenueEl) {
+        if (!range) {
+          funnelEl.innerHTML = '<p class="rounded-xl border border-rule/70 bg-paper px-3 py-4 text-muted">Chưa có số liệu</p>';
+          revenueEl.innerHTML = '<p class="text-xs text-muted">Doanh thu hoàn thành: <strong>Chưa có số liệu</strong></p>';
+        } else {
+          const visits = safeStatsInt(range.pageViews);
+          const uniqVisitors = safeStatsInt(range.uniqueVisitors);
+          const designViews = safeStatsInt(range.designViews);
+          const likes = safeStatsInt(range.designLikes);
+          const arTries = safeStatsInt(range.arTries);
+          const deepEngage = likes + arTries;
+          const zalo = safeStatsInt(range.zaloClicks);
+          const market = safeStatsInt(range.marketClicks);
+          const promo = safeStatsInt(range.promoClicks);
+          const booking = safeStatsInt(range.bookingSubmits);
+          const purchaseIntent = zalo + market + promo + booking;
+          const completedOrders = safeStatsInt(range.completedOrders);
+          const revenue = safeStatsInt(range.revenue);
+
+          const maxFunnelVal = Math.max(1, visits, designViews, deepEngage, purchaseIntent, completedOrders);
+          const funnelSteps = [
+            {
+              title: '1. Lượt vào web',
+              val: visits,
+              prev: 0,
+              barCls: 'bg-sky-400/85',
+              detail: uniqVisitors > 0 ? `${formatVnRuleNumber(uniqVisitors)} khách duy nhất ghé trang` : 'Tổng lượt mở trang của khách',
+            },
+            {
+              title: '2. Xem mẫu',
+              val: designViews,
+              prev: visits,
+              barCls: 'bg-cyan-400/85',
+              detail: visits > 0 ? `Bình quân ${formatStatsPct(designViews, visits)} so với lượt vào` : 'Lượt mở xem chi tiết mẫu áo',
+            },
+            {
+              title: '3. Tương tác sâu (tim + 3D/AR)',
+              val: deepEngage,
+              prev: designViews,
+              barCls: 'bg-rose-400/85',
+              detail: `❤️ ${formatVnRuleNumber(likes)} lưu tim • 🕶️ ${formatVnRuleNumber(arTries)} thử 3D/AR`,
+            },
+            {
+              title: '4. Ý định mua (Zalo + sàn + khung nổi + gửi form đặt)',
+              val: purchaseIntent,
+              prev: designViews > 0 ? designViews : visits,
+              barCls: 'bg-amber-400/90',
+              detail: `💬 Zalo ${formatVnRuleNumber(zalo)} • 🛒 Sàn ${formatVnRuleNumber(market)} • 📌 Khung nổi ${formatVnRuleNumber(promo)} • 📝 Đặt web ${formatVnRuleNumber(booking)}`,
+            },
+            {
+              title: '5. Đơn hoàn thành',
+              val: completedOrders,
+              prev: purchaseIntent > 0 ? purchaseIntent : visits,
+              barCls: 'bg-emerald-400/90',
+              detail:
+                purchaseIntent > 0
+                  ? `Đạt ${formatStatsPct(completedOrders, purchaseIntent)} so với lượt ý định mua`
+                  : 'Đơn mua nhanh tại quầy + đơn đã thanh toán đủ & giao',
+            },
+          ];
+
+          funnelEl.innerHTML = funnelSteps
+            .map((st, idx) => {
+              const barPct = st.val > 0 ? Math.max(4, Math.min(100, Math.round((st.val / maxFunnelVal) * 100))) : 0;
+              const rateBadge =
+                idx === 0
+                  ? ''
+                  : st.prev > 0
+                    ? `<span class="rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[10px] text-muted">${formatStatsPct(st.val, st.prev)}</span>`
+                    : `<span class="rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[10px] text-muted">—</span>`;
+              return `
+                <div class="rounded-xl border border-rule/70 bg-paper px-3 py-2 space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span class="font-semibold text-ink">${esc(st.title)}</span>
+                    <div class="flex items-center gap-1.5">
+                      ${rateBadge}
+                      <span class="font-mono text-sm font-extrabold text-ink">${formatVnRuleNumber(st.val)}</span>
+                    </div>
+                  </div>
+                  <div class="h-2 w-full overflow-hidden rounded-full bg-paper-2">
+                    <div class="h-full rounded-full ${st.barCls} transition-all" style="width:${barPct}%"></div>
+                  </div>
+                  <p class="text-[11px] text-muted">${esc(st.detail)}</p>
+                </div>
+              `;
+            })
+            .join('');
+
+          revenueEl.innerHTML = `
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="text-xs font-bold text-emerald-300">💰 Doanh thu hoàn thành</span>
+              <span class="font-display text-xl font-extrabold text-emerald-300">${formatVnRuleNumber(revenue)}đ</span>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-muted">
+              Gồm <strong>${formatVnRuleNumber(completedOrders)} đơn</strong> (đơn mua nhanh tại quầy + đơn đã thanh toán đủ &amp; giao; <strong>không cộng tiền cọc đang giữ</strong>).
+            </p>
+          `;
+        }
+      }
+
+      // 4. Bảng Nguồn khách: nguồn, số lượt vào, số ý định mua
+      const cleanRangeSources: any[] = Array.isArray(range?.sources)
+        ? range.sources.filter((s: any) => s && !String(s.source || '').trim().startsWith('y:'))
+        : [];
+      if (srcBadgeEl) {
+        srcBadgeEl.textContent = !range ? 'Chưa có số liệu' : `${formatVnRuleNumber(cleanRangeSources.length)} nguồn`;
+      }
+      if (srcWrapEl) {
+        if (!range) {
+          srcWrapEl.innerHTML = '<p class="px-3 py-4 text-xs text-muted">Chưa có số liệu</p>';
+        } else if (cleanRangeSources.length === 0) {
+          srcWrapEl.innerHTML = '<p class="px-3 py-4 text-xs text-muted">Chưa có số liệu nguồn khách trong khoảng thời gian này.</p>';
+        } else {
+          srcWrapEl.innerHTML = `
+            <table class="w-full border-collapse text-left text-xs">
+              <thead class="sticky top-0 bg-paper-2 text-[10px] uppercase tracking-wider text-muted">
+                <tr>
+                  <th class="px-2.5 py-2">Nguồn khách</th>
+                  <th class="px-2.5 py-2 text-right whitespace-nowrap">Lượt vào</th>
+                  <th class="px-2.5 py-2 text-right whitespace-nowrap">Ý định mua</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-rule/50">
+                ${cleanRangeSources
+                  .map((s) => {
+                    const srcName = String(s.source || 'direct').trim() || 'direct';
+                    const visitsCnt = safeStatsInt(s.count);
+                    const hasIntentField = typeof s.intent === 'number' && Number.isFinite(s.intent);
+                    const intentCnt = hasIntentField ? safeStatsInt(s.intent) : null;
+                    const intentHtml =
+                      intentCnt === null
+                        ? '<span class="text-[11px] text-muted">Chưa có số liệu</span>'
+                        : `<span class="font-mono font-bold ${intentCnt > 0 ? 'text-amber-300' : 'text-muted'}">${formatVnRuleNumber(intentCnt)}</span>${
+                            visitsCnt > 0 && intentCnt > 0
+                              ? `<span class="ml-1 font-mono text-[10px] text-muted">(${formatStatsPct(intentCnt, visitsCnt)})</span>`
+                              : ''
+                          }`;
+                    return `
+                      <tr class="hover:bg-paper-2/50">
+                        <td class="px-2.5 py-2 font-medium text-ink break-all">${esc(srcName)}</td>
+                        <td class="px-2.5 py-2 text-right font-mono font-bold text-ink whitespace-nowrap">${formatVnRuleNumber(visitsCnt)}</td>
+                        <td class="px-2.5 py-2 text-right whitespace-nowrap">${intentHtml}</td>
+                      </tr>
+                    `;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          `;
+        }
+      }
+
+      // 5. Bốn gợi ý bằng lời thường + link "Đổi ngưỡng" mở tab data-adm-tab="rules"
+      if (suggestEl) {
+        const minViewsRule = readAdminBizRuleNumber('stats.minViews');
+        const lowIntentPctRule = readAdminBizRuleNumber('stats.lowIntentPct');
+        const lowSurveyPctRule = readAdminBizRuleNumber('stats.lowSurveyPct');
+        const missPerWeekRule = readAdminBizRuleNumber('stats.missPerWeek');
+
+        const cards: Array<{ title: string; tone: 'warn' | 'ok' | 'neutral'; bodyHtml: string; ruleKey: string }> = [];
+
+        // Gợi ý 1: Xem nhiều ít đặt (từng mẫu, ngưỡng stats.minViews + stats.lowIntentPct, dùng topDesigns)
+        // topViewedDesigns xếp theo lượt xem: mẫu xem nhiều mà ít bấm không bị đẩy ra khỏi danh sách
+        const hasDesignList = Array.isArray(an.topViewedDesigns) || Array.isArray(an.topDesigns);
+        const rawTopDesigns: any[] =
+          Array.isArray(an.topViewedDesigns) && an.topViewedDesigns.length > 0
+            ? an.topViewedDesigns
+            : Array.isArray(an.topDesigns)
+              ? an.topDesigns
+              : [];
+        if (minViewsRule === null || lowIntentPctRule === null || !hasDesignList) {
+          cards.push({
+            title: '👕 Mẫu xem nhiều nhưng ít đặt (từ trước tới nay)',
+            tone: 'neutral',
+            bodyHtml: 'Chưa có số liệu ngưỡng hoặc lượt xem mẫu.',
+            ruleKey: 'stats.minViews',
+          });
+        } else {
+          const qualifiedDesigns = rawTopDesigns.filter((d: any) => safeStatsInt(d?.views) >= minViewsRule && safeStatsInt(d?.views) > 0);
+          if (qualifiedDesigns.length === 0) {
+            cards.push({
+              title: '👕 Mẫu xem nhiều nhưng ít đặt (từ trước tới nay)',
+              tone: 'neutral',
+              bodyHtml: `Chưa có mẫu nào đạt từ <strong>${esc(formatVnRuleNumber(minViewsRule))} lượt xem</strong> trở lên để kết luận (mẫu ít lượt xem chưa nhận xét).`,
+              ruleKey: 'stats.minViews',
+            });
+          } else {
+            const lowIntentDesigns = qualifiedDesigns
+              .map((d: any) => {
+                const views = safeStatsInt(d?.views);
+                const intentClicks = safeStatsInt(d?.intent ?? d?.zaloClicks);
+                const pct = views > 0 ? (intentClicks / views) * 100 : 0;
+                return { code: String(d?.code || '').trim(), views, intentClicks, pct };
+              })
+              .filter((d) => d.code && d.pct < lowIntentPctRule)
+              .sort((a, b) => b.views - a.views);
+
+            if (lowIntentDesigns.length > 0) {
+              const sampleText = lowIntentDesigns
+                .slice(0, 5)
+                .map(
+                  (d) =>
+                    `<strong>${esc(d.code)}</strong> (${esc(formatVnRuleNumber(d.views))} xem, ${esc(formatVnRuleNumber(d.intentClicks))} bấm đặt — ${esc(formatStatsPct(d.intentClicks, d.views))})`,
+                )
+                .join(', ');
+              const moreNote =
+                lowIntentDesigns.length > 5
+                  ? ` và ${esc(formatVnRuleNumber(lowIntentDesigns.length - 5))} mẫu khác`
+                  : '';
+              cards.push({
+                title: '👕 Mẫu xem nhiều nhưng ít đặt (từ trước tới nay)',
+                tone: 'warn',
+                bodyHtml: `Có mẫu đã từ ${esc(formatVnRuleNumber(minViewsRule))} lượt xem nhưng tỷ lệ bấm đặt dưới ${esc(formatVnRuleNumber(lowIntentPctRule))}%: ${sampleText}${moreNote}. Bạn nên xem lại ảnh mặc mẫu hoặc mô tả chất áo.`,
+                ruleKey: 'stats.lowIntentPct',
+              });
+            } else {
+              cards.push({
+                title: '👕 Mẫu xem nhiều nhưng ít đặt (từ trước tới nay)',
+                tone: 'ok',
+                bodyHtml: `Tốt: Cả <strong>${esc(formatVnRuleNumber(qualifiedDesigns.length))} mẫu</strong> đạt từ ${esc(formatVnRuleNumber(minViewsRule))} lượt xem trở lên đều có tỷ lệ bấm đặt từ ${esc(formatVnRuleNumber(lowIntentPctRule))}% trở lên.`,
+                ruleKey: 'stats.lowIntentPct',
+              });
+            }
+          }
+        }
+
+        // Gợi ý 2: Khảo sát bỏ dở (surveySubmits / surveyOpens < stats.lowSurveyPct)
+        if (!range || lowSurveyPctRule === null) {
+          cards.push({
+            title: '📋 Khảo sát bỏ dở',
+            tone: 'neutral',
+            bodyHtml: 'Chưa có số liệu khảo sát trong khoảng thời gian này.',
+            ruleKey: 'stats.lowSurveyPct',
+          });
+        } else {
+          const svOpens = safeStatsInt(range.surveyOpens);
+          const svSubmits = safeStatsInt(range.surveySubmits);
+          if (svOpens <= 0) {
+            cards.push({
+              title: '📋 Khảo sát bỏ dở',
+              tone: 'neutral',
+              bodyHtml:
+                svSubmits > 0
+                  ? `Ghi nhận <strong>${esc(formatVnRuleNumber(svSubmits))} lượt gửi khảo sát</strong> (chưa có lượt mở mới để tính tỷ lệ bỏ dở).`
+                  : 'Trong khoảng này chưa có khách mở khung khảo sát nên chưa tính tỷ lệ bỏ dở.',
+              ruleKey: 'stats.lowSurveyPct',
+            });
+          } else {
+            const svPct = (svSubmits / svOpens) * 100;
+            if (svPct < lowSurveyPctRule) {
+              cards.push({
+                title: '📋 Khảo sát bỏ dở',
+                tone: 'warn',
+                bodyHtml: `Khách mở khảo sát <strong>${esc(formatVnRuleNumber(svOpens))} lần</strong> nhưng chỉ gửi xong <strong>${esc(formatVnRuleNumber(svSubmits))} lần</strong> (${esc(formatStatsPct(svSubmits, svOpens))}, thấp hơn ngưỡng ${esc(formatVnRuleNumber(lowSurveyPctRule))}%). Gợi ý: rút gọn bớt câu hỏi hoặc ghi quà tặng rõ ngay đầu bảng.`,
+                ruleKey: 'stats.lowSurveyPct',
+              });
+            } else {
+              cards.push({
+                title: '📋 Khảo sát bỏ dở',
+                tone: 'ok',
+                bodyHtml: `Khảo sát hoàn thành tốt: <strong>${esc(formatVnRuleNumber(svSubmits))}/${esc(formatVnRuleNumber(svOpens))} lượt mở</strong> đã gửi xong (${esc(formatStatsPct(svSubmits, svOpens))}, đạt từ ${esc(formatVnRuleNumber(lowSurveyPctRule))}% trở lên).`,
+                ruleKey: 'stats.lowSurveyPct',
+              });
+            }
+          }
+        }
+
+        // Gợi ý 3: Khách tìm không có (stats.missPerWeek, quy đổi theo số tuần của khoảng)
+        if (!range || missPerWeekRule === null) {
+          cards.push({
+            title: '🔎 Khách tìm mà chưa có mẫu',
+            tone: 'neutral',
+            bodyHtml: 'Chưa có số liệu tìm kiếm thiếu trong khoảng thời gian này.',
+            ruleKey: 'stats.missPerWeek',
+          });
+        } else {
+          const rangeDays = Math.max(1, safeStatsInt(range.days) || dailyList.length || 7);
+          const weeksInRange = rangeDays / 7;
+          const scaledThreshold = Math.max(1, Math.ceil(missPerWeekRule * weeksInRange));
+          const rangeMissed: any[] = Array.isArray(range.missedSearches) ? range.missedSearches : [];
+          const frequentMissed = rangeMissed.filter((m: any) => safeStatsInt(m?.count) >= scaledThreshold && String(m?.keyword || '').trim());
+
+          if (frequentMissed.length > 0) {
+            const kwHtml = frequentMissed
+              .slice(0, 5)
+              .map((m: any) => `<strong>"${esc(String(m.keyword).trim())}"</strong> (${esc(formatVnRuleNumber(safeStatsInt(m.count)))} lần)`)
+              .join(', ');
+            cards.push({
+              title: '🔎 Khách tìm mà chưa có mẫu',
+              tone: 'warn',
+              bodyHtml: `Trong ${esc(formatVnRuleNumber(rangeDays))} ngày qua (ngưỡng quy đổi: từ ${esc(formatVnRuleNumber(scaledThreshold))} lần, ứng với ${esc(formatVnRuleNumber(missPerWeekRule))} lần/tuần), khách tìm nhiều các từ chưa có mẫu: ${kwHtml}. Bạn nên ra thêm mẫu hoặc gắn từ đồng nghĩa.`,
+              ruleKey: 'stats.missPerWeek',
+            });
+          } else if (rangeMissed.length > 0) {
+            const topMiss = rangeMissed[0];
+            cards.push({
+              title: '🔎 Khách tìm mà chưa có mẫu',
+              tone: 'ok',
+              bodyHtml: `Có ${esc(formatVnRuleNumber(rangeMissed.length))} từ khách tìm chưa ra mẫu (nhiều nhất: "${esc(String(topMiss?.keyword || '').trim())}" — ${esc(formatVnRuleNumber(safeStatsInt(topMiss?.count)))} lần), chưa vượt ngưỡng ${esc(formatVnRuleNumber(scaledThreshold))} lần trong ${esc(formatVnRuleNumber(rangeDays))} ngày.`,
+              ruleKey: 'stats.missPerWeek',
+            });
+          } else {
+            cards.push({
+              title: '🔎 Khách tìm mà chưa có mẫu',
+              tone: 'ok',
+              bodyHtml: `Trong ${esc(formatVnRuleNumber(rangeDays))} ngày này không có từ khóa nào khách tìm mà bị thiếu mẫu.`,
+              ruleKey: 'stats.missPerWeek',
+            });
+          }
+        }
+
+        // Gợi ý 4: Nguồn đem nhiều ý định mua nhất
+        const hasNumericIntent = cleanRangeSources.some((s: any) => typeof s.intent === 'number' && Number.isFinite(s.intent));
+        if (!range || (cleanRangeSources.length > 0 && !hasNumericIntent)) {
+          cards.push({
+            title: '🏆 Nguồn đem nhiều ý định mua nhất',
+            tone: 'neutral',
+            bodyHtml: 'Chưa có số liệu ý định mua theo từng nguồn khách.',
+            ruleKey: 'stats.touchDays',
+          });
+        } else if (cleanRangeSources.length === 0) {
+          cards.push({
+            title: '🏆 Nguồn đem nhiều ý định mua nhất',
+            tone: 'neutral',
+            bodyHtml: 'Chưa có số liệu nguồn khách trong khoảng thời gian này.',
+            ruleKey: 'stats.touchDays',
+          });
+        } else {
+          const sortedByIntent = cleanRangeSources.slice().sort((a: any, b: any) => {
+            const diff = safeStatsInt(b.intent) - safeStatsInt(a.intent);
+            if (diff !== 0) return diff;
+            return safeStatsInt(b.count) - safeStatsInt(a.count);
+          });
+          const bestSrc = sortedByIntent[0];
+          const bestIntent = safeStatsInt(bestSrc?.intent);
+          const bestVisits = safeStatsInt(bestSrc?.count);
+          const bestName = String(bestSrc?.source || 'direct').trim() || 'direct';
+
+          if (bestIntent > 0) {
+            const rateDetail =
+              bestVisits > 0
+                ? ` (${esc(formatStatsPct(bestIntent, bestVisits))} trên ${esc(formatVnRuleNumber(bestVisits))} lượt vào)`
+                : '';
+            cards.push({
+              title: '🏆 Nguồn đem nhiều ý định mua nhất',
+              tone: 'ok',
+              bodyHtml: `Kênh <strong>${esc(bestName)}</strong> đang mang lại nhiều ý định mua nhất với <strong>${esc(formatVnRuleNumber(bestIntent))} lượt bấm đặt</strong>${rateDetail}. Nên tập trung đăng bài đều ở kênh này.`,
+              ruleKey: 'stats.touchDays',
+            });
+          } else {
+            cards.push({
+              title: '🏆 Nguồn đem nhiều ý định mua nhất',
+              tone: 'neutral',
+              bodyHtml: `Nguồn vào nhiều nhất là <strong>${esc(String(cleanRangeSources[0]?.source || 'direct'))}</strong> (${esc(formatVnRuleNumber(safeStatsInt(cleanRangeSources[0]?.count)))} lượt vào), nhưng trong kỳ chưa phát sinh lượt bấm đặt nào.`,
+              ruleKey: 'stats.touchDays',
+            });
+          }
+        }
+
+        suggestEl.innerHTML = cards
+          .map((c) => {
+            const boxCls =
+              c.tone === 'warn'
+                ? 'border-amber-400/45 bg-amber-400/10'
+                : c.tone === 'ok'
+                  ? 'border-emerald-500/35 bg-emerald-500/8'
+                  : 'border-rule/70 bg-paper';
+            return `
+              <div class="flex flex-col justify-between gap-2 rounded-xl border ${boxCls} p-3">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="font-bold text-ink">${esc(c.title)}</span>
+                  <button
+                    type="button"
+                    data-adm-tab="rules"
+                    data-rule-focus="${esc(c.ruleKey)}"
+                    class="shrink-0 cursor-pointer rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-[11px] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/15"
+                  >
+                    ⚙️ Đổi ngưỡng
+                  </button>
+                </div>
+                <p class="leading-relaxed text-ink/90">${c.bodyHtml}</p>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    document.getElementById('an-range-tabs')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-an-range]');
+      if (!btn) return;
+      const nextRange = btn.dataset.anRange as StatsRangeKey | undefined;
+      if (!nextRange || nextRange === selectedStatsRange) return;
+      selectedStatsRange = nextRange;
+      inspectedDailyIdx = null;
+      renderRangeAnalyticsSection();
+    });
+
+    document.getElementById('an-range-daily-chart')?.addEventListener('click', (e) => {
+      const bar = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-an-day-idx]');
+      if (!bar) return;
+      const idx = Number(bar.dataset.anDayIdx);
+      if (!Number.isFinite(idx) || idx < 0) return;
+      inspectedDailyIdx = idx;
+      renderRangeAnalyticsSection();
+    });
+
+    document.getElementById('an-action-suggestions')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-adm-tab="rules"]');
+      if (!btn) return;
+      e.preventDefault();
+      const focusKey = btn.dataset.ruleFocus || '';
+      switchTab('rules');
+      window.setTimeout(() => {
+        const safeKey =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(focusKey)
+            : focusKey.replace(/[^a-zA-Z0-9_.-]/g, '\\$&');
+        const targetCard = focusKey
+          ? document.querySelector<HTMLElement>(`[data-rule-card="${safeKey}"]`)
+          : null;
+        if (targetCard) {
+          targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          document.querySelector<HTMLElement>('[data-adm-panel="rules"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+    });
+
     function renderAnalyticsAndHealth() {
       const an = state.analytics || {};
       const hl = state.health || {};
@@ -9058,6 +9855,8 @@ const catalogItems = sortGalleryNewestFirst(
         const el = document.getElementById(id);
         if (el) el.textContent = v;
       };
+
+      renderRangeAnalyticsSection();
 
       setText('an-views-7d', String(an.totalViews7d ?? 0));
       setText('an-views-30d', `30 ngày: ${an.totalViews30d ?? 0}`);
@@ -9316,7 +10115,9 @@ const catalogItems = sortGalleryNewestFirst(
       // Traffic sources
       const srcWrap = document.getElementById('an-sources-list');
       if (srcWrap) {
-        const list: any[] = an.topSources || [];
+        const list: any[] = (an.topSources || []).filter(
+          (s: any) => s && !String(s.source || '').trim().startsWith('y:'),
+        );
         srcWrap.innerHTML =
           list.length === 0
             ? '<p class="text-muted">Chưa có dữ liệu nguồn truy cập.</p>'

@@ -78,6 +78,7 @@
 
 <script>
   import { applyMultiCdnToContainer, attachSafeCdnFailover } from '../utils/cdn-failover';
+  import { trackSessionOnce } from '../utils/track';
   import { buildStorageCandidates } from '../utils/url';
   import { listSubPics } from '../utils/sub-pics.mjs';
 
@@ -116,7 +117,6 @@
     let signature = '';
     // ?sub=2 opens the page on sub-picture 2; kept until the list has arrived.
     let wanted = Number(new URLSearchParams(window.location.search).get('sub')) || 0;
-    const viewed = new Set<string>();
 
     const storage = () => (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
     const isEn = () => document.documentElement.dataset.lang === 'en';
@@ -160,9 +160,8 @@
       if (selected) url.searchParams.set('sub', String(selected));
       else url.searchParams.delete('sub');
       window.history.replaceState(window.history.state, '', url);
-      if (selected && !viewed.has(pic.code)) {
-        viewed.add(pic.code);
-        (window as any).__ITSME_TRACK__?.('design_view', { targetId: pic.code, label: pic.code });
+      if (selected && pic.code) {
+        trackSessionOnce('design_view', pic.code, pic.code);
       }
     };
 

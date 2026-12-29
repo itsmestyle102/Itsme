@@ -247,7 +247,7 @@ const pickSelect =
   import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { countStyles, smartSearch, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest } from '../utils/style-suggest';
-  import { flushSearch, trackHabit, trackSearch } from '../utils/track';
+  import { flushSearch, trackHabit, trackSearch, trackSessionOnce } from '../utils/track';
   import { providerOfUrl, withBase } from '../utils/url';
 
   const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
@@ -573,7 +573,7 @@ const pickSelect =
     $('p2d-v-zalo').addEventListener('click', async () => {
       if (!viewed) return;
       const zaloUrl = liveConfig()?.marketing?.contact?.zaloUrl || root.dataset.zaloUrl;
-      (window as any).__ITSME_TRACK__?.('zalo_click', { label: `Kho hình in 2D: ${viewed.print.code}` });
+      trackSessionOnce('zalo_click', viewed.print.code, `Kho hình in 2D: ${viewed.print.code}`);
       // The order text is copied first: the customer only has to paste it in the chat
       await navigator.clipboard?.writeText(`Chào ITSME! Mình muốn in hình ${viewed.print.code} lên áo. Tư vấn giúp mình size áo & giá nhé!`).catch(() => {});
       window.open(zaloUrl, '_blank', 'noopener,noreferrer');

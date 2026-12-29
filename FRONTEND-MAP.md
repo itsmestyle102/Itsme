@@ -3,7 +3,7 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (2652 dòng, 121.9 KB)
+## `src/layouts/Layout.astro` (2789 dòng, 127.8 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
@@ -14,25 +14,25 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 - `400: <style is:inline>`
 - `404: <style is:global>`
 - `626: id="itsme-announcement-bar"`
-- `659: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
-- `763: <footer`
-- `764: id="itsme-site-footer"`
-- `1028: id="itsme-promo-toast"`
-- `1080: id="itsme-trust-ticker"`
-- `1144: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
-- `1219: <script>`
+- `660: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
+- `766: <footer`
+- `767: id="itsme-site-footer"`
+- `1043: id="itsme-promo-toast"`
+- `1096: id="itsme-trust-ticker"`
+- `1160: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
+- `1235: <script>`
 
 **Hàm JS/TS (33 hàm — `dòng:tênHàm`):**
-- `173:gtag` · `1152:sGet` · `1159:sSet` · `1165:isPrivateTrackPath` · `1184:trackSessionPageViewOnce` · `1191:trackAreaOnce`
-- `1281:getCatalogLookup` · `1329:normalizeCodeSimple` · `1333:getAdminHeartSession` · `1343:getLivePinnedList` · `1358:getLiveDemotedList` · `1373:updateLocalDemotedCache`
-- `1396:flushAdminDemotedBatch` · `1449:commitAdminDemotedList` · `1460:getLivePinnedSet` · `1464:setPinSyncBanner` · `1471:updateLocalPinnedCache` · `1489:flushAdminPinnedBatch`
-- `1554:commitAdminPinnedList` · `1569:updateAdminCdnPill` · `1610:syncFloatingBottomLeftStack` · `1646:renderPromoToastVisibility` · `1661:renderTrustTicker` · `1710:startTrustTickerLoop`
-- `1725:getWishlist` · `1734:saveWishlist` · `1738:showToast` · `1751:updateLangPills` · `1760:applyLang` · `1768:syncWishlistUI`
-- `1953:applyMarketingToLayout` · `2159:bindCardButtons` · `2272:setupLayoutControls`
+- `173:gtag` · `1168:sGet` · `1175:sSet` · `1181:isPrivateTrackPath` · `1200:trackSessionPageViewOnce` · `1207:trackAreaOnce`
+- `1410:getCatalogLookup` · `1458:normalizeCodeSimple` · `1462:getAdminHeartSession` · `1472:getLivePinnedList` · `1487:getLiveDemotedList` · `1502:updateLocalDemotedCache`
+- `1525:flushAdminDemotedBatch` · `1578:commitAdminDemotedList` · `1589:getLivePinnedSet` · `1593:setPinSyncBanner` · `1600:updateLocalPinnedCache` · `1618:flushAdminPinnedBatch`
+- `1683:commitAdminPinnedList` · `1698:updateAdminCdnPill` · `1739:syncFloatingBottomLeftStack` · `1775:renderPromoToastVisibility` · `1790:renderTrustTicker` · `1839:startTrustTickerLoop`
+- `1854:getWishlist` · `1863:saveWishlist` · `1867:showToast` · `1880:updateLangPills` · `1889:applyLang` · `1897:syncWishlistUI`
+- `2082:applyMarketingToLayout` · `2288:bindCardButtons` · `2401:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`
 
-## `src/components/AdminDashboard.astro` (11999 dòng, 671.0 KB)
+## `src/components/AdminDashboard.astro` (12800 dòng, 712.6 KB)
 _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **Mốc khung HTML / Tab / Script:**
@@ -59,66 +59,68 @@ _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 - `2752: [Panel data-adm-panel="promos"]`
 - `2858: [Mục] TAB 3C: SMART ANALYTICS, AI MARKETING COACH & UTM BUILDER (SHEET 08)`
 - `2859: [Panel data-adm-panel="insights"]`
-- `3179: [Mục] TAB 4: CUSTOMERS & ARCHIVES (SHEET 01, 06, 11, 12, 15, 16)`
-- `3180: [Panel data-adm-panel="customers"]`
-- `3298: [Mục] TAB 5: DRAW HISTORY, 1-YEAR CYCLE & WINNERS CLAIM LIST (SHEET 04)`
-- `3299: [Panel data-adm-panel="history"]`
-- `3443: [Mục] TAB 6: CHANGE-PIC, WEB REPLACE IMAGE & BATCH STYLE EDITOR`
-- `3444: [Panel data-adm-panel="pcsync"]`
-- `3916: [Mục] TAB RULES: BUSINESS RULES & THRESHOLDS (SHEET 20)`
-- `3917: [Panel data-adm-panel="rules"]`
-- `3921: [Mục] TAB 7: NON-IT OWNER HANDBOOK`
-- `3922: [Panel data-adm-panel="guide"]`
-- `4106: [Mục] MODAL: SAFE RE-AUTH (PRESERVES ALL UNSAVED FORM DATA!)`
-- `4108: id="reauth-modal"`
-- `4140: [Mục] MODAL: ADD / EDIT CUSTOMER`
-- `4364: <style>`
-- `4402: <script>`
-- `4935: [Route] LOGIN`
-- `4969: [Route] RENDER FUNCTIONS`
-- `5006: [Route] MULTI-STYLE SELECTOR ROWS HELPER (UPLOAD NHANH & SỬA PHÂN LOẠI)`
-- `5111: [Route] QUICK UPLOAD PANEL (AUTO-ROUTED: MAIN / SUB-PIC / 2D PRINT)`
-- `5964: [Route] PINNED TOP DESIGNS PANEL`
-- `5998: [Panel data-adm-panel="pinned"]`
-- `6335: [Route] 3-PROVIDER STORAGE + STUDIO 3D/AR PANEL`
-- `6403: [Route] KHO ẢNH: KIỂM TRA THẬT & BÁO CÁO ĐỎ`
-- `6883: [Route] PRINT LIBRARY & 3D BLANK GARMENT STUDIO (utils/admin-print-studio.ts)`
-- `6991: [Route] RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL`
-- `8651: [Route] FLOATING PROMO / KOL LINKS (SHEET 07)`
-- `9053: [Route] ANALYTICS, AI COACH & UTM BUILDER`
-- `9548: [Route] 3-TIER INTERNATIONAL SEO KEYWORD MANAGER`
-- `9770: [Route] CUSTOMERS TABLE (FLEXIBLE MULTI-FORMAT SEARCH + MULTI-CAMPAIGN PERKS)`
-- `10724: [Route] SAVE HANDLERS & ACTIONS`
-- `11064: [Route] WEB REPLACE IMAGE (PRESERVES KEYWORDS & STYLES 100% — MAIN + SUB-PIC + 2D PRINT!)`
-- `11473: [Route] SUB-PICTURES ("ảnh phụ")`
-- `11710: [Route] BATCH STYLE / CATEGORY EDITOR (WEB + SHEET 09 DROPDOWNS)`
-- `11875: [Route] CUSTOMER ADD / EDIT MODAL`
+- `3306: [Mục] TAB 4: CUSTOMERS & ARCHIVES (SHEET 01, 06, 11, 12, 15, 16)`
+- `3307: [Panel data-adm-panel="customers"]`
+- `3425: [Mục] TAB 5: DRAW HISTORY, 1-YEAR CYCLE & WINNERS CLAIM LIST (SHEET 04)`
+- `3426: [Panel data-adm-panel="history"]`
+- `3570: [Mục] TAB 6: CHANGE-PIC, WEB REPLACE IMAGE & BATCH STYLE EDITOR`
+- `3571: [Panel data-adm-panel="pcsync"]`
+- `4043: [Mục] TAB RULES: BUSINESS RULES & THRESHOLDS (SHEET 20)`
+- `4044: [Panel data-adm-panel="rules"]`
+- `4048: [Mục] TAB 7: NON-IT OWNER HANDBOOK`
+- `4049: [Panel data-adm-panel="guide"]`
+- `4233: [Mục] MODAL: SAFE RE-AUTH (PRESERVES ALL UNSAVED FORM DATA!)`
+- `4235: id="reauth-modal"`
+- `4267: [Mục] MODAL: ADD / EDIT CUSTOMER`
+- `4491: <style>`
+- `4529: <script>`
+- `5065: [Route] LOGIN`
+- `5099: [Route] RENDER FUNCTIONS`
+- `5136: [Route] MULTI-STYLE SELECTOR ROWS HELPER (UPLOAD NHANH & SỬA PHÂN LOẠI)`
+- `5241: [Route] QUICK UPLOAD PANEL (AUTO-ROUTED: MAIN / SUB-PIC / 2D PRINT)`
+- `6094: [Route] PINNED TOP DESIGNS PANEL`
+- `6128: [Panel data-adm-panel="pinned"]`
+- `6465: [Route] 3-PROVIDER STORAGE + STUDIO 3D/AR PANEL`
+- `6533: [Route] KHO ẢNH: KIỂM TRA THẬT & BÁO CÁO ĐỎ`
+- `7013: [Route] PRINT LIBRARY & 3D BLANK GARMENT STUDIO (utils/admin-print-studio.ts)`
+- `7122: [Route] RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL`
+- `8782: [Route] FLOATING PROMO / KOL LINKS (SHEET 07)`
+- `9184: [Route] ANALYTICS, AI COACH & UTM BUILDER`
+- `9846: [Panel data-adm-panel="rules"]`
+- `10349: [Route] 3-TIER INTERNATIONAL SEO KEYWORD MANAGER`
+- `10571: [Route] CUSTOMERS TABLE (FLEXIBLE MULTI-FORMAT SEARCH + MULTI-CAMPAIGN PERKS)`
+- `11525: [Route] SAVE HANDLERS & ACTIONS`
+- `11865: [Route] WEB REPLACE IMAGE (PRESERVES KEYWORDS & STYLES 100% — MAIN + SUB-PIC + 2D PRINT!)`
+- `12274: [Route] SUB-PICTURES ("ảnh phụ")`
+- `12511: [Route] BATCH STYLE / CATEGORY EDITOR (WEB + SHEET 09 DROPDOWNS)`
+- `12676: [Route] CUSTOMER ADD / EDIT MODAL`
 
-**Hàm JS/TS (140 hàm — `dòng:tênHàm`):**
-- `4455:setupAdminDashboard` · `4513:isEn` · `4517:clearPublicSiteCaches` · `4523:saveAdminStateCache` · `4532:getValidEdgeWorkerUrl` · `4541:buildCompactEdgePayload`
-- `4614:checkEdgeConfigHealth` · `4640:publishEdgeConfig` · `4718:showBanner` · `4735:toast` · `4743:esc` · `4751:normalizeCode`
-- `4763:promptSafeReauth` · `4830:apiPost` · `4865:showUnlocked` · `4887:handleLogout` · `4903:switchTab` · `4970:renderAll`
-- `5007:getStyleOptionsHtml` · `5014:getSelectedStylesFromContainer` · `5032:syncStylePreviewPills` · `5049:renumberStyleRows` · `5058:addStyleSelectRow` · `5090:initStyleRowsContainer`
-- `5132:extractStemSimple` · `5136:extractExplicitCodeFromName` · `5152:sanitizeCleanCodeFromFilename` · `5166:classifyWebUploadFile` · `5223:detectCategoryFromRelPath` · `5238:buildExistingDuplicateSets`
-- `5282:revalidateQuickQueue` · `5363:showDuplicateAlertBanner` · `5377:compressImageToWebpBase64` · `5432:renderQuickQueue` · `5533:addFilesToQuickQueue` · `5577:renderQuickUploadsPanel`
-- `5968:printPicture` · `5979:getPinPageItems` · `5989:renderPinPageCounts` · `5997:renderPinPage` · `6015:showPinPage` · `6026:renderPinnedCards`
-- `6083:renderDemotedSection` · `6206:renderPinnedPanel` · `6221:showAddedPins` · `6228:addCodesToDemoted` · `6281:addCodesToPinned` · `6336:appendColorRow`
-- `6352:appendSeoCollectionRow` · `6375:checkStorageDomainWarnings` · `6416:storeStatus` · `6420:testStores` · `6448:askSheetToCheckStores` · `6475:mirrorNewPictures`
-- `6485:refreshStorageReport` · `6511:storeVerdict` · `6521:renderStorageReport` · `6642:renderStorageAndStudioPanel` · `6914:profileOfOrder` · `6994:getEffectiveRecolorItems`
-- `7024:computeLocalRecolorStats` · `7060:syncAdminLocalOverrideHint` · `7071:resolveDesignDetailHref` · `7089:renderRecolorHistoryPanel` · `7342:renderOverview` · `7402:renderSurveyAdminTab`
-- `7493:renderInlineImagePills` · `7516:flushActiveEmailInputsToState` · `7534:renderEmailSummaryTable` · `7554:loadEmailTabIntoInputs` · `7585:renderModalImageThumbs` · `7624:renderEmailLivePreview`
-- `7865:loadEmailTabIntoModal` · `7897:syncModalInputsToStateAndPreview` · `7928:openEmailPreviewModal` · `7940:closeEmailPreviewModal` · `7959:buildCatalogImageUrlForEmail` · `7967:renderEmailCatalogPicker`
-- `8047:sendEmailTestRequest` · `8224:announceBirthdayAuto` · `8265:updateWinWarning` · `8306:renderLuckyForm` · `8434:updateBannerPreview` · `8443:updateHotKwPreview`
-- `8453:appendSynonymRow` · `8468:renderMarketingForm` · `8570:readWebCopyKeep` · `8578:keepWebCopyText` · `8586:setupWebCopyHideButtons` · `8616:refreshWebCopyHideButton`
-- `8630:updateFlashSalePreview` · `8652:normalizePromoTargetUrl` · `8661:normalizePromoMediaUrl` · `8673:collectPromoRowsFromDom` · `8697:promoBadgeClass` · `8707:renderPromoLivePreview`
-- `8770:encodePromoFileForUpload` · `8823:uploadPromoMediaFile` · `8845:updatePromoCardStatusAndThumb` · `8880:appendPromoCard` · `9026:renderPromoLinks` · `9054:renderAnalyticsAndHealth`
-- `9389:updateUtmPreview` · `9551:dedupeSeoTiers` · `9572:renderSeoTierManager` · `9771:normVnAdmin` · `9781:normPhoneAdmin` · `9787:buildAdminProfileMap`
-- `9801:lookupAdminProfile` · `9809:isPastVnDateAdmin` · `9821:resolveAdminCampGifts` · `9839:adminSurveyRowRef` · `9854:applySurveyDeltaAdmin` · `9871:reloadSurveyForAdmin`
-- `9879:reportGiftErrorAdmin` · `9886:getUnifiedCustomerRows` · `9946:getFilteredCustomers` · `9993:renderCustomers` · `10419:renderArchives` · `10442:renderDrawCycleAndWinners`
-- `10667:renderHistory` · `10709:renderPcSync` · `10911:refreshStateFromServer` · `10927:stopPcAutoPoll` · `10934:startPcAutoPoll` · `11081:getAllKnownDesigns`
-- `11118:renderReplaceTargetSelect` · `11156:renderReplaceQueue` · `11232:addFilesToReplaceQueue` · `11486:subLog` · `11494:selectedSubMain` · `11499:renderSubPics`
-- `11570:runSubPicJob` · `11592:sendSubPic` · `11605:uploadSubPicFiles` · `11711:parseCatCodesInput` · `11726:setCatCodesInput` · `11734:renderCatSelectedCodesPreview`
-- `11765:renderCatPickerGrid` · `11883:openCustomerModal`
+**Hàm JS/TS (145 hàm — `dòng:tênHàm`):**
+- `4582:setupAdminDashboard` · `4643:isEn` · `4647:clearPublicSiteCaches` · `4653:saveAdminStateCache` · `4662:getValidEdgeWorkerUrl` · `4671:buildCompactEdgePayload`
+- `4744:checkEdgeConfigHealth` · `4770:publishEdgeConfig` · `4848:showBanner` · `4865:toast` · `4873:esc` · `4881:normalizeCode`
+- `4893:promptSafeReauth` · `4960:apiPost` · `4995:showUnlocked` · `5017:handleLogout` · `5033:switchTab` · `5100:renderAll`
+- `5137:getStyleOptionsHtml` · `5144:getSelectedStylesFromContainer` · `5162:syncStylePreviewPills` · `5179:renumberStyleRows` · `5188:addStyleSelectRow` · `5220:initStyleRowsContainer`
+- `5262:extractStemSimple` · `5266:extractExplicitCodeFromName` · `5282:sanitizeCleanCodeFromFilename` · `5296:classifyWebUploadFile` · `5353:detectCategoryFromRelPath` · `5368:buildExistingDuplicateSets`
+- `5412:revalidateQuickQueue` · `5493:showDuplicateAlertBanner` · `5507:compressImageToWebpBase64` · `5562:renderQuickQueue` · `5663:addFilesToQuickQueue` · `5707:renderQuickUploadsPanel`
+- `6098:printPicture` · `6109:getPinPageItems` · `6119:renderPinPageCounts` · `6127:renderPinPage` · `6145:showPinPage` · `6156:renderPinnedCards`
+- `6213:renderDemotedSection` · `6336:renderPinnedPanel` · `6351:showAddedPins` · `6358:addCodesToDemoted` · `6411:addCodesToPinned` · `6466:appendColorRow`
+- `6482:appendSeoCollectionRow` · `6505:checkStorageDomainWarnings` · `6546:storeStatus` · `6550:testStores` · `6578:askSheetToCheckStores` · `6605:mirrorNewPictures`
+- `6615:refreshStorageReport` · `6641:storeVerdict` · `6651:renderStorageReport` · `6772:renderStorageAndStudioPanel` · `7044:profileOfOrder` · `7125:getEffectiveRecolorItems`
+- `7155:computeLocalRecolorStats` · `7191:syncAdminLocalOverrideHint` · `7202:resolveDesignDetailHref` · `7220:renderRecolorHistoryPanel` · `7473:renderOverview` · `7533:renderSurveyAdminTab`
+- `7624:renderInlineImagePills` · `7647:flushActiveEmailInputsToState` · `7665:renderEmailSummaryTable` · `7685:loadEmailTabIntoInputs` · `7716:renderModalImageThumbs` · `7755:renderEmailLivePreview`
+- `7996:loadEmailTabIntoModal` · `8028:syncModalInputsToStateAndPreview` · `8059:openEmailPreviewModal` · `8071:closeEmailPreviewModal` · `8090:buildCatalogImageUrlForEmail` · `8098:renderEmailCatalogPicker`
+- `8178:sendEmailTestRequest` · `8355:announceBirthdayAuto` · `8396:updateWinWarning` · `8437:renderLuckyForm` · `8565:updateBannerPreview` · `8574:updateHotKwPreview`
+- `8584:appendSynonymRow` · `8599:renderMarketingForm` · `8701:readWebCopyKeep` · `8709:keepWebCopyText` · `8717:setupWebCopyHideButtons` · `8747:refreshWebCopyHideButton`
+- `8761:updateFlashSalePreview` · `8783:normalizePromoTargetUrl` · `8792:normalizePromoMediaUrl` · `8804:collectPromoRowsFromDom` · `8828:promoBadgeClass` · `8838:renderPromoLivePreview`
+- `8901:encodePromoFileForUpload` · `8954:uploadPromoMediaFile` · `8976:updatePromoCardStatusAndThumb` · `9011:appendPromoCard` · `9157:renderPromoLinks` · `9192:safeStatsInt`
+- `9197:formatIsoToVnShort` · `9206:formatStatsPct` · `9214:readAdminBizRuleNumber` · `9227:renderRangeAnalyticsSection` · `9851:renderAnalyticsAndHealth` · `10190:updateUtmPreview`
+- `10352:dedupeSeoTiers` · `10373:renderSeoTierManager` · `10572:normVnAdmin` · `10582:normPhoneAdmin` · `10588:buildAdminProfileMap` · `10602:lookupAdminProfile`
+- `10610:isPastVnDateAdmin` · `10622:resolveAdminCampGifts` · `10640:adminSurveyRowRef` · `10655:applySurveyDeltaAdmin` · `10672:reloadSurveyForAdmin` · `10680:reportGiftErrorAdmin`
+- `10687:getUnifiedCustomerRows` · `10747:getFilteredCustomers` · `10794:renderCustomers` · `11220:renderArchives` · `11243:renderDrawCycleAndWinners` · `11468:renderHistory`
+- `11510:renderPcSync` · `11712:refreshStateFromServer` · `11728:stopPcAutoPoll` · `11735:startPcAutoPoll` · `11882:getAllKnownDesigns` · `11919:renderReplaceTargetSelect`
+- `11957:renderReplaceQueue` · `12033:addFilesToReplaceQueue` · `12287:subLog` · `12295:selectedSubMain` · `12300:renderSubPics` · `12371:runSubPicJob`
+- `12393:sendSubPic` · `12406:uploadSubPicFiles` · `12512:parseCatCodesInput` · `12527:setCatCodesInput` · `12535:renderCatSelectedCodesPreview` · `12566:renderCatPickerGrid`
+- `12684:openCustomerModal`
 
 **API `action` gọi sang Apps Script (46):** `adminAddCustomer`, `adminApplyRecolorHistory`, `adminCheckStorageHealth`, `adminDeleteCustomer`, `adminDeleteRecolorLog`, `adminDeleteSubPic`, `adminGetAll`, `adminLogin`, `adminManageQuickUpload`, `adminProcessSubPics`, `adminPublishEdgeConfig`, `adminPublishQuickUploads`, `adminPullWebStats`, `adminQuickUploadPrint`, `adminQuickUploadToDrive`, `adminReplaceImage`, `adminRestoreOriginalImage`, `adminRotateFile`, `adminRunDraw`, `adminSaveDemoted`, `adminSaveDrawCycle`, `adminSaveFlashSale`, `adminSaveLuckyControl`, `adminSaveMarketing`, `adminSavePinned`, `adminSavePromoLinks`, `adminSaveStorage`, `adminSaveStudioConfig`, `adminScanDriveProducts`, `adminScanDrivePromos`, `adminSendBirthdayEmails`, `adminSendTestEmail`, `adminToggleDemoteDesign`, `adminTogglePinDesign`, `adminTouchUpdated`, `adminTriggerPcCommand`, `adminUpdateCustomer`, `adminUpdateDesignCategories`, `adminUpdateSiteMeta`, `adminUploadPromoMedia`, `adminUploadSubPic`, `luckyClaimWinnerPrize`, `qlUseCustomGift`, `surveyClaimGift`, `surveyClaimGiftItem`, `surveyGetAll`
 
@@ -174,7 +176,7 @@ _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà
 - `7244:closeCurrentCustomer` · `7252:holdCurrentCustomer` · `7268:setCrmNoteStatus` · `7276:isCrmNoteSaved` · `7281:saveNoteNow` · `7304:commitPendingNote`
 - `7318:stashRecoverableDraft` · `7326:readLocalDraft` · `7346:resetCrmFormState` · `7476:openCrmModal` · `7504:closeCrmModal` · `7509:jumpToCustomerSearch`
 
-## `src/components/ShirtInteractiveStudio.astro` (2718 dòng, 120.8 KB)
+## `src/components/ShirtInteractiveStudio.astro` (2722 dòng, 120.9 KB)
 _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Camera AR_
 
 **Mốc khung HTML / Tab / Script:**
@@ -198,8 +200,8 @@ _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Ca
 - `1074:rerenderLiveBrushPreview` · `1124:syncSwatchHighlights` · `1132:renderSwatches` · `1166:downloadCanvasWithWatermark` · `1282:ensureBrushCursor` · `1295:updateStageBrushBanner`
 - `1329:setBrushModeActive` · `1367:mapPointerToCanvasXY` · `1376:updateBrushCursorRing` · `1538:persistLocalOverrideInBrowserCache` · `1586:encodeCanvasForPermanentUpload` · `1618:renderHighResPermanentCanvas`
 - `1628:loadHighResShirt` · `1657:currentShirt` · `1690:callAdminEndpoint` · `1707:runAdminSavePermanentColor` · `1821:runAdminRestoreOriginal` · `1971:createShirtTextureCanvas`
-- `2024:update3DShirtTexture` · `2040:initThreeStudio` · `2441:stopArCamera` · `2455:startArCamera` · `2601:switchStudioModalTab` · `2613:open3dModal`
-- `2621:close3dModal` · `2639:applyStudioConfig`
+- `2024:update3DShirtTexture` · `2040:initThreeStudio` · `2441:stopArCamera` · `2455:startArCamera` · `2605:switchStudioModalTab` · `2617:open3dModal`
+- `2625:close3dModal` · `2643:applyStudioConfig`
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminPermanentRecolor`, `adminRestoreOriginalImage`
 

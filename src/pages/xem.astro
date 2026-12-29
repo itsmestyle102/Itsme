@@ -153,6 +153,7 @@ const { BASE_URL } = import.meta.env;
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
   import { describePrintSwap } from '../utils/print-swap-bridge';
+  import { trackSessionOnce } from '../utils/track';
   import { STORE_ZALO_URL, withCurrentStoreZalo } from '../utils/store-contact.mjs';
 
   async function initLiveDesignPage() {
@@ -324,11 +325,8 @@ const { BASE_URL } = import.meta.env;
     applyMultiCdnToContainer(document, cfg?.storage || null);
     window.dispatchEvent(new CustomEvent('itsme:detail-main-ready'));
 
-    if (typeof (window as any).__ITSME_TRACK__ === 'function' && design.title) {
-      (window as any).__ITSME_TRACK__('design_view', {
-        targetId: design.title,
-        label: design.title,
-      });
+    if (design.title) {
+      trackSessionOnce('design_view', design.title, design.title);
     }
 
     const toast = (m: string) => {
@@ -338,11 +336,8 @@ const { BASE_URL } = import.meta.env;
     };
 
     document.getElementById('ld-order-zalo')?.addEventListener('click', async () => {
-      if (typeof (window as any).__ITSME_TRACK__ === 'function' && design.title) {
-        (window as any).__ITSME_TRACK__('zalo_click', {
-          targetId: design.title,
-          label: design.title,
-        });
+      if (design.title) {
+        trackSessionOnce('zalo_click', design.title, design.title);
       }
       const link = window.location.href;
       const picked = (window as any).__ITSME_SELECTED_COLOR__;
@@ -359,13 +354,40 @@ const { BASE_URL } = import.meta.env;
     document.getElementById('ld-copy-code')?.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(design.title);
+        try {
+          (window as any).__ITSME_TRACK__?.('design_copy', {
+            targetId: String(design.title || '').slice(0, 80),
+            label: `Chép mã: ${design.title}`.slice(0, 140),
+          });
+        } catch {}
         toast(`✓ Đã sao chép mã ${design.title}`);
       } catch {}
     });
 
     document.getElementById('ld-share-link')?.addEventListener('click', async () => {
+      const link = window.location.href;
       try {
-        await navigator.clipboard.writeText(window.location.href);
+        if (navigator.share) {
+          await navigator.share({
+            title: `Mẫu in áo DTG ${design.title} — ITSME`,
+            text: `Xem mẫu áo ${design.title} tại ITSME Huế`,
+            url: link,
+          });
+          try {
+            (window as any).__ITSME_TRACK__?.('design_share', {
+              targetId: String(design.title || '').slice(0, 80),
+              label: String(design.title || '').slice(0, 140),
+            });
+          } catch {}
+          return;
+        }
+        await navigator.clipboard.writeText(link);
+        try {
+          (window as any).__ITSME_TRACK__?.('design_copy', {
+            targetId: String(design.title || '').slice(0, 80),
+            label: `Chép link: ${design.title}`.slice(0, 140),
+          });
+        } catch {}
         toast(`✓ Đã sao chép link mẫu ${design.title}`);
       } catch {}
     });

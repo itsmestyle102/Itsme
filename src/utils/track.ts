@@ -7,17 +7,65 @@ import type { SearchResult } from './smart-search';
 import { words } from './smart-search';
 
 const SENT_KEY = 'itsme-habits-v1';
+const ONCE_KEY = 'itsme-once-v1';
 const SEARCH_PAUSE_MS = 1600;
+const PRIVATE_PATH_RE = /^\/(admin[^/]*|ql|kol)(\/|\.html|$)/i;
+const memOnce = new Set<string>();
 
 /** Once per visit for the same thing on the same page: the numbers mean interested visitors, not repeated clicks. */
 export function trackHabit(event: string, targetId: string, label = '', path = window.location.pathname): void {
+  if (PRIVATE_PATH_RE.test(path || '')) return;
   const key = [event, targetId, path].join('|');
   try {
     const sent: string[] = JSON.parse(sessionStorage.getItem(SENT_KEY) || '[]');
     if (sent.includes(key)) return;
     sessionStorage.setItem(SENT_KEY, JSON.stringify([...sent.slice(-300), key]));
   } catch {}
-  (window as any).__ITSME_TRACK__?.(event, { targetId, label, path });
+  try {
+    (window as any).__ITSME_TRACK__?.(event, { targetId, label, path });
+  } catch {}
+}
+
+/**
+ * Once per browser session for (event + normalized code/dedupId), independent of pathname.
+ * Keeps design_view and zalo_click symmetric across /image/*, /xem, sub-pics, and /kho-hinh-in-2d.
+ */
+export function trackSessionOnce(
+  event: string,
+  targetId: string,
+  label = '',
+  path = typeof window !== 'undefined' ? window.location.pathname : '/',
+  dedupId?: string,
+): boolean {
+  const curPath = path || (typeof window !== 'undefined' ? window.location.pathname : '/');
+  if (PRIVATE_PATH_RE.test(curPath)) return false;
+  const normEvent = String(event || '').trim().slice(0, 30);
+  const cleanTarget = String(targetId || '').trim().slice(0, 80);
+  const normDedup = String(dedupId !== undefined ? dedupId : cleanTarget).trim().toUpperCase();
+  if (!normEvent || !normDedup) return false;
+  const key = `${normEvent}|${normDedup}`;
+  if (memOnce.has(key)) return false;
+  try {
+    const raw = sessionStorage.getItem(ONCE_KEY);
+    const sent: string[] = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(sent) && sent.includes(key)) {
+      memOnce.add(key);
+      return false;
+    }
+    memOnce.add(key);
+    const next = Array.isArray(sent) ? [...sent.slice(-399), key] : [key];
+    sessionStorage.setItem(ONCE_KEY, JSON.stringify(next));
+  } catch {
+    memOnce.add(key);
+  }
+  try {
+    (window as any).__ITSME_TRACK__?.(normEvent, {
+      targetId: cleanTarget,
+      label: String(label || cleanTarget).trim().slice(0, 140),
+      path: curPath,
+    });
+  } catch {}
+  return true;
 }
 
 let waiting: (() => void) | null = null;

@@ -636,6 +636,7 @@ const siteGraphSchema = {
         <a
           id="itsme-announcement-cta"
           href={DEFAULT_MARKETING_CONFIG.announcement.ctaUrl}
+          data-track-place="header"
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-paper transition-opacity hover:opacity-90"
@@ -711,6 +712,7 @@ const siteGraphSchema = {
             <a
               id="header-messenger-link"
               href="#"
+              data-track-place="header"
               target="_blank"
               rel="noopener noreferrer"
               class="hidden h-8 items-center gap-1 rounded-full border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent sm:h-9 sm:px-3"
@@ -723,6 +725,7 @@ const siteGraphSchema = {
           <a
             href={SITE_CONFIG.zaloUrl}
             data-zalo-link
+            data-track-place="header"
             target="_blank"
             rel="noopener noreferrer"
             class="zalo-cta-btn inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-semibold text-paper transition-transform duration-200 hover:scale-[1.03] max-[359px]:gap-1 max-[359px]:px-2 sm:h-9 sm:px-3.5 sm:text-sm"
@@ -829,6 +832,7 @@ const siteGraphSchema = {
           <a
             href={SITE_CONFIG.zaloUrl}
             data-zalo-link
+            data-track-place="footer"
             target="_blank"
             rel="noopener noreferrer"
             class="zalo-footer-link inline-flex items-center gap-1 whitespace-nowrap font-semibold text-ink transition-colors hover:text-accent"
@@ -845,6 +849,7 @@ const siteGraphSchema = {
           <a
             id="footer-maps-link"
             href={SITE_CONFIG.mapsUrl}
+            data-track-place="footer"
             target="_blank"
             rel="noopener noreferrer"
             class="whitespace-nowrap transition-colors hover:text-accent"
@@ -870,6 +875,15 @@ const siteGraphSchema = {
           >
             <span class="lang-vi">✨ Bộ sưu tập</span>
             <span class="lang-en">✨ Collections</span>
+          </a>
+
+          <span class="text-muted/40">•</span>
+          <a
+            href={withBase(BASE_URL, 'chinh-sach-bao-mat')}
+            class="whitespace-nowrap transition-colors hover:text-accent"
+          >
+            <span class="lang-vi">Chính&nbsp;sách bảo&nbsp;mật</span>
+            <span class="lang-en">Privacy Policy</span>
           </a>
 
           <button
@@ -946,6 +960,7 @@ const siteGraphSchema = {
           <button
             id="wishlist-send-zalo-btn"
             type="button"
+            data-track-place="wishlist"
             class="w-full cursor-pointer rounded-full bg-accent py-2.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90 sm:text-sm"
           >
             <span class="lang-vi">💬 Chép mã &amp; Gửi tư vấn qua Zalo</span>
@@ -1044,6 +1059,7 @@ const siteGraphSchema = {
         id="itsme-promo-toast-cta"
         href={SITE_CONFIG.zaloUrl}
         data-zalo-link
+        data-track-place="toast"
         target="_blank"
         rel="noopener noreferrer"
         class="cta-vivid mt-2 inline-flex items-center rounded-full px-3 py-1.5 text-[11px] font-semibold shadow-md transition-opacity hover:opacity-90 sm:mt-2.5 sm:px-3.5"
@@ -1224,8 +1240,121 @@ const siteGraphSchema = {
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
+      import { trackSessionOnce } from '../utils/track';
 
       initAttributionTracker();
+
+      // One delegated capture click listener across soft navigations for Zalo / Messenger / Maps & Flash Sale CTAs
+      if (!(window as any).__ITSME_LINK_TRACK_BOUND__) {
+        (window as any).__ITSME_LINK_TRACK_BOUND__ = true;
+        document.addEventListener(
+          'click',
+          (ev: MouseEvent) => {
+            try {
+              const rawTarget = ev.target;
+              const el = rawTarget instanceof Element ? rawTarget : (rawTarget as Node | null)?.parentElement;
+              const a = el?.closest<HTMLAnchorElement>('a[href]');
+              if (!a) return;
+              const trackFn = (window as any).__ITSME_TRACK__;
+              if (typeof trackFn !== 'function') return;
+
+              // Flash Sale / Promo Toast CTA click tracking
+              if (a.id === 'itsme-promo-toast-cta') {
+                const toastLbl = (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140) || 'Promo toast CTA';
+                trackFn('flash_sale_click', { targetId: 'nut:toast', label: toastLbl });
+              } else if (a.id === 'itsme-announcement-cta') {
+                const cdEl = document.getElementById('itsme-flash-countdown');
+                if (cdEl && !cdEl.classList.contains('hidden')) {
+                  const annLbl = (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140) || 'Flash sale banner CTA';
+                  trackFn('flash_sale_click', { targetId: 'nut:banner', label: annLbl });
+                }
+              }
+
+              if (a.hasAttribute('data-track-skip') || a.closest('[data-track-skip], #itsme-promo-dock')) return;
+
+              const rawHref = (a.getAttribute('href') || '').trim();
+              if (!rawHref || rawHref === '#' || /^javascript:/i.test(rawHref)) return;
+
+              let url: URL;
+              try {
+                url = new URL(a.href, window.location.href);
+              } catch {
+                return;
+              }
+              if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+              const host = url.hostname.toLowerCase();
+              const pathname = url.pathname.toLowerCase();
+              let eventType = '';
+              if (host === 'zalo.me' || host.endsWith('.zalo.me')) {
+                eventType = 'zalo_click';
+              } else if (
+                host === 'm.me' ||
+                host.endsWith('.m.me') ||
+                host === 'messenger.com' ||
+                host.endsWith('.messenger.com')
+              ) {
+                eventType = 'messenger_click';
+              } else if (
+                host === 'maps.app.goo.gl' ||
+                host === 'maps.google.com' ||
+                host.startsWith('maps.google.') ||
+                (host === 'goo.gl' && pathname.startsWith('/maps')) ||
+                ((host === 'google.com' || host.endsWith('.google.com') || host.includes('.google.')) &&
+                  pathname.startsWith('/maps'))
+              ) {
+                eventType = 'maps_click';
+              }
+
+              if (!eventType) return;
+
+              const designCode = (a.getAttribute('data-track-code') || '').trim();
+              const explicitLabel = (a.getAttribute('data-track-label') || '').trim();
+              const textLabel = (a.textContent || '').replace(/\s+/g, ' ').trim();
+
+              if (designCode) {
+                const lbl = (explicitLabel || designCode).slice(0, 140);
+                if (eventType === 'zalo_click') {
+                  trackSessionOnce('zalo_click', designCode, lbl);
+                } else {
+                  trackFn(eventType, { targetId: designCode.slice(0, 80), label: lbl });
+                }
+                return;
+              }
+
+              const rawPlace = (
+                a.getAttribute('data-track-place') ||
+                a.closest('[data-track-place]')?.getAttribute('data-track-place') ||
+                ''
+              )
+                .trim()
+                .toLowerCase();
+              const curPath = window.location.pathname || '/';
+              const place =
+                rawPlace ||
+                (a.closest('header, #itsme-announcement-bar')
+                  ? 'header'
+                  : a.closest('footer')
+                    ? 'footer'
+                    : a.closest('#itsme-promo-toast')
+                      ? 'toast'
+                      : a.closest('#wishlist-modal')
+                        ? 'wishlist'
+                        : a.closest('#itsme-survey-modal')
+                          ? 'survey'
+                          : curPath.startsWith('/bo-suu-tap')
+                            ? 'collection'
+                            : curPath === '/' || curPath.startsWith('/category')
+                              ? 'home'
+                              : 'page');
+              const targetId = `nut:${place}`.slice(0, 80);
+              const lbl = (explicitLabel || textLabel || targetId).slice(0, 140);
+              trackFn(eventType, { targetId, label: lbl });
+            } catch {}
+          },
+          true,
+        );
+      }
 
       interface SavedDesign {
         code: string;
@@ -2553,6 +2682,14 @@ const siteGraphSchema = {
             const codeList = adminSess.active ? getLivePinnedList() : getWishlist().map((x) => x.code);
             if (codeList.length === 0) return;
             const codes = codeList.join(', ');
+            if (!adminSess.active) {
+              try {
+                (window as any).__ITSME_TRACK__?.('zalo_click', {
+                  targetId: 'nut:wishlist',
+                  label: `Yêu thích: ${codes}`.slice(0, 140),
+                });
+              } catch {}
+            }
             const msg = `Chào ITSME! Mình thích các mẫu: ${codes} — tư vấn giúp mình size áo & giá in DTG nhé!`;
             try {
               await navigator.clipboard.writeText(msg);

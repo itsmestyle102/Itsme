@@ -485,6 +485,7 @@ const productSchema = {
   import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
   import { describePrintSwap } from '../../utils/print-swap-bridge';
+  import { trackSessionOnce } from '../../utils/track';
   import { normalizeDesignCode, withBase } from '../../utils/url';
 
   function setupDetailActions() {
@@ -613,18 +614,15 @@ const productSchema = {
     const orderBtn = document.getElementById('smart-order-zalo');
     if (orderBtn && orderBtn.dataset.bound !== 'true') {
       orderBtn.dataset.bound = 'true';
-      // Track design detail page view once per page load
-      if (typeof (window as any).__ITSME_TRACK__ === 'function' && orderBtn.dataset.code) {
-        (window as any).__ITSME_TRACK__('design_view', {
-          targetId: orderBtn.dataset.code,
-          label: orderBtn.dataset.code,
-        });
+      // Track design detail page view once per design per session (symmetric with zalo_click)
+      if (orderBtn.dataset.code) {
+        trackSessionOnce('design_view', orderBtn.dataset.code, orderBtn.dataset.code);
       }
       orderBtn.addEventListener('click', async () => {
         const code = orderBtn.dataset.code || '';
         const link = window.location.href || orderBtn.dataset.link || '';
-        if (typeof (window as any).__ITSME_TRACK__ === 'function' && code) {
-          (window as any).__ITSME_TRACK__('zalo_click', { targetId: code, label: code });
+        if (code) {
+          trackSessionOnce('zalo_click', code, code);
         }
         const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
         const template =
@@ -661,6 +659,12 @@ const productSchema = {
         const code = copyBtn.dataset.code || '';
         try {
           await navigator.clipboard.writeText(code);
+          try {
+            (window as any).__ITSME_TRACK__?.('design_copy', {
+              targetId: code.slice(0, 80),
+              label: `Chép mã: ${code}`.slice(0, 140),
+            });
+          } catch {}
           const viEl = copyBtn.querySelector('[data-copy-vi]');
           const enEl = copyBtn.querySelector('[data-copy-en]');
           if (viEl) viEl.textContent = `✓ Đã chép: ${code}`;
@@ -687,9 +691,21 @@ const productSchema = {
               text: `Xem mẫu áo ${code} tại ITSME Huế`,
               url: link,
             });
+            try {
+              (window as any).__ITSME_TRACK__?.('design_share', {
+                targetId: code.slice(0, 80),
+                label: code.slice(0, 140),
+              });
+            } catch {}
             return;
           }
           await navigator.clipboard.writeText(link);
+          try {
+            (window as any).__ITSME_TRACK__?.('design_copy', {
+              targetId: code.slice(0, 80),
+              label: `Chép link: ${code}`.slice(0, 140),
+            });
+          } catch {}
           toast(`✓ Đã sao chép link mẫu ${code}`);
         } catch {}
       });
