@@ -1,17 +1,34 @@
 ---
 /**
- * Sub-pictures ("ảnh phụ") of the picture shown on a detail page. Must be the last child of `.detail-grid`.
- * Without sub-pictures nothing is rendered; with them the grid gets `has-sub-pics`:
- * Desktop = slim vertical rail on the left of the main picture (right side stays open for color/print studio);
- * Mobile = ultra-compact horizontal strip tucked neatly under the picture to save vertical space.
+ * Left rail (desktop) / compact horizontal strip (mobile) of a detail page. Must be the last child of `.detail-grid`.
+ * - With sub-pictures ("ảnh phụ"): lists main + sub-pictures as before.
+ * - Without sub-pictures, when detailPrintSwapEnabled or isStudioPreview(): lists up to 40 suggested 2D prints
+ *   (clicking one opens the print swap box and applies it right away) plus a "See more" link to /kho-hinh-in-2d.
+ * - Otherwise hidden, and `.detail-grid` does not get `has-sub-pics`.
  */
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
 ---
 
-<section id="sub-pic-gallery" data-detail-keep-open class="sub-pic-gallery hidden" aria-labelledby="sub-pic-heading">
+<section
+  id="sub-pic-gallery"
+  data-detail-keep-open
+  data-prints-url={printsLibraryUrl}
+  class="sub-pic-gallery hidden"
+  aria-labelledby="sub-pic-heading"
+>
   <div class="sub-pic-bar">
-    <h2 id="sub-pic-heading" class="sub-pic-heading text-[10px] font-semibold tracking-wide text-muted lg:mb-1.5 lg:text-[11px]">
-      <span class="lang-vi">Ảnh&nbsp;khác</span>
-      <span class="lang-en">Photos</span>
+    <h2 id="sub-pic-heading" class="sub-pic-heading text-[10px] font-semibold tracking-wide text-muted lg:mb-1.5 lg:text-xs">
+      <span data-sub-heading="subs">
+        <span class="lang-vi">Ảnh&nbsp;khác</span>
+        <span class="lang-en">Photos</span>
+      </span>
+      <span data-sub-heading="prints" class="hidden">
+        <span class="lang-vi">Hình&nbsp;in gợi&nbsp;ý</span>
+        <span class="lang-en">Try a print</span>
+      </span>
     </h2>
     <ul id="sub-pic-list" class="sub-pic-list"></ul>
   </div>
@@ -22,13 +39,20 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    min-width: 0;
   }
   .sub-pic-heading {
     flex-shrink: 0;
   }
+  .sub-pic-gallery[data-mode='prints'] .sub-pic-heading {
+    max-width: 3.75rem;
+    line-height: 1.2;
+  }
 
   .sub-pic-list {
     display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
     gap: 0.375rem;
     padding: 2px;
     overflow-x: auto;
@@ -36,6 +60,9 @@
   }
   .sub-pic-list > li {
     flex: 0 0 3.1rem;
+  }
+  .sub-pic-gallery[data-mode='prints'] .sub-pic-list > li {
+    flex: 0 0 4.25rem;
   }
   .sub-pic-thumb {
     display: block;
@@ -59,28 +86,140 @@
     aspect-ratio: 1;
     object-fit: contain;
   }
+  .sub-pic-print-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0.25rem;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  .sub-pic-print-stage img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: contain;
+  }
+  .dark .sub-pic-print-stage img,
+  :root:not(.dark):not(.light) .sub-pic-print-stage img {
+    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.24)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
+  }
+  .light .sub-pic-print-stage img {
+    filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.28));
+  }
+  .sub-pic-thumb[aria-pressed='true'] .sub-pic-print-stage {
+    border-color: var(--color-accent);
+  }
+  .sub-pic-caption {
+    display: block;
+    overflow: hidden;
+    padding-top: 0.15rem;
+    font-size: 9.5px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+  .sub-pic-thumb[aria-pressed='true'] .sub-pic-caption {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+  .sub-pic-more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0.25rem;
+    border: 1.5px dashed color-mix(in srgb, var(--color-accent) 55%, var(--color-rule));
+    border-radius: 0.5rem;
+    background-color: var(--color-paper-2);
+    color: var(--color-accent);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+  .sub-pic-more:hover,
+  .sub-pic-more:focus-visible {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-soft);
+  }
+  .sub-pic-more-icon {
+    font-size: 0.95rem;
+    line-height: 1;
+  }
 
   @media (min-width: 64rem) {
     .sub-pic-bar {
       display: block;
     }
+    .sub-pic-gallery[data-mode='prints'] .sub-pic-heading {
+      max-width: none;
+    }
     .detail-grid.has-sub-pics .sub-pic-list {
       flex-direction: column;
-      gap: 0.45rem;
+      gap: 0.55rem;
       max-height: calc(100vh - 8.5rem);
-      overflow: hidden auto;
+      padding: 3px 4px 3px 3px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
     }
-    .detail-grid.has-sub-pics .sub-pic-list > li {
+    .detail-grid.has-sub-pics .sub-pic-list > li,
+    .detail-grid.has-sub-pics .sub-pic-gallery[data-mode='prints'] .sub-pic-list > li {
       flex: none;
+      width: 100%;
+    }
+    .detail-grid.has-sub-pics .sub-pic-print-stage {
+      padding: 0.4rem;
+      border-radius: 0.625rem;
+    }
+    .detail-grid.has-sub-pics .sub-pic-caption {
+      padding-top: 0.25rem;
+      font-size: 11px;
+    }
+    .detail-grid.has-sub-pics .sub-pic-more {
+      aspect-ratio: auto;
+      flex-direction: row;
+      gap: 0.35rem;
+      padding: 0.65rem 0.5rem;
+      border-radius: 0.625rem;
+      font-size: 0.75rem;
     }
   }
 </style>
 
 <script>
+  import printsData from '../data/prints.json';
+  import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer, attachSafeCdnFailover } from '../utils/cdn-failover';
-  import { trackSessionOnce } from '../utils/track';
-  import { buildStorageCandidates } from '../utils/url';
+  import { isStudioPreview, resolveStudioConfig } from '../utils/print-studio';
+  import {
+    getActiveSwapPrintCode,
+    SWAP_PRINT_ACTIVE_EVENT,
+    WEAR_PRINT_EVENT,
+    type SwapPrintActiveDetail,
+    type WearPrintDetail,
+  } from '../utils/print-swap-bridge';
+  import {
+    getPrintImageCandidates,
+    mergePrintsWithLiveOverrides,
+    normalizePrintCode,
+    type PrintLibraryItem,
+  } from '../utils/prints';
   import { listSubPics } from '../utils/sub-pics.mjs';
+  import { trackSessionOnce } from '../utils/track';
+  import { buildStorageCandidates, providerOfUrl, withBase } from '../utils/url';
+
+  const MAX_SUGGESTED_PRINTS = 40;
+  const PRINT_THUMB_WIDTH = 360;
 
   interface Picture {
     code: string;
@@ -92,6 +231,16 @@
     printPng: string;
   }
 
+  function makeBilingual(vi: string, en: string): HTMLSpanElement[] {
+    const viSpan = document.createElement('span');
+    viSpan.className = 'lang-vi';
+    viSpan.textContent = vi;
+    const enSpan = document.createElement('span');
+    enSpan.className = 'lang-en';
+    enSpan.textContent = en;
+    return [viSpan, enSpan];
+  }
+
   function setupSubPicGallery() {
     const root = document.getElementById('sub-pic-gallery');
     const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
@@ -101,8 +250,11 @@
     root.dataset.bound = 'true';
 
     const list = document.getElementById('sub-pic-list')!;
+    const subsHeading = root.querySelector<HTMLElement>('[data-sub-heading="subs"]');
+    const printsHeading = root.querySelector<HTMLElement>('[data-sub-heading="prints"]');
     const zoomImg = document.querySelector<HTMLImageElement>('#image-zoom img');
     const studio = document.getElementById('shirt-studio-root');
+    const printsLibraryUrl = root.dataset.printsUrl || withBase('/', 'kho-hinh-in-2d');
     const mainAlt = mainImg.alt;
     const main: Picture = {
       code: mainImg.dataset.code,
@@ -114,18 +266,40 @@
     };
     let pictures: Picture[] = [main];
     let selected = 0;
+    let mode: 'hidden' | 'subs' | 'prints' = 'hidden';
     let signature = '';
+    let activePrintCode = normalizePrintCode(getActiveSwapPrintCode());
     // ?sub=2 opens the page on sub-picture 2; kept until the list has arrived.
     let wanted = Number(new URLSearchParams(window.location.search).get('sub')) || 0;
 
-    const storage = () => (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
+    const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__ || null;
+    const storage = () => liveConfig()?.storage || null;
     const isEn = () => document.documentElement.dataset.lang === 'en';
+    const parentCodeOf = () => (studio?.dataset.code || main.code || '').match(/ITSME-\d+/i)?.[0];
+    const readCategories = (): string[] => {
+      try {
+        const parsed = JSON.parse(studio?.dataset.categories || '[]');
+        return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string') : [];
+      } catch {
+        return [];
+      }
+    };
 
     const describe = (img: HTMLImageElement, pic: Picture) => {
       img.dataset.code = pic.code;
       img.dataset.cldSrc = pic.cldSrc;
       img.dataset.driveId = pic.driveId;
       img.dataset.r2Key = pic.r2Key;
+    };
+
+    const setMode = (nextMode: 'hidden' | 'subs' | 'prints') => {
+      mode = nextMode;
+      const visible = nextMode !== 'hidden';
+      root.dataset.mode = nextMode;
+      root.classList.toggle('hidden', !visible);
+      grid.classList.toggle('has-sub-pics', visible);
+      subsHeading?.classList.toggle('hidden', nextMode !== 'subs');
+      printsHeading?.classList.toggle('hidden', nextMode !== 'prints');
     };
 
     const show = (index: number) => {
@@ -147,7 +321,7 @@
         studio.dataset.printPng = pic.printPng;
         window.dispatchEvent(new CustomEvent('itsme:studio-source-updated', { detail: { code: pic.code } }));
       }
-      list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      list.querySelectorAll<HTMLButtonElement>('button[data-index]').forEach((b) => {
         b.setAttribute('aria-pressed', String(Number(b.dataset.index) === selected));
       });
     };
@@ -180,40 +354,167 @@
       img.dataset.width = '420';
       describe(img, pic);
       const caption = document.createElement('span');
-      caption.className = 'block pt-0.5 text-[9.5px] leading-tight text-muted lg:text-[10.5px]';
-      caption.innerHTML = pic.index
-        ? `<span class="lang-vi">Phụ&nbsp;${pic.index}</span><span class="lang-en">Pic&nbsp;${pic.index}</span>`
-        : '<span class="lang-vi">Chính</span><span class="lang-en">Main</span>';
+      caption.className = 'sub-pic-caption';
+      caption.append(
+        ...(pic.index
+          ? makeBilingual(`Phụ\u00A0${pic.index}`, `Pic\u00A0${pic.index}`)
+          : makeBilingual('Chính', 'Main')),
+      );
       btn.append(img, caption);
       btn.addEventListener('click', () => choose(pic.index));
       li.append(btn);
       return li;
     };
 
-    const refresh = () => {
-      const subs = listSubPics(main.code, storage()?.mediaMap);
-      const next = JSON.stringify(subs);
-      if (next === signature) return;
-      signature = next;
-      pictures = [main, ...subs.map((s) => ({ ...s, cldSrc: '', printPng: '' }))];
-      root.classList.toggle('hidden', subs.length === 0);
-      grid.classList.toggle('has-sub-pics', subs.length > 0);
-      list.replaceChildren(...(subs.length > 0 ? pictures.map(thumb) : []));
-      applyMultiCdnToContainer(list, storage());
+    const printThumb = (item: PrintLibraryItem) => {
+      const st = storage();
+      const normCode = normalizePrintCode(item.code) || item.code;
+      const first = getPrintImageCandidates(item, st, PRINT_THUMB_WIDTH)[0];
 
-      if (wanted && subs.some((s) => s.index === wanted)) {
-        choose(wanted);
-        wanted = 0;
-      } else if (selected && !subs.some((s) => s.index === selected)) {
-        choose(0); // the visible sub-picture has just been deleted
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sub-pic-thumb sub-pic-print-btn';
+      btn.dataset.printCode = normCode;
+      btn.title = item.title && item.title !== item.code ? `${item.code} — ${item.title}` : item.code;
+      btn.setAttribute('aria-pressed', String(Boolean(activePrintCode) && normCode === activePrintCode));
+
+      const stage = document.createElement('span');
+      stage.className = 'sub-pic-print-stage product-card-stage';
+      const img = document.createElement('img');
+      img.className = 'product-cutout-img';
+      img.alt = item.title || item.code;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.dataset.multiCdnImg = '';
+      img.dataset.width = String(PRINT_THUMB_WIDTH);
+      img.dataset.cldSrc = providerOfUrl(item.src, st?.r2PublicUrl) === 'cloudinary' ? item.src : '';
+      img.dataset.driveId = item.driveId || '';
+      img.dataset.r2Key = item.r2Key || '';
+      if (first) img.src = first.url;
+      stage.append(img);
+
+      const caption = document.createElement('span');
+      caption.className = 'sub-pic-caption';
+      caption.textContent = item.code;
+
+      btn.append(stage, caption);
+      btn.addEventListener('click', () => {
+        window.dispatchEvent(new CustomEvent<WearPrintDetail>(WEAR_PRINT_EVENT, { detail: { code: item.code } }));
+      });
+      li.append(btn);
+      return li;
+    };
+
+    const moreTile = () => {
+      const li = document.createElement('li');
+      li.className = 'sub-pic-more-item';
+      const link = document.createElement('a');
+      link.href = printsLibraryUrl;
+      link.className = 'sub-pic-more';
+      const icon = document.createElement('span');
+      icon.className = 'sub-pic-more-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '→';
+      const label = document.createElement('span');
+      label.className = 'sub-pic-more-label';
+      label.append(...makeBilingual('Xem\u00A0thêm', 'See\u00A0more'));
+      link.append(icon, label);
+      li.append(link);
+      return li;
+    };
+
+    const syncActivePrint = (code: string) => {
+      activePrintCode = code;
+      if (mode !== 'prints') return;
+      list.querySelectorAll<HTMLButtonElement>('button[data-print-code]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(Boolean(code) && b.dataset.printCode === code));
+      });
+    };
+
+    const refresh = () => {
+      const live = liveConfig();
+      const st = live?.storage || null;
+      const subs = listSubPics(main.code, st?.mediaMap);
+
+      if (subs.length > 0) {
+        const nextSig = JSON.stringify(['subs', subs]);
+        if (nextSig === signature) {
+          applyMultiCdnToContainer(list, st);
+          return;
+        }
+        signature = nextSig;
+        pictures = [main, ...subs.map((s) => ({ ...s, cldSrc: '', printPng: '' }))];
+        setMode('subs');
+        list.replaceChildren(...pictures.map(thumb));
+        applyMultiCdnToContainer(list, st);
+
+        if (wanted && subs.some((s) => s.index === wanted)) {
+          choose(wanted);
+          wanted = 0;
+        } else if (selected && !subs.some((s) => s.index === selected)) {
+          choose(0); // the visible sub-picture has just been deleted
+        }
+        return;
       }
+
+      if (selected) {
+        pictures = [main];
+        choose(0); // last sub-picture was removed
+      }
+
+      const cfg = resolveStudioConfig(live);
+      const canSuggest = cfg.detailPrintSwapEnabled || isStudioPreview();
+      const suggested = canSuggest
+        ? mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, {
+            parentCode: parentCodeOf(),
+            categories: readCategories(),
+            live,
+          })
+            .filter((p) => p.r2Key || p.src || p.driveId)
+            .slice(0, MAX_SUGGESTED_PRINTS)
+        : [];
+
+      if (suggested.length > 0) {
+        const nextSig = JSON.stringify([
+          'prints',
+          suggested.map((p) => [p.code, p.title, p.r2Key || '', p.src || '', p.driveId || '']),
+        ]);
+        if (nextSig === signature) {
+          applyMultiCdnToContainer(list, st);
+          return;
+        }
+        signature = nextSig;
+        pictures = [main];
+        setMode('prints');
+        list.replaceChildren(...suggested.map(printThumb), moreTile());
+        applyMultiCdnToContainer(list, st);
+        return;
+      }
+
+      if (signature === 'hidden') return;
+      signature = 'hidden';
+      pictures = [main];
+      setMode('hidden');
+      list.replaceChildren();
+    };
+
+    const onSwapPrintActive = (ev: Event) => {
+      const code = normalizePrintCode((ev as CustomEvent<SwapPrintActiveDetail>).detail?.code || '');
+      syncActivePrint(code);
     };
 
     refresh();
     window.addEventListener('itsme:config-updated', refresh);
-    document.addEventListener('astro:before-swap', () => window.removeEventListener('itsme:config-updated', refresh), {
-      once: true,
-    });
+    window.addEventListener(SWAP_PRINT_ACTIVE_EVENT, onSwapPrintActive);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('itsme:config-updated', refresh);
+        window.removeEventListener(SWAP_PRINT_ACTIVE_EVENT, onSwapPrintActive);
+      },
+      { once: true },
+    );
   }
 
   setupSubPicGallery();

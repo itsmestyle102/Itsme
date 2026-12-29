@@ -6,6 +6,16 @@
 import type { ShirtSourceAnalysis } from './shirt-recolor-engine';
 
 export const SHIRT_COLOR_EVENT = 'itsme:shirt-color-changed';
+export const WEAR_PRINT_EVENT = 'itsme:wear-print';
+export const SWAP_PRINT_ACTIVE_EVENT = 'itsme:swap-print-active';
+
+export interface WearPrintDetail {
+  code: string;
+}
+
+export interface SwapPrintActiveDetail {
+  code: string;
+}
 
 /** hex is '' for the original fabric color */
 export interface ShirtColorDetail {
@@ -55,6 +65,18 @@ export interface SelectedPrintSwap {
 
 export function setSelectedPrintSwap(swap: SelectedPrintSwap | null): void {
   (window as any).__ITSME_SELECTED_PRINT__ = swap;
+}
+
+/** Normalized print code currently worn inside an open print swap box ('' when closed or back to original). */
+export function setActiveSwapPrintCode(code: string): void {
+  const prev = String((window as any).__ITSME_ACTIVE_SWAP_PRINT__ || '');
+  if (prev === code) return;
+  (window as any).__ITSME_ACTIVE_SWAP_PRINT__ = code;
+  window.dispatchEvent(new CustomEvent<SwapPrintActiveDetail>(SWAP_PRINT_ACTIVE_EVENT, { detail: { code } }));
+}
+
+export function getActiveSwapPrintCode(): string {
+  return String((window as any).__ITSME_ACTIVE_SWAP_PRINT__ || '');
 }
 
 /** E.g. ' — Đổi hình in: PRINT-051-1 — Áo phôi: Áo Hoodie', '' when nothing was swapped. */

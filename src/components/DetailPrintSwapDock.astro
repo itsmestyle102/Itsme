@@ -280,9 +280,17 @@ const sliders = [
     resolveStudioConfig,
     STUDIO_PATH,
   } from '../utils/print-studio';
-  import { printSwapBridge, setSelectedPrintSwap, SHIRT_COLOR_EVENT, type ShirtColorDetail } from '../utils/print-swap-bridge';
+  import {
+    printSwapBridge,
+    setActiveSwapPrintCode,
+    setSelectedPrintSwap,
+    SHIRT_COLOR_EVENT,
+    WEAR_PRINT_EVENT,
+    type ShirtColorDetail,
+    type WearPrintDetail,
+  } from '../utils/print-swap-bridge';
   import { trackHabit } from '../utils/track';
-  import { mergePrintsWithLiveOverrides, type PrintLibraryItem } from '../utils/prints';
+  import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { hexToRgb, rgbToLab } from '../utils/shirt-recolor-engine';
 
   type Spot = 'center' | 'left-chest';
@@ -562,6 +570,12 @@ const sliders = [
       blend: $<HTMLInputElement>('dps-blend'),
     };
 
+    function syncActivePrint() {
+      const open = !dock!.classList.contains('hidden');
+      const code = open && print && !isOwnPicture(print.code) ? normalizePrintCode(print.code) : '';
+      setActiveSwapPrintCode(code);
+    }
+
     function syncControls() {
       all('[data-dps-garment]').forEach((b) => {
         const forBlank = b.dataset.dpsGarment === 'blank';
@@ -589,6 +603,7 @@ const sliders = [
 
       syncStage();
       syncStudioLink();
+      syncActivePrint();
       const colorNote = shirtColor.hex ? '' : photoHex() ? ' cùng màu áo trong ảnh' : ` màu ${nearestColor(blankHex()).nameVi}`;
       const ownStem = print && isOwnPicture(print.code) ? String(print.title || '').replace(/\.[^./\\]+$/, '').trim() : '';
       const printLabel = !print ? '' : isOwnPicture(print.code) ? ownStem || (isEn() ? 'Own picture' : 'Ảnh riêng') : print.code;
@@ -804,15 +819,18 @@ const sliders = [
 
     const openBtn = $<HTMLButtonElement>('studio-open-print-swap-btn');
     function setOpen(open: boolean) {
+      const wasOpen = !dock!.classList.contains('hidden');
       dock!.classList.toggle('hidden', !open);
       openBtn.classList.toggle('is-studio-tab-active', open);
       if (!open) {
+        picks += 1;
         setDragWanted(false);
         // Only looked around: the page shows its own shirt again
         if (onBlank && !print && !garmentChosen) void reset();
+        syncActivePrint();
         return;
       }
-      trackHabit('studio_pick', 'swap-open', 'Mở hộp đổi hình in');
+      if (!wasOpen) trackHabit('studio_pick', 'swap-open', 'Mở hộp đổi hình in');
       const header = document.querySelector<HTMLElement>('header');
       if (header?.offsetHeight) document.documentElement.style.setProperty('--dps-head', `${header.offsetHeight}px`);
       $('studio-color-dock').classList.add('hidden'); // one box at a time; fabric colors are in both
@@ -822,13 +840,16 @@ const sliders = [
         dock!.style.scrollMarginTop = `${(header?.offsetHeight || 0) + stage!.offsetHeight + 10}px`;
         dock!.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-      if (!swapped()) {
+      if (!swapped() && !garmentChosen) {
         onBlank = true;
         garmentChosen = false;
         void refresh();
       }
+      syncActivePrint();
       // A slow picture: the blank gets its real color as soon as it is known
-      void printSwapBridge.studio?.loadShirt().then(() => !gone && onBlank && refresh()).catch(() => {});
+      if (!wasOpen || onBlank) {
+        void printSwapBridge.studio?.loadShirt().then(() => !gone && onBlank && refresh()).catch(() => {});
+      }
     }
     openBtn.addEventListener('click', () => setOpen(dock.classList.contains('hidden')));
     $('dps-close').addEventListener('click', () => setOpen(false));
@@ -959,11 +980,36 @@ const sliders = [
       void refresh();
     }
 
+    const onWearPrint = (ev: Event) => {
+      const code = normalizePrintCode((ev as CustomEvent<WearPrintDetail>).detail?.code || '');
+      if (!code) return;
+      if (brushOn()) {
+        say(
+          'Đang bật cọ sửa vải — tắt cọ trước khi thử hình in nhé!',
+          'Fabric brush is active — turn it off first to try a print!',
+        );
+        return;
+      }
+      if (!library.find(code)) applySettings();
+      if (!(cfg.detailPrintSwapEnabled || isStudioPreview())) return;
+      const item = library.find(code);
+      if (!item) return;
+      setOpen(true);
+      void usePrint(item);
+    };
+
+    const dockObserver = new MutationObserver(() => {
+      if (dock!.classList.contains('hidden') && dragWanted) setDragWanted(false);
+      syncActivePrint();
+    });
+    dockObserver.observe(dock, { attributes: true, attributeFilter: ['class'] });
+
     const onLangChange = () => {
       library.render();
       syncControls();
     };
     window.addEventListener(SHIRT_COLOR_EVENT, onShirtColor);
+    window.addEventListener(WEAR_PRINT_EVENT, onWearPrint);
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
     window.addEventListener('itsme:config-updated', applySettings);
     window.addEventListener('itsme:lang-change', onLangChange);
@@ -974,10 +1020,12 @@ const sliders = [
       'astro:before-swap',
       () => {
         gone = true;
+        dockObserver.disconnect();
         window.clearTimeout(settleTimer);
         cancelAnimationFrame(frame);
         window.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener(SHIRT_COLOR_EVENT, onShirtColor);
+        window.removeEventListener(WEAR_PRINT_EVENT, onWearPrint);
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
@@ -985,6 +1033,7 @@ const sliders = [
         delete printSwapBridge.studio;
         document.body.dataset.itsmePrintDragActive = 'false';
         setSelectedPrintSwap(null);
+        setActiveSwapPrintCode('');
       },
       { once: true },
     );
