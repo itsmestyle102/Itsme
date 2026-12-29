@@ -362,7 +362,7 @@ export function mountAdminKol(deps: MountAdminKolDeps) {
 
   function getShopeeMax(): number {
     const n = parseVnRuleNumber(getRuleValue('kol.shopeeCodeMax'));
-    return Number.isFinite(n) && n >= 1 && n <= 20 ? Math.round(n) : 5;
+    return (Number.isFinite(n) && n >= 1 && n <= 20 ? Math.round(n) : 5) + 4; // 4 ký tự đầu Shopee tự gắn cho shop
   }
 
   function getDefaultPerkVi(): string {
@@ -427,7 +427,7 @@ export function mountAdminKol(deps: MountAdminKolDeps) {
     const shopeeMax = getShopeeMax();
     if (fShopee) fShopee.maxLength = shopeeMax;
     if (fShopeeHint) {
-      fShopeeHint.textContent = `Chữ không dấu và số, tối đa ${shopeeMax} ký tự (theo cài đặt kol.shopeeCodeMax).`;
+      fShopeeHint.textContent = `Nhập đủ mã khách gõ trên Shopee, gồm cả 4 ký tự đầu của shop. Chữ không dấu và số, tối đa ${shopeeMax} ký tự.`;
     }
 
     syncInputHints();
