@@ -18,13 +18,57 @@ export const ADMIN_TOKEN_STORAGE_KEY = 'itsme-admin-token-v1';
 export const QL_TOKEN_STORAGE_KEY = 'itsme-ql-token-v1';
 
 const SITE_CONFIG_CACHE_KEY = 'itsme-site-config-v6';
+const TRACK_DAY_STORAGE_KEY = 'itsme-track-day-v1';
+const TRACK_NEW_VISITOR_KEY = 'itsme-track-new-v1';
 const DAY_MS = 86_400_000;
+const VN_OFFSET_MS = 7 * 3_600_000;
+const TRACK_ENDPOINT = '/api/track';
+const TRACK_FLUSH_INTERVAL_MS = 8_000;
+const TRACK_MAX_BATCH_EVENTS = 40;
+const TRACK_NEAR_BATCH_EVENTS = 36;
+const TRACK_MAX_BATCH_BYTES = 16_384;
+const TRACK_NEAR_BATCH_BYTES = 14_000;
 const VISITOR_ID_RE = /^v_[a-zA-Z0-9]{16}$/;
 const VISITOR_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
 const EXCLUDED_PATH_RE = /^\/(admin[^/]*|ql|kol)(\/|\.html|$)/i;
 const BOT_UA_RE =
   /bot\b|crawler|crawl\b|spider|slurp|headless|phantomjs|playwright|puppeteer|selenium|lighthouse|pagespeed|gtmetrix|pingdom|facebookexternalhit|facebot|prerender|curl\/|wget\/|python-requests|go-http-client|scrapy/i;
 const BOT_FALSE_POSITIVE_RE = /\bcubot\b/i;
+
+const ALLOWED_TRACK_EVENTS = new Set<string>([
+  'page_view',
+  'area_visit',
+  'menu_main_click',
+  'menu_sub_click',
+  'style_pick',
+  'search',
+  'search_miss',
+  'design_view',
+  'design_like',
+  'print_view',
+  'print_try',
+  'studio_pick',
+  'zalo_click',
+  'promo_click',
+  'survey_submit',
+  'messenger_click',
+  'maps_click',
+  'design_share',
+  'design_copy',
+  'design_zoom',
+  'ar_try',
+  'flash_sale_click',
+  'survey_open',
+  'lucky_open',
+  'lucky_submit',
+  'lucky_check',
+  'booking_open',
+  'booking_submit',
+  'market_click',
+  'promo_view',
+]);
+
+const LEGACY_FALLBACK_EVENTS = new Set<string>(['zalo_click', 'booking_submit']);
 
 export interface TouchPoint {
   src: string;
@@ -68,6 +112,16 @@ interface QueuedTrackItem {
   eventType: string;
   meta?: TrackEventMeta;
   path?: string;
+  at?: number;
+}
+
+interface TrackWireEvent {
+  t: string;
+  i: string;
+  l: string;
+  s: string;
+  p: string;
+  at: number;
 }
 
 interface ItsmeTrackingWindow extends Window {
@@ -78,6 +132,7 @@ interface ItsmeTrackingWindow extends Window {
   __ITSME_TRACK_READY__?: boolean;
   __ITSME_TRACK_WEBHOOK__?: string;
   __ITSME_TRACK_BOUND_LOAD__?: boolean;
+  __ITSME_TRACK_BOUND_FLUSH__?: boolean;
   __ITSME_TRACK_QUEUE__?: QueuedTrackItem[];
   __ITSME_TRACK__?: (eventType: string, meta?: TrackEventMeta) => void;
 }
@@ -191,6 +246,7 @@ export function getVisitorId(): string {
   }
   const fresh = generateVisitorId();
   safeStorageSet(VISITOR_STORAGE_KEY, fresh);
+  safeStorageSet(TRACK_NEW_VISITOR_KEY, '1');
   return fresh;
 }
 
@@ -840,31 +896,80 @@ export function getKolCode(): string {
   return getKolAttribution()?.code || '';
 }
 
-export function initAttributionTracker(webhookOverride?: string): void {
-  if (typeof window === 'undefined') return;
-  const win = window as unknown as ItsmeTrackingWindow;
-  const resolvedWebhook = String(webhookOverride || win.__ITSME_TRACK_WEBHOOK__ || '').trim();
-  if (resolvedWebhook) {
-    win.__ITSME_TRACK_WEBHOOK__ = resolvedWebhook;
+const pendingTrackEvents: TrackWireEvent[] = [];
+let pendingTrackApproxBytes = 64;
+let trackFlushTimer: ReturnType<typeof setTimeout> | null = null;
+const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+function utf8ByteLength(str: string): number {
+  if (utf8Encoder) return utf8Encoder.encode(str).byteLength;
+  try {
+    return encodeURIComponent(str).replace(/%[A-F\d]{2}/gi, 'U').length;
+  } catch {
+    return str.length * 3;
+  }
+}
+
+function formatVnDay(epochMs: number): string {
+  return new Date(epochMs + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function cleanTrackField(raw: unknown, maxLen: number): string {
+  if (raw === null || raw === undefined) return '';
+  return String(raw)
+    .replace(/[\u0000-\u001F]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function clearTrackFlushTimer(): void {
+  if (trackFlushTimer !== null) {
+    clearTimeout(trackFlushTimer);
+    trackFlushTimer = null;
+  }
+}
+
+function scheduleTrackFlush(): void {
+  if (trackFlushTimer !== null || pendingTrackEvents.length === 0) return;
+  trackFlushTimer = setTimeout(() => {
+    trackFlushTimer = null;
+    flushTrackQueue();
+  }, TRACK_FLUSH_INTERVAL_MS);
+}
+
+function consumeOneTimeBatchFlags(nowMs: number): { d: 0 | 1; n: 0 | 1 } {
+  const todayVn = formatVnDay(nowMs);
+  let d: 0 | 1 = 0;
+  if (safeStorageGet(TRACK_DAY_STORAGE_KEY) !== todayVn) {
+    d = 1;
+    safeStorageSet(TRACK_DAY_STORAGE_KEY, todayVn);
   }
 
-  ensureAttributionCaptured();
+  let n: 0 | 1 = 0;
+  if (safeStorageGet(TRACK_NEW_VISITOR_KEY) === '1') {
+    n = 1;
+    safeStorageRemove(TRACK_NEW_VISITOR_KEY);
+  }
 
-  const sendTrackEvent = (eventType: string, meta?: TrackEventMeta): void => {
-    const webhook = String(win.__ITSME_TRACK_WEBHOOK__ || '').trim();
-    const eventPath = String(meta?.path || window.location?.pathname || '/');
-    if (!webhook || shouldSkipTracking(eventPath)) return;
+  return { d, n };
+}
 
+function fallbackCriticalEventsToAppsScript(events: TrackWireEvent[]): void {
+  if (typeof window === 'undefined') return;
+  const win = window as unknown as ItsmeTrackingWindow;
+  const webhook = String(win.__ITSME_TRACK_WEBHOOK__ || '').trim();
+  if (!webhook) return;
+
+  for (const ev of events) {
+    if (!LEGACY_FALLBACK_EVENTS.has(ev.t)) continue;
     try {
-      const explicitSource = meta?.source ? String(meta.source).trim() : '';
-      const resolvedSource = explicitSource || getAttributionSource() || 'direct';
       const payload = JSON.stringify({
         action: 'trackEvent',
-        eventType: String(eventType || 'page_view').slice(0, 30),
-        targetId: String(meta?.targetId || '').slice(0, 80),
-        label: String(meta?.label || '').slice(0, 140),
-        source: resolvedSource.slice(0, 80),
-        path: eventPath,
+        eventType: ev.t,
+        targetId: ev.i,
+        label: ev.l,
+        source: ev.s,
+        path: ev.p,
       });
 
       let sentByBeacon = false;
@@ -876,11 +981,142 @@ export function initAttributionTracker(webhookOverride?: string): void {
         fetch(webhook, {
           method: 'POST',
           mode: 'no-cors',
+          keepalive: true,
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: payload,
         }).catch(() => {});
       }
     } catch {}
+  }
+}
+
+function dispatchSingleTrackBatch(visitorId: string): boolean {
+  if (pendingTrackEvents.length === 0) return false;
+
+  const chunk: TrackWireEvent[] = [];
+  let runningBytes = 64;
+
+  while (pendingTrackEvents.length > 0 && chunk.length < TRACK_MAX_BATCH_EVENTS) {
+    const next = pendingTrackEvents[0]!;
+    const itemBytes = utf8ByteLength(JSON.stringify(next)) + 1;
+    if (chunk.length > 0 && runningBytes + itemBytes > TRACK_MAX_BATCH_BYTES) {
+      break;
+    }
+    pendingTrackEvents.shift();
+    chunk.push(next);
+    runningBytes += itemBytes;
+  }
+
+  if (chunk.length === 0) return false;
+
+  const { d, n } = consumeOneTimeBatchFlags(Date.now());
+  let bodyJson = JSON.stringify({ v: visitorId, d, n, e: chunk });
+
+  while (utf8ByteLength(bodyJson) > TRACK_MAX_BATCH_BYTES && chunk.length > 1) {
+    const overflow = chunk.pop()!;
+    pendingTrackEvents.unshift(overflow);
+    bodyJson = JSON.stringify({ v: visitorId, d, n, e: chunk });
+  }
+
+  if (typeof fetch !== 'function') {
+    fallbackCriticalEventsToAppsScript(chunk);
+    return pendingTrackEvents.length > 0;
+  }
+
+  try {
+    fetch(TRACK_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: bodyJson,
+      keepalive: true,
+    })
+      .then((res) => {
+        if (!res || !res.ok) {
+          fallbackCriticalEventsToAppsScript(chunk);
+        }
+      })
+      .catch(() => {
+        fallbackCriticalEventsToAppsScript(chunk);
+      });
+  } catch {
+    fallbackCriticalEventsToAppsScript(chunk);
+  }
+
+  return pendingTrackEvents.length > 0;
+}
+
+function recomputePendingApproxBytes(): void {
+  let bytes = 64;
+  for (const ev of pendingTrackEvents) {
+    bytes += utf8ByteLength(JSON.stringify(ev)) + 1;
+  }
+  pendingTrackApproxBytes = bytes;
+}
+
+function flushTrackQueue(): void {
+  clearTrackFlushTimer();
+  if (typeof window === 'undefined' || pendingTrackEvents.length === 0) return;
+
+  const visitorId = getVisitorId();
+  while (pendingTrackEvents.length > 0) {
+    const hasMore = dispatchSingleTrackBatch(visitorId);
+    if (!hasMore) break;
+  }
+  recomputePendingApproxBytes();
+}
+
+function enqueueTrackEvent(eventType: string, meta?: TrackEventMeta, explicitAt?: number): void {
+  if (typeof window === 'undefined') return;
+  const rawPath = String(meta?.path || window.location?.pathname || '/');
+  if (shouldSkipTracking(rawPath)) return;
+
+  const t = cleanTrackField(eventType || 'page_view', 30);
+  if (!ALLOWED_TRACK_EVENTS.has(t)) return;
+
+  try {
+    const now = Date.now();
+    const clickAt =
+      typeof explicitAt === 'number' && Number.isFinite(explicitAt) && explicitAt > 0
+        ? Math.trunc(explicitAt)
+        : now;
+    const explicitSource = meta?.source ? String(meta.source).trim() : '';
+    const resolvedSource = explicitSource || getAttributionSource() || 'direct';
+
+    const wireEvent: TrackWireEvent = {
+      t,
+      i: cleanTrackField(meta?.targetId, 80),
+      l: cleanTrackField(meta?.label, 140),
+      s: cleanTrackField(resolvedSource, 80),
+      p: cleanTrackField(rawPath, 120) || '/',
+      at: clickAt,
+    };
+
+    pendingTrackEvents.push(wireEvent);
+    pendingTrackApproxBytes += utf8ByteLength(JSON.stringify(wireEvent)) + 1;
+
+    if (
+      pendingTrackEvents.length >= TRACK_NEAR_BATCH_EVENTS ||
+      pendingTrackApproxBytes >= TRACK_NEAR_BATCH_BYTES
+    ) {
+      flushTrackQueue();
+    } else {
+      scheduleTrackFlush();
+    }
+  } catch {}
+}
+
+export function initAttributionTracker(webhookOverride?: string): void {
+  if (typeof window === 'undefined') return;
+  const win = window as unknown as ItsmeTrackingWindow;
+  const resolvedWebhook = String(webhookOverride || win.__ITSME_TRACK_WEBHOOK__ || '').trim();
+  if (resolvedWebhook) {
+    win.__ITSME_TRACK_WEBHOOK__ = resolvedWebhook;
+  }
+
+  ensureAttributionCaptured();
+
+  const sendTrackEvent = (eventType: string, meta?: TrackEventMeta): void => {
+    enqueueTrackEvent(eventType, meta);
   };
 
   win.__ITSME_TRACK_READY__ = true;
@@ -890,10 +1126,14 @@ export function initAttributionTracker(webhookOverride?: string): void {
     const pending = win.__ITSME_TRACK_QUEUE__.splice(0, win.__ITSME_TRACK_QUEUE__.length);
     for (const item of pending) {
       if (!item) continue;
-      sendTrackEvent(item.eventType, {
-        ...(item.meta || {}),
-        path: item.meta?.path || item.path || window.location?.pathname || '/',
-      });
+      enqueueTrackEvent(
+        item.eventType,
+        {
+          ...(item.meta || {}),
+          path: item.meta?.path || item.path || window.location?.pathname || '/',
+        },
+        item.at,
+      );
     }
   }
 
@@ -908,6 +1148,20 @@ export function initAttributionTracker(webhookOverride?: string): void {
       }
       firstLoadSkipped = true;
       ensureAttributionCaptured();
+    });
+  }
+
+  if (!win.__ITSME_TRACK_BOUND_FLUSH__) {
+    win.__ITSME_TRACK_BOUND_FLUSH__ = true;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          flushTrackQueue();
+        }
+      });
+    }
+    window.addEventListener('pagehide', () => {
+      flushTrackQueue();
     });
   }
 }
