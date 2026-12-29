@@ -3529,6 +3529,12 @@ const catalogItems = sortGalleryNewestFirst(
               />
               <select id="cust-filter-select" class="rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none">
                 <option value="all">Tất cả | All</option>
+                <option value="complaint_open">🚨 Khiếu nại chưa xử lý</option>
+                <option value="tier_vip">👑 Khách VIP</option>
+                <option value="tier_vip_sleeping">💤 VIP ngủ đông</option>
+                <option value="tier_sleeping">😴 Ngủ đông</option>
+                <option value="tier_rising">🌱 Đang lên</option>
+                <option value="tier_hot_lead">🔥 Lead nóng</option>
                 {SHOW_ORDER_ENTRY && (
                   <>
                     <option value="has_orders">📦 Có đơn đặt hàng</option>
@@ -3542,6 +3548,11 @@ const catalogItems = sortGalleryNewestFirst(
               </select>
             </div>
           </div>
+
+          <div
+            id="cust-tier-strip"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-400/35 bg-paper/75 px-3 py-2 text-[11px]"
+          ></div>
 
           <div class="overflow-x-auto rounded-xl border border-rule/80">
             <table class="w-full min-w-[960px] border-collapse text-left text-xs">
@@ -7507,12 +7518,17 @@ const catalogItems = sortGalleryNewestFirst(
     const rulesPanel = mountAdminRules({
       apiPost,
       toast,
-      async onRulesSynced(nextRulesAdmin, pubChanged, edgePublished) {
+      getCustomerProfiles: () => (Array.isArray(state?.survey?.customerProfiles) ? state.survey.customerProfiles : []),
+      async onRulesSynced(nextRulesAdmin, pubChanged, edgePublished, changedKeys) {
         if (!state) return;
         state.bizRulesAdmin = nextRulesAdmin;
         saveAdminStateCache(state);
         kolPanel.render(state.kols, state.bizRulesAdmin, state.kolClicks);
         renderAnalyticsAndHealth();
+        if (Array.isArray(changedKeys) && changedKeys.some((k) => k.startsWith('crm.'))) {
+          await reloadSurveyForAdmin().catch(() => {});
+        }
+        rulesPanel.refreshPreview();
         if (pubChanged) {
           clearPublicSiteCaches();
           if (!edgePublished) await publishEdgeConfig(true);
@@ -7538,6 +7554,7 @@ const catalogItems = sortGalleryNewestFirst(
       saveAdminStateCache(state);
       renderOverview();
       renderCustomers();
+      rulesPanel.refreshPreview();
     });
 
     // ==================== RECOLOR HISTORY, STATS & 1-CLICK RESTORE PANEL ====================
@@ -11289,6 +11306,7 @@ const catalogItems = sortGalleryNewestFirst(
       }
       renderCustomers();
       renderSurveyAdminTab();
+      rulesPanel.refreshPreview();
     }
 
     async function reloadSurveyForAdmin() {
@@ -11297,6 +11315,78 @@ const catalogItems = sortGalleryNewestFirst(
       if (Array.isArray(ws.winners)) state.winners = ws.winners;
       renderCustomers();
       renderSurveyAdminTab();
+      rulesPanel.refreshPreview();
+    }
+
+    function splitAdminNotes(raw: any): string[] {
+      return String(raw || '').split(/\n| \| /).map((x) => x.trim()).filter(Boolean);
+    }
+
+    function isResolvedComplaintLineAdmin(line: string): boolean {
+      const s = String(line || '').trim();
+      if (!s) return false;
+      return /\[đã\s*xử\s*lý(?![a-zà-ỹ])/i.test(s) || /^(\[[^\]]+\]\s*)?đã\s*xử\s*lý(?![a-zà-ỹ])/i.test(s);
+    }
+
+    function isBenignNoteLineAdmin(line: string): boolean {
+      const s = String(line || '').trim();
+      if (!s) return true;
+      return /^(\[[^\]]+\]\s*)?(góp\s*ý|quay\s*lại\s*mua|ghi\s*chú|đã\s*xử\s*lý)\s*:/i.test(s);
+    }
+
+    function isOpenComplaintLineAdmin(line: string): boolean {
+      const s = String(line || '').trim();
+      return Boolean(s) && !isResolvedComplaintLineAdmin(s) && !isBenignNoteLineAdmin(s);
+    }
+
+    function hasOpenComplaintAdmin(prof: any): boolean {
+      if (!prof) return false;
+      if (prof.hasOpenComplaint !== undefined) return Boolean(prof.hasOpenComplaint);
+      return splitAdminNotes(prof.complaintNote).some(isOpenComplaintLineAdmin);
+    }
+
+    function renderAdminTierBadgesHtml(prof: any, c: any): string {
+      const pills: string[] = [];
+      if (hasOpenComplaintAdmin(prof)) {
+        pills.push(
+          `<span class="inline-flex items-center gap-1 rounded-full border border-rose-400/75 bg-rose-500/20 px-2 py-0.5 text-[10px] font-extrabold text-rose-200">🚨 Khiếu&nbsp;nại</span>` +
+            `<button type="button" data-cust-resolve-complaint data-code="${esc(prof?.customerCode || c?.code || '')}" data-phone="${esc(prof?.phoneNorm || c?.phone || '')}" data-email="${esc(prof?.email || c?.email || '')}" data-crm-idx="${Number(prof?.crmRowIndex || 0)}" title="Gắn dấu Đã xử lý kèm tên người xử lý (giữ nguyên toàn bộ lịch sử khiếu nại)" class="cursor-pointer rounded-full border border-emerald-400/65 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 hover:bg-emerald-500/35">✅ Đã xử&nbsp;lý</button>`,
+        );
+      }
+      const tier = String(prof?.tier || '');
+      const tierMap: Record<string, { icon: string; label: string; cls: string }> = {
+        vip: { icon: '👑', label: 'VIP', cls: 'border-amber-400/70 bg-amber-400/20 text-amber-200' },
+        vip_sleeping: { icon: '💤', label: 'VIP ngủ đông', cls: 'border-orange-400/70 bg-orange-500/20 text-orange-200' },
+        sleeping: { icon: '😴', label: 'Ngủ đông', cls: 'border-purple-400/60 bg-purple-500/18 text-purple-200' },
+        rising: { icon: '🌱', label: 'Đang lên', cls: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200' },
+        hot_lead: { icon: '🔥', label: 'Lead nóng', cls: 'border-sky-400/60 bg-sky-500/15 text-sky-200' },
+      };
+      if (tier && tierMap[tier]) {
+        const t = tierMap[tier];
+        const ordN = Number(prof?.tierMetrics?.completedOrders || 0);
+        const spentN = Number(prof?.tierMetrics?.completedSpent || 0);
+        const tip = ordN > 0 ? `${ordN} đơn đã xong • ${Math.round(spentN).toLocaleString('vi-VN')} đ` : 'Phân hạng theo đơn & tương tác đã có';
+        pills.push(
+          `<span title="${esc(tip)}" class="inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${t.cls}">${t.icon} ${esc(t.label)}</span>`,
+        );
+      }
+      return pills.length > 0 ? `<div class="mt-1 flex flex-wrap items-center gap-1">${pills.join('')}</div>` : '';
+    }
+
+    function renderAdminComplaintLinesHtml(rawNote: any): string {
+      const lines = splitAdminNotes(rawNote);
+      if (lines.length === 0) return '';
+      return lines
+        .map((line) => {
+          if (isOpenComplaintLineAdmin(line)) {
+            return `<div class="rounded border border-rose-400/45 bg-rose-500/12 px-1.5 py-0.5 font-semibold text-rose-200">🚨 ${esc(line)}</div>`;
+          }
+          if (isResolvedComplaintLineAdmin(line)) {
+            return `<div class="rounded border border-emerald-500/30 bg-emerald-500/8 px-1.5 py-0.5 text-emerald-300/85">✅ ${esc(line)}</div>`;
+          }
+          return `<div class="text-muted">📝 ${esc(line)}</div>`;
+        })
+        .join('');
     }
 
     async function reportGiftErrorAdmin(btn: HTMLButtonElement, err: any) {
@@ -11380,6 +11470,13 @@ const catalogItems = sortGalleryNewestFirst(
         const hasWin = Boolean(c.winStatus || (prof?.luckyDraw?.winCount > 0));
         const ordCount = Number(prof?.orderCount || 0);
         const ordRemain = Number(prof?.totalRemainingBalance || 0);
+        const tier = String(prof?.tier || '');
+        if (filter === 'complaint_open' && !hasOpenComplaintAdmin(prof)) return false;
+        if (filter === 'tier_vip' && tier !== 'vip') return false;
+        if (filter === 'tier_vip_sleeping' && tier !== 'vip_sleeping') return false;
+        if (filter === 'tier_sleeping' && tier !== 'sleeping') return false;
+        if (filter === 'tier_rising' && tier !== 'rising') return false;
+        if (filter === 'tier_hot_lead' && tier !== 'hot_lead') return false;
         if (filter === 'has_orders' && ordCount <= 0) return false;
         if (filter === 'has_deposit_due' && ordRemain <= 0) return false;
         if (filter === 'active' && (c.isExpired || c.notInLuckyDraw)) return false;
@@ -11421,6 +11518,56 @@ const catalogItems = sortGalleryNewestFirst(
       if (!tbody) return;
 
       const profMap = buildAdminProfileMap();
+      const allUnified = getUnifiedCustomerRows();
+      const filterEl = document.getElementById('cust-filter-select') as HTMLSelectElement | null;
+      const curFilter = filterEl?.value || 'all';
+      const tierStrip = document.getElementById('cust-tier-strip');
+      if (tierStrip) {
+        const counts = { complaint_open: 0, tier_vip: 0, tier_vip_sleeping: 0, tier_sleeping: 0, tier_rising: 0, tier_hot_lead: 0 };
+        for (const row of allUnified) {
+          const p = row._profile || lookupAdminProfile(row, profMap);
+          if (hasOpenComplaintAdmin(p)) counts.complaint_open++;
+          const t = String(p?.tier || '');
+          if (t === 'vip') counts.tier_vip++;
+          else if (t === 'vip_sleeping') counts.tier_vip_sleeping++;
+          else if (t === 'sleeping') counts.tier_sleeping++;
+          else if (t === 'rising') counts.tier_rising++;
+          else if (t === 'hot_lead') counts.tier_hot_lead++;
+        }
+        const chip = (val: string, icon: string, label: string, cnt: number, cls: string) => {
+          const active = curFilter === val;
+          return `<button type="button" data-tier-quick="${val}" class="cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-all ${
+            active ? 'ring-2 ring-accent ' + cls : cls + ' opacity-90 hover:opacity-100'
+          }">${icon} ${label}: <span class="font-mono">${cnt}</span></button>`;
+        };
+        tierStrip.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${chip('complaint_open', '🚨', 'Khiếu nại', counts.complaint_open, 'border-rose-400/65 bg-rose-500/15 text-rose-200')}
+            ${chip('tier_vip', '👑', 'VIP', counts.tier_vip, 'border-amber-400/65 bg-amber-400/15 text-amber-200')}
+            ${chip('tier_vip_sleeping', '💤', 'VIP ngủ đông', counts.tier_vip_sleeping, 'border-orange-400/65 bg-orange-500/15 text-orange-200')}
+            ${chip('tier_sleeping', '😴', 'Ngủ đông', counts.tier_sleeping, 'border-purple-400/55 bg-purple-500/15 text-purple-200')}
+            ${chip('tier_rising', '🌱', 'Đang lên', counts.tier_rising, 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200')}
+            ${chip('tier_hot_lead', '🔥', 'Lead nóng', counts.tier_hot_lead, 'border-sky-400/55 bg-sky-500/15 text-sky-200')}
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+            <span>💡 Tính từ đơn đã có (đủ hơn sau KV).</span>
+            <button type="button" data-jump-crm-rules class="cursor-pointer rounded-full border border-indigo-400/50 bg-indigo-500/12 px-2.5 py-0.5 text-[10.5px] font-bold text-indigo-200 hover:bg-indigo-500/25">⚙️ Chỉnh ngưỡng VIP</button>
+          </div>
+        `;
+        tierStrip.querySelectorAll<HTMLButtonElement>('[data-tier-quick]').forEach((b) => {
+          b.addEventListener('click', () => {
+            if (!filterEl) return;
+            const nextVal = b.dataset.tierQuick || 'all';
+            filterEl.value = filterEl.value === nextVal ? 'all' : nextVal;
+            custPage = 1;
+            renderCustomers();
+          });
+        });
+        tierStrip.querySelector<HTMLButtonElement>('[data-jump-crm-rules]')?.addEventListener('click', () => {
+          window.dispatchEvent(new CustomEvent('itsme:admin-jump', { detail: { tab: 'rules', group: 'crm' } }));
+        });
+      }
+
       const list = getFilteredCustomers();
       const totalPages = Math.max(1, Math.ceil(list.length / CUST_PER_PAGE));
       if (custPage > totalPages) custPage = totalPages;
@@ -11516,13 +11663,14 @@ const catalogItems = sortGalleryNewestFirst(
                     .join('')}
                 </div>`
               : '';
+          const complaintLinesHtml = renderAdminComplaintLinesHtml(prof?.complaintNote);
           const crmMetaHtml =
-            crmItems > 0 || crmSpent > 0 || (SHOW_ORDER_ENTRY && ordCount > 0) || prof?.address || prof?.complaintNote
+            crmItems > 0 || crmSpent > 0 || (SHOW_ORDER_ENTRY && ordCount > 0) || prof?.address || complaintLinesHtml
               ? `<div class="mt-1 space-y-0.5 text-[10.5px]">
                   ${crmItems > 0 || crmSpent > 0 ? `<div class="font-mono font-bold text-emerald-300">🛍️ Quầy: ${crmItems} SP • ${Math.round(crmSpent).toLocaleString('vi-VN')} đ</div>` : ''}
                   ${ordSummaryHtml}
                   ${prof?.address ? `<div class="text-muted">📍 ${esc(prof.address)}</div>` : ''}
-                  ${prof?.complaintNote ? `<div class="whitespace-pre-line font-medium text-rose-300">📝 ${esc(prof.complaintNote)}</div>` : ''}
+                  ${complaintLinesHtml}
                 </div>`
               : '';
 
@@ -11602,6 +11750,7 @@ const catalogItems = sortGalleryNewestFirst(
             </td>
             <td class="px-3 py-2.5 font-medium text-ink">
               <div>${esc(c.name)}</div>
+              ${renderAdminTierBadgesHtml(prof, c)}
               ${crmMetaHtml}
             </td>
             <td class="px-3 py-2.5">
@@ -11737,6 +11886,36 @@ const catalogItems = sortGalleryNewestFirst(
         });
       });
 
+      tbody.querySelectorAll<HTMLButtonElement>('[data-cust-resolve-complaint]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = '⏳...';
+          try {
+            const res = await apiPost({
+              action: 'qlUpsertCustomer',
+              data: {
+                resolveComplaint: true,
+                customerCode: btn.dataset.code || '',
+                phone: btn.dataset.phone || '',
+                email: btn.dataset.email || '',
+                crmRowIndex: Number(btn.dataset.crmIdx || '0'),
+              },
+            });
+            applySurveyDeltaAdmin(res);
+            toast(
+              res?.alreadyResolved
+                ? '✅ Khiếu nại này đã được đánh dấu xử lý trước đó.'
+                : '✅ Đã đánh dấu xử lý khiếu nại (lịch sử vẫn được giữ nguyên)!',
+            );
+          } catch (err: any) {
+            btn.disabled = false;
+            btn.textContent = orig;
+            toast(`❌ ${err?.message || 'Chưa đánh dấu được khiếu nại'}`);
+          }
+        });
+      });
+
       tbody.querySelectorAll<HTMLButtonElement>('[data-crm-row]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const rowIdx = Number(btn.dataset.crmRow || '0');
@@ -11806,7 +11985,7 @@ const catalogItems = sortGalleryNewestFirst(
     document.getElementById('cust-export-csv-btn')?.addEventListener('click', () => {
       const list = getFilteredCustomers();
       const profMap = buildAdminProfileMap();
-      const headers = ['STT', 'ThoiGian', 'MaKH', 'HoTen', 'Email', 'SDT', 'DiaChi', 'SoDonDat', 'TongTienDonDat', 'DaDatCoc', 'ConPhaiThu', 'MuaTaiQuay_SP', 'MuaTaiQuay_VND', 'GhiChu', 'HetHan', 'EmailStatus', 'TrungGiai'];
+      const headers = ['STT', 'ThoiGian', 'MaKH', 'HoTen', 'PhanHang', 'KhieuNaiMo', 'Email', 'SDT', 'DiaChi', 'SoDonDat', 'TongTienDonDat', 'DaDatCoc', 'ConPhaiThu', 'MuaTaiQuay_SP', 'MuaTaiQuay_VND', 'GhiChu', 'HetHan', 'EmailStatus', 'TrungGiai'];
       const rows = list.map((c, idx) => {
         const p = c._profile || lookupAdminProfile(c, profMap);
         return [
@@ -11814,6 +11993,8 @@ const catalogItems = sortGalleryNewestFirst(
           c.registeredAt,
           c.code,
           c.name,
+          p?.tierLabel || '',
+          hasOpenComplaintAdmin(p) ? 'Chua xu ly' : '',
           c.email,
           c.phone,
           p?.address || '',

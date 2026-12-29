@@ -1,0 +1,798 @@
+---
+/**
+ * Khung "Đơn đặt từ Web" ở /ql: chỉ hiện đơn kênh Web đang mở (chưa giao, chưa hủy).
+ * - Đơn Chờ xác nhận luôn lên đầu; không có đơn web mở thì khung tự ẩn.
+ * - Tuyệt đối không nhận và không hiện hoa hồng, mã/SĐT/ngân hàng của KOL.
+ * - Chốt xong mở hộp nhập Thực thu (điền sẵn tiền đơn nếu có), 1 lần bấm là xong, không hỏi lại.
+ */
+import AdminTooltip from './AdminTooltip.astro';
+import { SITE_CONFIG } from '../config/site';
+---
+
+<section
+  id="qwo-box"
+  data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+  class="adm-box adm-bar-emerald hidden scroll-mt-20 space-y-3"
+>
+  <div class="adm-sec-bar">
+    <div class="min-w-0">
+      <h2 class="adm-sec-bar-title font-display">
+        🛍️ Đơn đặt từ Web đang&nbsp;mở
+        <AdminTooltip
+          align="left"
+          vi="Các đơn khách vừa gửi từ website (đơn Chờ xác nhận đứng đầu). Nhắn Zalo chốt giá/size với khách rồi bấm Nhận đơn; khi giao & thu tiền xong thì bấm Chốt xong và nhập số tiền khách thực trả."
+          en="Open orders submitted from the website (Pending confirmation first). Confirm sizing/pricing on Zalo, tap Accept, and when delivered tap Complete to record the net amount paid."
+        />
+      </h2>
+      <p class="mt-0.5 text-[11px] text-muted">
+        Đơn <strong class="text-orange-300">Chờ xác&nbsp;nhận</strong> luôn lên đầu • Hết đơn mở khung sẽ tự&nbsp;ẩn.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span
+        id="qwo-count"
+        class="rounded-full border border-emerald-400/50 bg-paper px-2.5 py-1 font-mono text-xs font-bold text-emerald-300"
+      >
+        0 đơn
+      </span>
+      <button
+        id="qwo-refresh-btn"
+        type="button"
+        class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-emerald-400 hover:text-emerald-300 disabled:cursor-wait disabled:opacity-60"
+      >
+        🔄 Tải&nbsp;mới
+      </button>
+    </div>
+  </div>
+
+  <p id="qwo-msg" role="status" class="hidden text-xs font-medium text-muted"></p>
+
+  <div id="qwo-list" class="grid grid-cols-1 gap-3 lg:grid-cols-2"></div>
+</section>
+
+<!-- ==================== MODAL: CHỐT ĐƠN WEB & NHẬP THỰC THU (PORTAL TO BODY) ==================== -->
+<div
+  id="qwo-complete-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="qwo-complete-title"
+  class="fixed inset-0 z-[200] hidden items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
+>
+  <form
+    id="qwo-complete-form"
+    novalidate
+    class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-emerald-400/60 bg-paper-2 p-4 shadow-2xl sm:p-5 space-y-4"
+  >
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <h3 id="qwo-complete-title" class="font-display text-base font-bold text-emerald-300 sm:text-lg">
+          ✅ Chốt đơn &amp; Nhập Thực&nbsp;thu
+        </h3>
+        <p id="qwo-complete-meta" class="mt-0.5 text-xs text-muted"></p>
+      </div>
+      <button
+        id="qwo-complete-close-x"
+        type="button"
+        aria-label="Đóng"
+        class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-xs font-bold text-muted hover:text-ink"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="qwo-complete-net-input" class="block text-xs font-semibold text-ink">
+        Số tiền khách thực&nbsp;trả (VNĐ)
+      </label>
+      <div class="flex items-center rounded-xl border-2 border-emerald-400/60 bg-paper px-3.5 py-2 focus-within:border-emerald-400">
+        <input
+          id="qwo-complete-net-input"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Nhập số tiền (vd: 350.000)"
+          class="w-full min-w-0 bg-transparent font-mono text-base font-extrabold text-ink placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:text-muted/60 focus:outline-none"
+        />
+        <span class="ml-2 shrink-0 font-mono text-sm font-bold text-emerald-300">đ</span>
+      </div>
+      <p id="qwo-complete-hint" class="text-[11px] text-muted">
+        Nhập đúng tiền khách trả sau giảm&nbsp;giá (không gồm tiền ship).
+      </p>
+      <p id="qwo-complete-err" class="hidden text-xs font-semibold text-rose-400"></p>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+      <button
+        id="qwo-complete-cancel"
+        type="button"
+        class="cursor-pointer rounded-full border border-rule bg-paper px-4 py-2 text-xs font-semibold text-muted hover:text-ink max-sm:min-h-[44px]"
+      >
+        Đóng
+      </button>
+      <button
+        id="qwo-complete-submit"
+        type="submit"
+        class="cursor-pointer rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-5 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px] sm:text-sm"
+      >
+        ✅ Chốt hoàn&nbsp;thành
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- ==================== MODAL: HỦY ĐƠN WEB (PORTAL TO BODY) ==================== -->
+<div
+  id="qwo-cancel-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="qwo-cancel-title"
+  class="fixed inset-0 z-[200] hidden items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
+>
+  <form
+    id="qwo-cancel-form"
+    novalidate
+    class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-rose-500/55 bg-paper-2 p-4 shadow-2xl sm:p-5 space-y-4"
+  >
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <h3 id="qwo-cancel-title" class="font-display text-base font-bold text-rose-300 sm:text-lg">
+          ❌ Hủy đơn&nbsp;hàng
+        </h3>
+        <p id="qwo-cancel-meta" class="mt-0.5 text-xs text-muted"></p>
+      </div>
+      <button
+        id="qwo-cancel-close-x"
+        type="button"
+        aria-label="Đóng"
+        class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-xs font-bold text-muted hover:text-ink"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="space-y-2">
+      <p class="text-xs font-semibold text-ink">Chọn nhanh lý&nbsp;do hủy:</p>
+      <div id="qwo-cancel-chips" class="flex flex-wrap gap-1.5"></div>
+      <input
+        id="qwo-cancel-reason-input"
+        type="text"
+        maxlength="200"
+        placeholder="Hoặc gõ lý do khác..."
+        class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2 text-sm text-ink placeholder:text-muted/60 focus:border-rose-400 focus:outline-none max-sm:min-h-[44px]"
+      />
+      <p id="qwo-cancel-err" class="hidden text-xs font-semibold text-rose-400"></p>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+      <button
+        id="qwo-cancel-close"
+        type="button"
+        class="cursor-pointer rounded-full border border-rule bg-paper px-4 py-2 text-xs font-semibold text-muted hover:text-ink max-sm:min-h-[44px]"
+      >
+        Quay&nbsp;lại
+      </button>
+      <button
+        id="qwo-cancel-submit"
+        type="submit"
+        class="cursor-pointer rounded-full bg-rose-500 px-5 py-2 text-xs font-extrabold text-white shadow hover:bg-rose-400 disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px] sm:text-sm"
+      >
+        ❌ Xác&nbsp;nhận hủy
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+  import { currentQlToken, postAsStaff, postToSheet } from '../utils/workcal/staff-identity';
+
+  interface WebOrderItem {
+    code: string;
+    name: string;
+    color: string;
+    size: string;
+    qty: number;
+    note: string;
+  }
+
+  /** Chỉ giữ đúng các trường giao hàng/liên hệ của khách; tuyệt đối không nhận hoặc lưu KOL/hoa hồng. */
+  interface SafeWebOrder {
+    rowIndex: number;
+    orderId: string;
+    createdAt: string;
+    customerCode: string;
+    name: string;
+    phone: string;
+    phoneNorm: string;
+    address: string;
+    itemsSummary: string;
+    items: WebOrderItem[];
+    totalQty: number;
+    totalAmount: number;
+    status: string;
+    depositNote: string;
+    dueDate: string;
+    channel: string;
+  }
+
+  const CANCEL_REASONS = ['Khách đổi ý', 'Không nghe máy', 'Hết phôi', 'Trả hàng'];
+  const AUTO_REFRESH_MS = 2 * 60 * 1000;
+
+  const esc = (v: unknown) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const digits = (s: string) => String(s || '').replace(/\D/g, '');
+  const formatVnd = (n: number) => `${Math.max(0, Math.round(n || 0)).toLocaleString('vi-VN')}đ`;
+  const formatNum = (n: number) => Math.max(0, Math.round(n || 0)).toLocaleString('vi-VN');
+
+  function toSafeWebOrder(raw: any): SafeWebOrder | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const channel = String(raw.channel || '').trim();
+    const status = String(raw.status || '').trim();
+    if (channel !== 'Web') return null;
+    if (status === 'Đã thanh toán đủ & Giao' || status === 'Đã hủy') return null;
+    const items: WebOrderItem[] = Array.isArray(raw.items)
+      ? raw.items.map((it: any) => ({
+          code: String(it?.code || '').trim(),
+          name: String(it?.name || '').trim(),
+          color: String(it?.color || '').trim(),
+          size: String(it?.size || '').trim(),
+          qty: Math.max(1, Number(it?.qty) || 1),
+          note: String(it?.note || '').trim(),
+        }))
+      : [];
+    return {
+      rowIndex: Number(raw.rowIndex) || 0,
+      orderId: String(raw.orderId || '').trim(),
+      createdAt: String(raw.createdAt || '').trim(),
+      customerCode: String(raw.customerCode || '').trim(),
+      name: String(raw.name || 'Khách đặt Web').trim(),
+      phone: String(raw.phone || '').trim(),
+      phoneNorm: String(raw.phoneNorm || '').trim(),
+      address: String(raw.address || '').trim(),
+      itemsSummary: String(raw.itemsSummary || '').trim(),
+      items,
+      totalQty: Math.max(0, Number(raw.totalQty) || 0),
+      totalAmount: Math.max(0, Math.round(Number(raw.totalAmount) || 0)),
+      status: status || 'Chờ xác nhận',
+      depositNote: String(raw.depositNote || '').trim(),
+      dueDate: String(raw.dueDate || '').trim(),
+      channel,
+    };
+  }
+
+  function sortWebOrders(list: SafeWebOrder[]): SafeWebOrder[] {
+    const awaiting: SafeWebOrder[] = [];
+    const rest: SafeWebOrder[] = [];
+    for (const o of list) {
+      if (o.status === 'Chờ xác nhận') awaiting.push(o);
+      else rest.push(o);
+    }
+    return awaiting.concat(rest);
+  }
+
+  function statusBadgeHtml(status: string): string {
+    if (status === 'Chờ xác nhận') {
+      return '<span class="inline-flex items-center rounded-full border border-orange-400/60 bg-orange-500/18 px-2 py-0.5 text-[10.5px] font-extrabold text-orange-300">🔔 Chờ xác nhận</span>';
+    }
+    if (status === 'Đang thiết kế / In') {
+      return '<span class="inline-flex items-center rounded-full border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[10.5px] font-bold text-purple-200">🎨 Đang thiết kế / In</span>';
+    }
+    if (status === 'Đã xong — Chờ giao') {
+      return '<span class="inline-flex items-center rounded-full border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 text-[10.5px] font-bold text-sky-300">📦 Đã xong — Chờ giao</span>';
+    }
+    return `<span class="inline-flex items-center rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-300">${esc(status)}</span>`;
+  }
+
+  function setup() {
+    const box = document.getElementById('qwo-box');
+    if (!box || box.dataset.bound === 'true') return;
+    box.dataset.bound = 'true';
+
+    const webhook = box.dataset.webhook || '';
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+
+    const listEl = $('qwo-list');
+    const countEl = $('qwo-count');
+    const msgEl = $('qwo-msg');
+    const refreshBtn = $<HTMLButtonElement>('qwo-refresh-btn');
+    const jumpBtn = $<HTMLButtonElement>('ql-web-orders-jump-btn');
+
+    // Modals (portal ra document.body z-[200] để không bị header/footer che)
+    const completeModal = $('qwo-complete-modal');
+    const completeForm = $<HTMLFormElement>('qwo-complete-form');
+    const completeMeta = $('qwo-complete-meta');
+    const completeNetInput = $<HTMLInputElement>('qwo-complete-net-input');
+    const completeHint = $('qwo-complete-hint');
+    const completeErr = $('qwo-complete-err');
+    const completeSubmit = $<HTMLButtonElement>('qwo-complete-submit');
+
+    const cancelModal = $('qwo-cancel-modal');
+    const cancelForm = $<HTMLFormElement>('qwo-cancel-form');
+    const cancelMeta = $('qwo-cancel-meta');
+    const cancelChips = $('qwo-cancel-chips');
+    const cancelReasonInput = $<HTMLInputElement>('qwo-cancel-reason-input');
+    const cancelErr = $('qwo-cancel-err');
+    const cancelSubmit = $<HTMLButtonElement>('qwo-cancel-submit');
+
+    for (const m of [completeModal, cancelModal]) {
+      if (m && m.parentElement !== document.body) document.body.appendChild(m);
+    }
+
+    let orders: SafeWebOrder[] = [];
+    let loading = false;
+    let activeCompleteOrder: SafeWebOrder | null = null;
+    let activeCancelOrder: SafeWebOrder | null = null;
+    let refreshTimer: number | null = null;
+
+    const toast = (text: string) => {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(text);
+      }
+    };
+
+    const say = (text: string, tone: 'muted' | 'ok' | 'warn' = 'muted') => {
+      if (!msgEl) return;
+      msgEl.textContent = text;
+      msgEl.classList.toggle('hidden', !text);
+      msgEl.className = `${text ? '' : 'hidden '}text-xs ${
+        tone === 'ok' ? 'font-semibold text-emerald-300' : tone === 'warn' ? 'font-semibold text-amber-300' : 'text-muted'
+      }`;
+    };
+
+    const isModalOpen = () => Boolean(activeCompleteOrder || activeCancelOrder);
+
+    const closeCompleteModal = () => {
+      activeCompleteOrder = null;
+      completeModal?.classList.add('hidden');
+      completeModal?.classList.remove('flex');
+      if (completeErr) {
+        completeErr.textContent = '';
+        completeErr.classList.add('hidden');
+      }
+      if (!activeCancelOrder) document.body.style.overflow = '';
+    };
+
+    const openCompleteModal = (o: SafeWebOrder) => {
+      activeCompleteOrder = o;
+      if (completeMeta) {
+        completeMeta.textContent = `${o.orderId} • ${o.name}${o.phone ? ` (${o.phone})` : ''}`;
+      }
+      if (completeNetInput) {
+        completeNetInput.value = o.totalAmount > 0 ? formatNum(o.totalAmount) : '';
+      }
+      if (completeHint) {
+        completeHint.textContent =
+          o.totalAmount > 0
+            ? `Đã điền sẵn tiền đơn ${formatVnd(o.totalAmount)}. Sửa lại nếu có giảm giá, rồi bấm Chốt.`
+            : 'Nhập đúng số tiền khách thanh toán sau giảm giá (không gồm tiền ship).';
+      }
+      if (completeErr) {
+        completeErr.textContent = '';
+        completeErr.classList.add('hidden');
+      }
+      completeModal?.classList.remove('hidden');
+      completeModal?.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      window.setTimeout(() => {
+        completeNetInput?.focus();
+        completeNetInput?.select();
+      }, 30);
+    };
+
+    const closeCancelModal = () => {
+      activeCancelOrder = null;
+      cancelModal?.classList.add('hidden');
+      cancelModal?.classList.remove('flex');
+      if (cancelErr) {
+        cancelErr.textContent = '';
+        cancelErr.classList.add('hidden');
+      }
+      if (!activeCompleteOrder) document.body.style.overflow = '';
+    };
+
+    const syncCancelChipHighlight = () => {
+      if (!cancelChips || !cancelReasonInput) return;
+      const cur = cancelReasonInput.value.trim();
+      cancelChips.querySelectorAll<HTMLButtonElement>('[data-qwo-reason]').forEach((btn) => {
+        const active = btn.dataset.qwoReason === cur;
+        btn.className = `cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors max-sm:min-h-[38px] ${
+          active
+            ? 'border-rose-400 bg-rose-500/25 text-rose-200 font-bold'
+            : 'border-rule bg-paper text-ink hover:border-rose-400/60'
+        }`;
+      });
+    };
+
+    const openCancelModal = (o: SafeWebOrder) => {
+      activeCancelOrder = o;
+      if (cancelMeta) {
+        cancelMeta.textContent = `${o.orderId} • ${o.name}${o.phone ? ` (${o.phone})` : ''}`;
+      }
+      if (cancelReasonInput) cancelReasonInput.value = CANCEL_REASONS[0];
+      if (cancelChips) {
+        cancelChips.innerHTML = CANCEL_REASONS.map(
+          (r) => `<button type="button" data-qwo-reason="${esc(r)}">${esc(r)}</button>`,
+        ).join('');
+        cancelChips.querySelectorAll<HTMLButtonElement>('[data-qwo-reason]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (cancelReasonInput) cancelReasonInput.value = btn.dataset.qwoReason || '';
+            syncCancelChipHighlight();
+          });
+        });
+        syncCancelChipHighlight();
+      }
+      if (cancelErr) {
+        cancelErr.textContent = '';
+        cancelErr.classList.add('hidden');
+      }
+      cancelModal?.classList.remove('hidden');
+      cancelModal?.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    };
+
+    function render() {
+      const sorted = sortWebOrders(orders);
+      const awaitingCount = sorted.filter((o) => o.status === 'Chờ xác nhận').length;
+      const hasAny = sorted.length > 0;
+
+      box.classList.toggle('hidden', !hasAny);
+      if (jumpBtn) {
+        jumpBtn.classList.toggle('hidden', !hasAny);
+        jumpBtn.classList.toggle('inline-flex', hasAny);
+        if (hasAny) {
+          jumpBtn.textContent =
+            awaitingCount > 0 ? `🔔 Đơn Web (${awaitingCount} mới)` : `🛍️ Đơn Web (${sorted.length})`;
+          jumpBtn.className = `inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors ${
+            awaitingCount > 0
+              ? 'border-orange-400/70 bg-orange-500/20 text-orange-200 hover:bg-orange-500/30'
+              : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+          }`;
+        }
+      }
+      if (countEl) {
+        countEl.textContent =
+          awaitingCount > 0 ? `${sorted.length} đơn (${awaitingCount} chờ xác nhận)` : `${sorted.length} đơn`;
+      }
+      if (!listEl) return;
+      if (!hasAny) {
+        listEl.innerHTML = '';
+        return;
+      }
+
+      listEl.innerHTML = sorted
+        .map((o) => {
+          const isAwaiting = o.status === 'Chờ xác nhận';
+          const isMaking = o.status === 'Đang thiết kế / In';
+          const phoneDigits = digits(o.phoneNorm || o.phone);
+          const itemsHtml =
+            o.items.length > 0
+              ? o.items
+                  .map(
+                    (it) => `<div class="rounded-lg border border-rule/60 bg-paper/75 px-2.5 py-1.5 text-xs">
+                      <span class="font-mono font-bold text-accent">${esc(it.code || 'Áo')}</span>
+                      ${it.name ? ` <span class="text-ink">${esc(it.name)}</span>` : ''}
+                      <span class="text-muted">${[it.color ? `Màu: ${it.color}` : '', it.size ? `Size: ${it.size}` : '', `SL: ${it.qty}`].filter(Boolean).join(' • ')}</span>
+                      ${it.note ? `<div class="mt-0.5 text-[11px] text-amber-300/90">📝 ${esc(it.note)}</div>` : ''}
+                    </div>`,
+                  )
+                  .join('')
+              : `<p class="text-xs text-ink">${esc(o.itemsSummary || 'Đơn đặt áo từ Web')}</p>`;
+
+          return `
+            <article class="rounded-xl border ${
+              isAwaiting ? 'border-orange-400/65 bg-orange-500/8' : 'border-rule bg-paper/70'
+            } p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="font-mono text-xs font-extrabold text-emerald-300">${esc(o.orderId)}</span>
+                  ${statusBadgeHtml(o.status)}
+                </div>
+                <span class="text-[11px] text-muted">${esc(o.createdAt)}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <strong class="text-sm text-ink">${esc(o.name)}</strong>
+                ${
+                  phoneDigits
+                    ? `<a href="tel:${esc(phoneDigits)}" class="font-mono font-bold text-amber-300 underline-offset-2 hover:underline">📞 ${esc(o.phone)}</a>
+                       <a href="https://zalo.me/${esc(phoneDigits)}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-sky-400/50 bg-sky-500/12 px-2 py-0.5 text-[11px] font-bold text-sky-300 hover:bg-sky-500/25">💬 Zalo</a>`
+                    : ''
+                }
+                ${o.totalAmount > 0 ? `<span class="font-mono text-xs font-bold text-emerald-300">${esc(formatVnd(o.totalAmount))}</span>` : ''}
+              </div>
+
+              ${o.address ? `<p class="text-xs text-muted">📍 ${esc(o.address)}</p>` : ''}
+              <div class="space-y-1">${itemsHtml}</div>
+              ${o.depositNote ? `<p class="rounded-lg bg-paper/80 px-2.5 py-1.5 text-[11.5px] text-muted whitespace-pre-line">📝 ${esc(o.depositNote)}</p>` : ''}
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                ${
+                  isAwaiting
+                    ? `<button type="button" data-qwo-accept="${esc(o.orderId)}" class="flex-1 cursor-pointer rounded-xl border border-sky-400/60 bg-sky-500/18 px-3 py-2 text-xs font-extrabold text-sky-200 hover:bg-sky-500/30 disabled:opacity-60 max-sm:min-h-[44px]">👍 Nhận đơn</button>`
+                    : ''
+                }
+                ${
+                  isMaking
+                    ? `<button type="button" data-qwo-ready="${esc(o.orderId)}" class="flex-1 cursor-pointer rounded-xl border border-purple-400/55 bg-purple-500/18 px-3 py-2 text-xs font-bold text-purple-200 hover:bg-purple-500/30 disabled:opacity-60 max-sm:min-h-[44px]">📦 Xong — Chờ giao</button>`
+                    : ''
+                }
+                <button type="button" data-qwo-complete="${esc(o.orderId)}" class="flex-1 cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3 py-2 text-xs font-extrabold text-stone-950 shadow hover:opacity-95 disabled:opacity-60 max-sm:min-h-[44px]">✅ Chốt xong</button>
+                <button type="button" data-qwo-cancel="${esc(o.orderId)}" class="cursor-pointer rounded-xl border border-rose-500/45 bg-rose-500/12 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/25 disabled:opacity-60 max-sm:min-h-[44px]">❌ Hủy</button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      listEl.querySelectorAll<HTMLButtonElement>('[data-qwo-accept]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = orders.find((x) => x.orderId === btn.dataset.qwoAccept);
+          if (found) void quickUpdateStatus(found, 'Đang thiết kế / In', btn);
+        });
+      });
+      listEl.querySelectorAll<HTMLButtonElement>('[data-qwo-ready]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = orders.find((x) => x.orderId === btn.dataset.qwoReady);
+          if (found) void quickUpdateStatus(found, 'Đã xong — Chờ giao', btn);
+        });
+      });
+      listEl.querySelectorAll<HTMLButtonElement>('[data-qwo-complete]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = orders.find((x) => x.orderId === btn.dataset.qwoComplete);
+          if (found) openCompleteModal(found);
+        });
+      });
+      listEl.querySelectorAll<HTMLButtonElement>('[data-qwo-cancel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = orders.find((x) => x.orderId === btn.dataset.qwoCancel);
+          if (found) openCancelModal(found);
+        });
+      });
+    }
+
+    async function load(silent = true) {
+      const token = currentQlToken();
+      if (!token || loading) return;
+      loading = true;
+      if (refreshBtn && !silent) refreshBtn.disabled = true;
+      try {
+        const res = await postToSheet(
+          { action: 'ordersList', token, data: { open: true, channel: 'Web', limit: 100 } },
+          webhook,
+        );
+        if (!res?.ok || token !== currentQlToken()) return;
+        const rawList = Array.isArray(res.orders) ? res.orders : [];
+        orders = rawList.map(toSafeWebOrder).filter((x: SafeWebOrder | null): x is SafeWebOrder => Boolean(x));
+        render();
+        if (!silent) say(orders.length ? '' : 'Không có đơn Web nào đang mở.');
+      } catch {
+        if (!silent) say('Chưa tải được đơn Web, bấm Tải mới lại nhé.', 'warn');
+      } finally {
+        loading = false;
+        if (refreshBtn) refreshBtn.disabled = false;
+      }
+    }
+
+    async function quickUpdateStatus(ord: SafeWebOrder, nextStatus: string, btn: HTMLButtonElement) {
+      const token = currentQlToken();
+      if (!token) return;
+      btn.disabled = true;
+      try {
+        const res = await postAsStaff(webhook, {
+          action: 'qlUpdateOrderStatus',
+          token,
+          data: { orderId: ord.orderId, rowIndex: ord.rowIndex, status: nextStatus },
+        });
+        if (!res?.ok) {
+          toast(`⚠️ ${res?.error || 'Chưa cập nhật được đơn.'}`);
+          if (res?.conflict) await load(true);
+          return;
+        }
+        ord.status = nextStatus;
+        render();
+        toast(
+          nextStatus === 'Đang thiết kế / In'
+            ? `👍 Đã nhận đơn ${ord.orderId}`
+            : `📦 Đơn ${ord.orderId}: Đã xong — Chờ giao`,
+        );
+      } catch (err: any) {
+        if (!err?.needStaff) toast(`⚠️ ${err?.message || 'Chưa cập nhật được đơn.'}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    completeNetInput?.addEventListener('input', () => {
+      const raw = digits(completeNetInput.value).slice(0, 9);
+      completeNetInput.value = raw ? Number(raw).toLocaleString('vi-VN') : '';
+      if (completeErr) {
+        completeErr.textContent = '';
+        completeErr.classList.add('hidden');
+      }
+    });
+
+    completeForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeCompleteOrder || !completeNetInput || !completeSubmit) return;
+      const rawStr = completeNetInput.value.trim();
+      const rawDigits = digits(rawStr);
+      if (!rawStr || !rawDigits) {
+        if (completeErr) {
+          completeErr.textContent = 'Vui lòng nhập số tiền Thực thu khách đã trả.';
+          completeErr.classList.remove('hidden');
+        }
+        completeNetInput.focus();
+        return;
+      }
+      const netAmount = Number(rawDigits);
+      const ord = activeCompleteOrder;
+      const token = currentQlToken();
+      if (!token) return;
+      completeSubmit.disabled = true;
+      try {
+        const res = await postAsStaff(webhook, {
+          action: 'qlUpdateOrderStatus',
+          token,
+          data: {
+            orderId: ord.orderId,
+            rowIndex: ord.rowIndex,
+            status: 'Đã thanh toán đủ & Giao',
+            netAmount,
+          },
+        });
+        if (!res?.ok) {
+          if (completeErr) {
+            completeErr.textContent = res?.error || 'Chưa chốt được đơn, bạn thử lại nhé.';
+            completeErr.classList.remove('hidden');
+          }
+          if (res?.conflict) await load(true);
+          return;
+        }
+        orders = orders.filter((x) => x.orderId !== ord.orderId);
+        closeCompleteModal();
+        render();
+        toast(`✅ Đã chốt đơn ${ord.orderId} • Thực thu ${formatVnd(netAmount)}`);
+      } catch (err: any) {
+        if (!err?.needStaff && completeErr) {
+          completeErr.textContent = err?.message || 'Chưa chốt được đơn, bạn thử lại nhé.';
+          completeErr.classList.remove('hidden');
+        }
+      } finally {
+        completeSubmit.disabled = false;
+      }
+    });
+
+    cancelReasonInput?.addEventListener('input', syncCancelChipHighlight);
+    cancelForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeCancelOrder || !cancelReasonInput || !cancelSubmit) return;
+      const reason = cancelReasonInput.value.trim();
+      if (!reason) {
+        if (cancelErr) {
+          cancelErr.textContent = 'Vui lòng chọn hoặc nhập lý do hủy đơn.';
+          cancelErr.classList.remove('hidden');
+        }
+        cancelReasonInput.focus();
+        return;
+      }
+      const ord = activeCancelOrder;
+      const token = currentQlToken();
+      if (!token) return;
+      cancelSubmit.disabled = true;
+      try {
+        const res = await postAsStaff(webhook, {
+          action: 'qlUpdateOrderStatus',
+          token,
+          data: {
+            orderId: ord.orderId,
+            rowIndex: ord.rowIndex,
+            status: 'Đã hủy',
+            cancelReason: reason,
+          },
+        });
+        if (!res?.ok) {
+          if (cancelErr) {
+            cancelErr.textContent = res?.error || 'Chưa hủy được đơn, bạn thử lại nhé.';
+            cancelErr.classList.remove('hidden');
+          }
+          if (res?.conflict) await load(true);
+          return;
+        }
+        orders = orders.filter((x) => x.orderId !== ord.orderId);
+        closeCancelModal();
+        render();
+        toast(`❌ Đã hủy đơn ${ord.orderId} (${reason})`);
+      } catch (err: any) {
+        if (!err?.needStaff && cancelErr) {
+          cancelErr.textContent = err?.message || 'Chưa hủy được đơn, bạn thử lại nhé.';
+          cancelErr.classList.remove('hidden');
+        }
+      } finally {
+        cancelSubmit.disabled = false;
+      }
+    });
+
+    $('qwo-complete-cancel')?.addEventListener('click', closeCompleteModal);
+    $('qwo-complete-close-x')?.addEventListener('click', closeCompleteModal);
+    completeModal?.addEventListener('click', (e) => {
+      if (e.target === completeModal) closeCompleteModal();
+    });
+    $('qwo-cancel-close')?.addEventListener('click', closeCancelModal);
+    $('qwo-cancel-close-x')?.addEventListener('click', closeCancelModal);
+    cancelModal?.addEventListener('click', (e) => {
+      if (e.target === cancelModal) closeCancelModal();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (activeCompleteOrder) closeCompleteModal();
+      else if (activeCancelOrder) closeCancelModal();
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    jumpBtn?.addEventListener('click', () => {
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    refreshBtn?.addEventListener('click', () => void load(false));
+    document.getElementById('ql-quick-refresh-btn')?.addEventListener('click', () => void load(true));
+
+    const workspace = document.getElementById('ql-workspace');
+    const startAutoRefresh = () => {
+      if (refreshTimer !== null) return;
+      refreshTimer = window.setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        if (!workspace || workspace.classList.contains('hidden')) return;
+        if (isModalOpen()) return;
+        void load(true);
+      }, AUTO_REFRESH_MS);
+    };
+    const stopAutoRefresh = () => {
+      if (refreshTimer !== null) {
+        window.clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+    };
+
+    let wasOpen = false;
+    const syncWorkspace = () => {
+      const open = Boolean(workspace && !workspace.classList.contains('hidden'));
+      if (open && !wasOpen) {
+        void load(true);
+        startAutoRefresh();
+      }
+      if (!open && wasOpen) {
+        stopAutoRefresh();
+        closeCompleteModal();
+        closeCancelModal();
+        orders = [];
+        say('');
+        render();
+      }
+      wasOpen = open;
+    };
+    const watcher = new MutationObserver(syncWorkspace);
+    if (workspace) watcher.observe(workspace, { attributes: true, attributeFilter: ['class'] });
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        watcher.disconnect();
+        stopAutoRefresh();
+        document.removeEventListener('keydown', onKeyDown);
+        closeCompleteModal();
+        closeCancelModal();
+        completeModal?.remove();
+        cancelModal?.remove();
+      },
+      { once: true },
+    );
+
+    syncWorkspace();
+  }
+
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>

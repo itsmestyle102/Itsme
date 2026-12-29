@@ -1,0 +1,1137 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE_CONFIG } from '../config/site';
+import { withBase } from '../utils/url';
+
+const { BASE_URL } = import.meta.env;
+---
+
+<Layout
+  title="Báo Cáo Đối Tác KOL — ITSME DTG Studio"
+  description="Cổng xem số liệu giới thiệu và hoa hồng riêng tư dành cho đối tác KOL của ITSME DTG Studio."
+  canonicalPath="/kol"
+  noIndex={true}
+  hideCategoryNav={true}
+  hideLuckyDraw={true}
+>
+  <div
+    id="kol-portal-app"
+    data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+    data-zalo-url={SITE_CONFIG.zaloUrl}
+    data-site-url={SITE_CONFIG.siteUrl}
+    class="mx-auto w-full max-w-6xl px-2.5 py-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-6"
+  >
+    <!-- ==================== 1. TRẠNG THÁI ĐANG TẢI ==================== -->
+    <section
+      id="kol-state-loading"
+      class="mx-auto my-8 max-w-md rounded-2xl border border-rule bg-paper-2/90 p-6 text-center shadow-xl sm:my-16 sm:p-8"
+      aria-live="polite"
+    >
+      <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/40 bg-emerald-500/12 text-2xl animate-pulse">
+        📊
+      </div>
+      <h1 class="font-display text-lg font-semibold text-ink sm:text-xl">
+        Đang mở trang báo&nbsp;cáo KOL…
+      </h1>
+      <p class="mt-1.5 text-xs text-muted">
+        Vui lòng đợi trong giây&nbsp;lát.
+      </p>
+    </section>
+
+    <!-- ==================== 2. TRẠNG THÁI CHƯA MỞ (portal.enabled = TẮT) ==================== -->
+    <section
+      id="kol-state-closed"
+      class="mx-auto my-8 hidden max-w-md rounded-2xl border border-amber-400/45 bg-paper-2/90 p-5 text-center shadow-xl sm:my-16 sm:p-8"
+    >
+      <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/45 bg-amber-400/15 text-2xl">
+        🔒
+      </div>
+      <h1 class="copy-balance font-display text-lg font-semibold leading-snug text-ink sm:text-2xl">
+        Trang báo&nbsp;cáo chưa&nbsp;mở, nhắn shop qua&nbsp;Zalo
+      </h1>
+      <p class="copy-readable mt-2 text-xs leading-relaxed text-muted sm:text-sm">
+        Hiện cửa&nbsp;hàng chưa bật cổng xem số&nbsp;liệu trực&nbsp;tuyến cho đối&nbsp;tác.
+        Bạn nhắn Zalo giúp ITSME để nhận bảng đối&nbsp;soát mới&nbsp;nhất nhé.
+      </p>
+      <div class="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+        <a
+          href={SITE_CONFIG.zaloUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerpolicy="no-referrer"
+          class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-paper shadow transition-opacity hover:opacity-90"
+        >
+          💬 Nhắn shop qua&nbsp;Zalo
+        </a>
+        <a
+          href={withBase(BASE_URL)}
+          class="inline-flex min-h-[44px] items-center justify-center rounded-full border border-rule bg-paper px-4 py-2.5 text-xs font-semibold text-muted transition-colors hover:border-accent hover:text-ink"
+        >
+          ← Về trang&nbsp;chủ
+        </a>
+      </div>
+    </section>
+
+    <!-- ==================== 3. TRẠNG THÁI LỖI / TẠM KHÓA / THIẾU LINK ==================== -->
+    <section
+      id="kol-state-error"
+      class="mx-auto my-8 hidden max-w-md rounded-2xl border border-rose-500/45 bg-paper-2/90 p-5 text-center shadow-xl sm:my-16 sm:p-8"
+      role="alert"
+    >
+      <div
+        id="kol-error-icon"
+        class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/45 bg-rose-500/15 text-2xl"
+      >
+        🔑
+      </div>
+      <h1 id="kol-error-title" class="copy-balance font-display text-lg font-semibold leading-snug text-ink sm:text-xl">
+        Chưa mở được báo&nbsp;cáo
+      </h1>
+      <p id="kol-error-msg" class="copy-readable mt-2 text-xs leading-relaxed text-muted sm:text-sm"></p>
+      <div class="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+        <button
+          id="kol-retry-btn"
+          type="button"
+          class="hidden min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rule bg-paper px-4 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent"
+        >
+          🔄 Thử&nbsp;lại
+        </button>
+        <a
+          href={SITE_CONFIG.zaloUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerpolicy="no-referrer"
+          class="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-paper shadow transition-opacity hover:opacity-90"
+        >
+          💬 Nhắn shop qua&nbsp;Zalo
+        </a>
+      </div>
+      <p class="mt-3 text-[11px] text-muted">
+        Email hỗ&nbsp;trợ: <a href={`mailto:${SITE_CONFIG.email}`} class="font-medium text-ink underline decoration-rule underline-offset-2 hover:text-accent">{SITE_CONFIG.email}</a>
+      </p>
+    </section>
+
+    <!-- ==================== 4. BẢNG BÁO CÁO CỦA KOL (CHỈ HIỆN KHI ĐÚNG TOKEN) ==================== -->
+    <div id="kol-state-report" class="hidden space-y-6 sm:space-y-8">
+      <!-- Dải đầu trang: Xin chào + Trạng thái + Làm mới -->
+      <header class="adm-strip adm-bar-emerald flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-lg" aria-hidden="true">🤝</span>
+            <h1 id="kol-rep-name" class="font-display text-base font-semibold text-ink break-words sm:text-xl">
+              Đối tác KOL
+            </h1>
+            <span
+              id="kol-rep-code"
+              class="rounded-lg border border-emerald-400/50 bg-paper px-2 py-0.5 font-mono text-xs font-extrabold text-emerald-300"
+            ></span>
+            <span
+              id="kol-rep-status"
+              class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold"
+            ></span>
+          </div>
+          <p class="text-[11px] text-muted">
+            Cập&nbsp;nhật lúc <strong id="kol-rep-updated" class="font-mono text-ink/90">—</strong>
+            <span id="kol-rep-expiry-wrap" class="hidden">
+              {' '}• Hạn hợp&nbsp;tác: <strong id="kol-rep-expiry" class="text-ink/90"></strong>
+            </span>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="kol-refresh-btn"
+            type="button"
+            class="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span id="kol-refresh-ico">🔄</span>
+            <span>Làm&nbsp;mới</span>
+          </button>
+          <a
+            href={SITE_CONFIG.zaloUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerpolicy="no-referrer"
+            class="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-paper transition-opacity hover:opacity-90"
+          >
+            💬 Nhắn&nbsp;shop
+          </a>
+        </div>
+      </header>
+
+      <!-- KHUNG 1: 4 Ô SỐ LIỆU + CHÉP LINK GIỚI THIỆU -->
+      <section class="adm-box adm-bar-sky space-y-5 bg-paper-2/85">
+        <div class="adm-sec-bar">
+          <div class="min-w-0">
+            <h2 class="adm-sec-bar-title font-display">📊 1. Tổng&nbsp;quan số&nbsp;liệu &amp;&nbsp;Link giới&nbsp;thiệu</h2>
+            <p class="mt-0.5 text-xs text-muted">
+              Bốn con số chính của riêng bạn: lượt bấm link, đơn hàng, hoa&nbsp;hồng tạm&nbsp;tính và hoa&nbsp;hồng đã&nbsp;duyệt / đã&nbsp;trả.
+            </p>
+          </div>
+        </div>
+
+        <!-- 4 ô KPI: 2x2 trên điện thoại (gọn 360px), 4 cột trên máy tính -->
+        <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <div class="min-w-0 rounded-2xl border border-sky-400/40 bg-paper/80 p-3 sm:p-4">
+            <p class="text-[11px] font-medium text-muted">👆 Lượt bấm&nbsp;link</p>
+            <p id="kol-kpi-clicks" class="mt-1 font-mono text-xl font-extrabold text-sky-300 sm:text-2xl">0</p>
+            <p id="kol-kpi-clicks-sub" class="mt-0.5 text-[11px] text-muted">30 ngày gần&nbsp;nhất: 0</p>
+          </div>
+
+          <div class="min-w-0 rounded-2xl border border-purple-400/40 bg-paper/80 p-3 sm:p-4">
+            <p class="text-[11px] font-medium text-muted">📦 Đơn qua&nbsp;bạn</p>
+            <p id="kol-kpi-orders" class="mt-1 font-mono text-xl font-extrabold text-purple-300 sm:text-2xl">0</p>
+            <p id="kol-kpi-orders-sub" class="mt-0.5 text-[11px] text-muted">0 hoàn&nbsp;thành</p>
+          </div>
+
+          <div class="min-w-0 rounded-2xl border border-amber-400/40 bg-paper/80 p-3 sm:p-4">
+            <p class="text-[11px] font-medium text-muted">⏳ Hoa&nbsp;hồng tạm&nbsp;tính</p>
+            <p id="kol-kpi-pending" class="mt-1 font-mono text-lg font-extrabold text-amber-300 break-words sm:text-2xl">0đ</p>
+            <p id="kol-kpi-pending-sub" class="mt-0.5 text-[11px] text-muted">Chờ qua hạn đổi&nbsp;trả</p>
+          </div>
+
+          <div class="min-w-0 rounded-2xl border border-emerald-400/45 bg-paper/80 p-3 sm:p-4">
+            <p class="text-[11px] font-medium text-muted">💰 Đã&nbsp;duyệt / Đã&nbsp;trả</p>
+            <p id="kol-kpi-approved" class="mt-1 font-mono text-lg font-extrabold text-emerald-300 break-words sm:text-2xl">0đ</p>
+            <p id="kol-kpi-paid-sub" class="mt-0.5 text-[11px] text-muted">Đã trả: 0đ</p>
+            <p id="kol-kpi-clawback-sub" class="mt-0.5 hidden text-[11px] font-semibold text-rose-400"></p>
+          </div>
+        </div>
+
+        <!-- Bảng phụ: Chép link /r/<mã>, link theo mẫu áo, mã ưu đãi & mã Shopee -->
+        <div class="adm-sub adm-bar-amber space-y-3 bg-paper/75">
+          <div class="adm-sec-bar">
+            <div class="min-w-0">
+              <h3 class="adm-sec-bar-title text-sm">🔗 Link giới&nbsp;thiệu &amp;&nbsp;ưu&nbsp;đãi cho fan</h3>
+              <p id="kol-perk-line" class="mt-0.5 text-xs text-muted">
+                Ưu đãi cho fan của&nbsp;bạn: <strong id="kol-perk-text" class="text-ink">—</strong>
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id="kol-ref-url-input"
+              type="text"
+              readonly
+              aria-label="Link giới thiệu của bạn"
+              class="min-w-0 flex-1 rounded-xl border border-rule bg-paper-2 px-3 py-2 font-mono text-xs font-semibold text-ink focus:border-accent focus:outline-none"
+            />
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="kol-copy-link-btn"
+                type="button"
+                class="min-h-[38px] cursor-pointer rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-paper transition-opacity hover:opacity-90"
+              >
+                🔗 Chép link giới&nbsp;thiệu
+              </button>
+              <button
+                id="kol-copy-code-btn"
+                type="button"
+                class="min-h-[38px] cursor-pointer rounded-full border border-amber-400/50 bg-amber-400/12 px-3.5 py-1.5 text-xs font-bold text-amber-300 transition-colors hover:bg-amber-400/25"
+              >
+                🏷️ Chép mã ưu&nbsp;đãi
+              </button>
+              <button
+                id="kol-copy-shopee-btn"
+                type="button"
+                class="hidden min-h-[38px] cursor-pointer rounded-full border border-rose-400/50 bg-rose-500/12 px-3.5 py-1.5 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/25"
+              >
+                🛒 Chép mã&nbsp;Shopee
+              </button>
+            </div>
+          </div>
+
+          <!-- Gắn mã mẫu áo để tạo link thẳng tới 1 mẫu cụ thể -->
+          <div class="flex flex-col gap-2 border-t border-rule/50 pt-2.5 sm:flex-row sm:items-center">
+            <label for="kol-shirt-code-input" class="text-xs font-medium text-muted">
+              👕 Tạo link tới riêng 1 mẫu&nbsp;áo:
+            </label>
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <input
+                id="kol-shirt-code-input"
+                type="text"
+                maxlength="24"
+                placeholder="Gõ mã áo, vd: 51"
+                class="w-36 min-w-0 flex-1 rounded-xl border border-rule bg-paper-2 px-3 py-1.5 font-mono text-xs uppercase text-ink placeholder:font-sans placeholder:normal-case placeholder:text-muted/60 focus:border-accent focus:outline-none sm:max-w-[180px]"
+              />
+              <button
+                id="kol-copy-shirt-btn"
+                type="button"
+                class="min-h-[36px] shrink-0 cursor-pointer rounded-full border border-sky-400/50 bg-sky-500/12 px-3.5 py-1.5 text-xs font-bold text-sky-300 transition-colors hover:bg-sky-500/25"
+              >
+                Chép link mẫu&nbsp;áo
+              </button>
+            </div>
+          </div>
+
+          <p id="kol-copy-feedback" class="hidden text-xs font-semibold text-emerald-300" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- KHUNG 2: CHI TIẾT ĐƠN HÀNG (CHE TÊN & SĐT KHÁCH) -->
+      <section class="adm-box adm-bar-purple space-y-4 bg-paper-2/85">
+        <div class="adm-sec-bar">
+          <div class="min-w-0">
+            <h2 class="adm-sec-bar-title font-display">🧾 2. Danh&nbsp;sách đơn&nbsp;hàng</h2>
+            <p class="mt-0.5 text-xs text-muted">
+              Thông&nbsp;tin cá&nbsp;nhân của khách (tên, SĐT, email, địa&nbsp;chỉ) luôn được ẩn để bảo&nbsp;mật.
+            </p>
+          </div>
+          <span
+            id="kol-orders-count-pill"
+            class="shrink-0 rounded-full border border-purple-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-purple-300"
+          >
+            0 đơn
+          </span>
+        </div>
+
+        <!-- Bộ lọc nhanh theo trạng thái hoa hồng -->
+        <div id="kol-order-filters" class="flex flex-wrap gap-1.5" role="group" aria-label="Lọc đơn theo trạng thái hoa hồng">
+          <button type="button" data-kol-filter="all" aria-pressed="true" class="kol-filter-btn cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold">Tất cả</button>
+          <button type="button" data-kol-filter="Tạm tính" aria-pressed="false" class="kol-filter-btn cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold">⏳ Tạm tính</button>
+          <button type="button" data-kol-filter="Đã duyệt" aria-pressed="false" class="kol-filter-btn cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold">✅ Đã duyệt</button>
+          <button type="button" data-kol-filter="Đã trả" aria-pressed="false" class="kol-filter-btn cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold">💚 Đã trả</button>
+          <button type="button" data-kol-filter="other" aria-pressed="false" class="kol-filter-btn cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold">Khác / Hủy</button>
+        </div>
+
+        <p id="kol-orders-truncated-note" class="hidden text-[11px] text-muted"></p>
+
+        <!-- Giao diện thẻ trên điện thoại (< 768px, không cuộn ngang 360px) -->
+        <div id="kol-orders-cards" class="space-y-2.5 md:hidden"></div>
+
+        <!-- Giao diện bảng trên máy tính bảng / PC (>= 768px) -->
+        <div id="kol-orders-table-wrap" class="hidden overflow-x-auto rounded-xl border border-rule bg-paper/75 md:block">
+          <table class="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr class="border-b border-rule bg-paper-2/90 text-[11px] uppercase tracking-wide text-muted">
+                <th class="px-3 py-2.5 font-semibold">Ngày</th>
+                <th class="px-3 py-2.5 font-semibold">Mã đơn</th>
+                <th class="px-3 py-2.5 font-semibold">Kênh</th>
+                <th class="px-3 py-2.5 text-center font-semibold">SL</th>
+                <th class="px-3 py-2.5 font-semibold">Trạng thái đơn</th>
+                <th id="kol-th-value" class="px-3 py-2.5 text-right font-semibold">Giá trị đơn</th>
+                <th class="px-3 py-2.5 text-right font-semibold">Hoa hồng</th>
+                <th class="px-3 py-2.5 font-semibold">Trạng thái HH</th>
+              </tr>
+            </thead>
+            <tbody id="kol-orders-tbody" class="divide-y divide-rule/60"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- KHUNG 3: LỊCH SỬ THANH TOÁN -->
+      <section class="adm-box adm-bar-cyan space-y-4 bg-paper-2/85">
+        <div class="adm-sec-bar">
+          <div class="min-w-0">
+            <h2 class="adm-sec-bar-title font-display">🏦 3. Lịch&nbsp;sử trả hoa&nbsp;hồng</h2>
+            <p class="mt-0.5 text-xs text-muted">
+              Tổng hợp các khoản hoa&nbsp;hồng đã được shop thanh&nbsp;toán theo từng&nbsp;kỳ.
+            </p>
+          </div>
+          <span
+            id="kol-payouts-total-pill"
+            class="shrink-0 rounded-full border border-cyan-400/50 bg-paper px-3 py-1 font-mono text-xs font-bold text-cyan-300"
+          >
+            Đã trả: 0đ
+          </span>
+        </div>
+
+        <div id="kol-payouts-wrap" class="space-y-2.5"></div>
+      </section>
+
+      <!-- KHUNG 4: GIẢI THÍCH TRẠNG THÁI & LIÊN HỆ -->
+      <section class="adm-box adm-bar-amber space-y-4 bg-paper-2/85">
+        <div class="adm-sec-bar">
+          <div class="min-w-0">
+            <h2 class="adm-sec-bar-title font-display">ℹ️ 4. Giải&nbsp;thích trạng&nbsp;thái &amp;&nbsp;hỗ&nbsp;trợ</h2>
+            <p class="mt-0.5 text-xs text-muted">
+              Ý&nbsp;nghĩa từng trạng&nbsp;thái hoa&nbsp;hồng để bạn dễ theo&nbsp;dõi và đối&nbsp;soát cùng shop.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+          <div class="rounded-xl border border-rule/80 bg-paper/75 p-3 space-y-1">
+            <p class="font-bold text-ink">🕒 Chờ xác&nbsp;nhận / Chờ hoàn&nbsp;thành</p>
+            <p class="copy-readable leading-relaxed text-muted">
+              Khách vừa đặt&nbsp;áo hoặc đơn đang in / giao. Hoa&nbsp;hồng sẽ tự tính ngay khi đơn hoàn&nbsp;thành.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-amber-400/40 bg-amber-400/8 p-3 space-y-1">
+            <p class="font-bold text-amber-300">⏳ Tạm&nbsp;tính</p>
+            <p id="kol-explain-pending" class="copy-readable leading-relaxed text-muted">
+              Đơn đã giao xong và thu&nbsp;đủ. Hoa&nbsp;hồng đang chờ qua hạn đổi&nbsp;trả rồi tự chuyển sang Đã&nbsp;duyệt lúc 5h&nbsp;sáng.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-sky-400/40 bg-sky-500/8 p-3 space-y-1">
+            <p class="font-bold text-sky-300">✅ Đã&nbsp;duyệt</p>
+            <p class="copy-readable leading-relaxed text-muted">
+              Hoa&nbsp;hồng đã chốt chính&nbsp;thức, sẵn&nbsp;sàng thanh&nbsp;toán vào kỳ đối&nbsp;soát gần&nbsp;nhất của&nbsp;shop.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-emerald-400/40 bg-emerald-500/8 p-3 space-y-1">
+            <p class="font-bold text-emerald-300">💚 Đã&nbsp;trả</p>
+            <p class="copy-readable leading-relaxed text-muted">
+              Shop đã chuyển&nbsp;khoản xong khoản hoa&nbsp;hồng này và ghi vào mục Lịch&nbsp;sử trả phía&nbsp;trên.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-rose-500/40 bg-rose-500/8 p-3 space-y-1">
+            <p class="font-bold text-rose-300">⚠️ Cần trừ&nbsp;lại</p>
+            <p class="copy-readable leading-relaxed text-muted">
+              Đơn phát&nbsp;sinh trả&nbsp;hàng sau khi đã thanh&nbsp;toán hoa&nbsp;hồng; số tiền này sẽ cấn&nbsp;trừ vào kỳ trả kế&nbsp;tiếp.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-rule/80 bg-paper/75 p-3 space-y-1">
+            <p class="font-bold text-muted">⛔ Không&nbsp;tính</p>
+            <p class="copy-readable leading-relaxed text-muted">
+              Đơn bị hủy, thực&nbsp;thu bằng 0đ hoặc chưa đạt điều&nbsp;kiện tính hoa&nbsp;hồng theo thỏa&nbsp;thuận.
+            </p>
+          </div>
+        </div>
+
+        <p class="copy-readable rounded-xl border border-rule/70 bg-paper/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+          Cần đối&nbsp;soát thêm hoặc đổi link báo&nbsp;cáo mới? Nhắn{' '}
+          <a
+            href={SITE_CONFIG.zaloUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerpolicy="no-referrer"
+            class="font-semibold text-accent underline underline-offset-2 hover:opacity-85"
+          >
+            Zalo ITSME ({SITE_CONFIG.zaloPhone})
+          </a>{' '}
+          hoặc gửi email về{' '}
+          <a
+            href={`mailto:${SITE_CONFIG.email}`}
+            class="font-semibold text-ink underline decoration-rule underline-offset-2 hover:text-accent"
+          >
+            {SITE_CONFIG.email}
+          </a>.
+        </p>
+      </section>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .kol-filter-btn {
+    border-color: var(--color-rule);
+    background-color: var(--color-paper);
+    color: var(--color-muted);
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+  }
+  .kol-filter-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-ink);
+  }
+  .kol-filter-btn[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-paper);
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  interface KolReportOrder {
+    code: string;
+    date: string;
+    channel: string;
+    qty: number;
+    orderStatus: string;
+    commissionStatus: string;
+    commission: number | null;
+    completedDate: string;
+    approvedDate: string;
+    payPeriod: string;
+    orderValue?: number | null;
+  }
+
+  interface KolReportPayout {
+    period: string;
+    ordersCount: number;
+    amount: number;
+    lastDate: string;
+  }
+
+  interface KolReportResponse {
+    ok: boolean;
+    disabled?: boolean;
+    locked?: boolean;
+    missing?: boolean;
+    authError?: boolean;
+    retryAfterMinutes?: number;
+    error?: string;
+    updatedAt?: string;
+    showValue?: boolean;
+    kol?: {
+      code: string;
+      name: string;
+      status: string;
+      expiresAt: string;
+      expired: boolean;
+      perkVi: string;
+      perkEn: string;
+      shopeeCode: string;
+      referralUrl: string;
+      holdDays: number;
+    };
+    summary?: {
+      clicksTotal: number;
+      clicks30d: number;
+      orders: number;
+      completedOrders: number;
+      awaitingOrders: number;
+      cancelledOrders: number;
+      pendingCommission: number;
+      approvedCommission: number;
+      paidCommission: number;
+      clawbackCommission: number;
+    };
+    orders?: KolReportOrder[];
+    ordersTotalCount?: number;
+    payouts?: KolReportPayout[];
+  }
+
+  const esc = (v: unknown): string =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  function formatInt(n: unknown): string {
+    const num = Math.round(Number(n) || 0);
+    return num.toLocaleString('vi-VN');
+  }
+
+  function formatVnd(n: unknown): string {
+    return `${formatInt(n)}đ`;
+  }
+
+  function formatIsoDateVn(ymd: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (ymd || '—');
+  }
+
+  function formatPeriodLabel(raw: string): string {
+    const s = String(raw || '').trim();
+    if (!s) return 'Kỳ thanh toán';
+    const ym = /^(\d{4})-(\d{2})$/.exec(s);
+    if (ym) return `Kỳ ${ym[2]}/${ym[1]}`;
+    if (/^kỳ\b/i.test(s)) return s;
+    return `Kỳ ${s}`;
+  }
+
+  function cleanShirtCode(raw: string): string {
+    return String(raw || '')
+      .trim()
+      .replace(/^#/, '')
+      .replace(/[/?#\s]+/g, '')
+      .toUpperCase();
+  }
+
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.value = '';
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function commBadgeMeta(status: string): { cls: string; label: string } {
+    switch (status) {
+      case 'Tạm tính':
+        return { cls: 'border-amber-400/50 bg-amber-400/15 text-amber-300', label: '⏳ Tạm tính' };
+      case 'Đã duyệt':
+        return { cls: 'border-sky-400/50 bg-sky-500/15 text-sky-300', label: '✅ Đã duyệt' };
+      case 'Đã trả':
+        return { cls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300', label: '💚 Đã trả' };
+      case 'Cần trừ lại':
+        return { cls: 'border-rose-500/55 bg-rose-500/15 text-rose-300', label: '⚠️ Cần trừ lại' };
+      case 'Không tính':
+        return { cls: 'border-rule bg-paper-2 text-muted', label: '⛔ Không tính' };
+      default:
+        return { cls: 'border-rule bg-paper-2 text-muted', label: `🕒 ${status || 'Chờ hoàn thành'}` };
+    }
+  }
+
+  function orderStatusClass(status: string): string {
+    if (status === 'Đã thanh toán đủ & Giao') return 'text-emerald-300';
+    if (status === 'Đã hủy') return 'text-rose-400';
+    if (status === 'Chờ xác nhận') return 'text-amber-300';
+    return 'text-ink';
+  }
+
+  /** Chặn tuyệt đối ?k=...&t=... trong query string: xóa khỏi thanh địa chỉ và không dùng để xác thực. */
+  function scrubUnsafeQueryParams(): boolean {
+    if (!window.location.search) return false;
+    const sp = new URLSearchParams(window.location.search);
+    const leaked = sp.has('k') || sp.has('t') || sp.has('code') || sp.has('token');
+    if (leaked) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      } catch {}
+    }
+    return leaked;
+  }
+
+  /** Chỉ đọc mã KOL và mã khóa từ phần sau dấu # (không bao giờ gửi lên đường dẫn hay thống kê). */
+  function readHashCredentials(): { code: string; token: string } {
+    const raw = String(window.location.hash || '').replace(/^#/, '').replace(/^\?/, '');
+    if (!raw) return { code: '', token: '' };
+    const params = new URLSearchParams(raw);
+    const code = (params.get('k') || params.get('code') || '').trim().toUpperCase();
+    const token = (params.get('t') || params.get('token') || '').trim();
+    return { code, token };
+  }
+
+  function setupKolPortal() {
+    const app = document.getElementById('kol-portal-app');
+    if (!app || app.dataset.bound === 'true') return;
+    app.dataset.bound = 'true';
+
+    const webhook = app.dataset.webhook || '';
+    const siteUrl = (app.dataset.siteUrl || 'https://itsme.style').replace(/\/+$/, '');
+
+    const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
+
+    const secLoading = $('kol-state-loading');
+    const secClosed = $('kol-state-closed');
+    const secError = $('kol-state-error');
+    const secReport = $('kol-state-report');
+
+    const errIcon = $('kol-error-icon');
+    const errTitle = $('kol-error-title');
+    const errMsg = $('kol-error-msg');
+    const retryBtn = $<HTMLButtonElement>('kol-retry-btn');
+
+    const refreshBtn = $<HTMLButtonElement>('kol-refresh-btn');
+    const refreshIco = $('kol-refresh-ico');
+    const refUrlInput = $<HTMLInputElement>('kol-ref-url-input');
+    const copyLinkBtn = $<HTMLButtonElement>('kol-copy-link-btn');
+    const copyCodeBtn = $<HTMLButtonElement>('kol-copy-code-btn');
+    const copyShopeeBtn = $<HTMLButtonElement>('kol-copy-shopee-btn');
+    const shirtCodeInput = $<HTMLInputElement>('kol-shirt-code-input');
+    const copyShirtBtn = $<HTMLButtonElement>('kol-copy-shirt-btn');
+    const copyFeedback = $('kol-copy-feedback');
+
+    const filterWrap = $('kol-order-filters');
+    const ordersCardsEl = $('kol-orders-cards');
+    const ordersTbodyEl = $('kol-orders-tbody');
+    const ordersCountPill = $('kol-orders-count-pill');
+    const ordersTruncNote = $('kol-orders-truncated-note');
+    const thValueEl = $('kol-th-value');
+    const payoutsWrap = $('kol-payouts-wrap');
+    const payoutsTotalPill = $('kol-payouts-total-pill');
+
+    // Giữ mã khóa trong RAM của phiên này, tuyệt đối không lưu localStorage / sessionStorage / cookie
+    let activeCode = '';
+    let activeToken = '';
+    let currentReport: KolReportResponse | null = null;
+    let activeFilter = 'all';
+    let copyTimer: number | null = null;
+    let requestSeq = 0;
+
+    function clearRenderedReport() {
+      currentReport = null;
+      if (ordersCardsEl) ordersCardsEl.innerHTML = '';
+      if (ordersTbodyEl) ordersTbodyEl.innerHTML = '';
+      if (payoutsWrap) payoutsWrap.innerHTML = '';
+      if (refUrlInput) refUrlInput.value = '';
+    }
+
+    function showSection(which: 'loading' | 'closed' | 'error' | 'report') {
+      if (which !== 'report') clearRenderedReport();
+      secLoading?.classList.toggle('hidden', which !== 'loading');
+      secClosed?.classList.toggle('hidden', which !== 'closed');
+      secError?.classList.toggle('hidden', which !== 'error');
+      secReport?.classList.toggle('hidden', which !== 'report');
+    }
+
+    function showErrorState(opts: { icon: string; title: string; message: string; allowRetry?: boolean }) {
+      if (errIcon) errIcon.textContent = opts.icon;
+      if (errTitle) errTitle.textContent = opts.title;
+      if (errMsg) errMsg.textContent = opts.message;
+      if (retryBtn) {
+        retryBtn.classList.toggle('hidden', !opts.allowRetry);
+        retryBtn.classList.toggle('inline-flex', Boolean(opts.allowRetry));
+      }
+      showSection('error');
+    }
+
+    function notifyCopy(msg: string) {
+      if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
+        (window as any).__ITSME_SHOW_TOAST__(msg);
+      }
+      if (copyFeedback) {
+        copyFeedback.textContent = msg;
+        copyFeedback.classList.remove('hidden');
+        if (copyTimer !== null) window.clearTimeout(copyTimer);
+        copyTimer = window.setTimeout(() => {
+          copyFeedback.classList.add('hidden');
+        }, 3500);
+      }
+    }
+
+    function renderOrdersList() {
+      if (!currentReport || !ordersCardsEl || !ordersTbodyEl) return;
+      const showValue = Boolean(currentReport.showValue);
+      const allOrders = Array.isArray(currentReport.orders) ? currentReport.orders : [];
+
+      const filtered = allOrders.filter((o) => {
+        if (activeFilter === 'all') return true;
+        if (activeFilter === 'other') {
+          return o.commissionStatus !== 'Tạm tính' && o.commissionStatus !== 'Đã duyệt' && o.commissionStatus !== 'Đã trả';
+        }
+        return o.commissionStatus === activeFilter;
+      });
+
+      if (thValueEl) thValueEl.classList.toggle('hidden', !showValue);
+
+      if (ordersCountPill) {
+        const totalAll = currentReport.ordersTotalCount ?? allOrders.length;
+        ordersCountPill.textContent =
+          activeFilter === 'all' ? `${formatInt(totalAll)} đơn` : `${formatInt(filtered.length)}/${formatInt(allOrders.length)} đơn`;
+      }
+
+      if (ordersTruncNote) {
+        const totalAll = currentReport.ordersTotalCount ?? allOrders.length;
+        if (totalAll > allOrders.length) {
+          ordersTruncNote.textContent = `Đang hiện ${formatInt(allOrders.length)} đơn gần nhất (tổng ${formatInt(totalAll)} đơn — 4 ô tổng quan ở trên đã tính đủ toàn bộ).`;
+          ordersTruncNote.classList.remove('hidden');
+        } else {
+          ordersTruncNote.classList.add('hidden');
+        }
+      }
+
+      if (filtered.length === 0) {
+        const emptyText =
+          allOrders.length === 0
+            ? 'Chưa có đơn hàng nào ghi nhận qua link hoặc mã của bạn.'
+            : 'Không có đơn nào thuộc mục lọc này.';
+        ordersCardsEl.innerHTML = `<div class="rounded-xl border border-dashed border-rule bg-paper/60 px-4 py-6 text-center text-xs text-muted">${esc(emptyText)}</div>`;
+        ordersTbodyEl.innerHTML = `<tr><td colspan="${showValue ? 8 : 7}" class="px-4 py-6 text-center text-xs text-muted">${esc(emptyText)}</td></tr>`;
+        return;
+      }
+
+      ordersCardsEl.innerHTML = filtered
+        .map((o) => {
+          const badge = commBadgeMeta(o.commissionStatus);
+          const isClawback = o.commissionStatus === 'Cần trừ lại';
+          const commText =
+            o.commission === null || o.commission === undefined
+              ? '—'
+              : `${isClawback ? '-' : ''}${formatVnd(o.commission)}`;
+          const commCls = isClawback
+            ? 'text-rose-400'
+            : o.commissionStatus === 'Đã trả' || o.commissionStatus === 'Đã duyệt'
+              ? 'text-emerald-300'
+              : o.commissionStatus === 'Tạm tính'
+                ? 'text-amber-300'
+                : 'text-muted';
+          const valLine = showValue
+            ? `<div class="text-[11px] text-muted">Giá trị đơn: <strong class="font-mono text-ink">${o.orderValue !== null && o.orderValue !== undefined ? esc(formatVnd(o.orderValue)) : '—'}</strong></div>`
+            : '';
+          const metaParts: string[] = [];
+          if (o.completedDate) metaParts.push(`Xong: ${formatIsoDateVn(o.completedDate)}`);
+          if (o.approvedDate) metaParts.push(`Duyệt: ${formatIsoDateVn(o.approvedDate)}`);
+          if (o.payPeriod) metaParts.push(`Kỳ: ${o.payPeriod}`);
+
+          return `
+            <article class="rounded-xl border border-rule/80 bg-paper/80 p-3 space-y-2 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="font-mono font-bold text-ink">${esc(o.code)}</span>
+                  <span class="rounded-md border border-rule bg-paper-2 px-1.5 py-0.5 text-[10.5px] font-medium text-muted">${esc(o.channel)}</span>
+                  <span class="text-[11px] text-muted">${esc(formatInt(o.qty))} áo</span>
+                </div>
+                <span class="font-mono text-[11px] text-muted">${esc(formatIsoDateVn(o.date))}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11.5px] font-medium ${orderStatusClass(o.orderStatus)}">${esc(o.orderStatus)}</span>
+                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${badge.cls}">${esc(badge.label)}</span>
+              </div>
+
+              <div class="flex flex-wrap items-baseline justify-between gap-2 border-t border-rule/50 pt-2">
+                ${valLine || '<span class="text-[11px] text-muted">Hoa hồng</span>'}
+                <span class="font-mono text-sm font-extrabold ${commCls}">${esc(commText)}</span>
+              </div>
+
+              ${
+                metaParts.length > 0
+                  ? `<p class="text-[10.5px] text-muted">${esc(metaParts.join(' • '))}</p>`
+                  : ''
+              }
+            </article>
+          `;
+        })
+        .join('');
+
+      ordersTbodyEl.innerHTML = filtered
+        .map((o) => {
+          const badge = commBadgeMeta(o.commissionStatus);
+          const isClawback = o.commissionStatus === 'Cần trừ lại';
+          const commText =
+            o.commission === null || o.commission === undefined
+              ? '—'
+              : `${isClawback ? '-' : ''}${formatVnd(o.commission)}`;
+          const commCls = isClawback
+            ? 'text-rose-400'
+            : o.commissionStatus === 'Đã trả' || o.commissionStatus === 'Đã duyệt'
+              ? 'text-emerald-300'
+              : o.commissionStatus === 'Tạm tính'
+                ? 'text-amber-300'
+                : 'text-muted';
+          const valCell = showValue
+            ? `<td class="px-3 py-2.5 text-right font-mono text-ink whitespace-nowrap">${o.orderValue !== null && o.orderValue !== undefined ? esc(formatVnd(o.orderValue)) : '—'}</td>`
+            : '';
+          const subDates: string[] = [];
+          if (o.approvedDate) subDates.push(`Duyệt ${formatIsoDateVn(o.approvedDate)}`);
+          if (o.payPeriod) subDates.push(`Kỳ ${o.payPeriod}`);
+
+          return `
+            <tr class="hover:bg-paper-2/40">
+              <td class="px-3 py-2.5 font-mono text-muted whitespace-nowrap">${esc(formatIsoDateVn(o.date))}</td>
+              <td class="px-3 py-2.5 font-mono font-bold text-ink whitespace-nowrap">${esc(o.code)}</td>
+              <td class="px-3 py-2.5 text-muted whitespace-nowrap">${esc(o.channel)}</td>
+              <td class="px-3 py-2.5 text-center font-mono text-ink whitespace-nowrap">${esc(formatInt(o.qty))}</td>
+              <td class="px-3 py-2.5 font-medium ${orderStatusClass(o.orderStatus)}">${esc(o.orderStatus)}</td>
+              ${valCell}
+              <td class="px-3 py-2.5 text-right font-mono font-extrabold whitespace-nowrap ${commCls}">${esc(commText)}</td>
+              <td class="px-3 py-2.5">
+                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap ${badge.cls}">${esc(badge.label)}</span>
+                ${subDates.length > 0 ? `<div class="mt-0.5 text-[10px] text-muted">${esc(subDates.join(' • '))}</div>` : ''}
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderPayoutsList(report: KolReportResponse) {
+      if (!payoutsWrap) return;
+      const payouts = Array.isArray(report.payouts) ? report.payouts : [];
+      const paidTotal = report.summary?.paidCommission || 0;
+      if (payoutsTotalPill) {
+        payoutsTotalPill.textContent = `Đã trả: ${formatVnd(paidTotal)}`;
+      }
+      if (payouts.length === 0) {
+        payoutsWrap.innerHTML =
+          '<div class="rounded-xl border border-dashed border-rule bg-paper/60 px-4 py-5 text-center text-xs text-muted">Chưa có kỳ thanh toán nào. Khi đơn qua hạn đổi trả và shop chốt chuyển khoản, lịch sử từng kỳ sẽ hiện tại đây.</div>';
+        return;
+      }
+
+      payoutsWrap.innerHTML = payouts
+        .map(
+          (p) => `
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/35 bg-paper/80 px-3.5 py-3 text-xs">
+              <div class="min-w-0">
+                <p class="font-bold text-ink">${esc(formatPeriodLabel(p.period))}</p>
+                <p class="mt-0.5 text-[11px] text-muted">
+                  ${esc(formatInt(p.ordersCount))} đơn đã thanh toán${p.lastDate ? ` • Cập nhật ${esc(formatIsoDateVn(p.lastDate))}` : ''}
+                </p>
+              </div>
+              <span class="font-mono text-sm font-extrabold text-emerald-300">${esc(formatVnd(p.amount))}</span>
+            </div>
+          `,
+        )
+        .join('');
+    }
+
+    function renderReport(report: KolReportResponse) {
+      currentReport = report;
+      const kol = report.kol;
+      const sum = report.summary;
+      if (!kol || !sum) return;
+
+      const setTxt = (id: string, text: string) => {
+        const el = $(id);
+        if (el) el.textContent = text;
+      };
+
+      setTxt('kol-rep-name', kol.name || kol.code);
+      setTxt('kol-rep-code', kol.code);
+      setTxt('kol-rep-updated', report.updatedAt || '—');
+
+      const statusEl = $('kol-rep-status');
+      if (statusEl) {
+        if (kol.status === 'Tạm dừng') {
+          statusEl.className = 'inline-flex items-center rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300';
+          statusEl.textContent = '⏸️ Tạm dừng';
+        } else if (kol.expired) {
+          statusEl.className = 'inline-flex items-center rounded-full border border-rose-500/50 bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-300';
+          statusEl.textContent = '⏰ Hết hạn';
+        } else {
+          statusEl.className = 'inline-flex items-center rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300';
+          statusEl.textContent = '🟢 Đang chạy';
+        }
+      }
+
+      const expWrap = $('kol-rep-expiry-wrap');
+      if (expWrap) {
+        expWrap.classList.toggle('hidden', !kol.expiresAt);
+        if (kol.expiresAt) setTxt('kol-rep-expiry', formatIsoDateVn(kol.expiresAt));
+      }
+
+      // 4 ô số liệu chính
+      setTxt('kol-kpi-clicks', formatInt(sum.clicksTotal));
+      setTxt('kol-kpi-clicks-sub', `30 ngày gần nhất: ${formatInt(sum.clicks30d)}`);
+
+      setTxt('kol-kpi-orders', formatInt(sum.orders));
+      const ordParts = [`${formatInt(sum.completedOrders)} hoàn thành`];
+      if (sum.awaitingOrders > 0) ordParts.push(`${formatInt(sum.awaitingOrders)} chờ xác nhận`);
+      setTxt('kol-kpi-orders-sub', ordParts.join(' • '));
+
+      setTxt('kol-kpi-pending', formatVnd(sum.pendingCommission));
+      setTxt(
+        'kol-kpi-pending-sub',
+        kol.holdDays > 0 ? `Chờ ${formatInt(kol.holdDays)} ngày đổi trả` : 'Duyệt ngay sau khi giao',
+      );
+
+      setTxt('kol-kpi-approved', formatVnd(sum.approvedCommission));
+      setTxt('kol-kpi-paid-sub', `Đã trả: ${formatVnd(sum.paidCommission)}`);
+
+      const clawEl = $('kol-kpi-clawback-sub');
+      if (clawEl) {
+        if (sum.clawbackCommission > 0) {
+          clawEl.textContent = `Cần trừ lại: -${formatVnd(sum.clawbackCommission)}`;
+          clawEl.classList.remove('hidden');
+        } else {
+          clawEl.textContent = '';
+          clawEl.classList.add('hidden');
+        }
+      }
+
+      // Link & ưu đãi fan
+      setTxt('kol-perk-text', kol.perkVi || kol.perkEn || 'Theo chương trình hiện hành');
+      const refUrl = kol.referralUrl || `${siteUrl}/r/${encodeURIComponent(kol.code)}`;
+      if (refUrlInput) refUrlInput.value = refUrl;
+
+      if (copyShopeeBtn) {
+        const hasShopee = Boolean(kol.shopeeCode);
+        copyShopeeBtn.classList.toggle('hidden', !hasShopee);
+        if (hasShopee) copyShopeeBtn.textContent = `🛒 Mã Shopee: ${kol.shopeeCode}`;
+      }
+
+      setTxt(
+        'kol-explain-pending',
+        kol.holdDays > 0
+          ? `Đơn đã giao xong và thu đủ. Hoa hồng đang chờ qua ${formatInt(kol.holdDays)} ngày đổi trả rồi tự chuyển sang Đã duyệt lúc 5h sáng.`
+          : 'Đơn đã giao xong và thu đủ. Hệ thống sẽ tự chuyển sang Đã duyệt vào lượt quét 5h sáng kế tiếp.',
+      );
+
+      renderOrdersList();
+      renderPayoutsList(report);
+      showSection('report');
+    }
+
+    async function fetchReport(code: string, token: string, opts: { leakedQuery?: boolean; silent?: boolean } = {}) {
+      if (!webhook) {
+        showErrorState({
+          icon: '⚠️',
+          title: 'Thiếu cấu hình kết nối',
+          message: 'Không tìm thấy địa chỉ máy chủ báo cáo. Vui lòng nhắn shop qua Zalo.',
+          allowRetry: false,
+        });
+        return;
+      }
+
+      const seq = ++requestSeq;
+      if (!opts.silent) showSection('loading');
+      if (refreshBtn) refreshBtn.disabled = true;
+      refreshIco?.classList.add('animate-spin');
+
+      const postBody =
+        code && token
+          ? { action: 'kolReport', data: { code, token } }
+          : { action: 'kolReport', data: { ping: true } };
+
+      try {
+        const res = await fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(postBody),
+        });
+        if (!res.ok) throw new Error('NETWORK');
+        const data = (await res.json()) as KolReportResponse;
+        if (seq !== requestSeq) return;
+
+        if (data && data.disabled) {
+          showSection('closed');
+          return;
+        }
+        if (data && data.ok && data.kol && data.summary) {
+          renderReport(data);
+          return;
+        }
+        if (opts.leakedQuery && (!code || !token)) {
+          showErrorState({
+            icon: '⚠️',
+            title: 'Link báo cáo sai định dạng dấu #',
+            message:
+              'Mã khóa bắt buộc nằm sau dấu # (dạng itsme.style/kol#k=...&t=...), không dùng dấu ?. Để an toàn, vui lòng nhắn shop qua Zalo để cấp link mới.',
+            allowRetry: false,
+          });
+          return;
+        }
+        if (data && data.locked) {
+          showErrorState({
+            icon: '🔒',
+            title: 'Tạm khóa do nhập sai quá nhiều lần',
+            message: data.error || 'Đã tạm khóa xem báo cáo. Vui lòng đợi hết thời gian khóa hoặc nhắn shop qua Zalo.',
+            allowRetry: false,
+          });
+          return;
+        }
+        if (data && data.missing) {
+          showErrorState({
+            icon: '🔗',
+            title: 'Vui lòng mở đúng link báo cáo',
+            message:
+              data.error ||
+              'Hãy bấm trực tiếp vào link riêng shop đã gửi cho bạn (có dạng itsme.style/kol#k=...&t=...).',
+            allowRetry: false,
+          });
+          return;
+        }
+        showErrorState({
+          icon: '🔑',
+          title: 'Link báo cáo không đúng hoặc đã hết hiệu lực',
+          message:
+            data?.error ||
+            'Link báo cáo không đúng hoặc shop vừa cấp link mới. Vui lòng nhắn shop qua Zalo để nhận lại link.',
+          allowRetry: false,
+        });
+      } catch {
+        if (seq !== requestSeq) return;
+        if (opts.silent && currentReport) {
+          notifyCopy('⚠️ Chưa làm mới được lúc này, bạn thử lại sau vài giây nhé.');
+          return;
+        }
+        showErrorState({
+          icon: '📡',
+          title: 'Chưa kết nối được máy chủ',
+          message: 'Mạng đang chậm hoặc máy chủ tạm bận. Bạn bấm Thử lại hoặc nhắn shop qua Zalo nhé.',
+          allowRetry: true,
+        });
+      } finally {
+        if (seq === requestSeq) {
+          if (refreshBtn) refreshBtn.disabled = false;
+          refreshIco?.classList.remove('animate-spin');
+        }
+      }
+    }
+
+    function loadFromUrl() {
+      const leakedQuery = scrubUnsafeQueryParams();
+      const creds = readHashCredentials();
+      activeCode = creds.code;
+      activeToken = creds.token;
+      void fetchReport(activeCode, activeToken, { leakedQuery });
+    }
+
+    retryBtn?.addEventListener('click', () => {
+      void fetchReport(activeCode, activeToken);
+    });
+
+    refreshBtn?.addEventListener('click', () => {
+      if (!activeCode || !activeToken) {
+        loadFromUrl();
+        return;
+      }
+      void fetchReport(activeCode, activeToken, { silent: true });
+    });
+
+    copyLinkBtn?.addEventListener('click', async () => {
+      const url = currentReport?.kol?.referralUrl || refUrlInput?.value || '';
+      if (!url) return;
+      const ok = await copyText(url);
+      notifyCopy(ok ? `✅ Đã chép link giới thiệu: ${url}` : `⚠️ Không tự chép được: ${url}`);
+    });
+
+    copyCodeBtn?.addEventListener('click', async () => {
+      const code = currentReport?.kol?.code || '';
+      if (!code) return;
+      const ok = await copyText(code);
+      notifyCopy(ok ? `✅ Đã chép mã ưu đãi: ${code}` : `⚠️ Không tự chép được: ${code}`);
+    });
+
+    copyShopeeBtn?.addEventListener('click', async () => {
+      const sc = currentReport?.kol?.shopeeCode || '';
+      if (!sc) return;
+      const ok = await copyText(sc);
+      notifyCopy(ok ? `✅ Đã chép mã Shopee: ${sc}` : `⚠️ Không tự chép được: ${sc}`);
+    });
+
+    copyShirtBtn?.addEventListener('click', async () => {
+      const code = currentReport?.kol?.code || '';
+      if (!code) return;
+      const shirt = cleanShirtCode(shirtCodeInput?.value || '');
+      if (!shirt) {
+        shirtCodeInput?.focus();
+        notifyCopy('👕 Gõ mã mẫu áo (vd: 51) trước khi bấm chép link mẫu.');
+        return;
+      }
+      const base = (currentReport?.kol?.referralUrl || `${siteUrl}/r/${encodeURIComponent(code)}`).replace(/\/+$/, '');
+      const url = `${base}/${encodeURIComponent(shirt)}`;
+      const ok = await copyText(url);
+      notifyCopy(ok ? `✅ Đã chép link mẫu áo: ${url}` : `⚠️ Không tự chép được: ${url}`);
+    });
+
+    filterWrap?.querySelectorAll<HTMLButtonElement>('[data-kol-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.kolFilter || 'all';
+        filterWrap.querySelectorAll<HTMLButtonElement>('[data-kol-filter]').forEach((other) => {
+          other.setAttribute('aria-pressed', String(other === btn));
+        });
+        renderOrdersList();
+      });
+    });
+
+    const onHashChange = () => loadFromUrl();
+    window.addEventListener('hashchange', onHashChange);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        window.removeEventListener('hashchange', onHashChange);
+        if (copyTimer !== null) window.clearTimeout(copyTimer);
+        activeCode = '';
+        activeToken = '';
+        clearRenderedReport();
+      },
+      { once: true },
+    );
+
+    loadFromUrl();
+  }
+
+  setupKolPortal();
+  document.addEventListener('astro:page-load', setupKolPortal);
+</script>

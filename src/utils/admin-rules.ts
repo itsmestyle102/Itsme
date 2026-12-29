@@ -81,8 +81,189 @@ export interface BizRuleChangeEntry {
 export interface MountAdminRulesDeps {
   apiPost: (body: Record<string, unknown>) => Promise<any>;
   toast: (msg: string) => void;
-  onRulesSynced: (nextRulesAdmin: BizRulesAdminPayload, pubChanged: boolean, edgePublished?: boolean) => Promise<void> | void;
+  onRulesSynced: (
+    nextRulesAdmin: BizRulesAdminPayload,
+    pubChanged: boolean,
+    edgePublished?: boolean,
+    changedKeys?: string[],
+  ) => Promise<void> | void;
   onStale: () => Promise<void>;
+  getCustomerProfiles?: () => any[];
+}
+
+export interface CrmTierPreviewResult {
+  total: number;
+  vip: number;
+  vipSleeping: number;
+  sleeping: number;
+  rising: number;
+  hotLead: number;
+  openComplaint: number;
+  valid: boolean;
+}
+
+function toVnIsoDateRule(raw: unknown): string {
+  if (raw === null || raw === undefined || raw === '') return '';
+  const s = String(raw).trim().replace(/^'+/, '');
+  if (!s) return '';
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:\b|T|\s|$)/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const vn = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:\b|\s|$)/);
+  if (vn) return `${vn[3]}-${vn[2].padStart(2, '0')}-${vn[1].padStart(2, '0')}`;
+  return '';
+}
+
+function diffIsoDaysRule(fromIso: string, toIso: string): number | null {
+  if (!fromIso || !toIso) return null;
+  const a = fromIso.split('-').map(Number);
+  const b = toIso.split('-').map(Number);
+  if (a.length !== 3 || b.length !== 3) return null;
+  const fromMs = Date.UTC(a[0], a[1] - 1, a[2]);
+  const toMs = Date.UTC(b[0], b[1] - 1, b[2]);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return null;
+  return Math.max(0, Math.round((toMs - fromMs) / 86400000));
+}
+
+function subtractIsoDaysRule(isoDay: string, days: number): string {
+  const p = isoDay.split('-').map(Number);
+  if (p.length !== 3) return '';
+  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] - days));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Xem trước số lượng VIP / VIP ngủ đông / Ngủ đông / Đang lên / Lead nóng theo đúng luật customerTier_ trên máy chủ.
+ * Chỉ tính đơn đã thanh toán đủ & giao (khớp Sheet 15 + Sheet 16, loại trùng KIOT-).
+ */
+export function evaluateCustomerTierPreview(
+  profiles: any[],
+  cfg: {
+    vipOrders: unknown;
+    vipSpent: unknown;
+    vipMode: unknown;
+    vipWindow: unknown;
+    sleepDays: unknown;
+    leadDays: unknown;
+  },
+  todayIsoOpt?: string,
+): CrmTierPreviewResult {
+  const list = Array.isArray(profiles) ? profiles : [];
+  const vipOrdersMin = parseVnRuleNumber(cfg.vipOrders);
+  const vipSpentMin = parseVnRuleNumber(cfg.vipSpent);
+  const sleepDays = parseVnRuleNumber(cfg.sleepDays);
+  const leadDays = parseVnRuleNumber(cfg.leadDays);
+  const valid =
+    Number.isFinite(vipOrdersMin) &&
+    vipOrdersMin >= 1 &&
+    Number.isFinite(vipSpentMin) &&
+    vipSpentMin >= 0 &&
+    Number.isFinite(sleepDays) &&
+    sleepDays >= 14 &&
+    Number.isFinite(leadDays) &&
+    leadDays >= 1;
+
+  const out: CrmTierPreviewResult = {
+    total: list.length,
+    vip: 0,
+    vipSleeping: 0,
+    sleeping: 0,
+    rising: 0,
+    hotLead: 0,
+    openComplaint: 0,
+    valid,
+  };
+  if (!valid || list.length === 0) return out;
+
+  const todayIso =
+    toVnIsoDateRule(todayIsoOpt) ||
+    new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const vipMode = String(cfg.vipMode || 'Đạt một trong hai');
+  const vipWindow = String(cfg.vipWindow || 'Tất cả thời gian');
+  const windowStartIso = vipWindow === '12 tháng gần nhất' ? subtractIsoDaysRule(todayIso, 365) : '';
+
+  for (const pr of list) {
+    if (!pr || typeof pr !== 'object') continue;
+    if (pr.hasOpenComplaint) out.openComplaint++;
+
+    let purchases: Array<{ d: string; a: number }> = [];
+    if (Array.isArray(pr.tierMetrics?.purchases)) {
+      purchases = pr.tierMetrics.purchases;
+    } else {
+      const sheet16Ids = new Set<string>();
+      for (const o of Array.isArray(pr.orders) ? pr.orders : []) {
+        if (!o) continue;
+        const dId = String(o.draftId || '').trim().toUpperCase();
+        if (dId) sheet16Ids.add(dId);
+        if (o.status !== 'Đã thanh toán đủ & Giao') continue;
+        purchases.push({
+          d: toVnIsoDateRule(o.updatedAt) || toVnIsoDateRule(o.createdAt),
+          a: Math.max(0, Math.round(Number(o.totalAmount) || 0)),
+        });
+      }
+      const hist = Array.isArray(pr.purchaseHistory) ? pr.purchaseHistory : [];
+      let rawHistSpent = 0;
+      const fallbackDay = toVnIsoDateRule(pr.crmUpdatedAt) || toVnIsoDateRule(pr.registeredAt);
+      for (const ph of hist) {
+        if (!ph) continue;
+        const amt = Math.max(0, Math.round(Number(ph.amount) || 0));
+        const items = Math.max(0, Number(ph.items) || 0);
+        if (amt <= 0 && items <= 0) continue;
+        rawHistSpent += amt;
+        const phId = String(ph.id || ph.receipt || ph.draftId || '').trim().toUpperCase();
+        if (phId && (sheet16Ids.has(phId) || (!phId.startsWith('KIOT-') && sheet16Ids.has(`KIOT-${phId}`)))) continue;
+        purchases.push({ d: toVnIsoDateRule(ph.date) || toVnIsoDateRule(ph.updatedAt) || fallbackDay, a: amt });
+      }
+      const residual = Math.max(0, Math.round(Number(pr.totalAmountSpent) || 0) - rawHistSpent);
+      if (residual > 0 || (hist.length === 0 && Number(pr.totalItemsPurchased || 0) > 0)) {
+        purchases.push({ d: fallbackDay, a: residual });
+      }
+    }
+
+    let windowOrders = 0;
+    let windowSpent = 0;
+    let lastPurchaseDay = '';
+    for (const p of purchases) {
+      const day = toVnIsoDateRule(p.d);
+      const amt = Math.max(0, Math.round(Number(p.a) || 0));
+      if (day && (!lastPurchaseDay || day > lastPurchaseDay)) lastPurchaseDay = day;
+      if (!windowStartIso || (day && day >= windowStartIso)) {
+        windowOrders++;
+        windowSpent += amt;
+      }
+    }
+
+    const completedOrders = purchases.length;
+    let lastActivityDay = toVnIsoDateRule(pr.tierMetrics?.lastActivityDay);
+    if (!lastActivityDay) {
+      const cands = [
+        pr.registeredAt,
+        pr.crmUpdatedAt,
+        pr.luckyDraw?.registeredIso,
+        ...(Array.isArray(pr.campaigns) ? pr.campaigns.map((c: any) => c?.registeredAt) : []),
+        ...(Array.isArray(pr.orders) ? pr.orders.map((o: any) => o?.createdAt) : []),
+      ];
+      for (const raw of cands) {
+        const d = toVnIsoDateRule(raw);
+        if (d && (!lastActivityDay || d > lastActivityDay)) lastActivityDay = d;
+      }
+    }
+
+    const daysSinceLastPurchase = lastPurchaseDay ? diffIsoDaysRule(lastPurchaseDay, todayIso) : null;
+    const daysSinceLastActivity = lastActivityDay ? diffIsoDaysRule(lastActivityDay, todayIso) : null;
+
+    const meetsOrders = windowOrders >= vipOrdersMin;
+    const meetsSpent = vipSpentMin > 0 ? windowSpent >= vipSpentMin : windowOrders > 0;
+    const isVip = windowOrders > 0 && (vipMode === 'Phải đạt cả hai' ? meetsOrders && meetsSpent : meetsOrders || meetsSpent);
+    const isSleeping = completedOrders > 0 && daysSinceLastPurchase !== null && daysSinceLastPurchase >= sleepDays;
+
+    if (isVip && isSleeping) out.vipSleeping++;
+    else if (isVip) out.vip++;
+    else if (isSleeping) out.sleeping++;
+    else if (completedOrders > 0) out.rising++;
+    else if (daysSinceLastActivity !== null && daysSinceLastActivity <= leadDays) out.hotLead++;
+  }
+
+  return out;
 }
 
 /** Dãy màu xen kẽ cho 10 nhóm (khung đầu tab là indigo -> không có 2 khung liền kề trùng hoặc gần màu). */
@@ -616,6 +797,9 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
     if (item.group === 'kol') {
       updateKolExampleDom();
     }
+    if (item.group === 'crm') {
+      updateCrmPreviewDom();
+    }
 
     syncGlobalDirtyCounters();
   }
@@ -625,6 +809,85 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
     const meta = itemsByKey.get(key);
     if (!meta) return undefined;
     return meta.value !== undefined && meta.value !== null && meta.value !== '' ? meta.value : meta.def;
+  }
+
+  function getSavedRuleValue(key: string): unknown {
+    const meta = itemsByKey.get(key);
+    if (!meta) return undefined;
+    return meta.value !== undefined && meta.value !== null && meta.value !== '' ? meta.value : meta.def;
+  }
+
+  function renderCrmPreviewInnerHtml(): string {
+    const profiles = typeof deps.getCustomerProfiles === 'function' ? deps.getCustomerProfiles() : [];
+    const live = evaluateCustomerTierPreview(profiles, {
+      vipOrders: getLiveRuleDraft('crm.vipOrders'),
+      vipSpent: getLiveRuleDraft('crm.vipSpent'),
+      vipMode: getLiveRuleDraft('crm.vipMode'),
+      vipWindow: getLiveRuleDraft('crm.vipWindow'),
+      sleepDays: getLiveRuleDraft('crm.sleepDays'),
+      leadDays: getLiveRuleDraft('crm.leadDays'),
+    });
+    const saved = evaluateCustomerTierPreview(profiles, {
+      vipOrders: getSavedRuleValue('crm.vipOrders'),
+      vipSpent: getSavedRuleValue('crm.vipSpent'),
+      vipMode: getSavedRuleValue('crm.vipMode'),
+      vipWindow: getSavedRuleValue('crm.vipWindow'),
+      sleepDays: getSavedRuleValue('crm.sleepDays'),
+      leadDays: getSavedRuleValue('crm.leadDays'),
+    });
+    const tip = renderInlineTipHtml(
+      {
+        vi: 'Hệ thống tính thử ngay trên danh sách khách đang có khi bạn đổi các mức bên dưới (chưa cần bấm Lưu). Chỉ tính đơn đã thanh toán đủ & giao — đơn đặt cọc hoặc chưa xong không lên VIP.',
+        en: 'Live preview calculated against your current customer profiles as you adjust thresholds below. Only completed paid orders count toward VIP.',
+      },
+      { align: 'left' },
+    );
+
+    if (!live.valid) {
+      return `
+        <p class="font-bold text-indigo-200">📊 Xem trước phân&nbsp;hạng khách: ${tip}</p>
+        <p class="text-[11px] text-rose-300">⚠️ Vui lòng nhập con số hợp lệ ở các ô bên dưới để xem trước số khách VIP và Ngủ đông.</p>
+      `;
+    }
+
+    const fmtDiff = (oldN: number, newN: number) =>
+      oldN !== newN
+        ? `<span class="text-muted line-through">${oldN}</span> <span class="text-amber-300">→</span> <strong class="font-mono text-ink">${newN}</strong>`
+        : `<strong class="font-mono">${newN}</strong>`;
+
+    const pill = (cls: string, icon: string, label: string, oldN: number, newN: number) =>
+      `<span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${cls}">${icon} ${label}: ${fmtDiff(oldN, newN)}</span>`;
+
+    const totalVipSaved = saved.vip + saved.vipSleeping;
+    const totalVipLive = live.vip + live.vipSleeping;
+    const totalSleepSaved = saved.sleeping + saved.vipSleeping;
+    const totalSleepLive = live.sleeping + live.vipSleeping;
+
+    return `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="font-bold text-indigo-200">
+          📊 Xem trước số khách theo ngưỡng đang chọn (nhảy ngay khi đổi số): ${tip}
+        </p>
+        <span class="font-mono text-[11px] text-muted">${live.total} hồ&nbsp;sơ khách</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${pill('border-amber-400/60 bg-amber-400/15 text-amber-200', '👑', 'VIP', saved.vip, live.vip)}
+        ${pill('border-orange-400/60 bg-orange-500/15 text-orange-200', '💤', 'VIP ngủ đông', saved.vipSleeping, live.vipSleeping)}
+        ${pill('border-purple-400/55 bg-purple-500/15 text-purple-200', '😴', 'Ngủ đông', saved.sleeping, live.sleeping)}
+        ${pill('border-emerald-400/55 bg-emerald-500/15 text-emerald-200', '🌱', 'Đang lên', saved.rising, live.rising)}
+        ${pill('border-sky-400/55 bg-sky-500/15 text-sky-200', '🔥', 'Lead nóng', saved.hotLead, live.hotLead)}
+        ${live.openComplaint > 0 ? `<span class="inline-flex items-center gap-1 rounded-full border border-rose-400/60 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">🚨 Khiếu nại đang mở: <strong class="font-mono">${live.openComplaint}</strong></span>` : ''}
+      </div>
+      <p class="text-[11px] text-muted">
+        Tổng khách VIP: ${fmtDiff(totalVipSaved, totalVipLive)} • Tổng Ngủ đông: ${fmtDiff(totalSleepSaved, totalSleepLive)} •
+        <em>Tính từ đơn đã có (đủ hơn sau khi nhập Excel KiotViet). Đơn chưa xong không lên VIP.</em>
+      </p>
+    `;
+  }
+
+  function updateCrmPreviewDom() {
+    const box = document.getElementById('biz-rules-crm-preview');
+    if (box) box.innerHTML = renderCrmPreviewInnerHtml();
   }
 
   function renderKolExampleInnerHtml(): string {
@@ -1428,6 +1691,11 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
                 : ''
             }
             ${
+              grp.id === 'crm'
+                ? `<div id="biz-rules-crm-preview" class="rounded-xl border border-indigo-400/50 bg-indigo-500/10 px-3.5 py-2.5 space-y-2 text-xs leading-relaxed">${renderCrmPreviewInnerHtml()}</div>`
+                : ''
+            }
+            ${
               grp.note
                 ? `<p class="rounded-xl border border-rule/70 bg-paper/65 px-3 py-2 text-xs text-muted">💡 ${esc(grp.note)}</p>`
                 : ''
@@ -1683,8 +1951,9 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
       }
 
       const nextRules: BizRulesAdminPayload = res?.bizRulesAdmin || payload!;
+      const changedKeys = changes.map((c) => c.key);
       applyServerPayload(nextRules);
-      await deps.onRulesSynced(nextRules, pubChanged, Boolean(res?.edgePublished));
+      await deps.onRulesSynced(nextRules, pubChanged, Boolean(res?.edgePublished), changedKeys);
       deps.toast(`✅ Đã lưu ${changes.length} cài đặt vào Sheet 20!`);
     } catch (err: any) {
       if (err?.conflict) {
@@ -1802,6 +2071,10 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
   return {
     render(nextRulesAdmin?: BizRulesAdminPayload | null) {
       applyServerPayload(nextRulesAdmin);
+    },
+    refreshPreview() {
+      updateKolExampleDom();
+      updateCrmPreviewDom();
     },
     hasUnsavedChanges(): boolean {
       return getDirtyKeys().length > 0;
