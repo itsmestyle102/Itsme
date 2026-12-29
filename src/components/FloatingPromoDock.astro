@@ -174,7 +174,10 @@ import { SITE_CONFIG } from '../config/site';
 </style>
 
 <script>
+  import { getVisitorId, shouldSkipTracking } from '../utils/attribution';
   import { formatVietnameseInlineHtml } from '../utils/readable-copy';
+
+  type PromoPageKey = 'home' | 'design' | 'studio' | 'other';
 
   interface PromoLinkItem {
     id: string;
@@ -187,12 +190,101 @@ import { SITE_CONFIG } from '../config/site';
     partner?: string;
     displayMode?: 'window' | 'bubble';
     position?: 'left' | 'right';
+    startDate?: string;
+    endDate?: string;
+    pages?: string | string[];
+    kind?: 'shop' | 'partner' | '';
+  }
+
+  interface PromoDockElement extends HTMLElement {
+    __itsmeRefreshPromoDock?: () => void;
   }
 
   const LEGACY_PROMO_MIN_KEY = 'itsme-promo-dock-minimized';
+  const PROMO_VIEWED_SESSION_KEY = 'itsme-promo-viewed-v1';
+  const VN_OFFSET_MS = 7 * 3_600_000;
+  const ISO_YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const VALID_PROMO_PAGES = new Set<PromoPageKey>(['home', 'design', 'studio', 'other']);
+  const viewedInMemory = new Set<string>();
+
   try {
     sessionStorage.removeItem(LEGACY_PROMO_MIN_KEY);
   } catch {}
+
+  function escapeHtml(raw: string): string {
+    return String(raw || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getVnTodayYmd(nowMs = Date.now()): string {
+    return new Date(nowMs + VN_OFFSET_MS).toISOString().slice(0, 10);
+  }
+
+  function normalizeYmd(raw: unknown): string {
+    const clean = String(raw || '').trim();
+    return ISO_YMD_RE.test(clean) ? clean : '';
+  }
+
+  function isPromoWithinDateRange(item: PromoLinkItem, todayYmd: string): boolean {
+    const start = normalizeYmd(item.startDate);
+    const end = normalizeYmd(item.endDate);
+    if (start && todayYmd < start) return false;
+    if (end && todayYmd > end) return false;
+    return true;
+  }
+
+  function getCurrentPromoPageKey(pathname = window.location.pathname): PromoPageKey {
+    const p = String(pathname || '/').trim().toLowerCase().replace(/\/+$/, '') || '/';
+    if (p === '/' || p === '/index.html') return 'home';
+    if (p === '/image' || p.startsWith('/image/') || p === '/xem' || p.startsWith('/xem/')) {
+      return 'design';
+    }
+    if (p === '/tu-thiet-ke' || p.startsWith('/tu-thiet-ke/')) {
+      return 'studio';
+    }
+    return 'other';
+  }
+
+  function isPromoAllowedOnPage(item: PromoLinkItem, pageKey: PromoPageKey): boolean {
+    const raw = Array.isArray(item.pages)
+      ? item.pages.join(',')
+      : String(item.pages || '').trim();
+    if (!raw) return true;
+    const tokens = raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s): s is PromoPageKey => VALID_PROMO_PAGES.has(s as PromoPageKey));
+    if (tokens.length === 0) return true;
+    return tokens.includes(pageKey);
+  }
+
+  function hasViewedPromoInSession(id: string): boolean {
+    if (!id) return true;
+    if (viewedInMemory.has(id)) return true;
+    try {
+      const raw = sessionStorage.getItem(PROMO_VIEWED_SESSION_KEY);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            if (typeof item === 'string' && item) viewedInMemory.add(item);
+          }
+        }
+      }
+    } catch {}
+    return viewedInMemory.has(id);
+  }
+
+  function markViewedPromoInSession(id: string): void {
+    if (!id) return;
+    viewedInMemory.add(id);
+    try {
+      sessionStorage.setItem(PROMO_VIEWED_SESSION_KEY, JSON.stringify(Array.from(viewedInMemory)));
+    } catch {}
+  }
 
   function normalizeTargetUrl(raw: string): string {
     const clean = String(raw || '').trim();
@@ -201,6 +293,19 @@ import { SITE_CONFIG } from '../config/site';
     if (/^https?:\/\//i.test(clean)) return clean;
     if (/^\/\//.test(clean)) return `https:${clean}`;
     return `https://${clean}`;
+  }
+
+  function buildPromoGoUrl(item: PromoLinkItem): string {
+    const id = String(item.id || '').trim();
+    if (!id) return normalizeTargetUrl(item.targetUrl);
+    const base = `/go/${encodeURIComponent(id)}`;
+    try {
+      if (!shouldSkipTracking()) {
+        const vid = getVisitorId();
+        if (vid) return `${base}?v=${encodeURIComponent(vid)}`;
+      }
+    } catch {}
+    return base;
   }
 
   function normalizeMediaUrl(raw: string, mediaType: 'image' | 'video'): string {
@@ -228,8 +333,12 @@ import { SITE_CONFIG } from '../config/site';
   }
 
   function setupFloatingPromoDock() {
-    const dock = document.getElementById('itsme-promo-dock');
-    if (!dock || dock.dataset.bound === 'true') return;
+    const dock = document.getElementById('itsme-promo-dock') as PromoDockElement | null;
+    if (!dock) return;
+    if (dock.dataset.bound === 'true') {
+      dock.__itsmeRefreshPromoDock?.();
+      return;
+    }
     dock.dataset.bound = 'true';
 
     const card = document.getElementById('promo-dock-card')!;
@@ -250,28 +359,40 @@ import { SITE_CONFIG } from '../config/site';
     const prevBtn = document.getElementById('promo-dock-prev')!;
     const nextBtn = document.getElementById('promo-dock-next')!;
 
+    let rawPromoLinks: any[] = [];
     let items: PromoLinkItem[] = [];
     let currentIdx = 0;
     let paused = false;
     let rotateTimer: number | null = null;
+    let io: IntersectionObserver | null = null;
+    let cardInViewport = typeof IntersectionObserver === 'undefined';
+    let cleanedUp = false;
     // Trên điện thoại (<768px), mặc định thu thành nút bong bóng gọn để không che nửa màn hình & footer!
     let minimized = window.innerWidth < 768;
 
-    function trackPromoClick(item?: PromoLinkItem) {
-      if (!item) return;
+    function maybeTrackCurrentPromoView() {
+      if (cleanedUp || !dock.isConnected) return;
+      if (items.length === 0 || document.hidden || minimized || !cardInViewport) return;
+      if (dock.classList.contains('hidden') || card.classList.contains('hidden')) return;
+      const item = items[currentIdx % items.length];
+      if (!item || item.displayMode === 'bubble') return;
+      const id = String(item.id || '').trim();
+      if (!id || hasViewedPromoInSession(id)) return;
+
       const tracker = (window as any).__ITSME_TRACK__;
-      if (typeof tracker === 'function') {
-        const title = String(item.title || '').trim();
-        const partner = String(item.partner || '').trim();
-        const combinedLabel =
-          title && partner && title.toLowerCase() !== partner.toLowerCase()
-            ? `${title} • ${partner}`
-            : title || partner;
-        tracker('promo_click', {
-          targetId: item.id || '',
-          label: combinedLabel.slice(0, 140),
-        });
-      }
+      if (typeof tracker !== 'function') return;
+
+      const title = String(item.title || '').trim();
+      const partner = String(item.partner || '').trim();
+      const combinedLabel =
+        title && partner && title.toLowerCase() !== partner.toLowerCase()
+          ? `${title} • ${partner}`
+          : title || partner;
+      markViewedPromoInSession(id);
+      tracker('promo_view', {
+        targetId: id,
+        label: combinedLabel.slice(0, 140),
+      });
     }
 
     function applyPosition(pos?: 'left' | 'right') {
@@ -286,6 +407,7 @@ import { SITE_CONFIG } from '../config/site';
     function applyVisibility() {
       if (items.length === 0) {
         dock.classList.add('hidden');
+        vidEl.pause();
         return;
       }
       dock.classList.remove('hidden');
@@ -295,6 +417,11 @@ import { SITE_CONFIG } from '../config/site';
       card.classList.toggle('hidden', preferBubble);
       bubble.classList.toggle('hidden', !preferBubble);
       bubble.classList.toggle('inline-flex', preferBubble);
+      if (preferBubble) {
+        if (io) cardInViewport = false;
+      } else {
+        maybeTrackCurrentPromoView();
+      }
     }
 
     function setBubbleThumbnail(url: string, isVideo: boolean) {
@@ -320,11 +447,12 @@ import { SITE_CONFIG } from '../config/site';
     function renderSlide() {
       if (items.length === 0) {
         dock.classList.add('hidden');
+        vidEl.pause();
         return;
       }
       const item = items[currentIdx % items.length];
       const badge = item.badge || 'HOT';
-      const safeTarget = normalizeTargetUrl(item.targetUrl);
+      const safeGoUrl = buildPromoGoUrl(item);
       const isVideo =
         item.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(item.mediaUrl || '');
       const safeMedia = normalizeMediaUrl(item.mediaUrl, isVideo ? 'video' : 'image');
@@ -333,17 +461,18 @@ import { SITE_CONFIG } from '../config/site';
       badgeEl.className = `rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide shadow-sm ${badgeColorClass(badge)}`;
 
       titleEl.innerHTML = formatVietnameseInlineHtml(item.title || 'Ưu đãi nổi bật');
-      linkEl.href = safeTarget || '#';
+      linkEl.href = safeGoUrl || '#';
       linkEl.dataset.promoId = item.id || '';
       linkEl.dataset.promoTitle = item.title || '';
       linkEl.dataset.promoPartner = item.partner || '';
 
-      if (item.partner) {
-        partnerEl.textContent = item.partner;
-        partnerEl.classList.remove('hidden');
-      } else {
-        partnerEl.classList.add('hidden');
-      }
+      const isShopKind = String(item.kind || '').trim().toLowerCase() === 'shop';
+      const kindVi = isShopKind ? 'Của&nbsp;shop' : 'Đối&nbsp;tác';
+      const kindEn = isShopKind ? 'Our&nbsp;shop' : 'Partner';
+      const partnerName = String(item.partner || '').trim();
+      const partnerSuffix = partnerName ? ` • ${escapeHtml(partnerName)}` : '';
+      partnerEl.innerHTML = `<span class="lang-vi">${kindVi}</span><span class="lang-en">${kindEn}</span>${partnerSuffix}`;
+      partnerEl.classList.remove('hidden');
 
       mediaFallback.classList.add('hidden');
       mediaFallback.classList.remove('flex');
@@ -400,6 +529,7 @@ import { SITE_CONFIG } from '../config/site';
       }
 
       applyVisibility();
+      maybeTrackCurrentPromoView();
     }
 
     function startRotation() {
@@ -409,6 +539,10 @@ import { SITE_CONFIG } from '../config/site';
       }
       if (items.length <= 1) return;
       rotateTimer = window.setInterval(() => {
+        if (!dock.isConnected) {
+          cleanup();
+          return;
+        }
         if (paused || document.hidden || minimized) return;
         currentIdx = (currentIdx + 1) % items.length;
         renderSlide();
@@ -417,16 +551,47 @@ import { SITE_CONFIG } from '../config/site';
 
     function applyPromoLinks(rawList: any) {
       if (!Array.isArray(rawList)) return;
+      rawPromoLinks = rawList;
+      const todayYmd = getVnTodayYmd();
+      const pageKey = getCurrentPromoPageKey();
       items = rawList.filter(
         (x: any) =>
           x &&
           x.enabled !== false &&
           String(x.mediaUrl || '').trim() &&
-          normalizeTargetUrl(x.targetUrl || ''),
+          normalizeTargetUrl(x.targetUrl || '') &&
+          isPromoWithinDateRange(x, todayYmd) &&
+          isPromoAllowedOnPage(x, pageKey),
       );
       currentIdx = 0;
       renderSlide();
       startRotation();
+    }
+
+    function refreshFromCurrentConfig() {
+      const liveList = (window as any).__ITSME_LIVE_CONFIG__?.promoLinks;
+      if (Array.isArray(liveList)) {
+        applyPromoLinks(liveList);
+      } else if (rawPromoLinks.length > 0) {
+        applyPromoLinks(rawPromoLinks);
+      }
+    }
+
+    dock.__itsmeRefreshPromoDock = refreshFromCurrentConfig;
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          cardInViewport = Boolean(entry.isIntersecting && entry.intersectionRatio > 0);
+          if (cardInViewport) {
+            maybeTrackCurrentPromoView();
+          }
+        },
+        { threshold: 0.1 },
+      );
+      io.observe(card);
     }
 
     minBtn.addEventListener('click', (e) => {
@@ -439,8 +604,7 @@ import { SITE_CONFIG } from '../config/site';
     bubble.addEventListener('click', () => {
       const current = items[currentIdx % Math.max(1, items.length)];
       if (current?.displayMode === 'bubble') {
-        const url = normalizeTargetUrl(current.targetUrl);
-        trackPromoClick(current);
+        const url = buildPromoGoUrl(current);
         if (url) window.open(url, '_blank', 'noopener,noreferrer');
       } else {
         minimized = false;
@@ -465,29 +629,53 @@ import { SITE_CONFIG } from '../config/site';
     card.addEventListener('mouseenter', () => { paused = true; });
     card.addEventListener('mouseleave', () => { paused = false; });
 
-    linkEl.addEventListener('click', () => {
-      trackPromoClick(items[currentIdx % Math.max(1, items.length)]);
-    });
-
     const onConfigUpdated = (ev: any) => {
+      if (!dock.isConnected) {
+        cleanup();
+        return;
+      }
       if (Array.isArray(ev?.detail?.promoLinks)) {
         applyPromoLinks(ev.detail.promoLinks);
       }
     };
-    window.addEventListener('itsme:config-updated', onConfigUpdated);
-    document.addEventListener(
-      'astro:before-swap',
-      () => {
-        window.removeEventListener('itsme:config-updated', onConfigUpdated);
-        if (rotateTimer !== null) window.clearInterval(rotateTimer);
-      },
-      { once: true },
-    );
 
-    const cached = (window as any).__ITSME_LIVE_CONFIG__;
-    if (Array.isArray(cached?.promoLinks)) {
-      applyPromoLinks(cached.promoLinks);
+    const onVisibilityChange = () => {
+      if (!dock.isConnected) {
+        cleanup();
+        return;
+      }
+      if (!document.hidden) {
+        maybeTrackCurrentPromoView();
+      }
+    };
+
+    const onAfterSwap = () => {
+      if (!dock.isConnected) {
+        cleanup();
+      }
+    };
+
+    function cleanup() {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      window.removeEventListener('itsme:config-updated', onConfigUpdated);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('astro:after-swap', onAfterSwap);
+      if (rotateTimer !== null) {
+        window.clearInterval(rotateTimer);
+        rotateTimer = null;
+      }
+      if (io) {
+        io.disconnect();
+        io = null;
+      }
     }
+
+    window.addEventListener('itsme:config-updated', onConfigUpdated);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('astro:after-swap', onAfterSwap);
+
+    refreshFromCurrentConfig();
   }
 
   setupFloatingPromoDock();

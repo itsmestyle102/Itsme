@@ -2842,7 +2842,7 @@ const catalogItems = sortGalleryNewestFirst(
 
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-rule/60 pt-4">
             <p class="text-[11px] text-muted">
-              💡 Link chỉ hiện trên Website khi đồng thời: <strong>✅ Đã tích "Hiển thị nổi"</strong> + <strong>🖼️ Có ảnh/video</strong> + <strong>🔗 Có link bán hàng đích</strong>.
+              💡 Link chỉ hiện trên Website khi đồng thời: <strong>✅ Đã tích "Hiển thị nổi"</strong> + <strong>🖼️ Có ảnh/video</strong> + <strong>🔗 Có link bán hàng đích</strong> + <strong>📅 Trong lịch &amp; đúng trang</strong>.
             </p>
             <button
               id="promo-save-btn"
@@ -3877,6 +3877,126 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
+        <!-- KHU 2B: LINK SHOPEE, TIKTOK THEO MẪU & MÃ GIẢM KOL (GÓI 19) -->
+        <div id="shop-links-admin-box" class="adm-box adm-bar-amber bg-paper-2/85 space-y-4 hidden">
+          <div class="adm-sec-bar">
+            <div>
+              <h2 class="adm-sec-bar-title">
+                🛍️ <span class="lang-vi">Link Shopee, TikTok theo mẫu</span><span class="lang-en">Shopee &amp; TikTok Links</span>
+                <AdminTooltip
+                  align="left"
+                  vi="Gắn link Shopee hoặc TikTok Shop cho từng mẫu áo để hiện nút mua nhỏ ở trang chi tiết. Có thể dán nhiều dòng cùng lúc và quản lý mã giảm giá Shopee riêng cho từng KOL."
+                  en="Attach Shopee or TikTok Shop links per design and manage KOL Shopee voucher codes with expiry reminders."
+                />
+              </h2>
+              <p class="mt-1 text-xs text-muted">
+                <span class="lang-vi">Chỉ nhận link <code>https://</code> thuộc <code>shopee.vn</code>, <code>shope.ee</code> hoặc <code>tiktok.com</code>. Bật/tắt nút hiển thị ở Tab Quy tắc.</span>
+                <span class="lang-en">Accepts only https:// links on shopee.vn, shope.ee, or tiktok.com.</span>
+              </p>
+            </div>
+            <span id="sl-links-count" class="rounded-full border border-rule bg-paper px-3 py-1 text-xs font-semibold text-ink">0 mẫu</span>
+          </div>
+
+          <!-- Bảng phụ 1: Dán nhiều dòng -->
+          <div class="adm-sub adm-bar-sky bg-paper/80 space-y-3">
+            <h3 class="adm-sec-bar adm-sec-bar-title">
+              📋 1. Dán nhanh nhiều dòng (mã + link)
+            </h3>
+            <p class="text-xs text-muted">
+              Mỗi dòng: <code>mã link [link]</code> (cách nhau bằng dấu cách, tab hoặc dấu phẩy). Hệ thống tự nhận Shopee hay TikTok theo tên miền.
+            </p>
+            <textarea
+              id="sl-bulk-input"
+              rows="4"
+              placeholder="ITSME-051 https://shopee.vn/... https://www.tiktok.com/...&#10;ITSME-052, https://shope.ee/..."
+              class="adm-input font-mono text-xs"
+            ></textarea>
+            <div id="sl-bulk-errors" class="hidden rounded-xl border border-red-500/45 bg-red-500/10 p-3 text-xs text-red-300 space-y-1"></div>
+            <div class="flex justify-end">
+              <button
+                id="sl-bulk-save-btn"
+                type="button"
+                class="cursor-pointer rounded-full bg-accent px-5 py-2 text-xs font-bold text-paper shadow hover:opacity-90 disabled:opacity-50"
+              >
+                💾 Lưu link vừa dán
+              </button>
+            </div>
+          </div>
+
+          <!-- Bảng phụ 2: Bảng link đã có -->
+          <div class="adm-sub adm-bar-indigo bg-paper/80 space-y-3">
+            <div class="adm-sec-bar">
+              <h3 class="adm-sec-bar-title">🔗 2. Bảng link đã có</h3>
+              <input
+                id="sl-links-search"
+                type="text"
+                placeholder="🔍 Tìm theo mã mẫu..."
+                class="adm-input w-full py-1.5 text-xs sm:w-60"
+              />
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-rule">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-rule bg-paper-2/70 text-[11px] text-muted">
+                  <tr>
+                    <th class="px-3 py-2 font-semibold">Mã mẫu</th>
+                    <th class="px-3 py-2 font-semibold">Shopee</th>
+                    <th class="px-3 py-2 font-semibold">TikTok Shop</th>
+                    <th class="px-3 py-2 text-right font-semibold">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="sl-links-tbody" class="divide-y divide-rule/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Bảng phụ 3: Bảng mã giảm giá theo KOL -->
+          <div class="adm-sub adm-bar-rose bg-paper/80 space-y-3">
+            <div class="adm-sec-bar">
+              <div>
+                <h3 class="adm-sec-bar-title">🎟️ 3. Mã giảm giá Shopee theo KOL</h3>
+                <p class="mt-0.5 text-[11px] text-muted">
+                  Nhắc khi còn ≤ <strong id="sl-warn-days-label" class="text-ink">7</strong> ngày hoặc đã hết hạn. Mã hết hạn tự ẩn trên web.
+                </p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-4 sm:items-end">
+              <div>
+                <label for="sl-kol-code" class="adm-label">Mã KOL</label>
+                <input id="sl-kol-code" type="text" placeholder="Vd: LINH01" class="adm-input font-mono text-xs uppercase" autocomplete="off" />
+              </div>
+              <div>
+                <label for="sl-kol-voucher" class="adm-label">Mã giảm Shopee</label>
+                <input id="sl-kol-voucher" type="text" placeholder="Vd: ITSMELINH20" class="adm-input font-mono text-xs" autocomplete="off" />
+              </div>
+              <div>
+                <label for="sl-kol-expires" class="adm-label">Ngày hết hạn</label>
+                <input id="sl-kol-expires" type="date" class="adm-input text-xs" />
+              </div>
+              <button
+                id="sl-kol-save-btn"
+                type="button"
+                class="cursor-pointer rounded-xl bg-accent px-4 py-2 text-xs font-bold text-paper shadow hover:opacity-90 disabled:opacity-50"
+              >
+                💾 Lưu mã KOL
+              </button>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-rule">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-rule bg-paper-2/70 text-[11px] text-muted">
+                  <tr>
+                    <th class="px-3 py-2 font-semibold">Mã KOL</th>
+                    <th class="px-3 py-2 font-semibold">Mã Shopee</th>
+                    <th class="px-3 py-2 font-semibold">Hết hạn</th>
+                    <th class="px-3 py-2 font-semibold">Trạng thái</th>
+                    <th class="px-3 py-2 text-right font-semibold">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="sl-kol-tbody" class="divide-y divide-rule/60"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- KHU 3: REMOTE APP PC CONTROL (WITH FULL NON-IT TOOLTIPS ON EVERY BUTTON!) -->
         <div class="adm-box adm-bar-emerald bg-paper-2/80 space-y-4">
           <div class="adm-sec-bar">
@@ -4535,6 +4655,15 @@ const catalogItems = sortGalleryNewestFirst(
   import { formatVndOrder, mountAdminOrders } from '../utils/admin-orders';
   import { formatVnRuleNumber, mountAdminRules, parseVnRuleNumber } from '../utils/admin-rules';
   import { buildPublicBizRulesForEdge } from '../utils/biz-rules';
+  import {
+    daysUntilVnExpiry,
+    isValidYmd,
+    normalizeShopKey,
+    normalizeShopLinksPayload,
+    parseShopLinksBulkText,
+    sanitizeShopLink,
+    type ShopLinksPayload,
+  } from '../utils/shop-links';
   import { isPrintPin, pinPageOf, printPageUrl, readStoredPins, readTypedPin, swapPins, type PinPage } from '../utils/pins';
   import { normalizePrintCode, parsePrintCode } from '../utils/print-code.mjs';
   import { getPrintImageCandidates } from '../utils/prints';
@@ -4719,7 +4848,7 @@ const catalogItems = sortGalleryNewestFirst(
         },
         promoLinks: (Array.isArray(state.promoLinks) ? state.promoLinks : [])
           .filter((p: any) => p && p.enabled)
-          .map(({ note, clicks, ...pub }: any) => pub),
+          .map(({ note, clicks, views, ...pub }: any) => pub),
         pinnedDesigns: Array.isArray(state.pinned?.codes) ? state.pinned.codes : [],
         demotedDesigns: Array.isArray(state.pinned?.demotedCodes) ? state.pinned.demotedCodes : [],
         adminHeartEmail: state.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com',
@@ -5130,6 +5259,7 @@ const catalogItems = sortGalleryNewestFirst(
       renderSubPics();
       renderCatSelectedCodesPreview();
       renderCatPickerGrid();
+      renderShopLinksAdmin();
       updateUtmPreview();
     }
 
@@ -8801,12 +8931,61 @@ const catalogItems = sortGalleryNewestFirst(
       return clean;
     }
 
+    const PROMO_PAGE_OPTIONS: Array<{ key: string; label: string }> = [
+      { key: 'home', label: 'Trang chủ' },
+      { key: 'design', label: 'Xem mẫu' },
+      { key: 'studio', label: 'Tự thiết kế' },
+      { key: 'other', label: 'Trang khác' },
+    ];
+
+    function getPromoVnTodayYmd(): string {
+      return new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+    }
+
+    function getPromoScheduleStatus(
+      startDate: string,
+      endDate: string,
+      todayYmd = getPromoVnTodayYmd(),
+    ): 'invalid' | 'upcoming' | 'expired' | 'active' {
+      const s = String(startDate || '').trim();
+      const e = String(endDate || '').trim();
+      if (s && e && e < s) return 'invalid';
+      if (s && todayYmd < s) return 'upcoming';
+      if (e && todayYmd > e) return 'expired';
+      return 'active';
+    }
+
+    function formatPromoCtr(clicks: number, views: number): string {
+      if (!Number.isFinite(views) || views <= 0) return '—';
+      const pct = (Math.max(0, clicks) / views) * 100;
+      const rounded = Math.round(pct * 10) / 10;
+      return `${rounded}%`;
+    }
+
+    function formatPromoPagesSummary(pagesRaw: string): string {
+      const parts = String(pagesRaw || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (parts.length === 0) return 'Mọi trang';
+      const labels = PROMO_PAGE_OPTIONS.filter((o) => parts.includes(o.key)).map((o) => o.label);
+      return labels.length > 0 ? labels.join(', ') : 'Mọi trang';
+    }
+
     function collectPromoRowsFromDom() {
       const items: any[] = [];
       document.querySelectorAll<HTMLElement>('#promo-links-list .promo-row').forEach((row) => {
         const mediaType = (row.querySelector('[data-pr-type]') as HTMLSelectElement)?.value || 'image';
         const rawMedia = (row.querySelector('[data-pr-media]') as HTMLInputElement)?.value || '';
         const rawTarget = (row.querySelector('[data-pr-target]') as HTMLInputElement)?.value || '';
+        const startDate = ((row.querySelector('[data-pr-start-date]') as HTMLInputElement)?.value || '').trim();
+        const endDate = ((row.querySelector('[data-pr-end-date]') as HTMLInputElement)?.value || '').trim();
+        const checkedPages: string[] = [];
+        row.querySelectorAll<HTMLInputElement>('[data-pr-page]').forEach((cb) => {
+          if (cb.checked && cb.dataset.prPage) checkedPages.push(cb.dataset.prPage);
+        });
+        const kindRaw = ((row.querySelector('[data-pr-kind]') as HTMLSelectElement)?.value || 'partner').trim().toLowerCase();
+        const kind = kindRaw === 'shop' ? 'shop' : 'partner';
         items.push({
           id: row.dataset.promoId || '',
           enabled: (row.querySelector('[data-pr-enabled]') as HTMLInputElement)?.checked || false,
@@ -8819,7 +8998,12 @@ const catalogItems = sortGalleryNewestFirst(
           displayMode: (row.querySelector('[data-pr-mode]') as HTMLSelectElement)?.value || 'window',
           position: (row.querySelector('[data-pr-position]') as HTMLSelectElement)?.value === 'right' ? 'right' : 'left',
           clicks: Number(row.dataset.promoClicks || 0),
+          views: Number(row.dataset.promoViews || 0),
           note: ((row.querySelector('[data-pr-note]') as HTMLInputElement)?.value || '').trim(),
+          startDate,
+          endDate,
+          pages: checkedPages.join(','),
+          kind,
         });
       });
       return items;
@@ -8840,7 +9024,14 @@ const catalogItems = sortGalleryNewestFirst(
       const meta = document.getElementById('promo-preview-meta');
       if (!box) return;
       const items = collectPromoRowsFromDom();
-      const liveReady = items.filter((p) => p.enabled && p.mediaUrl && p.targetUrl);
+      const todayYmd = getPromoVnTodayYmd();
+      const liveReady = items.filter(
+        (p) =>
+          p.enabled &&
+          p.mediaUrl &&
+          p.targetUrl &&
+          getPromoScheduleStatus(p.startDate, p.endDate, todayYmd) === 'active',
+      );
       const previewItem = liveReady[0] || items[0] || null;
 
       if (meta) {
@@ -8849,7 +9040,7 @@ const catalogItems = sortGalleryNewestFirst(
           meta.textContent = `🟢 Đang có ${liveReady.length} khung sẵn sàng hiển thị nổi trên Website (xoay vòng mỗi 7,5s)`;
         } else if (items.length > 0) {
           meta.className = 'text-[11px] font-medium text-amber-300';
-          meta.textContent = '⚠️ Chưa có thẻ nào đủ điều kiện hiện trên Web (cần bật Hiển thị nổi + có Ảnh/Video + có Link bán hàng)';
+          meta.textContent = '⚠️ Chưa có thẻ nào đang chạy (cần bật Hiển thị nổi + Ảnh/Video + Link đích + trong lịch)';
         } else {
           meta.className = 'text-[11px] text-muted';
           meta.textContent = 'Chưa có link quảng bá nào — bấm "📤 Tải ảnh/video từ máy" hoặc "+ Thêm link mới"!';
@@ -8864,6 +9055,14 @@ const catalogItems = sortGalleryNewestFirst(
       const isVid = previewItem.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(previewItem.mediaUrl || '');
       const posText = previewItem.position === 'right' ? 'Góc phải màn hình' : 'Góc trái màn hình';
       const modeText = previewItem.displayMode === 'bubble' ? 'Thu gọn thành Bong bóng Ưu đãi' : 'Khung cửa sổ mini (PC) • Bong bóng gọn (Mobile)';
+      const kindText = previewItem.kind === 'shop' ? 'Của shop' : 'Đối tác';
+      const partnerPillText = previewItem.partner ? `${kindText} • ${previewItem.partner}` : kindText;
+      const schedLabel =
+        previewItem.startDate || previewItem.endDate
+          ? `${previewItem.startDate || 'Ngay lập tức'} → ${previewItem.endDate || 'Không giới hạn'}`
+          : 'Không giới hạn ngày';
+      const pagesLabel = formatPromoPagesSummary(previewItem.pages);
+      const ctrLabel = formatPromoCtr(Number(previewItem.clicks || 0), Number(previewItem.views || 0));
       const mediaPreview = previewItem.mediaUrl
         ? isVid
           ? `<video src="${esc(previewItem.mediaUrl)}" muted loop autoplay playsinline class="h-full w-full object-cover"></video>`
@@ -8879,7 +9078,7 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="relative aspect-[4/4.3] w-full overflow-hidden bg-paper-2">
             ${mediaPreview}
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/80 to-transparent"></div>
-            ${previewItem.partner ? `<span class="absolute bottom-1.5 left-2 max-w-[88%] truncate rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">${esc(previewItem.partner)}</span>` : ''}
+            <span class="absolute bottom-1.5 left-2 max-w-[88%] truncate rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">${esc(partnerPillText)}</span>
           </div>
           <div class="p-2.5">
             <p class="line-clamp-2 text-[11.5px] font-semibold leading-snug text-ink">${esc(previewItem.title || 'Tiêu đề sản phẩm nổi bật')}</p>
@@ -8889,11 +9088,13 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
           </div>
         </div>
-        <div class="min-w-[220px] flex-1 space-y-1.5 text-xs text-muted">
+        <div class="min-w-0 flex-1 space-y-1.5 text-xs text-muted">
           <p class="font-semibold text-ink">📍 Vị trí &amp; Kiểu hiển thị đang chọn:</p>
           <p>• <strong class="text-accent">${posText}</strong> — ${modeText}</p>
+          <p>• Loại thẻ: <strong class="text-ink">${esc(kindText)}</strong> • Trang: <strong class="text-ink">${esc(pagesLabel)}</strong></p>
+          <p>• Lịch chạy: <strong class="text-ink">${esc(schedLabel)}</strong></p>
           <p>• Đích mở khi khách bấm: <code class="break-all text-[11px] text-ink">${esc(previewItem.targetUrl || '(Chưa dán Link Shopee / TikTok / KOL)')}</code></p>
-          <p>• Bộ đếm click thật: <strong class="text-amber-300">👆 ${esc(previewItem.clicks || 0)} lượt</strong> (cộng tự động cả chế độ Khung cửa sổ &amp; Bong bóng).</p>
+          <p>• Hiệu quả: <strong class="text-sky-300">👁️ ${esc(previewItem.views || 0)} hiện</strong> · <strong class="text-amber-300">👆 ${esc(previewItem.clicks || 0)} bấm</strong> · <strong class="text-emerald-300">📊 ${esc(ctrLabel)}</strong></p>
         </div>
       `;
     }
@@ -8978,9 +9179,25 @@ const catalogItems = sortGalleryNewestFirst(
       const mediaType = (card.querySelector('[data-pr-type]') as HTMLSelectElement)?.value || 'image';
       const mediaUrl = normalizePromoMediaUrl((card.querySelector('[data-pr-media]') as HTMLInputElement)?.value || '', mediaType);
       const targetUrl = normalizePromoTargetUrl((card.querySelector('[data-pr-target]') as HTMLInputElement)?.value || '');
+      const startDate = ((card.querySelector('[data-pr-start-date]') as HTMLInputElement)?.value || '').trim();
+      const endDate = ((card.querySelector('[data-pr-end-date]') as HTMLInputElement)?.value || '').trim();
+      const sched = getPromoScheduleStatus(startDate, endDate);
       const badgeEl = card.querySelector('[data-pr-ready-badge]') as HTMLElement | null;
+      const schedBadgeEl = card.querySelector('[data-pr-sched-badge]') as HTMLElement | null;
+      const pagesHintEl = card.querySelector('[data-pr-pages-hint]') as HTMLElement | null;
       const thumbWrap = card.querySelector('[data-pr-thumb-wrap]') as HTMLElement | null;
 
+      if (pagesHintEl) {
+        const checkedCount = Array.from(card.querySelectorAll<HTMLInputElement>('[data-pr-page]')).filter(
+          (cb) => cb.checked,
+        ).length;
+        pagesHintEl.textContent =
+          checkedCount === 0
+            ? '(đang chọn: mọi trang)'
+            : `(chỉ hiện ở ${checkedCount} trang đã tích)`;
+      }
+
+      const readyHasSched = enabled && Boolean(mediaUrl) && Boolean(targetUrl);
       if (badgeEl) {
         if (!enabled) {
           badgeEl.className = 'rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10.5px] font-medium text-muted';
@@ -8991,9 +9208,36 @@ const catalogItems = sortGalleryNewestFirst(
         } else if (!targetUrl) {
           badgeEl.className = 'rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-rose-300';
           badgeEl.textContent = '⚠️ Thiếu Link Shopee / KOL đích';
+        } else if (sched === 'invalid') {
+          badgeEl.className = 'rounded-full border border-red-500/60 bg-red-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-red-300';
+          badgeEl.textContent = '⚠️ Ngày cuối trước ngày đầu';
+        } else if (sched === 'upcoming') {
+          badgeEl.className = 'rounded-full border border-sky-400/50 bg-sky-400/15 px-2 py-0.5 text-[10.5px] font-semibold text-sky-300';
+          badgeEl.textContent = '⏳ Chưa tới ngày';
+        } else if (sched === 'expired') {
+          badgeEl.className = 'rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-rose-300';
+          badgeEl.textContent = '⌛ Đã hết hạn';
         } else {
           badgeEl.className = 'rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-300';
           badgeEl.textContent = '🟢 Đủ điều kiện hiện trên Web';
+        }
+      }
+
+      if (schedBadgeEl) {
+        if (!readyHasSched && sched === 'invalid') {
+          schedBadgeEl.className = 'rounded-full border border-red-500/60 bg-red-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-red-300';
+          schedBadgeEl.textContent = '⚠️ Ngày cuối trước ngày đầu';
+          schedBadgeEl.classList.remove('hidden');
+        } else if (!readyHasSched && sched === 'upcoming') {
+          schedBadgeEl.className = 'rounded-full border border-sky-400/50 bg-sky-400/15 px-2 py-0.5 text-[10.5px] font-semibold text-sky-300';
+          schedBadgeEl.textContent = '⏳ Chưa tới ngày';
+          schedBadgeEl.classList.remove('hidden');
+        } else if (!readyHasSched && sched === 'expired') {
+          schedBadgeEl.className = 'rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-rose-300';
+          schedBadgeEl.textContent = '⌛ Đã hết hạn';
+          schedBadgeEl.classList.remove('hidden');
+        } else {
+          schedBadgeEl.classList.add('hidden');
         }
       }
 
@@ -9023,13 +9267,36 @@ const catalogItems = sortGalleryNewestFirst(
         displayMode: 'window',
         position: 'left',
         clicks: 0,
+        views: 0,
         note: '',
+        startDate: '',
+        endDate: '',
+        pages: '',
+        kind: 'partner',
       };
 
+      const clicksNum = Math.max(0, Number(p.clicks || 0) || 0);
+      const viewsNum = Math.max(0, Number(p.views || 0) || 0);
+      const ctrText = formatPromoCtr(clicksNum, viewsNum);
+      const startDateVal = /^\d{4}-\d{2}-\d{2}$/.test(String(p.startDate || '').trim())
+        ? String(p.startDate).trim()
+        : '';
+      const endDateVal = /^\d{4}-\d{2}-\d{2}$/.test(String(p.endDate || '').trim())
+        ? String(p.endDate).trim()
+        : '';
+      const selectedPages = new Set(
+        String(Array.isArray(p.pages) ? p.pages.join(',') : p.pages || '')
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean),
+      );
+      const kindVal = String(p.kind || '').trim().toLowerCase() === 'shop' ? 'shop' : 'partner';
+
       const card = document.createElement('div');
-      card.className = 'promo-row rounded-xl border border-rule bg-paper p-3.5 space-y-3';
+      card.className = 'promo-row rounded-xl border border-rule bg-paper p-3 sm:p-3.5 space-y-3';
       card.dataset.promoId = p.id || '';
-      card.dataset.promoClicks = String(p.clicks || 0);
+      card.dataset.promoClicks = String(clicksNum);
+      card.dataset.promoViews = String(viewsNum);
 
       const isVid = p.mediaType === 'video';
       const isRight = p.position === 'right';
@@ -9037,23 +9304,28 @@ const catalogItems = sortGalleryNewestFirst(
         `<span title="${esc(text)}" class="ml-1 inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-accent/50 bg-accent/10 text-[9px] font-bold text-accent">?</span>`;
 
       card.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/60 pb-2.5">
-          <div class="flex items-center gap-2.5">
-            <div data-pr-thumb-wrap></div>
-            <div>
+        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-rule/60 pb-2.5">
+          <div class="flex min-w-0 flex-1 items-start gap-2.5">
+            <div data-pr-thumb-wrap class="shrink-0"></div>
+            <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
                   <input type="checkbox" data-pr-enabled class="h-3.5 w-3.5 accent-cyan-400" ${p.enabled ? 'checked' : ''} />
                   <span>Hiển thị nổi</span>
                 </label>
                 <span data-pr-ready-badge class="rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10.5px] font-medium text-muted">...</span>
-                <span class="rounded-full bg-amber-400/15 border border-amber-400/40 px-2 py-0.5 text-[11px] font-bold text-amber-300">👆 ${esc(p.clicks || 0)} click</span>
+                <span data-pr-sched-badge class="hidden rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10.5px] font-semibold"></span>
                 ${p.id ? `<span class="font-mono text-[10px] text-muted">${esc(p.id)}</span>` : ''}
               </div>
-              <p class="mt-1 text-[11px] text-muted">${esc(p.note || 'Khung ảnh/video nổi góc website — tự đếm click thật')}</p>
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span class="rounded-full border border-sky-400/40 bg-sky-400/12 px-2 py-0.5 text-[11px] font-semibold text-sky-300">👁️ Hiện: ${esc(viewsNum)}</span>
+                <span class="rounded-full border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">👆 Bấm: ${esc(clicksNum)}</span>
+                <span class="rounded-full border border-emerald-400/40 bg-emerald-400/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">📊 Tỷ lệ: ${esc(ctrText)}</span>
+              </div>
+              <p class="mt-1 text-[11px] text-muted">${esc(p.note || 'Khung ảnh/video nổi góc website — tự đếm lượt hiện & lượt bấm thật')}</p>
             </div>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex shrink-0 items-center gap-1.5">
             <button type="button" data-pr-upload-btn title="Tải ảnh hoặc video ngắn (<6MB) từ máy để điền tự động vào thẻ này" class="cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-400/25">📤 Tải ảnh/video</button>
             <input type="file" data-pr-file-input accept="image/*,video/mp4,video/webm" class="hidden" />
             <button type="button" data-pr-del class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-500/20">Xóa</button>
@@ -9105,8 +9377,38 @@ const catalogItems = sortGalleryNewestFirst(
             </select>
           </div>
           <div>
+            <label class="adm-label">Loại thẻ ${tipIcon('Nhãn nhỏ hiện trên ảnh: Của shop (sản phẩm/ưu đãi ITSME) hoặc Đối tác (link KOL / Affiliate).')}</label>
+            <select data-pr-kind class="adm-input text-xs">
+              <option value="partner" ${kindVal !== 'shop' ? 'selected' : ''}>🤝 Đối tác</option>
+              <option value="shop" ${kindVal === 'shop' ? 'selected' : ''}>🏪 Của shop</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="adm-label">Từ ngày ${tipIcon('Ngày bắt đầu hiện thẻ (giờ Việt Nam). Để trống = hiện ngay không giới hạn.')}</label>
+            <input type="date" data-pr-start-date class="adm-input text-xs" value="${esc(startDateVal)}" />
+          </div>
+          <div>
+            <label class="adm-label">Đến ngày ${tipIcon('Ngày cuối cùng hiện thẻ (tính cả ngày này theo giờ Việt Nam). Để trống = không hết hạn.')}</label>
+            <input type="date" data-pr-end-date class="adm-input text-xs" value="${esc(endDateVal)}" />
+          </div>
+          <div class="md:col-span-2">
             <label class="adm-label">Ghi chú nội bộ ${tipIcon('Chỉ hiển thị cho chủ shop xem (vd: Hợp đồng KOL chạy đến 30/12), không hiện ra ngoài cho khách.')}</label>
             <input type="text" data-pr-note class="adm-input text-xs" placeholder="Vd: Ghim cố định tháng 12" value="${esc(p.note)}" />
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="adm-label">Trang hiển thị <span data-pr-pages-hint class="font-normal text-muted">(đang chọn: mọi trang)</span> ${tipIcon('Bỏ trống cả 4 ô = hiện trên mọi trang. Chỉ tích các trang bạn muốn thẻ này xuất hiện.')}</label>
+            <div class="flex flex-wrap gap-2 pt-0.5">
+              ${PROMO_PAGE_OPTIONS.map(
+                (opt) => `
+                  <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink">
+                    <input type="checkbox" data-pr-page="${opt.key}" class="h-3.5 w-3.5 accent-cyan-400" ${selectedPages.has(opt.key) ? 'checked' : ''} />
+                    <span>${opt.label}</span>
+                  </label>
+                `,
+              ).join('')}
+            </div>
           </div>
         </div>
       `;
@@ -10271,7 +10573,12 @@ const catalogItems = sortGalleryNewestFirst(
           displayMode: 'window',
           position: 'left',
           clicks: 0,
+          views: 0,
           note: 'Tải trực tiếp từ /admin',
+          startDate: '',
+          endDate: '',
+          pages: '',
+          kind: 'partner',
         });
         toast('✅ Đã tải ảnh/video xong! Hãy dán Link bán hàng Shopee / TikTok / KOL rồi bấm 💾 Lưu tất cả.');
       } catch (err: any) {
@@ -10318,9 +10625,19 @@ const catalogItems = sortGalleryNewestFirst(
 
     document.getElementById('promo-save-btn')?.addEventListener('click', async () => {
       const btn = document.getElementById('promo-save-btn') as HTMLButtonElement;
+      const items = collectPromoRowsFromDom();
+      const badDateItem = items.find(
+        (p) => p.startDate && p.endDate && p.endDate < p.startDate,
+      );
+      if (badDateItem) {
+        const label = badDateItem.title || badDateItem.id || 'một thẻ';
+        toast(
+          `❌ Thẻ "${label}" có Ngày kết thúc (${badDateItem.endDate}) trước Ngày bắt đầu (${badDateItem.startDate}) — hãy sửa lại trước khi lưu!`,
+        );
+        return;
+      }
       btn.disabled = true;
       try {
-        const items = collectPromoRowsFromDom();
         const incompleteEnabled = items.filter((p) => p.enabled && (!p.mediaUrl || !p.targetUrl));
         const res = await apiPost({ action: 'adminSavePromoLinks', items });
         state.promoLinks = res.promoLinks;
@@ -12670,6 +12987,403 @@ const catalogItems = sortGalleryNewestFirst(
         toast(`❌ ${err.message}`);
       } finally {
         btn.disabled = false;
+      }
+    });
+
+    // ==================== LINK SHOPEE, TIKTOK THEO MẪU & MÃ GIẢM KOL (GÓI 19) ====================
+    let slEditingCode = '';
+
+    function getShopLinksState(): ShopLinksPayload | null {
+      if (!state || !state.shopLinks || typeof state.shopLinks !== 'object') return null;
+      return normalizeShopLinksPayload(state.shopLinks);
+    }
+
+    function renderShopLinksTable() {
+      const tbody = document.getElementById('sl-links-tbody');
+      const countEl = document.getElementById('sl-links-count');
+      if (!tbody) return;
+      const data = getShopLinksState();
+      if (!data) {
+        tbody.innerHTML = '';
+        if (countEl) countEl.textContent = '0 mẫu';
+        return;
+      }
+
+      const entries = Object.entries(data.links).sort((a, b) => a[0].localeCompare(b[0]));
+      if (countEl) countEl.textContent = `${entries.length} mẫu`;
+
+      const q = ((document.getElementById('sl-links-search') as HTMLInputElement | null)?.value || '')
+        .trim()
+        .toUpperCase();
+      const filtered = q ? entries.filter(([code]) => code.includes(q)) : entries;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="px-3 py-4 text-center text-xs italic text-muted">${
+          entries.length === 0 ? 'Chưa có link sản phẩm nào.' : 'Không tìm thấy mã mẫu khớp.'
+        }</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map(([code, item]) => {
+          const shopee = item.shopee || '';
+          const tiktok = item.tiktok || '';
+          if (slEditingCode === code) {
+            return `
+              <tr class="bg-paper-2/50">
+                <td class="px-3 py-2 font-mono font-bold text-ink whitespace-nowrap">${esc(code)}</td>
+                <td class="px-3 py-2">
+                  <input type="url" data-sl-edit-shopee="${esc(code)}" value="${esc(shopee)}" placeholder="https://shopee.vn/..." class="adm-input py-1 font-mono text-[11px]" />
+                </td>
+                <td class="px-3 py-2">
+                  <input type="url" data-sl-edit-tiktok="${esc(code)}" value="${esc(tiktok)}" placeholder="https://www.tiktok.com/..." class="adm-input py-1 font-mono text-[11px]" />
+                </td>
+                <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                  <button type="button" data-sl-save="${esc(code)}" class="cursor-pointer rounded-lg bg-accent px-2.5 py-1 text-[11px] font-bold text-paper hover:opacity-90">Lưu</button>
+                  <button type="button" data-sl-cancel="1" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-muted hover:text-ink">Hủy</button>
+                </td>
+              </tr>
+            `;
+          }
+          const shopeeCell = shopee
+            ? `<a href="${esc(shopee)}" target="_blank" rel="noopener noreferrer" class="block max-w-[220px] truncate text-[#ee4d2d] hover:underline" title="${esc(shopee)}">${esc(shopee)}</a>`
+            : '<span class="text-muted/60">—</span>';
+          const tiktokCell = tiktok
+            ? `<a href="${esc(tiktok)}" target="_blank" rel="noopener noreferrer" class="block max-w-[220px] truncate text-sky-400 hover:underline" title="${esc(tiktok)}">${esc(tiktok)}</a>`
+            : '<span class="text-muted/60">—</span>';
+          return `
+            <tr class="hover:bg-paper-2/40">
+              <td class="px-3 py-2 font-mono font-semibold text-ink whitespace-nowrap">${esc(code)}</td>
+              <td class="px-3 py-2">${shopeeCell}</td>
+              <td class="px-3 py-2">${tiktokCell}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                <button type="button" data-sl-edit="${esc(code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
+                <button type="button" data-sl-del="${esc(code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/20">Bỏ</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderShopKolTable() {
+      const tbody = document.getElementById('sl-kol-tbody');
+      const warnLabel = document.getElementById('sl-warn-days-label');
+      const warnDays = Math.max(0, Math.round(readAdminBizRuleNumber('market.warnDays') ?? 7));
+      if (warnLabel) warnLabel.textContent = String(warnDays);
+      if (!tbody) return;
+
+      const data = getShopLinksState();
+      if (!data) {
+        tbody.innerHTML = '';
+        return;
+      }
+
+      const entries = Object.entries(data.kol).sort((a, b) => {
+        const da = daysUntilVnExpiry(a[1].expires);
+        const db = daysUntilVnExpiry(b[1].expires);
+        const na = da === null ? 999999 : da;
+        const nb = db === null ? 999999 : db;
+        if (na !== nb) return na - nb;
+        return a[0].localeCompare(b[0]);
+      });
+
+      if (entries.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-4 text-center text-xs italic text-muted">Chưa có mã giảm giá KOL nào.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = entries
+        .map(([code, item]) => {
+          const days = daysUntilVnExpiry(item.expires);
+          let badge = '<span class="inline-flex rounded-full border border-rule bg-paper-2 px-2 py-0.5 text-[10px] text-muted">Chưa rõ hạn</span>';
+          if (days !== null) {
+            if (days < 0) {
+              badge = '<span class="inline-flex rounded-full border border-red-500/50 bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold text-red-300">⛔ Đã hết hạn</span>';
+            } else if (days === 0) {
+              badge = '<span class="inline-flex rounded-full border border-amber-400/60 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">⚠️ Hết hạn hôm nay</span>';
+            } else if (days <= warnDays) {
+              badge = `<span class="inline-flex rounded-full border border-amber-400/60 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">⚠️ Còn ${days} ngày</span>`;
+            } else {
+              badge = `<span class="inline-flex rounded-full border border-emerald-500/45 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-300">✓ Còn ${days} ngày</span>`;
+            }
+          }
+          return `
+            <tr class="hover:bg-paper-2/40">
+              <td class="px-3 py-2 font-mono font-semibold text-ink whitespace-nowrap">${esc(code)}</td>
+              <td class="px-3 py-2 font-mono font-bold text-[#ee4d2d] whitespace-nowrap">${esc(item.voucher)}</td>
+              <td class="px-3 py-2 font-mono text-muted whitespace-nowrap">${esc(item.expires || '—')}</td>
+              <td class="px-3 py-2 whitespace-nowrap">${badge}</td>
+              <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                <button type="button" data-sl-kol-edit="${esc(code)}" class="cursor-pointer rounded-lg border border-rule bg-paper px-2.5 py-1 text-[11px] text-ink hover:border-accent">Sửa</button>
+                <button type="button" data-sl-kol-del="${esc(code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/20">Bỏ</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderShopLinksAdmin() {
+      const box = document.getElementById('shop-links-admin-box');
+      if (!box) return;
+      const hasShopLinks = Boolean(state && state.shopLinks && typeof state.shopLinks === 'object');
+      box.classList.toggle('hidden', !hasShopLinks);
+      if (!hasShopLinks) return;
+      renderShopLinksTable();
+      renderShopKolTable();
+    }
+
+    function renderBulkShopLinkErrors(errors: Array<{ lineNo: number; message: string }>) {
+      const box = document.getElementById('sl-bulk-errors');
+      if (!box) return;
+      if (errors.length === 0) {
+        box.replaceChildren();
+        box.classList.add('hidden');
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      const title = document.createElement('p');
+      title.className = 'font-semibold';
+      title.textContent = `⚠️ Có ${errors.length} dòng chưa đúng định dạng (đã bỏ qua):`;
+      frag.appendChild(title);
+      for (const err of errors) {
+        const p = document.createElement('p');
+        p.textContent = `• Dòng ${err.lineNo}: ${err.message}`;
+        frag.appendChild(p);
+      }
+      box.replaceChildren(frag);
+      box.classList.remove('hidden');
+    }
+
+    async function saveShopLinksDelta(payload: {
+      links?: Array<{ code: string; shopee: string; tiktok: string }>;
+      removeLinks?: string[];
+      kol?: Array<{ code: string; voucher: string; expires: string }>;
+      removeKol?: string[];
+    }) {
+      const res = await apiPost({
+        action: 'adminSaveShopLinks',
+        data: {
+          links: payload.links || [],
+          removeLinks: payload.removeLinks || [],
+          kol: payload.kol || [],
+          removeKol: payload.removeKol || [],
+        },
+      });
+      if (res?.shopLinks && typeof res.shopLinks === 'object') {
+        state.shopLinks = res.shopLinks;
+      }
+      saveAdminStateCache(state);
+      renderShopLinksAdmin();
+      if (res?.edgePublished === false) {
+        window.setTimeout(() => toast('⚠️ Đã lưu vào Sheet nhưng chưa đưa được lên web khách. Bấm Lưu lại sau ít phút.'), 2500);
+      }
+      return res;
+    }
+
+    document.getElementById('sl-links-search')?.addEventListener('input', () => renderShopLinksTable());
+
+    document.getElementById('sl-bulk-save-btn')?.addEventListener('click', async () => {
+      const ta = document.getElementById('sl-bulk-input') as HTMLTextAreaElement | null;
+      const btn = document.getElementById('sl-bulk-save-btn') as HTMLButtonElement | null;
+      if (!ta || !btn) return;
+
+      const parsed = parseShopLinksBulkText(ta.value);
+      renderBulkShopLinkErrors(parsed.errors);
+
+      if (parsed.entries.length === 0) {
+        toast(
+          parsed.errors.length > 0
+            ? '⚠️ Không có dòng hợp lệ để lưu. Kiểm tra lại các dòng báo lỗi.'
+            : '⚠️ Hãy dán ít nhất 1 dòng gồm mã mẫu và link Shopee/TikTok.',
+        );
+        return;
+      }
+
+      const curMap = getShopLinksState()?.links || {};
+      const toSend: Array<{ code: string; shopee: string; tiktok: string }> = [];
+      for (const entry of parsed.entries) {
+        const cur = curMap[entry.code] || {};
+        const nextShopee = entry.shopee ?? cur.shopee ?? '';
+        const nextTiktok = entry.tiktok ?? cur.tiktok ?? '';
+        if (nextShopee !== (cur.shopee || '') || nextTiktok !== (cur.tiktok || '')) {
+          toSend.push({ code: entry.code, shopee: nextShopee, tiktok: nextTiktok });
+        }
+      }
+
+      if (toSend.length === 0) {
+        toast(
+          parsed.errors.length > 0
+            ? `ℹ️ Các dòng hợp lệ đã trùng dữ liệu hiện có • ⚠️ ${parsed.errors.length} dòng sai.`
+            : 'ℹ️ Các dòng vừa dán đã giống dữ liệu hiện có.',
+        );
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        await saveShopLinksDelta({ links: toSend });
+        if (parsed.errors.length === 0) {
+          ta.value = '';
+          toast(`✅ Đã lưu link cho ${toSend.length} mẫu!`);
+        } else {
+          toast(`✅ Đã lưu ${toSend.length} mẫu hợp lệ • ⚠️ ${parsed.errors.length} dòng sai chưa lưu.`);
+        }
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Không lưu được link.'}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('sl-links-tbody')?.addEventListener('click', async (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!btn) return;
+      const editCode = btn.dataset.slEdit;
+      const cancelFlag = btn.dataset.slCancel;
+      const saveCode = btn.dataset.slSave;
+      const delCode = btn.dataset.slDel;
+
+      if (editCode) {
+        slEditingCode = editCode;
+        renderShopLinksTable();
+        return;
+      }
+      if (cancelFlag) {
+        slEditingCode = '';
+        renderShopLinksTable();
+        return;
+      }
+      if (saveCode) {
+        const shopeeInp = document.querySelector<HTMLInputElement>(`[data-sl-edit-shopee="${CSS.escape(saveCode)}"]`);
+        const tiktokInp = document.querySelector<HTMLInputElement>(`[data-sl-edit-tiktok="${CSS.escape(saveCode)}"]`);
+        const rawShopee = (shopeeInp?.value || '').trim();
+        const rawTiktok = (tiktokInp?.value || '').trim();
+        const shopee = rawShopee ? sanitizeShopLink(rawShopee, 'shopee') : '';
+        const tiktok = rawTiktok ? sanitizeShopLink(rawTiktok, 'tiktok') : '';
+
+        if (rawShopee && !shopee) {
+          toast('⚠️ Link Shopee phải bắt đầu bằng https:// và thuộc shopee.vn hoặc shope.ee.');
+          return;
+        }
+        if (rawTiktok && !tiktok) {
+          toast('⚠️ Link TikTok phải bắt đầu bằng https:// và thuộc tiktok.com.');
+          return;
+        }
+        if (!shopee && !tiktok) {
+          if (!window.confirm(`Cả 2 link đều trống — bỏ mẫu ${saveCode} khỏi danh sách?`)) return;
+          btn.disabled = true;
+          try {
+            slEditingCode = '';
+            await saveShopLinksDelta({ removeLinks: [saveCode] });
+            toast(`✅ Đã bỏ link mẫu ${saveCode}.`);
+          } catch (err: any) {
+            toast(`❌ ${err?.message || 'Không bỏ được link.'}`);
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          slEditingCode = '';
+          await saveShopLinksDelta({ links: [{ code: saveCode, shopee, tiktok }] });
+          toast(`✅ Đã cập nhật link mẫu ${saveCode}.`);
+        } catch (err: any) {
+          toast(`❌ ${err?.message || 'Không lưu được link.'}`);
+        } finally {
+          btn.disabled = false;
+        }
+        return;
+      }
+      if (delCode) {
+        if (!window.confirm(`Bỏ toàn bộ link Shopee / TikTok của mẫu ${delCode}?`)) return;
+        btn.disabled = true;
+        try {
+          if (slEditingCode === delCode) slEditingCode = '';
+          await saveShopLinksDelta({ removeLinks: [delCode] });
+          toast(`✅ Đã bỏ link mẫu ${delCode}.`);
+        } catch (err: any) {
+          toast(`❌ ${err?.message || 'Không bỏ được link.'}`);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+    });
+
+    document.getElementById('sl-kol-save-btn')?.addEventListener('click', async () => {
+      const codeInp = document.getElementById('sl-kol-code') as HTMLInputElement | null;
+      const voucherInp = document.getElementById('sl-kol-voucher') as HTMLInputElement | null;
+      const expiresInp = document.getElementById('sl-kol-expires') as HTMLInputElement | null;
+      const btn = document.getElementById('sl-kol-save-btn') as HTMLButtonElement | null;
+      if (!codeInp || !voucherInp || !expiresInp || !btn) return;
+
+      const code = normalizeShopKey(codeInp.value);
+      const voucher = voucherInp.value.trim();
+      const expires = expiresInp.value.trim();
+
+      if (!code) {
+        toast('⚠️ Vui lòng nhập mã KOL.');
+        codeInp.focus();
+        return;
+      }
+      if (!voucher) {
+        toast('⚠️ Vui lòng nhập mã giảm giá Shopee.');
+        voucherInp.focus();
+        return;
+      }
+      if (!isValidYmd(expires)) {
+        toast('⚠️ Vui lòng chọn ngày hết hạn hợp lệ.');
+        expiresInp.focus();
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        await saveShopLinksDelta({ kol: [{ code, voucher, expires }] });
+        codeInp.value = '';
+        voucherInp.value = '';
+        expiresInp.value = '';
+        toast(`✅ Đã lưu mã giảm Shopee cho KOL ${code}.`);
+      } catch (err: any) {
+        toast(`❌ ${err?.message || 'Không lưu được mã KOL.'}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('sl-kol-tbody')?.addEventListener('click', async (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!btn) return;
+      const editCode = btn.dataset.slKolEdit;
+      const delCode = btn.dataset.slKolDel;
+
+      if (editCode) {
+        const entry = getShopLinksState()?.kol?.[editCode];
+        const codeInp = document.getElementById('sl-kol-code') as HTMLInputElement | null;
+        const voucherInp = document.getElementById('sl-kol-voucher') as HTMLInputElement | null;
+        const expiresInp = document.getElementById('sl-kol-expires') as HTMLInputElement | null;
+        if (codeInp) codeInp.value = editCode;
+        if (voucherInp) {
+          voucherInp.value = entry?.voucher || '';
+          voucherInp.focus();
+        }
+        if (expiresInp) expiresInp.value = entry?.expires || '';
+        return;
+      }
+      if (delCode) {
+        if (!window.confirm(`Bỏ mã giảm Shopee của KOL ${delCode}?`)) return;
+        btn.disabled = true;
+        try {
+          await saveShopLinksDelta({ removeKol: [delCode] });
+          toast(`✅ Đã bỏ mã giảm của KOL ${delCode}.`);
+        } catch (err: any) {
+          toast(`❌ ${err?.message || 'Không bỏ được mã KOL.'}`);
+        } finally {
+          btn.disabled = false;
+        }
       }
     });
 

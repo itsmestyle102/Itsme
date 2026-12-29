@@ -348,6 +348,8 @@ const productSchema = {
               <span class="lang-en relative z-10">Order this design <span class="whitespace-nowrap">on Zalo (<span data-zalo-phone class="zalo-number-anim font-bold">{SITE_CONFIG.zaloPhone}</span>)</span></span>
             </button>
 
+            <div id="detail-shop-links" data-code={image.title} class="hidden space-y-1.5"></div>
+
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -485,6 +487,7 @@ const productSchema = {
   import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
   import { describePrintSwap } from '../../utils/print-swap-bridge';
+  import { mountDetailShopLinks } from '../../utils/shop-links';
   import { trackSessionOnce } from '../../utils/track';
   import { normalizeDesignCode, withBase } from '../../utils/url';
 
@@ -610,6 +613,11 @@ const productSchema = {
     document.addEventListener('astro:before-swap', () => {
       window.removeEventListener('itsme:config-updated', onDetailCfg);
     }, { once: true });
+
+    const shopLinksEl = document.getElementById('detail-shop-links');
+    if (shopLinksEl) {
+      mountDetailShopLinks(shopLinksEl, shopLinksEl.dataset.code || '');
+    }
 
     const orderBtn = document.getElementById('smart-order-zalo');
     if (orderBtn && orderBtn.dataset.bound !== 'true') {

@@ -25,6 +25,8 @@
 - `src/components/ThemeToggle.astro` (42 dòng, 1.9 KB) — Nút chuyển Sáng/Tối `#theme-toggle`.
 - `src/components/AmbientWaves.astro` (330 dòng, 10.3 KB) — Hiệu ứng sóng nền động SVG ăn theo màu giao diện.
 - `src/components/FloatingPromoDock.astro` (443 dòng, 17 KB) — Thanh nổi Affiliate / KOL / Shopee / TikTok bên cạnh màn hình.
+- `functions/go/[id].ts` — `/go/<mã thẻ>`: đếm bấm khung nổi vào D1 rồi chuyển sang Shopee/TikTok (đích chỉ lấy từ cấu hình công khai).
+- `src/utils/shop-links.ts` — Nút Shopee/TikTok Shop theo mẫu + mã giảm KOL ở trang chi tiết (đọc `config/shop-links.json` trên R2; máy chủ: `21_shop_links.gs`, Sheet 25).
 - `src/components/LuckyDraw.astro` (1,389 dòng, 66.3 KB) — Nút nổi + Modal Quay số trúng thưởng & tra cứu mã dự thưởng.
 - `src/components/SurveyPopup.astro` (1,248 dòng, 55.9 KB) — Nút nổi `#itsme-survey-dock` + Popup Khảo sát `#itsme-survey-modal`.
 - `src/components/HeaderCategoryNav.astro` (313 dòng, 12.3 KB) — Thanh menu danh mục trên Header.
