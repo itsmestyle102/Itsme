@@ -3337,6 +3337,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         </div>
       `;
 
+      // Hóa đơn KiotViet đã ghi cho KOL (khung "Khách của KOL" ở /ql)
+      const kiotReceipts = (summary.orders as any[])
+        .filter((o) => String(o.draftId || '').startsWith('KIOT-') && o.status !== 'Đã hủy')
+        .map((o) => String(o.draftId).slice(5));
+      const kiotReceiptsHtml = kiotReceipts.length
+        ? `<p class="text-[11px] text-muted">🧾 Khách của KOL, hóa&nbsp;đơn KiotViet: <strong class="font-mono text-ink">${esc(kiotReceipts.slice(0, 3).join(', '))}</strong>${kiotReceipts.length > 3 ? ` và ${kiotReceipts.length - 3} hóa&nbsp;đơn khác` : ''}</p>`
+        : '';
+
       // Đã ẩn phần lên đơn thì chỉ còn hiện khi khách CÒN NỢ tiền đơn cũ, để quầy không thu thiếu
       const ordersSectionHtml =
         summary.orders.length > 0 && (SHOW_ORDER_ENTRY || summary.totalRemainingBalance > 0)
@@ -3504,7 +3512,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         : '';
 
       const embeddedCols = [
-        [ordersSectionHtml, latestOrderHtml, customGiftsHtml],
+        [ordersSectionHtml, latestOrderHtml, kiotReceiptsHtml, customGiftsHtml],
         [summary.winTotal > 0 ? renderLuckyDrawAlertHtml(prof.luckyDraw) : '', benefitSummaryHtml, camps.length > 0 ? campRowsHtml : ''],
       ]
         .map((parts) => parts.filter(Boolean).join(''))
@@ -3538,6 +3546,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                 ${prof.address ? `<span>📍 ${esc(prof.address)}</span>` : ''}
               </div>
               ${latestOrderHtml}
+              ${kiotReceiptsHtml}
             </div>
           </div>
           ${editActionsHtml}

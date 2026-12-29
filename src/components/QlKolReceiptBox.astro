@@ -1,0 +1,355 @@
+---
+/**
+ * Khung "Khách của KOL" ở /ql: nhân viên ghi hóa đơn KiotViet của khách do KOL giới thiệu.
+ * - Tự ẩn khi chưa có KOL nào đang chạy. Không hiện hoa hồng (máy chủ cũng không trả về).
+ * - Máy chủ: 20_kol_commission.gs (qlListActiveKols, qlRecordKolReceipt).
+ */
+import AdminTooltip from './AdminTooltip.astro';
+import { SITE_CONFIG } from '../config/site';
+
+const inputClass =
+  'w-full rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none max-sm:min-h-[44px] sm:text-sm';
+const labelClass = 'mb-1 block text-xs font-medium text-ink';
+---
+
+<section id="qkr-box" data-webhook={SITE_CONFIG.googleSheetWebhookUrl} class="adm-box adm-bar-indigo hidden scroll-mt-20 space-y-3">
+  <div class="adm-sec-bar">
+    <span class="inline-flex items-center gap-1">
+      <h2 class="adm-sec-bar-title">🧾 Khách của KOL (hóa&nbsp;đơn KiotViet)</h2>
+      <AdminTooltip
+        align="left"
+        vi="Khách nói biết shop qua một KOL, hoặc đọc mã KOL: bán trên KiotViet như bình thường, rồi ghi số hóa đơn vào đây để KOL được tính công. Mỗi hóa đơn chỉ ghi 1 lần. Ghi nhầm thì báo Quản lý sửa ở trang Admin."
+        en="If a customer came through a KOL or gives a KOL code: sell on KiotViet as usual, then enter the invoice number here so the KOL gets credit. Each invoice is recorded once. For mistakes, ask the manager to fix it in Admin."
+      />
+    </span>
+  </div>
+
+  <form id="qkr-form" class="space-y-2.5" novalidate>
+    <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+      <div class="relative">
+        <label for="qkr-kol" class={labelClass}>KOL</label>
+        <input
+          id="qkr-kol"
+          data-qkr-field="kolCode"
+          type="text"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="qkr-kol-list"
+          autocomplete="off"
+          placeholder="Gõ tên hoặc mã"
+          class={inputClass}
+        />
+        <div
+          id="qkr-kol-list"
+          role="listbox"
+          class="absolute left-0 top-full z-30 mt-1 hidden max-h-60 w-[min(18rem,80vw)] overflow-y-auto rounded-xl border border-rule bg-paper p-1 shadow-2xl"
+        >
+        </div>
+      </div>
+      <div>
+        <label for="qkr-receipt" class={labelClass}>Số hóa&nbsp;đơn</label>
+        <input id="qkr-receipt" data-qkr-field="receipt" type="text" autocomplete="off" placeholder="HD001234" class={`${inputClass} uppercase`} />
+      </div>
+      <div>
+        <label for="qkr-amount" class={labelClass}>Tiền khách trả</label>
+        <input id="qkr-amount" data-qkr-field="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="350.000" class={inputClass} />
+      </div>
+      <div>
+        <label for="qkr-phone" class={labelClass}>SĐT (nếu&nbsp;có)</label>
+        <input id="qkr-phone" data-qkr-field="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="09..." class={inputClass} />
+      </div>
+      <div id="qkr-qty-wrap" class="hidden">
+        <label for="qkr-qty" class={labelClass}>Số áo</label>
+        <input id="qkr-qty" data-qkr-field="qty" type="text" inputmode="numeric" autocomplete="off" value="1" class={inputClass} />
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button
+        id="qkr-save"
+        type="submit"
+        class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-extrabold text-paper transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px] max-sm:w-full"
+      >
+        💾 Lưu
+      </button>
+      <p id="qkr-msg" role="status" class="min-w-0 flex-1 text-xs text-muted sm:text-sm"></p>
+    </div>
+  </form>
+
+  <div id="qkr-today" class="hidden">
+    <p class="mb-1 text-xs font-semibold text-muted">Vừa ghi hôm&nbsp;nay</p>
+    <ul id="qkr-today-list" class="flex flex-wrap gap-1.5"></ul>
+  </div>
+</section>
+
+<script>
+  import { currentQlToken, postAsStaff, postToSheet } from '../utils/workcal/staff-identity';
+
+  interface KolOption {
+    code: string;
+    name: string;
+    needsQty?: boolean;
+  }
+
+  const fold = (s: unknown) =>
+    String(s ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .trim();
+  const digits = (s: string) => s.replace(/\D/g, '');
+  const vnd = (n: unknown) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+
+  function setup() {
+    const box = document.getElementById('qkr-box');
+    if (!box || box.dataset.bound === 'true') return;
+    box.dataset.bound = 'true';
+
+    const webhook = box.dataset.webhook || '';
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const form = $<HTMLFormElement>('qkr-form');
+    const kolInp = $<HTMLInputElement>('qkr-kol');
+    const list = $('qkr-kol-list');
+    const receiptInp = $<HTMLInputElement>('qkr-receipt');
+    const amountInp = $<HTMLInputElement>('qkr-amount');
+    const phoneInp = $<HTMLInputElement>('qkr-phone');
+    const qtyWrap = $('qkr-qty-wrap');
+    const qtyInp = $<HTMLInputElement>('qkr-qty');
+    const saveBtn = $<HTMLButtonElement>('qkr-save');
+    const msg = $('qkr-msg');
+    const jumpBtn = document.getElementById('ql-kol-jump-btn');
+
+    let kols: KolOption[] = [];
+    let picked: KolOption | null = null;
+    let loading = false;
+    let saving = false;
+    // Giữ nguyên tới khi lưu xong: bấm lại do mất mạng thì máy chủ nhận ra là cùng một lần ghi
+    let requestId = crypto.randomUUID();
+
+    const say = (text: string, tone: 'muted' | 'ok' | 'warn' = 'muted') => {
+      msg.textContent = text;
+      msg.className = `min-w-0 flex-1 text-xs sm:text-sm ${tone === 'ok' ? 'font-semibold text-emerald-300' : tone === 'warn' ? 'font-semibold text-amber-300' : 'text-muted'}`;
+    };
+
+    const closeList = () => {
+      list.classList.add('hidden');
+      kolInp.setAttribute('aria-expanded', 'false');
+    };
+
+    const pick = (kol: KolOption | null, fillInput = true) => {
+      picked = kol;
+      if (kol && fillInput) kolInp.value = `${kol.name} (${kol.code})`;
+      qtyWrap.classList.toggle('hidden', !kol?.needsQty);
+    };
+
+    const renderList = () => {
+      const q = picked ? '' : fold(kolInp.value);
+      const hits = kols.filter((k) => !q || fold(`${k.name} ${k.code}`).includes(q)).slice(0, 30);
+      list.replaceChildren(
+        ...(hits.length
+          ? hits.map((k) => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.setAttribute('role', 'option');
+              b.className =
+                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-ink hover:bg-paper-2 max-sm:min-h-[44px]';
+              const name = document.createElement('span');
+              name.className = 'truncate';
+              name.textContent = k.name;
+              const code = document.createElement('span');
+              code.className = 'shrink-0 font-mono text-xs text-muted';
+              code.textContent = k.code;
+              b.append(name, code);
+              // mousedown chạy trước khi ô nhập mất con trỏ, nên danh sách chưa kịp đóng
+              b.addEventListener('mousedown', (e) => e.preventDefault());
+              b.addEventListener('click', () => {
+                pick(k);
+                closeList();
+                receiptInp.focus();
+              });
+              return b;
+            })
+          : [Object.assign(document.createElement('p'), { className: 'px-2.5 py-2 text-xs text-muted', textContent: 'Không có KOL này đang chạy.' })]),
+      );
+      list.classList.remove('hidden');
+      kolInp.setAttribute('aria-expanded', 'true');
+    };
+
+    const renderToday = (rows: any[]) => {
+      $('qkr-today').classList.toggle('hidden', !rows.length);
+      $('qkr-today-list').replaceChildren(
+        ...rows.map((r) => {
+          const li = document.createElement('li');
+          li.className = 'rounded-full border border-rule bg-paper px-2.5 py-1 text-xs text-ink';
+          li.textContent = [r.time, r.receipt, r.kolCode, vnd(r.amount)].filter(Boolean).join(' • ');
+          return li;
+        }),
+      );
+    };
+
+    const load = async () => {
+      const token = currentQlToken();
+      if (!token || loading) return;
+      loading = true;
+      try {
+        const data = await postToSheet({ action: 'qlListActiveKols', token }, webhook);
+        if (!data?.ok || token !== currentQlToken()) return;
+        kols = Array.isArray(data.kols) ? data.kols : [];
+        box.classList.toggle('hidden', !kols.length);
+        jumpBtn?.classList.toggle('hidden', !kols.length);
+        jumpBtn?.classList.toggle('inline-flex', kols.length > 0);
+        renderToday(Array.isArray(data.today) ? data.today : []);
+      } catch {
+        // Mất mạng: giữ khung như cũ, lần mở khóa hoặc bấm Tải mới sau sẽ thử lại
+      } finally {
+        loading = false;
+      }
+    };
+
+    /** Khách từng mua qua KOL nào thì điền sẵn KOL đó, chỉ khi ô KOL còn trống. */
+    const suggest = async () => {
+      const phone = phoneInp.value.trim();
+      if (kolInp.value.trim() || !/^(0|\+?84)\d{9,10}$/.test(phone.replace(/[\s.\-()]/g, ''))) return;
+      try {
+        const data = await postToSheet({ action: 'qlListActiveKols', token: currentQlToken(), data: { phone } }, webhook);
+        const hit = kols.find((k) => k.code === data?.suggestedKol?.code);
+        if (!hit || kolInp.value.trim() || phoneInp.value.trim() !== phone) return;
+        pick(hit);
+        say(`Khách này từng mua qua KOL ${hit.name}, đã điền sẵn. Không đúng thì chọn lại.`);
+      } catch {}
+    };
+
+    const resolveTyped = (): KolOption | null => {
+      if (picked) return picked;
+      const q = fold(kolInp.value);
+      if (!q) return null;
+      const exact = kols.find((k) => fold(k.code) === q);
+      if (exact) return exact;
+      const hits = kols.filter((k) => fold(`${k.name} ${k.code}`).includes(q));
+      return hits.length === 1 ? hits[0] : null;
+    };
+
+    const focusField = (field: string) => form.querySelector<HTMLInputElement>(`[data-qkr-field="${CSS.escape(field)}"]`)?.focus();
+
+    kolInp.addEventListener('focus', () => {
+      kolInp.select();
+      renderList();
+    });
+    kolInp.addEventListener('input', () => {
+      pick(null);
+      renderList();
+    });
+    kolInp.addEventListener('blur', () => {
+      closeList();
+      const hit = resolveTyped();
+      if (hit) pick(hit);
+    });
+    kolInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeList();
+      if (e.key !== 'Enter' || picked) return;
+      e.preventDefault();
+      const hit = resolveTyped();
+      if (hit) {
+        pick(hit);
+        closeList();
+        receiptInp.focus();
+      }
+    });
+    amountInp.addEventListener('input', () => {
+      const n = digits(amountInp.value).slice(0, 9);
+      amountInp.value = n ? Number(n).toLocaleString('vi-VN') : '';
+    });
+    phoneInp.addEventListener('change', suggest);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (saving) return;
+      const kol = resolveTyped();
+      if (!kol) {
+        say('Bạn chọn KOL trong danh sách nhé.', 'warn');
+        kolInp.focus();
+        return;
+      }
+      pick(kol);
+      if (!receiptInp.value.trim()) {
+        say('Bạn nhập số hóa đơn KiotViet nhé.', 'warn');
+        receiptInp.focus();
+        return;
+      }
+      if (Number(digits(amountInp.value)) < 1000) {
+        say('Bạn nhập số tiền khách trả nhé.', 'warn');
+        amountInp.focus();
+        return;
+      }
+      saving = true;
+      saveBtn.disabled = true;
+      closeList();
+      say('Đang lưu...');
+      try {
+        const data = await postAsStaff(webhook, {
+          action: 'qlRecordKolReceipt',
+          token: currentQlToken(),
+          data: {
+            kolCode: kol.code,
+            receipt: receiptInp.value.trim(),
+            amount: Number(digits(amountInp.value)),
+            phone: phoneInp.value.trim(),
+            qty: kol.needsQty ? qtyInp.value.trim() || '1' : 1,
+            requestId,
+          },
+        });
+        if (!data?.ok) {
+          say(data?.error || 'Chưa lưu được, bạn bấm Lưu lại nhé.', 'warn');
+          if (data?.field) focusField(data.field);
+          else if (data?.duplicate) receiptInp.select();
+          return;
+        }
+        requestId = crypto.randomUUID();
+        for (const inp of [kolInp, receiptInp, amountInp, phoneInp]) inp.value = '';
+        qtyInp.value = '1';
+        pick(null);
+        renderToday(Array.isArray(data.today) ? data.today : []);
+        say(`✅ Đã ghi hóa đơn ${data.receipt} cho KOL ${kol.name}.`, 'ok');
+      } catch (err: any) {
+        say(
+          err?.name === 'TypeError' || err?.name === 'SyntaxError'
+            ? 'Mạng chập chờn. Bạn bấm Lưu lại, hóa đơn không bị ghi hai lần.'
+            : err?.message || 'Chưa lưu được, bạn bấm Lưu lại nhé.',
+          'warn',
+        );
+      } finally {
+        saving = false;
+        saveBtn.disabled = false;
+      }
+    });
+
+    const onJump = () => {
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      kolInp.focus({ preventScroll: true });
+    };
+    jumpBtn?.addEventListener('click', onJump);
+    document.getElementById('ql-quick-refresh-btn')?.addEventListener('click', load);
+
+    // Phiên mới mở khóa: tải danh sách. Khóa lại: xóa chữ đang gõ dở của người trước
+    const workspace = document.getElementById('ql-workspace');
+    let wasOpen = false;
+    const sync = () => {
+      const open = Boolean(workspace && !workspace.classList.contains('hidden'));
+      if (open && !wasOpen) void load();
+      if (!open && wasOpen) {
+        form.reset();
+        pick(null);
+        say('');
+        renderToday([]);
+      }
+      wasOpen = open;
+    };
+    const watcher = new MutationObserver(sync);
+    if (workspace) watcher.observe(workspace, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('astro:before-swap', () => watcher.disconnect(), { once: true });
+    sync();
+  }
+
+  setup();
+  document.addEventListener('astro:page-load', setup);
+</script>
