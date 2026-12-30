@@ -2043,6 +2043,28 @@ function ensureTextEditorStyles(): void {
   grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
   gap: 0.35rem;
 }
+/* Phones: the editor panel is short, so fonts and styles swipe sideways instead of scrolling inside it */
+@media (max-width: 639px) {
+  .itsme-tx-scroll-box {
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
+    overscroll-behavior-y: auto;
+  }
+  .itsme-tx-box .itsme-tx-font-grid {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-template-columns: none;
+    grid-auto-columns: 7.5rem;
+  }
+  .itsme-tx-box .itsme-tx-effect-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 5.25rem;
+  }
+}
 .itsme-tx-font-btn {
   display: flex;
   align-items: center;
@@ -2255,7 +2277,11 @@ function getFontButtonSample(rawText: string): string {
   const firstLine = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').find((l) => l.trim().length > 0)?.trim() || '';
   if (!firstLine) return 'Tiếng Việt';
   const clusters = splitGraphemes(firstLine);
-  return clusters.length > 12 ? clusters.slice(0, 12).join('') : firstLine;
+  if (clusters.length <= 12) return firstLine;
+  // Cut at a word boundary so a Vietnamese word is never shown half-written
+  const head = clusters.slice(0, 13).join('');
+  const lastSpace = head.lastIndexOf(' ');
+  return lastSpace > 0 ? head.slice(0, lastSpace) : clusters.slice(0, 12).join('');
 }
 
 /**
@@ -2570,6 +2596,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
       else if (openState) queueEffectCardRender(eff, canvas);
     }
     effectScrollBox.scrollTop = 0;
+    effectScrollBox.scrollLeft = 0;
   }
 
   function scheduleVisibleEffectRefresh(onlyColorDependent: boolean): void {
