@@ -28,17 +28,8 @@ export type SharePrintSpot =
   | 'hood-right'
   | 'hood-back';
 
-export type ShareTextFontId =
-  | 'be-vietnam'
-  | 'anton'
-  | 'oswald'
-  | 'paytone'
-  | 'quicksand'
-  | 'playfair'
-  | 'dancing'
-  | 'pacifico'
-  | 'lobster'
-  | 'space-mono';
+/** Font id from `text-print-fonts.ts`; the composer falls back to the default for unknown ids. */
+export type ShareTextFontId = string;
 
 export type ShareTextAlign = 'center' | 'left' | 'right';
 
@@ -50,6 +41,12 @@ export interface ShareTextSpec {
   outlineWidth: number;
   curve: number;
   align: ShareTextAlign;
+  /** '' horizontal, 'stack' letters stacked, 'turn' line rotated 90 degrees */
+  vertical?: '' | 'stack' | 'turn';
+  /** Art style id from `text-print-effects.ts`, '' for plain ink */
+  effect?: string;
+  /** Second font for mixed lettering, '' when off */
+  mixFontId?: string;
 }
 
 export type ShareVec3 = [number, number, number];
@@ -161,7 +158,8 @@ const SHARE_TEXT_DEFAULT_FONT: ShareTextFontId = 'be-vietnam';
 const SHARE_TEXT_DEFAULT_COLOR = '#111827';
 const SHARE_TEXT_DEFAULT_OUTLINE = 4;
 
-const TEXT_FONT_TO_SHORT: Readonly<Record<ShareTextFontId, string>> = Object.freeze({
+/** The first 10 fonts keep the short codes used by links already shared; newer ids travel as they are. */
+const TEXT_FONT_TO_SHORT: Readonly<Record<string, string>> = Object.freeze({
   'be-vietnam': 'bv',
   anton: 'an',
   oswald: 'os',
@@ -174,28 +172,36 @@ const TEXT_FONT_TO_SHORT: Readonly<Record<ShareTextFontId, string>> = Object.fre
   'space-mono': 'sm',
 });
 
-const SHORT_TO_TEXT_FONT: Readonly<Record<string, ShareTextFontId>> = Object.freeze({
-  bv: 'be-vietnam',
-  an: 'anton',
-  os: 'oswald',
-  pt: 'paytone',
-  qs: 'quicksand',
-  pf: 'playfair',
-  da: 'dancing',
-  pa: 'pacifico',
-  lo: 'lobster',
-  sm: 'space-mono',
-  'be-vietnam': 'be-vietnam',
-  anton: 'anton',
-  oswald: 'oswald',
-  paytone: 'paytone',
-  quicksand: 'quicksand',
-  playfair: 'playfair',
-  dancing: 'dancing',
-  pacifico: 'pacifico',
-  lobster: 'lobster',
-  'space-mono': 'space-mono',
-});
+const SHORT_TO_TEXT_FONT: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(Object.entries(TEXT_FONT_TO_SHORT).map(([id, short]) => [short, id])),
+);
+
+const STYLE_ID_RE = /^[a-z0-9][a-z0-9-]{0,23}$/;
+
+function readStyleId(raw: unknown): string {
+  const id = typeof raw === 'string' ? raw.trim() : '';
+  return STYLE_ID_RE.test(id) ? id : '';
+}
+
+function readFontId(raw: unknown): string {
+  const id = readStyleId(raw);
+  return Object.prototype.hasOwnProperty.call(SHORT_TO_TEXT_FONT, id) ? SHORT_TO_TEXT_FONT[id] : id;
+}
+
+function readVertical(raw: unknown): '' | 'stack' | 'turn' {
+  return raw === 'stack' || raw === 'turn' ? raw : '';
+}
+
+/** Adds only the style fields that are switched on, so old specs stay unchanged. */
+function withTextStyle(spec: ShareTextSpec, vertical: unknown, effect: unknown, mixFontId: unknown): ShareTextSpec {
+  const v = readVertical(vertical);
+  const fx = readStyleId(effect);
+  const mix = readFontId(mixFontId);
+  if (v) spec.vertical = v;
+  if (fx) spec.effect = fx;
+  if (mix) spec.mixFontId = mix;
+  return spec;
+}
 
 const TEXT_ALIGN_TO_SHORT: Readonly<Record<ShareTextAlign, string>> = Object.freeze({
   center: 'c',
@@ -302,6 +308,9 @@ interface WireTextSpec {
   ow?: number;
   cv?: number;
   al?: string;
+  vt?: string;
+  fx?: string;
+  mx?: string;
 }
 
 interface WirePrintEntry {
@@ -439,10 +448,7 @@ function normalizeShareTextInput(raw: Readonly<ShareTextSpec> | null | undefined
   const text = sanitizeShareTextContent(raw.text);
   if (!text) return null;
 
-  const fontId =
-    typeof raw.fontId === 'string'
-      ? (ownProp(SHORT_TO_TEXT_FONT, raw.fontId.trim()) ?? SHARE_TEXT_DEFAULT_FONT)
-      : SHARE_TEXT_DEFAULT_FONT;
+  const fontId = readFontId(raw.fontId) || SHARE_TEXT_DEFAULT_FONT;
   const color = parseHexColor(raw.color) || SHARE_TEXT_DEFAULT_COLOR;
   const parsedOc = parseHexColor(raw.outlineColor);
   const rawOw = typeof raw.outlineWidth === 'number' && Number.isFinite(raw.outlineWidth) ? raw.outlineWidth : null;
@@ -457,13 +463,18 @@ function normalizeShareTextInput(raw: Readonly<ShareTextSpec> | null | undefined
   const align: ShareTextAlign =
     typeof raw.align === 'string' ? (ownProp(SHORT_TO_TEXT_ALIGN, raw.align.trim()) ?? 'center') : 'center';
 
-  return { text, fontId, color, outlineColor, outlineWidth, curve, align };
+  return withTextStyle(
+    { text, fontId, color, outlineColor, outlineWidth, curve, align },
+    raw.vertical,
+    raw.effect,
+    raw.mixFontId,
+  );
 }
 
 function encodeWireTextSpec(spec: ShareTextSpec): WireTextSpec {
   const wire: WireTextSpec = { tx: spec.text };
   if (spec.fontId !== SHARE_TEXT_DEFAULT_FONT) {
-    wire.f = TEXT_FONT_TO_SHORT[spec.fontId];
+    wire.f = TEXT_FONT_TO_SHORT[spec.fontId] ?? spec.fontId;
   }
   if (spec.color !== SHARE_TEXT_DEFAULT_COLOR) {
     wire.cl = spec.color.slice(1);
@@ -478,6 +489,9 @@ function encodeWireTextSpec(spec: ShareTextSpec): WireTextSpec {
   if (spec.align !== 'center') {
     wire.al = TEXT_ALIGN_TO_SHORT[spec.align];
   }
+  if (spec.vertical) wire.vt = spec.vertical;
+  if (spec.effect) wire.fx = spec.effect;
+  if (spec.mixFontId) wire.mx = TEXT_FONT_TO_SHORT[spec.mixFontId] ?? spec.mixFontId;
   return wire;
 }
 
@@ -493,7 +507,7 @@ function decodeWireTextSpec(raw: unknown): ShareTextSpec | null {
   let fontId: ShareTextFontId = SHARE_TEXT_DEFAULT_FONT;
   if (has('f') && rec.f !== undefined) {
     if (typeof rec.f !== 'string') return null;
-    fontId = ownProp(SHORT_TO_TEXT_FONT, rec.f.trim()) ?? SHARE_TEXT_DEFAULT_FONT;
+    fontId = readFontId(rec.f) || SHARE_TEXT_DEFAULT_FONT;
   }
 
   let color = SHARE_TEXT_DEFAULT_COLOR;
@@ -530,7 +544,7 @@ function decodeWireTextSpec(raw: unknown): ShareTextSpec | null {
     align = ownProp(SHORT_TO_TEXT_ALIGN, rec.al.trim()) ?? 'center';
   }
 
-  return { text, fontId, color, outlineColor, outlineWidth, curve, align };
+  return withTextStyle({ text, fontId, color, outlineColor, outlineWidth, curve, align }, rec.vt, rec.fx, rec.mx);
 }
 
 function parseBoundedPoint(raw: unknown): ShareVec3 | null {

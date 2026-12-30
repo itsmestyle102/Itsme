@@ -2,10 +2,10 @@
  * Vietnamese text-to-transparent-PNG canvas composer for ITSME 2D & 3D print studios.
  *
  * Rules:
- * - Zero runtime imports and zero DOM/network side effects at import time so `node --test`
- *   runs directly and storefront pages add 0 B until the customer opens text printing.
+ * - Zero DOM/network side effects at import time so `node --test` runs directly and storefront
+ *   pages add 0 B until the customer opens text printing.
  * - Google Fonts CSS (with native Vietnamese `unicode-range` subsets) is injected strictly on demand
- *   when `ensureTextFontLoaded()`, `preloadTextFonts()`, or `composeTextPrintCanvas()` is called.
+ *   when a font is rendered or scrolled into view.
  * - Always waits for the exact font weight AND Vietnamese diacritic subset before drawing so
  *   stacked marks ("Huế yêu thương", "Đặng Nguyễn Ỷ Ỵ") never fall back or clip.
  * - Produces a fresh transparent `HTMLCanvasElement` (longest side up to 1600px) that plugs
@@ -13,39 +13,50 @@
  *   (`DetailPrintSwapDock.astro`) without shader changes.
  */
 
-export type TextPrintFontId =
-  | 'be-vietnam'
-  | 'anton'
-  | 'oswald'
-  | 'paytone'
-  | 'quicksand'
-  | 'playfair'
-  | 'dancing'
-  | 'pacifico'
-  | 'lobster'
-  | 'space-mono';
+import {
+  TEXT_PRINT_FONTS,
+  TEXT_PRINT_FONT_CATEGORIES,
+  type TextPrintFontCategory,
+  type TextPrintFontDef,
+  type TextPrintFontId,
+} from './text-print-fonts';
+import {
+  TEXT_EFFECT_GROUPS,
+  TEXT_EFFECTS,
+  getTextEffect,
+  isTextEffectId,
+  renderTextEffect,
+  type TextEffectColorAt,
+  type TextEffectDef,
+  type TextEffectGroupDef,
+  type TextEffectGroupId,
+} from './text-print-effects';
 
-export type TextPrintFontCategory = 'sans' | 'display' | 'serif' | 'script' | 'mono';
+export {
+  TEXT_PRINT_FONTS,
+  TEXT_PRINT_FONT_CATEGORIES,
+  TEXT_EFFECT_GROUPS,
+  TEXT_EFFECTS,
+  getTextEffect,
+  isTextEffectId,
+  type TextPrintFontCategory,
+  type TextPrintFontDef,
+  type TextPrintFontId,
+  type TextEffectDef,
+  type TextEffectGroupDef,
+  type TextEffectGroupId,
+};
+
 export type TextPrintAlign = 'center' | 'left' | 'right';
+export type TextPrintVertical = '' | 'stack' | 'turn';
 export type TextPrintLang = 'vi' | 'en';
 
-export interface TextPrintFontDef {
-  /** Fixed id stored in plain JSON specs and share links */
-  readonly id: TextPrintFontId;
-  /** Exact Google Font family name (also printed in Zalo messages for 300 DPI vector export) */
-  readonly family: string;
-  /** Font weight requested from Google Fonts CSS2 */
-  readonly weight: number;
-  readonly fallback: 'sans-serif' | 'serif' | 'cursive' | 'monospace';
-  /** Exact `family=` value for `https://fonts.googleapis.com/css2` */
-  readonly googleSpec: string;
-  /** Short customer-friendly Vietnamese label (fits 360px buttons) */
+export interface TextPrintFontPair {
+  readonly id: string;
+  readonly fontId: TextPrintFontId;
+  readonly mixFontId: TextPrintFontId;
   readonly labelVi: string;
-  /** Short customer-friendly English label (fits 360px buttons) */
   readonly labelEn: string;
-  readonly category: TextPrintFontCategory;
-  /** Line-height multiplier tuned to keep Vietnamese stacked diacritics separated across lines */
-  readonly lineHeight: number;
 }
 
 export interface TextPrintColorPreset {
@@ -73,8 +84,14 @@ export interface TextPrintSpec {
   outlineWidth: number;
   /** Integer -100..100 (0 = straight, >0 = arch up ⌒, <0 = arch down ⌣) */
   curve: number;
-  /** Horizontal alignment for straight multi-line text */
+  /** Horizontal alignment for straight multi-line text, or vertical alignment for `'stack'` */
   align: TextPrintAlign;
+  /** Optional vertical orientation (`'stack'` = stacked graphemes, `'turn'` = 90° clockwise) */
+  vertical?: TextPrintVertical;
+  /** Optional artistic color/effect id from `TEXT_EFFECTS` */
+  effect?: string;
+  /** Optional secondary font id for 2-font mixing (alternating lines or alternating words) */
+  mixFontId?: TextPrintFontId;
 }
 
 export interface TextPrintValidationResult {
@@ -118,11 +135,11 @@ export interface ComposedTextPrint {
   canvas: HTMLCanvasElement;
   /** Normalized plain JSON spec used for rendering */
   spec: TextPrintSpec;
-  /** Resolved font definition */
+  /** Resolved primary font definition */
   font: TextPrintFontDef;
   width: number;
   height: number;
-  /** True when the exact Google Font loaded before drawing; false if fallback font was used */
+  /** True when all required Google Fonts loaded before drawing; false if fallback font was used */
   fontLoaded: boolean;
 }
 
@@ -154,121 +171,18 @@ export const TEXT_PRINT_CODE_PREFIX = 'TXT';
 export const VIETNAMESE_FONT_PROBE =
   'Huế yêu thương Đặng Nguyễn Ỷ Ỵ AaBbĐđĂăÂâÊêÔôƠơƯưÁáÀàẢảÃãẠạẮắẰằẲẳẴẵẶặẤấẦầẨẩẪẫẬậẾếỀềỂểỄễỆệỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỨứỪừỬửỮữỰựÝýỲỳỶỷỸỹỴỵ0123456789';
 
-/**
- * 10 curated Google Fonts with verified native Vietnamese (`vietnamese` subset) coverage
- * across modern sans, bold streetwear, varsity, rounded, classic serif, brush script, and typewriter styles.
- */
-export const TEXT_PRINT_FONTS: readonly TextPrintFontDef[] = Object.freeze([
-  Object.freeze({
-    id: 'be-vietnam',
-    family: 'Be Vietnam Pro',
-    weight: 700,
-    fallback: 'sans-serif',
-    googleSpec: 'Be+Vietnam+Pro:wght@700',
-    labelVi: 'Hiện đại',
-    labelEn: 'Modern',
-    category: 'sans',
-    lineHeight: 1.28,
-  }),
-  Object.freeze({
-    id: 'anton',
-    family: 'Anton',
-    weight: 400,
-    fallback: 'sans-serif',
-    googleSpec: 'Anton',
-    labelVi: 'Chữ đậm',
-    labelEn: 'Bold',
-    category: 'display',
-    lineHeight: 1.24,
-  }),
-  Object.freeze({
-    id: 'oswald',
-    family: 'Oswald',
-    weight: 700,
-    fallback: 'sans-serif',
-    googleSpec: 'Oswald:wght@700',
-    labelVi: 'Thể thao',
-    labelEn: 'Athletic',
-    category: 'display',
-    lineHeight: 1.26,
-  }),
-  Object.freeze({
-    id: 'paytone',
-    family: 'Paytone One',
-    weight: 400,
-    fallback: 'sans-serif',
-    googleSpec: 'Paytone+One',
-    labelVi: 'Tròn đậm',
-    labelEn: 'Chunky',
-    category: 'display',
-    lineHeight: 1.3,
-  }),
-  Object.freeze({
-    id: 'quicksand',
-    family: 'Quicksand',
-    weight: 700,
-    fallback: 'sans-serif',
-    googleSpec: 'Quicksand:wght@700',
-    labelVi: 'Bo tròn',
-    labelEn: 'Rounded',
-    category: 'sans',
-    lineHeight: 1.3,
-  }),
-  Object.freeze({
-    id: 'playfair',
-    family: 'Playfair Display',
-    weight: 700,
-    fallback: 'serif',
-    googleSpec: 'Playfair+Display:wght@700',
-    labelVi: 'Cổ điển',
-    labelEn: 'Classic',
-    category: 'serif',
-    lineHeight: 1.32,
-  }),
-  Object.freeze({
-    id: 'dancing',
-    family: 'Dancing Script',
-    weight: 700,
-    fallback: 'cursive',
-    googleSpec: 'Dancing+Script:wght@700',
-    labelVi: 'Viết tay',
-    labelEn: 'Script',
-    category: 'script',
-    lineHeight: 1.36,
-  }),
-  Object.freeze({
-    id: 'pacifico',
-    family: 'Pacifico',
-    weight: 400,
-    fallback: 'cursive',
-    googleSpec: 'Pacifico',
-    labelVi: 'Cọ retro',
-    labelEn: 'Retro Brush',
-    category: 'script',
-    lineHeight: 1.4,
-  }),
-  Object.freeze({
-    id: 'lobster',
-    family: 'Lobster',
-    weight: 400,
-    fallback: 'cursive',
-    googleSpec: 'Lobster',
-    labelVi: 'Nét cọ đậm',
-    labelEn: 'Bold Script',
-    category: 'script',
-    lineHeight: 1.34,
-  }),
-  Object.freeze({
-    id: 'space-mono',
-    family: 'Space Mono',
-    weight: 700,
-    fallback: 'monospace',
-    googleSpec: 'Space+Mono:wght@700',
-    labelVi: 'Đánh máy',
-    labelEn: 'Typewriter',
-    category: 'mono',
-    lineHeight: 1.34,
-  }),
+/** 10 curated Vietnamese-ready 2-font pairing presets for instant artistic typography. */
+export const TEXT_PRINT_FONT_PAIRS: readonly TextPrintFontPair[] = Object.freeze([
+  Object.freeze({ id: 'dancing-anton', fontId: 'dancing', mixFontId: 'anton', labelVi: 'Dancing + Anton', labelEn: 'Dancing + Anton' }),
+  Object.freeze({ id: 'playfair-montserrat', fontId: 'playfair', mixFontId: 'montserrat', labelVi: 'Playfair + Montserrat', labelEn: 'Playfair + Montserrat' }),
+  Object.freeze({ id: 'pacifico-oswald', fontId: 'pacifico', mixFontId: 'oswald', labelVi: 'Pacifico + Oswald', labelEn: 'Pacifico + Oswald' }),
+  Object.freeze({ id: 'lobster-bevietnam', fontId: 'lobster', mixFontId: 'be-vietnam', labelVi: 'Lobster + Be Vietnam', labelEn: 'Lobster + Be Vietnam' }),
+  Object.freeze({ id: 'greatvibes-shoulders', fontId: 'great-vibes', mixFontId: 'big-shoulders', labelVi: 'Great Vibes + Shoulders', labelEn: 'Great Vibes + Shoulders' }),
+  Object.freeze({ id: 'bangers-quicksand', fontId: 'bangers', mixFontId: 'quicksand', labelVi: 'Bangers + Quicksand', labelEn: 'Bangers + Quicksand' }),
+  Object.freeze({ id: 'charm-lora', fontId: 'charm', mixFontId: 'lora', labelVi: 'Charm + Lora', labelEn: 'Charm + Lora' }),
+  Object.freeze({ id: 'sriracha-paytone', fontId: 'sriracha', mixFontId: 'paytone', labelVi: 'Sriracha + Paytone', labelEn: 'Sriracha + Paytone' }),
+  Object.freeze({ id: 'unbounded-spacemono', fontId: 'unbounded', mixFontId: 'space-mono', labelVi: 'Unbounded + Space Mono', labelEn: 'Unbounded + Space Mono' }),
+  Object.freeze({ id: 'alexbrush-raleway', fontId: 'alex-brush', mixFontId: 'raleway', labelVi: 'Alex Brush + Raleway', labelEn: 'Alex Brush + Raleway' }),
 ]);
 
 /** Curated DTG text ink palette for light and dark fabrics. */
@@ -312,7 +226,6 @@ const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u
 const COMBINING_MARK_RE = /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]/;
 
 const GOOGLE_FONTS_BASE = 'https://fonts.googleapis.com/css2';
-const ALL_FONTS_LINK_ID = 'itsme-text-fonts-all';
 const SINGLE_FONT_LINK_PREFIX = 'itsme-text-font-';
 const DEFAULT_FONT_TIMEOUT_MS = 5000;
 
@@ -352,7 +265,7 @@ function cleanZero(v: number): number {
 
 /**
  * Splits an NFC string into visual grapheme clusters so Vietnamese diacritics and emoji
- * never detach when truncating text or curving glyphs along an arc.
+ * never detach when truncating text, stacking vertically, or curving glyphs along an arc.
  */
 export function splitGraphemes(text: string): string[] {
   const nfc = String(text || '').normalize('NFC');
@@ -456,6 +369,10 @@ function parseAlign(raw: unknown): TextPrintAlign {
   return raw === 'left' || raw === 'right' || raw === 'center' ? raw : TEXT_PRINT_DEFAULT_ALIGN;
 }
 
+function parseVertical(raw: unknown): TextPrintVertical {
+  return raw === 'stack' || raw === 'turn' ? raw : '';
+}
+
 /**
  * Validates and strictly normalizes an untrusted object (from UI inputs or `#d=...` share links)
  * into a canonical plain JSON `TextPrintSpec`.
@@ -486,9 +403,19 @@ export function validateTextPrintSpec(raw: unknown): TextPrintValidationResult {
     outlineWidth = 0;
   }
 
+  const vertical = parseVertical(src.vertical);
   const rawCurve = typeof src.curve === 'number' && Number.isFinite(src.curve) ? src.curve : 0;
-  const curve = cleanZero(Math.round(clamp(rawCurve, TEXT_PRINT_MIN_CURVE, TEXT_PRINT_MAX_CURVE)));
+  const curve =
+    vertical === 'stack'
+      ? 0
+      : cleanZero(Math.round(clamp(rawCurve, TEXT_PRINT_MIN_CURVE, TEXT_PRINT_MAX_CURVE)));
   const align = parseAlign(src.align);
+
+  const rawEffect = typeof src.effect === 'string' ? src.effect.trim() : '';
+  const effect = isTextEffectId(rawEffect) ? rawEffect : '';
+
+  const rawMixFont = typeof src.mixFontId === 'string' ? src.mixFontId.trim() : '';
+  const mixFontId = FONT_BY_ID.has(rawMixFont) ? (rawMixFont as TextPrintFontId) : '';
 
   const spec: TextPrintSpec = {
     text,
@@ -499,6 +426,9 @@ export function validateTextPrintSpec(raw: unknown): TextPrintValidationResult {
     curve,
     align,
   };
+  if (vertical) spec.vertical = vertical;
+  if (effect) spec.effect = effect;
+  if (mixFontId) spec.mixFontId = mixFontId;
 
   if (!text) {
     return {
@@ -537,7 +467,10 @@ export function areTextPrintSpecsEqual(a: unknown, b: unknown): boolean {
     sa.outlineColor === sb.outlineColor &&
     sa.outlineWidth === sb.outlineWidth &&
     sa.curve === sb.curve &&
-    sa.align === sb.align
+    sa.align === sb.align &&
+    (sa.vertical || '') === (sb.vertical || '') &&
+    (sa.effect || '') === (sb.effect || '') &&
+    (sa.mixFontId || '') === (sb.mixFontId || '')
   );
 }
 
@@ -556,8 +489,8 @@ export function describeTextColor(hex: string, lang: TextPrintLang = 'vi', inclu
 }
 
 /**
- * Formats a concise, single-line summary of the text, font family, color, outline, and curve
- * for Zalo order messages so staff can recreate crisp 300 DPI vector lettering before printing.
+ * Formats a concise, single-line summary of the text, font family, color, outline, curve,
+ * vertical mode, artistic effect, and font pairing for Zalo order messages.
  */
 export function describeText(
   rawSpec: unknown,
@@ -583,6 +516,28 @@ export function describeText(
     `${lang === 'en' ? 'color' : 'màu'} ${describeTextColor(spec.color, lang, includeHex)}`,
   ];
 
+  if (spec.mixFontId) {
+    const mixFont = getTextPrintFont(spec.mixFontId);
+    details.push(
+      lang === 'en'
+        ? `mix fonts ${font.family} + ${mixFont.family}`
+        : `trộn font ${font.family} + ${mixFont.family}`,
+    );
+  }
+
+  if (spec.effect) {
+    const eff = getTextEffect(spec.effect);
+    if (eff) {
+      details.push(lang === 'en' ? `effect ${eff.nameEn}` : `hiệu ứng ${eff.nameVi}`);
+    }
+  }
+
+  if (spec.vertical === 'stack') {
+    details.push(lang === 'en' ? 'vertical stacked' : 'chữ dọc');
+  } else if (spec.vertical === 'turn') {
+    details.push(lang === 'en' ? 'rotated vertical' : 'chữ xoay dọc');
+  }
+
   if (spec.outlineColor && spec.outlineWidth > 0) {
     const outColor = describeTextColor(spec.outlineColor, lang, includeHex);
     details.push(
@@ -604,15 +559,27 @@ export function describeText(
           : `cong xuống ${sign}`,
     );
   } else if (spec.text.includes('\n') && spec.align !== 'center') {
-    details.push(
-      lang === 'en'
-        ? spec.align === 'left'
-          ? 'left-aligned'
-          : 'right-aligned'
-        : spec.align === 'left'
-          ? 'căn trái'
-          : 'căn phải',
-    );
+    if (spec.vertical === 'stack') {
+      details.push(
+        lang === 'en'
+          ? spec.align === 'left'
+            ? 'top-aligned'
+            : 'bottom-aligned'
+          : spec.align === 'left'
+            ? 'căn trên'
+            : 'căn dưới',
+      );
+    } else {
+      details.push(
+        lang === 'en'
+          ? spec.align === 'left'
+            ? 'left-aligned'
+            : 'right-aligned'
+          : spec.align === 'left'
+            ? 'căn trái'
+            : 'căn phải',
+      );
+    }
   }
 
   const prefix = lang === 'en' ? 'Text' : 'Chữ';
@@ -621,12 +588,12 @@ export function describeText(
 
 /**
  * Builds an on-demand Google Fonts CSS2 stylesheet URL for the specified fixed font ids
- * (or all 10 Vietnamese fonts when omitted). Never accepts arbitrary font names.
+ * (defaults to ONLY the default font when omitted so the full 82-font catalog is never downloaded at once).
  */
 export function buildGoogleFontsCssUrl(fontIds?: ReadonlyArray<TextPrintFontId>): string {
   const seen = new Set<TextPrintFontId>();
   const specs: string[] = [];
-  const source = fontIds && fontIds.length > 0 ? fontIds : TEXT_PRINT_FONTS.map((f) => f.id);
+  const source = fontIds && fontIds.length > 0 ? fontIds : [TEXT_PRINT_DEFAULT_FONT_ID];
   for (const id of source) {
     const def = FONT_BY_ID.get(id);
     if (!def || seen.has(def.id)) continue;
@@ -718,7 +685,6 @@ function ensureStylesheetLink(linkId: string, href: string, timeoutMs: number): 
     const inFlight = pendingStylesheets.get(linkId);
     if (inFlight) return withTimeout(inFlight, timeoutMs, false);
   } else {
-    // Link was removed (for example after an Astro ClientRouter head swap): allow fresh injection
     pendingStylesheets.delete(linkId);
   }
 
@@ -767,7 +733,6 @@ async function loadFontFaces(font: TextPrintFontDef, probeText: string, timeoutM
   const fontSpec = `${font.weight} 96px "${font.family}"`;
   try {
     let faces = await withTimeout(document.fonts.load(fontSpec, probeText), timeoutMs, [] as FontFace[]);
-    // Some browsers register @font-face rules one frame after stylesheet load
     if (!faces.length) {
       await nextAnimationTick();
       faces = await withTimeout(document.fonts.load(fontSpec, probeText), timeoutMs, [] as FontFace[]);
@@ -802,16 +767,8 @@ export async function ensureTextFontLoaded(
     return { loaded: true, font };
   }
 
-  // Reuse the combined stylesheet if `preloadTextFonts()` already injected it in the current <head>
-  const allLink = document.getElementById(ALL_FONTS_LINK_ID) as HTMLLinkElement | null;
-  let cssOk = false;
-  if (allLink && allLink.isConnected) {
-    cssOk = await ensureStylesheetLink(ALL_FONTS_LINK_ID, allLink.href, timeoutMs);
-  }
-  if (!cssOk) {
-    const singleId = `${SINGLE_FONT_LINK_PREFIX}${font.id}`;
-    cssOk = await ensureStylesheetLink(singleId, buildGoogleFontsCssUrl([font.id]), timeoutMs);
-  }
+  const singleId = `${SINGLE_FONT_LINK_PREFIX}${font.id}`;
+  const cssOk = await ensureStylesheetLink(singleId, buildGoogleFontsCssUrl([font.id]), timeoutMs);
   if (!cssOk) {
     return { loaded: false, font };
   }
@@ -821,8 +778,8 @@ export async function ensureTextFontLoaded(
 }
 
 /**
- * Batch-loads multiple (or all 10) Vietnamese Google Fonts in 1 stylesheet request.
- * Call strictly on demand when the customer opens the "Thêm chữ" / "Add text" tool.
+ * Batch-loads specific Vietnamese Google Fonts in 1 stylesheet request (defaults to ONLY the default font
+ * when `fontIds` is omitted so the full 82-font catalog is never downloaded eagerly).
  */
 export async function preloadTextFonts(
   fontIds?: ReadonlyArray<TextPrintFontId>,
@@ -830,17 +787,16 @@ export async function preloadTextFonts(
   timeoutMs = DEFAULT_FONT_TIMEOUT_MS,
 ): Promise<Record<TextPrintFontId, boolean>> {
   const result = {} as Record<TextPrintFontId, boolean>;
-  for (const f of TEXT_PRINT_FONTS) result[f.id] = false;
-
   if (typeof document === 'undefined' || !document.head) return result;
 
-  const list: TextPrintFontDef[] =
-    fontIds && fontIds.length > 0
-      ? Array.from(new Set(fontIds)).map((id) => getTextPrintFont(id))
-      : [...TEXT_PRINT_FONTS];
+  const ids = fontIds && fontIds.length > 0 ? Array.from(new Set(fontIds)) : [TEXT_PRINT_DEFAULT_FONT_ID];
+  const list: TextPrintFontDef[] = ids.map((id) => getTextPrintFont(id));
+  for (const f of list) result[f.id] = false;
 
-  const isAll = !fontIds || fontIds.length === 0 || list.length === TEXT_PRINT_FONTS.length;
-  const linkId = isAll ? ALL_FONTS_LINK_ID : `${SINGLE_FONT_LINK_PREFIX}batch-${list.map((f) => f.id).join('-')}`;
+  const linkId =
+    list.length === 1
+      ? `${SINGLE_FONT_LINK_PREFIX}${list[0].id}`
+      : `${SINGLE_FONT_LINK_PREFIX}batch-${list.map((f) => f.id).join('-')}`;
   const cssOk = await ensureStylesheetLink(
     linkId,
     buildGoogleFontsCssUrl(list.map((f) => f.id)),
@@ -859,8 +815,28 @@ export async function preloadTextFonts(
 
 // ==================== CANVAS LAYOUT & RENDERING ENGINE ====================
 
+interface LineFontRunSpec {
+  text: string;
+  font: TextPrintFontDef;
+}
+
+interface StraightGraphemeSpan {
+  startX: number;
+  endX: number;
+  whitespace: boolean;
+}
+
+interface StraightRunLayout {
+  text: string;
+  font: TextPrintFontDef;
+  xOffset: number;
+  width: number;
+}
+
 interface StraightLineLayout {
   text: string;
+  runs: StraightRunLayout[];
+  graphemes: StraightGraphemeSpan[];
   leftOverhang: number;
   rightExtent: number;
   visualWidth: number;
@@ -873,6 +849,7 @@ interface StraightLayout {
   fontSize: number;
   outlinePx: number;
   lines: StraightLineLayout[];
+  totalVisibleGlyphs: number;
   maxVisualWidth: number;
   firstAscent: number;
   lineStep: number;
@@ -884,6 +861,7 @@ interface StraightLayout {
 
 interface CurvedGlyphLayout {
   glyph: string;
+  font: TextPrintFontDef;
   centerX: number;
   advance: number;
   whitespace: boolean;
@@ -902,13 +880,77 @@ interface CurvedLayout {
   dir: 1 | -1;
   baselineShift: number;
   lines: CurvedLineLayout[];
+  totalVisibleGlyphs: number;
   boxMinX: number;
   boxMinY: number;
   boxMaxX: number;
   boxMaxY: number;
 }
 
-type TextLayout = StraightLayout | CurvedLayout;
+interface StackCellLayout {
+  glyph: string;
+  font: TextPrintFontDef;
+  whitespace: boolean;
+  baselineY: number;
+  leftExt: number;
+  rightExt: number;
+}
+
+interface StackColumnLayout {
+  cells: StackCellLayout[];
+  width: number;
+  height: number;
+  centerX: number;
+}
+
+interface StackLayout {
+  kind: 'stack';
+  fontSize: number;
+  outlinePx: number;
+  columns: StackColumnLayout[];
+  maxColumnHeight: number;
+  totalVisibleGlyphs: number;
+  boxMinX: number;
+  boxMinY: number;
+  boxMaxX: number;
+  boxMaxY: number;
+}
+
+type TextLayout = StraightLayout | CurvedLayout | StackLayout;
+
+function buildLineFontRuns(
+  line: string,
+  lineIdx: number,
+  totalLines: number,
+  primaryFont: TextPrintFontDef,
+  mixFont: TextPrintFontDef | null,
+): LineFontRunSpec[] {
+  if (!line) return [];
+  if (!mixFont) return [{ text: line, font: primaryFont }];
+  if (totalLines > 1) {
+    return [{ text: line, font: lineIdx % 2 === 0 ? primaryFont : mixFont }];
+  }
+  const parts = line.split(/(\s+)/);
+  const runs: LineFontRunSpec[] = [];
+  let wordIdx = 0;
+  for (const part of parts) {
+    if (!part) continue;
+    const isSpace = /^\s+$/.test(part);
+    const chosenFont = isSpace
+      ? runs.length > 0
+        ? runs[runs.length - 1].font
+        : primaryFont
+      : wordIdx++ % 2 === 0
+        ? primaryFont
+        : mixFont;
+    if (runs.length > 0 && runs[runs.length - 1].font.id === chosenFont.id) {
+      runs[runs.length - 1].text += part;
+    } else {
+      runs.push({ text: part, font: chosenFont });
+    }
+  }
+  return runs;
+}
 
 function computeOutlinePx(spec: TextPrintSpec, fontSize: number): number {
   if (!spec.outlineColor || spec.outlineWidth <= 0) return 0;
@@ -927,7 +969,6 @@ function measureMetricsBox(
   const ascentRaw = Number.isFinite(m.actualBoundingBoxAscent) ? m.actualBoundingBoxAscent : 0;
   const descentRaw = Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent : 0;
 
-  // Floor ascent/descent so empty lines and tall Vietnamese stacked accents never collide
   const ascent = Math.max(ascentRaw, fontSize * 0.92);
   const descent = Math.max(descentRaw, fontSize * 0.28);
   const leftOverhang = Math.max(0, leftRaw);
@@ -939,9 +980,9 @@ function computeStraightLayout(
   ctx: CanvasRenderingContext2D,
   spec: TextPrintSpec,
   font: TextPrintFontDef,
+  mixFont: TextPrintFontDef | null,
   fontSize: number,
 ): StraightLayout {
-  ctx.font = getFontCssString(font, fontSize);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
@@ -952,25 +993,70 @@ function computeStraightLayout(
   let maxVisualWidth = 0;
   let maxAscent = fontSize * 0.92;
   let maxDescent = fontSize * 0.28;
+  let totalVisibleGlyphs = 0;
+  const maxLineHeightRatio = mixFont ? Math.max(font.lineHeight, mixFont.lineHeight) : font.lineHeight;
 
-  for (const text of rawLines) {
-    const m = measureMetricsBox(ctx, text, fontSize);
-    const visualWidth = text ? m.leftOverhang + m.rightExtent : 0;
+  for (let li = 0; li < rawLines.length; li++) {
+    const text = rawLines[li];
+    const runSpecs = buildLineFontRuns(text, li, rawLines.length, font, mixFont);
+    const runs: StraightRunLayout[] = [];
+    const graphemes: StraightGraphemeSpan[] = [];
+
+    let cursorX = 0;
+    let leftOverhang = 0;
+    let rightExtent = 0;
+    let lineAscent = fontSize * 0.92;
+    let lineDescent = fontSize * 0.28;
+
+    for (let ri = 0; ri < runSpecs.length; ri++) {
+      const rs = runSpecs[ri];
+      ctx.font = getFontCssString(rs.font, fontSize);
+      const m = measureMetricsBox(ctx, rs.text, fontSize);
+      if (ri === 0) leftOverhang = m.leftOverhang;
+      if (cursorX + m.rightExtent > rightExtent) rightExtent = cursorX + m.rightExtent;
+      if (m.ascent > lineAscent) lineAscent = m.ascent;
+      if (m.descent > lineDescent) lineDescent = m.descent;
+
+      // Measure grapheme boundaries progressively within each run for hard-stop per-letter gradients
+      const clusters = splitGraphemes(rs.text);
+      let prevPrefixW = 0;
+      let prefixStr = '';
+      for (const g of clusters) {
+        prefixStr += g;
+        const prefixW = ctx.measureText(prefixStr).width;
+        const ws = g.trim() === '';
+        if (!ws) totalVisibleGlyphs++;
+        graphemes.push({
+          startX: cursorX + prevPrefixW,
+          endX: cursorX + prefixW,
+          whitespace: ws,
+        });
+        prevPrefixW = prefixW;
+      }
+
+      runs.push({ text: rs.text, font: rs.font, xOffset: cursorX, width: m.width });
+      cursorX += m.width;
+    }
+
+    const visualWidth = text ? leftOverhang + rightExtent : 0;
     if (visualWidth > maxVisualWidth) maxVisualWidth = visualWidth;
-    if (m.ascent > maxAscent) maxAscent = m.ascent;
-    if (m.descent > maxDescent) maxDescent = m.descent;
+    if (lineAscent > maxAscent) maxAscent = lineAscent;
+    if (lineDescent > maxDescent) maxDescent = lineDescent;
+
     lines.push({
       text,
-      leftOverhang: m.leftOverhang,
-      rightExtent: m.rightExtent,
+      runs,
+      graphemes,
+      leftOverhang,
+      rightExtent,
       visualWidth,
-      ascent: m.ascent,
-      descent: m.descent,
+      ascent: lineAscent,
+      descent: lineDescent,
     });
   }
 
   const lineStep = Math.max(
-    fontSize * font.lineHeight,
+    fontSize * maxLineHeightRatio,
     (maxAscent + maxDescent + outlinePx * 1.8) * 1.08,
   );
   const firstAscent = lines[0]?.ascent ?? maxAscent;
@@ -982,6 +1068,7 @@ function computeStraightLayout(
     fontSize,
     outlinePx,
     lines,
+    totalVisibleGlyphs: Math.max(1, totalVisibleGlyphs),
     maxVisualWidth: Math.max(1, maxVisualWidth),
     firstAscent,
     lineStep,
@@ -996,9 +1083,9 @@ function computeCurvedLayout(
   ctx: CanvasRenderingContext2D,
   spec: TextPrintSpec,
   font: TextPrintFontDef,
+  mixFont: TextPrintFontDef | null,
   fontSize: number,
 ): CurvedLayout {
-  ctx.font = getFontCssString(font, fontSize);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
@@ -1011,34 +1098,48 @@ function computeCurvedLayout(
   let maxAscent = fontSize * 0.95;
   let maxDescent = fontSize * 0.3;
   let maxLineWidth = 0;
+  let totalVisibleGlyphs = 0;
+  const maxLineHeightRatio = mixFont ? Math.max(font.lineHeight, mixFont.lineHeight) : font.lineHeight;
 
   const parsedLines: Array<{ glyphs: CurvedGlyphLayout[]; width: number }> = [];
-  for (const line of rawLines) {
-    const mLine = measureMetricsBox(ctx, line, fontSize);
-    if (mLine.ascent > maxAscent) maxAscent = mLine.ascent;
-    if (mLine.descent > maxDescent) maxDescent = mLine.descent;
-
-    const clusters = splitGraphemes(line);
+  for (let li = 0; li < rawLines.length; li++) {
+    const line = rawLines[li];
+    const runSpecs = buildLineFontRuns(line, li, rawLines.length, font, mixFont);
     const glyphs: CurvedGlyphLayout[] = [];
-    let prevPrefixW = 0;
-    let prefixStr = '';
-    for (let i = 0; i < clusters.length; i++) {
-      const glyph = clusters[i];
-      prefixStr += glyph;
-      const prefixW = ctx.measureText(prefixStr).width;
-      const advance = Math.max(0, prefixW - prevPrefixW);
-      glyphs.push({
-        glyph,
-        centerX: prevPrefixW + advance / 2,
-        advance,
-        whitespace: glyph.trim() === '',
-      });
-      prevPrefixW = prefixW;
+    let cursorX = 0;
+
+    for (const rs of runSpecs) {
+      ctx.font = getFontCssString(rs.font, fontSize);
+      const mLine = measureMetricsBox(ctx, rs.text, fontSize);
+      if (mLine.ascent > maxAscent) maxAscent = mLine.ascent;
+      if (mLine.descent > maxDescent) maxDescent = mLine.descent;
+
+      const clusters = splitGraphemes(rs.text);
+      let prevPrefixW = 0;
+      let prefixStr = '';
+      for (const glyph of clusters) {
+        prefixStr += glyph;
+        const prefixW = ctx.measureText(prefixStr).width;
+        const advance = Math.max(0, prefixW - prevPrefixW);
+        const ws = glyph.trim() === '';
+        if (!ws) totalVisibleGlyphs++;
+        glyphs.push({
+          glyph,
+          font: rs.font,
+          centerX: cursorX + prevPrefixW + advance / 2,
+          advance,
+          whitespace: ws,
+        });
+        prevPrefixW = prefixW;
+      }
+      cursorX += prevPrefixW;
     }
-    if (prevPrefixW > maxLineWidth) maxLineWidth = prevPrefixW;
-    parsedLines.push({ glyphs, width: prevPrefixW });
+
+    if (cursorX > maxLineWidth) maxLineWidth = cursorX;
+    parsedLines.push({ glyphs, width: cursorX });
   }
 
+  ctx.font = getFontCssString(font, fontSize);
   const capMetrics = ctx.measureText('H');
   const capHeight =
     Number.isFinite(capMetrics.actualBoundingBoxAscent) && capMetrics.actualBoundingBoxAscent > fontSize * 0.4
@@ -1049,10 +1150,9 @@ function computeCurvedLayout(
   const botExt = Math.max(baselineShift + maxDescent, fontSize * 0.45) + outlinePx;
 
   const lineStep = Math.max(
-    fontSize * font.lineHeight,
+    fontSize * maxLineHeightRatio,
     (maxAscent + maxDescent + outlinePx * 1.8) * 1.1,
   );
-  // Keep inner radius spacious enough that Vietnamese stacked marks never pinch on tight curves
   const minInnerRadius = Math.max(fontSize * 1.85, topExt * 1.65, botExt * 1.65);
 
   const count = parsedLines.length;
@@ -1074,7 +1174,6 @@ function computeCurvedLayout(
     };
   });
 
-  // Compute exact analytical bounds across all curved glyph corners relative to arc center (0, 0)
   let boxMinX = Infinity;
   let boxMinY = Infinity;
   let boxMaxX = -Infinity;
@@ -1124,6 +1223,7 @@ function computeCurvedLayout(
     dir,
     baselineShift,
     lines,
+    totalVisibleGlyphs: Math.max(1, totalVisibleGlyphs),
     boxMinX,
     boxMinY,
     boxMaxX,
@@ -1131,15 +1231,182 @@ function computeCurvedLayout(
   };
 }
 
+function computeStackLayout(
+  ctx: CanvasRenderingContext2D,
+  spec: TextPrintSpec,
+  font: TextPrintFontDef,
+  mixFont: TextPrintFontDef | null,
+  fontSize: number,
+): StackLayout {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  const outlinePx = computeOutlinePx(spec, fontSize);
+  const rawLines = spec.text.split('\n');
+
+  interface RawCell {
+    glyph: string;
+    font: TextPrintFontDef;
+    whitespace: boolean;
+    leftExt: number;
+    rightExt: number;
+    visualW: number;
+  }
+
+  const rawColumns: RawCell[][] = [];
+  let maxAscent = fontSize * 0.85;
+  let maxDescent = fontSize * 0.22;
+  let totalVisibleGlyphs = 0;
+
+  for (let li = 0; li < rawLines.length; li++) {
+    const line = rawLines[li];
+    const runSpecs = buildLineFontRuns(line, li, rawLines.length, font, mixFont);
+    const colCells: RawCell[] = [];
+    for (const rs of runSpecs) {
+      ctx.font = getFontCssString(rs.font, fontSize);
+      const clusters = splitGraphemes(rs.text);
+      for (const glyph of clusters) {
+        const ws = glyph.trim() === '';
+        if (ws) {
+          colCells.push({ glyph, font: rs.font, whitespace: true, leftExt: 0, rightExt: 0, visualW: 0 });
+          continue;
+        }
+        totalVisibleGlyphs++;
+        const m = ctx.measureText(glyph);
+        const w = Number.isFinite(m.width) ? m.width : fontSize * 0.6;
+        const rawAsc = Number.isFinite(m.actualBoundingBoxAscent) ? m.actualBoundingBoxAscent : fontSize * 0.85;
+        const rawDesc = Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent : fontSize * 0.22;
+        const leftExt = Math.max(0, Number.isFinite(m.actualBoundingBoxLeft) ? m.actualBoundingBoxLeft : 0);
+        const rightExt = Math.max(w, Number.isFinite(m.actualBoundingBoxRight) ? m.actualBoundingBoxRight : w);
+        if (rawAsc > maxAscent) maxAscent = rawAsc;
+        if (rawDesc > maxDescent) maxDescent = rawDesc;
+        colCells.push({
+          glyph,
+          font: rs.font,
+          whitespace: false,
+          leftExt,
+          rightExt,
+          visualW: Math.max(1, leftExt + rightExt),
+        });
+      }
+    }
+    rawColumns.push(colCells);
+  }
+
+  const cellGap = Math.max(fontSize * 0.14, outlinePx * 1.9);
+  const cellStep = Math.max(fontSize * 1.05, maxAscent + maxDescent + cellGap);
+  const spaceStep = cellStep * 0.5;
+  const colGap = Math.max(fontSize * 0.36, outlinePx * 2.4);
+
+  const columns: StackColumnLayout[] = [];
+  let cursorX = 0;
+  let maxColumnHeight = 0;
+
+  for (const rawCol of rawColumns) {
+    let colWidth = fontSize * 0.55;
+    let curY = 0;
+    const cells: StackCellLayout[] = [];
+    for (const c of rawCol) {
+      if (c.whitespace) {
+        cells.push({
+          glyph: c.glyph,
+          font: c.font,
+          whitespace: true,
+          baselineY: curY,
+          leftExt: 0,
+          rightExt: 0,
+        });
+        curY += spaceStep;
+      } else {
+        if (c.visualW > colWidth) colWidth = c.visualW;
+        cells.push({
+          glyph: c.glyph,
+          font: c.font,
+          whitespace: false,
+          baselineY: curY + maxAscent,
+          leftExt: c.leftExt,
+          rightExt: c.rightExt,
+        });
+        curY += cellStep;
+      }
+    }
+    const colHeight = rawCol.length > 0 ? Math.max(cellStep, curY - cellGap * 0.5) : cellStep;
+    if (colHeight > maxColumnHeight) maxColumnHeight = colHeight;
+    columns.push({
+      cells,
+      width: colWidth,
+      height: colHeight,
+      centerX: cursorX + colWidth / 2,
+    });
+    cursorX += colWidth + colGap;
+  }
+
+  const totalWidth = columns.length > 0 ? Math.max(1, cursorX - colGap) : fontSize;
+
+  return {
+    kind: 'stack',
+    fontSize,
+    outlinePx,
+    columns,
+    maxColumnHeight: Math.max(1, maxColumnHeight),
+    totalVisibleGlyphs: Math.max(1, totalVisibleGlyphs),
+    boxMinX: -outlinePx,
+    boxMinY: -outlinePx,
+    boxMaxX: totalWidth + outlinePx,
+    boxMaxY: Math.max(1, maxColumnHeight) + outlinePx,
+  };
+}
+
 function computeTextLayout(
   ctx: CanvasRenderingContext2D,
   spec: TextPrintSpec,
   font: TextPrintFontDef,
+  mixFont: TextPrintFontDef | null,
   fontSize: number,
 ): TextLayout {
+  if (spec.vertical === 'stack') return computeStackLayout(ctx, spec, font, mixFont, fontSize);
   return spec.curve === 0
-    ? computeStraightLayout(ctx, spec, font, fontSize)
-    : computeCurvedLayout(ctx, spec, font, fontSize);
+    ? computeStraightLayout(ctx, spec, font, mixFont, fontSize)
+    : computeCurvedLayout(ctx, spec, font, mixFont, fontSize);
+}
+
+function buildLinePerLetterGradient(
+  ctx: CanvasRenderingContext2D,
+  line: StraightLineLayout,
+  lineX: number,
+  startGlyphIdx: number,
+  totalVisibleGlyphs: number,
+  colorAt: TextEffectColorAt,
+): { gradient: CanvasGradient; nextGlyphIdx: number } {
+  const gradMinX = lineX - line.leftOverhang;
+  const gradMaxX = Math.max(gradMinX + 1, lineX + line.rightExtent);
+  const span = gradMaxX - gradMinX;
+  const grad = ctx.createLinearGradient(gradMinX, 0, gradMaxX, 0);
+
+  const visibleSpans: Array<{ t0: number; t1: number; color: string }> = [];
+  let idx = startGlyphIdx;
+  for (const g of line.graphemes) {
+    if (g.whitespace) continue;
+    const t0 = clamp((lineX + g.startX - gradMinX) / span, 0, 1);
+    const t1 = clamp((lineX + g.endX - gradMinX) / span, 0, 1);
+    visibleSpans.push({ t0, t1, color: colorAt(idx++, totalVisibleGlyphs) });
+  }
+
+  if (visibleSpans.length === 0) {
+    grad.addColorStop(0, colorAt(startGlyphIdx, totalVisibleGlyphs));
+    grad.addColorStop(1, colorAt(startGlyphIdx, totalVisibleGlyphs));
+    return { gradient: grad, nextGlyphIdx: idx };
+  }
+
+  for (let i = 0; i < visibleSpans.length; i++) {
+    const cur = visibleSpans[i];
+    const startT = i === 0 ? 0 : (visibleSpans[i - 1].t1 + cur.t0) / 2;
+    const endT = i === visibleSpans.length - 1 ? 1 : (cur.t1 + visibleSpans[i + 1].t0) / 2;
+    grad.addColorStop(clamp(startT, 0, 1), cur.color);
+    grad.addColorStop(clamp(endT, 0, 1), cur.color);
+  }
+
+  return { gradient: grad, nextGlyphIdx: idx };
 }
 
 function drawStraightPass(
@@ -1147,10 +1414,12 @@ function drawStraightPass(
   layout: StraightLayout,
   align: TextPrintAlign,
   pass: 'stroke' | 'fill',
+  colorAt?: TextEffectColorAt,
 ): void {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
+  let glyphIdx = 0;
   for (let i = 0; i < layout.lines.length; i++) {
     const line = layout.lines[i];
     if (!line.text) continue;
@@ -1163,8 +1432,24 @@ function drawStraightPass(
     }
     const y = layout.firstAscent + i * layout.lineStep;
 
-    if (pass === 'stroke') ctx.strokeText(line.text, x, y);
-    else ctx.fillText(line.text, x, y);
+    if (pass === 'fill' && colorAt) {
+      const { gradient, nextGlyphIdx } = buildLinePerLetterGradient(
+        ctx,
+        line,
+        x,
+        glyphIdx,
+        layout.totalVisibleGlyphs,
+        colorAt,
+      );
+      glyphIdx = nextGlyphIdx;
+      ctx.fillStyle = gradient;
+    }
+
+    for (const run of line.runs) {
+      ctx.font = getFontCssString(run.font, layout.fontSize);
+      if (pass === 'stroke') ctx.strokeText(run.text, x + run.xOffset, y);
+      else ctx.fillText(run.text, x + run.xOffset, y);
+    }
   }
 }
 
@@ -1172,10 +1457,12 @@ function drawCurvedPass(
   ctx: CanvasRenderingContext2D,
   layout: CurvedLayout,
   pass: 'stroke' | 'fill',
+  colorAt?: TextEffectColorAt,
 ): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
+  let glyphIdx = 0;
   for (const line of layout.lines) {
     const halfLineW = line.width / 2;
     for (const g of line.glyphs) {
@@ -1186,11 +1473,45 @@ function drawCurvedPass(
       const rot = layout.dir > 0 ? theta : -theta;
 
       ctx.save();
+      ctx.font = getFontCssString(g.font, layout.fontSize);
+      if (pass === 'fill' && colorAt) {
+        ctx.fillStyle = colorAt(glyphIdx++, layout.totalVisibleGlyphs);
+      }
       ctx.translate(gx, gy);
       ctx.rotate(rot);
       if (pass === 'stroke') ctx.strokeText(g.glyph, 0, layout.baselineShift);
       else ctx.fillText(g.glyph, 0, layout.baselineShift);
       ctx.restore();
+    }
+  }
+}
+
+function drawStackPass(
+  ctx: CanvasRenderingContext2D,
+  layout: StackLayout,
+  align: TextPrintAlign,
+  pass: 'stroke' | 'fill',
+  colorAt?: TextEffectColorAt,
+): void {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  let glyphIdx = 0;
+  for (const col of layout.columns) {
+    let colOffsetY = 0;
+    if (align === 'center') colOffsetY = (layout.maxColumnHeight - col.height) / 2;
+    else if (align === 'right') colOffsetY = layout.maxColumnHeight - col.height;
+
+    for (const cell of col.cells) {
+      if (cell.whitespace) continue;
+      ctx.font = getFontCssString(cell.font, layout.fontSize);
+      if (pass === 'fill' && colorAt) {
+        ctx.fillStyle = colorAt(glyphIdx++, layout.totalVisibleGlyphs);
+      }
+      const x = col.centerX - (cell.rightExt - cell.leftExt) / 2;
+      const y = colOffsetY + cell.baselineY;
+      if (pass === 'stroke') ctx.strokeText(cell.glyph, x, y);
+      else ctx.fillText(cell.glyph, x, y);
     }
   }
 }
@@ -1252,11 +1573,8 @@ function scanAlphaBounds(
 }
 
 /**
- * Renders Vietnamese multi-line text onto a crisp transparent `HTMLCanvasElement` (up to 1600px)
- * after waiting for the exact Google Font and Vietnamese diacritic subset to load.
- *
- * The returned `canvas` is a transparent `HTMLCanvasElement` tightly cropped around the actual
- * rendered glyphs + outline so 2D/3D selection frames hug the text and auto-sizing works naturally.
+ * Renders Vietnamese multi-line text (horizontal, curved, stacked vertical, rotated vertical,
+ * 2-font mixed, and artistic effects) onto a crisp transparent `HTMLCanvasElement` (up to 1600px).
  */
 export async function composeTextPrintCanvas(
   input: Partial<TextPrintSpec> | TextPrintSpec,
@@ -1272,6 +1590,9 @@ export async function composeTextPrintCanvas(
   }
   const { spec } = validation;
   const font = getTextPrintFont(spec.fontId);
+  const mixFont = spec.mixFontId ? getTextPrintFont(spec.mixFontId) : null;
+  const effectDef = spec.effect ? getTextEffect(spec.effect) : undefined;
+  const effectPadRatio = effectDef ? effectDef.pad : 0;
 
   const maxSize = Math.round(
     clamp(
@@ -1289,7 +1610,14 @@ export async function composeTextPrintCanvas(
 
   let fontLoaded = false;
   if (options.skipFontLoad) {
-    fontLoaded = isFontFaceReady(font, buildProbeText(spec.text));
+    const probe = buildProbeText(spec.text);
+    fontLoaded = isFontFaceReady(font, probe) && (!mixFont || isFontFaceReady(mixFont, probe));
+  } else if (mixFont && mixFont.id !== font.id) {
+    const [r1, r2] = await Promise.all([
+      ensureTextFontLoaded(font.id, spec.text, timeoutMs),
+      ensureTextFontLoaded(mixFont.id, spec.text, timeoutMs),
+    ]);
+    fontLoaded = r1.loaded && r2.loaded;
   } else {
     const loadRes = await ensureTextFontLoaded(font.id, spec.text, timeoutMs);
     fontLoaded = loadRes.loaded;
@@ -1304,36 +1632,40 @@ export async function composeTextPrintCanvas(
   }
 
   try {
-    // Phase 1: measure at reference size, then solve optimal font size so long text shrinks cleanly to fit
-    const refLayout = computeTextLayout(sctx, spec, font, REF_FONT_SIZE);
-    const refW = Math.max(1, refLayout.boxMaxX - refLayout.boxMinX);
-    const refH = Math.max(1, refLayout.boxMaxY - refLayout.boxMinY);
+    // Phase 1: measure at reference size (including effect pad so glows/3D/stickers fit cleanly)
+    const refLayout = computeTextLayout(sctx, spec, font, mixFont, REF_FONT_SIZE);
+    const refPad = REF_FONT_SIZE * effectPadRatio;
+    const refW = Math.max(1, refLayout.boxMaxX - refLayout.boxMinX + refPad * 2);
+    const refH = Math.max(1, refLayout.boxMaxY - refLayout.boxMinY + refPad * 2);
     const targetPad = Math.round(clamp(maxSize * 0.025, 16, 40));
     const usable = Math.max(64, maxSize - targetPad * 2);
 
     let fontSize = clamp((REF_FONT_SIZE * usable) / Math.max(refW, refH), MIN_FONT_SIZE, MAX_FONT_SIZE);
-    let layout = computeTextLayout(sctx, spec, font, fontSize);
-    let boxW = Math.max(1, layout.boxMaxX - layout.boxMinX);
-    let boxH = Math.max(1, layout.boxMaxY - layout.boxMinY);
+    let layout = computeTextLayout(sctx, spec, font, mixFont, fontSize);
+    let effPadPx = fontSize * effectPadRatio;
+    let boxW = Math.max(1, layout.boxMaxX - layout.boxMinX + effPadPx * 2);
+    let boxH = Math.max(1, layout.boxMaxY - layout.boxMinY + effPadPx * 2);
 
-    // Second pass if font hinting/metrics shifted size notably at the target fontSize
     if (Math.max(boxW, boxH) > usable * 1.03 && fontSize > MIN_FONT_SIZE) {
       fontSize = clamp((fontSize * usable) / Math.max(boxW, boxH), MIN_FONT_SIZE, MAX_FONT_SIZE);
-      layout = computeTextLayout(sctx, spec, font, fontSize);
-      boxW = Math.max(1, layout.boxMaxX - layout.boxMinX);
-      boxH = Math.max(1, layout.boxMaxY - layout.boxMinY);
+      layout = computeTextLayout(sctx, spec, font, mixFont, fontSize);
+      effPadPx = fontSize * effectPadRatio;
+      boxW = Math.max(1, layout.boxMaxX - layout.boxMinX + effPadPx * 2);
+      boxH = Math.max(1, layout.boxMaxY - layout.boxMinY + effPadPx * 2);
     }
 
-    // Phase 2: draw onto generously padded scratch canvas so script swashes & Vietnamese accents never clip
+    // Phase 2: draw onto generously padded scratch canvas so swashes, accents, and glows never clip
     const scratchLimit = Math.max(MAX_SCRATCH_DIM, maxSize + 400);
-    const wantedSafety = Math.ceil(Math.max(fontSize * 0.65, layout.outlinePx * 2.5, 48));
-    const maxSafetyX = Math.max(16, Math.floor((scratchLimit - boxW) / 2));
-    const maxSafetyY = Math.max(16, Math.floor((scratchLimit - boxH) / 2));
+    const wantedSafety = Math.ceil(Math.max(fontSize * 0.65, layout.outlinePx * 2.5, effPadPx * 1.45, 48));
+    const rawBoxW = Math.max(1, layout.boxMaxX - layout.boxMinX);
+    const rawBoxH = Math.max(1, layout.boxMaxY - layout.boxMinY);
+    const maxSafetyX = Math.max(16, Math.floor((scratchLimit - rawBoxW) / 2));
+    const maxSafetyY = Math.max(16, Math.floor((scratchLimit - rawBoxH) / 2));
     const safetyX = Math.min(wantedSafety, maxSafetyX);
     const safetyY = Math.min(wantedSafety, maxSafetyY);
 
-    const scratchW = Math.min(scratchLimit, Math.max(32, Math.ceil(boxW + safetyX * 2)));
-    const scratchH = Math.min(scratchLimit, Math.max(32, Math.ceil(boxH + safetyY * 2)));
+    const scratchW = Math.min(scratchLimit, Math.max(32, Math.ceil(rawBoxW + safetyX * 2)));
+    const scratchH = Math.min(scratchLimit, Math.max(32, Math.ceil(rawBoxH + safetyY * 2)));
     scratch.width = scratchW;
     scratch.height = scratchH;
 
@@ -1343,43 +1675,68 @@ export async function composeTextPrintCanvas(
     sctx.lineCap = 'round';
     sctx.miterLimit = 2;
 
-    const offsetX = (scratchW - boxW) / 2 - layout.boxMinX;
-    const offsetY = (scratchH - boxH) / 2 - layout.boxMinY;
+    const offsetX = (scratchW - rawBoxW) / 2 - layout.boxMinX;
+    const offsetY = (scratchH - rawBoxH) / 2 - layout.boxMinY;
+
+    const drawAll = (targetCtx: CanvasRenderingContext2D, mode: 'fill' | 'stroke', colorAt?: TextEffectColorAt) => {
+      targetCtx.lineJoin = 'round';
+      targetCtx.lineCap = 'round';
+      targetCtx.miterLimit = 2;
+      if (layout.kind === 'straight') drawStraightPass(targetCtx, layout, spec.align, mode, colorAt);
+      else if (layout.kind === 'curved') drawCurvedPass(targetCtx, layout, mode, colorAt);
+      else drawStackPass(targetCtx, layout, spec.align, mode, colorAt);
+    };
 
     sctx.save();
     sctx.translate(offsetX, offsetY);
 
-    // Pass 1: stroke ALL lines behind fill at 2x outer halo thickness so outlines never eat into accents
-    if (spec.outlineColor && layout.outlinePx > 0) {
-      sctx.strokeStyle = spec.outlineColor;
-      sctx.lineWidth = layout.outlinePx * 2;
-      if (layout.kind === 'straight') drawStraightPass(sctx, layout, spec.align, 'stroke');
-      else drawCurvedPass(sctx, layout, 'stroke');
+    if (effectDef) {
+      const inkBounds = {
+        minX: layout.boxMinX + layout.outlinePx,
+        minY: layout.boxMinY + layout.outlinePx,
+        maxX: Math.max(layout.boxMinX + layout.outlinePx + 1, layout.boxMaxX - layout.outlinePx),
+        maxY: Math.max(layout.boxMinY + layout.outlinePx + 1, layout.boxMaxY - layout.outlinePx),
+      };
+      renderTextEffect(effectDef.id, {
+        ctx: sctx,
+        scratchWidth: scratchW,
+        scratchHeight: scratchH,
+        offsetX,
+        offsetY,
+        bounds: inkBounds,
+        fontSize: layout.fontSize,
+        color: spec.color,
+        outlineColor: spec.outlineColor,
+        outlinePx: layout.outlinePx,
+        draw: drawAll,
+      });
+    } else {
+      if (spec.outlineColor && layout.outlinePx > 0) {
+        sctx.strokeStyle = spec.outlineColor;
+        sctx.lineWidth = layout.outlinePx * 2;
+        drawAll(sctx, 'stroke');
+      }
+      sctx.fillStyle = spec.color;
+      drawAll(sctx, 'fill');
     }
-
-    // Pass 2: fill ALL lines cleanly on top of outlines
-    sctx.fillStyle = spec.color;
-    if (layout.kind === 'straight') drawStraightPass(sctx, layout, spec.align, 'fill');
-    else drawCurvedPass(sctx, layout, 'fill');
 
     sctx.restore();
 
-    // Phase 3: pixel-exact tight crop around rendered ink + clean transparent padding
+    // Phase 3: pixel-exact tight crop around rendered ink (+ 90° clockwise rotation for 'turn')
     const bounds = scanAlphaBounds(sctx, scratchW, scratchH);
     const inkMinX = bounds ? bounds.minX : Math.max(0, Math.floor(safetyX));
     const inkMinY = bounds ? bounds.minY : Math.max(0, Math.floor(safetyY));
-    const inkW = bounds ? bounds.maxX - bounds.minX + 1 : Math.max(1, Math.ceil(boxW));
-    const inkH = bounds ? bounds.maxY - bounds.minY + 1 : Math.max(1, Math.ceil(boxH));
+    const inkW = bounds ? bounds.maxX - bounds.minX + 1 : Math.max(1, Math.ceil(rawBoxW));
+    const inkH = bounds ? bounds.maxY - bounds.minY + 1 : Math.max(1, Math.ceil(rawBoxH));
 
     const pad = Math.round(clamp(Math.max(inkW, inkH) * 0.025, 14, 40));
     const croppedW = inkW + pad * 2;
     const croppedH = inkH + pad * 2;
     const scaleDown = Math.max(croppedW, croppedH) > maxSize ? maxSize / Math.max(croppedW, croppedH) : 1;
 
-    const outW = Math.max(1, Math.round(croppedW * scaleDown));
-    const outH = Math.max(1, Math.round(croppedH * scaleDown));
-    const outPadX = (outW - inkW * scaleDown) / 2;
-    const outPadY = (outH - inkH * scaleDown) / 2;
+    const isTurn = spec.vertical === 'turn';
+    const outW = Math.max(1, Math.round((isTurn ? croppedH : croppedW) * scaleDown));
+    const outH = Math.max(1, Math.round((isTurn ? croppedW : croppedH) * scaleDown));
 
     const outCanvas = options.targetCanvas || document.createElement('canvas');
     outCanvas.width = outW;
@@ -1391,17 +1748,32 @@ export async function composeTextPrintCanvas(
     octx.clearRect(0, 0, outW, outH);
     octx.imageSmoothingEnabled = true;
     octx.imageSmoothingQuality = 'high';
-    octx.drawImage(
-      scratch,
-      inkMinX,
-      inkMinY,
-      inkW,
-      inkH,
-      outPadX,
-      outPadY,
-      inkW * scaleDown,
-      inkH * scaleDown,
-    );
+
+    if (isTurn) {
+      const destW = inkW * scaleDown;
+      const destH = inkH * scaleDown;
+      const padLocalX = (outH - destW) / 2;
+      const padLocalY = (outW - destH) / 2;
+      octx.save();
+      octx.translate(outW, 0);
+      octx.rotate(Math.PI / 2);
+      octx.drawImage(scratch, inkMinX, inkMinY, inkW, inkH, padLocalX, padLocalY, destW, destH);
+      octx.restore();
+    } else {
+      const outPadX = (outW - inkW * scaleDown) / 2;
+      const outPadY = (outH - inkH * scaleDown) / 2;
+      octx.drawImage(
+        scratch,
+        inkMinX,
+        inkMinY,
+        inkW,
+        inkH,
+        outPadX,
+        outPadY,
+        inkW * scaleDown,
+        inkH * scaleDown,
+      );
+    }
 
     return {
       canvas: outCanvas,
@@ -1412,7 +1784,6 @@ export async function composeTextPrintCanvas(
       fontLoaded,
     };
   } finally {
-    // Release temporary scratch bitmap immediately on mobile devices
     scratch.width = 0;
     scratch.height = 0;
   }
@@ -1466,6 +1837,7 @@ export interface TextPrintEditorHandle {
 
 const TEXT_EDITOR_STYLE_ID = 'itsme-text-editor-style';
 const LIVE_PREVIEW_MAX_SIZE = 1024;
+const EFFECT_PREVIEW_MAX_SIZE = 256;
 const OUTLINE_QUICK_COLORS: readonly TextPrintColorPreset[] = Object.freeze([
   TEXT_PRINT_COLORS[1], // White
   TEXT_PRINT_COLORS[0], // Black
@@ -1578,6 +1950,9 @@ function ensureTextEditorStyles(): void {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .itsme-tx-textarea {
   width: 100%;
@@ -1610,9 +1985,62 @@ function ensureTextEditorStyles(): void {
 .itsme-tx-status.hidden {
   display: none;
 }
+.itsme-tx-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  padding-bottom: 0.15rem;
+  scrollbar-width: thin;
+}
+.itsme-tx-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background-color: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: border-color 140ms, background-color 140ms, color 140ms;
+}
+.itsme-tx-tab:hover, .itsme-tx-tab:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+}
+.itsme-tx-tab.is-active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.itsme-tx-scroll-box {
+  width: 100%;
+  min-width: 0;
+  max-height: 13rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-rule);
+  border-radius: 0.75rem;
+  background-color: var(--color-paper-2);
+  padding: 0.35rem;
+}
 .itsme-tx-font-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
   gap: 0.35rem;
 }
 .itsme-tx-font-btn {
@@ -1624,11 +2052,11 @@ function ensureTextEditorStyles(): void {
   padding: 0.3rem 0.45rem;
   cursor: pointer;
   border: 1px solid var(--color-rule);
-  border-radius: 0.7rem;
-  background-color: var(--color-paper-2);
+  border-radius: 0.65rem;
+  background-color: var(--color-paper);
   color: var(--color-ink);
-  font-size: 0.875rem;
-  line-height: 1.2;
+  font-size: 0.92rem;
+  line-height: 1.25;
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1642,6 +2070,67 @@ function ensureTextEditorStyles(): void {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
   color: var(--color-on-accent);
+}
+.itsme-tx-effect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.35rem;
+}
+.itsme-tx-effect-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.22rem;
+  cursor: pointer;
+  border: 1.5px solid var(--color-rule);
+  border-radius: 0.65rem;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  text-align: center;
+  transition: border-color 140ms, box-shadow 140ms;
+}
+.itsme-tx-effect-card:hover, .itsme-tx-effect-card:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+}
+.itsme-tx-effect-card.is-active {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+.itsme-tx-effect-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.8rem;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  padding: 0.15rem;
+}
+.itsme-tx-effect-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.itsme-tx-effect-name {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.itsme-tx-mix-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  margin-top: 0.15rem;
 }
 .itsme-tx-swatch-row {
   display: flex;
@@ -1762,10 +2251,18 @@ function bindTouchDoubleReset(input: HTMLInputElement, resetTo: number, onReset:
   );
 }
 
+function getFontButtonSample(rawText: string): string {
+  const firstLine = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').find((l) => l.trim().length > 0)?.trim() || '';
+  if (!firstLine) return 'Tiếng Việt';
+  const clusters = splitGraphemes(firstLine);
+  return clusters.length > 12 ? clusters.slice(0, 12).join('') : firstLine;
+}
+
 /**
  * Shared inline Text Composer mounted on demand inside `/tu-thiet-ke` and `DetailPrintSwapDock`.
  * Uses pure DOM APIs (`textContent` only), fits 360px phones with >= 44px touch targets,
- * preloads Google Fonts only when opened, and updates the garment live as the customer edits.
+ * loads fonts lazily via IntersectionObserver, renders real effect previews on demand,
+ * and updates the garment live as the customer edits.
  */
 export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrintEditorHandle {
   ensureTextEditorStyles();
@@ -1780,12 +2277,29 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   let hasCommitted = false;
   let disposed = false;
   let spec: TextPrintSpec = { ...DEFAULT_TEXT_PRINT_SPEC };
+  let currentFabricHex = '#111827';
+  let activeFontCategory: TextPrintFontCategory | 'all' = 'all';
+  let activeEffectGroup: TextEffectGroupId = TEXT_EFFECT_GROUPS[0].id;
   let lastAppliedSpec: TextPrintSpec | null = null;
   let lastAppliedHighRes = false;
   let renderSeq = 0;
   let debounceTimer = 0;
   let hqTimer = 0;
   let fontHintTimer = 0;
+  let effectRefreshTimer = 0;
+
+  let fontObserver: IntersectionObserver | null = null;
+  let effectObserver: IntersectionObserver | null = null;
+  let effectQueueRunning = false;
+  let effectQueueSeq = 0;
+  const effectRenderQueue: Array<{
+    eff: TextEffectDef;
+    canvas: HTMLCanvasElement;
+    sig: string;
+    fontId: TextPrintFontId;
+    color: string;
+  }> = [];
+  const visibleEffectCards = new Set<HTMLButtonElement>();
 
   const clearTimers = () => {
     if (debounceTimer) {
@@ -1800,6 +2314,24 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
       window.clearTimeout(fontHintTimer);
       fontHintTimer = 0;
     }
+    if (effectRefreshTimer) {
+      window.clearTimeout(effectRefreshTimer);
+      effectRefreshTimer = 0;
+    }
+  };
+
+  const disconnectObservers = () => {
+    if (fontObserver) {
+      fontObserver.disconnect();
+      fontObserver = null;
+    }
+    if (effectObserver) {
+      effectObserver.disconnect();
+      effectObserver = null;
+    }
+    effectQueueSeq++;
+    effectRenderQueue.length = 0;
+    visibleEffectCards.clear();
   };
 
   // Build reusable DOM structure once
@@ -1824,7 +2356,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   headActions.append(delBtn, doneBtn);
   head.append(titleEl, headActions);
 
-  // Text input
+  // Text input + Orientation row ("Ngang | Xếp dọc | Xoay dọc")
   const textSec = document.createElement('div');
   textSec.className = 'itsme-tx-sec';
   const textLblRow = document.createElement('div');
@@ -1842,14 +2374,221 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   textarea.setAttribute('autocomplete', 'off');
   textarea.setAttribute('spellcheck', 'false');
 
+  const orientRow = document.createElement('div');
+  orientRow.className = 'itsme-tx-grid3';
+  const orientValues: readonly TextPrintVertical[] = ['', 'stack', 'turn'];
+  const orientBtns = new Map<TextPrintVertical, HTMLButtonElement>();
+  for (const val of orientValues) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'itsme-tx-btn';
+    btn.dataset.txVertical = val || 'horizontal';
+    btn.addEventListener('click', () => {
+      if ((spec.vertical || '') === val) return;
+      if (val) spec.vertical = val;
+      else delete spec.vertical;
+      if (val === 'stack') spec.curve = 0;
+      syncUi();
+      scheduleRender(true, true);
+    });
+    orientBtns.set(val, btn);
+    orientRow.append(btn);
+  }
+
   const statusEl = document.createElement('p');
   statusEl.className = 'itsme-tx-status hidden';
   statusEl.setAttribute('role', 'status');
   statusEl.setAttribute('aria-live', 'polite');
 
-  textSec.append(textLblRow, textarea, statusEl);
+  textSec.append(textLblRow, textarea, orientRow, statusEl);
 
-  // Fonts
+  // ==================== ARTISTIC EFFECTS SECTION (ABOVE FONTS) ====================
+  const effectSec = document.createElement('div');
+  effectSec.className = 'itsme-tx-sec';
+  const effectLblRow = document.createElement('div');
+  effectLblRow.className = 'itsme-tx-label-row';
+  const effectLbl = document.createElement('span');
+  const effectMeta = document.createElement('span');
+  effectMeta.className = 'itsme-tx-meta';
+  effectLblRow.append(effectLbl, effectMeta);
+
+  const effectTabBar = document.createElement('div');
+  effectTabBar.className = 'itsme-tx-tabs';
+  const solidEffectBtn = document.createElement('button');
+  solidEffectBtn.type = 'button';
+  solidEffectBtn.className = 'itsme-tx-tab';
+  solidEffectBtn.dataset.txEffect = '';
+  solidEffectBtn.addEventListener('click', () => {
+    if (!spec.effect) return;
+    delete spec.effect;
+    syncUi();
+    scheduleRender(true, true);
+  });
+  effectTabBar.append(solidEffectBtn);
+
+  const effectGroupBtns = new Map<TextEffectGroupId, HTMLButtonElement>();
+  for (const grp of TEXT_EFFECT_GROUPS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'itsme-tx-tab';
+    btn.dataset.txEffectGroup = grp.id;
+    btn.addEventListener('click', () => {
+      if (activeEffectGroup === grp.id) return;
+      activeEffectGroup = grp.id;
+      rebuildEffectGrid();
+      syncUi();
+    });
+    effectGroupBtns.set(grp.id, btn);
+    effectTabBar.append(btn);
+  }
+
+  const effectScrollBox = document.createElement('div');
+  effectScrollBox.className = 'itsme-tx-scroll-box';
+  const effectGrid = document.createElement('div');
+  effectGrid.className = 'itsme-tx-effect-grid';
+  effectScrollBox.append(effectGrid);
+  effectSec.append(effectLblRow, effectTabBar, effectScrollBox);
+
+  const effectCardRefs = new Map<string, { btn: HTMLButtonElement; stage: HTMLDivElement; canvas: HTMLCanvasElement; nameEl: HTMLSpanElement; eff: TextEffectDef }>();
+
+  async function processEffectQueue(myQueueSeq: number): Promise<void> {
+    if (effectQueueRunning) return;
+    effectQueueRunning = true;
+    try {
+      let lastLoadedFont: TextPrintFontId | '' = '';
+      while (effectRenderQueue.length > 0) {
+        if (disposed || !openState || myQueueSeq !== effectQueueSeq) break;
+        const job = effectRenderQueue.shift()!;
+        if (!job.canvas.isConnected || job.canvas.dataset.sig === job.sig) continue;
+        if (lastLoadedFont !== job.fontId) {
+          await ensureTextFontLoaded(job.fontId, 'Đẹp');
+          lastLoadedFont = job.fontId;
+          if (disposed || !openState || myQueueSeq !== effectQueueSeq) break;
+        }
+        try {
+          await composeTextPrintCanvas(
+            {
+              text: 'Đẹp',
+              fontId: job.fontId,
+              color: job.color,
+              outlineColor: '',
+              outlineWidth: 0,
+              curve: 0,
+              align: 'center',
+              effect: job.eff.id,
+            },
+            {
+              maxSize: EFFECT_PREVIEW_MAX_SIZE,
+              skipFontLoad: true,
+              targetCanvas: job.canvas,
+            },
+          );
+          job.canvas.dataset.sig = job.sig;
+        } catch {
+          // Ignore individual preview error
+        }
+        await nextAnimationTick();
+      }
+    } finally {
+      effectQueueRunning = false;
+      if (effectRenderQueue.length > 0 && openState && !disposed) {
+        void processEffectQueue(effectQueueSeq);
+      }
+    }
+  }
+
+  function queueEffectCardRender(eff: TextEffectDef, canvas: HTMLCanvasElement): void {
+    const fontId = spec.fontId || TEXT_PRINT_DEFAULT_FONT_ID;
+    const color = spec.color;
+    const sig = `${eff.id}|${fontId}|${eff.usesColor ? color : ''}|${currentFabricHex}`;
+    if (canvas.dataset.sig === sig) return;
+    effectRenderQueue.push({ eff, canvas, sig, fontId, color });
+    void processEffectQueue(effectQueueSeq);
+  }
+
+  function rebuildEffectGrid(): void {
+    if (effectObserver) {
+      effectObserver.disconnect();
+      effectObserver = null;
+    }
+    effectQueueSeq++;
+    effectRenderQueue.length = 0;
+    visibleEffectCards.clear();
+    effectCardRefs.clear();
+    effectGrid.replaceChildren();
+
+    const list = TEXT_EFFECTS.filter((e) => e.group === activeEffectGroup);
+    const lang = getLang();
+    const isEn = lang === 'en';
+
+    const canObserve = typeof IntersectionObserver === 'function';
+    if (canObserve) {
+      effectObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const btn = entry.target as HTMLButtonElement;
+            if (entry.isIntersecting) {
+              visibleEffectCards.add(btn);
+              const ref = effectCardRefs.get(btn.dataset.txEffect || '');
+              if (ref) queueEffectCardRender(ref.eff, ref.canvas);
+            } else {
+              visibleEffectCards.delete(btn);
+            }
+          }
+        },
+        { root: effectScrollBox, rootMargin: '60px 0px', threshold: 0.01 },
+      );
+    }
+
+    for (const eff of list) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'itsme-tx-effect-card';
+      btn.dataset.txEffect = eff.id;
+      const stage = document.createElement('div');
+      stage.className = 'itsme-tx-effect-stage';
+      stage.style.backgroundColor = currentFabricHex;
+      const canvas = document.createElement('canvas');
+      canvas.className = 'itsme-tx-effect-canvas';
+      canvas.width = 2;
+      canvas.height = 2;
+      stage.append(canvas);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'itsme-tx-effect-name';
+      nameEl.textContent = isEn ? eff.nameEn : eff.nameVi;
+      btn.title = isEn ? eff.nameEn : eff.nameVi;
+      btn.append(stage, nameEl);
+      btn.addEventListener('click', () => {
+        if (spec.effect === eff.id) return;
+        spec.effect = eff.id;
+        syncUi();
+        scheduleRender(true, true);
+      });
+      effectCardRefs.set(eff.id, { btn, stage, canvas, nameEl, eff });
+      effectGrid.append(btn);
+      if (effectObserver) effectObserver.observe(btn);
+      else if (openState) queueEffectCardRender(eff, canvas);
+    }
+    effectScrollBox.scrollTop = 0;
+  }
+
+  function scheduleVisibleEffectRefresh(onlyColorDependent: boolean): void {
+    if (!openState || disposed) return;
+    if (effectRefreshTimer) window.clearTimeout(effectRefreshTimer);
+    effectRefreshTimer = window.setTimeout(() => {
+      effectRefreshTimer = 0;
+      if (!openState || disposed) return;
+      for (const btn of visibleEffectCards) {
+        const ref = effectCardRefs.get(btn.dataset.txEffect || '');
+        if (!ref) continue;
+        if (onlyColorDependent && !ref.eff.usesColor) continue;
+        ref.stage.style.backgroundColor = currentFabricHex;
+        queueEffectCardRender(ref.eff, ref.canvas);
+      }
+    }, 110);
+  }
+
+  // ==================== FONTS + MIX 2 FONTS SECTION ====================
   const fontSec = document.createElement('div');
   fontSec.className = 'itsme-tx-sec';
   const fontLblRow = document.createElement('div');
@@ -1859,29 +2598,143 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   fontNameMeta.className = 'itsme-tx-meta';
   fontLblRow.append(fontLbl, fontNameMeta);
 
-  const fontGrid = document.createElement('div');
-  fontGrid.className = 'itsme-tx-font-grid';
-  const fontButtons = new Map<TextPrintFontId, HTMLButtonElement>();
-  for (const def of TEXT_PRINT_FONTS) {
+  const fontTabBar = document.createElement('div');
+  fontTabBar.className = 'itsme-tx-tabs';
+  const fontCatBtns = new Map<TextPrintFontCategory | 'all', HTMLButtonElement>();
+  const allFontTabBtn = document.createElement('button');
+  allFontTabBtn.type = 'button';
+  allFontTabBtn.className = 'itsme-tx-tab';
+  allFontTabBtn.dataset.txFontCat = 'all';
+  allFontTabBtn.addEventListener('click', () => {
+    if (activeFontCategory === 'all') return;
+    activeFontCategory = 'all';
+    rebuildFontGrid();
+    syncUi();
+  });
+  fontCatBtns.set('all', allFontTabBtn);
+  fontTabBar.append(allFontTabBtn);
+
+  for (const cat of TEXT_PRINT_FONT_CATEGORIES) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'itsme-tx-font-btn';
-    btn.style.fontFamily = `"${def.family}", ${def.fallback}`;
-    btn.style.fontWeight = String(def.weight);
-    btn.dataset.txFont = def.id;
-    btn.title = def.family;
+    btn.className = 'itsme-tx-tab';
+    btn.dataset.txFontCat = cat.id;
     btn.addEventListener('click', () => {
-      if (spec.fontId === def.id) return;
-      spec.fontId = def.id;
+      if (activeFontCategory === cat.id) return;
+      activeFontCategory = cat.id;
+      rebuildFontGrid();
       syncUi();
+    });
+    fontCatBtns.set(cat.id, btn);
+    fontTabBar.append(btn);
+  }
+
+  const fontScrollBox = document.createElement('div');
+  fontScrollBox.className = 'itsme-tx-scroll-box';
+  const fontGrid = document.createElement('div');
+  fontGrid.className = 'itsme-tx-font-grid';
+  fontScrollBox.append(fontGrid);
+
+  const fontButtons = new Map<TextPrintFontId, HTMLButtonElement>();
+
+  function rebuildFontGrid(): void {
+    if (fontObserver) {
+      fontObserver.disconnect();
+      fontObserver = null;
+    }
+    fontButtons.clear();
+    fontGrid.replaceChildren();
+
+    const list =
+      activeFontCategory === 'all'
+        ? TEXT_PRINT_FONTS
+        : TEXT_PRINT_FONTS.filter((f) => f.category === activeFontCategory);
+    const sample = getFontButtonSample(textarea.value);
+
+    if (typeof IntersectionObserver === 'function') {
+      fontObserver = new IntersectionObserver(
+        (entries) => {
+          const curSample = getFontButtonSample(textarea.value);
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const btn = entry.target as HTMLButtonElement;
+            const id = btn.dataset.txFont;
+            if (id) void ensureTextFontLoaded(id, curSample);
+            fontObserver?.unobserve(btn);
+          }
+        },
+        { root: fontScrollBox, rootMargin: '80px 0px', threshold: 0.01 },
+      );
+    }
+
+    for (const def of list) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'itsme-tx-font-btn';
+      btn.style.fontFamily = `"${def.family}", ${def.fallback}`;
+      btn.style.fontWeight = String(def.weight);
+      btn.dataset.txFont = def.id;
+      btn.title = def.family;
+      btn.setAttribute('aria-label', def.family);
+      btn.textContent = sample;
+      btn.addEventListener('click', () => {
+        if (spec.fontId === def.id) return;
+        spec.fontId = def.id;
+        syncUi();
+        scheduleVisibleEffectRefresh(false);
+        scheduleRender(true, true);
+      });
+      fontButtons.set(def.id, btn);
+      fontGrid.append(btn);
+      if (fontObserver) fontObserver.observe(btn);
+    }
+    fontScrollBox.scrollTop = 0;
+  }
+
+  // Mix 2 fonts chip row
+  const mixWrap = document.createElement('div');
+  mixWrap.className = 'itsme-tx-mix-wrap';
+  const mixLblRow = document.createElement('div');
+  mixLblRow.className = 'itsme-tx-label-row';
+  const mixLbl = document.createElement('span');
+  const mixMeta = document.createElement('span');
+  mixMeta.className = 'itsme-tx-meta';
+  mixLblRow.append(mixLbl, mixMeta);
+
+  const mixChipBar = document.createElement('div');
+  mixChipBar.className = 'itsme-tx-tabs';
+  const mixOffBtn = document.createElement('button');
+  mixOffBtn.type = 'button';
+  mixOffBtn.className = 'itsme-tx-tab';
+  mixOffBtn.dataset.txMixPair = '';
+  mixOffBtn.addEventListener('click', () => {
+    if (!spec.mixFontId) return;
+    delete spec.mixFontId;
+    syncUi();
+    scheduleRender(true, true);
+  });
+  mixChipBar.append(mixOffBtn);
+
+  const mixPairBtns = new Map<string, HTMLButtonElement>();
+  for (const pair of TEXT_PRINT_FONT_PAIRS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'itsme-tx-tab';
+    btn.dataset.txMixPair = pair.id;
+    btn.addEventListener('click', () => {
+      spec.fontId = pair.fontId;
+      spec.mixFontId = pair.mixFontId;
+      syncUi();
+      scheduleVisibleEffectRefresh(false);
       scheduleRender(true, true);
     });
-    fontButtons.set(def.id, btn);
-    fontGrid.append(btn);
+    mixPairBtns.set(pair.id, btn);
+    mixChipBar.append(btn);
   }
-  fontSec.append(fontLblRow, fontGrid);
+  mixWrap.append(mixLblRow, mixChipBar);
+  fontSec.append(fontLblRow, fontTabBar, fontScrollBox, mixWrap);
 
-  // Ink color
+  // ==================== INK COLOR SECTION ====================
   const colorSec = document.createElement('div');
   colorSec.className = 'itsme-tx-sec';
   const colorLblRow = document.createElement('div');
@@ -1890,6 +2743,19 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   const colorNameMeta = document.createElement('span');
   colorNameMeta.className = 'itsme-tx-meta';
   colorLblRow.append(colorLbl, colorNameMeta);
+
+  const applySolidColor = (hex: string, immediate: boolean) => {
+    spec.color = hex;
+    if (spec.effect) {
+      const activeEff = getTextEffect(spec.effect);
+      if (activeEff && !activeEff.usesColor) {
+        delete spec.effect;
+      }
+    }
+    syncUi();
+    scheduleVisibleEffectRefresh(true);
+    scheduleRender(immediate, immediate);
+  };
 
   const colorRow = document.createElement('div');
   colorRow.className = 'itsme-tx-swatch-row';
@@ -1903,11 +2769,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
     dot.className = 'itsme-tx-dot';
     dot.style.backgroundColor = preset.hex;
     btn.append(dot);
-    btn.addEventListener('click', () => {
-      spec.color = preset.hex;
-      syncUi();
-      scheduleRender(true, true);
-    });
+    btn.addEventListener('click', () => applySolidColor(preset.hex, true));
     colorButtons.set(preset.hex, btn);
     colorRow.append(btn);
   }
@@ -1921,22 +2783,18 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   customColorInput.addEventListener('input', () => {
     const hex = normalizeHexColor(customColorInput.value);
     if (!hex) return;
-    spec.color = hex;
-    syncUi();
-    scheduleRender(false, false);
+    applySolidColor(hex, false);
   });
   customColorInput.addEventListener('change', () => {
     const hex = normalizeHexColor(customColorInput.value);
     if (!hex) return;
-    spec.color = hex;
-    syncUi();
-    scheduleRender(true, true);
+    applySolidColor(hex, true);
   });
   customColorLabel.append(customColorText, customColorInput);
   colorRow.append(customColorLabel);
   colorSec.append(colorLblRow, colorRow);
 
-  // Outline
+  // ==================== OUTLINE SECTION ====================
   const outlineSec = document.createElement('div');
   outlineSec.className = 'itsme-tx-sec';
   const outlineLblRow = document.createElement('div');
@@ -2034,7 +2892,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   outlineWidthWrap.append(outlineWidthRow, outlineWidthInput);
   outlineSec.append(outlineLblRow, outlineRow, outlineWidthWrap);
 
-  // Curve
+  // ==================== CURVE SECTION ====================
   const curveSec = document.createElement('div');
   curveSec.className = 'itsme-tx-sec';
   const curveLblRow = document.createElement('div');
@@ -2083,7 +2941,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   });
   curveSec.append(curveLblRow, curvePresetsRow, curveInput);
 
-  // Alignment (shown when straight + multi-line)
+  // ==================== ALIGNMENT SECTION ====================
   const alignSec = document.createElement('div');
   alignSec.className = 'itsme-tx-sec itsme-tx-hidden';
   const alignLblRow = document.createElement('div');
@@ -2109,7 +2967,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   }
   alignSec.append(alignLblRow, alignRow);
 
-  box.append(head, textSec, fontSec, colorSec, outlineSec, curveSec, alignSec);
+  box.append(head, textSec, effectSec, fontSec, colorSec, outlineSec, curveSec, alignSec);
 
   function setStatusMessage(text: string, warn = false) {
     statusEl.textContent = text;
@@ -2121,6 +2979,8 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
     const lang = getLang();
     const isEn = lang === 'en';
     const font = getTextPrintFont(spec.fontId);
+    const mixFont = spec.mixFontId ? getTextPrintFont(spec.mixFontId) : null;
+    const activeEff = spec.effect ? getTextEffect(spec.effect) : undefined;
     const validation = validateTextPrintSpec({ ...spec, text: textarea.value });
     const graphemeCount = splitGraphemes(validation.spec.text).length;
 
@@ -2144,6 +3004,17 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
       : 'Gõ chữ muốn in… (Enter để xuống dòng)';
     countEl.textContent = `${graphemeCount}/${TEXT_PRINT_MAX_LENGTH}`;
 
+    const orientLabels: Record<TextPrintVertical, string> = isEn
+      ? { '': 'Horizontal', stack: 'Stack', turn: 'Rotate 90°' }
+      : { '': 'Ngang', stack: 'Xếp dọc', turn: 'Xoay dọc' };
+    for (const val of orientValues) {
+      const btn = orientBtns.get(val)!;
+      btn.textContent = orientLabels[val];
+      const active = (spec.vertical || '') === val;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
     if (validation.truncated) {
       setStatusMessage(
         isEn
@@ -2155,16 +3026,73 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
       setStatusMessage('');
     }
 
+    // Artistic effects UI
+    effectLbl.textContent = isEn ? 'Color style' : 'Kiểu phối màu';
+    effectMeta.textContent = activeEff
+      ? isEn
+        ? activeEff.nameEn
+        : activeEff.nameVi
+      : isEn
+        ? 'Solid color'
+        : 'Màu trơn';
+    solidEffectBtn.textContent = isEn ? 'Solid' : 'Màu trơn';
+    solidEffectBtn.classList.toggle('is-active', !spec.effect);
+    solidEffectBtn.setAttribute('aria-pressed', String(!spec.effect));
+
+    for (const grp of TEXT_EFFECT_GROUPS) {
+      const btn = effectGroupBtns.get(grp.id)!;
+      btn.textContent = isEn ? grp.nameEn : grp.nameVi;
+      const active = activeEffectGroup === grp.id;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const ref of effectCardRefs.values()) {
+      const label = isEn ? ref.eff.nameEn : ref.eff.nameVi;
+      ref.nameEl.textContent = label;
+      ref.btn.title = label;
+      const active = spec.effect === ref.eff.id;
+      ref.btn.classList.toggle('is-active', active);
+      ref.btn.setAttribute('aria-pressed', String(active));
+      ref.stage.style.backgroundColor = currentFabricHex;
+    }
+
+    // Fonts UI
     fontLbl.textContent = isEn ? 'Font' : 'Kiểu chữ';
-    fontNameMeta.textContent = font.family;
-    for (const def of TEXT_PRINT_FONTS) {
-      const btn = fontButtons.get(def.id)!;
-      btn.textContent = isEn ? def.labelEn : def.labelVi;
-      const active = spec.fontId === def.id;
+    fontNameMeta.textContent = mixFont ? `${font.family} + ${mixFont.family}` : font.family;
+    allFontTabBtn.textContent = isEn ? 'All' : 'Tất cả';
+    allFontTabBtn.classList.toggle('is-active', activeFontCategory === 'all');
+    allFontTabBtn.setAttribute('aria-pressed', String(activeFontCategory === 'all'));
+    for (const cat of TEXT_PRINT_FONT_CATEGORIES) {
+      const btn = fontCatBtns.get(cat.id)!;
+      btn.textContent = isEn ? cat.nameEn : cat.nameVi;
+      const active = activeFontCategory === cat.id;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     }
 
+    const fontSample = getFontButtonSample(textarea.value);
+    for (const [id, btn] of fontButtons) {
+      if (btn.textContent !== fontSample) btn.textContent = fontSample;
+      const active = spec.fontId === id;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
+    // Mix 2 fonts UI
+    mixLbl.textContent = isEn ? 'Mix 2 fonts' : 'Trộn 2 kiểu chữ';
+    mixMeta.textContent = mixFont ? mixFont.family : isEn ? 'Off' : 'Tắt';
+    mixOffBtn.textContent = isEn ? 'Off' : 'Tắt';
+    mixOffBtn.classList.toggle('is-active', !spec.mixFontId);
+    mixOffBtn.setAttribute('aria-pressed', String(!spec.mixFontId));
+    for (const pair of TEXT_PRINT_FONT_PAIRS) {
+      const btn = mixPairBtns.get(pair.id)!;
+      btn.textContent = isEn ? pair.labelEn : pair.labelVi;
+      const active = spec.fontId === pair.fontId && spec.mixFontId === pair.mixFontId;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
+    // Ink color UI
     colorLbl.textContent = isEn ? 'Text color' : 'Màu chữ';
     colorNameMeta.textContent = describeTextColor(spec.color, lang, false);
     customColorText.textContent = isEn ? 'Custom' : 'Khác';
@@ -2180,6 +3108,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
       btn.setAttribute('aria-label', label);
     }
 
+    // Outline UI
     const hasOutline = Boolean(spec.outlineColor && spec.outlineWidth > 0);
     outlineLbl.textContent = isEn ? 'Outline' : 'Viền chữ';
     outlineMeta.textContent = hasOutline
@@ -2208,6 +3137,9 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
     outlineWidthInput.value = String(spec.outlineWidth || TEXT_PRINT_DEFAULT_OUTLINE);
     outlineWidthInput.title = isEn ? 'Double-click to reset' : 'Nhấp đúp để trả về mặc định';
 
+    // Curve UI (hidden when stacked vertical)
+    const isStack = spec.vertical === 'stack';
+    curveSec.classList.toggle('itsme-tx-hidden', isStack);
     curveLbl.textContent = isEn ? 'Curve' : 'Độ cong';
     curveOut.textContent =
       spec.curve === 0
@@ -2238,12 +3170,17 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
       btn.setAttribute('aria-pressed', String(active));
     });
 
-    const showAlign = spec.curve === 0 && validation.spec.text.includes('\n');
+    // Alignment UI (multi-line straight OR stacked vertical)
+    const showAlign = validation.spec.text.includes('\n') && (isStack || spec.curve === 0);
     alignSec.classList.toggle('itsme-tx-hidden', !showAlign);
     alignLbl.textContent = isEn ? 'Alignment' : 'Căn lề';
-    const alignLabels: Record<TextPrintAlign, string> = isEn
-      ? { left: 'Left', center: 'Center', right: 'Right' }
-      : { left: 'Trái', center: 'Giữa', right: 'Phải' };
+    const alignLabels: Record<TextPrintAlign, string> = isStack
+      ? isEn
+        ? { left: 'Top', center: 'Middle', right: 'Bottom' }
+        : { left: 'Trên', center: 'Giữa', right: 'Dưới' }
+      : isEn
+        ? { left: 'Left', center: 'Center', right: 'Right' }
+        : { left: 'Trái', center: 'Giữa', right: 'Phải' };
     for (const val of alignValues) {
       const btn = alignBtns.get(val)!;
       btn.textContent = alignLabels[val];
@@ -2260,7 +3197,10 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
 
     const lang = getLang();
     const font = getTextPrintFont(spec.fontId);
-    if (!isFontFaceReady(font, buildProbeText(spec.text))) {
+    const mixFont = spec.mixFontId ? getTextPrintFont(spec.mixFontId) : null;
+    const probe = buildProbeText(spec.text);
+    const ready = isFontFaceReady(font, probe) && (!mixFont || isFontFaceReady(mixFont, probe));
+    if (!ready) {
       if (fontHintTimer) window.clearTimeout(fontHintTimer);
       fontHintTimer = window.setTimeout(() => {
         fontHintTimer = 0;
@@ -2331,6 +3271,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
   delBtn.addEventListener('click', () => {
     if (!openState || disposed) return;
     clearTimers();
+    disconnectObservers();
     renderSeq++;
     openState = false;
     container.classList.add('hidden');
@@ -2361,12 +3302,14 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
     open(opts) {
       if (disposed) return;
       clearTimers();
+      disconnectObservers();
       renderSeq++;
       mode = opts.mode;
       canDelete = opts.canDelete ?? opts.mode === 'edit';
       hasCommitted = opts.mode === 'edit';
       lastAppliedSpec = null;
       lastAppliedHighRes = opts.mode === 'edit';
+      currentFabricHex = normalizeHexColor(opts.fabricHex) || '#111827';
 
       if (opts.mode === 'edit' && opts.initialSpec) {
         spec = normalizeTextPrintSpec(opts.initialSpec);
@@ -2384,14 +3327,22 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
         });
       }
 
+      if (spec.effect) {
+        const eff = getTextEffect(spec.effect);
+        if (eff) activeEffectGroup = eff.group;
+      }
+
       textarea.value = spec.text;
       openState = true;
       if (!box.parentElement || box.parentElement !== container) {
         container.replaceChildren(box);
       }
       container.classList.remove('hidden');
+      rebuildEffectGrid();
+      rebuildFontGrid();
       syncUi();
-      void preloadTextFonts();
+      void ensureTextFontLoaded(spec.fontId, spec.text || 'Đẹp');
+      if (spec.mixFontId) void ensureTextFontLoaded(spec.mixFontId, spec.text || 'Đẹp');
       try {
         textarea.focus({ preventScroll: true });
         textarea.setSelectionRange(textarea.value.length, textarea.value.length);
@@ -2401,6 +3352,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
     close(opts) {
       if (!openState) return;
       clearTimers();
+      disconnectObservers();
       renderSeq++;
       openState = false;
       container.classList.add('hidden');
@@ -2417,6 +3369,7 @@ export function mountTextPrintEditor(options: TextPrintEditorOptions): TextPrint
     dispose() {
       disposed = true;
       clearTimers();
+      disconnectObservers();
       renderSeq++;
       openState = false;
       container.classList.add('hidden');
