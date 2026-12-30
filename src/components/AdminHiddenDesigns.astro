@@ -37,7 +37,7 @@
 </div>
 
 <script>
-  import printsData from '../data/prints.json';
+  import { CATALOG_WITH_FREE } from '../data/free-library';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { sanitizeHiddenDesigns } from '../utils/design-display';
@@ -55,7 +55,7 @@
   }
 
   const PRINT_CATALOG_BY_CODE = new Map<string, PrintGraphicItem>(
-    (printsData as PrintGraphicItem[]).map((p) => [normalizePrintCode(p.code), p]),
+    CATALOG_WITH_FREE.map((p) => [normalizePrintCode(p.code), p]),
   );
 
   let lastState: any = null;

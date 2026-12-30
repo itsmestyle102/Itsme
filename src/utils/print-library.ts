@@ -3,11 +3,13 @@
  * Used by /tu-thiet-ke and by the print swap box of the shirt detail page. Look: styles/print-studio.css.
  */
 import { findStyleMeta, getStyleSlug } from '../data/styles';
+import type { FreePrintItem } from '../data/free-library';
 import type { BrushOp } from './bg-brush-editor';
 import type { BgRemovalSession, SolidBgReason } from './bg-removal';
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { bindSliderDoubleClickReset } from './dblclick-reset';
-import { bilingualHtml, loadPrintImage } from './print-studio';
+import { bilingualHtml, buildDownloadFileName, loadPrintImage } from './print-studio';
+import { fetchFreeHdUrl } from './print-hd';
 import { printDoc } from './print-doc';
 import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, normalizePrintCode, type PrintLibraryItem } from './prints';
@@ -239,12 +241,20 @@ function bgNoticeForReason(reason: SolidBgReason | 'error' | 'aborted'): OwnBgNo
   }
 }
 
-function tile(code: string, name: string, img: HTMLImageElement, onPick: () => void): HTMLButtonElement {
+const isFreePrint = (p: PrintLibraryItem): boolean => (p as Partial<FreePrintItem>).free === true;
+
+function tile(
+  code: string,
+  name: string,
+  img: HTMLImageElement,
+  onPick: () => void,
+  tooltip = name,
+): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'cps-print';
   btn.dataset.cpsPrint = code;
-  btn.title = name;
+  btn.title = tooltip;
   const pic = document.createElement('span');
   pic.className = 'cps-print-pic';
   img.alt = name;
@@ -724,7 +734,58 @@ export function mountPrintLibrary(options: {
   let prints: PrintLibraryItem[] = [];
   let docs: SearchDoc<PrintLibraryItem>[] = [];
   let active = new Set<string>();
+  let source: 'shop' | 'free' = 'shop';
   const images = new Map<string, HTMLImageElement>();
+
+  while (grid.previousElementSibling?.hasAttribute('data-cps-source-bar')) {
+    grid.previousElementSibling.remove();
+  }
+  const sourceBar = document.createElement('div');
+  sourceBar.dataset.cpsSourceBar = '';
+  sourceBar.setAttribute('role', 'group');
+  sourceBar.setAttribute('aria-label', 'Nguồn hình in / Print source');
+  sourceBar.className = 'hidden mt-2 grid-cols-2 gap-1.5';
+
+  const makeSourceBtn = (id: 'shop' | 'free', vi: string, en: string): HTMLButtonElement => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.cpsSource = id;
+    btn.className =
+      'cps-btn min-h-10 min-w-0 w-full justify-center px-2 py-1.5 text-center text-xs font-semibold leading-tight';
+    btn.innerHTML = bilingualHtml(vi, en);
+    btn.addEventListener('click', () => {
+      if (source === id) return;
+      source = id;
+      syncSourceBar();
+      renderStyles();
+      renderTiles();
+    });
+    return btn;
+  };
+
+  const shopSourceBtn = makeSourceBtn('shop', 'Hình ITSME', 'ITSME prints');
+  const freeSourceBtn = makeSourceBtn('free', '🎁 Kho miễn phí', '🎁 Free library');
+  sourceBar.append(shopSourceBtn, freeSourceBtn);
+  grid.before(sourceBar);
+
+  const hasFreePrints = () => prints.some(isFreePrint);
+  const sourcePrints = () =>
+    hasFreePrints() ? prints.filter((p) => (source === 'free' ? isFreePrint(p) : !isFreePrint(p))) : prints;
+  const sourceDocs = () =>
+    hasFreePrints() ? docs.filter((d) => (source === 'free' ? isFreePrint(d.item) : !isFreePrint(d.item))) : docs;
+
+  function syncSourceBar() {
+    const show = hasFreePrints();
+    if (!show && source === 'free') source = 'shop';
+    sourceBar.classList.toggle('hidden', !show);
+    sourceBar.classList.toggle('grid', show);
+    const shopOn = source === 'shop';
+    shopSourceBtn.classList.toggle('is-active', shopOn);
+    shopSourceBtn.setAttribute('aria-pressed', String(shopOn));
+    freeSourceBtn.classList.toggle('is-active', !shopOn);
+    freeSourceBtn.setAttribute('aria-pressed', String(!shopOn));
+  }
+  syncSourceBar();
 
   const tiles = () => Array.from(grid.querySelectorAll<HTMLElement>('[data-cps-print]'));
 
@@ -743,7 +804,8 @@ export function mountPrintLibrary(options: {
 
   function renderStyles() {
     const chosen = style.value;
-    const styles = new Map(prints.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
+    const activePrints = sourcePrints();
+    const styles = new Map(activePrints.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
     const label = (raw: string) => (isEn() ? findStyleMeta(raw)?.en : findStyleMeta(raw)?.vi) || raw;
     style.replaceChildren(
       new Option(isEn() ? 'All styles' : 'Mọi phong cách', ''),
@@ -755,7 +817,9 @@ export function mountPrintLibrary(options: {
   }
 
   function renderTiles() {
-    const result = smartSearch(search.value, docs.filter((d) => !style.value || d.slugs.includes(style.value)));
+    const activePrints = sourcePrints();
+    const activeDocs = sourceDocs();
+    const result = smartSearch(search.value, activeDocs.filter((d) => !style.value || d.slugs.includes(style.value)));
     const found = result.items;
 
     const ownTiles = sharedOwn.map((picture) => {
@@ -770,6 +834,7 @@ export function mountPrintLibrary(options: {
           : 'Ảnh của bạn';
       return tile(picture.code, ownLabel, img, () => options.onPickOwn(picture));
     });
+    const hasStaffToken = Boolean(designerToken());
     const printTiles = found.map((p) => {
       const first = getPrintImageCandidates(p, storage(), TILE_WIDTH)[0];
       const img = new Image();
@@ -781,7 +846,75 @@ export function mountPrintLibrary(options: {
       img.dataset.driveId = p.driveId || '';
       img.dataset.r2Key = p.r2Key || '';
       if (first) img.src = first.url;
-      return tile(p.code, p.code, img, () => options.onPick(p));
+      const free = isFreePrint(p);
+      const cleanTitle = (p.title || '').trim();
+      const caption = free ? cleanTitle || p.code : p.code;
+      const tooltip = free && cleanTitle ? `${cleanTitle} · ${p.code}` : p.code;
+      const pickBtn = tile(p.code, caption, img, () => options.onPick(p), tooltip);
+      if (!hasStaffToken || !free) return pickBtn;
+
+      const freeItem = p as FreePrintItem;
+      if (!freeItem.hd?.id || (freeItem.hd.ext !== 'png' && freeItem.hd.ext !== 'jpg')) {
+        return pickBtn;
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = 'relative min-w-0';
+      pickBtn.classList.add('block', 'w-full');
+
+      const hdBtn = document.createElement('button');
+      hdBtn.type = 'button';
+      hdBtn.dataset.cpsFreeHd = p.code;
+      hdBtn.className =
+        'absolute top-1 right-1 z-10 cursor-pointer rounded-md border border-white/30 bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm transition-opacity hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-55';
+      hdBtn.textContent = '⬇ 4K';
+      hdBtn.title = `Tải bản 4K (${p.code})`;
+      hdBtn.setAttribute('aria-label', `Tải bản 4K: ${caption}`);
+      hdBtn.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hdBtn.disabled) return;
+        hdBtn.disabled = true;
+        hdBtn.textContent = '⏳';
+        try {
+          const url = await fetchFreeHdUrl(freeItem.hd);
+          try {
+            const resp = await fetch(url, { mode: 'cors' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const blob = await resp.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = buildDownloadFileName(
+              [cleanTitle && cleanTitle !== p.code ? cleanTitle : '', p.code, '4K'],
+              freeItem.hd.ext,
+            );
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+          } catch {
+            const opened = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!opened) {
+              (window as any).__ITSME_SHOW_TOAST__?.(
+                'Trình duyệt chặn mở tab mới — vui lòng cho phép mở cửa sổ hoặc thử lại.',
+              );
+            }
+          }
+        } catch (err) {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Không lấy được bản 4K, vui lòng thử lại.';
+          (window as any).__ITSME_SHOW_TOAST__?.(msg);
+        } finally {
+          hdBtn.disabled = false;
+          hdBtn.textContent = '⬇ 4K';
+        }
+      });
+
+      wrap.append(pickBtn, hdBtn);
+      return wrap;
     });
     grid.replaceChildren(...ownTiles, ...printTiles);
     applyMultiCdnToContainer(grid, storage());
@@ -792,8 +925,8 @@ export function mountPrintLibrary(options: {
       : result.near
         ? bilingualHtml(`${found.length} hình gần giống`, `${found.length} similar prints`)
         : bilingualHtml(`${found.length} hình`, `${found.length} prints`);
-    empty.classList.toggle('hidden', found.length > 0 || (sharedOwn.length > 0 && !prints.length));
-    empty.innerHTML = prints.length
+    empty.classList.toggle('hidden', found.length > 0 || (sharedOwn.length > 0 && !activePrints.length));
+    empty.innerHTML = activePrints.length
       ? bilingualHtml('Chưa có hình khớp, bạn thử từ khóa khác nhé!', 'No match yet, please try another keyword!')
       : bilingualHtml('Kho hình in đang được ITSME cập nhật, bạn ghé lại sau ít hôm nhé!', 'ITSME is filling the print library, please check back soon!');
     return result;
@@ -825,17 +958,22 @@ export function mountPrintLibrary(options: {
     setPrints(list: PrintLibraryItem[]) {
       prints = list.filter((p) => p.r2Key || p.src || p.driveId);
       docs = prints.map(printDoc);
+      syncSourceBar();
       renderStyles();
       renderTiles();
     },
     /** Draws everything again, e.g. after a language change */
     render() {
+      syncSourceBar();
       renderStyles();
       renderTiles();
     },
     /** Storage settings changed: same tiles, maybe other addresses */
     refreshPictures: () => applyMultiCdnToContainer(grid, storage()),
-    find: (code: string) => prints.find((p) => normalizePrintCode(p.code) === code),
+    find: (code: string) => {
+      const norm = normalizePrintCode(code);
+      return norm ? prints.find((p) => normalizePrintCode(p.code) === norm) : undefined;
+    },
     getOwn: (code: string): OwnPicture | undefined => getOwnPicture(code),
     setActive(codes: string[]) {
       active = new Set(codes);
@@ -867,6 +1005,7 @@ export function mountPrintLibrary(options: {
     restoreOwnOriginal: (code: string): OwnPicture | null => restoreOwnPictureOriginal(code),
     dispose() {
       ownListeners.delete(onOwnChange);
+      sourceBar.remove();
       disposeOwnBgSessions();
     },
   };

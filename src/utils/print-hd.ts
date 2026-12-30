@@ -1,0 +1,147 @@
+/**
+ * Staff & Admin 4K print loader (free library via Apps Script + shop 4K copies on R2/Drive).
+ * Never imports utils/admin-*.
+ */
+import { SITE_CONFIG } from '../config/site';
+import { FREE_PRINTS, type FreePrintItem } from '../data/free-library';
+import { normalizePrintCode } from './prints';
+import { designerToken } from './staff-print-save';
+import { sanitizePublicR2Url } from './url';
+
+const HD_LOAD_TIMEOUT_MS = 45_000;
+
+export interface FreeHdRef {
+  id: string;
+  ext: 'png' | 'jpg';
+}
+
+export interface HdFallbackKeys {
+  hdKey?: string;
+  hdDriveId?: string;
+}
+
+const FREE_PRINT_BY_CODE = new Map<string, FreePrintItem>(
+  FREE_PRINTS.map((item) => [normalizePrintCode(item.code) || item.code, item]),
+);
+
+interface StaffFreeHdResponse {
+  ok?: boolean;
+  url?: string;
+  authError?: boolean;
+  error?: string;
+}
+
+/**
+ * Requests the 4K R2 URL for a free-library item from Apps Script (Admin or Staff token required).
+ */
+export async function fetchFreeHdUrl(hd: FreeHdRef): Promise<string> {
+  const token = designerToken();
+  if (!token) {
+    throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại ở /ql hoặc /admin.');
+  }
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), HD_LOAD_TIMEOUT_MS) : null;
+  try {
+    const resp = await fetch(SITE_CONFIG.googleSheetWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        action: 'staffFreeHd',
+        token,
+        data: { id: hd.id, ext: hd.ext },
+      }),
+      signal: controller?.signal,
+    });
+    const text = await resp.text();
+    let parsed: StaffFreeHdResponse | null = null;
+    try {
+      parsed = JSON.parse(text) as StaffFreeHdResponse;
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('Máy chủ phản hồi không hợp lệ, vui lòng thử lại.');
+    }
+    if (!parsed.ok || typeof parsed.url !== 'string' || !/^https?:\/\//i.test(parsed.url)) {
+      throw new Error(parsed.error || 'Không lấy được địa chỉ ảnh 4K, vui lòng thử lại.');
+    }
+    return parsed.url;
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+function loadImageWithTimeout(url: string, timeoutMs = HD_LOAD_TIMEOUT_MS): Promise<HTMLImageElement | null> {
+  return new Promise<HTMLImageElement | null>((resolve) => {
+    let settled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      if (!result) {
+        try {
+          img.src = '';
+        } catch {}
+      }
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    img.src = url;
+
+    if (typeof img.decode === 'function') {
+      img.decode().then(
+        () => finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null),
+        () => finish(null),
+      );
+    } else {
+      img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null);
+      img.onerror = () => finish(null);
+    }
+  });
+}
+
+/**
+ * Loads the 4K image for a catalog print when staff/admin is logged in.
+ * Returns null when there is no token, no 4K source, or on any error/timeout.
+ */
+export async function loadHdPrint(
+  code: string,
+  fallbackKeys?: HdFallbackKeys,
+  r2Base?: string,
+): Promise<HTMLImageElement | null> {
+  if (!designerToken()) return null;
+
+  const norm = normalizePrintCode(code) || String(code || '').trim();
+  const freeItem = FREE_PRINT_BY_CODE.get(norm);
+  if (freeItem?.hd?.id && (freeItem.hd.ext === 'png' || freeItem.hd.ext === 'jpg')) {
+    try {
+      const url = await fetchFreeHdUrl(freeItem.hd);
+      return await loadImageWithTimeout(url, HD_LOAD_TIMEOUT_MS);
+    } catch {
+      return null;
+    }
+  }
+
+  const urls: string[] = [];
+  const hdKey = String(fallbackKeys?.hdKey || '').trim().replace(/^\/+/, '');
+  if (hdKey) {
+    urls.push(`${sanitizePublicR2Url(r2Base)}/${hdKey}`);
+  }
+  const hdDriveId = String(fallbackKeys?.hdDriveId || '').trim();
+  if (hdDriveId) {
+    urls.push(`https://lh3.googleusercontent.com/d/${encodeURIComponent(hdDriveId)}=s4096`);
+  }
+
+  for (const url of urls) {
+    const loaded = await loadImageWithTimeout(url, HD_LOAD_TIMEOUT_MS);
+    if (loaded) return loaded;
+  }
+  return null;
+}

@@ -517,9 +517,8 @@ const sliders = [
 </style>
 
 <script>
-  import printsData from '../data/prints.json';
+  import { CATALOG_WITH_FREE } from '../data/free-library';
   import { DEFAULT_SHIRT_COLORS, type ShirtColorOption } from '../config/site';
-  import type { PrintGraphicItem } from '../types';
   import { GARMENT_AREAS, type GarmentArea, type ItsmeGarment3DStudio, type PrintAsset3D, type PrintLayer3D, type PrintLook, type PrintSpot } from '../utils/garment-3d-studio';
   import { mountBlankArranger } from '../utils/blank-arrange';
   import { GARMENT_MODELS } from '../utils/garment-models';
@@ -564,6 +563,7 @@ const sliders = [
   } from '../utils/studio-size-price';
   import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
   import { mountStaffSave, renderDesign4K, type StaffPrintLayer } from '../utils/staff-print-save';
+  import { loadHdPrint, type HdFallbackKeys } from '../utils/print-hd';
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { withKolTag } from '../utils/zalo-message';
@@ -1453,6 +1453,7 @@ const sliders = [
       try {
         const hasText = layers.some((l) => textLayers.has(l.asset.code));
         const composer = hasText ? await loadTextComposer() : null;
+        const r2Base = storage()?.r2PublicUrl;
         const resolvedImages: Array<HTMLImageElement | HTMLCanvasElement> = [];
         for (const layer of layers) {
           const textRec = textLayers.get(layer.asset.code);
@@ -1460,6 +1461,12 @@ const sliders = [
             const composed = await composer.composeTextPrint(textRec.spec, { maxSize: 4096 });
             tempCanvases.push(composed.canvas);
             resolvedImages.push(composed.canvas);
+          } else if (!isOwnPicture(layer.asset.code)) {
+            const normCode = normalizePrintCode(layer.asset.code) || layer.asset.code;
+            const meta = (cfg.printOverrides?.[normCode] || cfg.printOverrides?.[layer.asset.code]) as
+              | HdFallbackKeys
+              | undefined;
+            resolvedImages.push((await loadHdPrint(normCode, meta, r2Base)) ?? layer.asset.image);
           } else {
             resolvedImages.push(layer.asset.image);
           }
@@ -2195,7 +2202,7 @@ const sliders = [
       if (settings !== shownSettings) {
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
-        const mergedPrints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, live });
+        const mergedPrints = mergePrintsWithLiveOverrides(CATALOG_WITH_FREE, cfg, { parentCode, live });
         currentCatalogCodes = mergedPrints.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
         library.setPrints(mergedPrints);
         applyStudioCopy(root, cfg);

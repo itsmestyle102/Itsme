@@ -12,9 +12,8 @@ import {
   type PrintOverrideMeta,
   type StudioPriceLine,
 } from '../config/site';
-import printsData from '../data/prints.json';
+import { CATALOG_WITH_FREE, type FreePrintItem } from '../data/free-library';
 import { ALL_STYLES, findStyleMeta } from '../data/styles';
-import type { PrintGraphicItem } from '../types';
 import { BLANK_ORDER_KEY } from './blank-arrange';
 import {
   createAdminBgQueueController,
@@ -62,8 +61,14 @@ const SWITCHES = [
   'aiPrintEnabled',
   'bgRemoveCustomerMode',
 ] as const;
-const CATALOG = printsData as PrintGraphicItem[];
+const CATALOG = CATALOG_WITH_FREE;
 const CATALOG_BY_CODE = new Map(CATALOG.map((p) => [normalizePrintCode(p.code), p]));
+const asFreePrint = (p: PrintLibraryItem): FreePrintItem | null =>
+  (p as Partial<FreePrintItem>).free === true ? (p as unknown as FreePrintItem) : null;
+const safeSourceUrl = (raw: unknown): string => {
+  const url = String(raw || '').trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+};
 
 /** Pictures without a code in their name are numbered from here, clear of C1, C2... that the owner types on the PC. */
 const FIRST_FREE_NUMBER = 501;
@@ -1317,8 +1322,55 @@ export function mountAdminPrintStudio(options: {
 
   const styleOptions = ALL_STYLES.map((s) => `<option value="${esc(s.en)}">${esc(s.vi)}</option>`).join('');
 
+  let onlyFreePrints = false;
+  if (searchInput.parentElement) {
+    let row = searchInput.parentElement.hasAttribute('data-aps-search-row')
+      ? searchInput.parentElement
+      : null;
+    if (!row) {
+      row = document.createElement('div');
+      row.dataset.apsSearchRow = '';
+      row.className = 'flex flex-wrap items-center gap-2';
+      searchInput.before(row);
+      row.append(searchInput);
+    }
+    searchInput.style.flex = '1 1 12rem';
+    searchInput.style.width = 'auto';
+    row.querySelectorAll('[data-aps-free-filter]').forEach((el) => el.remove());
+    const freeFilterBtn = document.createElement('button');
+    freeFilterBtn.type = 'button';
+    freeFilterBtn.dataset.apsFreeFilter = '';
+    freeFilterBtn.className = 'aps-btn aps-touch shrink-0';
+    freeFilterBtn.setAttribute('aria-pressed', 'false');
+    freeFilterBtn.textContent = '🎁 Chỉ hình miễn phí';
+    freeFilterBtn.addEventListener('click', () => {
+      onlyFreePrints = !onlyFreePrints;
+      freeFilterBtn.classList.toggle('is-on', onlyFreePrints);
+      freeFilterBtn.setAttribute('aria-pressed', String(onlyFreePrints));
+      shownPrints = PRINTS_PER_PAGE;
+      renderPrints();
+    });
+    row.append(freeFilterBtn);
+  }
+
   function printCard(p: PrintLibraryItem): string {
     const meta = cfg.printOverrides[p.code];
+    const free = asFreePrint(p);
+    const freeSource = free ? safeSourceUrl(free.source) : '';
+    const freeBadgeHtml = free
+      ? `<p class="text-[11px] leading-snug text-muted">🎁 Miễn phí${free.license ? ` · ${esc(free.license)}` : ''}${
+          freeSource
+            ? ` · <a href="${esc(freeSource)}" target="_blank" rel="noopener noreferrer" class="underline hover:text-accent">Nguồn</a>`
+            : ''
+        }</p>`
+      : '';
+    const hideLabel = free
+      ? meta?.hidden
+        ? '↩️ Lấy lại'
+        : '🗑️ Xóa khỏi kho'
+      : meta?.hidden
+        ? '🚫 Đang ẩn'
+        : '👁️ Đang hiện';
     const picture = getPrintImageCandidates(p, storage(), 360)[0];
     const styles = p.categories
       .map((c) => `<button type="button" data-drop-style="${esc(c)}" title="Bỏ phong cách này" class="rounded-full border border-rule px-2 py-0.5 text-[11px] text-muted hover:text-red-400">${esc(styleName(c))} ✕</button>`)
@@ -1331,13 +1383,14 @@ export function mountAdminPrintStudio(options: {
         </div>
         <div class="min-w-0 flex-1 space-y-2">
           <p class="text-xs font-semibold text-ink">${esc(p.code)}${p.parentCode ? ` <span class="font-normal text-muted">của ${esc(p.parentCode)}</span>` : ''}</p>
+          ${freeBadgeHtml}
           <input type="text" data-print-title aria-label="Tên hình in ${esc(p.code)}" class="aps-input" value="${esc(p.title)}" />
           <div class="flex flex-wrap gap-1">${styles}
             <select data-add-style aria-label="Thêm phong cách cho ${esc(p.code)}" class="max-w-full rounded-full border border-rule bg-paper px-2 py-0.5 text-[11px] text-muted"><option value="">+ Phong cách</option>${styleOptions}</select>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button type="button" data-pin class="aps-btn ${p.pinned ? 'is-on' : ''}" aria-pressed="${Boolean(p.pinned)}">⭐ ${p.pinned ? 'Đang ghim' : 'Ghim đầu'}</button>
-            <button type="button" data-hide class="aps-btn">${meta?.hidden ? '🚫 Đang ẩn' : '👁️ Đang hiện'}</button>
+            <button type="button" data-hide class="aps-btn">${hideLabel}</button>
             ${isUpload(meta) ? '<button type="button" data-delete-print class="aps-btn text-red-400">🗑️ Xóa</button>' : ''}
           </div>
         </div>
@@ -1348,7 +1401,18 @@ export function mountAdminPrintStudio(options: {
     const all = allPrints();
     const words = plain(searchInput.value).split(/\s+/).filter(Boolean);
     const found = all.filter((p) => {
-      const text = plain([p.code, p.parentCode, p.title, ...p.categories, ...p.categories.map(styleName)].join(' '));
+      const free = asFreePrint(p);
+      if (onlyFreePrints && !free) return false;
+      const text = plain(
+        [
+          p.code,
+          p.parentCode,
+          p.title,
+          free ? `mien phi ${free.license || ''} ${free.author || ''}` : '',
+          ...p.categories,
+          ...p.categories.map(styleName),
+        ].join(' '),
+      );
       return words.every((w) => text.includes(w));
     });
     const hidden = all.filter((p) => cfg.printOverrides[p.code]?.hidden).length;

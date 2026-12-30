@@ -1,11 +1,11 @@
 import type { APIRoute } from 'astro';
-import printsData from '../data/prints.json';
+import { CATALOG_WITH_FREE } from '../data/free-library';
 import { normalizePrintCode } from '../utils/print-code.mjs';
 
 export const GET: APIRoute = () => {
   const seen = new Set<string>();
   const codes: string[] = [];
-  for (const item of Array.isArray(printsData) ? printsData : []) {
+  for (const item of CATALOG_WITH_FREE) {
     const code = normalizePrintCode(item?.code);
     if (code && !seen.has(code)) {
       seen.add(code);

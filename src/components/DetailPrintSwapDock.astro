@@ -284,9 +284,8 @@ const sliders = [
 </style>
 
 <script>
-  import printsData from '../data/prints.json';
+  import { CATALOG_WITH_FREE } from '../data/free-library';
   import type { BlankGarmentPreset } from '../config/site';
-  import type { PrintGraphicItem } from '../types';
   import {
     createProceduralBlankShirt2D,
     getPrintCorners,
@@ -325,6 +324,7 @@ const sliders = [
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { hexToRgb, rgbToLab } from '../utils/shirt-recolor-engine';
   import { mountStaffSave, renderDesign4K } from '../utils/staff-print-save';
+  import { loadHdPrint, type HdFallbackKeys } from '../utils/print-hd';
   import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
 
   type Spot = 'center' | 'left-chest';
@@ -1182,18 +1182,25 @@ const sliders = [
     $('dps-ai-btn').addEventListener('click', () => void openAiPanel());
 
     mountStaffSave($('dps-print-tools'), async () => {
-      if (!print) {
+      const target = print;
+      if (!target) {
         say('Chưa có hình in nào được chọn — bạn chọn hình hoặc thêm chữ trước rồi lưu 4K nhé!', 'No print selected yet — pick a print or add text first!');
         return null;
       }
       let tempCanvas: HTMLCanvasElement | null = null;
       try {
-        let img: HTMLImageElement | HTMLCanvasElement = print.image;
-        if (isTextPrint(print)) {
+        let img: HTMLImageElement | HTMLCanvasElement = target.image;
+        if (isTextPrint(target)) {
           const mod = await loadTextComposer();
-          const composed = await mod.composeTextPrint(print.textSpec, { maxSize: 4096 });
+          const composed = await mod.composeTextPrint(target.textSpec, { maxSize: 4096 });
           tempCanvas = composed.canvas;
           img = composed.canvas;
+        } else if (!isOwnPicture(target.code)) {
+          const normCode = normalizePrintCode(target.code) || target.code;
+          const meta = (cfg.printOverrides?.[normCode] || cfg.printOverrides?.[target.code]) as
+            | HdFallbackKeys
+            | undefined;
+          img = (await loadHdPrint(normCode, meta, liveConfig()?.storage?.r2PublicUrl)) ?? target.image;
         }
         return renderDesign4K([{ image: img, x: 0, y: 0, width: 1, rotationDeg: 0, opacity: 1 }]);
       } finally {
@@ -1616,7 +1623,7 @@ const sliders = [
       $('dps-upload').classList.toggle('hidden', !(cfg.allowCustomerUploadPreview || isStudioPreview()));
       if (!print) placement.blendStrength = cfg.realisticBlendStrength;
       const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
-      library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live }));
+      library.setPrints(mergePrintsWithLiveOverrides(CATALOG_WITH_FREE, cfg, { parentCode, categories, live }));
       renderBlanks();
       bgBar.sync();
       void refresh();

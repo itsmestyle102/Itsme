@@ -438,6 +438,12 @@ function ensureStaffSaveStyles(): void {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.itsme-sps-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--color-muted, #64748b);
+}
 .itsme-sps-field {
   display: flex;
   flex-direction: column;
@@ -576,6 +582,12 @@ function openStaffSaveModal(canvas: HTMLCanvasElement): void {
   dimBadge.className = 'itsme-sps-dim';
   dimBadge.textContent = `${canvas.width} × ${canvas.height} px`;
   previewBox.append(previewImg, dimBadge);
+
+  const previewNote = document.createElement('p');
+  previewNote.className = 'itsme-sps-note';
+  previewNote.innerHTML = formatVietnameseInlineHtml(
+    'Chữ và hình kho miễn phí dùng bản 4K thật. Ảnh gốc nhỏ chỉ được phóng lớn, không nét hơn.',
+  );
 
   // Name input (required)
   const nameField = document.createElement('div');
@@ -758,7 +770,7 @@ function openStaffSaveModal(canvas: HTMLCanvasElement): void {
     }
   });
 
-  dialog.append(head, previewBox, nameField, catField, actions, statusEl);
+  dialog.append(head, previewBox, previewNote, nameField, catField, actions, statusEl);
   backdrop.append(dialog);
   document.body.appendChild(backdrop);
 
