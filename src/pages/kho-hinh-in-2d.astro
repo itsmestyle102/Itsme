@@ -574,6 +574,7 @@ const pickSelect =
 </style>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
   import type { CustomPrintStudioConfig } from '../config/site';
   import printsData from '../data/prints.json';
   import { findStyleMeta, getStyleSlug, STYLE_GROUPS } from '../data/styles';
@@ -761,6 +762,10 @@ const pickSelect =
       } catch {}
     }
 
+    function studioPrintHref(printCode: string): string {
+      return `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(printCode)}&from=${encodeURIComponent(here)}${isPreviewParam ? `&${PREVIEW_PARAM}=1` : ''}`;
+    }
+
     // ==================== List ====================
 
     function readPrints() {
@@ -911,7 +916,8 @@ const pickSelect =
           </span>
         </button>
         <button type="button" data-demote-toggle="${escapeHtml(print.code)}" aria-label="Lùi hình ${escapeHtml(print.code)} về nhóm sau cùng" class="on-dark demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"><span data-demote-icon>⬇</span></button>
-        <button type="button" data-fav-toggle="${escapeHtml(print.code)}" aria-label="Lưu hình yêu thích ${escapeHtml(print.code)}" class="fav-btn absolute top-2 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"><span data-fav-icon>♡</span></button>`;
+        <button type="button" data-fav-toggle="${escapeHtml(print.code)}" aria-label="Lưu hình yêu thích ${escapeHtml(print.code)}" class="fav-btn absolute top-2 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"><span data-fav-icon>♡</span></button>
+        <button type="button" data-p2d-zoom="${escapeHtml(print.code)}" aria-label="Xem to, đặt áo / View larger, order" title="Xem to, đặt áo / View larger, order" class="on-dark p2d-zoom-btn absolute top-10 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"><span aria-hidden="true">🔍</span></button>`;
       const img = picture(print, 720);
       // Read by the heart button (Layout.astro): customers save the print, the admin pins it
       Object.assign(card.querySelector<HTMLElement>('[data-fav-toggle]')!.dataset, {
@@ -929,10 +935,29 @@ const pickSelect =
       card.querySelector('[data-pic]')!.prepend(img);
       decorateCardForAdmin(card);
       decorateSale(card, code);
-      card.querySelector('.p2d-tile')!.addEventListener('click', () => {
-        const latest =
-          found.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code) ||
-          prints.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code);
+      const resolveLatest = () =>
+        found.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code) ||
+        prints.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code);
+      card.querySelector<HTMLButtonElement>('.p2d-tile')!.addEventListener('click', (ev) => {
+        const latest = resolveLatest();
+        if (!latest) return;
+        if (!cfg.studioPageEnabled && !isStudioPreview()) {
+          openViewer(latest);
+          return;
+        }
+        trackHabit('print_view', latest.print.code, latest.print.code);
+        rememberPlace();
+        const href = studioPrintHref(latest.print.code);
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+          window.open(href, '_blank', 'noopener');
+          return;
+        }
+        void navigate(href);
+      });
+      card.querySelector<HTMLButtonElement>('[data-p2d-zoom]')!.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        adminCtrl?.closePhotoMenu();
+        const latest = resolveLatest();
         if (latest) openViewer(latest);
       });
       return card;
@@ -1481,7 +1506,7 @@ const pickSelect =
       applyMultiCdnToContainer(box, storage());
 
       const try3d = $<HTMLAnchorElement>('p2d-v-3d');
-      try3d.href = `${withBase(base, STUDIO_PATH)}?print=${encodeURIComponent(print.code)}&from=${encodeURIComponent(here)}`;
+      try3d.href = studioPrintHref(print.code);
       try3d.classList.toggle('hidden', !cfg.studioPageEnabled && !isStudioPreview());
       syncViewerSteps();
       syncViewerSaleUi();

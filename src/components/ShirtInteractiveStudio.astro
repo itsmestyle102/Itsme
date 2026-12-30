@@ -13,6 +13,13 @@ interface Props {
 }
 
 const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories = [] } = Astro.props;
+const splitTabLines = (raw: string) =>
+  String(raw || '')
+    .split(/\s*\/\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+const printSwapTitleViLines = splitTabLines(printStudio.detailBtnTitleVi);
+const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swap print / Blank tee');
 ---
 
 <div
@@ -29,18 +36,25 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
   data-cache-key={SITE_CONFIG.cacheKey}
   class="mt-2 space-y-2 lg:mt-0"
 >
-  <!-- Compact 1-Row Action Buttons (All 3 fit horizontally on Mobile & PC!) -->
-  <div id="studio-action-grid" class="grid grid-cols-2 gap-1.5 sm:gap-2">
+  <!-- Segmented Tab Bar (Equal columns for 2 or 3 visible tools, zero truncation on 360px & PC) -->
+  <div id="studio-action-grid" class="grid gap-1.5 rounded-2xl border border-rule bg-paper-2 p-1">
     <button
       id="studio-open-color-btn"
       type="button"
-      class="studio-glow-btn is-studio-tab-active group relative inline-flex cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-xl border border-accent/60 bg-gradient-to-r from-cyan-500/20 via-sky-500/15 to-indigo-500/20 px-2 py-2 text-[11px] font-semibold text-ink shadow-sm transition-all duration-200 hover:border-accent sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs"
+      aria-pressed="true"
+      class="studio-tab-btn is-studio-tab-active relative inline-flex min-h-[58px] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[11px] font-semibold leading-[1.2] transition-all duration-200 sm:min-h-[60px] sm:px-2 sm:text-xs"
       title="Đổi màu vải áo (10+ màu) • Giữ 100% hình in DTG"
     >
-      <span class="shrink-0 text-sm leading-none sm:text-base" aria-hidden="true">🎨</span>
-      <span class="min-w-0 truncate leading-tight">
-        <span class="lang-vi"><span class="sm:hidden">Đổi màu</span><span class="hidden sm:inline">Đổi màu vải&nbsp;áo</span></span>
-        <span class="lang-en">Shirt Color</span>
+      <span class="shrink-0 text-base leading-none sm:text-[17px]" aria-hidden="true">🎨</span>
+      <span class="studio-tab-label">
+        <span class="lang-vi">
+          <span class="studio-tab-line">Đổi màu</span>
+          <span class="studio-tab-line">vải áo</span>
+        </span>
+        <span class="lang-en">
+          <span class="studio-tab-line">Shirt</span>
+          <span class="studio-tab-line">color</span>
+        </span>
       </span>
     </button>
 
@@ -48,28 +62,48 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     <button
       id="studio-open-print-swap-btn"
       type="button"
-      class="group relative hidden cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-xl border border-emerald-400/55 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/20 px-2 py-2 text-[11px] font-semibold text-ink shadow-sm transition-all duration-200 hover:border-emerald-400 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs"
+      aria-pressed="false"
+      class="studio-tab-btn relative hidden min-h-[58px] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[11px] font-semibold leading-[1.2] transition-all duration-200 sm:min-h-[60px] sm:px-2 sm:text-xs"
       title="Đổi hình in / Áo phôi"
     >
-      <span class="shrink-0 text-sm leading-none sm:text-base" aria-hidden="true">🖼️</span>
-      <span class="min-w-0 truncate leading-tight">
-        <span class="sm:hidden"><span class="lang-vi">Đổi hình&nbsp;in</span><span class="lang-en">Swap Print</span></span>
-        <span class="hidden sm:inline" data-cps-copy="detailBtnTitle">{printStudio.detailBtnTitleVi}</span>
-        <span class="sr-only" data-cps-copy="detailBtnSub">{printStudio.detailBtnSubVi}</span>
+      <span class="shrink-0 text-base leading-none sm:text-[17px]" aria-hidden="true">🖼️</span>
+      <span class="studio-tab-label" data-cps-copy="detailBtnTitle">
+        <span class="lang-vi">
+          {printSwapTitleViLines.map((line) => (
+            <span class="studio-tab-line">{line}</span>
+          ))}
+        </span>
+        <span class="lang-en">
+          {printSwapTitleEnLines.map((line) => (
+            <span class="studio-tab-line">{line}</span>
+          ))}
+        </span>
       </span>
-      <span id="studio-print-swap-draft" class="hidden shrink-0 rounded bg-amber-400/20 px-1 text-[9px] font-bold text-amber-500" title="Nháp Admin (khách chưa thấy)">🔒</span>
+      <span class="sr-only" data-cps-copy="detailBtnSub">{printStudio.detailBtnSubVi}</span>
+      <span
+        id="studio-print-swap-draft"
+        class="absolute top-1 left-1 hidden items-center justify-center rounded bg-amber-400/25 px-1 text-[9px] font-bold leading-tight text-amber-500"
+        title="Nháp Admin (khách chưa thấy)"
+      >🔒</span>
     </button>
 
     <button
       id="studio-open-3d-btn"
       type="button"
-      class="group relative inline-flex cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-xl border border-purple-400/55 bg-gradient-to-r from-purple-500/20 via-fuchsia-500/15 to-cyan-500/20 px-2 py-2 text-[11px] font-semibold text-ink shadow-sm transition-all duration-200 hover:border-purple-400 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs"
+      aria-pressed="false"
+      class="studio-tab-btn relative inline-flex min-h-[58px] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[11px] font-semibold leading-[1.2] transition-all duration-200 sm:min-h-[60px] sm:px-2 sm:text-xs"
       title="Người mẫu 3D & Thử áo AR • Xoay 360° & bật Camera"
     >
-      <span class="shrink-0 text-sm leading-none sm:text-base" aria-hidden="true">🕺</span>
-      <span class="min-w-0 truncate leading-tight">
-        <span class="lang-vi"><span class="sm:hidden">Mẫu 3D/AR</span><span class="hidden sm:inline">Người mẫu 3D &amp; AR</span></span>
-        <span class="lang-en">3D &amp; AR</span>
+      <span class="shrink-0 text-base leading-none sm:text-[17px]" aria-hidden="true">🕺</span>
+      <span class="studio-tab-label">
+        <span class="lang-vi">
+          <span class="studio-tab-line">Người mẫu</span>
+          <span class="studio-tab-line">3D &amp; AR</span>
+        </span>
+        <span class="lang-en">
+          <span class="studio-tab-line">3D model</span>
+          <span class="studio-tab-line">&amp; AR</span>
+        </span>
       </span>
     </button>
   </div>
@@ -129,7 +163,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     </div>
 
     <!-- Fine-tune Print Protection Slider + Inner Letter Gaps Toggle -->
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-rule/60 pt-2 text-[11px] text-muted">
+    <div data-shelf-color="guard" class="flex flex-wrap items-center justify-between gap-2 border-t border-rule/60 pt-2 text-[11px] text-muted">
       <label class="flex flex-1 min-w-[165px] items-center gap-2" title="Nhấp đúp để trả về mặc định (40)">
         <span class="shrink-0">
           🛡️ <span class="lang-vi">Bảo vệ in:</span><span class="lang-en">Guard:</span>
@@ -154,7 +188,7 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     </div>
 
     <!-- ==================== CUSTOMER & ADMIN: FULL 3-BRUSH RETOUCH & BLUR STUDIO (100% IDENTICAL!) ==================== -->
-    <div class="rounded-xl border border-cyan-400/40 bg-paper/85 p-2 space-y-2">
+    <div data-shelf-color="brush" class="rounded-xl border border-cyan-400/40 bg-paper/85 p-2 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-1.5">
         <button
           id="studio-brush-toggle-btn"
@@ -555,8 +589,79 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     color: var(--color-paper);
   }
 
-  .is-studio-tab-active {
-    box-shadow: 0 0 0 2px var(--color-accent);
+  #studio-action-grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+  }
+
+  .studio-tab-btn {
+    background-color: transparent;
+    color: var(--color-ink);
+    border: 0;
+  }
+
+  .studio-tab-btn:hover {
+    background-color: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  }
+
+  .studio-tab-btn.is-studio-tab-active {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent) 32%, rgba(0, 0, 0, 0.22));
+  }
+
+  .studio-tab-btn.is-studio-tab-active:hover {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .studio-tab-btn.is-studio-tab-active::before {
+    content: '✓';
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--color-on-accent);
+    opacity: 0.92;
+    pointer-events: none;
+  }
+
+  .studio-tab-btn.is-studio-tab-active::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 7px solid var(--color-accent);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .studio-tab-btn.is-studio-tab-active #studio-print-swap-draft {
+    background-color: rgba(0, 0, 0, 0.22);
+    color: var(--color-on-accent);
+  }
+
+  #studio-action-grid :global(.studio-tab-label) {
+    display: block;
+    max-width: 100%;
+  }
+
+  #studio-action-grid :global(.studio-tab-line) {
+    display: block;
+    white-space: nowrap;
+  }
+
+  #studio-action-grid :global(.studio-tab-line-wrap) {
+    white-space: normal;
   }
 
   .studio-swatch-btn.is-active {
@@ -604,21 +709,6 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     transform: translate(-50%, -50%);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
     display: none;
-  }
-
-  .studio-glow-btn::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.16) 50%, transparent 75%);
-    transform: translateX(-100%);
-    animation: studioShimmer 4.5s ease-in-out infinite;
-    pointer-events: none;
-  }
-
-  @keyframes studioShimmer {
-    0%, 60% { transform: translateX(-100%); }
-    100% { transform: translateX(120%); }
   }
 </style>
 
@@ -672,7 +762,51 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     const zoomImg = document.querySelector<HTMLImageElement>('#image-zoom img');
 
     const openColorBtn = document.getElementById('studio-open-color-btn');
+    const openPrintSwapBtn = document.getElementById('studio-open-print-swap-btn');
     const open3dBtn = document.getElementById('studio-open-3d-btn');
+
+    const actionTabBtns = [openColorBtn, openPrintSwapBtn, open3dBtn].filter(
+      (btn): btn is HTMLButtonElement => Boolean(btn),
+    );
+    const syncActionTabsAria = () => {
+      for (const btn of actionTabBtns) {
+        const want = btn.classList.contains('is-studio-tab-active') ? 'true' : 'false';
+        if (btn.getAttribute('aria-pressed') !== want) btn.setAttribute('aria-pressed', want);
+      }
+    };
+    syncActionTabsAria();
+    const actionTabObserver = new MutationObserver(syncActionTabsAria);
+    for (const btn of actionTabBtns) {
+      actionTabObserver.observe(btn, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    const printSwapTitleEl = openPrintSwapBtn?.querySelector<HTMLElement>('[data-cps-copy="detailBtnTitle"]') || null;
+    const formatPrintSwapTitleLines = () => {
+      if (!printSwapTitleEl) return;
+      printSwapTitleEl.querySelectorAll<HTMLElement>('.lang-vi, .lang-en').forEach((span) => {
+        if (span.querySelector('.studio-tab-line')) return;
+        const rawHtml = span.innerHTML;
+        if (!rawHtml.includes('/') && !/<br\s*\/?>/i.test(rawHtml)) return;
+        const parts = rawHtml
+          .replace(/<br\s*\/?>/gi, ' / ')
+          .split(/(?:\s|&nbsp;)*\/(?:\s|&nbsp;)*/)
+          .map((part) => part.trim())
+          .filter(Boolean);
+        if (parts.length < 2) return;
+        span.innerHTML = parts
+          .map((part) => {
+            const plainLen = part.replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').trim().length;
+            const cls = plainLen <= 16 ? 'studio-tab-line' : 'studio-tab-line studio-tab-line-wrap';
+            return `<span class="${cls}">${part}</span>`;
+          })
+          .join('');
+      });
+    };
+    formatPrintSwapTitleLines();
+    const printSwapTitleObserver = printSwapTitleEl ? new MutationObserver(formatPrintSwapTitleLines) : null;
+    if (printSwapTitleEl && printSwapTitleObserver) {
+      printSwapTitleObserver.observe(printSwapTitleEl, { childList: true, subtree: true });
+    }
     const colorDock = document.getElementById('studio-color-dock');
     const swatchesWrap = document.getElementById('studio-swatches-wrap');
     const modalSwatchesWrap = document.getElementById('studio-modal-swatches');
@@ -2645,7 +2779,10 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
       const stu = cfg?.studio;
       if (!stu) return;
       const colorOff = stu.colorChangerEnabled === false;
-      if (openColorBtn) openColorBtn.classList.toggle('hidden', colorOff);
+      if (openColorBtn) {
+        openColorBtn.classList.toggle('hidden', colorOff);
+        if (colorOff) openColorBtn.classList.remove('is-studio-tab-active');
+      }
       if (colorDock && colorOff) colorDock.classList.add('hidden');
       if (open3dBtn) open3dBtn.classList.toggle('hidden', stu.studio3dEnabled === false);
       if (Array.isArray(stu.colors) && stu.colors.length > 0) {
@@ -2660,6 +2797,8 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
     document.addEventListener(
       'astro:before-swap',
       () => {
+        actionTabObserver.disconnect();
+        printSwapTitleObserver?.disconnect();
         window.removeEventListener('itsme:config-updated', onCfg);
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
         window.removeEventListener('itsme:admin-session-changed', onAdminSessionChanged);
@@ -2689,29 +2828,31 @@ const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories =
 
     // Auto-apply ?color=... from shared link OR ?adminEdit=1 from /admin Recolor Stats table!
     try {
-      const sp = new URLSearchParams(window.location.search);
-      const urlColor = sp.get('color');
-      const wantAdminEdit = sp.get('adminEdit') === '1';
-      if (urlColor) {
-        const match = palette.find((c) => c.id.toLowerCase() === urlColor.toLowerCase());
-        if (match) {
+      if (cached?.studio?.colorChangerEnabled !== false) {
+        const sp = new URLSearchParams(window.location.search);
+        const urlColor = sp.get('color');
+        const wantAdminEdit = sp.get('adminEdit') === '1';
+        if (urlColor) {
+          const match = palette.find((c) => c.id.toLowerCase() === urlColor.toLowerCase());
+          if (match) {
+            colorDock?.classList.remove('hidden');
+            applyShirtColor(match, false).then(() => {
+              if (wantAdminEdit && getAdminToken()) setBrushModeActive(true);
+            });
+          } else if (/^#?[0-9a-f]{6}$/i.test(urlColor.replace(/^custom-/i, ''))) {
+            const hex = normalizeHexColor(urlColor.replace(/^custom-/i, ''));
+            colorDock?.classList.remove('hidden');
+            applyShirtColor(
+              { id: `custom-${hex.slice(1).toLowerCase()}`, nameVi: `Tự chọn (${hex})`, nameEn: `Custom (${hex})`, hex },
+              false,
+            ).then(() => {
+              if (wantAdminEdit && getAdminToken()) setBrushModeActive(true);
+            });
+          }
+        } else if (wantAdminEdit && getAdminToken()) {
           colorDock?.classList.remove('hidden');
-          applyShirtColor(match, false).then(() => {
-            if (wantAdminEdit && getAdminToken()) setBrushModeActive(true);
-          });
-        } else if (/^#?[0-9a-f]{6}$/i.test(urlColor.replace(/^custom-/i, ''))) {
-          const hex = normalizeHexColor(urlColor.replace(/^custom-/i, ''));
-          colorDock?.classList.remove('hidden');
-          applyShirtColor(
-            { id: `custom-${hex.slice(1).toLowerCase()}`, nameVi: `Tự chọn (${hex})`, nameEn: `Custom (${hex})`, hex },
-            false,
-          ).then(() => {
-            if (wantAdminEdit && getAdminToken()) setBrushModeActive(true);
-          });
+          colorDock?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
-      } else if (wantAdminEdit && getAdminToken()) {
-        colorDock?.classList.remove('hidden');
-        colorDock?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     } catch {}
   }

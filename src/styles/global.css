@@ -483,6 +483,12 @@ html:has(#image-zoom:popover-open) body {
 .detail-grid > .detail-stage-col {
   display: contents;
 }
+.detail-grid .detail-stage-wrap {
+  display: contents;
+}
+#detail-tool-shelf {
+  display: none;
+}
 .detail-grid .detail-stage {
   position: relative;
   order: 1;
@@ -529,10 +535,18 @@ html:has(#image-zoom:popover-open) body {
       'subs stage studio' auto
       'info info info' auto / clamp(8rem, 40vw - 14rem, 58rem) minmax(0, 1fr) clamp(21.5rem, 28vw, 34rem);
   }
-  .detail-grid .detail-stage {
+  .detail-grid .detail-stage-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
     grid-area: stage;
     position: sticky;
     top: 4.35rem;
+    min-width: 0;
+    align-self: start;
+  }
+  .detail-grid .detail-stage {
+    position: relative;
     order: unset;
   }
   .detail-grid .detail-studio {

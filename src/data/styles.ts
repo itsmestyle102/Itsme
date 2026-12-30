@@ -10,6 +10,8 @@ export interface StyleGroup {
   id: string;
   en: string;
   vi: string;
+  short: string;
+  shortEn: string;
   items: StyleItem[];
 }
 
@@ -18,6 +20,8 @@ export const STYLE_GROUPS: StyleGroup[] = [
     id: 'art-design',
     en: 'Design Styles',
     vi: 'Phong cách',
+    short: 'Phong cách',
+    shortEn: 'Styles',
     items: [
       {
         slug: 'minimalist',
@@ -130,6 +134,8 @@ export const STYLE_GROUPS: StyleGroup[] = [
     id: 'pop-culture',
     en: 'Culture & Entertainment',
     vi: 'Văn hóa & Giải trí',
+    short: 'Văn hóa',
+    shortEn: 'Culture',
     items: [
       {
         slug: 'anime-manga',
@@ -221,6 +227,8 @@ export const STYLE_GROUPS: StyleGroup[] = [
     id: 'lifestyle-culture',
     en: 'Lifestyle & Identity',
     vi: 'Đời sống & Bản sắc',
+    short: 'Đời sống',
+    shortEn: 'Life',
     items: [
       {
         slug: 'local-pride',
@@ -319,6 +327,8 @@ export const STYLE_GROUPS: StyleGroup[] = [
     id: 'audience-occasions',
     en: 'Audience & Occasions',
     vi: 'Đối tượng & Dịp tặng',
+    short: 'Dịp tặng',
+    shortEn: 'Gifts',
     items: [
       {
         slug: 'boys-men',

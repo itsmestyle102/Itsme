@@ -43,19 +43,37 @@ const LETTERS = [
     </g>
   </svg>
 
-  <span class="flex flex-col gap-1 2xl:flex-row 2xl:items-center 2xl:gap-2.5">
+  <span class="flex flex-col gap-[1.5px] min-[1380px]:flex-row min-[1380px]:items-center min-[1380px]:gap-2.5">
     <span class="sr-only">Itsme</span>
     <svg
-      class="brand-word h-3.5 w-auto max-[359px]:h-3 self-start text-ink transition-colors group-hover:text-accent sm:h-[18px] 2xl:h-[22px] 2xl:self-center"
+      class="brand-word h-3.5 w-auto max-[359px]:h-3 self-start text-ink transition-colors group-hover:text-accent sm:h-[14px] min-[1380px]:h-[20px] min-[1380px]:self-center 2xl:h-[22px]"
       viewBox="0 0 172 50"
       fill="currentColor"
       aria-hidden="true"
     >
       {LETTERS.map((d, i) => <path class="letter" style={`--i:${i}`} fill-rule="evenodd" d={d} />)}
     </svg>
-    <span class="brand-slogan hidden text-[10px] italic sm:inline 2xl:text-xs">
-      <span class="lang-vi"><span class="hidden 2xl:inline">— </span><span data-brand-slogan-vi>Nuông chiều mọi cá tính</span></span>
-      <span class="lang-en"><span class="hidden 2xl:inline">— </span><span data-brand-slogan-en>Pampering every personality</span></span>
+    <span class="hidden text-[9.5px] italic sm:block min-[1380px]:text-[10.5px] 2xl:text-[11px]">
+      <span class="lang-vi">
+        <span
+          data-brand-slogan-vi
+          data-slogan-layout="stack"
+          class="brand-slogan brand-slogan-stack min-[1380px]:border-l min-[1380px]:border-rule/70 min-[1380px]:pl-2.5"
+        >
+          <span class="slogan-part slogan-part-1">Nuông chiều mọi cá tính</span>
+          <span class="slogan-part slogan-part-2">in ấn áo quần theo yêu cầu</span>
+        </span>
+      </span>
+      <span class="lang-en">
+        <span
+          data-brand-slogan-en
+          data-slogan-layout="stack"
+          class="brand-slogan brand-slogan-stack min-[1380px]:border-l min-[1380px]:border-rule/70 min-[1380px]:pl-2.5"
+        >
+          <span class="slogan-part slogan-part-1">Pampering every personality</span>
+          <span class="slogan-part slogan-part-2">custom apparel printing</span>
+        </span>
+      </span>
     </span>
   </span>
 </a>
@@ -142,45 +160,7 @@ const LETTERS = [
     }
   }
 
-  /* Slogan: a new soft colour every 5s (3.5s hold + 1.5s fade), 6 colours = 30s, forever.
-     Same hues in every theme, only lightness changes so the text stays readable. */
-  .brand-slogan {
-    --l: 82%;
-    --c: 0.1;
-    color: oklch(var(--l) var(--c) 50);
-    animation: slogan-colors 30s linear infinite;
-  }
-  :global(.light) .brand-slogan {
-    --l: 45%;
-    --c: 0.11;
-  }
-  @keyframes slogan-colors {
-    0%,
-    11.67%,
-    100% {
-      color: oklch(var(--l) var(--c) 50);
-    }
-    16.67%,
-    28.33% {
-      color: oklch(var(--l) var(--c) 190);
-    }
-    33.33%,
-    45% {
-      color: oklch(var(--l) var(--c) 300);
-    }
-    50%,
-    61.67% {
-      color: oklch(var(--l) var(--c) 145);
-    }
-    66.67%,
-    78.33% {
-      color: oklch(var(--l) var(--c) 5);
-    }
-    83.33%,
-    95% {
-      color: oklch(var(--l) var(--c) 245);
-    }
-  }
+  /* Slogan colour-cycle & shimmer styles live globally in Layout.astro so desktop & mobile stay synced. */
 
   @media (prefers-reduced-motion: reduce) {
     .piece,

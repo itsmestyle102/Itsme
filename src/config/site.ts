@@ -60,8 +60,8 @@ export const DEFAULT_WEBSITE_COPY: WebsiteDisplayCopyConfig = {
   promoToastCtaUrl: '',
   promoToastTabVi: 'Ưu đãi',
   promoToastTabEn: 'Promo',
-  brandSloganVi: 'Nuông chiều mọi cá tính',
-  brandSloganEn: 'Pampering every personality',
+  brandSloganVi: 'Nuông chiều mọi cá tính - in ấn áo quần theo yêu cầu',
+  brandSloganEn: 'Pampering every personality - custom apparel printing',
   headerTaglineVi: 'In áo DTG theo yêu cầu',
   headerTaglineEn: 'Custom DTG Printing',
   footerStoryVi:

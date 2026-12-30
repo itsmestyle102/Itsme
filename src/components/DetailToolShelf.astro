@@ -1,0 +1,243 @@
+---
+/**
+ * Desktop (>= 1024px / 64rem) tool shelf rendered directly below `.detail-stage` inside `.detail-stage-wrap`
+ * on /image/[title] and /xem. Moves (appendChild, never duplicates) the color guard/brush rows from
+ * `#studio-color-dock` and `#dps-bg-bar` + `fieldset#dps-adjust` from `#studio-print-swap-dock` into the shelf
+ * on desktop, and returns them to their exact comment placeholders below 1024px.
+ */
+---
+
+<div id="detail-tool-shelf" data-detail-keep-open>
+  <div data-shelf="color"></div>
+  <div data-shelf="swap"></div>
+</div>
+
+<style is:global>
+  #detail-tool-shelf {
+    display: none;
+    cursor: auto;
+    min-width: 0;
+    --cps-fabric: #f4f5f7;
+  }
+
+  #detail-tool-shelf > [data-shelf] {
+    display: none;
+    min-width: 0;
+  }
+
+  #detail-tool-shelf #dps-adjust:disabled {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    .detail-grid:has(#studio-color-dock:not(.hidden)):has(#studio-open-color-btn:not(.hidden))
+      #detail-tool-shelf
+      > [data-shelf='color']:has(> :not(.hidden)),
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden))
+      #detail-tool-shelf
+      > [data-shelf='swap']:has(> #dps-bg-bar:not(.hidden), > #dps-adjust:not(:disabled)) {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .detail-grid:is(
+        :has(#studio-color-dock:not(.hidden)):has(#studio-open-color-btn:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='color'] > :not(.hidden)
+          ),
+        :has(#studio-print-swap-dock:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='swap'] > :is(#dps-bg-bar:not(.hidden), #dps-adjust:not(:disabled))
+          )
+      )
+      #detail-tool-shelf {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      max-height: 42vh;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      border-radius: 1rem;
+      border: 1px solid color-mix(in srgb, var(--color-rule) 72%, transparent);
+      background-color: color-mix(in srgb, var(--color-paper-2) 82%, var(--color-paper));
+      padding: 0.55rem 0.75rem;
+      color: var(--color-ink);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Shrink stage photo height only while the shelf has visible content so both fit in one desktop screen. */
+    .detail-grid:is(
+        :has(#studio-color-dock:not(.hidden)):has(#studio-open-color-btn:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='color'] > :not(.hidden)
+          ),
+        :has(#studio-print-swap-dock:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='swap'] > :is(#dps-bg-bar:not(.hidden), #dps-adjust:not(:disabled))
+          )
+      )
+      .detail-stage {
+      max-height: max(26.25rem, calc(100vh - 19.75rem));
+    }
+
+    .detail-grid:is(
+        :has(#studio-color-dock:not(.hidden)):has(#studio-open-color-btn:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='color'] > :not(.hidden)
+          ),
+        :has(#studio-print-swap-dock:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='swap'] > :is(#dps-bg-bar:not(.hidden), #dps-adjust:not(:disabled))
+          )
+      )
+      .detail-stage
+      :is(#detail-main-img, #detail-recolor-canvas, img, canvas) {
+      max-height: max(20rem, calc(100vh - 24rem));
+    }
+
+    .detail-grid:is(
+        :has(#studio-color-dock:not(.hidden)):has(#studio-open-color-btn:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='color'] > :not(.hidden)
+          ),
+        :has(#studio-print-swap-dock:not(.hidden)):has(
+            #detail-tool-shelf > [data-shelf='swap'] > :is(#dps-bg-bar:not(.hidden), #dps-adjust:not(:disabled))
+          )
+      )
+      .detail-stage.itsme-print-stage-active
+      :is(#detail-main-img, #detail-recolor-canvas, img, canvas) {
+      max-height: max(20rem, calc(100vh - 26.1rem));
+    }
+
+    #detail-tool-shelf [data-shelf-color='guard'] {
+      border-top: 0;
+      padding-top: 0;
+      gap: 0.35rem 0.65rem;
+    }
+
+    #detail-tool-shelf [data-shelf-color='brush'] {
+      padding: 0.45rem 0.6rem;
+    }
+
+    #detail-tool-shelf [data-shelf-color='brush'] > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 0.375rem;
+    }
+
+    #detail-tool-shelf #studio-brush-panel {
+      padding-top: 0.375rem;
+    }
+
+    #detail-tool-shelf #studio-brush-panel > div {
+      gap: 0.3rem 0.6rem;
+    }
+
+    #detail-tool-shelf #dps-bg-bar {
+      margin-top: 0;
+    }
+
+    #detail-tool-shelf #dps-bg-bar > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.5rem;
+      padding: 0.45rem 0.6rem;
+    }
+
+    #detail-tool-shelf #dps-bg-bar > div > * {
+      margin-block: 0;
+    }
+
+    #detail-tool-shelf #dps-bg-bar [data-bg-main-row]:not(.hidden) {
+      flex: 1 1 auto;
+      gap: 0.35rem;
+    }
+
+    #detail-tool-shelf #dps-bg-bar [data-bg-brush] {
+      flex: 1 1 auto;
+      width: auto;
+    }
+
+    #detail-tool-shelf #dps-bg-bar :is([data-bg-slider-wrap], [data-bg-note]):not(.hidden) {
+      flex: 1 0 100%;
+    }
+
+    #detail-tool-shelf :is(#dps-bg-bar, #dps-adjust) .cps-btn {
+      min-height: 2rem;
+      padding: 0.25rem 0.65rem;
+    }
+
+    #detail-tool-shelf .cps-range {
+      min-height: 1.35rem;
+      height: 1.35rem;
+    }
+
+    #detail-tool-shelf #dps-adjust > .grid {
+      margin-top: 0.35rem;
+      grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+      gap: 0.25rem 0.75rem;
+    }
+
+    #detail-tool-shelf #dps-adjust > p {
+      margin-top: 0.2rem;
+    }
+  }
+</style>
+
+<script>
+  function setupDetailToolShelf() {
+    const shelf = document.getElementById('detail-tool-shelf');
+    if (!shelf || shelf.dataset.bound === 'true') return;
+    shelf.dataset.bound = 'true';
+
+    const colorSlot = shelf.querySelector<HTMLElement>('[data-shelf="color"]');
+    const swapSlot = shelf.querySelector<HTMLElement>('[data-shelf="swap"]');
+    if (!colorSlot || !swapSlot) return;
+
+    interface ShelfEntry {
+      el: HTMLElement;
+      slot: HTMLElement;
+      anchor: Comment;
+    }
+
+    const candidates: Array<{ el: HTMLElement | null; slot: HTMLElement; name: string }> = [
+      { el: document.querySelector<HTMLElement>('[data-shelf-color="guard"]'), slot: colorSlot, name: 'color-guard' },
+      { el: document.querySelector<HTMLElement>('[data-shelf-color="brush"]'), slot: colorSlot, name: 'color-brush' },
+      { el: document.getElementById('dps-bg-bar'), slot: swapSlot, name: 'swap-bg-bar' },
+      { el: document.getElementById('dps-adjust'), slot: swapSlot, name: 'swap-adjust' },
+    ];
+
+    const entries: ShelfEntry[] = [];
+    for (const item of candidates) {
+      if (!item.el || !item.el.parentNode) continue;
+      const anchor = document.createComment(`detail-shelf:${item.name}`);
+      item.el.parentNode.insertBefore(anchor, item.el);
+      entries.push({ el: item.el, slot: item.slot, anchor });
+    }
+
+    const mql = window.matchMedia('(min-width: 64rem)');
+
+    const syncPlacement = (toDesktop: boolean) => {
+      for (const { el, slot, anchor } of entries) {
+        if (toDesktop) {
+          if (el.parentElement !== slot) {
+            slot.appendChild(el);
+          }
+        } else if (anchor.parentNode && el.previousSibling !== anchor) {
+          anchor.parentNode.insertBefore(el, anchor.nextSibling);
+        }
+      }
+    };
+
+    const onMediaChange = (ev: MediaQueryListEvent) => {
+      syncPlacement(ev.matches);
+    };
+
+    syncPlacement(mql.matches);
+    mql.addEventListener('change', onMediaChange);
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        mql.removeEventListener('change', onMediaChange);
+      },
+      { once: true },
+    );
+  }
+
+  setupDetailToolShelf();
+  document.addEventListener('astro:page-load', setupDetailToolShelf);
+</script>

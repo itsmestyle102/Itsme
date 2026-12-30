@@ -4,6 +4,7 @@ import AdminPhotoTools from '../components/AdminPhotoTools.astro';
 import ShirtInteractiveStudio from '../components/ShirtInteractiveStudio.astro';
 import SubPicGallery from '../components/SubPicGallery.astro';
 import StageZoom from '../components/StageZoom.astro';
+import DetailToolShelf from '../components/DetailToolShelf.astro';
 import ImageZoom from '../components/ImageZoom.astro';
 import { SITE_CONFIG } from '../config/site';
 import { withBase } from '../utils/url';
@@ -73,30 +74,33 @@ const { BASE_URL } = import.meta.env;
 
     <div id="live-detail-content" class="detail-grid hidden">
       <div class="detail-stage-col">
-        <div data-detail-keep-open class="detail-stage product-card-stage relative cursor-auto flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]">
-          <button
-            type="button"
-            class="zoom-trigger cursor-zoom-in"
-            popovertarget="image-zoom"
-            aria-label="Phóng to mẫu áo"
-          >
-            <img
-              id="detail-main-img"
-              src=""
-              alt="Mẫu áo ITSME"
-              crossorigin="anonymous"
-              data-multi-cdn-img
-              data-width="1200"
-              class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
-              loading="eager"
-              decoding="async"
-            />
-            <canvas
-              id="detail-recolor-canvas"
-              class="product-cutout-img hidden h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
-            ></canvas>
-          </button>
-          <StageZoom />
+        <div class="detail-stage-wrap">
+          <div data-detail-keep-open class="detail-stage product-card-stage relative cursor-auto flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]">
+            <button
+              type="button"
+              class="zoom-trigger cursor-zoom-in"
+              popovertarget="image-zoom"
+              aria-label="Phóng to mẫu áo"
+            >
+              <img
+                id="detail-main-img"
+                src=""
+                alt="Mẫu áo ITSME"
+                crossorigin="anonymous"
+                data-multi-cdn-img
+                data-width="1200"
+                class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
+                loading="eager"
+                decoding="async"
+              />
+              <canvas
+                id="detail-recolor-canvas"
+                class="product-cutout-img hidden h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
+              ></canvas>
+            </button>
+            <StageZoom />
+          </div>
+          <DetailToolShelf />
         </div>
 
         <div data-detail-keep-open class="detail-studio cursor-auto">

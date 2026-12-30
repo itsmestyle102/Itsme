@@ -3,7 +3,7 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (3172 dòng, 144.1 KB)
+## `src/layouts/Layout.astro` (3350 dòng, 149.8 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
@@ -13,27 +13,27 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 - `248: <script is:inline>`
 - `403: <style is:inline>`
 - `407: <style is:global>`
-- `647: id="itsme-announcement-bar"`
-- `682: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
-- `788: <footer`
-- `789: id="itsme-site-footer"`
-- `1092: id="itsme-promo-toast"`
-- `1145: id="itsme-trust-ticker"`
-- `1212: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
-- `1289: <script>`
+- `765: id="itsme-announcement-bar"`
+- `800: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
+- `929: <footer`
+- `930: id="itsme-site-footer"`
+- `1233: id="itsme-promo-toast"`
+- `1286: id="itsme-trust-ticker"`
+- `1353: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
+- `1430: <script>`
 
 **Hàm JS/TS (40 hàm — `dòng:tênHàm`):**
-- `176:gtag` · `1220:sGet` · `1227:sSet` · `1233:isPrivateTrackPath` · `1252:trackSessionPageViewOnce` · `1259:trackAreaOnce`
-- `1485:getCatalogLookup` · `1533:normalizeCodeSimple` · `1537:getAdminHeartSession` · `1547:getLivePinnedList` · `1562:getLiveDemotedList` · `1577:updateLocalDemotedCache`
-- `1600:flushAdminDemotedBatch` · `1653:commitAdminDemotedList` · `1664:getLiveDesignMoves` · `1668:getLiveHiddenDesigns` · `1672:getLiveSaleTags` · `1676:updateLocalSaleTagsCache`
-- `1702:updateLocalDesignDisplayCache` · `1746:flushAdminDesignDisplayBatch` · `1867:commitAdminDesignMove` · `1903:getLivePinnedSet` · `1907:setPinSyncBanner` · `1914:updateLocalPinnedCache`
-- `1932:flushAdminPinnedBatch` · `1997:commitAdminPinnedList` · `2026:updateAdminCdnPill` · `2067:syncFloatingBottomLeftStack` · `2107:renderPromoToastVisibility` · `2122:renderTrustTicker`
-- `2171:startTrustTickerLoop` · `2186:getWishlist` · `2195:saveWishlist` · `2199:showToast` · `2212:updateLangPills` · `2221:applyLang`
-- `2229:syncWishlistUI` · `2421:applyMarketingToLayout` · `2632:bindCardButtons` · `2745:setupLayoutControls`
+- `176:gtag` · `1361:sGet` · `1368:sSet` · `1374:isPrivateTrackPath` · `1393:trackSessionPageViewOnce` · `1400:trackAreaOnce`
+- `1626:getCatalogLookup` · `1674:normalizeCodeSimple` · `1678:getAdminHeartSession` · `1688:getLivePinnedList` · `1703:getLiveDemotedList` · `1718:updateLocalDemotedCache`
+- `1741:flushAdminDemotedBatch` · `1794:commitAdminDemotedList` · `1805:getLiveDesignMoves` · `1809:getLiveHiddenDesigns` · `1813:getLiveSaleTags` · `1817:updateLocalSaleTagsCache`
+- `1843:updateLocalDesignDisplayCache` · `1887:flushAdminDesignDisplayBatch` · `2008:commitAdminDesignMove` · `2044:getLivePinnedSet` · `2048:setPinSyncBanner` · `2055:updateLocalPinnedCache`
+- `2073:flushAdminPinnedBatch` · `2138:commitAdminPinnedList` · `2167:updateAdminCdnPill` · `2208:syncFloatingBottomLeftStack` · `2248:renderPromoToastVisibility` · `2263:renderTrustTicker`
+- `2312:startTrustTickerLoop` · `2327:getWishlist` · `2336:saveWishlist` · `2340:showToast` · `2353:updateLangPills` · `2362:applyLang`
+- `2370:syncWishlistUI` · `2562:applyMarketingToLayout` · `2810:bindCardButtons` · `2923:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (4):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`, `adminSetDesignDisplay`
 
-## `src/components/AdminDashboard.astro` (14666 dòng, 809.4 KB)
+## `src/components/AdminDashboard.astro` (14666 dòng, 809.5 KB)
 _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **Mốc khung HTML / Tab / Script:**
@@ -183,32 +183,32 @@ _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà
 - `7390:closeCurrentCustomer` · `7398:holdCurrentCustomer` · `7414:setCrmNoteStatus` · `7422:isCrmNoteSaved` · `7427:saveNoteNow` · `7450:commitPendingNote`
 - `7464:stashRecoverableDraft` · `7472:readLocalDraft` · `7492:resetCrmFormState` · `7622:openCrmModal` · `7650:closeCrmModal` · `7655:jumpToCustomerSearch`
 
-## `src/components/ShirtInteractiveStudio.astro` (2722 dòng, 120.9 KB)
+## `src/components/ShirtInteractiveStudio.astro` (2863 dòng, 125.1 KB)
 _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Camera AR_
 
 **Mốc khung HTML / Tab / Script:**
-- `156: [Mục] CUSTOMER & ADMIN: FULL 3-BRUSH RETOUCH & BLUR STUDIO (100% IDENTICAL!)`
-- `250: [Mục] ADMIN-ONLY: PERMANENT SHIRT RECOLOR SAVE/RESTORE BAR`
-- `351: [Mục] FULL 3D CATWALK + LIVE CAMERA AR MODAL`
-- `360: [Mục] Modal Header`
-- `404: [Mục] Modal Stage Body`
-- `549: <style>`
-- `625: <script>`
-- `1281: [Route] ADMIN INTERACTIVE BRUSH & BLUR STUDIO`
-- `1537: [Route] ADMIN PERMANENT RECOLOR & RESTORE HANDLERS`
-- `1653: [Route] PRINT SWAP BOX (DetailPrintSwapDock.astro)`
-- `1941: [Route] 3D CATWALK RUNWAY (THREE.JS LAZY LOADED!)`
-- `2423: [Route] LIVE CAMERA AR TRY-ON (MEDIAPIPE POSE)`
+- `190: [Mục] CUSTOMER & ADMIN: FULL 3-BRUSH RETOUCH & BLUR STUDIO (100% IDENTICAL!)`
+- `284: [Mục] ADMIN-ONLY: PERMANENT SHIRT RECOLOR SAVE/RESTORE BAR`
+- `385: [Mục] FULL 3D CATWALK + LIVE CAMERA AR MODAL`
+- `394: [Mục] Modal Header`
+- `438: [Mục] Modal Stage Body`
+- `583: <style>`
+- `715: <script>`
+- `1415: [Route] ADMIN INTERACTIVE BRUSH & BLUR STUDIO`
+- `1671: [Route] ADMIN PERMANENT RECOLOR & RESTORE HANDLERS`
+- `1787: [Route] PRINT SWAP BOX (DetailPrintSwapDock.astro)`
+- `2075: [Route] 3D CATWALK RUNWAY (THREE.JS LAZY LOADED!)`
+- `2557: [Route] LIVE CAMERA AR TRY-ON (MEDIAPIPE POSE)`
 
 **Hàm JS/TS (44 hàm — `dòng:tênHàm`):**
-- `658:setupShirtInteractiveStudio` · `745:normalizeHexColor` · `756:getAdminToken` · `764:hasPermanentOverride` · `771:resolveTrueOriginalUrl` · `781:syncBrushUIState`
-- `813:syncAdminBarUI` · `834:isEn` · `837:toast` · `843:getCurrentImgUrl` · `847:invalidateSourceCache` · `860:buildStorageWithoutOverride`
-- `872:ensureSourceCanvas` · `920:tryStudioOverlayComposite` · `953:getFabricMask` · `964:applyShirtColor` · `970:announceShirt` · `978:paintShirtColor`
-- `1074:rerenderLiveBrushPreview` · `1124:syncSwatchHighlights` · `1132:renderSwatches` · `1166:downloadCanvasWithWatermark` · `1282:ensureBrushCursor` · `1295:updateStageBrushBanner`
-- `1329:setBrushModeActive` · `1367:mapPointerToCanvasXY` · `1376:updateBrushCursorRing` · `1538:persistLocalOverrideInBrowserCache` · `1586:encodeCanvasForPermanentUpload` · `1618:renderHighResPermanentCanvas`
-- `1628:loadHighResShirt` · `1657:currentShirt` · `1690:callAdminEndpoint` · `1707:runAdminSavePermanentColor` · `1821:runAdminRestoreOriginal` · `1971:createShirtTextureCanvas`
-- `2024:update3DShirtTexture` · `2040:initThreeStudio` · `2441:stopArCamera` · `2455:startArCamera` · `2605:switchStudioModalTab` · `2617:open3dModal`
-- `2625:close3dModal` · `2643:applyStudioConfig`
+- `748:setupShirtInteractiveStudio` · `879:normalizeHexColor` · `890:getAdminToken` · `898:hasPermanentOverride` · `905:resolveTrueOriginalUrl` · `915:syncBrushUIState`
+- `947:syncAdminBarUI` · `968:isEn` · `971:toast` · `977:getCurrentImgUrl` · `981:invalidateSourceCache` · `994:buildStorageWithoutOverride`
+- `1006:ensureSourceCanvas` · `1054:tryStudioOverlayComposite` · `1087:getFabricMask` · `1098:applyShirtColor` · `1104:announceShirt` · `1112:paintShirtColor`
+- `1208:rerenderLiveBrushPreview` · `1258:syncSwatchHighlights` · `1266:renderSwatches` · `1300:downloadCanvasWithWatermark` · `1416:ensureBrushCursor` · `1429:updateStageBrushBanner`
+- `1463:setBrushModeActive` · `1501:mapPointerToCanvasXY` · `1510:updateBrushCursorRing` · `1672:persistLocalOverrideInBrowserCache` · `1720:encodeCanvasForPermanentUpload` · `1752:renderHighResPermanentCanvas`
+- `1762:loadHighResShirt` · `1791:currentShirt` · `1824:callAdminEndpoint` · `1841:runAdminSavePermanentColor` · `1955:runAdminRestoreOriginal` · `2105:createShirtTextureCanvas`
+- `2158:update3DShirtTexture` · `2174:initThreeStudio` · `2575:stopArCamera` · `2589:startArCamera` · `2739:switchStudioModalTab` · `2751:open3dModal`
+- `2759:close3dModal` · `2777:applyStudioConfig`
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminPermanentRecolor`, `adminRestoreOriginalImage`
 

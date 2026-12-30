@@ -4,6 +4,7 @@ import AdminPhotoTools from '../../components/AdminPhotoTools.astro';
 import ShirtInteractiveStudio from '../../components/ShirtInteractiveStudio.astro';
 import SubPicGallery from '../../components/SubPicGallery.astro';
 import StageZoom from '../../components/StageZoom.astro';
+import DetailToolShelf from '../../components/DetailToolShelf.astro';
 import ImageZoom from '../../components/ImageZoom.astro';
 import { getCollection } from 'astro:content';
 import { categoriesOf } from '../../utils/categories';
@@ -223,41 +224,44 @@ const productSchema = {
 
     <div class="detail-grid">
       <div class="detail-stage-col">
-        <div
-          data-detail-keep-open
-          class="detail-stage product-card-stage relative flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]"
-          transition:name={`image-${image.id}`}
-        >
-          <button
-            type="button"
-            class="zoom-trigger"
-            popovertarget="image-zoom"
-            aria-label={`Phóng to / View larger: ${image.title}`}
+        <div class="detail-stage-wrap">
+          <div
+            data-detail-keep-open
+            class="detail-stage product-card-stage relative flex max-h-[46vh] items-center justify-center overflow-hidden rounded-2xl p-2.5 sm:max-h-[58vh] sm:p-4 lg:max-h-[calc(100vh-8rem)]"
+            transition:name={`image-${image.id}`}
           >
-            <img
-              id="detail-main-img"
-              src={detailSrc}
-              srcset={detailSrcSet}
-              sizes={detailSrcSet ? '(max-width: 1024px) 95vw, 55vw' : undefined}
-              alt={image.alt}
-              crossorigin="anonymous"
-              data-multi-cdn-img
-              data-cdn-provider={detailImg.provider}
-              data-code={image.title}
-              data-cld-src={image.src}
-              data-drive-id={image.driveId || ''}
-              data-r2-key={image.r2Key || ''}
-              data-width="1200"
-              class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
-              loading="eager"
-              decoding="async"
-            />
-            <canvas
-              id="detail-recolor-canvas"
-              class="product-cutout-img hidden h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
-            ></canvas>
-          </button>
-          <StageZoom />
+            <button
+              type="button"
+              class="zoom-trigger"
+              popovertarget="image-zoom"
+              aria-label={`Phóng to / View larger: ${image.title}`}
+            >
+              <img
+                id="detail-main-img"
+                src={detailSrc}
+                srcset={detailSrcSet}
+                sizes={detailSrcSet ? '(max-width: 1024px) 95vw, 55vw' : undefined}
+                alt={image.alt}
+                crossorigin="anonymous"
+                data-multi-cdn-img
+                data-cdn-provider={detailImg.provider}
+                data-code={image.title}
+                data-cld-src={image.src}
+                data-drive-id={image.driveId || ''}
+                data-r2-key={image.r2Key || ''}
+                data-width="1200"
+                class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
+                loading="eager"
+                decoding="async"
+              />
+              <canvas
+                id="detail-recolor-canvas"
+                class="product-cutout-img hidden h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
+              ></canvas>
+            </button>
+            <StageZoom />
+          </div>
+          <DetailToolShelf />
         </div>
 
         <div data-detail-keep-open class="detail-studio">

@@ -162,7 +162,8 @@ const sliders = [
 </div>
 
 <style is:global>
-  #studio-print-swap-dock {
+  #studio-print-swap-dock,
+  #detail-tool-shelf {
     --cps-fabric: #f4f5f7;
   }
   .dps-strip {
@@ -399,10 +400,15 @@ const sliders = [
     const stage = canvas?.closest<HTMLElement>('.product-card-stage');
     const zoomTrigger = canvas?.closest<HTMLElement>('.zoom-trigger');
     const studioRoot = document.getElementById('shirt-studio-root');
+    const toolShelf = document.getElementById('detail-tool-shelf');
     if (!dock || !canvas || !mainImg || !stage || !zoomTrigger || !studioRoot || dock.dataset.bound === 'true') return;
     dock.dataset.bound = 'true';
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-    const all = (selector: string) => Array.from(dock.querySelectorAll<HTMLButtonElement>(selector));
+    const all = (selector: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(selector));
+    const setFabricCssVar = (hex: string) => {
+      dock.style.setProperty('--cps-fabric', hex);
+      toolShelf?.style.setProperty('--cps-fabric', hex);
+    };
 
     const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__;
     let cfg = resolveStudioConfig(liveConfig());
@@ -966,7 +972,7 @@ const sliders = [
       all('[data-dps-blank]').forEach((b) => setActive(b, b.dataset.dpsBlank === blank().id));
       all('[data-dps-spot]').forEach((b) => setActive(b, Boolean(print) && b.dataset.dpsSpot === spot));
       $('dps-blank-box').classList.toggle('hidden', !onBlank);
-      dock!.style.setProperty('--cps-fabric', blankHex());
+      setFabricCssVar(blankHex());
       library.setActive(print ? [print.code] : []);
       // Text layers are transparent by design and never go through background removal
       bgBar.setTarget(print && isOwnPicture(print.code) ? print.code : null);
@@ -1329,7 +1335,7 @@ const sliders = [
       if (!draggable()) return;
       const el = document.activeElement as HTMLElement | null;
       if (el?.matches('textarea, select, input:not([type="range"])')) return;
-      if (el && dock.contains(el)) el.blur();
+      if (el && (dock.contains(el) || toolShelf?.contains(el))) el.blur();
       // The page itself must still see the dragging mode on this key press; the next ESC leaves the page.
       window.setTimeout(() => setDragWanted(false));
     };
@@ -1366,7 +1372,7 @@ const sliders = [
         void printSwapBridge.studio
           ?.loadShirt()
           .then(() => {
-            if (!gone) dock!.style.setProperty('--cps-fabric', blankHex());
+            if (!gone) setFabricCssVar(blankHex());
           })
           .catch(() => {});
       }
@@ -1446,6 +1452,12 @@ const sliders = [
         leaveIdle(true);
       }
     };
+    const onShelfTouch = (ev: Event) => {
+      userInteractedStudio = true;
+      if (!dock!.classList.contains('hidden')) {
+        onDockTouch(ev);
+      }
+    };
 
     studioActionGrid?.addEventListener('pointerdown', onStudioInteract);
     studioActionGrid?.addEventListener('keydown', onStudioInteract);
@@ -1457,6 +1469,10 @@ const sliders = [
     dock.addEventListener('pointerdown', onDockTouch);
     dock.addEventListener('keydown', onDockTouch);
     dock.addEventListener('focusin', onDockTouch);
+    toolShelf?.addEventListener('pointerdown', onShelfTouch);
+    toolShelf?.addEventListener('keydown', onShelfTouch);
+    toolShelf?.addEventListener('focusin', onShelfTouch);
+    toolShelf?.addEventListener('click', onShelfTouch);
 
     async function exportCanvas(): Promise<HTMLCanvasElement> {
       const chosen = print;
@@ -1691,6 +1707,10 @@ const sliders = [
         dock.removeEventListener('pointerdown', onDockTouch);
         dock.removeEventListener('keydown', onDockTouch);
         dock.removeEventListener('focusin', onDockTouch);
+        toolShelf?.removeEventListener('pointerdown', onShelfTouch);
+        toolShelf?.removeEventListener('keydown', onShelfTouch);
+        toolShelf?.removeEventListener('focusin', onShelfTouch);
+        toolShelf?.removeEventListener('click', onShelfTouch);
         window.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener(SHIRT_COLOR_EVENT, onShirtColor);
         window.removeEventListener(WEAR_PRINT_EVENT, onWearPrint);

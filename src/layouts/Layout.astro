@@ -602,14 +602,132 @@ const siteGraphSchema = {
         animation: galleryMoveFlash 750ms ease-out forwards;
       }
 
+      /* Slogan: 30s soft colour cycle + subtle 6s light glint during the logo's calm window.
+         Shared between HeaderBrand (sm+) and mobile slim slogan row (< 640px). */
+      .brand-slogan {
+        --l: 82%;
+        --c: 0.1;
+        --slogan-glint: color-mix(in oklab, currentColor 18%, #ffffff 82%);
+        color: oklch(var(--l) var(--c) 50);
+        animation: slogan-colors 30s linear infinite;
+      }
+
+      .light .brand-slogan {
+        --l: 44%;
+        --c: 0.11;
+        --slogan-glint: color-mix(in oklab, currentColor 54%, #ffffff 46%);
+      }
+
+      .brand-slogan-stack {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: flex-start;
+        line-height: 1.12;
+      }
+
+      @media (min-width: 1380px) {
+        .brand-slogan-stack {
+          line-height: 1.16;
+        }
+      }
+
+      .brand-slogan-inline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        column-gap: 0.28em;
+        row-gap: 1px;
+        padding: 0 0.5rem 0.25rem;
+      }
+
+      .brand-slogan .slogan-part {
+        display: inline-block;
+        white-space: nowrap;
+        padding-inline: 0.06em;
+        margin-inline: -0.06em;
+      }
+
+      @supports (((-webkit-background-clip: text) or (background-clip: text)) and (color: color-mix(in oklab, red, white))) {
+        .brand-slogan .slogan-part {
+          background-image: linear-gradient(
+            105deg,
+            currentColor 0%,
+            currentColor 41%,
+            var(--slogan-glint) 50%,
+            currentColor 59%,
+            currentColor 100%
+          );
+          background-size: 300% 100%;
+          background-position: 100% 0;
+          background-repeat: no-repeat;
+          -webkit-background-clip: text;
+          background-clip: text;
+          -webkit-text-fill-color: transparent;
+          animation: slogan-shimmer 6s ease-in-out infinite;
+        }
+
+        .brand-slogan .slogan-part-2 {
+          animation-delay: 0.35s;
+        }
+      }
+
+      @keyframes slogan-colors {
+        0%,
+        11.67%,
+        100% {
+          color: oklch(var(--l) var(--c) 50);
+        }
+        16.67%,
+        28.33% {
+          color: oklch(var(--l) var(--c) 190);
+        }
+        33.33%,
+        45% {
+          color: oklch(var(--l) var(--c) 300);
+        }
+        50%,
+        61.67% {
+          color: oklch(var(--l) var(--c) 145);
+        }
+        66.67%,
+        78.33% {
+          color: oklch(var(--l) var(--c) 5);
+        }
+        83.33%,
+        95% {
+          color: oklch(var(--l) var(--c) 245);
+        }
+      }
+
+      @keyframes slogan-shimmer {
+        0%,
+        60% {
+          background-position: 100% 0;
+        }
+        85%,
+        100% {
+          background-position: 0% 0;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .trust-ticker-enter,
         .zalo-cta-btn,
         .zalo-pulse-ring,
         .zalo-shimmer-mask::after,
         .zalo-phone-icon,
-        .zalo-number-anim {
+        .zalo-number-anim,
+        .brand-slogan,
+        .brand-slogan .slogan-part {
           animation: none !important;
+        }
+
+        .brand-slogan .slogan-part {
+          background-image: none !important;
+          -webkit-background-clip: border-box !important;
+          background-clip: border-box !important;
+          -webkit-text-fill-color: currentColor !important;
         }
       }
     </style>
@@ -680,7 +798,12 @@ const siteGraphSchema = {
 
     <!-- Compact Full-Width Top Header: Brand | PC Category Menu (lg+) | Shop Info & Animated Zalo -->
     <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">
-      <div class="flex w-full items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2 lg:gap-3 lg:px-6">
+      <div
+        class:list={[
+          'flex w-full items-center justify-between gap-2 px-3 sm:px-5 sm:py-2 lg:gap-3 lg:px-6',
+          isPrivatePage ? 'py-2' : 'pt-1.5 pb-1',
+        ]}
+      >
         <!-- Left: Animated Logo + Colour-Cycling Slogan (links to home) -->
         <HeaderBrand />
 
@@ -699,11 +822,9 @@ const siteGraphSchema = {
           {!hideCategoryNav && (
             <p class="hidden text-[11px] font-normal text-muted xl:block">
               <span class="lang-vi">
-                <span class="hidden min-[1420px]:inline"><span data-header-tagline-vi>In áo DTG theo yêu cầu</span> • </span>
                 <strong class="font-medium text-ink">{SITE_CONFIG.addressVi}</strong>
               </span>
               <span class="lang-en">
-                <span class="hidden min-[1420px]:inline"><span data-header-tagline-en>Custom DTG Printing</span> • </span>
                 <strong class="font-medium text-ink">{SITE_CONFIG.addressEn}</strong>
               </span>
             </p>
@@ -778,6 +899,26 @@ const siteGraphSchema = {
           <ThemeToggle />
         </div>
       </div>
+
+      {/* Slim full-width slogan bar on mobile (< 640px) across all public pages */}
+      {!isPrivatePage && (
+        <div class="text-center text-[10.5px] leading-[1.2] italic sm:hidden">
+          <span class="lang-vi">
+            <span data-brand-slogan-vi data-slogan-layout="inline" class="brand-slogan brand-slogan-inline">
+              <span class="slogan-part slogan-part-1">Nuông chiều mọi cá tính</span>
+              <span class="slogan-sep" aria-hidden="true"> - </span>
+              <span class="slogan-part slogan-part-2">in ấn áo quần theo yêu cầu</span>
+            </span>
+          </span>
+          <span class="lang-en">
+            <span data-brand-slogan-en data-slogan-layout="inline" class="brand-slogan brand-slogan-inline">
+              <span class="slogan-part slogan-part-1">Pampering every personality</span>
+              <span class="slogan-sep" aria-hidden="true"> - </span>
+              <span class="slogan-part slogan-part-2">custom apparel printing</span>
+            </span>
+          </span>
+        </div>
+      )}
     </header>
 
     <main class="relative z-10 flex-1">
@@ -832,8 +973,8 @@ const siteGraphSchema = {
             aria-controls="footer-about-panel"
             class="group inline-flex cursor-pointer items-center gap-0.5 font-display text-xs font-medium text-ink transition-colors hover:text-accent sm:text-sm"
           >
-            <span class="lang-vi">ITSME<span class="hidden sm:inline"> — <span data-brand-slogan-vi>Nuông chiều mọi cá tính</span></span></span>
-            <span class="lang-en">ITSME<span class="hidden sm:inline"> — <span data-brand-slogan-en>Pampering every personality</span></span></span>
+            <span class="lang-vi">ITSME<span class="hidden sm:inline"> — <span data-brand-slogan-vi>Nuông chiều mọi cá tính - in ấn áo quần theo yêu cầu</span></span></span>
+            <span class="lang-en">ITSME<span class="hidden sm:inline"> — <span data-brand-slogan-en>Pampering every personality - custom apparel printing</span></span></span>
             <svg
               id="footer-about-chevron"
               class="h-3.5 w-3.5 text-muted transition-transform duration-300 group-hover:text-accent"
@@ -2589,9 +2730,46 @@ const siteGraphSchema = {
           const asInline = (el: Element, text: string) => {
             el.innerHTML = formatReadableCopyHtml(text, 'inline');
           };
+          const LEGACY_SLOGANS = new Set([
+            'nuông chiều mọi cá tính',
+            'pampering every personality',
+          ]);
+          const isLegacySlogan = (val: unknown) =>
+            val !== undefined && val !== null && LEGACY_SLOGANS.has(String(val).trim().toLowerCase());
+          const splitSloganParts = (text: string): [string] | [string, string] => {
+            const m = text.match(/^(.*?)\s+(?:-|–|—|\|)\s+(.+)$/);
+            if (m && m[1].trim() && m[2].trim()) {
+              return [m[1].trim(), m[2].trim()];
+            }
+            return [text];
+          };
+          const renderBrandSlogan = (el: Element, text: string) => {
+            const layout = el.getAttribute('data-slogan-layout');
+            if (layout !== 'stack' && layout !== 'inline') {
+              el.textContent = text;
+              return;
+            }
+            const parts = splitSloganParts(text);
+            el.textContent = '';
+            parts.forEach((part, idx) => {
+              if (idx > 0 && layout === 'inline') {
+                const sep = document.createElement('span');
+                sep.className = 'slogan-sep';
+                sep.setAttribute('aria-hidden', 'true');
+                sep.textContent = ' - ';
+                el.appendChild(sep);
+              }
+              const span = document.createElement('span');
+              span.className = `slogan-part slogan-part-${idx + 1}`;
+              span.textContent = part;
+              el.appendChild(span);
+            });
+          };
+          const sloganViVal = isLegacySlogan(wc.brandSloganVi) ? undefined : wc.brandSloganVi;
+          const sloganEnVal = isLegacySlogan(wc.brandSloganEn) ? undefined : wc.brandSloganEn;
           // Slogan & tagline hide together with their "—" / "•" separator (the parent span)
-          document.querySelectorAll('[data-brand-slogan-vi]').forEach((el) => applyCopy(el, wc.brandSloganVi, asText, el.parentElement));
-          document.querySelectorAll('[data-brand-slogan-en]').forEach((el) => applyCopy(el, wc.brandSloganEn, asText, el.parentElement));
+          document.querySelectorAll('[data-brand-slogan-vi]').forEach((el) => applyCopy(el, sloganViVal, renderBrandSlogan, el.parentElement));
+          document.querySelectorAll('[data-brand-slogan-en]').forEach((el) => applyCopy(el, sloganEnVal, renderBrandSlogan, el.parentElement));
           document.querySelectorAll('[data-header-tagline-vi]').forEach((el) => applyCopy(el, wc.headerTaglineVi, asText, el.parentElement));
           document.querySelectorAll('[data-header-tagline-en]').forEach((el) => applyCopy(el, wc.headerTaglineEn, asText, el.parentElement));
           applyCopy(document.getElementById('footer-story-vi'), wc.footerStoryVi, asBlock);
