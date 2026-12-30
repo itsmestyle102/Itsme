@@ -3,7 +3,7 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (3165 dòng, 143.7 KB)
+## `src/layouts/Layout.astro` (3172 dòng, 144.1 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
@@ -24,12 +24,12 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 
 **Hàm JS/TS (40 hàm — `dòng:tênHàm`):**
 - `176:gtag` · `1220:sGet` · `1227:sSet` · `1233:isPrivateTrackPath` · `1252:trackSessionPageViewOnce` · `1259:trackAreaOnce`
-- `1484:getCatalogLookup` · `1532:normalizeCodeSimple` · `1536:getAdminHeartSession` · `1546:getLivePinnedList` · `1561:getLiveDemotedList` · `1576:updateLocalDemotedCache`
-- `1599:flushAdminDemotedBatch` · `1652:commitAdminDemotedList` · `1663:getLiveDesignMoves` · `1667:getLiveHiddenDesigns` · `1671:getLiveSaleTags` · `1675:updateLocalSaleTagsCache`
-- `1701:updateLocalDesignDisplayCache` · `1745:flushAdminDesignDisplayBatch` · `1866:commitAdminDesignMove` · `1902:getLivePinnedSet` · `1906:setPinSyncBanner` · `1913:updateLocalPinnedCache`
-- `1931:flushAdminPinnedBatch` · `1996:commitAdminPinnedList` · `2025:updateAdminCdnPill` · `2066:syncFloatingBottomLeftStack` · `2102:renderPromoToastVisibility` · `2117:renderTrustTicker`
-- `2166:startTrustTickerLoop` · `2181:getWishlist` · `2190:saveWishlist` · `2194:showToast` · `2207:updateLangPills` · `2216:applyLang`
-- `2224:syncWishlistUI` · `2416:applyMarketingToLayout` · `2627:bindCardButtons` · `2740:setupLayoutControls`
+- `1485:getCatalogLookup` · `1533:normalizeCodeSimple` · `1537:getAdminHeartSession` · `1547:getLivePinnedList` · `1562:getLiveDemotedList` · `1577:updateLocalDemotedCache`
+- `1600:flushAdminDemotedBatch` · `1653:commitAdminDemotedList` · `1664:getLiveDesignMoves` · `1668:getLiveHiddenDesigns` · `1672:getLiveSaleTags` · `1676:updateLocalSaleTagsCache`
+- `1702:updateLocalDesignDisplayCache` · `1746:flushAdminDesignDisplayBatch` · `1867:commitAdminDesignMove` · `1903:getLivePinnedSet` · `1907:setPinSyncBanner` · `1914:updateLocalPinnedCache`
+- `1932:flushAdminPinnedBatch` · `1997:commitAdminPinnedList` · `2026:updateAdminCdnPill` · `2067:syncFloatingBottomLeftStack` · `2107:renderPromoToastVisibility` · `2122:renderTrustTicker`
+- `2171:startTrustTickerLoop` · `2186:getWishlist` · `2195:saveWishlist` · `2199:showToast` · `2212:updateLangPills` · `2221:applyLang`
+- `2229:syncWishlistUI` · `2421:applyMarketingToLayout` · `2632:bindCardButtons` · `2745:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (4):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`, `adminSetDesignDisplay`
 

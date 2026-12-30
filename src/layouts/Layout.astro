@@ -1462,6 +1462,7 @@ const siteGraphSchema = {
       let annDismissedInMemory = false;
       let promoTuckedInMemory = false;
       let promoAutoTuckedForFooter = false;
+      let footerInView = false;
       let promoAutoTuckedForDetail = false;
       let promoToastEnabledLive = false;
       let tickerTuckedInMemory = false;
@@ -2071,10 +2072,14 @@ const siteGraphSchema = {
         const surveyDock = document.getElementById('itsme-survey-dock');
 
         // 1. Flash Sale base bottom offset (on mobile, sits cleanly above bottom-hugging Lucky Draw row!)
-        const flashBottomPx = isMobile ? (promoAutoTuckedForFooter || promoAutoTuckedForDetail ? 46 : 50) : 14;
+        // On wide screens the left stack is lifted above the footer while it is on screen, so no footer button is covered.
+        const footerLiftPx = footerInView ? (document.getElementById('itsme-site-footer')?.offsetHeight || 0) + 8 : 0;
+        const flashBottomPx = isMobile
+          ? promoAutoTuckedForFooter || promoAutoTuckedForDetail ? 46 : 50
+          : Math.max(14, footerLiftPx);
         rootStyle.setProperty('--itsme-flash-bottom', `${flashBottomPx}px`);
 
-        let activeFlashTopPx = isMobile ? 46 : 14;
+        let activeFlashTopPx = isMobile ? 46 : flashBottomPx;
         if (promoEl && !promoEl.classList.contains('hidden')) {
           const rect = promoEl.getBoundingClientRect();
           activeFlashTopPx = flashBottomPx + Math.ceil(rect.height || 108) + 10;
@@ -2797,6 +2802,8 @@ const siteGraphSchema = {
                 promoAutoTuckedForFooter = shouldAutoTuck;
                 renderPromoToastVisibility();
               }
+              footerInView = Boolean(entry && entry.isIntersecting);
+              syncFloatingBottomLeftStack();
             },
             { threshold: 0.05 },
           );
