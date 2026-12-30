@@ -285,7 +285,9 @@ const sliders = [
 </style>
 
 <script>
-  import { CATALOG_WITH_FREE } from '../data/free-library';
+  import printsData from '../data/prints.json';
+  import { isFreeCode, loadFreePrints, type FreePrintItem } from '../data/free-library';
+  import type { PrintGraphicItem } from '../types';
   import type { BlankGarmentPreset } from '../config/site';
   import {
     createProceduralBlankShirt2D,
@@ -666,6 +668,18 @@ const sliders = [
       search: $<HTMLInputElement>('dps-search'),
       style: $<HTMLSelectElement>('dps-style'),
       storage: () => liveConfig()?.storage || null,
+      loadFree: async () => {
+        const raw = await loadFreePrints();
+        const live = liveConfig();
+        const parentCode = studioRoot!.dataset.code?.match(/ITSME-\d+/i)?.[0];
+        const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
+        return mergePrintsWithLiveOverrides(raw, cfg, {
+          parentCode,
+          categories,
+          live,
+          includeAdminUploads: false,
+        }).filter((p) => (p as Partial<FreePrintItem>).free === true);
+      },
       onPick: (item) => {
         textEditor?.close();
         aiPanel?.close();
@@ -1639,14 +1653,15 @@ const sliders = [
       $('dps-upload').classList.toggle('hidden', !(cfg.allowCustomerUploadPreview || isStudioPreview()));
       if (!print) placement.blendStrength = cfg.realisticBlendStrength;
       const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
-      library.setPrints(mergePrintsWithLiveOverrides(CATALOG_WITH_FREE, cfg, { parentCode, categories, live }));
+      library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live }));
       renderBlanks();
       bgBar.sync();
       void refresh();
       maybeAutoOpenIdle();
     }
 
-    const onWearPrint = (ev: Event) => {
+    let wearSeq = 0;
+    const onWearPrint = async (ev: Event) => {
       const code = normalizePrintCode((ev as CustomEvent<WearPrintDetail>).detail?.code || '');
       if (!code) return;
       if (brushOn()) {
@@ -1660,8 +1675,18 @@ const sliders = [
       userInteractedStudio = true;
       if (!library.find(code)) applySettings();
       if (!(cfg.detailPrintSwapEnabled || isStudioPreview())) return;
-      const item = library.find(code);
-      if (!item) return;
+      const seq = ++wearSeq;
+      const item = await library.ensure(code);
+      if (gone || seq !== wearSeq) return;
+      if (!item) {
+        if (isFreeCode(code)) {
+          say(
+            'Hình này không còn trong kho, bạn chọn hình khác nhé!',
+            'This print is no longer in the library, please pick another one!',
+          );
+        }
+        return;
+      }
       setOpen(true);
       void usePrint(item);
     };

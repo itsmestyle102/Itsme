@@ -3,7 +3,7 @@
  * Never imports utils/admin-*.
  */
 import { SITE_CONFIG } from '../config/site';
-import { FREE_PRINTS, type FreePrintItem } from '../data/free-library';
+import { isFreeCode, loadFreePrints, type FreeHdExt, type FreePrintItem } from '../data/free-library';
 import { normalizePrintCode } from './prints';
 import { designerToken } from './staff-print-save';
 import { sanitizePublicR2Url } from './url';
@@ -12,7 +12,7 @@ const HD_LOAD_TIMEOUT_MS = 45_000;
 
 export interface FreeHdRef {
   id: string;
-  ext: 'png' | 'jpg';
+  ext: FreeHdExt;
 }
 
 export interface HdFallbackKeys {
@@ -20,9 +20,25 @@ export interface HdFallbackKeys {
   hdDriveId?: string;
 }
 
-const FREE_PRINT_BY_CODE = new Map<string, FreePrintItem>(
-  FREE_PRINTS.map((item) => [normalizePrintCode(item.code) || item.code, item]),
-);
+export const isValidFreeHdExt = (ext: unknown): ext is FreeHdExt =>
+  ext === 'webp' || ext === 'png' || ext === 'jpg';
+
+let freeMapSource: FreePrintItem[] | null = null;
+let freePrintByCode = new Map<string, FreePrintItem>();
+
+async function findFreePrint(normCode: string): Promise<FreePrintItem | undefined> {
+  let list: FreePrintItem[];
+  try {
+    list = await loadFreePrints();
+  } catch {
+    return undefined;
+  }
+  if (list !== freeMapSource) {
+    freeMapSource = list;
+    freePrintByCode = new Map(list.map((item) => [normalizePrintCode(item.code) || item.code, item]));
+  }
+  return freePrintByCode.get(normCode);
+}
 
 interface StaffFreeHdResponse {
   ok?: boolean;
@@ -119,13 +135,15 @@ export async function loadHdPrint(
   if (!designerToken()) return null;
 
   const norm = normalizePrintCode(code) || String(code || '').trim();
-  const freeItem = FREE_PRINT_BY_CODE.get(norm);
-  if (freeItem?.hd?.id && (freeItem.hd.ext === 'png' || freeItem.hd.ext === 'jpg')) {
-    try {
-      const url = await fetchFreeHdUrl(freeItem.hd);
-      return await loadImageWithTimeout(url, HD_LOAD_TIMEOUT_MS);
-    } catch {
-      return null;
+  if (isFreeCode(norm)) {
+    const freeItem = await findFreePrint(norm);
+    if (freeItem?.hd?.id && isValidFreeHdExt(freeItem.hd.ext)) {
+      try {
+        const url = await fetchFreeHdUrl(freeItem.hd);
+        return await loadImageWithTimeout(url, HD_LOAD_TIMEOUT_MS);
+      } catch {
+        return null;
+      }
     }
   }
 

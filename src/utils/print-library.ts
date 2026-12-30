@@ -3,17 +3,16 @@
  * Used by /tu-thiet-ke and by the print swap box of the shirt detail page. Look: styles/print-studio.css.
  */
 import { findStyleMeta, getStyleSlug } from '../data/styles';
-import type { FreePrintItem } from '../data/free-library';
+import { isFreeCode, type FreePrintItem } from '../data/free-library';
 import type { BrushOp } from './bg-brush-editor';
 import type { BgRemovalSession, SolidBgReason } from './bg-removal';
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { bindSliderDoubleClickReset } from './dblclick-reset';
 import { bilingualHtml, buildDownloadFileName, loadPrintImage } from './print-studio';
-import { fetchFreeHdUrl } from './print-hd';
+import { fetchFreeHdUrl, isValidFreeHdExt } from './print-hd';
 import { printDoc } from './print-doc';
-import { parsePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates, normalizePrintCode, type PrintLibraryItem } from './prints';
-import { smartSearch, type SearchDoc } from './smart-search';
+import { smartSearch, type SearchDoc, type SearchResult } from './smart-search';
 import { loadVisualIndex } from './search-index';
 import { correctSearch, flushSearch, trackHabit, trackSearch } from './track';
 import { designerToken } from './staff-print-save';
@@ -242,9 +241,101 @@ function bgNoticeForReason(reason: SolidBgReason | 'error' | 'aborted'): OwnBgNo
 }
 
 /** English names of the free library groups; the shop's own styles come from data/styles.ts. */
-const FREE_GROUP_EN: Record<string, string> = { 'Muông thú': 'Animals', 'Biểu tượng': 'Icons', 'Tranh cổ': 'Vintage art' };
+const FREE_GROUP_EN: Record<string, string> = {
+  'Muông thú': 'Animals',
+  'Chim': 'Birds',
+  'Hoa lá': 'Flowers',
+  'Bướm & côn trùng': 'Butterflies',
+  'Sinh vật biển': 'Sea life',
+  'Rồng & linh vật': 'Dragons',
+  'Tranh Nhật': 'Japanese art',
+  'Tranh cổ': 'Vintage art',
+  'Áp phích xưa': 'Vintage posters',
+  'Phong cảnh': 'Landscapes',
+  'Dễ thương': 'Cute',
+  'Vũ trụ': 'Space',
+  'Họa tiết': 'Patterns',
+  'Việt Nam': 'Vietnam',
+  'Biểu tượng': 'Icons',
+};
+
+const FREE_PAGE_SIZE = 48;
 
 const isFreePrint = (p: PrintLibraryItem): boolean => (p as Partial<FreePrintItem>).free === true;
+
+/** Converts a downloaded 4K WebP blob to lossless PNG at exact original dimensions, preserving transparency. */
+async function webpBlobToPngBlob(webpBlob: Blob): Promise<Blob> {
+  let width = 0;
+  let height = 0;
+  let source: CanvasImageSource | null = null;
+  let cleanup: (() => void) | null = null;
+
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(webpBlob);
+      width = bitmap.width;
+      height = bitmap.height;
+      source = bitmap;
+      cleanup = () => bitmap.close();
+    } catch {
+      source = null;
+    }
+  }
+  if (!source) {
+    const objUrl = URL.createObjectURL(webpBlob);
+    const img = new Image();
+    img.src = objUrl;
+    try {
+      if (typeof img.decode === 'function') {
+        await img.decode();
+      } else {
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('WebP decode failed'));
+        });
+      }
+      width = img.naturalWidth || img.width;
+      height = img.naturalHeight || img.height;
+      source = img;
+      cleanup = () => URL.revokeObjectURL(objUrl);
+    } catch (err) {
+      URL.revokeObjectURL(objUrl);
+      throw err;
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  try {
+    if (width <= 0 || height <= 0) throw new Error('Invalid image dimensions');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D unavailable');
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(source, 0, 0, width, height);
+    return await new Promise<Blob>((resolve, reject) => {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encode failed'))), 'image/png');
+      } else {
+        reject(new Error('canvas.toBlob unavailable'));
+      }
+    });
+  } finally {
+    cleanup?.();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+function findScrollRoot(el: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const oy = getComputedStyle(cur).overflowY;
+    if (oy === 'auto' || oy === 'scroll') return cur;
+    cur = cur.parentElement;
+  }
+  return null;
+}
 
 function tile(
   code: string,
@@ -730,24 +821,113 @@ export function mountPrintLibrary(options: {
   search: HTMLInputElement;
   style: HTMLSelectElement;
   storage: () => StorageRuntimeConfig | null;
+  /** Lazily loads the free library (already merged with live admin overrides) when opened or needed by code. */
+  loadFree?: () => Promise<PrintLibraryItem[]>;
   onPick: (print: PrintLibraryItem) => void;
   onPickOwn: (own: OwnPicture) => void;
 }) {
   const { grid, empty, count, search, style, storage } = options;
-  let prints: PrintLibraryItem[] = [];
-  let docs: SearchDoc<PrintLibraryItem>[] = [];
+  let shopPrints: PrintLibraryItem[] = [];
+  let shopDocs: SearchDoc<PrintLibraryItem>[] = [];
+  let freePrints: PrintLibraryItem[] = [];
+  let freeDocs: SearchDoc<PrintLibraryItem>[] = [];
+  let freeState: 'idle' | 'loading' | 'loaded' | 'error' = 'idle';
+  let freeLoadPromise: Promise<PrintLibraryItem[]> | null = null;
+  let freeLoadVersion = 0;
+  let freeGroup = '';
+  let currentFreeItems: PrintLibraryItem[] = [];
+  let freeShown = FREE_PAGE_SIZE;
+  let moreObserver: IntersectionObserver | null = null;
+  let observeRaf = 0;
+  let disposed = false;
+
   let active = new Set<string>();
   let source: 'shop' | 'free' = 'shop';
   const images = new Map<string, HTMLImageElement>();
 
-  while (grid.previousElementSibling?.hasAttribute('data-cps-source-bar')) {
+  grid.dataset.cpsPrintGrid = '';
+  while (
+    grid.previousElementSibling?.hasAttribute('data-cps-source-bar') ||
+    grid.previousElementSibling?.hasAttribute('data-cps-free-groups')
+  ) {
     grid.previousElementSibling.remove();
   }
+
   const sourceBar = document.createElement('div');
   sourceBar.dataset.cpsSourceBar = '';
   sourceBar.setAttribute('role', 'group');
   sourceBar.setAttribute('aria-label', 'Nguồn hình in / Print source');
   sourceBar.className = 'hidden mt-2 grid-cols-2 gap-1.5';
+
+  const groupBar = document.createElement('div');
+  groupBar.dataset.cpsFreeGroups = '';
+  groupBar.setAttribute('role', 'group');
+  groupBar.setAttribute('aria-label', 'Nhóm hình miễn phí / Free print groups');
+  groupBar.className = 'cps-free-groups mt-2 hidden';
+
+  const moreWrap = document.createElement('div');
+  moreWrap.dataset.cpsMoreWrap = '';
+  moreWrap.className = 'cps-print-more-wrap';
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'cps-btn min-h-10 px-4 py-2 text-xs font-semibold';
+  moreBtn.addEventListener('click', () => loadMoreFree());
+  moreWrap.append(moreBtn);
+
+  function stopMoreObserver() {
+    if (observeRaf) {
+      cancelAnimationFrame(observeRaf);
+      observeRaf = 0;
+    }
+    moreObserver?.disconnect();
+    moreObserver = null;
+  }
+
+  function triggerFreeLoad(forceRefresh = false): Promise<PrintLibraryItem[]> {
+    if (!options.loadFree) return Promise.resolve(freePrints);
+    if (!forceRefresh && freeState === 'loaded') return Promise.resolve(freePrints);
+    if (freeLoadPromise && !forceRefresh) return freeLoadPromise;
+
+    const version = ++freeLoadVersion;
+    if (!forceRefresh) {
+      freeState = 'loading';
+      if (source === 'free') {
+        renderFilters();
+        renderTiles(true);
+      }
+    }
+
+    const task = options
+      .loadFree()
+      .then((list) => {
+        if (disposed || version !== freeLoadVersion) return freePrints;
+        freePrints = list.filter((p) => isFreePrint(p) && (p.r2Key || p.src || p.driveId));
+        freeDocs = freePrints.map(printDoc);
+        freeState = 'loaded';
+        if (source === 'free') {
+          renderFilters();
+          renderTiles(!forceRefresh);
+        }
+        return freePrints;
+      })
+      .catch(() => {
+        if (disposed || version !== freeLoadVersion) return freePrints;
+        if (!forceRefresh) {
+          freeState = 'error';
+          if (source === 'free') {
+            renderFilters();
+            renderTiles(true);
+          }
+        }
+        return [];
+      })
+      .finally(() => {
+        if (freeLoadPromise === task) freeLoadPromise = null;
+      });
+
+    freeLoadPromise = task;
+    return task;
+  }
 
   const makeSourceBtn = (id: 'shop' | 'free', vi: string, en: string): HTMLButtonElement => {
     const btn = document.createElement('button');
@@ -757,11 +937,17 @@ export function mountPrintLibrary(options: {
       'cps-btn min-h-10 min-w-0 w-full justify-center px-2 py-1.5 text-center text-xs font-semibold leading-tight';
     btn.innerHTML = bilingualHtml(vi, en);
     btn.addEventListener('click', () => {
+      if (id === 'free' && options.loadFree && (freeState === 'idle' || freeState === 'error')) {
+        source = 'free';
+        syncSourceBar();
+        void triggerFreeLoad(false);
+        return;
+      }
       if (source === id) return;
       source = id;
       syncSourceBar();
-      renderStyles();
-      renderTiles();
+      renderFilters();
+      renderTiles(true);
     });
     return btn;
   };
@@ -769,16 +955,12 @@ export function mountPrintLibrary(options: {
   const shopSourceBtn = makeSourceBtn('shop', 'Hình ITSME', 'ITSME prints');
   const freeSourceBtn = makeSourceBtn('free', '🎁 Kho miễn phí', '🎁 Free library');
   sourceBar.append(shopSourceBtn, freeSourceBtn);
-  grid.before(sourceBar);
+  grid.before(sourceBar, groupBar);
 
-  const hasFreePrints = () => prints.some(isFreePrint);
-  const sourcePrints = () =>
-    hasFreePrints() ? prints.filter((p) => (source === 'free' ? isFreePrint(p) : !isFreePrint(p))) : prints;
-  const sourceDocs = () =>
-    hasFreePrints() ? docs.filter((d) => (source === 'free' ? isFreePrint(d.item) : !isFreePrint(d.item))) : docs;
+  const hasFreeTab = () => Boolean(options.loadFree) || freePrints.length > 0;
 
   function syncSourceBar() {
-    const show = hasFreePrints();
+    const show = hasFreeTab();
     if (!show && source === 'free') source = 'shop';
     sourceBar.classList.toggle('hidden', !show);
     sourceBar.classList.toggle('grid', show);
@@ -805,10 +987,79 @@ export function mountPrintLibrary(options: {
     }
   }
 
-  function renderStyles() {
+  function syncFreeGroupChips() {
+    groupBar.querySelectorAll<HTMLButtonElement>('[data-cps-free-group]').forEach((btn) => {
+      const on = (btn.dataset.cpsFreeGroup || '') === freeGroup;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  function renderFilters() {
+    search.placeholder = (isEn() ? search.dataset.placeholderEn : search.dataset.placeholderVi) || '';
+    if (source === 'free') {
+      style.classList.add('hidden');
+      if (freeState !== 'loaded' || !freePrints.length) {
+        groupBar.classList.add('hidden');
+        groupBar.replaceChildren();
+        return;
+      }
+      const groups = new Map<string, { raw: string; count: number }>();
+      for (const p of freePrints) {
+        const seen = new Set<string>();
+        for (const cat of p.categories) {
+          const slug = getStyleSlug(cat);
+          if (!slug || seen.has(slug)) continue;
+          seen.add(slug);
+          const cur = groups.get(slug);
+          if (cur) cur.count += 1;
+          else groups.set(slug, { raw: cat, count: 1 });
+        }
+      }
+      if (freeGroup && !groups.has(freeGroup)) freeGroup = '';
+      if (!groups.size) {
+        groupBar.classList.add('hidden');
+        groupBar.replaceChildren();
+        return;
+      }
+      const makeChip = (slug: string, label: string, itemCount: number): HTMLButtonElement => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.dataset.cpsFreeGroup = slug;
+        const on = slug === freeGroup;
+        chip.className = `cps-btn cps-free-chip${on ? ' is-active' : ''}`;
+        chip.setAttribute('aria-pressed', String(on));
+        const textSpan = document.createElement('span');
+        textSpan.textContent = label;
+        const countSpan = document.createElement('span');
+        countSpan.className = 'cps-free-chip-count';
+        countSpan.textContent = `(${itemCount})`;
+        chip.append(textSpan, countSpan);
+        chip.addEventListener('click', () => {
+          if (freeGroup === slug) return;
+          freeGroup = slug;
+          syncFreeGroupChips();
+          renderTiles(true);
+          if (grid.scrollTop > 0) grid.scrollTop = 0;
+          if (slug) trackHabit('style_pick', slug);
+        });
+        return chip;
+      };
+      const chips: HTMLButtonElement[] = [
+        makeChip('', isEn() ? 'All' : 'Tất cả', freePrints.length),
+        ...[...groups].map(([slug, info]) => {
+          const label = isEn() ? FREE_GROUP_EN[info.raw] || findStyleMeta(info.raw)?.en || info.raw : info.raw;
+          return makeChip(slug, label, info.count);
+        }),
+      ];
+      groupBar.replaceChildren(...chips);
+      groupBar.classList.remove('hidden');
+      return;
+    }
+
+    groupBar.classList.add('hidden');
     const chosen = style.value;
-    const activePrints = sourcePrints();
-    const styles = new Map(activePrints.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
+    const styles = new Map(shopPrints.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
     const label = (raw: string) =>
       (isEn() ? findStyleMeta(raw)?.en || FREE_GROUP_EN[raw] : findStyleMeta(raw)?.vi) || raw;
     style.replaceChildren(
@@ -817,13 +1068,178 @@ export function mountPrintLibrary(options: {
     );
     style.value = styles.has(chosen) ? chosen : '';
     style.classList.toggle('hidden', styles.size < 2);
-    search.placeholder = (isEn() ? search.dataset.placeholderEn : search.dataset.placeholderVi) || '';
   }
 
-  function renderTiles() {
-    const activePrints = sourcePrints();
-    const activeDocs = sourceDocs();
-    const result = smartSearch(search.value, activeDocs.filter((d) => !style.value || d.slugs.includes(style.value)));
+  function makePrintTileNode(p: PrintLibraryItem, hasStaffToken: boolean): HTMLElement {
+    const free = isFreePrint(p);
+    const thumbKey = free ? String((p as Partial<FreePrintItem>).thumbKey || '').trim() : '';
+    const tilePic = thumbKey ? { src: '', r2Key: thumbKey, driveId: p.driveId } : p;
+    const first = getPrintImageCandidates(tilePic, storage(), TILE_WIDTH)[0];
+    const img = new Image();
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.dataset.multiCdnImg = '';
+    img.dataset.width = String(TILE_WIDTH);
+    img.dataset.cldSrc = thumbKey ? '' : providerOfUrl(p.src) === 'cloudinary' ? p.src : '';
+    img.dataset.driveId = p.driveId || '';
+    img.dataset.r2Key = thumbKey || p.r2Key || '';
+    if (first) img.src = first.url;
+    const cleanTitle = (p.title || '').trim();
+    const caption = free ? cleanTitle || p.code : p.code;
+    const tooltip = free && cleanTitle ? `${cleanTitle} · ${p.code}` : p.code;
+    const pickBtn = tile(p.code, caption, img, () => options.onPick(p), tooltip);
+    if (!hasStaffToken || !free) return pickBtn;
+
+    const freeItem = p as FreePrintItem;
+    if (!freeItem.hd?.id || !isValidFreeHdExt(freeItem.hd.ext)) {
+      return pickBtn;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'relative min-w-0';
+    pickBtn.classList.add('block', 'w-full');
+
+    const hdBtn = document.createElement('button');
+    hdBtn.type = 'button';
+    hdBtn.dataset.cpsFreeHd = p.code;
+    hdBtn.className =
+      'absolute top-1 right-1 z-10 cursor-pointer rounded-md border border-white/30 bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm transition-opacity hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-55';
+    hdBtn.textContent = '⬇ 4K';
+    hdBtn.title = `Tải bản 4K (${p.code})`;
+    hdBtn.setAttribute('aria-label', `Tải bản 4K: ${caption}`);
+    hdBtn.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (hdBtn.disabled) return;
+      hdBtn.disabled = true;
+      hdBtn.textContent = '⏳';
+      try {
+        const url = await fetchFreeHdUrl(freeItem.hd);
+        try {
+          const resp = await fetch(url, { mode: 'cors' });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const rawBlob = await resp.blob();
+          const isWebp = freeItem.hd.ext === 'webp';
+          const outBlob = isWebp ? await webpBlobToPngBlob(rawBlob) : rawBlob;
+          const outExt = isWebp ? 'png' : freeItem.hd.ext;
+          const blobUrl = URL.createObjectURL(outBlob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = buildDownloadFileName(
+            [cleanTitle && cleanTitle !== p.code ? cleanTitle : '', p.code, '4K'],
+            outExt,
+          );
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+        } catch {
+          const opened = window.open(url, '_blank', 'noopener,noreferrer');
+          if (!opened) {
+            (window as any).__ITSME_SHOW_TOAST__?.(
+              'Trình duyệt chặn mở tab mới — vui lòng cho phép mở cửa sổ hoặc thử lại.',
+            );
+          }
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Không lấy được bản 4K, vui lòng thử lại.';
+        (window as any).__ITSME_SHOW_TOAST__?.(msg);
+      } finally {
+        hdBtn.disabled = false;
+        hdBtn.textContent = '⬇ 4K';
+      }
+    });
+
+    wrap.append(pickBtn, hdBtn);
+    return wrap;
+  }
+
+  function syncMoreButton() {
+    stopMoreObserver();
+    const remaining = currentFreeItems.length - freeShown;
+    if (source !== 'free' || freeState !== 'loaded' || remaining <= 0) {
+      moreWrap.remove();
+      return;
+    }
+    moreBtn.innerHTML = bilingualHtml(`Xem thêm hình (còn ${remaining})`, `Load more prints (${remaining} left)`);
+    if (moreWrap.parentElement !== grid) grid.append(moreWrap);
+    if (typeof IntersectionObserver !== 'function') return;
+    observeRaf = requestAnimationFrame(() => {
+      observeRaf = 0;
+      if (disposed || source !== 'free' || freeState !== 'loaded' || moreWrap.parentElement !== grid) return;
+      const scrollRoot = findScrollRoot(grid);
+      moreObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) loadMoreFree();
+        },
+        { root: scrollRoot, rootMargin: '160px 0px' },
+      );
+      moreObserver.observe(moreWrap);
+    });
+  }
+
+  function loadMoreFree() {
+    if (disposed || source !== 'free' || freeState !== 'loaded') return;
+    if (freeShown >= currentFreeItems.length) return;
+    const prevShown = freeShown;
+    freeShown = Math.min(currentFreeItems.length, freeShown + FREE_PAGE_SIZE);
+    const hasStaffToken = Boolean(designerToken());
+    const newNodes = currentFreeItems.slice(prevShown, freeShown).map((p) => makePrintTileNode(p, hasStaffToken));
+    const frag = document.createDocumentFragment();
+    frag.append(...newNodes);
+    if (moreWrap.parentElement === grid) {
+      grid.insertBefore(frag, moreWrap);
+    } else {
+      grid.append(frag);
+    }
+    for (const node of newNodes) {
+      applyMultiCdnToContainer(node, storage());
+    }
+    markActive();
+    syncMoreButton();
+  }
+
+  function renderTiles(resetPage = true): SearchResult<PrintLibraryItem> {
+    grid.classList.toggle('is-free-grid', source === 'free');
+    stopMoreObserver();
+
+    if (source === 'free' && freeState === 'loading') {
+      currentFreeItems = [];
+      freeShown = FREE_PAGE_SIZE;
+      grid.replaceChildren();
+      count.innerHTML = '';
+      empty.classList.remove('hidden', 'cursor-pointer');
+      empty.innerHTML = bilingualHtml('Đang tải kho hình…', 'Loading print library…');
+      return { items: [], slugs: [], near: false };
+    }
+    if (source === 'free' && freeState === 'error') {
+      currentFreeItems = [];
+      freeShown = FREE_PAGE_SIZE;
+      grid.replaceChildren();
+      count.innerHTML = '';
+      empty.classList.remove('hidden');
+      empty.classList.add('cursor-pointer');
+      empty.innerHTML = bilingualHtml(
+        'Chưa tải được kho hình — bấm lại để thử nhé!',
+        'Could not load the library — tap again to retry!',
+      );
+      return { items: [], slugs: [], near: false };
+    }
+
+    empty.classList.remove('cursor-pointer');
+    const activePrints = source === 'free' ? freePrints : shopPrints;
+    const filteredDocs =
+      source === 'free'
+        ? freeGroup
+          ? freeDocs.filter((d) => d.slugs.includes(freeGroup))
+          : freeDocs
+        : style.value
+          ? shopDocs.filter((d) => d.slugs.includes(style.value))
+          : shopDocs;
+    const result = smartSearch(search.value, filteredDocs);
     const found = result.items;
 
     const ownTiles = sharedOwn.map((picture) => {
@@ -839,88 +1255,21 @@ export function mountPrintLibrary(options: {
       return tile(picture.code, ownLabel, img, () => options.onPickOwn(picture));
     });
     const hasStaffToken = Boolean(designerToken());
-    const printTiles = found.map((p) => {
-      const first = getPrintImageCandidates(p, storage(), TILE_WIDTH)[0];
-      const img = new Image();
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.dataset.multiCdnImg = '';
-      img.dataset.width = String(TILE_WIDTH);
-      img.dataset.cldSrc = providerOfUrl(p.src) === 'cloudinary' ? p.src : '';
-      img.dataset.driveId = p.driveId || '';
-      img.dataset.r2Key = p.r2Key || '';
-      if (first) img.src = first.url;
-      const free = isFreePrint(p);
-      const cleanTitle = (p.title || '').trim();
-      const caption = free ? cleanTitle || p.code : p.code;
-      const tooltip = free && cleanTitle ? `${cleanTitle} · ${p.code}` : p.code;
-      const pickBtn = tile(p.code, caption, img, () => options.onPick(p), tooltip);
-      if (!hasStaffToken || !free) return pickBtn;
 
-      const freeItem = p as FreePrintItem;
-      if (!freeItem.hd?.id || (freeItem.hd.ext !== 'png' && freeItem.hd.ext !== 'jpg')) {
-        return pickBtn;
-      }
+    if (source === 'free') {
+      currentFreeItems = found;
+      if (resetPage) freeShown = FREE_PAGE_SIZE;
+      const slice = found.slice(0, freeShown);
+      const printTiles = slice.map((p) => makePrintTileNode(p, hasStaffToken));
+      grid.replaceChildren(...ownTiles, ...printTiles);
+      syncMoreButton();
+    } else {
+      currentFreeItems = [];
+      moreWrap.remove();
+      const printTiles = found.map((p) => makePrintTileNode(p, hasStaffToken));
+      grid.replaceChildren(...ownTiles, ...printTiles);
+    }
 
-      const wrap = document.createElement('div');
-      wrap.className = 'relative min-w-0';
-      pickBtn.classList.add('block', 'w-full');
-
-      const hdBtn = document.createElement('button');
-      hdBtn.type = 'button';
-      hdBtn.dataset.cpsFreeHd = p.code;
-      hdBtn.className =
-        'absolute top-1 right-1 z-10 cursor-pointer rounded-md border border-white/30 bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm transition-opacity hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-55';
-      hdBtn.textContent = '⬇ 4K';
-      hdBtn.title = `Tải bản 4K (${p.code})`;
-      hdBtn.setAttribute('aria-label', `Tải bản 4K: ${caption}`);
-      hdBtn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (hdBtn.disabled) return;
-        hdBtn.disabled = true;
-        hdBtn.textContent = '⏳';
-        try {
-          const url = await fetchFreeHdUrl(freeItem.hd);
-          try {
-            const resp = await fetch(url, { mode: 'cors' });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const blob = await resp.blob();
-            const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = blobUrl;
-            a.download = buildDownloadFileName(
-              [cleanTitle && cleanTitle !== p.code ? cleanTitle : '', p.code, '4K'],
-              freeItem.hd.ext,
-            );
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
-          } catch {
-            const opened = window.open(url, '_blank', 'noopener,noreferrer');
-            if (!opened) {
-              (window as any).__ITSME_SHOW_TOAST__?.(
-                'Trình duyệt chặn mở tab mới — vui lòng cho phép mở cửa sổ hoặc thử lại.',
-              );
-            }
-          }
-        } catch (err) {
-          const msg =
-            err instanceof Error && err.message
-              ? err.message
-              : 'Không lấy được bản 4K, vui lòng thử lại.';
-          (window as any).__ITSME_SHOW_TOAST__?.(msg);
-        } finally {
-          hdBtn.disabled = false;
-          hdBtn.textContent = '⬇ 4K';
-        }
-      });
-
-      wrap.append(pickBtn, hdBtn);
-      return wrap;
-    });
-    grid.replaceChildren(...ownTiles, ...printTiles);
     applyMultiCdnToContainer(grid, storage());
     markActive();
 
@@ -936,17 +1285,28 @@ export function mountPrintLibrary(options: {
     return result;
   }
 
+  const onEmptyClick = () => {
+    if (source === 'free' && freeState === 'error' && options.loadFree) {
+      void triggerFreeLoad(false);
+    }
+  };
+  empty.addEventListener('click', onEmptyClick);
+
   const onOwnChange: OwnStoreListener = (kind, entry) => {
     if (kind === 'thumb' && entry) updateOwnTileThumb(entry);
-    else renderTiles();
+    else renderTiles(false);
   };
   ownListeners.add(onOwnChange);
 
-  search.addEventListener('input', () => trackSearch(search.value, renderTiles()));
+  search.addEventListener('input', () => {
+    const res = renderTiles(true);
+    if (source === 'free' && grid.scrollTop > 0) grid.scrollTop = 0;
+    trackSearch(search.value, res);
+  });
   search.addEventListener(
     'focus',
     async () => {
-      if ((await loadVisualIndex()) && search.isConnected && search.value.trim()) correctSearch(search.value, renderTiles());
+      if ((await loadVisualIndex()) && search.isConnected && search.value.trim()) correctSearch(search.value, renderTiles(true));
     },
     { once: true },
   );
@@ -954,29 +1314,59 @@ export function mountPrintLibrary(options: {
     if (ev.key === 'Enter') flushSearch();
   });
   style.addEventListener('change', () => {
-    renderTiles();
+    renderTiles(true);
     if (style.value) trackHabit('style_pick', style.value);
   });
 
+  const findLoaded = (norm: string): PrintLibraryItem | undefined =>
+    shopPrints.find((p) => normalizePrintCode(p.code) === norm) ||
+    freePrints.find((p) => normalizePrintCode(p.code) === norm);
+
   return {
     setPrints(list: PrintLibraryItem[]) {
-      prints = list.filter((p) => p.r2Key || p.src || p.driveId);
-      docs = prints.map(printDoc);
+      const usable = list.filter((p) => p.r2Key || p.src || p.driveId);
+      shopPrints = usable.filter((p) => !isFreePrint(p));
+      shopDocs = shopPrints.map(printDoc);
+      if (!options.loadFree) {
+        const inlineFree = usable.filter(isFreePrint);
+        if (inlineFree.length) {
+          freePrints = inlineFree;
+          freeDocs = freePrints.map(printDoc);
+          freeState = 'loaded';
+        }
+      }
       syncSourceBar();
-      renderStyles();
-      renderTiles();
+      if (source === 'shop') {
+        renderFilters();
+        renderTiles(false);
+      }
+      if (options.loadFree && freeState === 'loaded') {
+        void triggerFreeLoad(true);
+      }
     },
     /** Draws everything again, e.g. after a language change */
     render() {
       syncSourceBar();
-      renderStyles();
-      renderTiles();
+      renderFilters();
+      renderTiles(false);
     },
     /** Storage settings changed: same tiles, maybe other addresses */
     refreshPictures: () => applyMultiCdnToContainer(grid, storage()),
     find: (code: string) => {
       const norm = normalizePrintCode(code);
-      return norm ? prints.find((p) => normalizePrintCode(p.code) === norm) : undefined;
+      return norm ? findLoaded(norm) : undefined;
+    },
+    /** Finds a print by code, lazily loading the free library first when it is a free code (PRINT-9xxxx). */
+    async ensure(code: string): Promise<PrintLibraryItem | undefined> {
+      const norm = normalizePrintCode(code);
+      if (!norm) return undefined;
+      const immediate = findLoaded(norm);
+      if (immediate) return immediate;
+      if (isFreeCode(norm) && options.loadFree && freeState !== 'loaded') {
+        await triggerFreeLoad(false);
+        return freePrints.find((p) => normalizePrintCode(p.code) === norm);
+      }
+      return undefined;
     },
     getOwn: (code: string): OwnPicture | undefined => getOwnPicture(code),
     setActive(codes: string[]) {
@@ -1008,8 +1398,15 @@ export function mountPrintLibrary(options: {
     /** Restores the untouched original canvas immediately without recomputing. */
     restoreOwnOriginal: (code: string): OwnPicture | null => restoreOwnPictureOriginal(code),
     dispose() {
+      disposed = true;
+      stopMoreObserver();
       ownListeners.delete(onOwnChange);
+      empty.removeEventListener('click', onEmptyClick);
       sourceBar.remove();
+      groupBar.remove();
+      moreWrap.remove();
+      grid.classList.remove('is-free-grid');
+      delete grid.dataset.cpsPrintGrid;
       disposeOwnBgSessions();
     },
   };

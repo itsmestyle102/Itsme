@@ -37,7 +37,8 @@
 </div>
 
 <script>
-  import { CATALOG_WITH_FREE } from '../data/free-library';
+  import printsData from '../data/prints.json';
+  import { freePrintsNow, isFreeCode, loadFreePrints, type FreePrintItem } from '../data/free-library';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { sanitizeHiddenDesigns } from '../utils/design-display';
@@ -54,9 +55,35 @@
     r2Key?: string;
   }
 
-  const PRINT_CATALOG_BY_CODE = new Map<string, PrintGraphicItem>(
-    CATALOG_WITH_FREE.map((p) => [normalizePrintCode(p.code), p]),
+  const SHOP_PRINT_BY_CODE = new Map<string, PrintGraphicItem>(
+    (printsData as PrintGraphicItem[]).map((p) => [normalizePrintCode(p.code), p]),
   );
+
+  let freeLoaded = false;
+  let freeLoading = false;
+  let freeByCode = new Map<string, FreePrintItem>();
+
+  function syncFreeMap(list: FreePrintItem[]) {
+    if (!list.length) return;
+    freeByCode = new Map(list.map((p) => [normalizePrintCode(p.code), p]));
+    freeLoaded = true;
+  }
+  syncFreeMap(freePrintsNow());
+
+  function ensureFreeLoaded() {
+    if (freeLoaded || freeLoading) return;
+    freeLoading = true;
+    void loadFreePrints()
+      .then((list) => {
+        freeByCode = new Map(list.map((p) => [normalizePrintCode(p.code), p]));
+        freeLoaded = true;
+        if (lastState) renderHiddenDesigns();
+      })
+      .catch(() => {})
+      .finally(() => {
+        freeLoading = false;
+      });
+  }
 
   let lastState: any = null;
   let lastCatalog: CatalogItemLite[] = [];
@@ -101,6 +128,12 @@
 
     const hiddenShirts = sanitizeHiddenDesigns(lastState?.hiddenDesigns);
     const hiddenPrints = getHiddenPrintEntries(lastState);
+    if (!freeLoaded) {
+      syncFreeMap(freePrintsNow());
+      if (!freeLoaded && hiddenPrints.some(({ code }) => isFreeCode(code))) {
+        ensureFreeLoaded();
+      }
+    }
     const totalHidden = hiddenShirts.length + hiddenPrints.length;
 
     if (countEl) countEl.textContent = `${totalHidden} mẫu`;
@@ -190,16 +223,19 @@
     });
 
     const printCards = hiddenPrints.map(({ code, meta }) => {
-      const staticPrint = PRINT_CATALOG_BY_CODE.get(code);
+      const staticPrint = SHOP_PRINT_BY_CODE.get(code) || freeByCode.get(code);
       const uploaded = meta?.r2Key || meta?.src || meta?.driveId;
-      const pic =
-        uploaded && String(meta?.uploadedAt || '') >= String(staticPrint?.uploadedAt || '')
-          ? meta
-          : staticPrint || meta || {};
-      const rawSrc = String(pic.src || '');
+      const useUploaded = Boolean(
+        uploaded && String(meta?.uploadedAt || '') >= String(staticPrint?.uploadedAt || ''),
+      );
+      const pic = useUploaded ? meta : staticPrint || meta || {};
+      const thumbKey = useUploaded
+        ? ''
+        : String((staticPrint as Partial<FreePrintItem> | undefined)?.thumbKey || '').trim();
+      const rawSrc = thumbKey ? '' : String(pic.src || '');
       const cldSrc = providerOfUrl(rawSrc) === 'cloudinary' ? rawSrc : '';
       const driveId = String(pic.driveId || '');
-      const r2Key = String(pic.r2Key || '');
+      const r2Key = thumbKey || String(pic.r2Key || '');
       const cands = getPrintImageCandidates({ src: rawSrc, r2Key, driveId }, runtimeStorage, 240);
       const imgSrc = cands[0]?.url || rawSrc;
       const prov = cands[0]?.provider || 'r2';

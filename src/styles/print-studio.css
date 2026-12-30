@@ -178,7 +178,81 @@ fieldset:disabled .cps-btn,
   overflow: hidden auto;
 }
 
-/* The shop / free library switch leaves together with its grid (text editor or AI panel open). */
-[data-cps-source-bar]:has(+ .hidden) {
+/* Free library: horizontal scrollable group chips, larger tiles, 2-line caption, load-more row */
+.cps-free-groups {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  overflow-x: auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 1px 4px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.cps-free-groups.hidden {
+  display: none;
+}
+.cps-free-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.cps-free-chip-count {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.cps-print-grid.is-free-grid,
+.dps-prints.is-free-grid {
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
+  gap: 0.5rem;
+}
+@media (max-width: 26rem) {
+  .cps-print-grid.is-free-grid,
+  .dps-prints.is-free-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+}
+@media (min-width: 64rem) {
+  .cps-print-grid.is-free-grid,
+  .dps-prints.is-free-grid {
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 0.55rem;
+  }
+}
+.is-free-grid .cps-print {
+  min-width: 0;
+  width: 100%;
+}
+.is-free-grid .cps-print-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: 0.25rem 0.3rem;
+  padding: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+.cps-print-more-wrap {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding: 0.45rem 0 0.2rem;
+}
+
+/* The shop / free library switch and group chips leave together with their grid (text editor or AI panel open). */
+[data-cps-source-bar]:has(~ [data-cps-print-grid].hidden),
+[data-cps-free-groups]:has(~ [data-cps-print-grid].hidden) {
   display: none;
 }

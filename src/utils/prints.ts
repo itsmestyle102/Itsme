@@ -1,4 +1,5 @@
 import type { CustomPrintStudioConfig } from '../config/site';
+import { isFreeCode } from '../data/free-library';
 import type { PrintGraphicItem } from '../types';
 import { normalizePrintCode, parsePrintCode } from './print-code.mjs';
 import { normalizePinCode } from './pins';
@@ -15,6 +16,8 @@ export { normalizePrintCode };
 
 /** A print as shown to customers: catalog entry + what the admin changed. */
 export interface PrintLibraryItem extends PrintGraphicItem {
+  /** Small 420px thumbnail on R2 (used by free-library items) */
+  thumbKey?: string;
   pinned?: boolean;
   /** Order given by the admin: pinned prints first (0, 1, 2...), then all others, then those moved to the end */
   place: number;
@@ -26,6 +29,8 @@ export interface PrintSortContext {
   categories?: string[];
   /** Live settings with the codes pinned to the top and moved to the end (hearts of the admin) */
   live?: { pinnedDesigns?: string[]; demotedDesigns?: string[] } | null;
+  /** Set false when merging only free-library prints so shop uploads from /admin are not duplicated there. */
+  includeAdminUploads?: boolean;
 }
 
 /**
@@ -68,18 +73,20 @@ export function mergePrintsWithLiveOverrides(
 
   const known = new Set(staticPrints.map((p) => normalizePrintCode(p.code)));
   const uploadedFromAdmin: PrintGraphicItem[] = [];
-  for (const [code, meta] of overrides) {
-    if (known.has(code) || !(meta?.r2Key || meta?.src || meta?.driveId)) continue;
-    const parsed = parsePrintCode(code)!;
-    uploadedFromAdmin.push({
-      id: code.toLowerCase(),
-      code,
-      parentCode: parsed.parentCode,
-      subIndex: parsed.subIndex,
-      title: code,
-      categories: [],
-      src: '',
-    });
+  if (context.includeAdminUploads !== false) {
+    for (const [code, meta] of overrides) {
+      if (known.has(code) || isFreeCode(code) || !(meta?.r2Key || meta?.src || meta?.driveId)) continue;
+      const parsed = parsePrintCode(code)!;
+      uploadedFromAdmin.push({
+        id: code.toLowerCase(),
+        code,
+        parentCode: parsed.parentCode,
+        subIndex: parsed.subIndex,
+        title: code,
+        categories: [],
+        src: '',
+      });
+    }
   }
 
   const pins = (context.live?.pinnedDesigns || []).map(normalizePinCode);
@@ -95,8 +102,9 @@ export function mergePrintsWithLiveOverrides(
     if (meta?.hidden) continue;
     // The newest upload wins, wherever it came from. All three addresses change together: a fallback must not show the old picture.
     const uploaded = meta?.r2Key || meta?.src || meta?.driveId;
-    const picture = uploaded && (meta!.uploadedAt || '') >= (print.uploadedAt || '') ? meta! : print;
-    merged.push({
+    const hasOverridePic = Boolean(uploaded && (meta!.uploadedAt || '') >= (print.uploadedAt || ''));
+    const picture = hasOverridePic ? meta! : print;
+    const item: PrintLibraryItem = {
       ...print,
       title: meta?.title || print.title,
       categories: meta?.categories?.length ? meta.categories : print.categories,
@@ -107,7 +115,9 @@ export function mergePrintsWithLiveOverrides(
       uploadedAt: picture.uploadedAt || print.uploadedAt || '',
       pinned: pins.includes(normalizePrintCode(print.code)),
       place: placeOf(normalizePrintCode(print.code)),
-    });
+    };
+    if (hasOverridePic) delete item.thumbKey;
+    merged.push(item);
   }
 
   const parentCode = normalizeDesignCode(context.parentCode);

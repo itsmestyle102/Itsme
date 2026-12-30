@@ -517,7 +517,9 @@ const sliders = [
 </style>
 
 <script>
-  import { CATALOG_WITH_FREE } from '../data/free-library';
+  import printsData from '../data/prints.json';
+  import { isFreeCode, loadFreePrints, type FreePrintItem } from '../data/free-library';
+  import type { PrintGraphicItem } from '../types';
   import { DEFAULT_SHIRT_COLORS, type ShirtColorOption } from '../config/site';
   import { GARMENT_AREAS, type GarmentArea, type ItsmeGarment3DStudio, type PrintAsset3D, type PrintLayer3D, type PrintLook, type PrintSpot } from '../utils/garment-3d-studio';
   import { mountBlankArranger } from '../utils/blank-arrange';
@@ -592,12 +594,14 @@ const sliders = [
     let shownSettings = '';
     let shownOrder = '';
     let currentCatalogCodes: string[] = [];
+    let freeCatalogCodes: string[] = [];
 
     // What the customer chose; empty = follow the settings
     const isPreviewParam = params.get(PREVIEW_PARAM) === '1';
     let pickedBlank = params.get('blank') || '';
     let pickedColor = '';
     let pendingPrint = normalizePrintCode(params.get('print'));
+    let pendingPrintLoading = false;
     let pendingOwn = params.get('own') === '1';
     let pendingOwnLoading = false;
     let zone: GarmentArea = 'front';
@@ -607,6 +611,7 @@ const sliders = [
 
     const initialShareToken = extractShareTokenFromHash(window.location.hash);
     let shareHandled = !initialShareToken;
+    let shareFreeState: 'idle' | 'loading' | 'done' = 'idle';
     let pendingShare: DecodedStudioShare | null = null;
     let shareRestoring = false;
     let shareRestoreToken = 0;
@@ -770,7 +775,7 @@ const sliders = [
         } else if (pendingOwn) {
           void placePendingOwn();
         } else {
-          placePendingPrint();
+          void placePendingPrint();
         }
       } catch (err) {
         console.warn('[print-studio] 3D is unavailable', err);
@@ -1137,13 +1142,34 @@ const sliders = [
     }
 
     /** The print named in ?print=, once both the garment and the library have it */
-    function placePendingPrint() {
-      if (!pendingPrint || root.dataset.stage !== 'ready') return;
-      const print = library.find(pendingPrint);
-      if (!print) return;
-      pendingPrint = '';
-      zone = 'front';
-      void usePrint(print);
+    async function placePendingPrint() {
+      if (!pendingPrint || pendingPrintLoading || root.dataset.stage !== 'ready') return;
+      const code = pendingPrint;
+      const immediate = library.find(code);
+      if (immediate) {
+        pendingPrint = '';
+        zone = 'front';
+        void usePrint(immediate);
+        return;
+      }
+      if (!isFreeCode(code)) return;
+      pendingPrintLoading = true;
+      try {
+        const print = await library.ensure(code);
+        if (gone || pendingPrint !== code) return;
+        pendingPrint = '';
+        if (!print) {
+          say(
+            'Hình này không còn trong kho, bạn chọn hình khác nhé!',
+            'This print is no longer in the library, please pick another one!',
+          );
+          return;
+        }
+        zone = 'front';
+        void usePrint(print);
+      } finally {
+        pendingPrintLoading = false;
+      }
     }
 
     function stripOwnQueryParam() {
@@ -1286,6 +1312,19 @@ const sliders = [
       syncControls();
     }
 
+    async function loadFreeMerged(): Promise<PrintLibraryItem[]> {
+      const raw = await loadFreePrints();
+      const live = liveConfig();
+      const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
+      const merged = mergePrintsWithLiveOverrides(raw, cfg, {
+        parentCode,
+        live,
+        includeAdminUploads: false,
+      }).filter((p) => (p as Partial<FreePrintItem>).free === true);
+      freeCatalogCodes = merged.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
+      return merged;
+    }
+
     const library = mountPrintLibrary({
       grid: $('cps-prints'),
       empty: $('cps-prints-empty'),
@@ -1293,6 +1332,7 @@ const sliders = [
       search: $<HTMLInputElement>('cps-search'),
       style: $<HTMLSelectElement>('cps-style'),
       storage,
+      loadFree: loadFreeMerged,
       onPick: (print) => void usePrint(print),
       onPickOwn: (own) => placePrint(zone, own),
     });
@@ -1796,13 +1836,37 @@ const sliders = [
     });
 
     function tryDecodeInitialShare(liveReady: boolean): boolean {
-      if (shareHandled || !initialShareToken) return false;
+      if (shareHandled || !initialShareToken || shareFreeState === 'loading') return false;
+      const validCodes = freeCatalogCodes.length ? [...currentCatalogCodes, ...freeCatalogCodes] : currentCatalogCodes;
       const decoded = decodeStudioShare(initialShareToken, {
         validBlankIds: cfg.blanks.map((b) => b.id),
         blankAreasById: blankAreasMap(),
-        validPrintCodes: currentCatalogCodes,
+        validPrintCodes: validCodes,
         normalizePrintCode,
       });
+
+      if (shareFreeState === 'idle' && (!decoded || decoded.droppedPrints > 0)) {
+        let preApplied = false;
+        if (decoded?.blankId && pickedBlank !== decoded.blankId) {
+          pickedBlank = decoded.blankId;
+          preApplied = true;
+        }
+        if (decoded?.colorHex && pickedColor !== decoded.colorHex) {
+          pickedColor = decoded.colorHex;
+          preApplied = true;
+        }
+        shareFreeState = 'loading';
+        void library.ensure('PRINT-90000').finally(() => {
+          shareFreeState = 'done';
+          if (gone) return;
+          const readyNow = Boolean(liveConfig()?.fetchedAt) || settingsWaitOver;
+          if (tryDecodeInitialShare(readyNow)) {
+            applyGarment();
+            if (pendingShare) void restorePendingSharePrints();
+          }
+        });
+        return preApplied;
+      }
 
       if (!liveReady && (!decoded || decoded.invalidBlank || decoded.droppedPrints > 0)) {
         let preApplied = false;
@@ -1883,7 +1947,7 @@ const sliders = [
                 return null;
               }
             }
-            const print = library.find(normalizePrintCode(item.code));
+            const print = await library.ensure(normalizePrintCode(item.code));
             if (!print) return null;
             try {
               const image = await library.load(print);
@@ -1972,10 +2036,17 @@ const sliders = [
 
         const skippedTotal = share.droppedPrints + failedLoadCount;
         if (skippedTotal > 0) {
-          say(
-            `ℹ️ Đã mở bản áo (bỏ qua ${skippedTotal} hình không còn trong kho).`,
-            `ℹ️ Opened design (${skippedTotal} unavailable print(s) skipped).`,
-          );
+          if (placedCount === 0 && skippedTotal === 1) {
+            say(
+              'Hình này không còn trong kho, bạn chọn hình khác nhé!',
+              'This print is no longer in the library, please pick another one!',
+            );
+          } else {
+            say(
+              `ℹ️ Đã mở bản áo (bỏ qua ${skippedTotal} hình không còn trong kho).`,
+              `ℹ️ Opened design (${skippedTotal} unavailable print(s) skipped).`,
+            );
+          }
         } else if (placedCount > 0 || share.blankId || share.colorHex) {
           say('✓ Đã mở bản áo 3D từ link chia sẻ!', '✓ Opened the shared 3D design!');
         }
@@ -2202,7 +2273,7 @@ const sliders = [
       if (settings !== shownSettings) {
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
-        const mergedPrints = mergePrintsWithLiveOverrides(CATALOG_WITH_FREE, cfg, { parentCode, live });
+        const mergedPrints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, live });
         currentCatalogCodes = mergedPrints.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
         library.setPrints(mergedPrints);
         applyStudioCopy(root, cfg);
@@ -2223,7 +2294,7 @@ const sliders = [
         } else if (pendingOwn) {
           void placePendingOwn();
         } else {
-          placePendingPrint();
+          void placePendingPrint();
         }
       } else {
         if (order !== shownOrder) renderBlanks();

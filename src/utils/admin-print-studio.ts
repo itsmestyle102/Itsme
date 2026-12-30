@@ -12,8 +12,10 @@ import {
   type PrintOverrideMeta,
   type StudioPriceLine,
 } from '../config/site';
-import { CATALOG_WITH_FREE, type FreePrintItem } from '../data/free-library';
+import printsData from '../data/prints.json';
+import { freePrintsNow, loadFreePrints, type FreePrintItem } from '../data/free-library';
 import { ALL_STYLES, findStyleMeta } from '../data/styles';
+import type { PrintGraphicItem } from '../types';
 import { BLANK_ORDER_KEY } from './blank-arrange';
 import {
   createAdminBgQueueController,
@@ -61,8 +63,20 @@ const SWITCHES = [
   'aiPrintEnabled',
   'bgRemoveCustomerMode',
 ] as const;
-const CATALOG = CATALOG_WITH_FREE;
-const CATALOG_BY_CODE = new Map(CATALOG.map((p) => [normalizePrintCode(p.code), p]));
+const SHOP_CATALOG = printsData as PrintGraphicItem[];
+const SHOP_BY_CODE = new Map(SHOP_CATALOG.map((p) => [normalizePrintCode(p.code), p]));
+let freeCatalog: FreePrintItem[] = freePrintsNow();
+let freeByCode = new Map(freeCatalog.map((p) => [normalizePrintCode(p.code), p]));
+
+function setFreeCatalog(list: FreePrintItem[]) {
+  freeCatalog = list;
+  freeByCode = new Map(list.map((p) => [normalizePrintCode(p.code), p]));
+}
+const catalogList = (): PrintGraphicItem[] =>
+  freeCatalog.length ? [...SHOP_CATALOG, ...freeCatalog] : SHOP_CATALOG;
+const findInCatalog = (code: string): PrintGraphicItem | undefined =>
+  SHOP_BY_CODE.get(code) || freeByCode.get(code);
+const catalogCodes = (): string[] => [...SHOP_BY_CODE.keys(), ...freeByCode.keys()];
 const asFreePrint = (p: PrintLibraryItem): FreePrintItem | null =>
   (p as Partial<FreePrintItem>).free === true ? (p as unknown as FreePrintItem) : null;
 const safeSourceUrl = (raw: unknown): string => {
@@ -251,6 +265,9 @@ export function mountAdminPrintStudio(options: {
   let shownPrints = PRINTS_PER_PAGE;
   let unsaved = false;
   let busy = false;
+  let disposed = false;
+  let freeLoaded = freeCatalog.length > 0;
+  let freeLoading = false;
   let upQueue: PrintUploadQueueItem[] = [];
   let upWaitingBg = false;
   const upBgCtrl = createAdminBgQueueController(api);
@@ -799,6 +816,7 @@ export function mountAdminPrintStudio(options: {
   document.addEventListener(
     'astro:before-swap',
     () => {
+      disposed = true;
       closeGlbPreview();
       window.removeEventListener('keydown', onGlbModalKeyDown);
       if (glbModal?.parentElement === document.body) glbModal.remove();
@@ -1292,12 +1310,34 @@ export function mountAdminPrintStudio(options: {
 
   const isUpload = (meta?: PrintOverrideMeta) => Boolean(meta?.r2Key || meta?.driveId || meta?.src);
 
+  function ensureFreeCatalog() {
+    if (freeLoaded || freeLoading) return;
+    const readyNow = freePrintsNow();
+    if (readyNow.length) {
+      setFreeCatalog(readyNow);
+      freeLoaded = true;
+      if (!disposed) renderPrints();
+      return;
+    }
+    freeLoading = true;
+    void loadFreePrints()
+      .then((list) => {
+        setFreeCatalog(list);
+        freeLoaded = true;
+        if (!disposed) renderPrints();
+      })
+      .catch(() => {})
+      .finally(() => {
+        freeLoading = false;
+      });
+  }
+
   /** Every print, hidden ones included. */
   function allPrints(): PrintLibraryItem[] {
     const shown = Object.entries(cfg.printOverrides).map(([code, meta]) => [code, { ...meta, hidden: false }]);
     const { codes, demotedCodes } = options.pins();
     const live = { pinnedDesigns: codes, demotedDesigns: demotedCodes };
-    return mergePrintsWithLiveOverrides(CATALOG, { printOverrides: Object.fromEntries(shown) }, { live });
+    return mergePrintsWithLiveOverrides(catalogList(), { printOverrides: Object.fromEntries(shown) }, { live });
   }
 
   /** The prints customers see, in the order of /kho-hinh-in-2d */
@@ -1311,7 +1351,7 @@ export function mountAdminPrintStudio(options: {
   /** Records a change of one print and forgets whatever equals the original again. */
   function editPrint(code: string, patch: Partial<PrintOverrideMeta>) {
     const meta: PrintOverrideMeta = { ...cfg.printOverrides[code], ...patch, code };
-    const original = CATALOG_BY_CODE.get(code);
+    const original = findInCatalog(code);
     if (!meta.title || meta.title === original?.title) delete meta.title;
     if (!meta.categories?.length || same(meta.categories, original?.categories)) delete meta.categories;
     if (!meta.hidden) delete meta.hidden;
@@ -1348,10 +1388,13 @@ export function mountAdminPrintStudio(options: {
       freeFilterBtn.classList.toggle('is-on', onlyFreePrints);
       freeFilterBtn.setAttribute('aria-pressed', String(onlyFreePrints));
       shownPrints = PRINTS_PER_PAGE;
+      if (onlyFreePrints && !freeLoaded) ensureFreeCatalog();
       renderPrints();
     });
     row.append(freeFilterBtn);
   }
+
+  ensureFreeCatalog();
 
   function printCard(p: PrintLibraryItem): string {
     const meta = cfg.printOverrides[p.code];
@@ -1371,7 +1414,10 @@ export function mountAdminPrintStudio(options: {
       : meta?.hidden
         ? '🚫 Đang ẩn'
         : '👁️ Đang hiện';
-    const picture = getPrintImageCandidates(p, storage(), 360)[0];
+    const thumbKey = String(free?.thumbKey || p.thumbKey || '').trim();
+    const picSrc = thumbKey ? '' : p.src;
+    const picR2Key = thumbKey || p.r2Key || '';
+    const picture = getPrintImageCandidates({ src: picSrc, r2Key: picR2Key, driveId: p.driveId }, storage(), 360)[0];
     const styles = p.categories
       .map((c) => `<button type="button" data-drop-style="${esc(c)}" title="Bỏ phong cách này" class="rounded-full border border-rule px-2 py-0.5 text-[11px] text-muted hover:text-red-400">${esc(styleName(c))} ✕</button>`)
       .join('');
@@ -1379,7 +1425,7 @@ export function mountAdminPrintStudio(options: {
       <div class="aps-item flex gap-3 ${meta?.hidden ? 'is-off' : ''}" data-print="${esc(p.code)}">
         <div class="cps-print-pic h-24 w-24 shrink-0 self-start overflow-hidden rounded-xl">
           <img alt="${esc(p.code)}" loading="lazy" decoding="async" data-multi-cdn-img data-width="360" src="${esc(picture?.url)}"
-            data-cld-src="${esc(providerOfUrl(p.src) === 'cloudinary' ? p.src : '')}" data-drive-id="${esc(p.driveId)}" data-r2-key="${esc(p.r2Key)}" />
+            data-cld-src="${esc(providerOfUrl(picSrc) === 'cloudinary' ? picSrc : '')}" data-drive-id="${esc(p.driveId)}" data-r2-key="${esc(picR2Key)}" />
         </div>
         <div class="min-w-0 flex-1 space-y-2">
           <p class="text-xs font-semibold text-ink">${esc(p.code)}${p.parentCode ? ` <span class="font-normal text-muted">của ${esc(p.parentCode)}</span>` : ''}</p>
@@ -1419,9 +1465,11 @@ export function mountAdminPrintStudio(options: {
     $('aps-print-count').textContent = `(${all.length} hình${hidden ? `, ${hidden} đang ẩn` : ''})`;
     $('aps-print-empty').textContent = found.length
       ? ''
-      : all.length
-        ? 'Không có hình nào khớp.'
-        : 'Chưa có hình in nào. Tải lên ở khung trên, hoặc thả file C1, C2, 51-C1... vào Image-upload trên máy tính.';
+      : onlyFreePrints && freeLoading
+        ? '⏳ Đang tải kho hình miễn phí…'
+        : all.length
+          ? 'Không có hình nào khớp.'
+          : 'Chưa có hình in nào. Tải lên ở khung trên, hoặc thả file C1, C2, 51-C1... vào Image-upload trên máy tính.';
     const list = $('aps-prints');
     list.innerHTML = found.slice(0, shownPrints).map(printCard).join('');
     applyMultiCdnToContainer(list, storage());
@@ -1466,7 +1514,7 @@ export function mountAdminPrintStudio(options: {
       if (now.length === 1) return toast('⚠️ Mỗi hình cần ít nhất 1 phong cách. Hãy thêm phong cách mới trước khi bỏ cái này.');
       editPrint(code, { categories: now.filter((c) => c !== btn.dataset.dropStyle) });
     } else if ('deletePrint' in btn.dataset) {
-      const back = CATALOG_BY_CODE.has(code) ? ' Hình cũ tải từ máy tính sẽ hiện lại.' : '';
+      const back = findInCatalog(code) ? ' Hình cũ tải từ máy tính sẽ hiện lại.' : '';
       if (!window.confirm(`Xóa ${code} tải từ web khỏi kho hình in?${back}`)) return;
       delete cfg.printOverrides[code];
       removedPrints.push(code);
@@ -1477,7 +1525,7 @@ export function mountAdminPrintStudio(options: {
 
   function nextFreeCode(shirt: string, extraTaken?: Set<string>): string {
     const taken = new Set([
-      ...CATALOG_BY_CODE.keys(),
+      ...catalogCodes(),
       ...Object.keys(cfg.printOverrides),
       ...Object.keys(stored?.printOverrides || {}),
       ...(extraTaken ? Array.from(extraTaken) : []),
@@ -1506,7 +1554,7 @@ export function mountAdminPrintStudio(options: {
       const named = parsePrintCode(stem, effectiveShirt);
       const code = named?.code || nextFreeCode(effectiveShirt, claimed);
       const parentCode = named ? named.parentCode : effectiveShirt;
-      const replace = CATALOG_BY_CODE.has(code) || isUpload(cfg.printOverrides[code]);
+      const replace = Boolean(findInCatalog(code)) || isUpload(cfg.printOverrides[code]);
       claimed.add(code);
       map.set(item.id, { code, parentCode, replace, named });
     }
@@ -1672,7 +1720,7 @@ export function mountAdminPrintStudio(options: {
         const named = parsePrintCode(stem, effectiveShirt);
         const code = named?.code || nextFreeCode(effectiveShirt);
         const parentCode = named ? named.parentCode : effectiveShirt;
-        const replace = CATALOG_BY_CODE.has(code) || isUpload(cfg.printOverrides[code]);
+        const replace = Boolean(findInCatalog(code)) || isUpload(cfg.printOverrides[code]);
         if (replace && !window.confirm(`${code} đã có hình. Thay bằng "${activeFile.name}"?`)) {
           item.status = 'skipped';
           item.note = 'Giữ hình cũ';
@@ -1985,7 +2033,7 @@ export function mountAdminPrintStudio(options: {
     findPrint: (code: string) => allPrints().find((p) => p.code === normalizePrintCode(code)),
     hasPrint: (code: string) => {
       const c = normalizePrintCode(code);
-      return Boolean(c && (CATALOG_BY_CODE.has(c) || isUpload(cfg.printOverrides[c]) || isUpload(stored?.printOverrides?.[c])));
+      return Boolean(c && (findInCatalog(c) || isUpload(cfg.printOverrides[c]) || isUpload(stored?.printOverrides?.[c])));
     },
     isReady: () => stored !== undefined,
     syncUploadedPrint(code: string, print: PrintOverrideMeta) {
