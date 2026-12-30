@@ -425,6 +425,13 @@ function seamAt({ seam }: GarmentLayout, y: number): number {
 
 function areaAt(layout: GarmentLayout, point: Vec3, facing: Vec3): GarmentArea {
   const [x, y] = point;
+  if (layout.isPants) {
+    const sideMinX = (layout.legX || 0.115) * 0.72;
+    if (Math.abs(facing[0]) > Math.abs(facing[2]) * 1.15 && Math.abs(x) > sideMinX) {
+      return x >= 0 ? 'left-sleeve' : 'right-sleeve';
+    }
+    return facing[2] >= 0 ? 'front' : 'back';
+  }
   if (layout.hoodFrom && y > layout.hoodFrom) return 'hood';
   if (Math.abs(x) > seamAt(layout, y)) return x > 0 ? 'left-sleeve' : 'right-sleeve';
   return facing[2] >= 0 ? 'front' : 'back';
@@ -699,9 +706,12 @@ function readGarment(
   const arms = { 'left-sleeve': arm(1), 'right-sleeve': arm(-1) };
 
   // Inside or outside: the outside faces away from the middle line of its body part.
-  // Custom meshes extend the spine to upper chest and use a gentler threshold so rough folds/scans keep prints intact.
+  // For pants, below crotchY each leg has its own vertical centerline so inner/outer thighs stay outside = 1.
   const spineTop = known ? layout.seam[1][0] : Math.max(layout.chestTop, layout.backTop, layout.seam[1][0]);
   const spine: [Vec3, Vec3] = [[0, 0, 0], [0, spineTop, -0.01]];
+  const pantsHip: [Vec3, Vec3] = [[0, layout.crotchY || 0.65, -0.01], [0, height, -0.01]];
+  const pantsLegL: [Vec3, Vec3] = [[layout.legX || 0.12, 0, -0.01], [layout.legX || 0.12, layout.crotchY || 0.65, -0.01]];
+  const pantsLegR: [Vec3, Vec3] = [[-(layout.legX || 0.12), 0, -0.01], [-(layout.legX || 0.12), layout.crotchY || 0.65, -0.01]];
   const hood: [Vec3, Vec3] = [[0, (layout.hoodFrom || 0) + 0.08, 0], [0, height - 0.14, 0]];
   const outsideCutoff = known ? -0.12 : -0.35;
   let totalVerts = 0;
@@ -710,8 +720,14 @@ function readGarment(
     for (let i = 0; i < pos.length; i += 3) {
       const p: Vec3 = [pos[i], pos[i + 1], pos[i + 2]];
       const n: Vec3 = [nor[i], nor[i + 1], nor[i + 2]];
-      const area = areaAt(layout, p, n);
-      const line = area === 'hood' ? hood : area === 'front' || area === 'back' ? spine : arms[area];
+      let line: [Vec3, Vec3];
+      if (layout.isPants) {
+        const cy = layout.crotchY || 0.65;
+        line = p[1] >= cy ? pantsHip : p[0] >= 0 ? pantsLegL : pantsLegR;
+      } else {
+        const area = areaAt(layout, p, n);
+        line = area === 'hood' ? hood : area === 'front' || area === 'back' ? spine : arms[area];
+      }
       const isOut = dot(n, unit(minus(p, nearestOn(line, p)))) > outsideCutoff ? 1 : 0;
       cloth[i + 1] = isOut;
       totalVerts++;
@@ -1210,15 +1226,39 @@ export class ItsmeGarment3DStudio {
 
   // ---------- Snapshot ----------
 
-  /** JPEG data URL. The collage shows front, back and every sleeve or hood with a print; the live view stays untouched. */
-  async captureSnapshotDataUrl(mode: 'current' | 'collage', watermarkText?: string): Promise<string> {
+  /**
+   * Snapshot data URL. The collage shows front, back and every sleeve or hood with a print; the live view stays untouched.
+   * When `options.highRes` is true, renders at 4K-grade resolution using optional 4K print texture overrides and outputs PNG.
+   */
+  async captureSnapshotDataUrl(
+    mode: 'current' | 'collage',
+    watermarkText?: string,
+    options?: { highRes?: boolean; hdImageMap?: Map<PrintImage, PrintImage> },
+  ): Promise<string> {
     if (!this.renderer || !this.garment) throw new Error('Studio is not ready');
     this.stopTween();
     const live = this.currentView();
     const target = this.controls.target.clone();
-    const width = mode === 'current' ? 1200 : 960;
-    const height = 1200;
+    const highRes = Boolean(options?.highRes);
+    const maxGpuTex = Math.min(
+      Number(this.renderer.capabilities?.maxTextureSize || 4096),
+      Number(this.renderer.capabilities?.maxRenderbufferSize || 4096),
+      4096,
+    );
     const extra = this.areas.filter((area) => area !== 'front' && area !== 'back' && this.printsOn(area).length);
+    const viewCount = mode === 'current' ? 1 : 2 + extra.length;
+
+    let width = mode === 'current' ? 1200 : 960;
+    let height = 1200;
+    if (highRes) {
+      // Target 4K output while staying safely inside WebGL & 2D canvas pixel limits (<= 16384px wide)
+      const desiredW = mode === 'current' ? 3072 : viewCount <= 2 ? 2048 : 1600;
+      const desiredH = mode === 'current' ? 3840 : viewCount <= 2 ? 2560 : 2000;
+      const gpuScale = Math.min(1, maxGpuTex / Math.max(desiredW, desiredH));
+      width = Math.max(1200, Math.round(desiredW * gpuScale));
+      height = Math.max(1500, Math.round(desiredH * gpuScale));
+    }
+
     const wholeGarment = (area: GarmentArea): View => {
       const [azimuth, polar] = this.viewOf(area);
       const [, , distance, x, y] = this.viewOf('front', width / height);
@@ -1236,46 +1276,75 @@ export class ItsmeGarment3DStudio {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, canvas.width, height);
 
+    // Temporarily swap live print textures to 4K originals for the snapshot, then restore & dispose cleanly
+    const hdMap = options?.hdImageMap;
+    const origImages: Array<{ layer: PrintLayer3D; image: PrintImage }> = [];
+    const tempHdImages = new Set<PrintImage>();
+    if (hdMap && hdMap.size > 0) {
+      for (const layer of this.prints) {
+        const hdImg = hdMap.get(layer.asset.image);
+        if (hdImg && hdImg !== layer.asset.image) {
+          origImages.push({ layer, image: layer.asset.image });
+          layer.asset = { ...layer.asset, image: hdImg };
+          tempHdImages.add(hdImg);
+        }
+      }
+    }
+
     const ratio = this.renderer.getPixelRatio();
     this.capturing = true;
     this.printsDirty = true;
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    views.forEach((view, i) => {
-      this.placeCamera(view, mode === 'current' ? target : undefined);
+    try {
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(width, height, false);
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
+      views.forEach((view, i) => {
+        this.placeCamera(view, mode === 'current' ? target : undefined);
+        this.draw();
+        // Copied in the same task, before the browser clears the WebGL buffer
+        ctx.drawImage(this.renderer.domElement, i * width, 0);
+      });
+    } finally {
+      for (const { layer, image } of origImages) {
+        layer.asset = { ...layer.asset, image };
+      }
+      for (const hdImg of tempHdImages) {
+        const tex = this.printTextures.get(hdImg);
+        if (tex) {
+          tex.dispose();
+          this.printTextures.delete(hdImg);
+        }
+      }
+      this.capturing = false;
+      this.printsDirty = true;
+      this.renderer.setPixelRatio(ratio);
+      this.resize();
+      this.placeCamera(live, target);
       this.draw();
-      // Copied in the same task, before the browser clears the WebGL buffer
-      ctx.drawImage(this.renderer.domElement, i * width, 0);
-    });
-    this.capturing = false;
-    this.printsDirty = true;
-    this.renderer.setPixelRatio(ratio);
-    this.resize();
-    this.placeCamera(live, target);
-    this.draw();
+    }
 
     if (watermarkText) {
+      const wmScale = height / 1200;
       const lines = watermarkText
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
-      const maxTextWidth = Math.max(200, canvas.width - 80);
+      const maxTextWidth = Math.max(200, canvas.width - Math.round(80 * wmScale));
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(15,23,42,0.75)';
       if (lines.length === 1) {
-        ctx.font = '600 30px system-ui, sans-serif';
-        ctx.fillText(lines[0], canvas.width / 2, height - 34, maxTextWidth);
+        ctx.font = `600 ${Math.round(30 * wmScale)}px system-ui, sans-serif`;
+        ctx.fillText(lines[0], canvas.width / 2, height - Math.round(34 * wmScale), maxTextWidth);
       } else if (lines.length >= 2) {
-        ctx.font = '600 28px system-ui, sans-serif';
-        ctx.fillText(lines[0], canvas.width / 2, height - 58, maxTextWidth);
-        ctx.font = '600 24px system-ui, sans-serif';
+        ctx.font = `600 ${Math.round(28 * wmScale)}px system-ui, sans-serif`;
+        ctx.fillText(lines[0], canvas.width / 2, height - Math.round(58 * wmScale), maxTextWidth);
+        ctx.font = `600 ${Math.round(24 * wmScale)}px system-ui, sans-serif`;
         ctx.fillStyle = 'rgba(15,23,42,0.68)';
-        ctx.fillText(lines[1], canvas.width / 2, height - 22, maxTextWidth);
+        ctx.fillText(lines[1], canvas.width / 2, height - Math.round(22 * wmScale), maxTextWidth);
       }
     }
-    return canvas.toDataURL('image/jpeg', 0.92);
+    return highRes ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92);
   }
 
   // ---------- Internals: scene ----------
@@ -1645,9 +1714,9 @@ export class ItsmeGarment3DStudio {
     layer.normal = unit(sum);
     layer.area = areaAt(layout, point, layer.normal);
 
-    // Upright on the body, along the arm on a sleeve, with a soft change at the shoulder
+    // Upright on the body (and everywhere on pants), along the arm on a shirt sleeve
     let up: Vec3 = [0, 1, 0];
-    if (layer.area === 'left-sleeve' || layer.area === 'right-sleeve') {
+    if (!layout.isPants && (layer.area === 'left-sleeve' || layer.area === 'right-sleeve')) {
       const onSleeve = smoothstep(0, 0.05, Math.abs(point[0]) - seamAt(layout, point[1]));
       up = unit([0, 1, 2].map((k) => lerp(up[k], this.armUp(layer.area as 'left-sleeve')[k], onSleeve)) as Vec3);
     }
@@ -1684,8 +1753,8 @@ export class ItsmeGarment3DStudio {
     let hit: { point: Vec3; facing: Vec3 } | null = null;
     const onBody = (x: number, y: number, side = back ? -1 : 1) => {
       const direct = this.hitCloth([x, y, side], [0, 0, -side]);
-      if (direct || !this.garment!.isCustom) return direct;
-      // Custom .glb files may have a V-neck, open placket or tiny hole at center: try nearby offsets.
+      if (direct || (!this.garment!.isCustom && !layout.isPants)) return direct;
+      // Custom .glb files or pants gaps may need nearby raycast offsets.
       for (const [dx, dy] of [
         [0, -0.04],
         [0, 0.04],
@@ -1700,6 +1769,62 @@ export class ItsmeGarment3DStudio {
       }
       return null;
     };
+
+    if (layout.isPants) {
+      const legX = layout.legX || 0.12;
+      const ps = layout.pantsSpots || {
+        thighY: height * 0.52,
+        midLegY: height * 0.39,
+        lowerLegY: height * 0.21,
+        backPocketY: height * 0.78,
+      };
+      const isShort = Boolean(ps.shortLeg);
+      if (layer.area === 'left-sleeve' || layer.area === 'right-sleeve') {
+        const side = layer.area === 'left-sleeve' ? 1 : -1;
+        if (spot === 'sleeve-top') {
+          fit(0.1, isShort ? 0.12 : 0.16);
+          hit = this.hitCloth([side * 0.7, ps.thighY, 0], [-side, 0, 0]);
+        } else if (spot === 'sleeve-cuff') {
+          fit(0.09, 0.15);
+          hit = this.hitCloth([side * 0.7, ps.lowerLegY, 0], [-side, 0, 0]);
+        } else {
+          fit(0.1, isShort ? 0.14 : 0.34);
+          hit = this.hitCloth([side * 0.7, ps.midLegY, 0], [-side, 0, 0]);
+        }
+      } else if (back) {
+        if (spot === 'nape') {
+          fit(0.11, 0.11);
+          hit = onBody(legX * 0.88, ps.backPocketY, -1);
+        } else if (spot === 'full-back') {
+          fit(chestWidth, isShort ? 0.15 : 0.26);
+          hit = onBody(legX, ps.thighY, -1);
+        } else {
+          fit(0.11, 0.11);
+          hit = onBody(-legX * 0.88, ps.backPocketY, -1);
+        }
+      } else {
+        if (spot === 'left-chest') {
+          fit(0.095, 0.095);
+          hit = onBody(legX, ps.thighY + (isShort ? 0.03 : 0.04), 1);
+        } else if (spot === 'right-chest') {
+          fit(0.12, isShort ? 0.13 : 0.2);
+          hit = onBody(-legX, ps.thighY, 1);
+        } else if (spot === 'belly') {
+          fit(0.11, isShort ? 0.11 : 0.18);
+          hit = onBody(legX, ps.lowerLegY, 1);
+        } else if (spot === 'full-front') {
+          fit(chestWidth * 1.05, isShort ? 0.17 : 0.42);
+          hit = onBody(legX, ps.midLegY, 1);
+        } else {
+          fit(chestWidth, isShort ? 0.14 : 0.22);
+          hit = onBody(legX, ps.thighY, 1);
+        }
+      }
+      if (!hit) return;
+      Object.assign(layer, hit);
+      this.settle(layer);
+      return;
+    }
 
     if (spot === 'center') {
       const size = fit(chestWidth, back ? Math.max(chestHeight, 0.33) : chestHeight);
@@ -1761,11 +1886,12 @@ export class ItsmeGarment3DStudio {
 
   /** The same place on another garment */
   private carryOver(layer: PrintLayer3D, old: Garment | null): void {
-    if (layer.spot || !old) {
-      const spot = layer.spot && this.hasSpot(layer.spot) ? layer.spot : DEFAULT_SPOT[layer.area];
+    const switchingPants = Boolean(old?.layout.isPants) !== Boolean(this.garment?.layout.isPants);
+    if (layer.spot || !old || switchingPants) {
+      const spot = !switchingPants && layer.spot && this.hasSpot(layer.spot) ? layer.spot : DEFAULT_SPOT[layer.area];
       const { width } = layer;
       this.moveToSpot(layer, spot);
-      if (old && layer.spot === spot) layer.width = Math.min(width, layer.width * 1.4);
+      if (old && !switchingPants && layer.spot === spot) layer.width = Math.min(width, layer.width * 1.4);
       return;
     }
     const { layout, height } = this.garment!;
@@ -1817,8 +1943,14 @@ export class ItsmeGarment3DStudio {
       return new THREE.Matrix4().set(...row(right), ...row(up), ...row(layer.normal), 0, 0, 0, 1);
     });
     u.uPrintSize.value = this.prints.map((layer) => {
-      // Far enough around the body, but not down to the cloth behind it
-      const reach = layer.area.endsWith('sleeve') ? 0.09 : layer.area === 'hood' ? 0.12 : 0.17;
+      // Far enough around the body, but not down to the cloth behind it (legs are narrower than chests)
+      const reach = this.garment?.layout.isPants
+        ? 0.082
+        : layer.area.endsWith('sleeve')
+          ? 0.09
+          : layer.area === 'hood'
+            ? 0.12
+            : 0.17;
       return new THREE.Vector4(1 / layer.width, 1 / printHeight(layer), reach, layer.opacity);
     });
     u.uPrintLook.value = this.prints.map(

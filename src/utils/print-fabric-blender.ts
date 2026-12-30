@@ -192,8 +192,9 @@ function addSmallLettering(an: ShirtSourceAnalysis, hole: Float32Array, solid: F
   const detail = boxBlur(fine, w, h, Math.max(2, bw * 0.008));
 
   const weave: number[] = [];
-  for (let y = top; y <= bottom; y += 2) {
-    for (let x = an.minX; x <= an.maxX; x += 2) {
+  const weaveStep = Math.max(2, Math.round(Math.max(w, h) / 480));
+  for (let y = top; y <= bottom; y += weaveStep) {
+    for (let x = an.minX; x <= an.maxX; x += weaveStep) {
       const p = y * w + x;
       if ((x < left || x > right) && solid[p] && !hole[p]) weave.push(detail[p]);
     }
@@ -954,6 +955,7 @@ interface FlatPattern {
   sleeveless?: boolean;
   hooded?: boolean;
   poloCollar?: boolean;
+  pantsKind?: 'jogger' | 'shorts' | 'wide' | 'cargo';
 }
 
 const TEE_PATTERN: FlatPattern = {
@@ -1060,7 +1062,10 @@ const FLAT_PATTERNS: Record<BlankShapeType, FlatPattern> = {
   'denim-jacket': { ...SWEATER_PATTERN, poloCollar: true },
   'shirt-short': { ...TEE_PATTERN, poloCollar: true },
   'shirt-long': { ...LONG_SLEEVE_PATTERN, poloCollar: true },
-  'tote-bag': { ...TANK_PATTERN, neck: [120, 260], neckDrop: 10, shoulder: [215, 265], armpit: [215, 520], hem: [210, 880] },
+  'jogger-pants': { ...TANK_PATTERN, ribbed: true, pantsKind: 'jogger' },
+  'cotton-shorts': { ...TANK_PATTERN, ribbed: true, pantsKind: 'shorts' },
+  'wide-pants': { ...TANK_PATTERN, pantsKind: 'wide' },
+  'cargo-pants': { ...TANK_PATTERN, pantsKind: 'cargo' },
 };
 
 const CENTER_X = 450;
@@ -1346,7 +1351,6 @@ function drawDetails(ctx: CanvasRenderingContext2D, f: FlatPattern, shape: Blank
   }
 
   // Neck opening with the inside of the back panel, then the collar around it
-  if (shape === 'tote-bag') return;
   const opening = neckPath(f);
   if (!isPolo) {
     const band = f.ribbed ? 24 : 19;
@@ -1414,8 +1418,186 @@ function readGrayLayer(ctx: CanvasRenderingContext2D, w: number, h: number): Flo
 
 const blankCache = new Map<string, CleanSource>();
 
+function pantsBodyPath(kind: 'jogger' | 'shorts' | 'wide' | 'cargo'): Path2D {
+  const path = new Path2D();
+  if (kind === 'shorts') {
+    const topY = 175;
+    const crotchY = 565;
+    const hemY = 795;
+    path.moveTo(CENTER_X - 210, topY);
+    path.quadraticCurveTo(CENTER_X, topY + 14, CENTER_X + 210, topY);
+    path.quadraticCurveTo(CENTER_X + 245, 370, CENTER_X + 275, hemY);
+    path.lineTo(CENTER_X + 38, hemY - 6);
+    path.quadraticCurveTo(CENTER_X + 12, crotchY + 34, CENTER_X, crotchY);
+    path.quadraticCurveTo(CENTER_X - 12, crotchY + 34, CENTER_X - 38, hemY - 6);
+    path.lineTo(CENTER_X - 275, hemY);
+    path.quadraticCurveTo(CENTER_X - 245, 370, CENTER_X - 210, topY);
+    path.closePath();
+    return path;
+  }
+  const topY = 66;
+  const crotchY = 345;
+  const hemY = 900;
+  const waistW = kind === 'wide' ? 205 : 196;
+  const hipW = kind === 'wide' ? 242 : kind === 'cargo' ? 236 : 228;
+  const hemOuter = kind === 'jogger' ? 168 : kind === 'wide' ? 250 : 228;
+  const hemInner = kind === 'jogger' ? 62 : kind === 'wide' ? 38 : 44;
+  path.moveTo(CENTER_X - waistW, topY);
+  path.quadraticCurveTo(CENTER_X, topY + 12, CENTER_X + waistW, topY);
+  path.bezierCurveTo(CENTER_X + hipW, 240, CENTER_X + hipW, 560, CENTER_X + hemOuter, hemY);
+  path.lineTo(CENTER_X + hemInner, hemY);
+  path.bezierCurveTo(CENTER_X + hemInner - 6, 620, CENTER_X + 20, crotchY + 50, CENTER_X, crotchY);
+  path.bezierCurveTo(CENTER_X - 20, crotchY + 50, CENTER_X - hemInner + 6, 620, CENTER_X - hemInner, hemY);
+  path.lineTo(CENTER_X - hemOuter, hemY);
+  path.bezierCurveTo(CENTER_X - hipW, 560, CENTER_X - hipW, 240, CENTER_X - waistW, topY);
+  path.closePath();
+  return path;
+}
+
+function drawPantsFoldsAndDetails(
+  foldsCtx: CanvasRenderingContext2D,
+  detailsCtx: CanvasRenderingContext2D,
+  kind: 'jogger' | 'shorts' | 'wide' | 'cargo',
+): void {
+  const body = pantsBodyPath(kind);
+  const topY = kind === 'shorts' ? 175 : 66;
+  const crotchY = kind === 'shorts' ? 565 : 345;
+  const hemY = kind === 'shorts' ? 795 : 900;
+
+  // Cylinder shading on each leg + subtle hip gradient
+  foldsCtx.save();
+  foldsCtx.clip(body);
+  for (const side of [-1, 1]) {
+    const legCx = CENTER_X + side * 124;
+    const g = foldsCtx.createLinearGradient(legCx - 115, 0, legCx + 115, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.34)');
+    g.addColorStop(0.28, 'rgba(255,255,255,0.09)');
+    g.addColorStop(0.65, 'rgba(255,255,255,0.03)');
+    g.addColorStop(1, 'rgba(0,0,0,0.34)');
+    foldsCtx.fillStyle = g;
+    foldsCtx.fillRect(side < 0 ? 0 : CENTER_X, 0, CENTER_X, 960);
+  }
+  // Crotch shadow
+  const cg = foldsCtx.createRadialGradient(CENTER_X, crotchY - 12, 8, CENTER_X, crotchY - 12, 95);
+  cg.addColorStop(0, 'rgba(0,0,0,0.36)');
+  cg.addColorStop(1, 'rgba(0,0,0,0)');
+  foldsCtx.fillStyle = cg;
+  foldsCtx.fillRect(0, 0, 900, 960);
+  foldsCtx.restore();
+
+  // Crisp seams, waistband, pockets, drawstrings / fly / cargo pockets
+  const line = (path: Path2D, alpha: number, width = 2.4) => {
+    detailsCtx.lineWidth = width;
+    detailsCtx.strokeStyle = `rgba(0,0,0,${alpha})`;
+    detailsCtx.stroke(path);
+    detailsCtx.save();
+    detailsCtx.translate(0, width * 0.8);
+    detailsCtx.strokeStyle = `rgba(255,255,255,${alpha * 0.45})`;
+    detailsCtx.stroke(path);
+    detailsCtx.restore();
+  };
+  const stitch = (path: Path2D) => {
+    detailsCtx.save();
+    detailsCtx.setLineDash([5, 3]);
+    line(path, 0.28, 1.5);
+    detailsCtx.restore();
+  };
+
+  detailsCtx.save();
+  detailsCtx.clip(body);
+
+  // Waistband seam
+  const wbH = kind === 'shorts' ? 60 : 54;
+  const wb = new Path2D();
+  wb.moveTo(CENTER_X - 240, topY + wbH);
+  wb.quadraticCurveTo(CENTER_X, topY + wbH + 10, CENTER_X + 240, topY + wbH);
+  line(wb, 0.42, 2.4);
+
+  if (kind === 'jogger' || kind === 'shorts') {
+    // Elastic vertical ribs on waistband + drawstring cords
+    detailsCtx.lineWidth = 1.6;
+    detailsCtx.strokeStyle = 'rgba(0,0,0,0.20)';
+    detailsCtx.beginPath();
+    for (let x = CENTER_X - 220; x <= CENTER_X + 220; x += 10) {
+      detailsCtx.moveTo(x, topY);
+      detailsCtx.lineTo(x, topY + wbH + 6);
+    }
+    detailsCtx.stroke();
+    for (const side of [-1, 1]) {
+      const cord = new Path2D();
+      cord.moveTo(CENTER_X + side * 20, topY + wbH * 0.55);
+      cord.quadraticCurveTo(CENTER_X + side * 34, topY + wbH + 75, CENTER_X + side * 24, topY + wbH + 135);
+      detailsCtx.lineCap = 'round';
+      line(cord, 0.5, 8);
+      detailsCtx.lineWidth = 4.5;
+      detailsCtx.strokeStyle = 'rgba(255,255,255,0.55)';
+      detailsCtx.stroke(cord);
+    }
+  } else {
+    // Structured fly seam + waist button
+    const fly = new Path2D();
+    fly.moveTo(CENTER_X, topY + wbH);
+    fly.lineTo(CENTER_X, crotchY - 35);
+    fly.quadraticCurveTo(CENTER_X + 26, crotchY - 40, CENTER_X + 26, topY + wbH);
+    line(fly, 0.36, 2.2);
+    const btn = new Path2D();
+    btn.arc(CENTER_X, topY + wbH * 0.5, 9, 0, Math.PI * 2);
+    detailsCtx.fillStyle = 'rgba(255,255,255,0.45)';
+    detailsCtx.fill(btn);
+    line(btn, 0.55, 2);
+  }
+
+  // Slanted side pockets
+  for (const side of [-1, 1]) {
+    const p = new Path2D();
+    p.moveTo(CENTER_X + side * 145, topY + wbH + 10);
+    p.quadraticCurveTo(CENTER_X + side * 188, topY + wbH + 70, CENTER_X + side * 218, topY + wbH + 148);
+    line(p, 0.38, 2.4);
+  }
+
+  // Cargo pockets on outer thighs
+  if (kind === 'cargo') {
+    for (const side of [-1, 1]) {
+      const px = side < 0 ? CENTER_X - 245 : CENTER_X + 165;
+      const pkt = new Path2D();
+      pkt.roundRect(px, 385, 80, 155, 8);
+      detailsCtx.fillStyle = 'rgba(0,0,0,0.06)';
+      detailsCtx.fill(pkt);
+      line(pkt, 0.42, 2.4);
+      const flap = new Path2D();
+      flap.moveTo(px, 428);
+      flap.lineTo(px + 80, 428);
+      line(flap, 0.45, 2.2);
+    }
+  }
+
+  // Ankle cuffs or twin-stitched hems
+  if (kind === 'jogger') {
+    const cuff = new Path2D();
+    cuff.moveTo(CENTER_X - 260, hemY - 54);
+    cuff.lineTo(CENTER_X + 260, hemY - 54);
+    line(cuff, 0.42, 2.4);
+    detailsCtx.lineWidth = 1.8;
+    detailsCtx.strokeStyle = 'rgba(0,0,0,0.22)';
+    detailsCtx.beginPath();
+    for (let x = CENTER_X - 180; x <= CENTER_X + 180; x += 8) {
+      detailsCtx.moveTo(x, hemY - 52);
+      detailsCtx.lineTo(x, hemY);
+    }
+    detailsCtx.stroke();
+  } else {
+    for (const lift of [18, 25]) {
+      const hLine = new Path2D();
+      hLine.moveTo(CENTER_X - 290, hemY - lift);
+      hLine.lineTo(CENTER_X + 290, hemY - lift);
+      stitch(hLine);
+    }
+  }
+  detailsCtx.restore();
+}
+
 function drawBlankSource(shape: BlankShapeType, w: number, h: number): CleanSource {
-  const f = FLAT_PATTERNS[shape];
+  const f = FLAT_PATTERNS[shape] || OVERSIZE_PATTERN;
   const layer = (fill?: string) => {
     const [canvas, ctx] = newCanvas(w, h);
     if (fill) {
@@ -1428,25 +1610,34 @@ function drawBlankSource(shape: BlankShapeType, w: number, h: number): CleanSour
   };
 
   const { canvas, ctx } = layer();
-  const basePaths = f.sleeveless ? [bodyPath(f)] : [bodyPath(f), sleevePath(f, -1), sleevePath(f, 1)];
-  for (const path of basePaths) {
-    ctx.fill(path);
-    // The hairline closes the anti-aliased gap between body and sleeve.
-    ctx.lineWidth = 1.5;
-    ctx.stroke(path);
-  }
-  if (f.hooded || shape === 'hoodie') ctx.fill(hoodPath(f));
-  if (f.poloCollar || shape === 'polo') {
-    ctx.lineWidth = 16;
-    ctx.beginPath();
-    ctx.moveTo(CENTER_X - f.neck[0] - 4, f.neck[1] + 2);
-    ctx.quadraticCurveTo(CENTER_X, f.neck[1] + 14, CENTER_X + f.neck[0] + 4, f.neck[1] + 2);
-    ctx.stroke();
-  }
   const folds = layer('rgb(128,128,128)');
-  drawFolds(folds.ctx, f);
   const details = layer('rgb(128,128,128)');
-  drawDetails(details.ctx, f, shape);
+
+  if (f.pantsKind) {
+    const pBody = pantsBodyPath(f.pantsKind);
+    ctx.fill(pBody);
+    ctx.lineWidth = 1.5;
+    ctx.stroke(pBody);
+    drawPantsFoldsAndDetails(folds.ctx, details.ctx, f.pantsKind);
+  } else {
+    const basePaths = f.sleeveless ? [bodyPath(f)] : [bodyPath(f), sleevePath(f, -1), sleevePath(f, 1)];
+    for (const path of basePaths) {
+      ctx.fill(path);
+      // The hairline closes the anti-aliased gap between body and sleeve.
+      ctx.lineWidth = 1.5;
+      ctx.stroke(path);
+    }
+    if (f.hooded || shape === 'hoodie') ctx.fill(hoodPath(f));
+    if (f.poloCollar || shape === 'polo') {
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(CENTER_X - f.neck[0] - 4, f.neck[1] + 2);
+      ctx.quadraticCurveTo(CENTER_X, f.neck[1] + 14, CENTER_X + f.neck[0] + 4, f.neck[1] + 2);
+      ctx.stroke();
+    }
+    drawFolds(folds.ctx, f);
+    drawDetails(details.ctx, f, shape);
+  }
 
   const total = w * h;
   const image = ctx.getImageData(0, 0, w, h);
@@ -1525,13 +1716,16 @@ export function createProceduralBlankShirt2D(
   width = 900,
   height = 960,
 ): CleanShirtBase {
+  const cacheable = Math.max(width, height) <= 1600;
   const key = `${shapeType}|${width}|${height}`;
-  let source = blankCache.get(key);
+  let source = cacheable ? blankCache.get(key) : undefined;
   if (!source) {
     source = drawBlankSource(shapeType, width, height);
-    // Preview + export of a few shapes; older ones are cheap to draw again.
-    if (blankCache.size >= 4) blankCache.delete(blankCache.keys().next().value!);
-    blankCache.set(key, source);
+    if (cacheable) {
+      // Preview + zoom of a few shapes; 4K export canvases are created fresh and GC'd immediately.
+      if (blankCache.size >= 4) blankCache.delete(blankCache.keys().next().value!);
+      blankCache.set(key, source);
+    }
   }
   return toCleanBase(source, colorHex);
 }

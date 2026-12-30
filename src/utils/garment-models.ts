@@ -34,9 +34,12 @@ import slimTeeUrl from '../assets/garments/slim-tee.glb?url';
 import streetHoodieUrl from '../assets/garments/street-hoodie.glb?url';
 import sweaterVestUrl from '../assets/garments/sweater-vest.glb?url';
 import tankTopUrl from '../assets/garments/tank-top.glb?url';
-import toteBagUrl from '../assets/garments/tote-bag.glb?url';
 import varsityJacketUrl from '../assets/garments/varsity-jacket.glb?url';
 import womanSweaterUrl from '../assets/garments/woman-sweater.glb?url';
+import joggerPantsUrl from '../assets/garments/jogger-pants.glb?url';
+import cottonShortsUrl from '../assets/garments/cotton-shorts.glb?url';
+import widePantsUrl from '../assets/garments/wide-pants.glb?url';
+import cargoPantsUrl from '../assets/garments/cargo-pants.glb?url';
 import type { BlankShapeType, PrintZoneId } from '../config/site';
 
 export type FabricKind = 'jersey' | 'pique' | 'fleece' | 'rib';
@@ -58,6 +61,20 @@ export interface GarmentLayout {
   /** Everything above this height is the hood */
   hoodFrom?: number;
   longSleeves?: boolean;
+  /** True for 3D pants / shorts (two legs below crotchY, leg-centered print placement). */
+  isPants?: boolean;
+  /** Height where the two legs separate (meters) */
+  crotchY?: number;
+  /** Horizontal distance of each leg centerline from x = 0 (meters) */
+  legX?: number;
+  /** Preferred Y coordinates for pants print spots (meters) */
+  pantsSpots?: {
+    thighY: number;
+    midLegY: number;
+    lowerLegY: number;
+    backPocketY: number;
+    shortLeg?: boolean;
+  };
 }
 
 export interface GarmentModelInfo extends GarmentLayout {
@@ -526,19 +543,85 @@ export const GARMENT_MODELS: Record<BlankShapeType, GarmentModelInfo> = {
     bellyY: 0.16,
     longSleeves: true,
   },
-  'tote-bag': {
-    url: toteBagUrl,
+  'jogger-pants': {
+    url: joggerPantsUrl,
     credit: {
-      title: 'Tote Bag Batik 01',
-      author: 'eeelabvisual',
-      link: 'https://sketchfab.com/3d-models/tote-bag-batik-01-7245acbcd9404a10ae0e595705805d02',
+      title: 'Jogger Sweatpants 3D',
+      author: 'ITSME DTG Studio',
+      link: 'https://itsme.style',
+      license: 'ITSME',
+    },
+    fabric: 'fleece',
+    seam: [[0.99, 0.24], [0.65, 0.24], [0, 0.24]],
+    chestTop: 0.62,
+    chest: [0.14, 0.24],
+    backTop: 0.86,
+    bellyY: 0.24,
+    longSleeves: true,
+    isPants: true,
+    crotchY: 0.65,
+    legX: 0.113,
+    pantsSpots: { thighY: 0.51, midLegY: 0.39, lowerLegY: 0.22, backPocketY: 0.77 },
+  },
+  'cotton-shorts': {
+    url: cottonShortsUrl,
+    credit: {
+      title: 'Cotton Sweat Shorts 3D',
+      author: 'ITSME DTG Studio',
+      link: 'https://itsme.style',
+      license: 'ITSME',
+    },
+    fabric: 'fleece',
+    seam: [[0.52, 0.26], [0.20, 0.26], [0, 0.26]],
+    chestTop: 0.24,
+    chest: [0.14, 0.16],
+    backTop: 0.39,
+    bellyY: 0.10,
+    longSleeves: false,
+    isPants: true,
+    crotchY: 0.196,
+    legX: 0.128,
+    pantsSpots: { thighY: 0.12, midLegY: 0.11, lowerLegY: 0.08, backPocketY: 0.31, shortLeg: true },
+  },
+  'wide-pants': {
+    url: widePantsUrl,
+    credit: {
+      title: 'Baggy Wide-Leg Pants 3D',
+      author: 'ITSME DTG Studio',
+      link: 'https://itsme.style',
+      license: 'ITSME',
+    },
+    fabric: 'jersey',
+    seam: [[1.04, 0.26], [0.69, 0.26], [0, 0.26]],
+    chestTop: 0.66,
+    chest: [0.16, 0.26],
+    backTop: 0.90,
+    bellyY: 0.24,
+    longSleeves: true,
+    isPants: true,
+    crotchY: 0.69,
+    legX: 0.130,
+    pantsSpots: { thighY: 0.53, midLegY: 0.40, lowerLegY: 0.20, backPocketY: 0.82 },
+  },
+  'cargo-pants': {
+    url: cargoPantsUrl,
+    credit: {
+      title: 'Utility Cargo Pants 3D',
+      author: 'ITSME DTG Studio',
+      link: 'https://itsme.style',
+      license: 'ITSME',
     },
     fabric: 'pique',
-    seam: [[0.58, 0.21], [0.22, 0.21], [0, 0.21]],
-    chestTop: 0.29,
-    chest: [0.24, 0.22],
-    backTop: 0.29,
-    bellyY: 0.15,
+    seam: [[1.03, 0.26], [0.68, 0.26], [0, 0.26]],
+    chestTop: 0.65,
+    chest: [0.14, 0.22],
+    backTop: 0.89,
+    bellyY: 0.22,
+    longSleeves: true,
+    isPants: true,
+    crotchY: 0.68,
+    legX: 0.124,
+    pantsSpots: { thighY: 0.54, midLegY: 0.37, lowerLegY: 0.20, backPocketY: 0.81 },
   },
 };
 

@@ -681,7 +681,10 @@ export type BlankShapeType =
   | 'denim-jacket'
   | 'shirt-short'
   | 'shirt-long'
-  | 'tote-bag';
+  | 'jogger-pants'
+  | 'cotton-shorts'
+  | 'wide-pants'
+  | 'cargo-pants';
 
 /** How a custom .glb garment handles fabric color: recolorable by default, or keep the file's own color/texture. */
 export type CustomGlbColorMode = 'recolor' | 'keep-file';
@@ -714,6 +717,9 @@ export interface PrintOverrideMeta {
   r2Key?: string;
   driveId?: string;
   src?: string;
+  /** True 4K master copy on R2 / Drive for lossless downloads */
+  hdKey?: string;
+  hdDriveId?: string;
   parentCode?: string;
   /** When the picture was uploaded from /admin */
   uploadedAt?: string;
@@ -1133,15 +1139,48 @@ export const DEFAULT_BLANK_GARMENTS: BlankGarmentPreset[] = [
     zones: [...BODY_ONLY_ZONES],
   },
   {
-    id: 'tote-bag',
+    id: 'jogger-pants',
     enabled: true,
-    nameVi: 'Túi Vải Tote Canvas',
-    nameEn: 'Canvas Tote Bag',
-    fabricNoteVi: 'Vải bố canvas dày • Quai đeo vai, in 2 mặt phẳng đẹp',
-    fabricNoteEn: 'Heavy cotton canvas • Flat front & back print area',
-    shapeType: 'tote-bag',
+    nameVi: 'Quần Jogger Nỉ Cotton',
+    nameEn: 'Cotton Fleece Joggers',
+    fabricNoteVi: 'Nỉ cotton dày • Cạp chun dây rút, bo gấu gọn gàng',
+    fabricNoteEn: 'Heavy cotton fleece • Drawstring waist & ribbed cuffs',
+    shapeType: 'jogger-pants',
     defaultColorHex: '#f4f5f7',
-    zones: [...BODY_ONLY_ZONES],
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'cotton-shorts',
+    enabled: true,
+    nameVi: 'Quần Short Nỉ / Cotton',
+    nameEn: 'Cotton Sweat Shorts',
+    fabricNoteVi: 'Cotton dày đứng form • Dáng rộng streetwear, dây rút',
+    fabricNoteEn: 'Heavyweight cotton • Relaxed streetwear fit',
+    shapeType: 'cotton-shorts',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'wide-pants',
+    enabled: true,
+    nameVi: 'Quần Suông Ống Rộng (Baggy)',
+    nameEn: 'Baggy Wide-Leg Pants',
+    fabricNoteVi: 'Cotton dày rũ đẹp • Xếp ly trước, dáng suông rộng',
+    fabricNoteEn: 'Heavy draped cotton • Front pleats, relaxed wide leg',
+    shapeType: 'wide-pants',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
+  },
+  {
+    id: 'cargo-pants',
+    enabled: true,
+    nameVi: 'Quần Cargo Túi Hộp',
+    nameEn: 'Utility Cargo Pants',
+    fabricNoteVi: 'Kaki cotton đứng form • Túi hộp 2 bên đùi, phong cách đường phố',
+    fabricNoteEn: 'Structured cotton twill • 3D cargo pockets, streetwear',
+    shapeType: 'cargo-pants',
+    defaultColorHex: '#f4f5f7',
+    zones: [...ALL_PRINT_ZONES],
   },
 ];
 

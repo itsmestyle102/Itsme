@@ -8,11 +8,13 @@ interface Props {
   printPngUrl?: string;
   driveId?: string;
   r2Key?: string;
+  hdKey?: string;
+  hdDriveId?: string;
   /** Styles of the shirt: prints of the same style are suggested first */
   categories?: string[];
 }
 
-const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', categories = [] } = Astro.props;
+const { code, imageSrc, printPngUrl = '', driveId = '', r2Key = '', hdKey = '', hdDriveId = '', categories = [] } = Astro.props;
 const splitTabLines = (raw: string) =>
   String(raw || '')
     .split(/\s*\/\s*/)
@@ -29,6 +31,8 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
   data-print-png={printPngUrl}
   data-drive-id={driveId}
   data-r2-key={r2Key}
+  data-hd-key={hdKey}
+  data-hd-drive-id={hdDriveId}
   data-categories={JSON.stringify(categories)}
   data-default-colors={JSON.stringify(DEFAULT_SHIRT_COLORS)}
   data-studio-zalo-phone={SITE_CONFIG.zaloPhone}
@@ -718,6 +722,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
   import { trackHabit } from '../utils/track';
   import { normalizeDesignCode } from '../utils/url';
   import { describePrintSwap, printSwapBridge, SHIRT_COLOR_EVENT, type SelectedPrintSwap, type ShirtColorDetail, type ShirtSource } from '../utils/print-swap-bridge';
+  import { loadPublicHdShirt } from '../utils/print-hd';
   import { buildDownloadFileName } from '../utils/print-studio';
   import {
     analyzeShirtImage,
@@ -1296,11 +1301,12 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       syncSwatchHighlights();
     }
 
-    // Export Watermarked Studio Card (Blob-based download -> never fails silently on large HD canvases!)
+    // Export Watermarked Studio Card (Blob-based download -> scales cleanly up to 4K!)
     function downloadCanvasWithWatermark(sourceCanvas: HTMLCanvasElement, suffix: string) {
       const curCode = getCode();
-      const pad = 44;
-      const footerH = 74;
+      const wmScale = Math.max(1, sourceCanvas.width / 1200);
+      const pad = Math.round(44 * wmScale);
+      const footerH = Math.round(74 * wmScale);
       const outW = Math.max(760, sourceCanvas.width + pad * 2);
       const outH = sourceCanvas.height + pad * 2 + footerH;
       const exp = document.createElement('canvas');
@@ -1317,20 +1323,21 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       const drawX = Math.round((outW - sourceCanvas.width) / 2);
       ctx.drawImage(sourceCanvas, drawX, pad);
 
-      // Subtle Brand Footer Watermark
+      // Subtle Brand Footer Watermark (scaled proportionally for 4K exports)
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
       ctx.fillRect(0, outH - footerH, outW, footerH);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(0, outH - footerH, outW, 2);
+      ctx.fillRect(0, outH - footerH, outW, Math.max(2, Math.round(2 * wmScale)));
 
+      const marginX = Math.round(28 * wmScale);
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+      ctx.font = `bold ${Math.round(22 * wmScale)}px system-ui, -apple-system, sans-serif`;
       const colorNote = selectedColor ? ` • Màu vải: ${selectedColor.nameVi} (${normalizeHexColor(selectedColor.hex)})` : '';
-      ctx.fillText(`ITSME DTG STUDIO — Mẫu ${curCode}${colorNote}${describePrintSwap(' • ')}`, 28, outH - 40, outW - 56);
+      ctx.fillText(`ITSME DTG STUDIO — Mẫu ${curCode}${colorNote}${describePrintSwap(' • ')}`, marginX, outH - Math.round(40 * wmScale), outW - marginX * 2);
 
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '15px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${getZaloPhone()}`, 28, outH - 14);
+      ctx.font = `${Math.round(15 * wmScale)}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText(`🌐 itsme.style  •  📍 80 Bà Triệu, TP. Huế  •  📞 Zalo: ${getZaloPhone()}`, marginX, outH - Math.round(14 * wmScale), outW - marginX * 2);
 
       const en = document.documentElement.dataset.lang === 'en';
       const swap: SelectedPrintSwap | null = (window as any).__ITSME_SELECTED_PRINT__ || null;
@@ -1404,9 +1411,19 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
     });
     downloadColorBtn?.addEventListener('click', async () => {
       try {
-        const swapped = await printSwapBridge.swap?.exportCanvas();
-        const c = swapped || liveShirtCanvas || (await ensureSourceCanvas());
-        downloadCanvasWithWatermark(c, swapped ? 'doi-hinh-in' : selectedColor ? selectedColor.id : 'goc');
+        const swapped = await printSwapBridge.swap?.exportCanvas(true);
+        if (swapped) {
+          downloadCanvasWithWatermark(swapped, 'doi-hinh-in');
+          return;
+        }
+        if (selectedColor) {
+          const { an, mask, retouch } = await loadHighResShirt(3840);
+          const hiColor = renderRecoloredShirt(an, mask, normalizeHexColor(selectedColor.hex), undefined, retouch, false);
+          downloadCanvasWithWatermark(hiColor, selectedColor.id);
+          return;
+        }
+        const { an } = await loadHighResShirt(3840);
+        downloadCanvasWithWatermark(an.canvas, 'goc');
       } catch {
         toast('⚠️ Không xuất được ảnh trên trình duyệt này');
       }
@@ -1759,27 +1776,40 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       return renderRecoloredShirt(an, mask, normalizeHexColor(color.hex), undefined, retouch, false);
     }
 
-    async function loadHighResShirt() {
+    async function loadHighResShirt(maxDim = 1200) {
       const wantOrigBase = Boolean(hasPermanentOverride() && adminUseOrigChk?.checked);
       const storageToUse = wantOrigBase
         ? buildStorageWithoutOverride()
         : (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
 
-      const { img } = await loadImageWithCorsFailover({
-        code: getCode(),
-        cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
-        driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
-        r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
-        width: 1200,
-        preferredUrl: wantOrigBase ? undefined : getCurrentImgUrl(),
-        storage: storageToUse,
-      });
+      let img: HTMLImageElement | null = null;
+      if (maxDim > 1600) {
+        const code = normalizeDesignCode(getCode());
+        const liveMm = (window as any).__ITSME_LIVE_CONFIG__?.storage?.mediaMap?.[code];
+        const hdKey = root.dataset.hdKey || mainImg?.dataset.hdKey || liveMm?.h || '';
+        const hdDriveId = root.dataset.hdDriveId || mainImg?.dataset.hdDriveId || '';
+        if (hdKey || hdDriveId) {
+          img = await loadPublicHdShirt({ hdKey, hdDriveId }, storageToUse?.r2PublicUrl);
+        }
+      }
+      if (!img) {
+        const loaded = await loadImageWithCorsFailover({
+          code: getCode(),
+          cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
+          driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
+          r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
+          width: maxDim > 1600 ? 4096 : 1200,
+          preferredUrl: wantOrigBase ? undefined : maxDim > 1600 ? undefined : getCurrentImgUrl(),
+          storage: storageToUse,
+        });
+        img = loaded.img;
+      }
 
-      const hiAn = analyzeShirtImage(img, 1200);
+      const hiAn = analyzeShirtImage(img, maxDim);
       const sensitivity = Number(protectSlider?.value || 40);
       const fillGaps = fillGapsChk ? fillGapsChk.checked : true;
       const hiMask = buildFabricMask(hiAn, sensitivity, fillGaps);
-      // Upscale Admin's custom Brush & Blur retouch layer seamlessly onto 1200px output!
+      // Upscale Admin's custom Brush & Blur retouch layer seamlessly onto output!
       const hiRetouch = resampleRetouchLayer(retouchLayer, hiAn.width, hiAn.height);
       return { an: hiAn, mask: hiMask, retouch: hiRetouch };
     }
@@ -1806,7 +1836,11 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         return currentShirt()!;
       },
       async loadShirtHd() {
-        const { an, mask, retouch } = await loadHighResShirt();
+        const { an, mask, retouch } = await loadHighResShirt(1200);
+        return { analysis: an, mask: composeEffectiveMask(mask, retouch, an.width, an.height) };
+      },
+      async loadShirt4K() {
+        const { an, mask, retouch } = await loadHighResShirt(3840);
         return { analysis: an, mask: composeEffectiveMask(mask, retouch, an.width, an.height) };
       },
       useCanvas() {

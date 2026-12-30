@@ -332,10 +332,11 @@ export function analyzeShirtImage(img: HTMLImageElement, maxDim = 960): ShirtSou
   const srgbLVals: number[] = [];
   const outerSamples: LabTriple[] = [];
 
-  for (let y = minY; y <= maxY; y += 2) {
+  const sampleStep = Math.max(2, Math.round(Math.max(width, height) / 480));
+  for (let y = minY; y <= maxY; y += sampleStep) {
     const ny = (y - minY) / bh;
     const rowOff = y * width;
-    for (let x = minX; x <= maxX; x += 2) {
+    for (let x = minX; x <= maxX; x += sampleStep) {
       const nx = (x - minX) / bw;
       // Exclude central chest graphic ellipse
       const dChest = Math.hypot((nx - 0.5) / 0.30, (ny - 0.46) / 0.33);

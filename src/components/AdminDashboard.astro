@@ -6040,7 +6040,11 @@ const catalogItems = sortGalleryNewestFirst(
       box.classList.remove('hidden');
     }
 
-    async function compressImageToWebpBase64(file: File, preserveCanva = false): Promise<{ base64: string; mimeType: string; kb: number }> {
+    async function compressImageToWebpBase64(
+      file: File,
+      preserveCanva = false,
+      emitHd = false,
+    ): Promise<{ base64: string; mimeType: string; kb: number; hdBase64?: string; hdMimeType?: string }> {
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
@@ -6050,6 +6054,7 @@ const catalogItems = sortGalleryNewestFirst(
 
       // Nếu chủ shop bật chế độ Giữ nguyên ảnh Canva & file đã là PNG/WebP gọn (< 1.5MB) -> giữ nguyên 100% file gốc không nén lại!
       if (
+        !emitHd &&
         preserveCanva &&
         !isAdminCutout(file) &&
         file.size <= 1_500_000 &&
@@ -6070,17 +6075,23 @@ const catalogItems = sortGalleryNewestFirst(
           im.src = dataUrl;
         });
 
+        const natW = img.naturalWidth || 800;
+        const natH = img.naturalHeight || 800;
+        const maxNat = Math.max(natW, natH);
         const maxDim = 1200;
-        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-        const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
-        const h = Math.max(1, Math.round((img.naturalHeight || 800) * scale));
+        const scale = Math.min(1, maxDim / Math.max(1, maxNat));
+        const w = Math.max(1, Math.round(natW * scale));
+        const h = Math.max(1, Math.round(natH * scale));
 
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
+        let hdCanvas: HTMLCanvasElement | null = null;
         try {
           const ctx = canvas.getContext('2d')!;
           ctx.clearRect(0, 0, w, h);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, w, h);
 
           let outUrl = canvas.toDataURL('image/webp', preserveCanva ? 0.94 : 0.88);
@@ -6090,10 +6101,39 @@ const catalogItems = sortGalleryNewestFirst(
             mimeType = 'image/png';
           }
           const b64 = outUrl.split(',')[1] || '';
-          return { base64: b64, mimeType, kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)) };
+
+          let hdBase64: string | undefined;
+          let hdMimeType: string | undefined;
+          if (emitHd && maxNat > maxDim) {
+            const hdScale = Math.min(1, 4096 / maxNat);
+            hdCanvas = document.createElement('canvas');
+            hdCanvas.width = Math.max(1, Math.round(natW * hdScale));
+            hdCanvas.height = Math.max(1, Math.round(natH * hdScale));
+            const hCtx = hdCanvas.getContext('2d')!;
+            hCtx.clearRect(0, 0, hdCanvas.width, hdCanvas.height);
+            hCtx.imageSmoothingEnabled = true;
+            hCtx.imageSmoothingQuality = 'high';
+            hCtx.drawImage(img, 0, 0, hdCanvas.width, hdCanvas.height);
+            const hdUrl = hdCanvas.toDataURL('image/webp', 0.94);
+            if (hdUrl.startsWith('data:image/webp') && hdUrl.length * 0.75 <= 11 * 1024 * 1024) {
+              hdBase64 = hdUrl.split(',')[1] || '';
+              hdMimeType = 'image/webp';
+            }
+          }
+
+          return {
+            base64: b64,
+            mimeType,
+            kb: Math.max(1, Math.round((b64.length * 0.75) / 1024)),
+            ...(hdBase64 ? { hdBase64, hdMimeType } : {}),
+          };
         } finally {
           canvas.width = 0;
           canvas.height = 0;
+          if (hdCanvas) {
+            hdCanvas.width = 0;
+            hdCanvas.height = 0;
+          }
         }
       } catch {
         const b64 = dataUrl.split(',')[1] || '';
@@ -6536,6 +6576,7 @@ const catalogItems = sortGalleryNewestFirst(
               title: `Hình in ${item.targetName.replace('PRINT-', '')}`,
               base64: picture.base64,
               mimeType: picture.mimeType,
+              ...(picture.hdBase64 ? { hdBase64: picture.hdBase64, hdMimeType: picture.hdMimeType } : {}),
             });
             state.customPrintStudio = state.customPrintStudio || { printOverrides: {} };
             state.customPrintStudio.printOverrides = {
@@ -6544,7 +6585,7 @@ const catalogItems = sortGalleryNewestFirst(
             };
             printStudio.syncUploadedPrint(res.code, res.print);
             item.status = 'done';
-            item.note = `🎨 Đã lên Kho hình in 2D: ${res.code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
+            item.note = `🎨 Đã lên Kho hình in 2D: ${res.code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}${res.hdSaved ? ' + 4K 💎' : ''}`;
             uploadedPrint++;
           } else if (item.kind === 'sub-pic') {
             if (progTxt) progTxt.textContent = `🧩 Đang tải ảnh phụ (${i + 1}/${readyItems.length}): ${uploadFile.name} → ${item.targetName}...`;
@@ -6569,12 +6610,13 @@ const catalogItems = sortGalleryNewestFirst(
             uploadedSub++;
           } else {
             if (progTxt) progTxt.textContent = `👕 Đang tải ảnh chính (${i + 1}/${readyItems.length}): ${uploadFile.name}...`;
-            const compressed = await compressImageToWebpBase64(uploadFile, item.bg.bgStatus === 'removed');
+            const compressed = await compressImageToWebpBase64(uploadFile, item.bg.bgStatus === 'removed', true);
             const res = await apiPost({
               action: 'adminQuickUploadToDrive',
               fileName: uploadFile.name,
               mimeType: compressed.mimeType,
               base64: compressed.base64,
+              ...(compressed.hdBase64 ? { hdBase64: compressed.hdBase64, hdMimeType: compressed.hdMimeType } : {}),
               categories: item.categories,
               keywords: Array.from(new Set([...tier1Kws, ...item.categories])),
               description: autoDesc,
@@ -13449,6 +13491,7 @@ const catalogItems = sortGalleryNewestFirst(
               title: '',
               base64: pic.base64,
               mimeType: pic.mimeType,
+              ...(pic.hdBase64 ? { hdBase64: pic.hdBase64, hdMimeType: pic.hdMimeType } : {}),
             });
             state.customPrintStudio = state.customPrintStudio || { printOverrides: {} };
             state.customPrintStudio.printOverrides = {
@@ -13458,19 +13501,20 @@ const catalogItems = sortGalleryNewestFirst(
             printStudio.syncUploadedPrint(res.code, res.print);
             item.status = 'done';
             item.oldThumb = activePreview;
-            item.note = `✅ Đã thay hình in 2D ${res.code} (${pic.kb} KB)${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'} — giữ nguyên phong cách & nền trong suốt!`;
+            item.note = `✅ Đã thay hình in 2D ${res.code} (${pic.kb} KB)${res.r2Updated ? ' lên R2 phiên bản mới + Drive' : ' lên Drive'}${res.hdSaved ? ' + bản 4K 💎' : ''} — giữ nguyên phong cách & nền trong suốt!`;
             okCount++;
           } else {
             const preserveCanva = Boolean(
               (document.getElementById('rep-preserve-canva-chk') as HTMLInputElement | null)?.checked,
             );
-            const compressed = await compressImageToWebpBase64(uploadFile, preserveCanva || item.bg.bgStatus === 'removed');
+            const compressed = await compressImageToWebpBase64(uploadFile, preserveCanva || item.bg.bgStatus === 'removed', true);
             const res = await apiPost({
               action: 'adminReplaceImage',
               targetCode: item.targetCode,
               fileName: uploadFile.name,
               mimeType: compressed.mimeType,
               base64: compressed.base64,
+              ...(compressed.hdBase64 ? { hdBase64: compressed.hdBase64, hdMimeType: compressed.hdMimeType } : {}),
               preserveCanva: preserveCanva || item.bg.bgStatus === 'removed',
             });
             if (res.storage) state.storage = res.storage;

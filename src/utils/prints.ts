@@ -112,6 +112,8 @@ export function mergePrintsWithLiveOverrides(
       src: picture.src || '',
       r2Key: picture.r2Key || '',
       driveId: picture.driveId || '',
+      hdKey: picture.hdKey || (!hasOverridePic ? meta?.hdKey : '') || '',
+      hdDriveId: picture.hdDriveId || (!hasOverridePic ? meta?.hdDriveId : '') || '',
       uploadedAt: picture.uploadedAt || print.uploadedAt || '',
       pinned: pins.includes(normalizePrintCode(print.code)),
       place: placeOf(normalizePrintCode(print.code)),

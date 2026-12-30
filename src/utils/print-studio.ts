@@ -27,6 +27,28 @@ const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
 const RETURN_STATE_KEY = 'itsme-gallery-return-state-v1';
 const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
 const ALL_ZONES: PrintZoneId[] = ['front', 'back', 'left-sleeve', 'right-sleeve'];
+const REMOVED_BLANK_IDS = new Set(['tote-bag']);
+const PANTS_BLANK_IDS = new Set(['jogger-pants', 'cotton-shorts', 'wide-pants', 'cargo-pants']);
+
+/**
+ * Removes retired blanks (tote-bag) from saved live/admin configs and merges in built-in 3D pants
+ * when an older saved config doesn't have any pants presets yet.
+ */
+export function migrateBlankGarments(list: BlankGarmentPreset[]): BlankGarmentPreset[] {
+  const cleaned = list.filter(
+    (b) => b && !REMOVED_BLANK_IDS.has(String(b.id || '')) && !REMOVED_BLANK_IDS.has(String(b.shapeType || '')),
+  );
+  const hasAnyPants = cleaned.some(
+    (b) => PANTS_BLANK_IDS.has(String(b.id || '')) || PANTS_BLANK_IDS.has(String(b.shapeType || '')),
+  );
+  if (!hasAnyPants) {
+    const builtinPants = DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks.filter((b) => PANTS_BLANK_IDS.has(b.id));
+    for (const p of builtinPants) {
+      if (!cleaned.some((b) => b.id === p.id)) cleaned.push(structuredClone(p));
+    }
+  }
+  return cleaned;
+}
 
 /** How a custom .glb garment handles fabric colors: recolorable by default. */
 export function normalizeCustomGlbColorMode(raw: unknown): CustomGlbColorMode {
@@ -81,7 +103,16 @@ export function resolveStudioConfig(liveConfig: any): CustomPrintStudioConfig {
         }
         return next;
       });
-  const blanks = usable(merged.blanks);
+  const blanks = migrateBlankGarments(usable(merged.blanks));
+  merged.blankOrder = (Array.isArray(merged.blankOrder) ? merged.blankOrder : []).filter(
+    (id: string) => !REMOVED_BLANK_IDS.has(String(id || '')),
+  );
+  merged.pinnedBlanks = (Array.isArray(merged.pinnedBlanks) ? merged.pinnedBlanks : []).filter(
+    (id: string) => !REMOVED_BLANK_IDS.has(String(id || '')),
+  );
+  if (REMOVED_BLANK_IDS.has(String(merged.defaultBlankId || ''))) {
+    merged.defaultBlankId = DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.defaultBlankId;
+  }
   merged.blanks = sortBlanks(blanks.length ? blanks : usable(DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG.blanks), merged);
   merged.showSizeGuide = live?.showSizeGuide === true;
   merged.showPriceEstimate = live?.showPriceEstimate === true;

@@ -13,6 +13,9 @@ export interface ImageData {
   photographerLink?: string;
   driveId?: string;
   r2Key?: string;
+  /** True 4K original shirt master on R2 (used for 4K downloads; web shows r2Key/src) */
+  hdKey?: string;
+  hdDriveId?: string;
   printPngUrl?: string;
   /** Main print graphic of this shirt, e.g. PRINT-051-1 (see src/data/prints.json) */
   printCode?: string;
@@ -32,6 +35,11 @@ export interface PrintGraphicItem {
   src: string;
   r2Key?: string;
   driveId?: string;
+  /** True 4K original print master on R2 / Drive (used for 4K downloads; web shows r2Key/src) */
+  hdKey?: string;
+  hdDriveId?: string;
+  hdWidth?: number;
+  hdHeight?: number;
   width?: number;
   height?: number;
   date?: string;

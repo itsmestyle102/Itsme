@@ -36,7 +36,7 @@ import {
   type CustomGlbInspection,
 } from './garment-models';
 import { parsePrintCode } from './print-code.mjs';
-import { fabricPalette, normalizeCustomGlbColorMode } from './print-studio';
+import { fabricPalette, migrateBlankGarments, normalizeCustomGlbColorMode } from './print-studio';
 import { getPrintImageCandidates, mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from './prints';
 import {
   COMMON_SIZE_LABELS,
@@ -90,6 +90,8 @@ const FIRST_FREE_NUMBER_OF_SHIRT = 51;
 
 const PICTURE_MAX_SIDE = 1600;
 const PICTURE_MAX_BYTES = 420 * 1024;
+const PICTURE_HD_MAX_SIDE = 4096;
+const PICTURE_HD_MAX_BYTES = 13.5 * 1024 * 1024;
 const PRINTS_PER_PAGE = 24;
 
 const SHAPES: Array<[BlankShapeType, string]> = DEFAULTS.blanks.map((b) => [b.shapeType, b.nameVi]);
@@ -112,6 +114,14 @@ function clampInt(raw: unknown, fallback: number, min: number, max: number): num
 function toEditable(stored: any): CustomPrintStudioConfig {
   const merged: any = structuredClone({ ...DEFAULTS, ...(stored || {}) });
   if (!Array.isArray(merged.blanks) || !merged.blanks.length) merged.blanks = structuredClone(DEFAULTS.blanks);
+  merged.blanks = migrateBlankGarments(merged.blanks);
+  merged.blankOrder = (Array.isArray(merged.blankOrder) ? merged.blankOrder : []).filter(
+    (id: string) => id !== 'tote-bag',
+  );
+  merged.pinnedBlanks = (Array.isArray(merged.pinnedBlanks) ? merged.pinnedBlanks : []).filter(
+    (id: string) => id !== 'tote-bag',
+  );
+  if (merged.defaultBlankId === 'tote-bag') merged.defaultBlankId = DEFAULTS.defaultBlankId;
   merged.printOverrides ||= {};
   merged.showSizeGuide = stored?.showSizeGuide === true;
   merged.showPriceEstimate = stored?.showPriceEstimate === true;
@@ -157,20 +167,33 @@ function toPictureUrl(raw: string): string {
   return id ? `https://lh3.googleusercontent.com/d/${id}=w720` : raw;
 }
 
-/** Light WebP with its transparency untouched (PNG where the browser cannot write WebP). */
-export async function encodePrintFile(file: File): Promise<{ base64: string; mimeType: string; hasBackground: boolean; kb: number }> {
+/** Light WebP for fast web viewing + optional true 4K master copy (up to 4096px) for sharp 4K downloads. */
+export async function encodePrintFile(file: File): Promise<{
+  base64: string;
+  mimeType: string;
+  hasBackground: boolean;
+  kb: number;
+  hdBase64?: string;
+  hdMimeType?: string;
+  hdKb?: number;
+}> {
   const url = URL.createObjectURL(file);
   let canvas: HTMLCanvasElement | null = null;
+  let hdCanvas: HTMLCanvasElement | null = null;
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const ratio = Math.min(1, PICTURE_MAX_SIDE / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const natW = img.naturalWidth || 1;
+    const natH = img.naturalHeight || 1;
+    const ratio = Math.min(1, PICTURE_MAX_SIDE / Math.max(natW, natH));
     canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
-    canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+    canvas.width = Math.max(1, Math.round(natW * ratio));
+    canvas.height = Math.max(1, Math.round(natH * ratio));
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
     const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -186,16 +209,60 @@ export async function encodePrintFile(file: File): Promise<{ base64: string; mim
       dataUrl = canvas.toDataURL('image/png');
     }
     const [head, base64] = dataUrl.split(',');
+
+    // Preserve true 4K master (up to 4096px) whenever original exceeds web size OR is lossless PNG
+    let hdBase64: string | undefined;
+    let hdMimeType: string | undefined;
+    let hdKb: number | undefined;
+    const maxNat = Math.max(natW, natH);
+    const isPngFile = file.type === 'image/png' || /\.png$/i.test(file.name);
+    if (maxNat > PICTURE_MAX_SIDE || isPngFile) {
+      const hdRatio = Math.min(1, PICTURE_HD_MAX_SIDE / maxNat);
+      hdCanvas = document.createElement('canvas');
+      hdCanvas.width = Math.max(1, Math.round(natW * hdRatio));
+      hdCanvas.height = Math.max(1, Math.round(natH * hdRatio));
+      const hCtx = hdCanvas.getContext('2d')!;
+      hCtx.clearRect(0, 0, hdCanvas.width, hdCanvas.height);
+      hCtx.imageSmoothingEnabled = true;
+      hCtx.imageSmoothingQuality = 'high';
+      hCtx.drawImage(img, 0, 0, hdCanvas.width, hdCanvas.height);
+
+      let hdUrl = hdCanvas.toDataURL('image/png');
+      let hdMime = 'image/png';
+      if (hdUrl.length * 0.75 > PICTURE_HD_MAX_BYTES) {
+        const wUrl = hdCanvas.toDataURL('image/webp', 0.95);
+        if (wUrl.startsWith('data:image/webp') && wUrl.length * 0.75 <= PICTURE_HD_MAX_BYTES) {
+          hdUrl = wUrl;
+          hdMime = 'image/webp';
+        }
+      }
+      if (hdUrl.length * 0.75 <= PICTURE_HD_MAX_BYTES) {
+        const b64Hd = hdUrl.split(',')[1] || '';
+        if (b64Hd) {
+          hdBase64 = b64Hd;
+          hdMimeType = hdMime;
+          hdKb = Math.max(1, Math.round((b64Hd.length * 0.75) / 1024));
+        }
+      }
+    }
+
     return {
       base64,
       mimeType: head.includes('image/webp') ? 'image/webp' : 'image/png',
       hasBackground,
       kb: Math.max(1, Math.round((base64.length * 0.75) / 1024)),
+      hdBase64,
+      hdMimeType,
+      hdKb,
     };
   } finally {
     if (canvas) {
       canvas.width = 0;
       canvas.height = 0;
+    }
+    if (hdCanvas) {
+      hdCanvas.width = 0;
+      hdCanvas.height = 0;
     }
     URL.revokeObjectURL(url);
   }
@@ -1748,6 +1815,7 @@ export function mountAdminPrintStudio(options: {
           title: replace ? '' : named ? `Hình in ${code.replace('PRINT-', '')}` : stem,
           base64: picture.base64,
           mimeType: picture.mimeType,
+          ...(picture.hdBase64 ? { hdBase64: picture.hdBase64, hdMimeType: picture.hdMimeType } : {}),
         });
         // Edits of other prints that are not saved yet stay as they are
         cfg.printOverrides[code] = res.print;
@@ -1755,9 +1823,10 @@ export function mountAdminPrintStudio(options: {
         removedPrints = removedPrints.filter((c) => c !== code);
         item.status = 'done';
         item.uploadedCode = code;
-        item.note = `Đã lên Kho 2D (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}`;
+        const hdTag = res.hdSaved ? ' + bản 4K 💎' : '';
+        item.note = `Đã lên Kho 2D (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Drive)'}${hdTag}`;
         lines.pop();
-        say(`✅ ${step}: đã lên Kho hình in 2D với mã ${code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Google Drive)'}.`);
+        say(`✅ ${step}: đã lên Kho hình in 2D với mã ${code} (${picture.kb} KB)${res.r2Updated ? ' + R2 ⚡' : ' (Google Drive)'}${hdTag}.`);
         done++;
         renderPrints();
       } catch (err: any) {

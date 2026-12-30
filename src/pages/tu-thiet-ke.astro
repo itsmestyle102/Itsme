@@ -24,7 +24,7 @@ const zones = [
   { id: 'hood', icon: '🧢', vi: 'Mũ áo', en: 'Hood', shortVi: 'Mũ', shortEn: 'Hood' },
 ];
 const tabs = [
-  { id: 'blank', icon: '👕', vi: 'Phôi áo', en: 'Blank' },
+  { id: 'blank', icon: '👕', vi: 'Phôi 3D', en: 'Blank' },
   { id: 'color', icon: '🎨', vi: 'Màu vải', en: 'Color' },
   { id: 'prints', icon: '🖼️', vi: 'Kho hình in', en: 'Prints' },
   { id: 'adjust', icon: '🎛️', vi: 'Chỉnh vị trí', en: 'Adjust' },
@@ -150,7 +150,7 @@ const sliders = [
       <div class="cps-col cps-left">
         <section class="cps-panel" data-cps-panel="blank">
           <h2 class="cps-heading flex items-baseline justify-between gap-2">
-            <span set:html={t('1. Mẫu áo phôi cotton', '1. Cotton blank')} />
+            <span set:html={t('1. Mẫu phôi áo / quần 3D', '1. 3D Garment blank')} />
             <span id="cps-blank-count" class="text-xs font-normal text-muted"></span>
           </h2>
           <div id="cps-blanks" class="grid gap-2 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:max-h-[40vh] lg:grid-cols-1 lg:overflow-y-auto lg:pr-1"></div>
@@ -167,13 +167,13 @@ const sliders = [
         </section>
 
         <section class="cps-panel cps-zones">
-          <h2 class="cps-heading" set:html={t('3. Vùng in trên áo', '3. Print area')} />
+          <h2 class="cps-heading" set:html={t('3. Vùng in trên phôi', '3. Print area')} />
           <div class="grid grid-cols-2 gap-2">
             {
               zones.map((z) => (
-                <button type="button" data-cps-zone={z.id} class:list={['cps-btn cps-zone relative justify-start px-2 py-2.5 text-[13px] font-medium', z.id === 'hood' && 'col-span-2 hidden']}>
+                <button type="button" data-cps-zone={z.id} data-cps-zone-full="1" class:list={['cps-btn cps-zone relative justify-start px-2 py-2.5 text-[13px] font-medium', z.id === 'hood' && 'col-span-2 hidden']}>
                   <span aria-hidden="true">{z.icon}</span>
-                  <span set:html={t(z.vi, z.en)} />
+                  <span data-cps-zone-label set:html={t(z.vi, z.en)} />
                   <span class="cps-dot" title="Đã có hình in / Has a print" />
                 </button>
               ))
@@ -214,7 +214,7 @@ const sliders = [
             {
               zones.map((z) => (
                 <button type="button" data-cps-zone={z.id} class:list={['cps-btn cps-zone relative min-h-10 flex-1 justify-center px-1 text-[11px] font-semibold shadow-md sm:text-sm', z.id === 'hood' && 'hidden']}>
-                  <span set:html={t(z.shortVi, z.shortEn)} />
+                  <span data-cps-zone-label set:html={t(z.shortVi, z.shortEn)} />
                   <span class="cps-dot" />
                 </button>
               ))
@@ -542,6 +542,7 @@ const sliders = [
     formatAiPrintOrderNote,
     getOwnPicture,
     isOwnPicture,
+    loadOwnPicture4K,
     mountOwnBgRemovalBar,
     mountPrintLibrary,
   } from '../utils/print-library';
@@ -565,7 +566,7 @@ const sliders = [
   } from '../utils/studio-size-price';
   import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
   import { mountStaffSave, renderDesign4K, type StaffPrintLayer } from '../utils/staff-print-save';
-  import { loadHdPrint, type HdFallbackKeys } from '../utils/print-hd';
+  import { loadHdPrint, loadPublicHdPrint, type HdFallbackKeys } from '../utils/print-hd';
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { withKolTag } from '../utils/zalo-message';
@@ -681,13 +682,53 @@ const sliders = [
       const stem = String(layer.asset.title || '').replace(/\.[^./\\]+$/, '').trim();
       return stem || (isEn() ? 'Own picture' : 'Ảnh riêng');
     };
-    const AREA_LABELS: Record<GarmentArea, { vi: string; en: string }> = {
-      front: { vi: 'Trước', en: 'Front' },
-      back: { vi: 'Lưng', en: 'Back' },
-      'left-sleeve': { vi: 'Tay trái', en: 'L. sleeve' },
-      'right-sleeve': { vi: 'Tay phải', en: 'R. sleeve' },
-      hood: { vi: 'Mũ', en: 'Hood' },
+    const TOP_AREA_LABELS: Record<GarmentArea, { vi: string; en: string; fullVi: string; fullEn: string }> = {
+      front: { vi: 'Trước', en: 'Front', fullVi: 'Mặt trước', fullEn: 'Front' },
+      back: { vi: 'Lưng', en: 'Back', fullVi: 'Lưng áo', fullEn: 'Back' },
+      'left-sleeve': { vi: 'Tay trái', en: 'L. sleeve', fullVi: 'Tay trái', fullEn: 'Left sleeve' },
+      'right-sleeve': { vi: 'Tay phải', en: 'R. sleeve', fullVi: 'Tay phải', fullEn: 'Right sleeve' },
+      hood: { vi: 'Mũ', en: 'Hood', fullVi: 'Mũ áo', fullEn: 'Hood' },
     };
+    const PANTS_AREA_LABELS: Record<GarmentArea, { vi: string; en: string; fullVi: string; fullEn: string }> = {
+      front: { vi: 'Trước', en: 'Front', fullVi: 'Mặt trước', fullEn: 'Front' },
+      back: { vi: 'Sau', en: 'Back', fullVi: 'Mặt sau', fullEn: 'Back' },
+      'left-sleeve': { vi: 'Hông trái', en: 'L. side', fullVi: 'Hông ống trái', fullEn: 'Left outer leg' },
+      'right-sleeve': { vi: 'Hông phải', en: 'R. side', fullVi: 'Hông ống phải', fullEn: 'Right outer leg' },
+      hood: { vi: 'Mũ', en: 'Hood', fullVi: 'Mũ áo', fullEn: 'Hood' },
+    };
+    const TOP_PRESET_LABELS: Record<string, { vi: string; en: string }> = {
+      'front:center': { vi: 'Giữa ngực', en: 'Center chest' },
+      'front:left-chest': { vi: 'Logo ngực trái', en: 'Left chest logo' },
+      'front:right-chest': { vi: 'Logo ngực phải', en: 'Right chest logo' },
+      'front:belly': { vi: 'Bụng / Túi áo', en: 'Belly / Pocket' },
+      'front:full-front': { vi: 'Full mặt trước', en: 'Full front' },
+      'back:center': { vi: 'Giữa lưng', en: 'Center back' },
+      'back:full-back': { vi: 'Full lưng', en: 'Full back' },
+      'back:nape': { vi: 'Gáy áo', en: 'Nape' },
+      'sleeve-top': { vi: 'Đầu vai', en: 'Shoulder' },
+      'sleeve-center': { vi: 'Giữa tay áo', en: 'Center of sleeve' },
+      'sleeve-cuff': { vi: 'Gần cổ tay', en: 'Near the cuff' },
+    };
+    const PANTS_PRESET_LABELS: Record<string, { vi: string; en: string }> = {
+      'front:center': { vi: 'Đùi trái', en: 'Left thigh' },
+      'front:left-chest': { vi: 'Logo đùi trái', en: 'Left thigh logo' },
+      'front:right-chest': { vi: 'Đùi phải', en: 'Right thigh' },
+      'front:belly': { vi: 'Gần gấu trái', en: 'Lower left leg' },
+      'front:full-front': { vi: 'Dọc ống trái', en: 'Full left leg' },
+      'back:center': { vi: 'Túi sau phải', en: 'Right back pocket' },
+      'back:full-back': { vi: 'Sau đùi trái', en: 'Back thigh' },
+      'back:nape': { vi: 'Túi sau trái', en: 'Left back pocket' },
+      'sleeve-top': { vi: 'Hông trên', en: 'Upper side' },
+      'sleeve-center': { vi: 'Dọc hông ống', en: 'Outer leg' },
+      'sleeve-cuff': { vi: 'Gần cổ chân', en: 'Near ankle' },
+    };
+    const isPantsBlank = (b = currentBlank()) => Boolean(GARMENT_MODELS[b.shapeType]?.isPants);
+    const areaLabelsOf = () => (isPantsBlank() ? PANTS_AREA_LABELS : TOP_AREA_LABELS);
+    const AREA_LABELS = new Proxy(TOP_AREA_LABELS, {
+      get(_target, prop) {
+        return (areaLabelsOf() as any)[prop];
+      },
+    });
 
     // ==================== The way back ====================
 
@@ -1289,6 +1330,10 @@ const sliders = [
       if (!model) return;
       const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener noreferrer', className: 'underline' });
       const { title, author, link: page, license, licenseUrl } = model.credit;
+      if (license === 'ITSME') {
+        el.textContent = `3D: “${title}” – ${author}`;
+        return;
+      }
       el.append('3D: ', link(`“${title}” – ${author}`, page), ' (', link(license || 'CC BY 4.0', licenseUrl || 'https://creativecommons.org/licenses/by/4.0/'), ', ITSME chỉnh sửa)');
     }
 
@@ -1298,11 +1343,26 @@ const sliders = [
       root.style.setProperty('--cps-fabric', currentHex());
       engine?.setFabricColor(currentHex());
       const hasHood = Boolean(GARMENT_MODELS[blank.shapeType]?.hoodFrom) && blank.zones.includes('back');
+      const pantsMode = isPantsBlank(blank);
+      const areaMap = pantsMode ? PANTS_AREA_LABELS : TOP_AREA_LABELS;
+      const presetMap = pantsMode ? PANTS_PRESET_LABELS : TOP_PRESET_LABELS;
       const allowed = (id: GarmentArea) => (id === 'hood' ? hasHood : blank.zones.includes(id));
       all('[data-cps-zone]').forEach((btn) => {
         const id = btn.dataset.cpsZone as GarmentArea;
         (btn as HTMLButtonElement).disabled = !allowed(id);
         if (id === 'hood') btn.classList.toggle('hidden', !hasHood);
+        const lbl = btn.querySelector<HTMLElement>('[data-cps-zone-label]');
+        if (lbl && areaMap[id]) {
+          const isFull = btn.dataset.cpsZoneFull === '1';
+          lbl.innerHTML = bilingualHtml(isFull ? areaMap[id].fullVi : areaMap[id].vi, isFull ? areaMap[id].fullEn : areaMap[id].en);
+        }
+      });
+      all('[data-cps-preset]').forEach((btn) => {
+        const pos = btn.dataset.cpsPreset || '';
+        const forZones = btn.dataset.for || '';
+        const key = forZones === 'front' || forZones === 'back' ? `${forZones}:${pos}` : pos;
+        const copy = presetMap[key];
+        if (copy) btn.innerHTML = bilingualHtml(copy.vi, copy.en);
       });
       if (!allowed(zone)) zone = blank.zones[0];
       void showBlank();
@@ -2061,15 +2121,19 @@ const sliders = [
     saveBtn.addEventListener('click', async () => {
       if (!engine || root.dataset.stage !== 'ready') return;
       saveBtn.disabled = true;
+      say('⏳ Đang tải bản 4K gốc và xuất ảnh thiết kế siêu nét…', '⏳ Loading 4K originals and rendering sharp picture…');
+      const tempCanvases: HTMLCanvasElement[] = [];
       try {
         const blankTitle = blankDisplayName();
         const colorTitle = colorDisplayName();
         const uniquePrints: string[] = [];
         const seenPrints = new Set<string>();
         const areaSummary: string[] = [];
+        const allLayers: PrintLayer3D[] = [];
         for (const area of GARMENT_AREAS) {
           const layers = engine.printsOn(area);
           if (!layers.length) continue;
+          allLayers.push(...layers);
           const labels = layers.map(printLabelOf);
           for (const label of labels) {
             const key = label.toLowerCase();
@@ -2082,6 +2146,51 @@ const sliders = [
           areaSummary.push(`${areaName}: ${labels.join(' + ')}`);
         }
 
+        // Resolve true 4K textures for every placed print (text 4K, own 4K, shop/catalog hdKey 4K)
+        const hdImageMap = new Map<PrintLayer3D['asset']['image'], PrintLayer3D['asset']['image']>();
+        const r2Base = liveConfig()?.storage?.r2PublicUrl;
+        const catalogByCode = new Map<string, PrintLibraryItem>(
+          mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live: liveConfig() }).map((p) => [
+            normalizePrintCode(p.code) || p.code,
+            p,
+          ]),
+        );
+        const hasTextLayer = allLayers.some((l) => textLayers.has(l.asset.code));
+        const composer = hasTextLayer ? await loadTextComposer() : null;
+        await Promise.all(
+          allLayers.map(async (layer) => {
+            if (hdImageMap.has(layer.asset.image)) return;
+            const textRec = textLayers.get(layer.asset.code);
+            if (textRec && composer) {
+              const composed = await composer.composeTextPrint(textRec.spec, { maxSize: 4096 });
+              tempCanvases.push(composed.canvas);
+              hdImageMap.set(layer.asset.image, composed.canvas);
+              return;
+            }
+            if (isOwnPicture(layer.asset.code)) {
+              const hdOwn = await loadOwnPicture4K(layer.asset.code);
+              if (hdOwn && hdOwn !== layer.asset.image) {
+                tempCanvases.push(hdOwn);
+                hdImageMap.set(layer.asset.image, hdOwn);
+              }
+              return;
+            }
+            const normCode = normalizePrintCode(layer.asset.code) || layer.asset.code;
+            const cat = catalogByCode.get(normCode);
+            const ov = (cfg.printOverrides?.[normCode] || cfg.printOverrides?.[layer.asset.code]) as
+              | HdFallbackKeys
+              | undefined;
+            const keys: HdFallbackKeys = {
+              hdKey: ov?.hdKey || cat?.hdKey,
+              hdDriveId: ov?.hdDriveId || cat?.hdDriveId,
+              src: ov?.src || cat?.src,
+              driveId: ov?.driveId || cat?.driveId,
+            };
+            const hdImg = await loadPublicHdPrint(normCode, keys, r2Base);
+            if (hdImg) hdImageMap.set(layer.asset.image, hdImg);
+          }),
+        );
+
         const headerLine = `itsme.style  •  ${blankTitle}  •  ${colorTitle}`;
         const printsLine = areaSummary.length
           ? `${isEn() ? 'Prints' : 'Hình in'}: ${areaSummary.join('  •  ')}`
@@ -2092,9 +2201,9 @@ const sliders = [
           uniquePrints.length > 4
             ? `${uniquePrints.slice(0, 4).join(', ')} (+${uniquePrints.length - 4})`
             : uniquePrints.join(', ');
-        const fileName = buildDownloadFileName(['ITSME', filePrints, blankTitle, colorFileLabel()], 'jpg');
+        const fileName = buildDownloadFileName(['ITSME', filePrints, blankTitle, colorFileLabel()], 'png');
 
-        const dataUrl = await engine.captureSnapshotDataUrl('collage', watermark);
+        const dataUrl = await engine.captureSnapshotDataUrl('collage', watermark, { highRes: true, hdImageMap });
         const blobUrl = URL.createObjectURL(await (await fetch(dataUrl)).blob());
         const link = document.createElement('a');
         link.href = blobUrl;
@@ -2102,12 +2211,16 @@ const sliders = [
         document.body.appendChild(link);
         link.click();
         link.remove();
-        trackHabit('studio_pick', 'save', 'Lưu ảnh thiết kế về máy');
+        trackHabit('studio_pick', 'save', 'Lưu ảnh thiết kế 4K về máy');
         window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
-        say('✓ Đã lưu ảnh thiết kế, bạn gửi kèm ảnh này qua Zalo nhé!', '✓ Picture saved, please attach it in Zalo!');
+        say('✓ Đã lưu ảnh thiết kế 4K siêu nét, bạn gửi kèm ảnh này qua Zalo nhé!', '✓ Sharp 4K picture saved, please attach it in Zalo!');
       } catch {
         say('Ảnh chưa lưu được, bạn thử lại giúp ITSME nhé!', 'The picture was not saved, please try again!');
       } finally {
+        for (const c of tempCanvases) {
+          c.width = 0;
+          c.height = 0;
+        }
         saveBtn.disabled = false;
       }
     });

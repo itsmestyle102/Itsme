@@ -349,10 +349,13 @@ const { BASE_URL } = import.meta.env;
 
     const studioRoot = document.getElementById('shirt-studio-root');
     if (studioRoot) {
+      const mmEntry = cfg?.storage?.mediaMap?.[normalizeDesignCode(design.title)];
       studioRoot.dataset.code = design.title;
       studioRoot.dataset.imageSrc = bestSrc;
       studioRoot.dataset.driveId = design.driveId || '';
       studioRoot.dataset.r2Key = design.r2Key || '';
+      studioRoot.dataset.hdKey = design.hdKey || mmEntry?.h || '';
+      studioRoot.dataset.hdDriveId = design.hdDriveId || '';
       studioRoot.dataset.categories = JSON.stringify(Array.isArray(design.categories) ? design.categories : []);
       window.dispatchEvent(new CustomEvent('itsme:studio-source-updated', { detail: { code: design.title, src: bestSrc } }));
     }

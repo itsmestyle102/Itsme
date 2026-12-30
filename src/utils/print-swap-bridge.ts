@@ -34,8 +34,10 @@ export const printSwapBridge: {
     /** The shirt on the page, or null while its picture is still loading */
     currentShirt(): ShirtSource | null;
     loadShirt(): Promise<ShirtSource>;
-    /** Same shirt, large enough for a picture to keep */
+    /** Same shirt, large enough for zoom preview (1200px) */
     loadShirtHd(): Promise<ShirtSource>;
+    /** Same shirt at true 4K resolution (up to 3840-4096px) for sharp downloads */
+    loadShirt4K?(): Promise<ShirtSource>;
     /** What is on the canvas now is also what zoom and camera try-on show */
     useCanvas(): void;
     /** Back to the shirt without a swapped print */
@@ -43,8 +45,8 @@ export const printSwapBridge: {
     download(canvas: HTMLCanvasElement, suffix: string): void;
   };
   swap?: {
-    /** Large picture of the swapped design, or null when nothing was swapped */
-    exportCanvas(): Promise<HTMLCanvasElement> | null;
+    /** Large picture of the swapped design (forDownload=true uses true 4K), or null when nothing was swapped */
+    exportCanvas(forDownload?: boolean): Promise<HTMLCanvasElement> | null;
     /** The chosen print alone, for the 3D model. Null = the shirt keeps its own print. */
     artwork(): HTMLImageElement | HTMLCanvasElement | null;
   };

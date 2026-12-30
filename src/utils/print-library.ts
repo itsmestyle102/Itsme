@@ -78,6 +78,7 @@ type ApplyBrushOpsFn = (
 ) => HTMLCanvasElement;
 
 interface OwnPictureEntry extends OwnPicture {
+  rawFile?: File;
   rawThumb: string;
   thumb: string;
   cutoutImage: HTMLCanvasElement | null;
@@ -256,6 +257,9 @@ const FREE_GROUP_EN: Record<string, string> = {
   'Vũ trụ': 'Space',
   'Họa tiết': 'Patterns',
   'Việt Nam': 'Vietnam',
+  'Chữ Việt Nam': 'Vietnam lettering',
+  'Chữ Địa Danh Thế Giới': 'World places',
+  'Chữ Phong Cách': 'Artistic lettering',
   'Biểu tượng': 'Icons',
 };
 
@@ -479,6 +483,26 @@ export function getOwnPicture(code: string): OwnPicture | undefined {
   return findOwnEntry(code);
 }
 
+/**
+ * Decodes the customer's original uploaded File at up to 4096px for true 4K downloads
+ * (while keeping live editing fast at 1200px). Falls back to the active canvas if bg-removed or no File kept.
+ */
+export async function loadOwnPicture4K(code: string): Promise<HTMLCanvasElement | null> {
+  const entry = findOwnEntry(code);
+  if (!entry) return null;
+  if (!entry.rawFile || entry.bgRemoved || isBrushApplied(entry)) {
+    return entry.image;
+  }
+  if (Math.max(entry.rawImage.width, entry.rawImage.height) >= OWN_STAFF_MAX_SIDE) {
+    return entry.image;
+  }
+  try {
+    return await decodeOwnFile(entry.rawFile, OWN_STAFF_MAX_SIDE);
+  } catch {
+    return entry.image;
+  }
+}
+
 function cleanOwnAiPrompt(raw?: string): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const clean = raw.normalize('NFC').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -494,6 +518,7 @@ export async function addOwnPicture(file: File, meta?: OwnPictureMeta): Promise<
   const picture: OwnPictureEntry = {
     code: `${OWN_CODE}-${++ownSeq}`,
     title: file.name,
+    rawFile: file,
     image: rawImage,
     rawImage,
     rawThumb,

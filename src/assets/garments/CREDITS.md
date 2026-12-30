@@ -37,4 +37,7 @@ Changed for itsme.style: scaled to meters, simplified, brand prints and colors r
 | denim-jacket.glb | [Denim Jacket](https://sketchfab.com/3d-models/denim-jacket-1f11ec52bd8c4421abc18f45197c198e) | k_Helferty99 | CC BY 4.0 |
 | shirt-short.glb | [Kemeja Lengan Pendek (short sleeve shirt) Batik](https://sketchfab.com/3d-models/kemeja-lengan-pendek-short-sleeve-shirt-batik-6ed4c3ba94794e819084aa09a836f015) | Ikal.Ichwan | CC BY 4.0 |
 | shirt-long.glb | [Male shirt](https://sketchfab.com/3d-models/male-shirt-be31fcbad6314b53abb31974be828dda) | Virtual Pandora | CC BY 4.0 |
-| tote-bag.glb | [Tote Bag Batik 01](https://sketchfab.com/3d-models/tote-bag-batik-01-7245acbcd9404a10ae0e595705805d02) | eeelabvisual | CC BY 4.0 |
+| jogger-pants.glb | Jogger Sweatpants 3D | ITSME DTG Studio | Original |
+| cotton-shorts.glb | Cotton Sweat Shorts 3D | ITSME DTG Studio | Original |
+| wide-pants.glb | Baggy Wide-Leg Pants 3D | ITSME DTG Studio | Original |
+| cargo-pants.glb | Utility Cargo Pants 3D | ITSME DTG Studio | Original |

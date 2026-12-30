@@ -299,7 +299,7 @@ const sliders = [
     type PrintPlacement2D,
   } from '../utils/print-fabric-blender';
   import { mountBlankArranger } from '../utils/blank-arrange';
-  import { formatAiPrintOrderNote, isOwnPicture, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
+  import { formatAiPrintOrderNote, isOwnPicture, loadOwnPicture4K, mountOwnBgRemovalBar, mountPrintLibrary } from '../utils/print-library';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     applyStudioCopy,
@@ -327,7 +327,7 @@ const sliders = [
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { hexToRgb, rgbToLab } from '../utils/shirt-recolor-engine';
   import { mountStaffSave, renderDesign4K } from '../utils/staff-print-save';
-  import { loadHdPrint, type HdFallbackKeys } from '../utils/print-hd';
+  import { loadHdPrint, loadPublicHdPrint, type HdFallbackKeys } from '../utils/print-hd';
   import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
 
   type Spot = 'center' | 'left-chest';
@@ -335,6 +335,10 @@ const sliders = [
     code: string;
     title: string;
     image: PrintImage;
+    hdKey?: string;
+    hdDriveId?: string;
+    src?: string;
+    driveId?: string;
     aiPrompt?: string;
     textSpec?: TextPrintSpec;
     summaryVi?: string;
@@ -377,17 +381,29 @@ const sliders = [
   }
 
   const HD_BLANK = { width: 1200, height: 1280 };
+  const DOWNLOAD_4K_BLANK = { width: 3600, height: 3840 };
 
   const isEn = () => document.documentElement.dataset.lang === 'en';
   const say = (vi: string, en: string) => (window as any).__ITSME_SHOW_TOAST__?.(isEn() ? en : vi);
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const nextPaint = () => new Promise<void>((done) => requestAnimationFrame(() => window.setTimeout(done)));
 
-  /** Where a print goes by default: hung from the collar line, as in the shop. */
-  function placeAt(spot: Spot, image: PrintImage, base: CleanShirtBase, hooded: boolean): Pick<PrintPlacement2D, 'x' | 'y' | 'scale'> {
+  /** Where a print goes by default: hung from the collar line on tops, or centered on the left thigh on pants. */
+  function placeAt(
+    spot: Spot,
+    image: PrintImage,
+    base: CleanShirtBase,
+    hooded: boolean,
+    isPants = false,
+  ): Pick<PrintPlacement2D, 'x' | 'y' | 'scale'> {
     const { minX, maxX, minY, maxY } = base.bbox;
     // Print height / garment height, for a print as wide as the garment
     const tall = (image.height / Math.max(1, image.width)) * ((maxX - minX) / Math.max(1, maxY - minY));
+    if (isPants) {
+      const small = spot === 'left-chest';
+      const scale = Math.min(small ? 0.19 : 0.28, (small ? 0.18 : 0.30) / tall);
+      return { x: small ? 0.72 : 0.70, y: small ? 0.35 : 0.42, scale };
+    }
     const small = spot === 'left-chest';
     const scale = Math.min(small ? 0.14 : 0.42, (small ? 0.12 : 0.46) / tall);
     const top = (small ? 0.25 : 0.21) + (hooded ? 0.12 : 0);
@@ -518,7 +534,8 @@ const sliders = [
       paintVersion += 1;
       hdRenderedVersion = -1;
       if (print) {
-        if (spot) Object.assign(placement, placeAt(spot, print.image, base, onBlank && blank().shapeType === 'hoodie'));
+        const isPantsBlank = onBlank && /(?:pants|shorts)$/.test(blank().shapeType);
+        if (spot) Object.assign(placement, placeAt(spot, print.image, base, onBlank && blank().shapeType === 'hoodie', isPantsBlank));
         renderRealisticPrintOnShirt(base, print.image, placement, canvas!);
         if (drag) drawFrame(base, print.image);
       } else {
@@ -937,7 +954,15 @@ const sliders = [
         // A later tap wins
         if (gone || pick !== picks) return;
         trackHabit('print_try', item.code, item.code);
-        await wear({ code: item.code, title: item.title, image });
+        await wear({
+          code: item.code,
+          title: item.title,
+          image,
+          hdKey: item.hdKey,
+          hdDriveId: item.hdDriveId,
+          src: item.src,
+          driveId: item.driveId,
+        });
       } catch {
         if (!gone) say('Hình này đang tải hơi lâu, bạn thử lại hoặc chọn hình khác nhé!', 'This print is slow to load, please try again or pick another one!');
       }
@@ -1179,7 +1204,8 @@ const sliders = [
       labelEn: 'Print size',
       onReset: () => {
         if (print && base) {
-          const def = placeAt(spot || 'center', print.image, base, onBlank && blank().shapeType === 'hoodie');
+          const isPantsBlank = onBlank && /(?:pants|shorts)$/.test(blank().shapeType);
+          const def = placeAt(spot || 'center', print.image, base, onBlank && blank().shapeType === 'hoodie', isPantsBlank);
           placement.scale = def.scale;
         } else {
           placement.scale = 0.4;
@@ -1488,21 +1514,69 @@ const sliders = [
     toolShelf?.addEventListener('focusin', onShelfTouch);
     toolShelf?.addEventListener('click', onShelfTouch);
 
-    async function exportCanvas(): Promise<HTMLCanvasElement> {
+    async function resolvePrintImageFor4K(chosen: ChosenPrint): Promise<{ img: PrintImage; cleanup: () => void }> {
+      if (isTextPrint(chosen)) {
+        const mod = await loadTextComposer();
+        const composed = await mod.composeTextPrint(chosen.textSpec, { maxSize: 4096 });
+        return {
+          img: composed.canvas,
+          cleanup: () => {
+            composed.canvas.width = 0;
+            composed.canvas.height = 0;
+          },
+        };
+      }
+      if (isOwnPicture(chosen.code)) {
+        const hdOwn = await loadOwnPicture4K(chosen.code);
+        const ownedTemp = hdOwn && hdOwn !== chosen.image;
+        return {
+          img: hdOwn || chosen.image,
+          cleanup: () => {
+            if (ownedTemp && hdOwn) {
+              hdOwn.width = 0;
+              hdOwn.height = 0;
+            }
+          },
+        };
+      }
+      const normCode = normalizePrintCode(chosen.code) || chosen.code;
+      const ov = (cfg.printOverrides?.[normCode] || cfg.printOverrides?.[chosen.code]) as HdFallbackKeys | undefined;
+      const keys: HdFallbackKeys = {
+        hdKey: ov?.hdKey || chosen.hdKey,
+        hdDriveId: ov?.hdDriveId || chosen.hdDriveId,
+        src: ov?.src || chosen.src,
+        driveId: ov?.driveId || chosen.driveId,
+      };
+      const hdImg = await loadPublicHdPrint(normCode, keys, liveConfig()?.storage?.r2PublicUrl);
+      return { img: hdImg || chosen.image, cleanup: () => {} };
+    }
+
+    async function exportCanvas(forDownload = false): Promise<HTMLCanvasElement> {
       const chosen = print;
       const place = { ...placement };
       let hd: CleanShirtBase;
       if (onBlank) {
-        hd = createProceduralBlankShirt2D(blank().shapeType, blankHex(), HD_BLANK.width, HD_BLANK.height);
+        const dim = forDownload ? DOWNLOAD_4K_BLANK : HD_BLANK;
+        hd = createProceduralBlankShirt2D(blank().shapeType, blankHex(), dim.width, dim.height);
       } else {
         const hex = shirtColor.hex;
-        const shirt = await printSwapBridge.studio!.loadShirtHd();
+        const shirt =
+          forDownload && printSwapBridge.studio?.loadShirt4K
+            ? await printSwapBridge.studio.loadShirt4K()
+            : await printSwapBridge.studio!.loadShirtHd();
         hd = synthesizeCleanShirtCanvas(shirt.analysis, shirt.mask, hex || undefined);
       }
-      return chosen ? renderRealisticPrintOnShirt(hd, chosen.image, place) : hd.canvas;
+      if (!chosen) return hd.canvas;
+      if (!forDownload) return renderRealisticPrintOnShirt(hd, chosen.image, place);
+      const { img, cleanup } = await resolvePrintImageFor4K(chosen);
+      try {
+        return renderRealisticPrintOnShirt(hd, img, place);
+      } finally {
+        cleanup();
+      }
     }
     printSwapBridge.swap = {
-      exportCanvas: () => (swapped() ? exportCanvas() : null),
+      exportCanvas: (forDownload = false) => (swapped() ? exportCanvas(forDownload) : null),
       artwork: () => print?.image || null,
     };
 
@@ -1510,10 +1584,10 @@ const sliders = [
     saveBtn.addEventListener('click', async () => {
       if (!swapped()) return;
       saveBtn.disabled = true;
-      setStatus('Đang xuất ảnh nét cao…', 'Preparing a sharp picture…');
+      setStatus('⏳ Đang tải bản 4K gốc và xuất ảnh siêu nét…', '⏳ Loading original 4K and exporting sharp picture…');
       await nextPaint();
       try {
-        printSwapBridge.studio!.download(await exportCanvas(), 'doi-hinh-in');
+        printSwapBridge.studio!.download(await exportCanvas(true), 'doi-hinh-in');
       } catch {
         say('Ảnh chưa lưu được, bạn thử lại giúp ITSME nhé!', 'The picture was not saved, please try again!');
       } finally {
