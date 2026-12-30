@@ -3,6 +3,7 @@
  * Used by /tu-thiet-ke and by the print swap box of the shirt detail page. Look: styles/print-studio.css.
  */
 import { findStyleMeta, getStyleSlug } from '../data/styles';
+import type { BrushOp } from './bg-brush-editor';
 import type { BgRemovalSession, SolidBgReason } from './bg-removal';
 import { applyMultiCdnToContainer } from './cdn-failover';
 import { bindSliderDoubleClickReset } from './dblclick-reset';
@@ -66,6 +67,12 @@ export interface OwnBgRemoveOutcome {
   notice: OwnBgNotice | null;
 }
 
+type ApplyBrushOpsFn = (
+  base: HTMLCanvasElement,
+  raw: HTMLCanvasElement,
+  ops: readonly BrushOp[],
+) => HTMLCanvasElement;
+
 interface OwnPictureEntry extends OwnPicture {
   rawThumb: string;
   thumb: string;
@@ -75,6 +82,9 @@ interface OwnPictureEntry extends OwnPicture {
   lastCutoutNotice: OwnBgNotice | null;
   lastCutoutReason: SolidBgReason;
   session: BgRemovalSession | null;
+  brushOps: BrushOp[];
+  brushOn: boolean;
+  applyBrushOps: ApplyBrushOpsFn | null;
 }
 
 export const isOwnPicture = (code: string) => code.startsWith(OWN_CODE);
@@ -263,8 +273,40 @@ const sharedOwn: OwnPictureEntry[] = [];
 const ownListeners = new Set<OwnStoreListener>();
 let ownSeq = 0;
 let stagedStudioOwnCode: string | null = null;
+let activeBrushClose: (() => void) | null = null;
+let brushOpenSeq = 0;
 
 const findOwnEntry = (code: string) => sharedOwn.find((p) => p.code === code);
+
+function hasEffectiveBrushOps(ops: readonly BrushOp[]): boolean {
+  for (let i = ops.length - 1; i >= 0; i--) {
+    const op = ops[i];
+    if (op.m === 'clear') return false;
+    if (op.pts.length >= (op.lasso ? 6 : 2)) return true;
+  }
+  return false;
+}
+
+const isBrushApplied = (entry: OwnPictureEntry) => entry.brushOn && hasEffectiveBrushOps(entry.brushOps);
+
+function closeActiveBrushEditor() {
+  brushOpenSeq += 1;
+  const close = activeBrushClose;
+  activeBrushClose = null;
+  close?.();
+}
+
+function applyEntryBrush(entry: OwnPictureEntry, base: HTMLCanvasElement, baseThumb: string) {
+  entry.brushOn = true;
+  if (entry.applyBrushOps && hasEffectiveBrushOps(entry.brushOps)) {
+    const next = entry.applyBrushOps(base, entry.rawImage, entry.brushOps);
+    entry.image = next;
+    entry.thumb = next === base ? baseThumb : renderThumbFromCanvas(next, false).thumb;
+  } else {
+    entry.image = base;
+    entry.thumb = baseThumb;
+  }
+}
 
 function notifyOwnListeners(kind: 'list' | 'thumb', entry?: OwnPictureEntry) {
   for (const listener of ownListeners) listener(kind, entry);
@@ -277,6 +319,10 @@ function pushOwnEntry(entry: OwnPictureEntry) {
     if (!dropped) break;
     dropped.session?.dispose();
     dropped.session = null;
+    if (dropped.image !== dropped.rawImage && dropped.image !== dropped.cutoutImage) {
+      dropped.image.width = 0;
+      dropped.image.height = 0;
+    }
     if (dropped.cutoutImage && dropped.cutoutImage !== dropped.rawImage) {
       dropped.cutoutImage.width = 0;
       dropped.cutoutImage.height = 0;
@@ -357,9 +403,55 @@ export async function addOwnPicture(file: File, meta?: OwnPictureMeta): Promise<
     lastCutoutNotice: null,
     lastCutoutReason: 'ok',
     session: null,
+    brushOps: [],
+    brushOn: false,
+    applyBrushOps: null,
   };
   pushOwnEntry(picture);
   return picture;
+}
+
+/**
+ * Opens the full-screen brush/lasso refinement editor for a customer picture.
+ * Lazily imports `bg-brush-editor.ts` on first use and caches `applyBrushOps` on the entry.
+ */
+export async function editOwnPictureBrush(
+  code: string,
+  onDone?: (own: OwnPicture) => void,
+): Promise<(() => void) | null> {
+  if (!findOwnEntry(code)) return null;
+  closeActiveBrushEditor();
+  const seq = ++brushOpenSeq;
+  const mod = await import('./bg-brush-editor');
+  if (seq !== brushOpenSeq) return null;
+  const entry = findOwnEntry(code);
+  if (!entry) return null;
+  entry.applyBrushOps = mod.applyBrushOps;
+  const base = entry.bgRemoved && entry.cutoutImage ? entry.cutoutImage : entry.rawImage;
+
+  const close = mod.openBrushEditor({
+    base,
+    raw: entry.rawImage,
+    ops: entry.brushOps,
+    onClose(ops, changed) {
+      if (activeBrushClose === close) activeBrushClose = null;
+      const live = findOwnEntry(code);
+      if (!live) return;
+      const shouldApply = changed || (!live.brushOn && hasEffectiveBrushOps(ops));
+      if (!shouldApply) return;
+      live.brushOps = ops;
+      live.brushOn = true;
+      const curBase = live.bgRemoved && live.cutoutImage ? live.cutoutImage : live.rawImage;
+      const baseThumb = live.bgRemoved && live.cutoutImage ? live.cutoutThumb || live.rawThumb : live.rawThumb;
+      const next = mod.applyBrushOps(curBase, live.rawImage, ops);
+      live.image = next;
+      live.thumb = next === curBase ? baseThumb : renderThumbFromCanvas(next, false).thumb;
+      notifyOwnListeners('thumb', live);
+      onDone?.(live);
+    },
+  });
+  activeBrushClose = close;
+  return close;
 }
 
 /**
@@ -376,6 +468,8 @@ export async function removeOwnPictureBg(
     return { ok: false, picture: null, reason: 'error', notice: bgNoticeForReason('error') };
   }
   if (entry.alreadyTransparent) {
+    applyEntryBrush(entry, entry.rawImage, entry.rawThumb);
+    notifyOwnListeners('thumb', entry);
     return { ok: true, picture: entry, alreadyTransparent: true, reason: 'already_transparent', notice: null };
   }
   const nextThreshold =
@@ -385,11 +479,10 @@ export async function removeOwnPictureBg(
 
   // Instant re-apply if the customer clicked "Ảnh gốc" then clicked "Tách nền" again at the same strength
   if (threshold === undefined && !entry.bgRemoved && entry.cutoutImage && entry.bgThreshold === nextThreshold) {
-    entry.image = entry.cutoutImage;
-    entry.thumb = entry.cutoutThumb || entry.rawThumb;
     entry.bgRemoved = true;
     entry.bgComplex = entry.lastCutoutComplex;
     entry.bgNotice = entry.lastCutoutNotice;
+    applyEntryBrush(entry, entry.cutoutImage, entry.cutoutThumb || entry.rawThumb);
     notifyOwnListeners('thumb', entry);
     return { ok: true, picture: entry, reason: entry.lastCutoutReason, notice: entry.bgNotice };
   }
@@ -416,8 +509,7 @@ export async function removeOwnPictureBg(
       entry.bgRemoved = false;
       entry.bgComplex = false;
       entry.bgNotice = null;
-      entry.image = entry.rawImage;
-      entry.thumb = entry.rawThumb;
+      applyEntryBrush(entry, entry.rawImage, entry.rawThumb);
       notifyOwnListeners('thumb', entry);
       return { ok: true, picture: entry, alreadyTransparent: true, reason: 'already_transparent', notice: null };
     }
@@ -430,8 +522,6 @@ export async function removeOwnPictureBg(
     const notice = bgNoticeForReason(res.reason);
     entry.cutoutImage = res.canvas;
     entry.cutoutThumb = cutoutThumb;
-    entry.image = res.canvas;
-    entry.thumb = cutoutThumb;
     entry.bgRemoved = true;
     entry.bgThreshold = res.nguong;
     entry.bgComplex = res.reason === 'complex_background';
@@ -439,6 +529,7 @@ export async function removeOwnPictureBg(
     entry.lastCutoutComplex = entry.bgComplex;
     entry.lastCutoutNotice = notice;
     entry.lastCutoutReason = res.reason;
+    applyEntryBrush(entry, res.canvas, cutoutThumb);
     notifyOwnListeners('thumb', entry);
     return { ok: true, picture: entry, reason: res.reason, notice };
   } catch {
@@ -448,13 +539,14 @@ export async function removeOwnPictureBg(
   }
 }
 
-/** Restores the untouched original canvas immediately without recomputing. */
+/** Restores the untouched original canvas immediately without recomputing (keeps brushOps for re-apply). */
 export function restoreOwnPictureOriginal(code: string): OwnPicture | null {
   const entry = findOwnEntry(code);
   if (!entry) return null;
   entry.image = entry.rawImage;
   entry.thumb = entry.rawThumb;
   entry.bgRemoved = false;
+  entry.brushOn = false;
   entry.bgComplex = false;
   entry.bgNotice = null;
   notifyOwnListeners('thumb', entry);
@@ -480,10 +572,12 @@ export function stageOwnForStudio(code: string): boolean {
   stagedStudioOwnCode = entry.code;
 
   try {
-    const preserveAlpha = entry.bgRemoved || entry.alreadyTransparent;
+    const brushed = isBrushApplied(entry);
+    const preserveAlpha = entry.bgRemoved || entry.alreadyTransparent || brushed;
+    const stagedAlreadyTransparent = entry.alreadyTransparent || (brushed && !entry.bgRemoved);
     const base: Omit<StagedOwnPayload, 'imageDataUrl' | 'rawDataUrl'> = {
       title: entry.title,
-      alreadyTransparent: entry.alreadyTransparent,
+      alreadyTransparent: stagedAlreadyTransparent,
       bgRemoved: entry.bgRemoved,
       bgThreshold: entry.bgThreshold,
       bgComplex: entry.bgComplex,
@@ -501,7 +595,7 @@ export function stageOwnForStudio(code: string): boolean {
           OWN_STUDIO_HANDOFF_KEY,
           JSON.stringify({
             ...base,
-            alreadyTransparent: entry.bgRemoved ? true : entry.alreadyTransparent,
+            alreadyTransparent: entry.bgRemoved ? true : stagedAlreadyTransparent,
             bgRemoved: false,
             imageDataUrl,
           }),
@@ -512,7 +606,7 @@ export function stageOwnForStudio(code: string): boolean {
           OWN_STUDIO_HANDOFF_KEY,
           JSON.stringify({
             ...base,
-            alreadyTransparent: entry.bgRemoved ? true : entry.alreadyTransparent,
+            alreadyTransparent: entry.bgRemoved ? true : stagedAlreadyTransparent,
             bgRemoved: false,
             imageDataUrl: smaller,
           }),
@@ -600,6 +694,9 @@ export async function consumeStagedOwnForStudio(): Promise<OwnPicture | null> {
       lastCutoutNotice: notice,
       lastCutoutReason: bgComplex ? 'complex_background' : 'ok',
       session: null,
+      brushOps: [],
+      brushOn: false,
+      applyBrushOps: null,
     };
     pushOwnEntry(entry);
     return entry;
@@ -796,14 +893,16 @@ export function mountOwnBgRemovalBar(options: {
   const idleCutHtml = bilingualHtml('✂️ Tách nền', '✂️ Remove bg');
   const busyCutHtml = bilingualHtml('⏳ Đang tách…', '⏳ Removing…');
   const origHtml = bilingualHtml('↺ Ảnh gốc', '↺ Original');
+  const brushHtml = bilingualHtml('🖌️ Sửa bằng bút (xóa / giữ lại)', '🖌️ Brush refine (erase / keep)');
   const sliderLabelHtml = bilingualHtml('Độ mạnh tách nền', 'Cutout strength');
 
   container.innerHTML = `
     <div class="space-y-2 rounded-xl border border-rule bg-paper/90 p-2.5">
-      <div class="flex flex-wrap items-center gap-2">
+      <div data-bg-main-row class="flex flex-wrap items-center gap-2">
         <button type="button" data-bg-cut class="cps-btn min-h-11 flex-1 justify-center px-3 py-2 text-xs font-semibold" title="Tách nền trắng, một màu hoặc nền tối ngay trên máy / Remove solid or dark background on your device"></button>
         <button type="button" data-bg-orig class="cps-btn hidden min-h-11 flex-1 justify-center px-3 py-2 text-xs font-semibold"></button>
       </div>
+      <button type="button" data-bg-brush class="cps-btn min-h-11 w-full justify-center px-3 py-2 text-xs font-semibold" title="Xóa vùng thừa hoặc giữ lại chi tiết bằng bút / Erase or restore details with brush"></button>
       <div data-bg-slider-wrap class="hidden">
         <label class="block text-xs font-medium" title="Nhấp đúp để trả về mặc định (${OWN_BG_DEFAULT_THRESHOLD}) / Double-click to reset (${OWN_BG_DEFAULT_THRESHOLD})">
           <span class="flex items-center justify-between gap-2">
@@ -817,8 +916,10 @@ export function mountOwnBgRemovalBar(options: {
       <p data-bg-note role="status" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-xs leading-snug text-ink"></p>
     </div>`;
 
+  const mainRow = container.querySelector<HTMLElement>('[data-bg-main-row]')!;
   const cutBtn = container.querySelector<HTMLButtonElement>('[data-bg-cut]')!;
   const origBtn = container.querySelector<HTMLButtonElement>('[data-bg-orig]')!;
+  const brushBtn = container.querySelector<HTMLButtonElement>('[data-bg-brush]')!;
   const sliderWrap = container.querySelector<HTMLElement>('[data-bg-slider-wrap]')!;
   const sliderLabel = container.querySelector<HTMLElement>('[data-bg-slider-label]')!;
   const rangeInput = container.querySelector<HTMLInputElement>('[data-bg-range]')!;
@@ -827,6 +928,7 @@ export function mountOwnBgRemovalBar(options: {
 
   cutBtn.innerHTML = idleCutHtml;
   origBtn.innerHTML = origHtml;
+  brushBtn.innerHTML = brushHtml;
   sliderLabel.innerHTML = sliderLabelHtml;
 
   let currentCode: string | null = null;
@@ -848,11 +950,18 @@ export function mountOwnBgRemovalBar(options: {
 
   function sync() {
     const own = currentCode ? library.getOwn(currentCode) : undefined;
-    const show = !disposed && options.isEnabled() && Boolean(own) && !own!.alreadyTransparent;
+    const show = !disposed && options.isEnabled() && Boolean(own);
     container.classList.toggle('hidden', !show);
     if (!show || !own) return;
 
+    const entry = currentCode ? findOwnEntry(currentCode) : undefined;
     const activeCutout = own.bgRemoved;
+    const brushActive = Boolean(entry && isBrushApplied(entry));
+    const showCut = !own.alreadyTransparent;
+    const showOrig = activeCutout || brushActive || busy;
+
+    mainRow.classList.toggle('hidden', !showCut && !showOrig);
+    cutBtn.classList.toggle('hidden', !showCut);
     cutBtn.classList.toggle('is-active', activeCutout);
     cutBtn.setAttribute('aria-pressed', String(activeCutout));
     cutBtn.setAttribute('aria-busy', String(busy));
@@ -860,15 +969,19 @@ export function mountOwnBgRemovalBar(options: {
     const nextCutHtml = busy ? busyCutHtml : idleCutHtml;
     if (cutBtn.innerHTML !== nextCutHtml) cutBtn.innerHTML = nextCutHtml;
 
-    origBtn.classList.toggle('hidden', !activeCutout && !busy);
-    sliderWrap.classList.toggle('hidden', !activeCutout);
-    if (activeCutout && !debounceTimer && !busy) {
+    origBtn.classList.toggle('hidden', !showOrig);
+    brushBtn.disabled = busy;
+    brushBtn.classList.toggle('is-active', brushActive);
+    brushBtn.setAttribute('aria-pressed', String(brushActive));
+
+    sliderWrap.classList.toggle('hidden', !showCut || !activeCutout);
+    if (showCut && activeCutout && !debounceTimer && !busy) {
       const val = String(own.bgThreshold);
       if (rangeInput.value !== val) rangeInput.value = val;
       outEl.textContent = val;
     }
 
-    if (own.bgNotice) {
+    if (own.bgNotice && showCut) {
       const html = `ℹ️ ${bilingualHtml(own.bgNotice.vi, own.bgNotice.en)}`;
       if (noteEl.innerHTML !== html) noteEl.innerHTML = html;
       noteEl.classList.remove('hidden');
@@ -924,6 +1037,17 @@ export function mountOwnBgRemovalBar(options: {
     sync();
   });
 
+  brushBtn.addEventListener('click', () => {
+    if (!currentCode || busy || !options.isEnabled()) return;
+    const code = currentCode;
+    if (options.track !== false) trackHabit('studio_pick', 'own-bg-brush', 'Sửa tách nền bằng bút');
+    void editOwnPictureBrush(code, (updated) => {
+      if (disposed || code !== currentCode) return;
+      options.onUpdated(updated);
+      sync();
+    });
+  });
+
   rangeInput.addEventListener('input', () => {
     const val = Number(rangeInput.value);
     outEl.textContent = String(val);
@@ -962,6 +1086,7 @@ export function mountOwnBgRemovalBar(options: {
         return;
       }
       cancelPending();
+      closeActiveBrushEditor();
       currentCode = code;
       lastStartedThreshold = null;
       const own = currentCode ? library.getOwn(currentCode) : undefined;
@@ -974,6 +1099,7 @@ export function mountOwnBgRemovalBar(options: {
     dispose() {
       disposed = true;
       cancelPending();
+      closeActiveBrushEditor();
       container.classList.add('hidden');
       container.replaceChildren();
     },

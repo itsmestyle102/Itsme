@@ -693,7 +693,8 @@ const sliders = [
     updateBackLinks();
 
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape' || ev.isComposing) return;
+      // The brush editor handles its own ESC; leaving the page here would lose the design.
+      if (ev.key !== 'Escape' || ev.isComposing || document.querySelector('dialog[data-bbe]')) return;
       const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal', 'itsme-booking-drawer', SIZE_PRICE_MODAL_ID];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
       if (textEditor?.isOpen()) {
