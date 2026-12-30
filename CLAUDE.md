@@ -1,5 +1,6 @@
 # ITSME Website Repo — Claude Code Rules (`cwd = Itsme/`, Parent `../CLAUDE.md` Also Applies)
 
+- **All permissions already granted (owner decision 2026-12-30):** never ask or wait for approval to build, commit, push or deploy planned work. Ship it, one bare command per call, then report. Ask only for a password, link, key or sign-in.
 - **Zero-Waste 3-Host Routing (`CODE-MAP.md` + `FRONTEND-MAP.md` + `../Google-Apps-Script/GAS_MAP.md`):**
   + **Paths from `Itsme/`:** Web files start at **`src/...`** (NEVER `Itsme/src/...`!); parent dirs use `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/`. `package.json` has Astro 7 + Tailwind 4 + TS only (no Playwright/Puppeteer/`@cloudflare/workers-types` — never `ls`/`read` `node_modules/`).
   + **Web UI / 2D-3D-AR / `/admin` & `/ql` UI / Pages Functions:** Read `CODE-MAP.md` first; for exact Tab/Modal/Function line numbers in the 4 giant `.astro` files or `src/config/site.ts`, read/Grep **`FRONTEND-MAP.md`** (same folder, 18 KB, 100% exact lines) → `Read` with `offset` + `limit <= 350`. **SKIP** `../Google-Apps-Script/`, `../Cloudflare-CDN/`, `../Upload-Tools/`.
