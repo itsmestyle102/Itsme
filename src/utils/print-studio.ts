@@ -17,6 +17,7 @@ import { loadImageWithCorsFailover } from './cdn-failover';
 import { getPrintImageCandidates } from './prints';
 import { formatVietnameseInlineHtml } from './readable-copy';
 import { sanitizePriceTable } from './studio-size-price';
+import { designerToken } from './staff-print-save';
 import type { StorageRuntimeConfig } from './url';
 
 export const STUDIO_PATH = '/tu-thiet-ke';
@@ -98,9 +99,10 @@ export function fabricPalette(liveConfig: any): ShirtColorOption[] {
   return colors.length ? colors : DEFAULT_SHIRT_COLORS;
 }
 
-/** The owner tests the hidden studio: logged in to /admin on this browser, or ?previewStudio=1 in the address. */
+/** The owner or staff tests the hidden studio: logged in to /admin or /ql on this browser, or ?previewStudio=1 in the address. */
 export function isStudioPreview(): boolean {
   if (new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1') return true;
+  if (designerToken()) return true;
   try {
     return Boolean(localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY));
   } catch {

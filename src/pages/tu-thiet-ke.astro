@@ -318,7 +318,7 @@ const sliders = [
             class="min-h-10 min-w-0 flex-[1_1_8rem] cursor-pointer rounded-xl border border-rule bg-paper px-2 text-base text-ink focus:border-accent focus:outline-none lg:text-sm"
           ></select>
         </div>
-        <div class="mt-2 flex flex-wrap gap-2">
+        <div id="cps-print-tools" class="mt-2 flex flex-wrap gap-2">
           <button
             id="cps-text-btn"
             type="button"
@@ -563,6 +563,7 @@ const sliders = [
     SIZE_PRICE_MODAL_ID,
   } from '../utils/studio-size-price';
   import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
+  import { mountStaffSave, renderDesign4K, type StaffPrintLayer } from '../utils/staff-print-save';
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { withKolTag } from '../utils/zalo-message';
@@ -693,8 +694,15 @@ const sliders = [
     updateBackLinks();
 
     const onKeyDown = (ev: KeyboardEvent) => {
-      // The brush editor handles its own ESC; leaving the page here would lose the design.
-      if (ev.key !== 'Escape' || ev.isComposing || document.querySelector('dialog[data-bbe]')) return;
+      // The brush editor and staff 4K save dialog handle their own ESC; leaving the page here would lose the design.
+      if (
+        ev.key !== 'Escape' ||
+        ev.isComposing ||
+        document.querySelector('dialog[data-bbe]') ||
+        document.querySelector('[data-staff-save-modal]')
+      ) {
+        return;
+      }
       const popups = ['lucky-modal', 'itsme-survey-modal', 'wishlist-modal', 'itsme-booking-drawer', SIZE_PRICE_MODAL_ID];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
       if (textEditor?.isOpen()) {
@@ -1150,7 +1158,7 @@ const sliders = [
     /** A local picture handed off from /kho-hinh-in-2d (?own=1), stays strictly on the customer's device */
     async function placePendingOwn() {
       if (!pendingOwn || pendingOwnLoading || root.dataset.stage !== 'ready') return;
-      const allowed = cfg.allowCustomerUploadPreview || isPreviewParam;
+      const allowed = cfg.allowCustomerUploadPreview || isPreviewParam || isStudioPreview();
       if (!allowed) {
         if (Boolean(liveConfig()?.fetchedAt) || settingsWaitOver) {
           pendingOwn = false;
@@ -1292,7 +1300,7 @@ const sliders = [
     const bgBar = mountOwnBgRemovalBar({
       container: $('cps-bg-bar'),
       library,
-      isEnabled: () => (cfg.allowCustomerUploadPreview || isPreviewParam) && isCustomerBgRemoveEnabled(cfg),
+      isEnabled: () => (cfg.allowCustomerUploadPreview || isPreviewParam || isStudioPreview()) && isCustomerBgRemoveEnabled(cfg),
       onUpdated(own) {
         if (!engine) return;
         let touched = false;
@@ -1420,6 +1428,92 @@ const sliders = [
 
     $('cps-text-btn').addEventListener('click', () => void openNewTextEditor());
     $('cps-ai-btn').addEventListener('click', () => void openAiPanel());
+
+    mountStaffSave($('cps-print-tools'), async () => {
+      if (!engine || root.dataset.stage !== 'ready') {
+        say('Áo 3D đang mở, bạn chờ một chút rồi lưu hình in nhé!', 'The 3D garment is still opening, please wait a moment!');
+        return null;
+      }
+      let layers = engine.printsOn(zone);
+      if (!layers.length) {
+        for (const area of GARMENT_AREAS) {
+          const found = engine.printsOn(area);
+          if (found.length) {
+            layers = found;
+            break;
+          }
+        }
+      }
+      if (!layers.length) {
+        say('Chưa có hình in nào trên áo — bạn chọn hình hoặc thêm chữ trước rồi lưu 4K nhé!', 'No print on the garment yet — add a print or text first!');
+        return null;
+      }
+
+      const tempCanvases: HTMLCanvasElement[] = [];
+      try {
+        const hasText = layers.some((l) => textLayers.has(l.asset.code));
+        const composer = hasText ? await loadTextComposer() : null;
+        const resolvedImages: Array<HTMLImageElement | HTMLCanvasElement> = [];
+        for (const layer of layers) {
+          const textRec = textLayers.get(layer.asset.code);
+          if (textRec && composer) {
+            const composed = await composer.composeTextPrint(textRec.spec, { maxSize: 4096 });
+            tempCanvases.push(composed.canvas);
+            resolvedImages.push(composed.canvas);
+          } else {
+            resolvedImages.push(layer.asset.image);
+          }
+        }
+
+        if (layers.length === 1) {
+          return renderDesign4K([
+            {
+              image: resolvedImages[0],
+              x: 0,
+              y: 0,
+              width: Math.max(0.01, layers[0].width || 0.25),
+              rotationDeg: 0,
+              opacity: layers[0].opacity ?? 1,
+            },
+          ]);
+        }
+
+        type V3 = [number, number, number];
+        const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const cross3 = (a: V3, b: V3): V3 => [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          a[0] * b[1] - a[1] * b[0],
+        ];
+        const unit3 = (v: V3): V3 => {
+          const len = Math.hypot(v[0], v[1], v[2]) || 1;
+          return [v[0] / len, v[1] / len, v[2] / len];
+        };
+
+        const p0 = layers[0].point;
+        const up = unit3(layers[0].up);
+        const normal = unit3(layers[0].normal);
+        const right = unit3(cross3(up, normal));
+
+        const flattened: StaffPrintLayer[] = layers.map((layer, idx) => {
+          const diff: V3 = [layer.point[0] - p0[0], layer.point[1] - p0[1], layer.point[2] - p0[2]];
+          return {
+            image: resolvedImages[idx],
+            x: dot3(diff, right),
+            y: dot3(diff, up),
+            width: Math.max(0.01, layer.width || 0.25),
+            rotationDeg: layer.rotationDeg || 0,
+            opacity: layer.opacity ?? 1,
+          };
+        });
+        return renderDesign4K(flattened);
+      } finally {
+        for (const c of tempCanvases) {
+          c.width = 0;
+          c.height = 0;
+        }
+      }
+    });
     $('cps-edit-text-btn').addEventListener('click', () => {
       const sel = engine?.getSelected();
       if (sel && isTextCode(sel.asset.code)) void openEditTextEditor(sel.asset.code);
@@ -2105,7 +2199,7 @@ const sliders = [
         currentCatalogCodes = mergedPrints.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
         library.setPrints(mergedPrints);
         applyStudioCopy(root, cfg);
-        $('cps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
+        $('cps-upload').classList.toggle('hidden', !(cfg.allowCustomerUploadPreview || isStudioPreview()));
         const textAllowed = isCustomerTextPrintEnabled(cfg);
         $('cps-text-btn').classList.toggle('hidden', !textAllowed);
         if (!textAllowed && textEditor?.isOpen()) textEditor.close();

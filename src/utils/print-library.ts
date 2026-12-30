@@ -14,12 +14,15 @@ import { getPrintImageCandidates, normalizePrintCode, type PrintLibraryItem } fr
 import { smartSearch, type SearchDoc } from './smart-search';
 import { loadVisualIndex } from './search-index';
 import { correctSearch, flushSearch, trackHabit, trackSearch } from './track';
+import { designerToken } from './staff-print-save';
 import { providerOfUrl, type StorageRuntimeConfig } from './url';
 
 const OWN_CODE = 'OWN';
 const TILE_WIDTH = 360;
 const OWN_MAX_SIDE = 1200;
+const OWN_STAFF_MAX_SIDE = 4096;
 const OWN_THUMB_SIDE = 240;
+const ownMaxSide = () => (designerToken() ? OWN_STAFF_MAX_SIDE : OWN_MAX_SIDE);
 const OWN_MAX_ITEMS = 12;
 const OWN_STUDIO_HANDOFF_KEY = 'itsme-own-studio-handoff-v1';
 const OWN_STUDIO_HANDOFF_TTL_MS = 30 * 60 * 1000;
@@ -380,7 +383,7 @@ function cleanOwnAiPrompt(raw?: string): string | undefined {
 
 /** Decodes a local picture from the customer's device and stores it only in browser memory. */
 export async function addOwnPicture(file: File, meta?: OwnPictureMeta): Promise<OwnPicture> {
-  const rawImage = await decodeOwnFile(file, OWN_MAX_SIDE);
+  const rawImage = await decodeOwnFile(file, ownMaxSide());
   const checkAlpha = !/^image\/jpe?g$/i.test(file.type || '');
   const { thumb: rawThumb, alreadyTransparent } = renderThumbFromCanvas(rawImage, checkAlpha);
   const aiPrompt = cleanOwnAiPrompt(meta?.aiPrompt);
@@ -493,7 +496,7 @@ export async function removeOwnPictureBg(
       return { ok: false, picture: entry, aborted: true, reason: 'aborted', notice: null };
     }
     entry.session ??= createBgRemovalSession(entry.rawImage, {
-      maxSide: OWN_MAX_SIDE,
+      maxSide: ownMaxSide(),
       fillEnclosedHoles: false,
       preserveTransparent: true,
     });

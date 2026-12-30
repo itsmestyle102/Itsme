@@ -65,7 +65,7 @@ const sliders = [
       <span set:html={t('Kho hình in ấn', 'Print library')} />
       <span id="dps-count" class="font-normal"></span>
     </p>
-    <div class="flex flex-wrap gap-2">
+    <div id="dps-print-tools" class="flex flex-wrap gap-2">
       <input
         id="dps-search"
         type="search"
@@ -324,6 +324,7 @@ const sliders = [
   import { trackHabit } from '../utils/track';
   import { mergePrintsWithLiveOverrides, normalizePrintCode, type PrintLibraryItem } from '../utils/prints';
   import { hexToRgb, rgbToLab } from '../utils/shirt-recolor-engine';
+  import { mountStaffSave, renderDesign4K } from '../utils/staff-print-save';
   import type { ComposedTextPrint, TextPrintEditorHandle, TextPrintSpec } from '../utils/text-print-composer';
 
   type Spot = 'center' | 'left-chest';
@@ -675,7 +676,7 @@ const sliders = [
     const bgBar = mountOwnBgRemovalBar({
       container: $('dps-bg-bar'),
       library,
-      isEnabled: () => cfg.allowCustomerUploadPreview && isCustomerBgRemoveEnabled(cfg),
+      isEnabled: () => (cfg.allowCustomerUploadPreview || isStudioPreview()) && isCustomerBgRemoveEnabled(cfg),
       onUpdated(own) {
         if (!print || print.code !== own.code) return;
         print = { code: own.code, title: own.title, image: own.image, aiPrompt: own.aiPrompt };
@@ -1179,6 +1180,29 @@ const sliders = [
 
     $('dps-text-btn').addEventListener('click', () => void openNewOrActiveTextEditor());
     $('dps-ai-btn').addEventListener('click', () => void openAiPanel());
+
+    mountStaffSave($('dps-print-tools'), async () => {
+      if (!print) {
+        say('Chưa có hình in nào được chọn — bạn chọn hình hoặc thêm chữ trước rồi lưu 4K nhé!', 'No print selected yet — pick a print or add text first!');
+        return null;
+      }
+      let tempCanvas: HTMLCanvasElement | null = null;
+      try {
+        let img: HTMLImageElement | HTMLCanvasElement = print.image;
+        if (isTextPrint(print)) {
+          const mod = await loadTextComposer();
+          const composed = await mod.composeTextPrint(print.textSpec, { maxSize: 4096 });
+          tempCanvas = composed.canvas;
+          img = composed.canvas;
+        }
+        return renderDesign4K([{ image: img, x: 0, y: 0, width: 1, rotationDeg: 0, opacity: 1 }]);
+      } finally {
+        if (tempCanvas) {
+          tempCanvas.width = 0;
+          tempCanvas.height = 0;
+        }
+      }
+    });
     $('dps-edit-text').addEventListener('click', () => {
       if (isTextPrint(print)) void openEditTextEditor(print);
     });
@@ -1278,7 +1302,7 @@ const sliders = [
     zoomTrigger.addEventListener('pointercancel', endDrag);
 
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape' || ev.isComposing) return;
+      if (ev.key !== 'Escape' || ev.isComposing || document.querySelector('[data-staff-save-modal]')) return;
       const popups = ['studio-3d-modal', 'wishlist-modal', 'lucky-modal', 'itsme-survey-modal', 'itsme-booking-drawer'];
       if (popups.some((id) => document.getElementById(id)?.classList.contains('hidden') === false)) return;
       if (textEditor?.isOpen()) {
@@ -1589,7 +1613,7 @@ const sliders = [
       shownSettings = settings;
       applyStudioCopy(openBtn, cfg);
       $('dps-colors').classList.toggle('hidden', live?.studio?.colorChangerEnabled === false);
-      $('dps-upload').classList.toggle('hidden', !cfg.allowCustomerUploadPreview);
+      $('dps-upload').classList.toggle('hidden', !(cfg.allowCustomerUploadPreview || isStudioPreview()));
       if (!print) placement.blendStrength = cfg.realisticBlendStrength;
       const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
       library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live }));

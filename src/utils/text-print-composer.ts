@@ -116,7 +116,7 @@ export interface FontLoadResult {
 }
 
 export interface ComposeTextPrintOptions {
-  /** Maximum canvas side in pixels (default 1600, clamped 256..2048) */
+  /** Maximum canvas side in pixels (default 1600, clamped 256..4096) */
   maxSize?: number;
   /** Skip waiting for Google Font download (default false) */
   skipFontLoad?: boolean;
@@ -151,7 +151,7 @@ export interface DescribeTextOptions {
 
 export const TEXT_PRINT_CANVAS_SIZE = 1600;
 export const TEXT_PRINT_MIN_CANVAS_SIZE = 256;
-export const TEXT_PRINT_MAX_CANVAS_SIZE = 2048;
+export const TEXT_PRINT_MAX_CANVAS_SIZE = 4096;
 export const TEXT_PRINT_MAX_LENGTH = 140;
 export const TEXT_PRINT_MAX_LINES = 6;
 export const TEXT_PRINT_MIN_CURVE = -100;
@@ -1632,22 +1632,26 @@ export async function composeTextPrintCanvas(
   }
 
   try {
+    const isHiRes = maxSize > 2048;
+    const maxFontSize = isHiRes ? Math.max(MAX_FONT_SIZE, Math.round(maxSize * 0.95)) : MAX_FONT_SIZE;
+    const maxPad = isHiRes ? Math.round((40 * maxSize) / 1600) : 40;
+
     // Phase 1: measure at reference size (including effect pad so glows/3D/stickers fit cleanly)
     const refLayout = computeTextLayout(sctx, spec, font, mixFont, REF_FONT_SIZE);
     const refPad = REF_FONT_SIZE * effectPadRatio;
     const refW = Math.max(1, refLayout.boxMaxX - refLayout.boxMinX + refPad * 2);
     const refH = Math.max(1, refLayout.boxMaxY - refLayout.boxMinY + refPad * 2);
-    const targetPad = Math.round(clamp(maxSize * 0.025, 16, 40));
+    const targetPad = Math.round(clamp(maxSize * 0.025, 16, maxPad));
     const usable = Math.max(64, maxSize - targetPad * 2);
 
-    let fontSize = clamp((REF_FONT_SIZE * usable) / Math.max(refW, refH), MIN_FONT_SIZE, MAX_FONT_SIZE);
+    let fontSize = clamp((REF_FONT_SIZE * usable) / Math.max(refW, refH), MIN_FONT_SIZE, maxFontSize);
     let layout = computeTextLayout(sctx, spec, font, mixFont, fontSize);
     let effPadPx = fontSize * effectPadRatio;
     let boxW = Math.max(1, layout.boxMaxX - layout.boxMinX + effPadPx * 2);
     let boxH = Math.max(1, layout.boxMaxY - layout.boxMinY + effPadPx * 2);
 
     if (Math.max(boxW, boxH) > usable * 1.03 && fontSize > MIN_FONT_SIZE) {
-      fontSize = clamp((fontSize * usable) / Math.max(boxW, boxH), MIN_FONT_SIZE, MAX_FONT_SIZE);
+      fontSize = clamp((fontSize * usable) / Math.max(boxW, boxH), MIN_FONT_SIZE, maxFontSize);
       layout = computeTextLayout(sctx, spec, font, mixFont, fontSize);
       effPadPx = fontSize * effectPadRatio;
       boxW = Math.max(1, layout.boxMaxX - layout.boxMinX + effPadPx * 2);
@@ -1655,88 +1659,119 @@ export async function composeTextPrintCanvas(
     }
 
     // Phase 2: draw onto generously padded scratch canvas so swashes, accents, and glows never clip
-    const scratchLimit = Math.max(MAX_SCRATCH_DIM, maxSize + 400);
-    const wantedSafety = Math.ceil(Math.max(fontSize * 0.65, layout.outlinePx * 2.5, effPadPx * 1.45, 48));
-    const rawBoxW = Math.max(1, layout.boxMaxX - layout.boxMinX);
-    const rawBoxH = Math.max(1, layout.boxMaxY - layout.boxMinY);
-    const maxSafetyX = Math.max(16, Math.floor((scratchLimit - rawBoxW) / 2));
-    const maxSafetyY = Math.max(16, Math.floor((scratchLimit - rawBoxH) / 2));
-    const safetyX = Math.min(wantedSafety, maxSafetyX);
-    const safetyY = Math.min(wantedSafety, maxSafetyY);
+    const scratchLimit = isHiRes
+      ? Math.max(MAX_SCRATCH_DIM, Math.round(maxSize * 1.35))
+      : Math.max(MAX_SCRATCH_DIM, maxSize + 400);
 
-    const scratchW = Math.min(scratchLimit, Math.max(32, Math.ceil(rawBoxW + safetyX * 2)));
-    const scratchH = Math.min(scratchLimit, Math.max(32, Math.ceil(rawBoxH + safetyY * 2)));
-    scratch.width = scratchW;
-    scratch.height = scratchH;
+    const drawPass = (passLayout: TextLayout, passEffPadPx: number) => {
+      const wantedSafety = Math.ceil(Math.max(passLayout.fontSize * 0.65, passLayout.outlinePx * 2.5, passEffPadPx * 1.45, 48));
+      const rawBoxW = Math.max(1, passLayout.boxMaxX - passLayout.boxMinX);
+      const rawBoxH = Math.max(1, passLayout.boxMaxY - passLayout.boxMinY);
+      const maxSafetyX = Math.max(16, Math.floor((scratchLimit - rawBoxW) / 2));
+      const maxSafetyY = Math.max(16, Math.floor((scratchLimit - rawBoxH) / 2));
+      const safetyX = Math.min(wantedSafety, maxSafetyX);
+      const safetyY = Math.min(wantedSafety, maxSafetyY);
 
-    sctx.clearRect(0, 0, scratchW, scratchH);
-    sctx.font = getFontCssString(font, layout.fontSize);
-    sctx.lineJoin = 'round';
-    sctx.lineCap = 'round';
-    sctx.miterLimit = 2;
+      const scratchW = Math.min(scratchLimit, Math.max(32, Math.ceil(rawBoxW + safetyX * 2)));
+      const scratchH = Math.min(scratchLimit, Math.max(32, Math.ceil(rawBoxH + safetyY * 2)));
+      scratch.width = scratchW;
+      scratch.height = scratchH;
 
-    const offsetX = (scratchW - rawBoxW) / 2 - layout.boxMinX;
-    const offsetY = (scratchH - rawBoxH) / 2 - layout.boxMinY;
+      sctx.clearRect(0, 0, scratchW, scratchH);
+      sctx.font = getFontCssString(font, passLayout.fontSize);
+      sctx.lineJoin = 'round';
+      sctx.lineCap = 'round';
+      sctx.miterLimit = 2;
 
-    const drawAll = (targetCtx: CanvasRenderingContext2D, mode: 'fill' | 'stroke', colorAt?: TextEffectColorAt) => {
-      targetCtx.lineJoin = 'round';
-      targetCtx.lineCap = 'round';
-      targetCtx.miterLimit = 2;
-      if (layout.kind === 'straight') drawStraightPass(targetCtx, layout, spec.align, mode, colorAt);
-      else if (layout.kind === 'curved') drawCurvedPass(targetCtx, layout, mode, colorAt);
-      else drawStackPass(targetCtx, layout, spec.align, mode, colorAt);
+      const offsetX = (scratchW - rawBoxW) / 2 - passLayout.boxMinX;
+      const offsetY = (scratchH - rawBoxH) / 2 - passLayout.boxMinY;
+
+      const drawAll = (targetCtx: CanvasRenderingContext2D, mode: 'fill' | 'stroke', colorAt?: TextEffectColorAt) => {
+        targetCtx.lineJoin = 'round';
+        targetCtx.lineCap = 'round';
+        targetCtx.miterLimit = 2;
+        if (passLayout.kind === 'straight') drawStraightPass(targetCtx, passLayout, spec.align, mode, colorAt);
+        else if (passLayout.kind === 'curved') drawCurvedPass(targetCtx, passLayout, mode, colorAt);
+        else drawStackPass(targetCtx, passLayout, spec.align, mode, colorAt);
+      };
+
+      sctx.save();
+      sctx.translate(offsetX, offsetY);
+
+      if (effectDef) {
+        const inkBounds = {
+          minX: passLayout.boxMinX + passLayout.outlinePx,
+          minY: passLayout.boxMinY + passLayout.outlinePx,
+          maxX: Math.max(passLayout.boxMinX + passLayout.outlinePx + 1, passLayout.boxMaxX - passLayout.outlinePx),
+          maxY: Math.max(passLayout.boxMinY + passLayout.outlinePx + 1, passLayout.boxMaxY - passLayout.outlinePx),
+        };
+        renderTextEffect(effectDef.id, {
+          ctx: sctx,
+          scratchWidth: scratchW,
+          scratchHeight: scratchH,
+          offsetX,
+          offsetY,
+          bounds: inkBounds,
+          fontSize: passLayout.fontSize,
+          color: spec.color,
+          outlineColor: spec.outlineColor,
+          outlinePx: passLayout.outlinePx,
+          draw: drawAll,
+        });
+      } else {
+        if (spec.outlineColor && passLayout.outlinePx > 0) {
+          sctx.strokeStyle = spec.outlineColor;
+          sctx.lineWidth = passLayout.outlinePx * 2;
+          drawAll(sctx, 'stroke');
+        }
+        sctx.fillStyle = spec.color;
+        drawAll(sctx, 'fill');
+      }
+
+      sctx.restore();
+
+      const bounds = scanAlphaBounds(sctx, scratchW, scratchH);
+      const inkMinX = bounds ? bounds.minX : Math.max(0, Math.floor(safetyX));
+      const inkMinY = bounds ? bounds.minY : Math.max(0, Math.floor(safetyY));
+      const inkW = bounds ? bounds.maxX - bounds.minX + 1 : Math.max(1, Math.ceil(rawBoxW));
+      const inkH = bounds ? bounds.maxY - bounds.minY + 1 : Math.max(1, Math.ceil(rawBoxH));
+      const pad = Math.round(clamp(Math.max(inkW, inkH) * 0.025, 14, maxPad));
+      return { bounds, inkMinX, inkMinY, inkW, inkH, croppedW: inkW + pad * 2, croppedH: inkH + pad * 2, rawBoxW, rawBoxH, wantedSafety };
     };
 
-    sctx.save();
-    sctx.translate(offsetX, offsetY);
+    let pass = drawPass(layout, effPadPx);
 
-    if (effectDef) {
-      const inkBounds = {
-        minX: layout.boxMinX + layout.outlinePx,
-        minY: layout.boxMinY + layout.outlinePx,
-        maxX: Math.max(layout.boxMinX + layout.outlinePx + 1, layout.boxMaxX - layout.outlinePx),
-        maxY: Math.max(layout.boxMinY + layout.outlinePx + 1, layout.boxMaxY - layout.outlinePx),
-      };
-      renderTextEffect(effectDef.id, {
-        ctx: sctx,
-        scratchWidth: scratchW,
-        scratchHeight: scratchH,
-        offsetX,
-        offsetY,
-        bounds: inkBounds,
-        fontSize: layout.fontSize,
-        color: spec.color,
-        outlineColor: spec.outlineColor,
-        outlinePx: layout.outlinePx,
-        draw: drawAll,
-      });
-    } else {
-      if (spec.outlineColor && layout.outlinePx > 0) {
-        sctx.strokeStyle = spec.outlineColor;
-        sctx.lineWidth = layout.outlinePx * 2;
-        drawAll(sctx, 'stroke');
+    // For 4K exports, if metric headroom left actual ink noticeably under maxSize, re-render natively at larger vector fontSize
+    if (isHiRes && pass.bounds && Math.max(pass.croppedW, pass.croppedH) < maxSize * 0.94) {
+      const boost = maxSize / Math.max(1, Math.max(pass.croppedW, pass.croppedH));
+      const safeCap = (fontSize * (scratchLimit - 96)) / Math.max(1, Math.max(pass.rawBoxW, pass.rawBoxH) + pass.wantedSafety * 1.2);
+      const boostedFont = clamp(fontSize * boost, MIN_FONT_SIZE, Math.min(maxFontSize, Math.max(fontSize, safeCap)));
+      if (boostedFont > fontSize * 1.03) {
+        fontSize = boostedFont;
+        layout = computeTextLayout(sctx, spec, font, mixFont, fontSize);
+        effPadPx = fontSize * effectPadRatio;
+        pass = drawPass(layout, effPadPx);
       }
-      sctx.fillStyle = spec.color;
-      drawAll(sctx, 'fill');
     }
 
-    sctx.restore();
-
     // Phase 3: pixel-exact tight crop around rendered ink (+ 90° clockwise rotation for 'turn')
-    const bounds = scanAlphaBounds(sctx, scratchW, scratchH);
-    const inkMinX = bounds ? bounds.minX : Math.max(0, Math.floor(safetyX));
-    const inkMinY = bounds ? bounds.minY : Math.max(0, Math.floor(safetyY));
-    const inkW = bounds ? bounds.maxX - bounds.minX + 1 : Math.max(1, Math.ceil(rawBoxW));
-    const inkH = bounds ? bounds.maxY - bounds.minY + 1 : Math.max(1, Math.ceil(rawBoxH));
-
-    const pad = Math.round(clamp(Math.max(inkW, inkH) * 0.025, 14, 40));
-    const croppedW = inkW + pad * 2;
-    const croppedH = inkH + pad * 2;
-    const scaleDown = Math.max(croppedW, croppedH) > maxSize ? maxSize / Math.max(croppedW, croppedH) : 1;
+    const { inkMinX, inkMinY, inkW, inkH, croppedW, croppedH } = pass;
+    const longestCropped = Math.max(croppedW, croppedH);
+    const scaleDown = isHiRes
+      ? maxSize / Math.max(1, longestCropped)
+      : longestCropped > maxSize
+        ? maxSize / longestCropped
+        : 1;
 
     const isTurn = spec.vertical === 'turn';
-    const outW = Math.max(1, Math.round((isTurn ? croppedH : croppedW) * scaleDown));
-    const outH = Math.max(1, Math.round((isTurn ? croppedW : croppedH) * scaleDown));
+    const rawOutW = isTurn ? croppedH : croppedW;
+    const rawOutH = isTurn ? croppedW : croppedH;
+    let outW = Math.max(1, Math.round(rawOutW * scaleDown));
+    let outH = Math.max(1, Math.round(rawOutH * scaleDown));
+    if (isHiRes) {
+      if (rawOutW >= rawOutH) outW = maxSize;
+      else outH = maxSize;
+    }
 
     const outCanvas = options.targetCanvas || document.createElement('canvas');
     outCanvas.width = outW;
@@ -1788,6 +1823,8 @@ export async function composeTextPrintCanvas(
     scratch.height = 0;
   }
 }
+
+export const composeTextPrint = composeTextPrintCanvas;
 
 // ==================== SHARED INLINE TEXT COMPOSER UI (LAZY-LOADED ON DEMAND) ====================
 
