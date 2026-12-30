@@ -12,6 +12,7 @@ import HeaderCategoryNav from '../components/HeaderCategoryNav.astro';
 import HeaderBrand from '../components/HeaderBrand.astro';
 import KolWelcomeBar from '../components/KolWelcomeBar.astro';
 import QuickBookingDrawer from '../components/QuickBookingDrawer.astro';
+import FeedbackDialog from '../components/FeedbackDialog.astro';
 import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import printsData from '../data/prints.json';
@@ -788,7 +789,7 @@ const siteGraphSchema = {
       id="itsme-site-footer"
       class:list={[
         'relative z-10 mt-4 border-t border-rule/80 bg-paper-2/75 py-2 backdrop-blur-sm sm:mt-5 sm:py-2 sm:pb-2.5',
-        hideLuckyDraw ? 'pb-2.5' : 'pb-12',
+        hideLuckyDraw ? 'pb-2.5' : 'pb-20 sm:pb-2.5',
       ]}
       transition:name="footer"
     >
@@ -846,6 +847,19 @@ const siteGraphSchema = {
                 clip-rule="evenodd"
               />
             </svg>
+          </button>
+
+          <button
+            id="footer-feedback-btn"
+            type="button"
+            data-feedback-open
+            aria-haspopup="dialog"
+            aria-controls="itsme-feedback-modal"
+            class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-accent/65 bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-accent shadow-xs transition-colors hover:bg-accent hover:text-paper sm:px-3 sm:py-1 sm:text-xs"
+          >
+            <span aria-hidden="true">💬</span>
+            <span class="lang-vi">Góp&nbsp;ý</span>
+            <span class="lang-en">Feedback</span>
           </button>
 
           <span class="text-muted/40">•</span>
@@ -922,6 +936,8 @@ const siteGraphSchema = {
         </div>
       </div>
     </footer>
+
+    <FeedbackDialog />
 
     {workCalendarMode && <WorkCalendarFooterDock mode={workCalendarMode} />}
 

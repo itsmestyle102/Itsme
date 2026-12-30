@@ -73,10 +73,28 @@ const STYLES_ID = 'itsme-ai-print-styles';
 const AI_OUTPUT_FILENAME = 'ai-ve.png';
 const MIN_PROMPT_LEN = 3;
 const MAX_PROMPT_LEN = 200;
-const VISITOR_DAILY_LIMIT = 3;
-const SHOP_DAILY_LIMIT = 35;
+const DEFAULT_VISITOR_DAILY_LIMIT = 3;
+const DEFAULT_SHOP_DAILY_LIMIT = 120;
 const TICKET_REFRESH_MARGIN_MS = 60_000;
 const TICKET_TIMEOUT_MS = 8_000;
+
+function readClampedLimit(raw: unknown, fallback: number, min: number, max: number): number {
+  if (raw === '' || raw === null || raw === undefined || typeof raw === 'boolean') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function getLiveAiPrintLimits(): { shopLimit: number; visitorLimit: number } {
+  const studio =
+    typeof window !== 'undefined'
+      ? (window as any).__ITSME_LIVE_CONFIG__?.customPrintStudio
+      : undefined;
+  return {
+    shopLimit: readClampedLimit(studio?.aiPrintShopDailyLimit, DEFAULT_SHOP_DAILY_LIMIT, 1, 10000),
+    visitorLimit: readClampedLimit(studio?.aiPrintVisitorDailyLimit, DEFAULT_VISITOR_DAILY_LIMIT, 1, 50),
+  };
+}
 
 const SUGGESTIONS: ReadonlyArray<{
   labelVi: string;
@@ -919,14 +937,16 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
             )
           : bilingualHtml('Hôm nay đã hết lượt\u00A0vẽ miễn phí', 'No free draws left today');
     } else if (adminSignedIn) {
+      const { shopLimit } = getLiveAiPrintLimits();
       quotaEl.innerHTML = bilingualHtml(
-        `Chế\u00A0độ Admin • Tối\u00A0đa ${SHOP_DAILY_LIMIT} hình/ngày toàn shop`,
-        `Admin mode • Up to ${SHOP_DAILY_LIMIT} draws/day shop-wide`,
+        `Chế\u00A0độ Admin • Tối\u00A0đa ${shopLimit} hình/ngày toàn shop`,
+        `Admin mode • Up to ${shopLimit} draws/day shop-wide`,
       );
     } else {
+      const { visitorLimit } = getLiveAiPrintLimits();
       quotaEl.innerHTML = bilingualHtml(
-        `Tối\u00A0đa ${VISITOR_DAILY_LIMIT} lượt\u00A0vẽ miễn phí mỗi ngày`,
-        `Up to ${VISITOR_DAILY_LIMIT} free draws per day`,
+        `Tối\u00A0đa ${visitorLimit} lượt\u00A0vẽ miễn phí mỗi ngày`,
+        `Up to ${visitorLimit} free draws per day`,
       );
     }
 

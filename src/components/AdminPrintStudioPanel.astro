@@ -144,8 +144,8 @@ const textGroups = [
     </label>
     <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-rule bg-paper px-4 py-3 text-xs md:col-span-2">
       <span class="font-semibold text-ink">
-        ✨ <span class="lang-vi">Cho khách dùng AI vẽ hình in (mức miễn phí, khoảng 35 hình/ngày)</span>
-        <span class="lang-en">Let customers use AI print drawing (free tier, ~35 images/day)</span>
+        ✨ <span class="lang-vi">Cho khách dùng AI vẽ hình in (mức miễn phí, khoảng 120 hình/ngày)</span>
+        <span class="lang-en">Let customers use AI print drawing (free tier, ~120 images/day)</span>
         <AdminTooltip
           align="left"
           vi='Hiện nút "✨ AI vẽ hình in" ở Xưởng 3D (/tu-thiet-ke) và hộp Đổi hình in để khách mô tả ý tưởng rồi AI vẽ hình xem trước. Mặc định Tắt; bạn vẫn xem thử được khi đăng nhập Admin hoặc qua nút Xem thử (?previewStudio=1). Hết mức miễn phí trong ngày web tự dừng và mời khách nhắn Zalo shop thiết kế miễn phí.'
@@ -154,6 +154,46 @@ const textGroups = [
       </span>
       <input type="checkbox" data-aps="aiPrintEnabled" class="h-5 w-5 shrink-0 accent-emerald-400" />
     </label>
+    <div class="space-y-2.5 rounded-xl border border-rule bg-paper px-4 py-3 text-xs md:col-span-2">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="min-w-0">
+          <span class="aps-label">
+            <span class="lang-vi">Trần hình AI cả shop mỗi ngày</span>
+            <span class="lang-en">Shop-wide daily AI image limit</span>
+          </span>
+          <input
+            type="number"
+            data-aps="aiPrintShopDailyLimit"
+            min="1"
+            max="10000"
+            step="1"
+            inputmode="numeric"
+            placeholder={String(defaults.aiPrintShopDailyLimit)}
+            class="aps-input aps-touch"
+          />
+        </label>
+        <label class="min-w-0">
+          <span class="aps-label">
+            <span class="lang-vi">Mỗi khách mỗi ngày</span>
+            <span class="lang-en">Per customer per day</span>
+          </span>
+          <input
+            type="number"
+            data-aps="aiPrintVisitorDailyLimit"
+            min="1"
+            max="50"
+            step="1"
+            inputmode="numeric"
+            placeholder={String(defaults.aiPrintVisitorDailyLimit)}
+            class="aps-input aps-touch"
+          />
+        </label>
+      </div>
+      <p class="text-[11px] leading-relaxed text-muted">
+        <span class="lang-vi">Mức miễn&nbsp;phí Cloudflare vẽ được khoảng 120&nbsp;hình/ngày, đặt cao hơn thì hết mức web tự&nbsp;dừng.</span>
+        <span class="lang-en">Cloudflare's free tier covers around 120&nbsp;images/day; if set higher, the site stops automatically once the free quota runs out.</span>
+      </p>
+    </div>
     <div class="flex flex-col gap-2 rounded-xl border border-rule bg-paper px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between md:col-span-2">
       <label for="aps-bg-remove-customer-mode" class="font-semibold text-ink">
         ✂️ <span class="lang-vi">Tách nền cho ảnh khách tự tải (Tự thiết kế &amp; Đổi hình in)</span>

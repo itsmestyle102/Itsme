@@ -3,33 +3,33 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (3149 dòng, 143.0 KB)
+## `src/layouts/Layout.astro` (3165 dòng, 143.7 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
-- `172: <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>`
-- `173: <script is:inline>`
-- `179: <script is:inline>`
-- `247: <script is:inline>`
-- `402: <style is:inline>`
-- `406: <style is:global>`
-- `646: id="itsme-announcement-bar"`
-- `681: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
-- `787: <footer`
-- `788: id="itsme-site-footer"`
-- `1076: id="itsme-promo-toast"`
-- `1129: id="itsme-trust-ticker"`
-- `1196: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
-- `1273: <script>`
+- `173: <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>`
+- `174: <script is:inline>`
+- `180: <script is:inline>`
+- `248: <script is:inline>`
+- `403: <style is:inline>`
+- `407: <style is:global>`
+- `647: id="itsme-announcement-bar"`
+- `682: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
+- `788: <footer`
+- `789: id="itsme-site-footer"`
+- `1092: id="itsme-promo-toast"`
+- `1145: id="itsme-trust-ticker"`
+- `1212: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
+- `1289: <script>`
 
 **Hàm JS/TS (40 hàm — `dòng:tênHàm`):**
-- `175:gtag` · `1204:sGet` · `1211:sSet` · `1217:isPrivateTrackPath` · `1236:trackSessionPageViewOnce` · `1243:trackAreaOnce`
-- `1468:getCatalogLookup` · `1516:normalizeCodeSimple` · `1520:getAdminHeartSession` · `1530:getLivePinnedList` · `1545:getLiveDemotedList` · `1560:updateLocalDemotedCache`
-- `1583:flushAdminDemotedBatch` · `1636:commitAdminDemotedList` · `1647:getLiveDesignMoves` · `1651:getLiveHiddenDesigns` · `1655:getLiveSaleTags` · `1659:updateLocalSaleTagsCache`
-- `1685:updateLocalDesignDisplayCache` · `1729:flushAdminDesignDisplayBatch` · `1850:commitAdminDesignMove` · `1886:getLivePinnedSet` · `1890:setPinSyncBanner` · `1897:updateLocalPinnedCache`
-- `1915:flushAdminPinnedBatch` · `1980:commitAdminPinnedList` · `2009:updateAdminCdnPill` · `2050:syncFloatingBottomLeftStack` · `2086:renderPromoToastVisibility` · `2101:renderTrustTicker`
-- `2150:startTrustTickerLoop` · `2165:getWishlist` · `2174:saveWishlist` · `2178:showToast` · `2191:updateLangPills` · `2200:applyLang`
-- `2208:syncWishlistUI` · `2400:applyMarketingToLayout` · `2611:bindCardButtons` · `2724:setupLayoutControls`
+- `176:gtag` · `1220:sGet` · `1227:sSet` · `1233:isPrivateTrackPath` · `1252:trackSessionPageViewOnce` · `1259:trackAreaOnce`
+- `1484:getCatalogLookup` · `1532:normalizeCodeSimple` · `1536:getAdminHeartSession` · `1546:getLivePinnedList` · `1561:getLiveDemotedList` · `1576:updateLocalDemotedCache`
+- `1599:flushAdminDemotedBatch` · `1652:commitAdminDemotedList` · `1663:getLiveDesignMoves` · `1667:getLiveHiddenDesigns` · `1671:getLiveSaleTags` · `1675:updateLocalSaleTagsCache`
+- `1701:updateLocalDesignDisplayCache` · `1745:flushAdminDesignDisplayBatch` · `1866:commitAdminDesignMove` · `1902:getLivePinnedSet` · `1906:setPinSyncBanner` · `1913:updateLocalPinnedCache`
+- `1931:flushAdminPinnedBatch` · `1996:commitAdminPinnedList` · `2025:updateAdminCdnPill` · `2066:syncFloatingBottomLeftStack` · `2102:renderPromoToastVisibility` · `2117:renderTrustTicker`
+- `2166:startTrustTickerLoop` · `2181:getWishlist` · `2190:saveWishlist` · `2194:showToast` · `2207:updateLangPills` · `2216:applyLang`
+- `2224:syncWishlistUI` · `2416:applyMarketingToLayout` · `2627:bindCardButtons` · `2740:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (4):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`, `adminSetDesignDisplay`
 
@@ -212,7 +212,7 @@ _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Ca
 
 **API `action` gọi sang Apps Script (3):** `adminLogin`, `adminPermanentRecolor`, `adminRestoreOriginalImage`
 
-## `src/config/site.ts` (1187 dòng, 46.5 KB)
+## `src/config/site.ts` (1193 dòng, 46.8 KB)
 _Cấu hình trung tâm, URL Apps Script / R2 CDN, kiểu dữ liệu & giá trị mặc định_
 
 **Exports (33):**
@@ -221,7 +221,7 @@ _Cấu hình trung tâm, URL Apps Script / R2 CDN, kiểu dữ liệu & giá tr�
 - `191:DEFAULT_SEO_COLLECTIONS` · `227:CustomerEmailTemplateItem` · `235:CustomerEmailTemplatesConfig` · `244:SurveyQuestionItem` · `253:SurveyInternalGiftItem` · `260:SurveyCampaignRecord`
 - `292:SurveyConfig` · `351:SURVEY_PRESET_SOURCES` · `360:DEFAULT_SURVEY_CONFIG` · `434:DEFAULT_EMAIL_TEMPLATES` · `491:SITE_CONFIG` · `515:DEFAULT_MARKETING_CONFIG`
 - `651:PrintZoneId` · `652:BlankShapeType` · `687:CustomGlbColorMode` · `690:BlankGarmentPreset` · `709:PrintOverrideMeta` · `723:BgRemoveCustomerMode`
-- `726:CustomPrintStudioConfig` · `789:DEFAULT_BLANK_GARMENTS` · `1144:DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG`
+- `726:CustomPrintStudioConfig` · `793:DEFAULT_BLANK_GARMENTS` · `1148:DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG`
 
 ## `../Cloudflare-CDN/worker-gdrive-cache.js` (416 dòng, 17.0 KB)
 _Cloudflare Worker Edge Proxy (/d/, /r2/, /config, /admin/r2-*, /email/send)_

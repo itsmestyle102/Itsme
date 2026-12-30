@@ -35,8 +35,12 @@ const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const MAX_BODY_BYTES = 4096;
 const MIN_PROMPT_LEN = 3;
 const MAX_PROMPT_LEN = 200;
-const VISITOR_DAILY_LIMIT = 3;
-const SHOP_DAILY_LIMIT = 35;
+const DEFAULT_VISITOR_DAILY_LIMIT = 3;
+const MIN_VISITOR_DAILY_LIMIT = 1;
+const MAX_VISITOR_DAILY_LIMIT = 50;
+const DEFAULT_SHOP_DAILY_LIMIT = 120;
+const MIN_SHOP_DAILY_LIMIT = 1;
+const MAX_SHOP_DAILY_LIMIT = 10000;
 const SHOP_VISITOR_KEY = '*';
 
 const CREATE_USAGE_TABLE_SQL =
@@ -270,20 +274,57 @@ async function readBodyWithinLimit(request: Request, maxBytes: number): Promise<
   return new TextDecoder().decode(merged);
 }
 
-async function isAiPrintPubliclyEnabled(): Promise<boolean> {
+interface AiPrintSiteSettings {
+  enabled: boolean;
+  shopLimit: number;
+  visitorLimit: number;
+}
+
+function clampDailyLimit(raw: unknown, fallback: number, min: number, max: number): number {
+  if (raw === '' || raw === null || raw === undefined || typeof raw === 'boolean') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+async function readAiPrintSiteSettings(): Promise<AiPrintSiteSettings> {
+  const defaults: AiPrintSiteSettings = {
+    enabled: false,
+    shopLimit: DEFAULT_SHOP_DAILY_LIMIT,
+    visitorLimit: DEFAULT_VISITOR_DAILY_LIMIT,
+  };
   try {
     const init: CfRequestInit = {
       headers: { Accept: 'application/json' },
       cf: { cacheTtl: 60, cacheEverything: true },
     };
     const res = await fetch(SITE_CONFIG_URL, init);
-    if (!res.ok) return false;
+    if (!res.ok) return defaults;
     const config = (await res.json()) as {
-      customPrintStudio?: { aiPrintEnabled?: unknown };
+      customPrintStudio?: {
+        aiPrintEnabled?: unknown;
+        aiPrintShopDailyLimit?: unknown;
+        aiPrintVisitorDailyLimit?: unknown;
+      };
     };
-    return config?.customPrintStudio?.aiPrintEnabled === true;
+    const studio = config?.customPrintStudio;
+    return {
+      enabled: studio?.aiPrintEnabled === true,
+      shopLimit: clampDailyLimit(
+        studio?.aiPrintShopDailyLimit,
+        DEFAULT_SHOP_DAILY_LIMIT,
+        MIN_SHOP_DAILY_LIMIT,
+        MAX_SHOP_DAILY_LIMIT,
+      ),
+      visitorLimit: clampDailyLimit(
+        studio?.aiPrintVisitorDailyLimit,
+        DEFAULT_VISITOR_DAILY_LIMIT,
+        MIN_VISITOR_DAILY_LIMIT,
+        MAX_VISITOR_DAILY_LIMIT,
+      ),
+    };
   } catch {
-    return false;
+    return defaults;
   }
 }
 
@@ -324,6 +365,8 @@ async function readRemainingTurns(
   day: string,
   visitorHash: string,
   isAdmin: boolean,
+  shopLimit: number,
+  visitorLimit: number,
 ): Promise<number> {
   try {
     if (isAdmin) {
@@ -332,7 +375,7 @@ async function readRemainingTurns(
         .bind(day, SHOP_VISITOR_KEY)
         .first<{ n?: number }>();
       const shopUsed = Number(row?.n ?? 0);
-      return Math.max(0, SHOP_DAILY_LIMIT - shopUsed);
+      return Math.max(0, shopLimit - shopUsed);
     }
 
     const res = await db
@@ -346,8 +389,8 @@ async function readRemainingTurns(
       if (row.visitor === visitorHash) visitorUsed = Number(row.n ?? 0);
       else if (row.visitor === SHOP_VISITOR_KEY) shopUsed = Number(row.n ?? 0);
     }
-    const visitorLeft = Math.max(0, VISITOR_DAILY_LIMIT - visitorUsed);
-    const shopLeft = Math.max(0, SHOP_DAILY_LIMIT - shopUsed);
+    const visitorLeft = Math.max(0, visitorLimit - visitorUsed);
+    const shopLeft = Math.max(0, shopLimit - shopUsed);
     return Math.min(visitorLeft, shopLeft);
   } catch {
     return 0;
@@ -449,10 +492,11 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
     return jsonResponse({ ok: false, code: 'origin' }, 403);
   }
 
-  // 3. Cho phép khi có vé Admin hợp lệ hoặc công tắc công khai đang bật
+  // 3. Cho phép khi có vé Admin hợp lệ hoặc công tắc công khai đang bật (đọc site-config cho cả Admin để lấy hạn mức ngày)
   const ticket = (request.headers.get('X-ITSME-Ticket') || '').trim();
   const isAdmin = ticket ? await verifyEdgeTicket(ticket, statsKey) : false;
-  if (!isAdmin && !(await isAiPrintPubliclyEnabled())) {
+  const siteSettings = await readAiPrintSiteSettings();
+  if (!isAdmin && !siteSettings.enabled) {
     return jsonResponse({ ok: false, code: 'off' }, 403);
   }
 
@@ -517,13 +561,13 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
 
     if (!isAdmin) {
       visitorHash = await computeVisitorHash(request, day, statsKey);
-      reservedVisitor = await reserveSlot(db, day, visitorHash, VISITOR_DAILY_LIMIT);
+      reservedVisitor = await reserveSlot(db, day, visitorHash, siteSettings.visitorLimit);
       if (!reservedVisitor) {
         return jsonResponse({ ok: false, code: 'limit-you' }, 429);
       }
     }
 
-    reservedShop = await reserveSlot(db, day, SHOP_VISITOR_KEY, SHOP_DAILY_LIMIT);
+    reservedShop = await reserveSlot(db, day, SHOP_VISITOR_KEY, siteSettings.shopLimit);
     if (!reservedShop) {
       await refundReserved();
       return jsonResponse({ ok: false, code: 'limit-shop' }, 429);
@@ -592,6 +636,13 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   }
 
   // 8. Thành công: trả ảnh JPEG base64 và số lượt còn lại trong ngày
-  const remaining = await readRemainingTurns(db, day, visitorHash, isAdmin);
+  const remaining = await readRemainingTurns(
+    db,
+    day,
+    visitorHash,
+    isAdmin,
+    siteSettings.shopLimit,
+    siteSettings.visitorLimit,
+  );
   return jsonResponse({ ok: true, image, mimeType: 'image/jpeg', remaining }, 200);
 };

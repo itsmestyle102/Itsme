@@ -82,6 +82,13 @@ const plain = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const styleName = (raw: string) => findStyleMeta(raw)?.vi || raw;
 
+function clampInt(raw: unknown, fallback: number, min: number, max: number): number {
+  if (raw === '' || raw === null || raw === undefined || typeof raw === 'boolean') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
 /** Stored settings on top of the defaults. Unlike resolveStudioConfig, blanks that are turned off stay in the list. */
 function toEditable(stored: any): CustomPrintStudioConfig {
   const merged: any = structuredClone({ ...DEFAULTS, ...(stored || {}) });
@@ -91,6 +98,18 @@ function toEditable(stored: any): CustomPrintStudioConfig {
   merged.showPriceEstimate = stored?.showPriceEstimate === true;
   merged.allowCustomerTextPrint = stored?.allowCustomerTextPrint === true;
   merged.aiPrintEnabled = stored?.aiPrintEnabled === true;
+  merged.aiPrintShopDailyLimit = clampInt(
+    stored?.aiPrintShopDailyLimit,
+    DEFAULTS.aiPrintShopDailyLimit,
+    1,
+    10000,
+  );
+  merged.aiPrintVisitorDailyLimit = clampInt(
+    stored?.aiPrintVisitorDailyLimit,
+    DEFAULTS.aiPrintVisitorDailyLimit,
+    1,
+    50,
+  );
   merged.bgRemoveCustomerMode = stored?.bgRemoveCustomerMode === 'solid' ? 'solid' : 'off';
   merged.priceTable = sanitizePriceTable(stored?.priceTable);
   return merged;
@@ -337,6 +356,16 @@ export function mountAdminPrintStudio(options: {
       const key = el.dataset.aps!;
       if (key === 'bgRemoveCustomerMode') {
         cfg.bgRemoveCustomerMode = el.value === 'solid' ? 'solid' : 'off';
+      } else if (key === 'aiPrintShopDailyLimit') {
+        cfg.aiPrintShopDailyLimit =
+          el.value.trim() === ''
+            ? DEFAULTS.aiPrintShopDailyLimit
+            : clampInt(el.value, DEFAULTS.aiPrintShopDailyLimit, 1, 10000);
+      } else if (key === 'aiPrintVisitorDailyLimit') {
+        cfg.aiPrintVisitorDailyLimit =
+          el.value.trim() === ''
+            ? DEFAULTS.aiPrintVisitorDailyLimit
+            : clampInt(el.value, DEFAULTS.aiPrintVisitorDailyLimit, 1, 50);
       } else {
         (cfg as any)[key] = isCheckbox(el)
           ? (el as HTMLInputElement).checked

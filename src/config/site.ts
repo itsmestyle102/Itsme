@@ -769,6 +769,10 @@ export interface CustomPrintStudioConfig {
   allowCustomerTextPrint: boolean;
   /** Customers may generate custom print graphics using AI (default false) */
   aiPrintEnabled: boolean;
+  /** Daily shop-wide AI print generation cap (default 120, 1..10000) */
+  aiPrintShopDailyLimit: number;
+  /** Daily per-visitor AI print generation cap (default 3, 1..50) */
+  aiPrintVisitorDailyLimit: number;
   /** Local on-device background removal for customer uploads ('off' | 'solid', default 'off') */
   bgRemoveCustomerMode: BgRemoveCustomerMode;
 
@@ -1176,6 +1180,8 @@ export const DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG: CustomPrintStudioConfig = {
   allowCustomerUploadPreview: true,
   allowCustomerTextPrint: false,
   aiPrintEnabled: false,
+  aiPrintShopDailyLimit: 120,
+  aiPrintVisitorDailyLimit: 3,
   bgRemoveCustomerMode: 'off',
 
   blanks: DEFAULT_BLANK_GARMENTS,

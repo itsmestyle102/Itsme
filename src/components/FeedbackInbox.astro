@@ -1,0 +1,568 @@
+---
+/**
+ * Hộp thư góp ý khách gửi từ web (dùng chung trong CustomerCounterScreen.astro cho /ql, /admin, /admin1).
+ * - Tải qua IntersectionObserver (tối đa 1 lần/60 giây), bấm "🔄 Tải mới" để tải ngay.
+ * - Mọi dữ liệu khách gửi chỉ gắn qua textContent/createElement (không dùng innerHTML).
+ * - Chỉ Admin (res.isAdmin) mới thấy nút Xóa từng góp ý và mục cấu hình Email nhận góp ý.
+ */
+---
+
+<section
+  id="fb-inbox-box"
+  data-fb-inbox
+  aria-labelledby="fb-inbox-heading"
+  class="adm-box adm-bar-cyan mt-8 space-y-4 sm:mt-10"
+>
+  <div class="adm-sec-bar">
+    <div class="min-w-0">
+      <h2 id="fb-inbox-heading" class="adm-sec-bar-title font-display">
+        💬 Góp&nbsp;ý khách gửi từ web (<span data-fb-count>0</span>)
+      </h2>
+      <p class="mt-0.5 text-xs text-muted">
+        Tin nhắn khách gửi từ nút Góp&nbsp;ý ở chân trang web, mới nhất lên trên.
+      </p>
+    </div>
+    <button
+      type="button"
+      data-fb-refresh
+      class="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-55"
+    >
+      🔄 Tải&nbsp;mới
+    </button>
+  </div>
+
+  <p
+    data-fb-status
+    role="status"
+    class="hidden rounded-xl border border-rule bg-paper/80 px-3 py-2 text-xs text-muted"
+  ></p>
+
+  <p
+    data-fb-error
+    role="alert"
+    class="hidden rounded-xl border border-red-500/45 bg-red-500/12 px-3 py-2 text-xs text-red-400"
+  ></p>
+
+  <div data-fb-list class="space-y-2.5"></div>
+
+  <div class="flex flex-wrap items-center justify-center">
+    <button
+      type="button"
+      data-fb-more
+      class="hidden min-h-10 cursor-pointer items-center justify-center rounded-full border border-rule bg-paper px-4 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+    ></button>
+  </div>
+
+  <!-- Chỉ hiện với Admin: danh sách Email nhận thông báo góp ý -->
+  <div data-fb-emails-box class="adm-sub adm-bar-amber hidden space-y-3">
+    <div class="adm-sec-bar">
+      <div class="min-w-0">
+        <h3 class="adm-sec-bar-title">📧 Email nhận góp&nbsp;ý</h3>
+        <p class="mt-0.5 text-xs text-muted">
+          Khi có góp&nbsp;ý mới từ web, hệ thống tự gửi thông báo đến các địa chỉ này (1–10 email).
+        </p>
+      </div>
+    </div>
+
+    <div data-fb-email-chips class="flex flex-wrap gap-2"></div>
+
+    <form data-fb-email-form class="flex flex-col gap-2 sm:flex-row sm:items-center" novalidate>
+      <input
+        type="email"
+        data-fb-email-input
+        maxlength="120"
+        autocomplete="off"
+        placeholder="Nhập địa chỉ email nhận góp ý..."
+        class="min-h-10 min-w-0 flex-1 rounded-xl border border-rule bg-paper px-3 py-2 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none sm:text-sm"
+      />
+      <button
+        type="submit"
+        data-fb-email-add
+        class="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+      >
+        ➕ Thêm
+      </button>
+    </form>
+
+    <p
+      data-fb-email-msg
+      role="status"
+      class="hidden rounded-xl border border-rule bg-paper/80 px-3 py-2 text-xs"
+    ></p>
+  </div>
+</section>
+
+<script>
+  import { postToSheet } from '../utils/workcal/staff-identity';
+
+  interface FeedbackItem {
+    id: string;
+    at: string;
+    message: string;
+    name: string;
+    contact: string;
+    page: string;
+    mailed?: number;
+  }
+
+  const QL_TOKEN_KEY = 'itsme-ql-token-v1';
+  const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
+  const AUTO_REFRESH_INTERVAL_MS = 60_000;
+  const INITIAL_VISIBLE_COUNT = 5;
+  const LOAD_MORE_STEP = 10;
+
+  const activeCleanups: Array<() => void> = [];
+
+  function readQlToken(): string {
+    try {
+      return (localStorage.getItem(QL_TOKEN_KEY) || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  function readAdminToken(): string {
+    try {
+      return (
+        localStorage.getItem(ADMIN_TOKEN_KEY) ||
+        sessionStorage.getItem(ADMIN_TOKEN_KEY) ||
+        ''
+      ).trim();
+    } catch {
+      return '';
+    }
+  }
+
+  function getOrderedTokens(): string[] {
+    const isQlPage = /^\/ql(\/|\.html|$)/.test(window.location.pathname);
+    const ql = readQlToken();
+    const admin = readAdminToken();
+    const raw = isQlPage ? [ql, admin] : [admin, ql];
+    const out: string[] = [];
+    for (const tok of raw) {
+      if (tok && !out.includes(tok)) out.push(tok);
+    }
+    return out;
+  }
+
+  function cleanupFeedbackInboxes(): void {
+    while (activeCleanups.length > 0) {
+      const fn = activeCleanups.pop();
+      try {
+        fn?.();
+      } catch {}
+    }
+  }
+
+  function mountOneFeedbackInbox(root: HTMLElement): void {
+    if (root.dataset.fbInboxBound === '1') return;
+    root.dataset.fbInboxBound = '1';
+
+    const ac = new AbortController();
+    const countEl = root.querySelector('[data-fb-count]') as HTMLElement | null;
+    const refreshBtn = root.querySelector('[data-fb-refresh]') as HTMLButtonElement | null;
+    const statusEl = root.querySelector('[data-fb-status]') as HTMLElement | null;
+    const errEl = root.querySelector('[data-fb-error]') as HTMLElement | null;
+    const listEl = root.querySelector('[data-fb-list]') as HTMLElement | null;
+    const moreBtn = root.querySelector('[data-fb-more]') as HTMLButtonElement | null;
+    const emailsBox = root.querySelector('[data-fb-emails-box]') as HTMLElement | null;
+    const emailChipsEl = root.querySelector('[data-fb-email-chips]') as HTMLElement | null;
+    const emailForm = root.querySelector('[data-fb-email-form]') as HTMLFormElement | null;
+    const emailInput = root.querySelector('[data-fb-email-input]') as HTMLInputElement | null;
+    const emailAddBtn = root.querySelector('[data-fb-email-add]') as HTMLButtonElement | null;
+    const emailMsgEl = root.querySelector('[data-fb-email-msg]') as HTMLElement | null;
+
+    if (!listEl) return;
+
+    let items: FeedbackItem[] = [];
+    let total = 0;
+    let shownCount = INITIAL_VISIBLE_COUNT;
+    let isAdmin = false;
+    let emails: string[] = [];
+    let activeToken = '';
+    let loading = false;
+    let savingEmails = false;
+    let lastFetchAt = 0;
+    let destroyed = false;
+
+    const setStatus = (text: string) => {
+      if (!statusEl) return;
+      statusEl.textContent = text;
+      statusEl.classList.toggle('hidden', !text);
+    };
+
+    const setError = (text: string) => {
+      if (!errEl) return;
+      errEl.textContent = text;
+      errEl.classList.toggle('hidden', !text);
+    };
+
+    const setEmailMsg = (text: string, isErr: boolean) => {
+      if (!emailMsgEl) return;
+      emailMsgEl.textContent = text;
+      emailMsgEl.classList.toggle('hidden', !text);
+      emailMsgEl.classList.toggle('text-red-400', isErr);
+      emailMsgEl.classList.toggle('border-red-500/45', isErr);
+      emailMsgEl.classList.toggle('bg-red-500/12', isErr);
+      emailMsgEl.classList.toggle('text-emerald-300', !isErr && Boolean(text));
+      emailMsgEl.classList.toggle('border-emerald-500/45', !isErr && Boolean(text));
+      emailMsgEl.classList.toggle('bg-emerald-500/10', !isErr && Boolean(text));
+    };
+
+    const updateCount = () => {
+      if (countEl) countEl.textContent = String(total);
+    };
+
+    const makeMetaPill = (prefix: string, value: string): HTMLElement => {
+      const span = document.createElement('span');
+      span.className =
+        'inline-flex max-w-full items-center break-all rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-[11px] text-muted';
+      span.textContent = `${prefix} ${value}`;
+      return span;
+    };
+
+    const renderList = () => {
+      updateCount();
+      listEl.replaceChildren();
+
+      if (!items.length) {
+        if (!loading && lastFetchAt > 0) {
+          const empty = document.createElement('p');
+          empty.className =
+            'rounded-xl border border-dashed border-rule bg-paper/70 px-4 py-4 text-center text-xs text-muted';
+          empty.textContent = 'Chưa có góp ý nào từ khách hàng.';
+          listEl.appendChild(empty);
+        }
+        moreBtn?.classList.add('hidden');
+        return;
+      }
+
+      const slice = items.slice(0, shownCount);
+      for (const item of slice) {
+        const card = document.createElement('article');
+        card.className =
+          'min-w-0 space-y-2 rounded-xl border border-rule bg-paper p-3 text-ink shadow-xs sm:p-3.5';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex flex-wrap items-center justify-between gap-2';
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'text-[11px] font-semibold text-muted';
+        timeEl.textContent = item.at ? `🕒 ${item.at}` : '🕒 Vừa gửi';
+        topRow.appendChild(timeEl);
+
+        if (isAdmin && item.id) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className =
+            'inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border border-red-500/45 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50';
+          delBtn.textContent = '🗑️ Xóa';
+          delBtn.addEventListener(
+            'click',
+            async () => {
+              if (!window.confirm('Xóa góp ý này?')) return;
+              delBtn.disabled = true;
+              setError('');
+              try {
+                const tokenToUse = activeToken || readAdminToken();
+                const res = await postToSheet({
+                  action: 'adminDeleteFeedback',
+                  token: tokenToUse,
+                  data: { id: item.id },
+                });
+                if (destroyed) return;
+                if (res?.ok) {
+                  items = items.filter((x) => x.id !== item.id);
+                  total = Math.max(0, total - 1);
+                  renderList();
+                } else {
+                  setError(
+                    typeof res?.error === 'string' && res.error.trim()
+                      ? res.error.trim()
+                      : 'Chưa xóa được góp ý này.',
+                  );
+                  delBtn.disabled = false;
+                }
+              } catch {
+                if (!destroyed) {
+                  setError('Lỗi kết nối khi xóa góp ý.');
+                  delBtn.disabled = false;
+                }
+              }
+            },
+            { signal: ac.signal },
+          );
+          topRow.appendChild(delBtn);
+        }
+
+        const msgEl = document.createElement('p');
+        msgEl.className =
+          'whitespace-pre-wrap break-words text-xs leading-relaxed text-ink sm:text-sm';
+        msgEl.textContent = item.message || '';
+
+        card.appendChild(topRow);
+        card.appendChild(msgEl);
+
+        if (item.name || item.contact || item.page) {
+          const metaRow = document.createElement('div');
+          metaRow.className = 'flex flex-wrap items-center gap-1.5 pt-0.5';
+          if (item.name) metaRow.appendChild(makeMetaPill('👤', item.name));
+          if (item.contact) metaRow.appendChild(makeMetaPill('📞', item.contact));
+          if (item.page) metaRow.appendChild(makeMetaPill('🔗', item.page));
+          card.appendChild(metaRow);
+        }
+
+        listEl.appendChild(card);
+      }
+
+      if (moreBtn) {
+        const remaining = items.length - slice.length;
+        if (remaining > 0) {
+          moreBtn.textContent = `Xem thêm góp ý (còn ${remaining})`;
+          moreBtn.classList.remove('hidden');
+          moreBtn.classList.add('inline-flex');
+        } else {
+          moreBtn.classList.add('hidden');
+          moreBtn.classList.remove('inline-flex');
+        }
+      }
+    };
+
+    const syncEmailFormDisabled = () => {
+      if (emailInput) emailInput.disabled = savingEmails;
+      if (emailAddBtn) emailAddBtn.disabled = savingEmails;
+      emailChipsEl?.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+        b.disabled = savingEmails;
+      });
+    };
+
+    const saveEmails = async (nextEmails: string[], clearInputOnOk: boolean) => {
+      if (savingEmails) return;
+      savingEmails = true;
+      setEmailMsg('', false);
+      syncEmailFormDisabled();
+      try {
+        const tokenToUse = activeToken || readAdminToken();
+        const res = await postToSheet({
+          action: 'adminSaveFeedbackEmails',
+          token: tokenToUse,
+          data: { emails: nextEmails },
+        });
+        if (destroyed) return;
+        if (res?.ok) {
+          emails = Array.isArray(res.emails)
+            ? res.emails.map((e: unknown) => String(e || '').trim()).filter(Boolean)
+            : nextEmails;
+          if (clearInputOnOk && emailInput) emailInput.value = '';
+          renderEmails();
+          setEmailMsg('✓ Đã lưu danh sách email nhận góp ý.', false);
+        } else {
+          const msg =
+            typeof res?.error === 'string' && res.error.trim()
+              ? res.error.trim()
+              : 'Không lưu được danh sách email.';
+          setEmailMsg(msg, true);
+        }
+      } catch {
+        if (!destroyed) setEmailMsg('Lỗi kết nối khi lưu danh sách email.', true);
+      } finally {
+        savingEmails = false;
+        if (!destroyed) syncEmailFormDisabled();
+      }
+    };
+
+    const renderEmails = () => {
+      if (!emailsBox || !emailChipsEl) return;
+      emailsBox.classList.toggle('hidden', !isAdmin);
+      if (!isAdmin) return;
+
+      emailChipsEl.replaceChildren();
+      if (!emails.length) {
+        const none = document.createElement('p');
+        none.className = 'text-xs text-muted';
+        none.textContent = 'Chưa có địa chỉ email nào.';
+        emailChipsEl.appendChild(none);
+        return;
+      }
+
+      for (const addr of emails) {
+        const chip = document.createElement('span');
+        chip.className =
+          'inline-flex max-w-full items-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1 text-xs font-medium text-ink';
+
+        const addrSpan = document.createElement('span');
+        addrSpan.className = 'break-all';
+        addrSpan.textContent = addr;
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className =
+          'inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-paper-2 text-[11px] font-bold text-muted transition-colors hover:bg-red-500/20 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-50';
+        rmBtn.setAttribute('aria-label', `Xóa ${addr}`);
+        rmBtn.textContent = '✕';
+        rmBtn.disabled = savingEmails;
+        rmBtn.addEventListener(
+          'click',
+          () => {
+            const next = emails.filter((e) => e !== addr);
+            void saveEmails(next, false);
+          },
+          { signal: ac.signal },
+        );
+
+        chip.appendChild(addrSpan);
+        chip.appendChild(rmBtn);
+        emailChipsEl.appendChild(chip);
+      }
+    };
+
+    const loadFeedback = async (force: boolean) => {
+      if (loading || destroyed) return;
+      const now = Date.now();
+      if (!force && lastFetchAt > 0 && now - lastFetchAt < AUTO_REFRESH_INTERVAL_MS) return;
+
+      const tokens = getOrderedTokens();
+      if (!tokens.length) {
+        setStatus('Đăng nhập để xem góp ý khách gửi từ web.');
+        return;
+      }
+
+      loading = true;
+      lastFetchAt = now;
+      if (refreshBtn) refreshBtn.disabled = true;
+      setError('');
+      setStatus('Đang tải góp ý mới nhất...');
+
+      try {
+        let res: any = null;
+        let usedToken = '';
+
+        for (let i = 0; i < tokens.length; i += 1) {
+          const tok = tokens[i];
+          res = await postToSheet({ action: 'feedbackList', token: tok });
+          if (destroyed) return;
+          usedToken = tok;
+          if (!res?.authError) break;
+        }
+
+        if (destroyed) return;
+
+        if (res?.ok) {
+          activeToken = usedToken;
+          isAdmin = res.isAdmin === true;
+          const rawItems = Array.isArray(res.items) ? res.items : [];
+          items = rawItems.map((row: any) => ({
+            id: String(row?.id ?? ''),
+            at: String(row?.at ?? ''),
+            message: String(row?.message ?? ''),
+            name: String(row?.name ?? ''),
+            contact: String(row?.contact ?? ''),
+            page: String(row?.page ?? ''),
+            mailed: typeof row?.mailed === 'number' ? row.mailed : 0,
+          }));
+          total = typeof res.total === 'number' && Number.isFinite(res.total) ? res.total : items.length;
+          if (force) shownCount = INITIAL_VISIBLE_COUNT;
+          emails =
+            isAdmin && Array.isArray(res.emails)
+              ? res.emails.map((e: unknown) => String(e || '').trim()).filter(Boolean)
+              : [];
+          setStatus('');
+          renderList();
+          renderEmails();
+        } else {
+          setStatus('');
+          const msg =
+            typeof res?.error === 'string' && res.error.trim()
+              ? res.error.trim()
+              : 'Chưa tải được danh sách góp ý.';
+          setError(msg);
+        }
+      } catch {
+        if (!destroyed) {
+          setStatus('');
+          setError('Lỗi kết nối khi tải danh sách góp ý.');
+        }
+      } finally {
+        loading = false;
+        if (!destroyed && refreshBtn) refreshBtn.disabled = false;
+      }
+    };
+
+    refreshBtn?.addEventListener(
+      'click',
+      () => {
+        void loadFeedback(true);
+      },
+      { signal: ac.signal },
+    );
+
+    moreBtn?.addEventListener(
+      'click',
+      () => {
+        shownCount += LOAD_MORE_STEP;
+        renderList();
+      },
+      { signal: ac.signal },
+    );
+
+    emailForm?.addEventListener(
+      'submit',
+      (ev) => {
+        ev.preventDefault();
+        if (!emailInput || savingEmails) return;
+        const val = emailInput.value.trim();
+        if (!val) {
+          try {
+            emailInput.focus({ preventScroll: true });
+          } catch {}
+          return;
+        }
+        const lower = val.toLowerCase();
+        if (emails.some((e) => e.toLowerCase() === lower)) {
+          setEmailMsg('Địa chỉ email này đã có trong danh sách.', true);
+          return;
+        }
+        void saveEmails([...emails, val], true);
+      },
+      { signal: ac.signal },
+    );
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            void loadFeedback(false);
+          }
+        },
+        { threshold: 0.05 },
+      );
+      observer.observe(root);
+    } else {
+      void loadFeedback(false);
+    }
+
+    activeCleanups.push(() => {
+      destroyed = true;
+      observer?.disconnect();
+      observer = null;
+      ac.abort();
+    });
+  }
+
+  function initFeedbackInboxes(): void {
+    document.querySelectorAll<HTMLElement>('[data-fb-inbox]').forEach((el) => {
+      mountOneFeedbackInbox(el);
+    });
+  }
+
+  const win = window as any;
+  if (!win.__itsmeFeedbackInboxWired) {
+    win.__itsmeFeedbackInboxWired = true;
+    document.addEventListener('astro:before-swap', cleanupFeedbackInboxes);
+    document.addEventListener('astro:page-load', initFeedbackInboxes);
+  }
+  if (document.readyState !== 'loading') {
+    initFeedbackInboxes();
+  }
+</script>

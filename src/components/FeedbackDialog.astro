@@ -1,0 +1,389 @@
+---
+/**
+ * Hộp gửi góp ý công khai ở chân trang (dùng chung toàn website qua Layout.astro).
+ * - Portal ra document.body với z-[200], gọn trên màn hình 360px.
+ * - Gửi { action: 'submitFeedback', data: { message, name, contact, page, clientId, website } } qua postToSheet.
+ * - Dọn sạch khi astro:before-swap và gắn lại đúng 1 lần khi astro:page-load.
+ */
+---
+
+<div
+  id="itsme-feedback-modal"
+  class="fixed inset-0 z-[200] hidden items-center justify-center bg-black/75 p-2.5 backdrop-blur-sm sm:p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="itsme-feedback-title"
+>
+  <div
+    class="relative max-h-[92dvh] w-full max-w-md min-w-0 overflow-y-auto rounded-2xl border border-rule bg-paper p-4 text-ink shadow-2xl sm:p-5"
+  >
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <h2 id="itsme-feedback-title" class="font-display text-lg font-semibold leading-snug text-ink sm:text-xl">
+          <span class="lang-vi">💬 Góp&nbsp;ý cho ITSME</span>
+          <span class="lang-en">💬 Send Feedback</span>
+        </h2>
+        <p class="copy-readable mt-0.5 text-xs leading-relaxed text-muted">
+          <span class="lang-vi">Chia&nbsp;sẻ điều bạn thích hoặc cần cải&nbsp;thiện — ITSME đọc mọi góp&nbsp;ý.</span>
+          <span class="lang-en">Tell us what you love or what we can improve — we read every note.</span>
+        </p>
+      </div>
+      <button
+        id="itsme-feedback-close"
+        type="button"
+        aria-label="Đóng / Close"
+        class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-rule bg-paper-2 text-sm font-bold text-muted transition-colors hover:border-accent hover:text-ink"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form id="itsme-feedback-form" class="mt-3.5 space-y-3" novalidate>
+      <div class="space-y-1">
+        <div class="flex items-baseline justify-between gap-2 text-xs">
+          <label for="itsme-feedback-message" class="font-semibold text-ink">
+            <span class="lang-vi">Nội&nbsp;dung góp&nbsp;ý <span class="text-red-400">*</span></span>
+            <span class="lang-en">Your feedback <span class="text-red-400">*</span></span>
+          </label>
+          <span id="itsme-feedback-count" class="tabular-nums text-[11px] text-muted">0/1000</span>
+        </div>
+        <textarea
+          id="itsme-feedback-message"
+          name="message"
+          rows="4"
+          maxlength="1000"
+          required
+          placeholder="Nhập góp ý của bạn về mẫu áo, website hoặc dịch vụ..."
+          class="w-full min-w-0 resize-y rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+        ></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div class="space-y-1 min-w-0">
+          <label for="itsme-feedback-name" class="block text-xs font-medium text-muted">
+            <span class="lang-vi">Tên (không bắt&nbsp;buộc)</span>
+            <span class="lang-en">Name (optional)</span>
+          </label>
+          <input
+            id="itsme-feedback-name"
+            name="name"
+            type="text"
+            maxlength="80"
+            autocomplete="name"
+            placeholder="Tên của bạn"
+            class="w-full min-w-0 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        <div class="space-y-1 min-w-0">
+          <label for="itsme-feedback-contact" class="block text-xs font-medium text-muted">
+            <span class="lang-vi">SĐT / Email (không bắt&nbsp;buộc)</span>
+            <span class="lang-en">Phone / Email (optional)</span>
+          </label>
+          <input
+            id="itsme-feedback-contact"
+            name="contact"
+            type="text"
+            maxlength="120"
+            autocomplete="email"
+            placeholder="Để shop phản hồi nếu cần"
+            class="w-full min-w-0 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Ô bẫy bot ẩn ngoài màn hình -->
+      <div
+        aria-hidden="true"
+        style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;"
+      >
+        <label for="itsme-feedback-website">Website</label>
+        <input id="itsme-feedback-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <p
+        id="itsme-feedback-error"
+        role="alert"
+        class="hidden rounded-xl border border-red-500/45 bg-red-500/12 px-3 py-2 text-xs leading-relaxed text-red-400"
+      ></p>
+
+      <button
+        id="itsme-feedback-submit"
+        type="submit"
+        class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+      >
+        <span data-fb-idle>
+          <span class="lang-vi">💬 Gửi góp&nbsp;ý</span>
+          <span class="lang-en">💬 Send feedback</span>
+        </span>
+        <span data-fb-busy class="hidden">
+          <span class="lang-vi">⏳ Đang gửi...</span>
+          <span class="lang-en">⏳ Sending...</span>
+        </span>
+      </button>
+    </form>
+
+    <div id="itsme-feedback-thanks" class="mt-4 hidden space-y-3 rounded-xl border border-emerald-500/45 bg-emerald-500/10 p-4 text-center">
+      <p class="text-2xl" aria-hidden="true">💚</p>
+      <p class="copy-balance text-sm font-semibold text-ink">
+        <span class="lang-vi">Cảm&nbsp;ơn bạn đã góp&nbsp;ý cho ITSME!</span>
+        <span class="lang-en">Thank you for your feedback!</span>
+      </p>
+      <p class="copy-balance text-xs leading-relaxed text-muted">
+        <span class="lang-vi">Shop đã ghi&nbsp;nhận tin nhắn của bạn và sẽ xem sớm&nbsp;nhất.</span>
+        <span class="lang-en">We have received your message and will review it soon.</span>
+      </p>
+      <button
+        id="itsme-feedback-done"
+        type="button"
+        class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-rule bg-paper px-5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+      >
+        <span class="lang-vi">Đóng</span>
+        <span class="lang-en">Close</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { postToSheet } from '../utils/workcal/staff-identity';
+
+  const CLIENT_ID_KEY = 'itsme-fb-client-id-v1';
+
+  let activeAc: AbortController | null = null;
+  let portaledModal: HTMLElement | null = null;
+
+  function isEnLang(): boolean {
+    return document.documentElement.dataset.lang === 'en';
+  }
+
+  function getFeedbackClientId(): string {
+    try {
+      const existing = (localStorage.getItem(CLIENT_ID_KEY) || '').trim();
+      if (existing) return existing;
+    } catch {}
+    let next = '';
+    try {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        next = crypto.randomUUID();
+      }
+    } catch {}
+    if (!next) {
+      next = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+    try {
+      localStorage.setItem(CLIENT_ID_KEY, next);
+    } catch {}
+    return next;
+  }
+
+  function cleanupFeedbackDialog(): void {
+    activeAc?.abort();
+    activeAc = null;
+    if (portaledModal && portaledModal.parentElement === document.body) {
+      portaledModal.remove();
+    }
+    portaledModal = null;
+  }
+
+  function initFeedbackDialog(): void {
+    const modal = document.getElementById('itsme-feedback-modal') as HTMLElement | null;
+    if (!modal || modal.dataset.fbBound === '1') return;
+
+    activeAc?.abort();
+    const ac = new AbortController();
+    activeAc = ac;
+    modal.dataset.fbBound = '1';
+
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+    portaledModal = modal;
+
+    const form = modal.querySelector('#itsme-feedback-form') as HTMLFormElement | null;
+    const msgInput = modal.querySelector('#itsme-feedback-message') as HTMLTextAreaElement | null;
+    const nameInput = modal.querySelector('#itsme-feedback-name') as HTMLInputElement | null;
+    const contactInput = modal.querySelector('#itsme-feedback-contact') as HTMLInputElement | null;
+    const websiteInput = modal.querySelector('#itsme-feedback-website') as HTMLInputElement | null;
+    const countEl = modal.querySelector('#itsme-feedback-count') as HTMLElement | null;
+    const errEl = modal.querySelector('#itsme-feedback-error') as HTMLElement | null;
+    const submitBtn = modal.querySelector('#itsme-feedback-submit') as HTMLButtonElement | null;
+    const idleLabel = modal.querySelector('[data-fb-idle]') as HTMLElement | null;
+    const busyLabel = modal.querySelector('[data-fb-busy]') as HTMLElement | null;
+    const thanksBox = modal.querySelector('#itsme-feedback-thanks') as HTMLElement | null;
+    const closeBtn = modal.querySelector('#itsme-feedback-close') as HTMLButtonElement | null;
+    const doneBtn = modal.querySelector('#itsme-feedback-done') as HTMLButtonElement | null;
+
+    if (!form || !msgInput || !submitBtn) return;
+
+    let sending = false;
+    let submittedOk = false;
+
+    const syncPlaceholders = () => {
+      const en = isEnLang();
+      msgInput.placeholder = en
+        ? 'Share your thoughts about our tees, website, or service...'
+        : 'Nhập góp ý của bạn về mẫu áo, website hoặc dịch vụ...';
+      if (nameInput) nameInput.placeholder = en ? 'Your name' : 'Tên của bạn';
+      if (contactInput) {
+        contactInput.placeholder = en ? 'So we can reply if needed' : 'Để shop phản hồi nếu cần';
+      }
+    };
+
+    const syncCount = () => {
+      if (countEl) countEl.textContent = `${msgInput.value.length}/1000`;
+    };
+
+    const setError = (text: string) => {
+      if (!errEl) return;
+      errEl.textContent = text;
+      errEl.classList.toggle('hidden', !text);
+    };
+
+    const setSending = (busy: boolean) => {
+      sending = busy;
+      submitBtn.disabled = busy;
+      submitBtn.setAttribute('aria-busy', String(busy));
+      idleLabel?.classList.toggle('hidden', busy);
+      busyLabel?.classList.toggle('hidden', !busy);
+    };
+
+    const openModal = () => {
+      syncPlaceholders();
+      if (submittedOk) {
+        submittedOk = false;
+        form.reset();
+        form.classList.remove('hidden');
+        thanksBox?.classList.add('hidden');
+        setError('');
+      }
+      syncCount();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      try {
+        msgInput.focus({ preventScroll: true });
+      } catch {}
+    };
+
+    const closeModal = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    msgInput.addEventListener(
+      'input',
+      () => {
+        syncCount();
+        if (errEl && !errEl.classList.contains('hidden')) setError('');
+      },
+      { signal: ac.signal },
+    );
+
+    closeBtn?.addEventListener('click', closeModal, { signal: ac.signal });
+    doneBtn?.addEventListener('click', closeModal, { signal: ac.signal });
+
+    modal.addEventListener(
+      'click',
+      (ev) => {
+        if (ev.target === modal) closeModal();
+      },
+      { signal: ac.signal },
+    );
+
+    document.addEventListener(
+      'click',
+      (ev) => {
+        const trigger = (ev.target as HTMLElement | null)?.closest('[data-feedback-open]');
+        if (!trigger) return;
+        ev.preventDefault();
+        openModal();
+      },
+      { signal: ac.signal },
+    );
+
+    document.addEventListener(
+      'keydown',
+      (ev) => {
+        if (ev.key === 'Escape' && !modal.classList.contains('hidden')) {
+          ev.preventDefault();
+          closeModal();
+        }
+      },
+      { signal: ac.signal },
+    );
+
+    form.addEventListener(
+      'submit',
+      async (ev) => {
+        ev.preventDefault();
+        if (sending) return;
+
+        const message = msgInput.value.trim();
+        if (message.length < 3) {
+          setError(
+            isEnLang()
+              ? 'Please enter at least 3 characters of feedback.'
+              : 'Bạn vui lòng nhập nội dung góp ý ít nhất 3 ký tự nhé.',
+          );
+          try {
+            msgInput.focus({ preventScroll: true });
+          } catch {}
+          return;
+        }
+
+        setError('');
+        setSending(true);
+        try {
+          const res = await postToSheet({
+            action: 'submitFeedback',
+            data: {
+              message,
+              name: nameInput ? nameInput.value.trim() : '',
+              contact: contactInput ? contactInput.value.trim() : '',
+              page: window.location.pathname + window.location.search,
+              clientId: getFeedbackClientId(),
+              website: websiteInput ? websiteInput.value : '',
+            },
+          });
+
+          if (res?.ok) {
+            submittedOk = true;
+            form.reset();
+            syncCount();
+            form.classList.add('hidden');
+            thanksBox?.classList.remove('hidden');
+          } else {
+            const msg =
+              typeof res?.error === 'string' && res.error.trim()
+                ? res.error.trim()
+                : isEnLang()
+                  ? 'Could not send feedback right now. Please try again.'
+                  : 'Chưa gửi được góp ý lúc này, bạn thử lại nhé.';
+            setError(msg);
+          }
+        } catch {
+          setError(
+            isEnLang()
+              ? 'Network error — please try again in a moment.'
+              : 'Lỗi kết nối mạng, bạn thử gửi lại sau ít giây nhé.',
+          );
+        } finally {
+          setSending(false);
+        }
+      },
+      { signal: ac.signal },
+    );
+
+    syncCount();
+  }
+
+  const win = window as any;
+  if (!win.__itsmeFeedbackDialogWired) {
+    win.__itsmeFeedbackDialogWired = true;
+    document.addEventListener('astro:before-swap', cleanupFeedbackDialog);
+    document.addEventListener('astro:page-load', initFeedbackDialog);
+  }
+  if (document.readyState !== 'loading') {
+    initFeedbackDialog();
+  }
+</script>
