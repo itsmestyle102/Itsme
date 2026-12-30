@@ -1,0 +1,455 @@
+---
+/**
+ * Inline 2D zoom & pan bar inside `.detail-stage` (shared by /image/[title] and /xem).
+ * Scales `.zoom-trigger` (both the original shirt photo and the 2D recolor / print-swap canvas) from 100% to 400%,
+ * allows edge-clamped panning when zoomed, blocks the full-screen #image-zoom popover while >100%,
+ * and upgrades the original photo / print-swap canvas to HD at >=160%.
+ */
+---
+
+<div class="stage-zoom-bar" data-stage-zoom-bar data-detail-keep-open>
+  <label
+    class="stage-zoom-label"
+    data-stage-zoom-label
+    title="Nhấp đúp để trả về 100% / Double-click to reset to 100%"
+  >
+    <span class="stage-zoom-ico" aria-hidden="true">🔍</span>
+    <input
+      type="range"
+      min="100"
+      max="400"
+      step="5"
+      value="100"
+      class="stage-zoom-range"
+      data-stage-zoom-input
+      aria-label="Phóng to ảnh áo (100% đến 400%) / Zoom shirt preview (100% to 400%)"
+    />
+    <output class="stage-zoom-pct" data-stage-zoom-pct aria-live="off">100%</output>
+  </label>
+</div>
+
+<style is:global>
+  .detail-stage:has(> .stage-zoom-bar) {
+    padding-bottom: 2.6rem;
+  }
+
+  .detail-stage:has(> .stage-zoom-bar) :is(img, canvas) {
+    max-height: calc(46vh - 3.35rem);
+  }
+
+  @media (min-width: 640px) {
+    .detail-stage:has(> .stage-zoom-bar) {
+      padding-bottom: 2.75rem;
+    }
+
+    .detail-stage:has(> .stage-zoom-bar) :is(img, canvas) {
+      max-height: calc(58vh - 3.85rem);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .detail-stage:has(> .stage-zoom-bar) :is(img, canvas) {
+      max-height: calc(100vh - 11.75rem);
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) .detail-stage:has(> .stage-zoom-bar) {
+      padding-bottom: 2.45rem;
+    }
+  }
+
+  .detail-stage .zoom-trigger {
+    transform-origin: 50% 50%;
+  }
+
+  .stage-zoom-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 0.45rem;
+    z-index: 15;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    max-width: calc(100% - 1rem);
+    border-radius: 9999px;
+    border: 1px solid var(--color-rule);
+    background-color: color-mix(in srgb, var(--color-paper) 86%, transparent);
+    padding: 0.16rem 0.55rem 0.16rem 0.45rem;
+    color: var(--color-ink);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    backdrop-filter: blur(8px);
+    cursor: default;
+  }
+
+  /* Keep clear of the bottom-right sale badge ([data-sale-badge]) at every viewport width. */
+  .detail-stage:has(> [data-sale-badge]) > .stage-zoom-bar {
+    left: 0.5rem;
+    transform: none;
+    max-width: calc(100% - 8.5rem);
+  }
+
+  @media (min-width: 640px) {
+    .stage-zoom-bar {
+      bottom: 0.55rem;
+    }
+
+    .detail-stage:has(> [data-sale-badge]) > .stage-zoom-bar {
+      left: 0.65rem;
+      max-width: calc(100% - 9.5rem);
+    }
+  }
+
+  .stage-zoom-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    cursor: default;
+  }
+
+  .stage-zoom-ico {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    line-height: 1;
+    opacity: 0.85;
+  }
+
+  .stage-zoom-range {
+    width: clamp(4.5rem, 22vw, 8.25rem);
+    min-width: 3.5rem;
+    flex: 1 1 auto;
+    height: 1.35rem;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--color-accent);
+    touch-action: none;
+  }
+
+  .stage-zoom-pct {
+    flex-shrink: 0;
+    min-width: 2.5rem;
+    text-align: right;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+
+  .detail-grid .detail-stage.is-stage-zoomed[data-detail-keep-open],
+  .detail-grid .detail-stage.is-stage-zoomed .zoom-trigger {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+
+  .detail-stage.is-stage-zoomed img {
+    -webkit-user-drag: none;
+  }
+
+  .detail-grid .detail-stage.is-stage-panning[data-detail-keep-open],
+  .detail-grid .detail-stage.is-stage-panning .zoom-trigger {
+    cursor: grabbing;
+  }
+</style>
+
+<script>
+  import { bindSliderDoubleClickReset, onDoubleActivate } from '../utils/dblclick-reset';
+
+  const STAGE_ZOOM_EVENT = 'itsme:stage-zoom';
+  const MIN_SCALE = 1;
+  const MAX_SCALE = 4;
+  const HD_THRESHOLD = 1.6;
+  const PAN_THRESHOLD_PX = 6;
+
+  interface PanState {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+    captured: boolean;
+  }
+
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const isEn = () => document.documentElement.dataset.lang === 'en';
+
+  function setupStageZoom() {
+    const bar = document.querySelector<HTMLElement>('[data-stage-zoom-bar]');
+    const stage = bar?.closest<HTMLElement>('.detail-stage');
+    const zoomTrigger = stage?.querySelector<HTMLElement>('.zoom-trigger');
+    const slider = bar?.querySelector<HTMLInputElement>('[data-stage-zoom-input]');
+    const pctOut = bar?.querySelector<HTMLOutputElement>('[data-stage-zoom-pct]');
+    const labelEl = bar?.querySelector<HTMLLabelElement>('[data-stage-zoom-label]');
+    if (!bar || !stage || !zoomTrigger || !slider || !pctOut || bar.dataset.bound === 'true') return;
+    bar.dataset.bound = 'true';
+
+    let gone = false;
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    let pan: PanState | null = null;
+    let suppressClickUntil = 0;
+    let hdImgSeq = 0;
+    let hdLoadedForKey = '';
+
+    const syncLang = () => {
+      const en = isEn();
+      slider.setAttribute(
+        'aria-label',
+        en ? 'Zoom shirt preview (100% to 400%)' : 'Phóng to ảnh áo (100% đến 400%)',
+      );
+      const tip = en ? 'Double-click to reset to 100%' : 'Nhấp đúp để trả về 100%';
+      slider.title = tip;
+      if (labelEl) labelEl.title = tip;
+    };
+
+    const clampPan = () => {
+      if (scale <= 1.001) {
+        tx = 0;
+        ty = 0;
+        return;
+      }
+      const cs = window.getComputedStyle(stage);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const padT = parseFloat(cs.paddingTop) || 0;
+      const padB = parseFloat(cs.paddingBottom) || 0;
+      const visW = Math.max(1, stage.clientWidth - padL - padR);
+      const visH = Math.max(1, stage.clientHeight - padT - padB);
+      const maxX = Math.max(0, (zoomTrigger.offsetWidth * scale - visW) / 2);
+      const maxY = Math.max(0, (zoomTrigger.offsetHeight * scale - visH) / 2);
+      tx = clamp(tx, -maxX, maxX);
+      ty = clamp(ty, -maxY, maxY);
+    };
+
+    const applyTransform = () => {
+      clampPan();
+      const zoomed = scale > 1.001;
+      zoomTrigger.style.transform = zoomed ? `translate(${tx}px, ${ty}px) scale(${scale})` : '';
+      stage.classList.toggle('is-stage-zoomed', zoomed);
+      stage.dataset.stageZoom = String(scale);
+    };
+
+    const maybeUpgradeMainImgToHd = () => {
+      if (gone || scale < HD_THRESHOLD) return;
+      const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
+      if (!mainImg || mainImg.classList.contains('hidden')) return;
+      const zoomImg = document.querySelector<HTMLImageElement>('#image-zoom img');
+      if (!zoomImg) return;
+
+      const mainCode = (mainImg.dataset.code || '').trim();
+      const zoomCode = (zoomImg.dataset.code || '').trim();
+      if (!mainCode || mainCode !== zoomCode) return;
+
+      const fullSrc = (zoomImg.currentSrc || zoomImg.getAttribute('src') || zoomImg.src || '').trim();
+      if (!fullSrc || fullSrc.startsWith('data:')) return;
+
+      const key = `${mainCode}|${fullSrc}`;
+      const alreadyApplied = !mainImg.hasAttribute('srcset') && (mainImg.currentSrc === fullSrc || mainImg.src === fullSrc);
+      if (hdLoadedForKey === key && alreadyApplied) return;
+      if (alreadyApplied) {
+        hdLoadedForKey = key;
+        return;
+      }
+
+      const seq = ++hdImgSeq;
+      const loader = new Image();
+      loader.crossOrigin = 'anonymous';
+      loader.decoding = 'async';
+      loader.onload = () => {
+        if (gone || seq !== hdImgSeq) return;
+        if (!mainImg.isConnected || mainImg.classList.contains('hidden')) return;
+        if ((mainImg.dataset.code || '').trim() !== mainCode) return;
+        if (loader.naturalWidth <= 0) return;
+        mainImg.removeAttribute('srcset');
+        mainImg.removeAttribute('sizes');
+        mainImg.src = fullSrc;
+        hdLoadedForKey = key;
+      };
+      loader.onerror = () => {
+        // Keep the existing image on error.
+      };
+      loader.src = fullSrc;
+    };
+
+    const finishPan = (pointerId: number) => {
+      if (!pan || pan.pointerId !== pointerId) return;
+      const wasMoved = pan.moved;
+      const wasCaptured = pan.captured;
+      pan = null;
+      stage.classList.remove('is-stage-panning');
+      if (wasCaptured) {
+        try {
+          if (stage.hasPointerCapture(pointerId)) stage.releasePointerCapture(pointerId);
+        } catch {}
+      }
+      if (wasMoved) {
+        suppressClickUntil = performance.now() + 300;
+      }
+    };
+
+    const setScale = (nextRaw: number, emit = true) => {
+      const next = clamp(nextRaw, MIN_SCALE, MAX_SCALE);
+      const prev = scale;
+      if (next <= 1.001) {
+        scale = 1;
+        tx = 0;
+        ty = 0;
+        if (pan) finishPan(pan.pointerId);
+      } else {
+        const ratio = next / Math.max(1, prev);
+        tx *= ratio;
+        ty *= ratio;
+        scale = next;
+      }
+
+      const pct = Math.round(scale * 100);
+      slider.value = String(pct);
+      pctOut.textContent = `${pct}%`;
+      applyTransform();
+
+      if (emit && Math.abs(scale - prev) > 0.0001) {
+        window.dispatchEvent(new CustomEvent(STAGE_ZOOM_EVENT, { detail: { scale, percent: pct } }));
+      }
+      if (scale >= HD_THRESHOLD) {
+        maybeUpgradeMainImgToHd();
+      }
+    };
+
+    const resetZoom = () => setScale(1, true);
+
+    const onSliderInput = () => {
+      const pct = Number(slider.value) || 100;
+      setScale(pct / 100, true);
+    };
+
+    const onZoomTriggerClick = (ev: MouseEvent) => {
+      if (scale > 1.001 || performance.now() < suppressClickUntil) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    };
+
+    const onStageDragStart = (ev: DragEvent) => {
+      if (scale > 1.001) ev.preventDefault();
+    };
+
+    const onStagePointerDown = (ev: PointerEvent) => {
+      if (gone || scale <= 1.001 || pan || ev.defaultPrevented) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-stage-zoom-bar], .dps-stage-note, [data-stage-brush-off]')) return;
+      pan = {
+        pointerId: ev.pointerId,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        lastX: ev.clientX,
+        lastY: ev.clientY,
+        moved: false,
+        captured: false,
+      };
+    };
+
+    const onStagePointerMove = (ev: PointerEvent) => {
+      if (!pan || pan.pointerId !== ev.pointerId) return;
+      if (ev.pointerType === 'mouse' && (ev.buttons & 1) === 0) {
+        finishPan(ev.pointerId);
+        return;
+      }
+      if (!pan.moved) {
+        if (Math.hypot(ev.clientX - pan.startX, ev.clientY - pan.startY) < PAN_THRESHOLD_PX) return;
+        pan.moved = true;
+        stage.classList.add('is-stage-panning');
+        try {
+          stage.setPointerCapture(ev.pointerId);
+          pan.captured = true;
+        } catch {}
+      }
+      ev.preventDefault();
+      tx += ev.clientX - pan.lastX;
+      ty += ev.clientY - pan.lastY;
+      pan.lastX = ev.clientX;
+      pan.lastY = ev.clientY;
+      applyTransform();
+    };
+
+    const onStagePointerEnd = (ev: PointerEvent) => finishPan(ev.pointerId);
+    const onWindowPointerEnd = (ev: PointerEvent) => finishPan(ev.pointerId);
+
+    const onResize = () => {
+      if (scale > 1.001) applyTransform();
+    };
+
+    const onSourceUpdated = () => {
+      hdImgSeq += 1;
+      hdLoadedForKey = '';
+      resetZoom();
+    };
+
+    slider.addEventListener('input', onSliderInput);
+    zoomTrigger.addEventListener('click', onZoomTriggerClick, true);
+    stage.addEventListener('dragstart', onStageDragStart);
+    stage.addEventListener('pointerdown', onStagePointerDown);
+    stage.addEventListener('pointermove', onStagePointerMove);
+    stage.addEventListener('pointerup', onStagePointerEnd);
+    stage.addEventListener('pointercancel', onStagePointerEnd);
+    window.addEventListener('pointerup', onWindowPointerEnd);
+    window.addEventListener('pointercancel', onWindowPointerEnd);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
+    window.addEventListener('itsme:lang-change', syncLang);
+
+    bindSliderDoubleClickReset(slider, () => 100, {
+      labelVi: 'Độ phóng to (100%)',
+      labelEn: 'Zoom (100%)',
+      onReset: resetZoom,
+    });
+    onDoubleActivate(zoomTrigger, () => {
+      if (gone || scale <= 1.001) return;
+      if (document.body.dataset.itsmeBrushActive === 'true') return;
+      suppressClickUntil = performance.now() + 450;
+      resetZoom();
+    });
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onResize);
+      ro.observe(stage);
+      ro.observe(zoomTrigger);
+    }
+
+    syncLang();
+    stage.dataset.stageZoom = '1';
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        gone = true;
+        if (pan) finishPan(pan.pointerId);
+        ro?.disconnect();
+        slider.removeEventListener('input', onSliderInput);
+        zoomTrigger.removeEventListener('click', onZoomTriggerClick, true);
+        stage.removeEventListener('dragstart', onStageDragStart);
+        stage.removeEventListener('pointerdown', onStagePointerDown);
+        stage.removeEventListener('pointermove', onStagePointerMove);
+        stage.removeEventListener('pointerup', onStagePointerEnd);
+        stage.removeEventListener('pointercancel', onStagePointerEnd);
+        window.removeEventListener('pointerup', onWindowPointerEnd);
+        window.removeEventListener('pointercancel', onWindowPointerEnd);
+        window.removeEventListener('resize', onResize);
+        window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
+        window.removeEventListener('itsme:lang-change', syncLang);
+      },
+      { once: true },
+    );
+  }
+
+  setupStageZoom();
+  document.addEventListener('astro:page-load', setupStageZoom);
+</script>

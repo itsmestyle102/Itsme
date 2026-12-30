@@ -172,47 +172,54 @@ const sliders = [
     padding: 3px;
     scrollbar-width: thin;
   }
+  .dps-strip > * {
+    flex: 0 0 auto;
+  }
+  .dps-prints {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+    align-items: start;
+    gap: 0.45rem;
+    max-height: 16.5rem;
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
+  }
+  .dps-prints > * {
+    flex: none;
+    width: auto;
+    min-width: 0;
+  }
   .dps-strip.hidden,
   .dps-prints:empty {
     display: none;
   }
-  .dps-strip > * {
-    flex: 0 0 auto;
-  }
-  .dps-prints > * {
-    width: 5.75rem;
-  }
   @media (min-width: 64rem) {
     .dps-prints {
-      display: grid;
       grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
-      max-height: 17rem;
-      overflow: hidden auto;
-    }
-    .dps-prints > * {
-      width: auto;
+      gap: 0.5rem;
+      max-height: clamp(17rem, 55vh, 44rem);
     }
   }
 
   /* On mobile/tablet (< 64rem), stick the shirt compactly above the swap dock so every choice is seen at once.
      On desktop (>= 64rem), stage is ALREADY full-size & sticky beside the right-hand studio column! */
   @media (max-width: 63.99rem) {
-    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) .detail-stage {
       position: sticky;
       top: calc(var(--dps-head, 3.6rem) + 0.25rem);
       z-index: 10;
       padding: 0.45rem;
       background-color: var(--color-paper-2);
     }
-    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage :is(img, canvas) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) .detail-stage :is(img, canvas) {
       max-height: 34vh;
     }
-    .detail-grid.has-sub-pics:has(#studio-print-swap-dock:not(.hidden)) {
+    .detail-grid.has-sub-pics:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) {
       display: flex;
       flex-direction: column;
       align-items: stretch;
     }
-    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) .detail-stage.itsme-print-stage-active :is(img, canvas) {
       max-height: calc(34vh - 2.6rem);
     }
   }
@@ -226,17 +233,17 @@ const sliders = [
     padding-top: 3.1rem; /* room for .dps-stage-note */
   }
   @media (min-width: 64rem) {
-    .detail-grid:has(#studio-print-swap-dock:not(.hidden)) .detail-stage.itsme-print-stage-active :is(img, canvas) {
+    .detail-grid:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) .detail-stage.itsme-print-stage-active :is(img, canvas) {
       max-height: calc(100vh - 12rem);
     }
   }
 
   /* The floating shop widgets would cover the box. They come back when it is closed; their pop-ups still work. */
-  body:has(#studio-print-swap-dock:not(.hidden)) :is(#itsme-survey-dock, #itsme-promo-dock, #itsme-promo-toast, #itsme-promo-toast-tab) {
+  body:has(#studio-print-swap-dock:not(.hidden):not([data-idle])) :is(#itsme-survey-dock, #itsme-promo-dock, #itsme-promo-toast, #itsme-promo-toast-tab) {
     display: none !important;
   }
   @media (max-width: 63.99rem) {
-    body:has(#studio-print-swap-dock:not(.hidden))
+    body:has(#studio-print-swap-dock:not(.hidden):not([data-idle]))
       :is(#lucky-dock, #itsme-trust-ticker, #itsme-trust-ticker-tab, #itsme-tone-dots) {
       display: none !important;
     }
@@ -418,6 +425,14 @@ const sliders = [
     let base: CleanShirtBase | null = null;
     let baseKey: unknown[] = [];
     let drag: { pointer: number; x: number; y: number; from: PrintPlacement2D; moved: boolean } | null = null;
+    let stageZoomScale = Number(stage.dataset.stageZoom || 1) || 1;
+    let paintVersion = 0;
+    let hdRun = 0;
+    let hdRenderedVersion = -1;
+    let hdInFlightVersion = -1;
+    let autoOpened = false;
+    let userInteractedStudio = false;
+    let shirtPreloadedFromDock = false;
 
     let textSeq = 0;
     const savedTexts: ChosenPrint[] = [];
@@ -491,6 +506,8 @@ const sliders = [
 
     function paint() {
       if (!base) return;
+      paintVersion += 1;
+      hdRenderedVersion = -1;
       if (print) {
         if (spot) Object.assign(placement, placeAt(spot, print.image, base, onBlank && blank().shapeType === 'hoodie'));
         renderRealisticPrintOnShirt(base, print.image, placement, canvas!);
@@ -500,6 +517,43 @@ const sliders = [
       }
       mainImg!.classList.add('hidden');
       canvas!.classList.remove('hidden');
+    }
+
+    /** Draw a 1200px HD render onto the visible swap canvas once zoomed >= 160% and idle. */
+    async function renderHdCanvas() {
+      if (gone || stageZoomScale < 1.6 || !swapped() || brushOn() || drag) return;
+      if (canvas!.classList.contains('hidden')) return;
+      const targetVersion = paintVersion;
+      if (hdRenderedVersion === targetVersion || hdInFlightVersion === targetVersion) return;
+      hdInFlightVersion = targetVersion;
+      const token = ++hdRun;
+      try {
+        const hdCanvas = await exportCanvas();
+        if (
+          gone ||
+          token !== hdRun ||
+          targetVersion !== paintVersion ||
+          stageZoomScale < 1.6 ||
+          !swapped() ||
+          brushOn() ||
+          drag ||
+          canvas!.classList.contains('hidden')
+        ) {
+          return;
+        }
+        canvas!.width = hdCanvas.width;
+        canvas!.height = hdCanvas.height;
+        const ctx = canvas!.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, hdCanvas.width, hdCanvas.height);
+          ctx.drawImage(hdCanvas, 0, 0);
+          hdRenderedVersion = targetVersion;
+        }
+      } catch {
+        // Keep the existing preview canvas on error.
+      } finally {
+        if (hdInFlightVersion === targetVersion) hdInFlightVersion = -1;
+      }
     }
 
     /** Dashed frame around the print, only while it is being dragged */
@@ -533,7 +587,10 @@ const sliders = [
     function settle() {
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
-        if (!gone && swapped() && !brushOn() && !drag) printSwapBridge.studio?.useCanvas();
+        if (!gone && swapped() && !brushOn() && !drag) {
+          printSwapBridge.studio?.useCanvas();
+          if (stageZoomScale >= 1.6) void renderHdCanvas();
+        }
       }, 220);
     }
 
@@ -571,6 +628,8 @@ const sliders = [
     function apply() {
       if (swapped()) return refresh();
       window.clearTimeout(settleTimer);
+      hdRun += 1;
+      hdRenderedVersion = -1;
       base = null;
       setStatus();
       syncControls();
@@ -769,7 +828,15 @@ const sliders = [
         return;
       }
       if (aiPanel?.isOpen()) aiPanel.close({ silent: true });
-      const editor = await ensureTextEditor();
+      const [editor] = await Promise.all([
+        ensureTextEditor(),
+        !shirtColor.hex && !photoHex()
+          ? Promise.race([
+              printSwapBridge.studio?.loadShirt().catch(() => {}),
+              new Promise((done) => window.setTimeout(done, 1200)),
+            ])
+          : Promise.resolve(),
+      ]);
       if (gone) return;
       editingTextCode = null;
       editor.open({ mode: 'create', fabricHex: blankHex(), canDelete: true });
@@ -1158,6 +1225,18 @@ const sliders = [
     );
     zoomTrigger.addEventListener('pointerdown', (ev) => {
       if (!draggable() || drag || ev.button !== 0) return;
+      const isZoomed = stageZoomScale > 1.001 || Number(stage!.dataset.stageZoom || 1) > 1.001;
+      if (isZoomed && base && print) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const cx = ((ev.clientX - rect.left) * base.canvas.width) / rect.width;
+          const cy = ((ev.clientY - rect.top) * base.canvas.height) / rect.height;
+          const marginPx = (16 * base.canvas.width) / rect.width;
+          if (!pointInPrintQuad(cx, cy, getPrintCorners(base.bbox, print.image, placement), marginPx)) {
+            return;
+          }
+        }
+      }
       ev.preventDefault();
       drag = { pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, from: { ...placement }, moved: false };
       zoomTrigger.setPointerCapture(ev.pointerId);
@@ -1169,7 +1248,7 @@ const sliders = [
         drag.moved = true;
       }
       if (!drag.moved) return;
-      const px = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
+      const px = base.canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
       const { minX, maxX, minY, maxY } = base.bbox;
       spot = null;
       placement.x = clamp(drag.from.x + ((ev.clientX - drag.x) * px) / Math.max(1, maxX - minX), 0, 1);
@@ -1183,9 +1262,9 @@ const sliders = [
       if (wasTap && isTextPrint(print) && isCustomerTextPrintEnabled(cfg) && base) {
         const rect = canvas.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
-          const cx = ((ev.clientX - rect.left) * canvas.width) / rect.width;
-          const cy = ((ev.clientY - rect.top) * canvas.height) / rect.height;
-          const marginPx = (16 * canvas.width) / rect.width;
+          const cx = ((ev.clientX - rect.left) * base.canvas.width) / rect.width;
+          const cy = ((ev.clientY - rect.top) * base.canvas.height) / rect.height;
+          const marginPx = (16 * base.canvas.width) / rect.width;
           if (pointInPrintQuad(cx, cy, getPrintCorners(base.bbox, print.image, placement), marginPx)) {
             void openEditTextEditor(print);
           }
@@ -1228,8 +1307,57 @@ const sliders = [
     // ==================== Open, close, save ====================
 
     const openBtn = $<HTMLButtonElement>('studio-open-print-swap-btn');
+    const studioActionGrid = document.getElementById('studio-action-grid');
+    const colorDock = document.getElementById('studio-color-dock');
+    const openColorBtn = document.getElementById('studio-open-color-btn');
+
+    const hasSkipAutoOpenParam = () => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        return sp.has('color') || sp.has('adminEdit');
+      } catch {
+        return false;
+      }
+    };
+
+    const syncHeaderOffset = () => {
+      const header = document.querySelector<HTMLElement>('header');
+      if (header?.offsetHeight) document.documentElement.style.setProperty('--dps-head', `${header.offsetHeight}px`);
+    };
+
+    function leaveIdle(preloadShirt = true) {
+      if (dock!.hasAttribute('data-idle')) {
+        dock!.removeAttribute('data-idle');
+        syncHeaderOffset();
+      }
+      if (preloadShirt && !shirtPreloadedFromDock) {
+        shirtPreloadedFromDock = true;
+        void printSwapBridge.studio
+          ?.loadShirt()
+          .then(() => {
+            if (!gone) dock!.style.setProperty('--cps-fabric', blankHex());
+          })
+          .catch(() => {});
+      }
+    }
+
+    function maybeAutoOpenIdle() {
+      if (autoOpened) return;
+      autoOpened = true;
+      if (userInteractedStudio || hasSkipAutoOpenParam()) return;
+      if (!dock!.classList.contains('hidden')) return;
+      dock!.classList.remove('hidden');
+      dock!.setAttribute('data-idle', '');
+      openBtn.classList.add('is-studio-tab-active');
+      colorDock?.classList.add('hidden');
+      openColorBtn?.classList.remove('is-studio-tab-active');
+      syncActivePrint();
+    }
+
     function setOpen(open: boolean) {
       const wasOpen = !dock!.classList.contains('hidden');
+      const wasIdle = dock!.hasAttribute('data-idle');
+      dock!.removeAttribute('data-idle');
       dock!.classList.toggle('hidden', !open);
       openBtn.classList.toggle('is-studio-tab-active', open);
       if (!open) {
@@ -1242,11 +1370,13 @@ const sliders = [
         syncActivePrint();
         return;
       }
-      if (!wasOpen) trackHabit('studio_pick', 'swap-open', 'Mở hộp đổi hình in');
+      autoOpened = true;
+      userInteractedStudio = true;
+      if (!wasOpen || wasIdle) trackHabit('studio_pick', 'swap-open', 'Mở hộp đổi hình in');
+      syncHeaderOffset();
       const header = document.querySelector<HTMLElement>('header');
-      if (header?.offsetHeight) document.documentElement.style.setProperty('--dps-head', `${header.offsetHeight}px`);
-      $('studio-color-dock').classList.add('hidden'); // one box at a time; fabric colors are in both
-      document.getElementById('studio-open-color-btn')?.classList.remove('is-studio-tab-active');
+      colorDock?.classList.add('hidden'); // one box at a time; fabric colors are in both
+      openColorBtn?.classList.remove('is-studio-tab-active');
       // Only scroll on mobile/tablet where the swap dock stacks below the shirt
       if (window.innerWidth < 1024) {
         dock!.style.scrollMarginTop = `${(header?.offsetHeight || 0) + stage!.offsetHeight + 10}px`;
@@ -1259,12 +1389,43 @@ const sliders = [
       }
       syncActivePrint();
       // A slow picture: the blank gets its real color as soon as it is known
-      if (!wasOpen || onBlank) {
+      if (!wasOpen || wasIdle || onBlank) {
+        shirtPreloadedFromDock = true;
         void printSwapBridge.studio?.loadShirt().then(() => !gone && onBlank && refresh()).catch(() => {});
       }
     }
-    openBtn.addEventListener('click', () => setOpen(dock.classList.contains('hidden')));
+    openBtn.addEventListener('click', () => {
+      autoOpened = true;
+      userInteractedStudio = true;
+      setOpen(dock.classList.contains('hidden') || dock.hasAttribute('data-idle'));
+    });
     $('dps-close').addEventListener('click', () => setOpen(false));
+
+    const onStudioInteract = () => {
+      userInteractedStudio = true;
+    };
+    const onColorTabClick = () => {
+      userInteractedStudio = true;
+      if (dock!.hasAttribute('data-idle')) dock!.removeAttribute('data-idle');
+    };
+    const onDockTouch = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('#dps-close')) return;
+      if (dock!.hasAttribute('data-idle') || !shirtPreloadedFromDock) {
+        leaveIdle(true);
+      }
+    };
+
+    studioActionGrid?.addEventListener('pointerdown', onStudioInteract);
+    studioActionGrid?.addEventListener('keydown', onStudioInteract);
+    studioActionGrid?.addEventListener('click', onStudioInteract);
+    colorDock?.addEventListener('pointerdown', onStudioInteract);
+    colorDock?.addEventListener('keydown', onStudioInteract);
+    colorDock?.addEventListener('click', onStudioInteract);
+    openColorBtn?.addEventListener('click', onColorTabClick);
+    dock.addEventListener('pointerdown', onDockTouch);
+    dock.addEventListener('keydown', onDockTouch);
+    dock.addEventListener('focusin', onDockTouch);
 
     async function exportCanvas(): Promise<HTMLCanvasElement> {
       const chosen = print;
@@ -1374,11 +1535,22 @@ const sliders = [
     const onSourceUpdated = () => {
       base = null;
       blankOnly = false;
+      shirtPreloadedFromDock = false;
+      hdRun += 1;
+      hdRenderedVersion = -1;
       if (onBlank) {
         onBlank = false;
         void apply();
       }
       applySettings();
+    };
+
+    const onStageZoom = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ scale?: number }>).detail;
+      stageZoomScale = Number(detail?.scale ?? stage!.dataset.stageZoom ?? 1) || 1;
+      if (stageZoomScale >= 1.6) {
+        void renderHdCanvas();
+      }
     };
 
     function applySettings() {
@@ -1411,6 +1583,7 @@ const sliders = [
       if (settings === shownSettings) {
         library.refreshPictures();
         bgBar.sync();
+        maybeAutoOpenIdle();
         return;
       }
       shownSettings = settings;
@@ -1423,6 +1596,7 @@ const sliders = [
       renderBlanks();
       bgBar.sync();
       void refresh();
+      maybeAutoOpenIdle();
     }
 
     const onWearPrint = (ev: Event) => {
@@ -1435,6 +1609,8 @@ const sliders = [
         );
         return;
       }
+      autoOpened = true;
+      userInteractedStudio = true;
       if (!library.find(code)) applySettings();
       if (!(cfg.detailPrintSwapEnabled || isStudioPreview())) return;
       const item = library.find(code);
@@ -1444,7 +1620,10 @@ const sliders = [
     };
 
     const dockObserver = new MutationObserver(() => {
-      if (dock!.classList.contains('hidden') && dragWanted) setDragWanted(false);
+      if (dock!.classList.contains('hidden')) {
+        if (dock!.hasAttribute('data-idle')) dock!.removeAttribute('data-idle');
+        if (dragWanted) setDragWanted(false);
+      }
       syncActivePrint();
     });
     dockObserver.observe(dock, { attributes: true, attributeFilter: ['class'] });
@@ -1458,6 +1637,7 @@ const sliders = [
     window.addEventListener(SHIRT_COLOR_EVENT, onShirtColor);
     window.addEventListener(WEAR_PRINT_EVENT, onWearPrint);
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
+    window.addEventListener('itsme:stage-zoom', onStageZoom);
     window.addEventListener('itsme:config-updated', applySettings);
     window.addEventListener('itsme:lang-change', onLangChange);
     setStatus();
@@ -1470,10 +1650,21 @@ const sliders = [
         dockObserver.disconnect();
         window.clearTimeout(settleTimer);
         cancelAnimationFrame(frame);
+        studioActionGrid?.removeEventListener('pointerdown', onStudioInteract);
+        studioActionGrid?.removeEventListener('keydown', onStudioInteract);
+        studioActionGrid?.removeEventListener('click', onStudioInteract);
+        colorDock?.removeEventListener('pointerdown', onStudioInteract);
+        colorDock?.removeEventListener('keydown', onStudioInteract);
+        colorDock?.removeEventListener('click', onStudioInteract);
+        openColorBtn?.removeEventListener('click', onColorTabClick);
+        dock.removeEventListener('pointerdown', onDockTouch);
+        dock.removeEventListener('keydown', onDockTouch);
+        dock.removeEventListener('focusin', onDockTouch);
         window.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener(SHIRT_COLOR_EVENT, onShirtColor);
         window.removeEventListener(WEAR_PRINT_EVENT, onWearPrint);
         window.removeEventListener('itsme:studio-source-updated', onSourceUpdated);
+        window.removeEventListener('itsme:stage-zoom', onStageZoom);
         window.removeEventListener('itsme:config-updated', applySettings);
         window.removeEventListener('itsme:lang-change', onLangChange);
         textEditor?.dispose();

@@ -509,6 +509,9 @@ html:has(#image-zoom:popover-open) body {
     /* Keep right studio buttons clear of the Lucky Draw dock centered on the right edge on PC/laptop */
     padding-right: max(1.5rem, calc(6.75rem - (100vw - var(--detail-width)) / 2));
   }
+  .container:has(> .detail-grid.has-sub-pics > .sub-pic-gallery[data-mode='prints']) {
+    --detail-width: min(97vw, 160rem);
+  }
   .detail-grid:not(.hidden) {
     grid-template:
       'stage studio' auto
@@ -520,6 +523,11 @@ html:has(#image-zoom:popover-open) body {
       'subs stage studio' auto
       'info info info' auto / clamp(8rem, 10vw, 11rem) minmax(0, 1.22fr) minmax(21.5rem, 1fr);
     gap: 0.875rem 1rem;
+  }
+  .detail-grid.has-sub-pics:not(.hidden):has(> .sub-pic-gallery[data-mode='prints']) {
+    grid-template:
+      'subs stage studio' auto
+      'info info info' auto / clamp(8rem, 40vw - 14rem, 58rem) minmax(0, 1fr) clamp(21.5rem, 28vw, 34rem);
   }
   .detail-grid .detail-stage {
     grid-area: stage;

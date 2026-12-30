@@ -2,7 +2,7 @@
 /**
  * Left rail (desktop) / compact horizontal strip (mobile) of a detail page. Must be the last child of `.detail-grid`.
  * - With sub-pictures ("ảnh phụ"): lists main + sub-pictures as before.
- * - Without sub-pictures, when detailPrintSwapEnabled or isStudioPreview(): lists up to 40 suggested 2D prints
+ * - Without sub-pictures, when detailPrintSwapEnabled or isStudioPreview(): lists all suggested 2D prints
  *   (clicking one opens the print swap box and applies it right away) plus a "See more" link to /kho-hinh-in-2d.
  * - Otherwise hidden, and `.detail-grid` does not get `has-sub-pics`.
  */
@@ -44,9 +44,13 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
   .sub-pic-heading {
     flex-shrink: 0;
   }
+  .sub-pic-gallery[data-mode='prints'] .sub-pic-bar {
+    display: block;
+  }
   .sub-pic-gallery[data-mode='prints'] .sub-pic-heading {
-    max-width: 3.75rem;
-    line-height: 1.2;
+    max-width: none;
+    margin-bottom: 0.35rem;
+    line-height: 1.25;
   }
 
   .sub-pic-list {
@@ -61,8 +65,21 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
   .sub-pic-list > li {
     flex: 0 0 3.1rem;
   }
+  .sub-pic-gallery[data-mode='prints'] .sub-pic-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    align-items: start;
+    gap: 0.45rem;
+    max-height: 15rem;
+    padding: 3px 4px 3px 3px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
   .sub-pic-gallery[data-mode='prints'] .sub-pic-list > li {
-    flex: 0 0 4.25rem;
+    flex: none;
+    width: 100%;
+    min-width: 0;
   }
   .sub-pic-thumb {
     display: block;
@@ -172,10 +189,20 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
       overflow-y: auto;
       scrollbar-gutter: stable;
     }
+    .detail-grid.has-sub-pics .sub-pic-gallery[data-mode='prints'] .sub-pic-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+      align-items: start;
+      gap: 0.55rem;
+      max-height: calc(100vh - 6.75rem);
+      max-height: calc(100dvh - 6.75rem);
+      padding: 3px 5px 3px 3px;
+    }
     .detail-grid.has-sub-pics .sub-pic-list > li,
     .detail-grid.has-sub-pics .sub-pic-gallery[data-mode='prints'] .sub-pic-list > li {
       flex: none;
       width: 100%;
+      min-width: 0;
     }
     .detail-grid.has-sub-pics .sub-pic-print-stage {
       padding: 0.4rem;
@@ -186,10 +213,10 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
       font-size: 11px;
     }
     .detail-grid.has-sub-pics .sub-pic-more {
-      aspect-ratio: auto;
-      flex-direction: row;
-      gap: 0.35rem;
-      padding: 0.65rem 0.5rem;
+      aspect-ratio: 1;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 0.4rem;
       border-radius: 0.625rem;
       font-size: 0.75rem;
     }
@@ -218,7 +245,6 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
   import { trackSessionOnce } from '../utils/track';
   import { buildStorageCandidates, providerOfUrl, withBase } from '../utils/url';
 
-  const MAX_SUGGESTED_PRINTS = 40;
   const PRINT_THUMB_WIDTH = 360;
 
   interface Picture {
@@ -470,9 +496,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
             parentCode: parentCodeOf(),
             categories: readCategories(),
             live,
-          })
-            .filter((p) => p.r2Key || p.src || p.driveId)
-            .slice(0, MAX_SUGGESTED_PRINTS)
+          }).filter((p) => p.r2Key || p.src || p.driveId)
         : [];
 
       if (suggested.length > 0) {

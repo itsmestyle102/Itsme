@@ -195,21 +195,30 @@ const pickSelect =
           <button id="p2d-v-close" type="button" aria-label="Đóng / Close" class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-lg font-bold text-on-accent">✕</button>
         </div>
         <p id="p2d-v-admin-note" class="hidden border-b border-rule/60 bg-paper-2/90 px-3 py-1.5 text-center text-[11px] font-medium sm:px-5"></p>
-        <div class="p2d-v-stage relative min-h-0 flex-1">
-          <div id="p2d-v-picture" class="absolute inset-3 sm:inset-6"></div>
-          <button type="button" data-p2d-step="-1" class="p2d-step left-2 sm:left-5" aria-label="Hình trước / Previous">‹</button>
-          <button type="button" data-p2d-step="1" class="p2d-step right-2 sm:right-5" aria-label="Hình sau / Next">›</button>
+        <div class="p2d-v-body flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div class="p2d-v-stage relative min-h-0 flex-1">
+            <div id="p2d-v-picture" class="absolute inset-3 sm:inset-6"></div>
+            <button type="button" data-p2d-step="-1" class="p2d-step left-2 sm:left-5" aria-label="Hình trước / Previous">‹</button>
+            <button type="button" data-p2d-step="1" class="p2d-step right-2 sm:right-5" aria-label="Hình sau / Next">›</button>
+          </div>
+          <aside
+            id="p2d-v-rail"
+            class="p2d-v-rail hidden shrink-0 border-t border-rule bg-paper-2/95 lg:border-l lg:border-t-0"
+            aria-label="Danh sách hình in / Print list"
+          >
+            <ul id="p2d-v-thumbs" class="p2d-v-thumbs"></ul>
+          </aside>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2 border-t border-rule bg-paper-2 px-3 py-3">
-          <a id="p2d-v-3d" class="p2d-action bg-accent text-on-accent" set:html={t('👕 Thử lên áo 3D', '👕 Try on a 3D shirt')} />
+        <div class="p2d-v-actions border-t border-rule bg-paper-2 px-3 py-2.5 sm:px-5 sm:py-3">
+          <a id="p2d-v-3d" class="p2d-action p2d-action-primary bg-accent text-on-accent" set:html={t('👕 Thử lên áo 3D', '👕 Try on a 3D shirt')} />
           <button
             id="p2d-v-book"
             type="button"
             data-book-place="Kho 2D"
-            class="p2d-action hidden cursor-pointer border-2 border-accent bg-paper text-ink transition-colors hover:bg-accent/12"
+            class="p2d-action p2d-action-secondary hidden cursor-pointer border-2 border-accent bg-paper text-ink transition-colors hover:bg-accent/12"
             set:html={t('📝 Đặt áo nhanh', '📝 Quick Order')}
           />
-          <button id="p2d-v-zalo" type="button" class="p2d-action cursor-pointer border border-rule bg-paper" set:html={t('💬 Nhắn Zalo in hình này', '💬 Order this print on Zalo')} />
+          <button id="p2d-v-zalo" type="button" class="p2d-action p2d-action-secondary cursor-pointer border border-rule bg-paper" set:html={t('💬 Nhắn Zalo in hình này', '💬 Order this print on Zalo')} />
         </div>
       </div>
     </dialog>
@@ -268,7 +277,8 @@ const pickSelect =
   }
 
   /* Black prints would vanish on the charcoal cards of the dark mode */
-  .dark .p2d-tile {
+  .dark .p2d-tile,
+  .dark .p2d-v-thumb-pic {
     background-color: #7b8492;
   }
   .p2d-card {
@@ -404,18 +414,162 @@ const pickSelect =
     font-weight: 700;
     line-height: 1;
   }
-  .p2d-step.hidden,
-  .p2d-action.hidden {
+  .p2d-v-rail {
+    max-height: min(10rem, 25dvh);
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+  }
+  .p2d-v-rail.hidden {
     display: none;
+  }
+  .p2d-v-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr));
+    align-items: start;
+    gap: 0.35rem;
+    padding: 0.4rem;
+    margin: 0;
+    list-style: none;
+  }
+  .p2d-v-thumbs > li {
+    min-width: 0;
+  }
+  .p2d-v-thumb {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    border-radius: 0.65rem;
+    background-color: var(--color-paper);
+    padding: 0.2rem;
+    text-align: center;
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  .p2d-v-thumb:hover,
+  .p2d-v-thumb:focus-visible {
+    border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  }
+  .p2d-v-thumb[aria-current='true'] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  .p2d-v-thumb-pic {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.45rem;
+    padding: 0.25rem;
+  }
+  .p2d-v-thumb-pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .p2d-v-thumb-code {
+    display: block;
+    overflow: hidden;
+    padding-top: 0.2rem;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+  .p2d-v-thumb[aria-current='true'] .p2d-v-thumb-code {
+    color: var(--color-accent);
+    font-weight: 700;
+  }
+  @media (min-width: 64rem) {
+    .p2d-v-rail {
+      width: clamp(14rem, 32vw, 56rem);
+      max-height: none;
+    }
+    .p2d-v-thumbs {
+      grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+      gap: 0.55rem;
+      padding: 0.65rem;
+    }
+    .p2d-v-thumb-pic {
+      padding: 0.35rem;
+    }
+    .p2d-v-thumb-code {
+      font-size: 11px;
+    }
+  }
+  .p2d-v-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.5rem;
   }
   .p2d-action {
     display: inline-flex;
-    min-height: 2.9rem;
+    min-height: 2.75rem;
     align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     border-radius: 999px;
-    padding: 0 1.25rem;
-    font-size: 0.875rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.8125rem;
     font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .p2d-action-primary {
+    grid-column: 1 / -1;
+    min-height: 3.15rem;
+    padding: 0.55rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    box-shadow:
+      0 8px 22px -6px color-mix(in srgb, var(--color-accent) 70%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.22);
+    transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+  }
+  .p2d-action-primary:hover,
+  .p2d-action-primary:focus-visible {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+  @media (max-width: 639.98px) {
+    .p2d-v-actions:has(#p2d-v-book.hidden) #p2d-v-zalo {
+      grid-column: 1 / -1;
+    }
+    .p2d-action-secondary {
+      min-height: 2.65rem;
+      padding: 0.35rem 0.6rem;
+      font-size: 0.78rem;
+    }
+  }
+  @media (min-width: 640px) {
+    .p2d-v-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.65rem;
+    }
+    .p2d-action {
+      min-height: 2.75rem;
+      padding: 0.45rem 1.15rem;
+      font-size: 0.875rem;
+    }
+    .p2d-action-primary {
+      min-height: 3.25rem;
+      padding: 0.6rem 1.85rem;
+      font-size: 1.05rem;
+    }
+  }
+  .p2d-step.hidden,
+  .p2d-action.hidden {
+    display: none;
   }
 </style>
 
@@ -1156,6 +1310,93 @@ const pickSelect =
     const viewerAdminNote = document.getElementById('p2d-v-admin-note');
     const viewerStage = viewer.querySelector<HTMLElement>('.p2d-v-stage');
     const viewerSaleBtns = document.getElementById('p2d-v-sale-btns');
+    const viewerRail = document.getElementById('p2d-v-rail');
+    const viewerThumbs = document.getElementById('p2d-v-thumbs');
+    let viewerThumbsSig = '';
+
+    function scrollThumbIntoRail(btn: HTMLElement) {
+      if (!viewerRail) return;
+      // block:'nearest' inside viewerRail only — never scrolls the underlying page
+      const railRect = viewerRail.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      const pad = 6;
+      if (btnRect.top < railRect.top + pad) {
+        viewerRail.scrollTop -= railRect.top + pad - btnRect.top;
+      } else if (btnRect.bottom > railRect.bottom - pad) {
+        viewerRail.scrollTop += btnRect.bottom - (railRect.bottom - pad);
+      }
+    }
+
+    function viewerThumbItem(entry: Entry): HTMLLIElement {
+      const { print } = entry;
+      const code = normalizePrintCode(print.code) || print.code;
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'p2d-v-thumb';
+      btn.dataset.p2dThumb = code;
+      btn.title = print.title && print.title !== print.code ? `${print.code} – ${print.title}` : print.code;
+
+      const pic = document.createElement('span');
+      pic.className = 'p2d-v-thumb-pic product-card-stage';
+      const img = picture(print, 360);
+      img.loading = 'lazy';
+      img.className = 'product-cutout-img';
+      pic.append(img);
+
+      const label = document.createElement('span');
+      label.className = 'p2d-v-thumb-code';
+      label.textContent = print.code;
+
+      btn.append(pic, label);
+      li.append(btn);
+      return li;
+    }
+
+    function syncViewerThumbs(scrollActive = false) {
+      if (!viewerRail || !viewerThumbs) return;
+      if (!found.length) {
+        viewerRail.classList.add('hidden');
+        if (viewerThumbsSig) {
+          viewerThumbsSig = '';
+          viewerThumbs.replaceChildren();
+        }
+        return;
+      }
+      viewerRail.classList.remove('hidden');
+      const nextSig = listSignature(found);
+      if (nextSig !== viewerThumbsSig) {
+        viewerThumbsSig = nextSig;
+        const frag = document.createDocumentFragment();
+        for (const entry of found) frag.append(viewerThumbItem(entry));
+        viewerThumbs.replaceChildren(frag);
+        applyMultiCdnToContainer(viewerThumbs, storage());
+      }
+      const activeCode = viewed ? normalizePrintCode(viewed.print.code) || viewed.print.code : '';
+      let activeBtn: HTMLButtonElement | null = null;
+      for (const btn of viewerThumbs.querySelectorAll<HTMLButtonElement>('button[data-p2d-thumb]')) {
+        const isCurrent = Boolean(activeCode) && btn.dataset.p2dThumb === activeCode;
+        if (isCurrent) {
+          btn.setAttribute('aria-current', 'true');
+          activeBtn = btn;
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+      }
+      if (scrollActive && activeBtn && viewer.open) {
+        scrollThumbIntoRail(activeBtn);
+      }
+    }
+
+    viewerThumbs?.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-p2d-thumb]');
+      const code = btn?.dataset.p2dThumb || '';
+      if (!code) return;
+      const curCode = viewed ? normalizePrintCode(viewed.print.code) || viewed.print.code : '';
+      if (code === curCode) return;
+      const target = found.find((e) => (normalizePrintCode(e.print.code) || e.print.code) === code);
+      if (target) openViewer(target);
+    });
 
     function setViewerNote(text: string, tone: 'muted' | 'amber' | 'ok' | 'err' = 'muted') {
       if (!viewerAdminNote) return;
@@ -1253,6 +1494,7 @@ const pickSelect =
       syncViewerAdminBar();
       renderViewerEntry(entry);
       if (!viewer.open) viewer.showModal();
+      syncViewerThumbs(true);
     }
     function step(by: number) {
       if (!viewed) return;
@@ -1596,6 +1838,7 @@ const pickSelect =
       ]);
       if (settings === shownSettings) {
         applyMultiCdnToContainer(grid, storage());
+        if (viewer.open && viewerThumbs) applyMultiCdnToContainer(viewerThumbs, storage());
         syncSaleBadges();
         return;
       }
@@ -1619,6 +1862,7 @@ const pickSelect =
           viewed = refreshed;
           if (changed) renderViewerEntry(refreshed);
           else syncViewerSteps();
+          syncViewerThumbs(false);
         }
       }
       openWanted();
