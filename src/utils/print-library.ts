@@ -241,6 +241,9 @@ function bgNoticeForReason(reason: SolidBgReason | 'error' | 'aborted'): OwnBgNo
   }
 }
 
+/** English names of the free library groups; the shop's own styles come from data/styles.ts. */
+const FREE_GROUP_EN: Record<string, string> = { 'Muông thú': 'Animals', 'Biểu tượng': 'Icons', 'Tranh cổ': 'Vintage art' };
+
 const isFreePrint = (p: PrintLibraryItem): boolean => (p as Partial<FreePrintItem>).free === true;
 
 function tile(
@@ -806,7 +809,8 @@ export function mountPrintLibrary(options: {
     const chosen = style.value;
     const activePrints = sourcePrints();
     const styles = new Map(activePrints.flatMap((p) => p.categories).map((c) => [getStyleSlug(c), c]));
-    const label = (raw: string) => (isEn() ? findStyleMeta(raw)?.en : findStyleMeta(raw)?.vi) || raw;
+    const label = (raw: string) =>
+      (isEn() ? findStyleMeta(raw)?.en || FREE_GROUP_EN[raw] : findStyleMeta(raw)?.vi) || raw;
     style.replaceChildren(
       new Option(isEn() ? 'All styles' : 'Mọi phong cách', ''),
       ...[...styles].map(([slug, raw]) => new Option(label(raw), slug)),
