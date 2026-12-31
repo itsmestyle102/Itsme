@@ -121,6 +121,7 @@ const selectClass =
 </section>
 
 <script>
+  import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../../utils/pw-field';
   import { trackChanges } from '../../utils/workcal-dirty-guard';
   import { attendanceView } from '../../utils/workcal/leave-attendance';
   import { NOTE_MAX, makeEditor, num, pastDeadline, same, sayIn, toSaved, type Draft, type LeaveEditor, type Saved } from '../../utils/workcal/leave-editor';
@@ -156,6 +157,7 @@ const selectClass =
   const say = (text: string, tone?: Tone) => sayIn(byId('wr-msg'), text, tone);
   const sayPw = (text: string, tone?: Tone) => sayIn(byId('wu-msg'), text, tone);
   const pwInput = byId<HTMLInputElement>('wu-pw');
+  setupSecret(pwInput);
 
   /* ---------- Dữ liệu ---------- */
 
@@ -467,7 +469,7 @@ const selectClass =
       if (mine !== ticket) return;
       if (res.ok && res.staffToken) {
         confirm(person, res.staffToken);
-        pwInput.value = '';
+        clearSecret(pwInput);
       }
       if (res.ok && !leaveIn(res)) {
         // Mật khẩu đã đúng, chỉ chưa đọc được phiếu: tự đọc lại 1 lần, không bắt nhập lại
@@ -706,8 +708,8 @@ const selectClass =
     if (justPicked) {
       lastPicked = pickedId;
       pausedFor = dutyExpired = '';
-      pwInput.value = '';
-      pwInput.type = isAdminSession() ? 'text' : 'password'; // Trang Admin không dùng ô này: không để trình duyệt thấy ô mật khẩu mà tự điền
+      clearSecret(pwInput);
+      showSecret(pwInput, false);
       byId('wu-eye').textContent = 'Hiện mật\u00a0khẩu';
       sayPw('');
     }
@@ -773,14 +775,15 @@ const selectClass =
     e.preventDefault();
     const picked = pickedPerson();
     if (!picked) return;
-    if (pwInput.value.trim()) return void openForm(picked, pwInput.value);
+    const pw = secretValue(pwInput);
+    if (pw) return void openForm(picked, pw);
     sayPw('Vui lòng nhập mật khẩu.');
     pwInput.focus();
   });
   byId('wu-eye').addEventListener('click', () => {
-    const hidden = pwInput.type === 'password';
-    pwInput.type = hidden ? 'text' : 'password';
-    byId('wu-eye').textContent = `${hidden ? 'Ẩn' : 'Hiện'} mật\u00a0khẩu`;
+    const showing = isSecretVisible(pwInput);
+    showSecret(pwInput, !showing);
+    byId('wu-eye').textContent = `${showing ? 'Hiện' : 'Ẩn'} mật\u00a0khẩu`;
   });
   byId('wr-open').addEventListener('click', () => {
     const picked = pickedPerson();

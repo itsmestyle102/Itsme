@@ -4,6 +4,7 @@ import { sanitizeDesignMoves, sanitizeHiddenDesigns } from './design-display';
 import { normalizePinCode } from './pins';
 import { normalizePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates } from './prints';
+import { clearSecret, maskedClass, secretValue, setupSecret } from './pw-field';
 import { isSubPicCode } from './sub-pics.mjs';
 import { normalizeDesignCode } from './url';
 
@@ -262,12 +263,18 @@ function promptAdminPhotoReauth(reasonText?: string): Promise<string> {
         </div>
         <form data-reauth-form class="space-y-3">
           <input
-            type="password"
+            type="text"
             required
-            autocomplete="current-password"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            data-1p-ignore
+            data-lpignore="true"
+            data-secret
             placeholder="Mật khẩu Admin..."
             data-reauth-input
-            class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+            class="w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2 text-sm text-ink focus:border-accent focus:outline-none ${maskedClass}"
           />
           <p data-reauth-err class="hidden text-xs text-rose-400"></p>
           <div class="flex items-center justify-end gap-2 pt-1">
@@ -294,11 +301,13 @@ function promptAdminPhotoReauth(reasonText?: string): Promise<string> {
     (openDialog || document.body).appendChild(overlay);
     const form = overlay.querySelector<HTMLFormElement>('[data-reauth-form]')!;
     const input = overlay.querySelector<HTMLInputElement>('[data-reauth-input]')!;
+    setupSecret(input);
     const errEl = overlay.querySelector<HTMLElement>('[data-reauth-err]')!;
     const cancelBtn = overlay.querySelector<HTMLButtonElement>('[data-reauth-cancel]')!;
     const submitBtn = overlay.querySelector<HTMLButtonElement>('[data-reauth-submit]')!;
 
     const cleanup = () => {
+      clearSecret(input);
       window.removeEventListener('keydown', onKey, true);
       overlay.remove();
     };
@@ -325,7 +334,7 @@ function promptAdminPhotoReauth(reasonText?: string): Promise<string> {
 
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const pw = input.value.trim();
+      const pw = secretValue(input);
       if (!pw) return;
       errEl.classList.add('hidden');
       submitBtn.disabled = true;

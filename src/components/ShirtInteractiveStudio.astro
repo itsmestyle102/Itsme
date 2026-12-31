@@ -1,5 +1,6 @@
 ---
 import { DEFAULT_CUSTOM_PRINT_STUDIO_CONFIG as printStudio, DEFAULT_SHIRT_COLORS, SITE_CONFIG } from '../config/site';
+import { maskedClass } from '../utils/pw-field';
 import DetailPrintSwapDock from './DetailPrintSwapDock.astro';
 
 interface Props {
@@ -360,10 +361,16 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         <span class="font-semibold text-amber-300">🔐 Phiên Admin hết hạn — nhập lại mật khẩu để lưu tiếp:</span>
         <input
           id="studio-admin-reauth-pw"
-          type="password"
-          autocomplete="current-password"
+          type="text"
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          data-1p-ignore
+          data-lpignore="true"
+          data-secret
           placeholder="Mật khẩu /admin..."
-          class="w-44 rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink focus:border-amber-400 focus:outline-none"
+          class={`w-44 rounded-lg border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink focus:border-amber-400 focus:outline-none ${maskedClass}`}
         />
         <button
           id="studio-admin-reauth-btn"
@@ -719,6 +726,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
 <script>
   import { loadImageWithCorsFailover, mirrorToCloudinary } from '../utils/cdn-failover';
   import { bindSliderDoubleClickReset } from '../utils/dblclick-reset';
+  import { clearSecret, secretValue, setupSecret } from '../utils/pw-field';
   import { trackHabit } from '../utils/track';
   import { normalizeDesignCode } from '../utils/url';
   import { describePrintSwap, printSwapBridge, SHIRT_COLOR_EVENT, type SelectedPrintSwap, type ShirtColorDetail, type ShirtSource } from '../utils/print-swap-bridge';
@@ -835,6 +843,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
     const adminStatusEl = document.getElementById('studio-admin-status');
     const adminReauthWrap = document.getElementById('studio-admin-reauth-wrap');
     const adminReauthPw = document.getElementById('studio-admin-reauth-pw') as HTMLInputElement | null;
+    setupSecret(adminReauthPw);
     const adminReauthBtn = document.getElementById('studio-admin-reauth-btn') as HTMLButtonElement | null;
     const adminReauthCancel = document.getElementById('studio-admin-reauth-cancel');
 
@@ -2057,11 +2066,18 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
     });
     adminReauthCancel?.addEventListener('click', () => {
       pendingAdminRetryAction = null;
+      clearSecret(adminReauthPw);
       adminReauthWrap?.classList.add('hidden');
       adminReauthWrap?.classList.remove('flex');
     });
+    adminReauthPw?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        adminReauthBtn?.click();
+      }
+    });
     adminReauthBtn?.addEventListener('click', async () => {
-      const pw = (adminReauthPw?.value || '').trim();
+      const pw = secretValue(adminReauthPw);
       if (!pw || !webhookUrl) return;
       adminReauthBtn.disabled = true;
       try {
@@ -2075,7 +2091,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         if (!data?.ok || !data.token) throw new Error(data?.error || 'Mật khẩu Admin chưa đúng!');
         localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
         sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
-        if (adminReauthPw) adminReauthPw.value = '';
+        clearSecret(adminReauthPw);
         adminReauthWrap?.classList.add('hidden');
         adminReauthWrap?.classList.remove('flex');
         const retry = pendingAdminRetryAction;

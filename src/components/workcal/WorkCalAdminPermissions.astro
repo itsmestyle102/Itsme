@@ -10,11 +10,11 @@ import AdminTooltip from '../AdminTooltip.astro';
   <div class="adm-sec-bar">
     <div>
       <h2 class="adm-sec-bar-title">
-        🔑 Phân&nbsp;quyền nhân&nbsp;viên <span id="wperm-count"></span>
+        🔑 Phân&nbsp;quyền nhân&nbsp;viên <span id="wperm-count" class="text-xs font-normal opacity-85 sm:text-sm"></span>
         <AdminTooltip
           align="left"
-          vi="Chọn quyền dùng trang web cho từng nhân sự đang làm. Quyền có tính cộng dồn: chọn mức cao hơn thì tự có đủ quyền của mức thấp hơn. Bấm là lưu ngay (mất khoảng 5 đến 15 giây), không cần bấm Lưu. Không làm đổi quyền ở công cụ Google cũ và không thay mật khẩu Admin."
-          en="Choose each active staff member's web permission. Levels are cumulative: a higher level includes all lower ones. Clicking saves right away (5 to 15 seconds) with no Save button. Separate from the legacy Google tool role and Admin password."
+          vi={'Chọn quyền dùng trang web cho từng nhân sự đang làm. Quyền có tính cộng dồn: chọn mức cao hơn thì tự có đủ quyền của mức thấp hơn. Bấm là lưu ngay (mất khoảng 5 đến 15 giây), không cần bấm Lưu. Quyền này tự chép sang Google Sheet (Xem báo cáo hoặc Sửa & xếp lịch = "Quyền xem báo cáo"; còn lại = "Quyền xem lịch đi làm"), sửa trong Sheet cũng cập nhật về đây. Không thay mật khẩu Admin.'}
+          en={'Choose each active staff member\'s web permission. Levels are cumulative: a higher level includes all lower ones. Clicking saves right away (5 to 15 seconds) with no Save button. This permission syncs automatically to Google Sheet (View reports or Edit & schedule = "Quyền xem báo cáo"; others = "Quyền xem lịch đi làm"), and edits in the Sheet sync back here. Does not change the Admin password.'}
         />
       </h2>
       <p class="text-xs text-muted">Bấm chọn mức quyền là lưu&nbsp;ngay, không cần xác&nbsp;nhận&nbsp;lại.</p>
@@ -44,6 +44,9 @@ import AdminTooltip from '../AdminTooltip.astro';
         có đủ quyền mức&nbsp;2, thêm quyền xếp&nbsp;lịch, duyệt&nbsp;nghỉ và đổi&nbsp;ca trên&nbsp;web.
       </li>
     </ul>
+    <p class="mt-2 text-muted">
+      Quyền này tự chép sang Google&nbsp;Sheet (Xem báo&nbsp;cáo hoặc Sửa &amp; xếp&nbsp;lịch = <strong class="text-ink">Quyền xem báo&nbsp;cáo</strong>; còn lại = <strong class="text-ink">Quyền xem lịch đi&nbsp;làm</strong>), sửa trong Sheet cũng cập&nbsp;nhật về&nbsp;đây.
+    </p>
   </div>
 
   <div id="wperm-msg" class="mb-4" role="alert" hidden></div>
@@ -184,11 +187,23 @@ import AdminTooltip from '../AdminTooltip.astro';
 
   function render() {
     const { ready, active } = staffState();
-    countEl.textContent = ready ? `(${active.length})` : '';
     if (!ready) {
+      countEl.textContent = '';
       listEl.replaceChildren();
       return;
     }
+    let regCount = 0;
+    let repCount = 0;
+    let schedCount = 0;
+    for (const s of active) {
+      const lv = normalizeWebLevel(s.quyenWeb);
+      if (lv === 'SUA_LICH') schedCount++;
+      else if (lv === 'XEM_BAO_CAO') repCount++;
+      else regCount++;
+    }
+    countEl.textContent = active.length
+      ? `(${active.length} người: ${regCount} chỉ đăng ký & xem lịch • ${repCount} xem báo cáo • ${schedCount} sửa & xếp lịch)`
+      : '(0 người)';
     listEl.replaceChildren(
       ...(active.length ? active.map(staffRow) : [el('p', 'py-3 text-center text-sm text-muted', 'Chưa có nhân sự đang làm nào.')]),
     );

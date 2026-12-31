@@ -5,6 +5,8 @@
  * - confirmOwner: hỏi mật khẩu của đúng 1 người cho việc riêng của họ, không đổi người đang trực.
  * - Nút bất kỳ trên trang mở hộp bằng thuộc tính data-staff-open="verify | change | forgot", kèm data-staff-name để điền sẵn tên.
  */
+import { maskedClass } from '../../utils/pw-field';
+
 const inputClass =
   'w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-amber-400 focus:outline-none sm:text-sm';
 const primaryClass =
@@ -31,15 +33,15 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     </div>
     <div data-staff-view="verify change">
       <label for="staff-pw-input" id="staff-pw-label" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu riêng</label>
-      <input id="staff-pw-input" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class={inputClass} />
+      <input id="staff-pw-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-secret class={`${inputClass} ${maskedClass}`} />
     </div>
     <div data-staff-view="change">
       <label for="staff-pw-new" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu mới (từ&nbsp;2&nbsp;ký&nbsp;tự)</label>
-      <input id="staff-pw-new" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class={inputClass} />
+      <input id="staff-pw-new" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-secret class={`${inputClass} ${maskedClass}`} />
     </div>
     <div data-staff-view="change">
       <label for="staff-pw-again" class="mb-1 block text-xs font-semibold">Nhập lại mật&nbsp;khẩu mới</label>
-      <input id="staff-pw-again" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" class={inputClass} />
+      <input id="staff-pw-again" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-secret class={`${inputClass} ${maskedClass}`} />
     </div>
     <div data-staff-view="verify change">
       <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-muted">
@@ -60,6 +62,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
 </dialog>
 
 <script>
+  import { clearSecret, secretValue, setupSecret, showSecret } from '../../utils/pw-field';
   import { loadWorkcal } from '../../utils/workcal-edge-client';
   import {
     DUTY_TTL_MS,
@@ -112,6 +115,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     const submit = byId<HTMLButtonElement>('staff-dialog-submit');
     const endShift = byId('staff-end-shift');
     const secrets = [pwInput, pwNew, pwAgain];
+    secrets.forEach(setupSecret);
 
     let view: View = 'verify';
     let waiters: Array<(duty: StaffOnDuty | null) => void> = [];
@@ -175,7 +179,10 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       if (!dialog!.open) {
         owner = forOwner ?? null;
         form.reset();
-        secrets.forEach((el) => (el.type = 'password'));
+        secrets.forEach((el) => {
+          clearSecret(el);
+          showSecret(el, false);
+        });
         submit.disabled = false;
         const me = readPersonalStaff() || (next === 'change' ? readStaffOnDuty() : null);
         if (name || me) idInput.value = name || me!.name;
@@ -218,10 +225,11 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     }
 
     async function change(identifier: string, password: string, mine: number) {
-      if (pwNew.value.trim().length < 2) return say('Mật khẩu mới cần từ 2 ký tự trở lên.');
-      if (pwNew.value.trim() !== pwAgain.value.trim()) return say('Hai ô mật khẩu mới chưa giống nhau.');
+      const nextPw = secretValue(pwNew);
+      if (nextPw.length < 2) return say('Mật khẩu mới cần từ 2 ký tự trở lên.');
+      if (nextPw !== secretValue(pwAgain)) return say('Hai ô mật khẩu mới chưa giống nhau.');
       const forOwner = owner;
-      const res = await postToSheet({ action: 'staffChangePassword', data: { identifier, password, newPassword: pwNew.value } });
+      const res = await postToSheet({ action: 'staffChangePassword', data: { identifier, password, newPassword: nextPw } });
       if (!res?.ok) {
         if (mine === round) say(res?.error || 'Chưa đổi được mật khẩu.');
         return;
@@ -249,8 +257,8 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const identifier = idInput.value.trim();
-      const password = pwInput.value;
-      if (view !== 'forgot' && !password.trim()) {
+      const password = secretValue(pwInput);
+      if (view !== 'forgot' && !password) {
         say('Vui lòng nhập mật khẩu.');
         pwInput.focus();
         return;
@@ -273,7 +281,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
       }
     });
 
-    pwShow.addEventListener('change', () => secrets.forEach((el) => (el.type = pwShow.checked ? 'text' : 'password')));
+    pwShow.addEventListener('change', () => secrets.forEach((el) => showSecret(el, pwShow.checked)));
     dialog.querySelectorAll<HTMLElement>('[data-staff-goto]').forEach((el) => {
       el.addEventListener('click', () => {
         if (!submit.disabled) show(el.dataset.staffGoto as View);
@@ -288,6 +296,10 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     dialog.addEventListener('close', () => {
       round++;
       form.reset();
+      secrets.forEach((el) => {
+        clearSecret(el);
+        showSecret(el, false);
+      });
       finish(null);
     });
     // Phím tắt của trang (ESC xóa ô tìm, Ctrl+S lưu form) không được chạy khi hộp đang mở

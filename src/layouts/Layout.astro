@@ -18,6 +18,7 @@ import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import printsData from '../data/prints.json';
 import { getCategoryCounts } from '../data/styles';
 import { printPageUrl } from '../utils/pins';
+import { maskedClass } from '../utils/pw-field';
 import { withBase, resolveInitialImage } from '../utils/url';
 import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
 import '../styles/global.css';
@@ -1217,7 +1218,7 @@ const siteGraphSchema = {
             <form id="wl-admin-login-form" class="mt-2.5 hidden space-y-2 rounded-xl border border-rule bg-paper-2/70 p-3">
               <p class="text-[11px] text-muted">Đăng nhập tài khoản Admin để mỗi cú bấm ♡ trên web tự ghim mẫu lên đầu trang:</p>
               <input id="wl-admin-email" type="email" required value={SITE_CONFIG.adminHeartEmail} placeholder="itsmestyle102@gmail.com" class="w-full rounded-lg border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none" />
-              <input id="wl-admin-pw" type="password" required placeholder="Mật khẩu Admin (giống /admin)" class="w-full rounded-lg border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none" />
+              <input id="wl-admin-pw" type="text" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-secret placeholder="Mật khẩu Admin (giống /admin)" class={`w-full rounded-lg border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none ${maskedClass}`} />
               <p id="wl-admin-err" class="hidden text-[11px] text-red-400"></p>
               <button id="wl-admin-submit" type="submit" class="w-full cursor-pointer rounded-full bg-amber-400 py-1.5 text-xs font-bold text-stone-950 hover:opacity-90">
                 🔓 Kích hoạt Thả tim Ghim đầu trang
@@ -1445,6 +1446,7 @@ const siteGraphSchema = {
         type SaleTagsMap,
       } from '../utils/sale-tags';
       import { getPrintImageCandidates } from '../utils/prints';
+      import { clearSecret, secretValue, setupSecret } from '../utils/pw-field';
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
@@ -3073,6 +3075,8 @@ const siteGraphSchema = {
         // Admin Heart-Pin Sign-in Form inside Wishlist Modal
         const wlAdmToggle = document.getElementById('wl-admin-toggle-btn');
         const wlAdmForm = document.getElementById('wl-admin-login-form') as HTMLFormElement | null;
+        const wlAdmPw = document.getElementById('wl-admin-pw') as HTMLInputElement | null;
+        setupSecret(wlAdmPw);
         const wlAdmLogout = document.getElementById('wl-admin-logout-btn');
         if (wlAdmToggle && wlAdmForm && wlAdmToggle.dataset.bound !== 'true') {
           wlAdmToggle.dataset.bound = 'true';
@@ -3089,7 +3093,11 @@ const siteGraphSchema = {
             const wlModalEl = document.getElementById('wishlist-modal');
             const webhook = wlModalEl?.dataset.webhook || '';
             const email = ((document.getElementById('wl-admin-email') as HTMLInputElement)?.value || '').trim();
-            const pw = ((document.getElementById('wl-admin-pw') as HTMLInputElement)?.value || '').trim();
+            const pw = secretValue(wlAdmPw);
+            if (!pw) {
+              wlAdmPw?.focus();
+              return;
+            }
             const errEl = document.getElementById('wl-admin-err')!;
             const subBtn = document.getElementById('wl-admin-submit') as HTMLButtonElement;
             errEl.classList.add('hidden');
@@ -3112,7 +3120,7 @@ const siteGraphSchema = {
               localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
               localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail || email);
               wlAdmForm.classList.add('hidden');
-              (document.getElementById('wl-admin-pw') as HTMLInputElement).value = '';
+              clearSecret(wlAdmPw);
               syncWishlistUI();
               window.dispatchEvent(new CustomEvent('itsme:admin-session-changed', { detail: { active: true } }));
               showToast(`👑 Đã bật chế độ Admin (Thả tim ghim & Lưu màu áo lâu dài) cho ${data.adminHeartEmail || email}!`);
@@ -3343,6 +3351,14 @@ const siteGraphSchema = {
         const lang = localStorage.getItem('itsme-lang') === 'en' ? 'en' : 'vi';
         ev.newDocument.documentElement.dataset.lang = lang;
         ev.newDocument.documentElement.lang = lang;
+      });
+    </script>
+    <script>
+      import { expireStaleQlSession } from '../utils/workcal/ql-session';
+
+      expireStaleQlSession();
+      document.addEventListener('astro:page-load', () => {
+        expireStaleQlSession();
       });
     </script>
   </body>

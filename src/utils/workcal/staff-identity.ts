@@ -8,7 +8,6 @@
 import { SITE_CONFIG } from '../../config/site';
 
 const QL_TOKEN_KEY = 'itsme-ql-token-v1';
-const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
 const DUTY_KEY = 'itsme-ql-staff-on-duty-v1';
 const PERSONAL_KEY = 'itsme-ql-staff-personal-v1';
 /** Bằng thời hạn token xác nhận ở quầy (handleStaffVerifyPassword_). */
@@ -71,7 +70,7 @@ const announce = () => window.dispatchEvent(new CustomEvent(STAFF_EVENT));
 
 export function currentQlToken(): string {
   try {
-    return localStorage.getItem(QL_TOKEN_KEY) || localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    return localStorage.getItem(QL_TOKEN_KEY) || '';
   } catch {
     return '';
   }

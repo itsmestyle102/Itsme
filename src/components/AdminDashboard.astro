@@ -163,11 +163,17 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="relative">
             <input
               id="admin-pw-input"
-              type="password"
+              type="text"
               required
-              autocomplete="current-password"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              data-1p-ignore
+              data-lpignore="true"
+              data-secret
               placeholder="••••••••"
-              class="w-full rounded-xl border border-rule bg-paper px-4 py-2.5 pr-12 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              class={`w-full rounded-xl border border-rule bg-paper px-4 py-2.5 pr-12 text-sm text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none ${maskedClass}`}
             />
             <button
               id="admin-pw-eye"
@@ -4631,10 +4637,17 @@ const catalogItems = sortGalleryNewestFirst(
         <form id="reauth-form" class="space-y-3">
           <input
             id="reauth-pw-input"
-            type="password"
+            type="text"
             required
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            data-1p-ignore
+            data-lpignore="true"
+            data-secret
             placeholder="Nhập mật khẩu Admin"
-            class="adm-input"
+            class={`adm-input ${maskedClass}`}
           />
           <p id="reauth-error" class="hidden rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-400"></p>
           <div class="flex justify-end gap-2">
@@ -4952,6 +4965,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { getPrintImageCandidates } from '../utils/prints';
   import { isSubPicCode, listSubPics, parseExplicitSubPicName, parseSubPicName, shirtCodeOfFolder, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { clearMasked, guardMaskedInput, maskedValue } from '../utils/masked-input';
+  import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../utils/pw-field';
   import { computeVoucherValidity } from '../utils/survey-schedule';
   import {
     checkDomainEmailDns,
@@ -5009,6 +5023,7 @@ const catalogItems = sortGalleryNewestFirst(
     const dashboard = document.getElementById('admin-dashboard')!;
     const loginForm = document.getElementById('admin-login-form') as HTMLFormElement;
     const pwInput = document.getElementById('admin-pw-input') as HTMLInputElement;
+    setupSecret(pwInput);
     const pwEyeBtn = document.getElementById('admin-pw-eye');
     const loginErr = document.getElementById('admin-login-error')!;
     const loginBtn = document.getElementById('admin-login-btn') as HTMLButtonElement;
@@ -5367,18 +5382,20 @@ const catalogItems = sortGalleryNewestFirst(
         const modal = document.getElementById('reauth-modal')!;
         const form = document.getElementById('reauth-form') as HTMLFormElement;
         const input = document.getElementById('reauth-pw-input') as HTMLInputElement;
+        setupSecret(input);
         const errEl = document.getElementById('reauth-error')!;
         const submitBtn = document.getElementById('reauth-submit-btn') as HTMLButtonElement;
         const closeBtn = document.getElementById('reauth-close-btn')!;
         const cancelBtn = document.getElementById('reauth-cancel-btn')!;
 
         errEl.classList.add('hidden');
-        input.value = '';
+        clearSecret(input);
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         setTimeout(() => input.focus(), 60);
 
         const cleanup = () => {
+          clearSecret(input);
           modal.classList.add('hidden');
           modal.classList.remove('flex');
           form.onsubmit = null;
@@ -5396,7 +5413,7 @@ const catalogItems = sortGalleryNewestFirst(
 
         form.onsubmit = async (ev) => {
           ev.preventDefault();
-          const pw = input.value.trim();
+          const pw = secretValue(input);
           if (!pw) return;
           errEl.classList.add('hidden');
           submitBtn.disabled = true;
@@ -5503,7 +5520,12 @@ const catalogItems = sortGalleryNewestFirst(
       pendingSynonymKeywords = [];
       dashboard.classList.add('hidden');
       loginScreen.classList.remove('hidden');
-      pwInput.value = '';
+      clearSecret(pwInput);
+      showSecret(pwInput, false);
+      const eyeVi = pwEyeBtn?.querySelector('[data-eye-vi]');
+      const eyeEn = pwEyeBtn?.querySelector('[data-eye-en]');
+      if (eyeVi) eyeVi.textContent = 'Hiện';
+      if (eyeEn) eyeEn.textContent = 'Show';
       if (notify) toast(isEn() ? 'Signed out securely' : '🔒 Đã đăng xuất khỏi trang quản trị');
     }
 
@@ -5585,8 +5607,8 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     pwEyeBtn?.addEventListener('click', () => {
-      const showing = pwInput.type === 'text';
-      pwInput.type = showing ? 'password' : 'text';
+      const showing = isSecretVisible(pwInput);
+      showSecret(pwInput, !showing);
       const vi = pwEyeBtn.querySelector('[data-eye-vi]');
       const en = pwEyeBtn.querySelector('[data-eye-en]');
       if (vi) vi.textContent = showing ? 'Hiện' : 'Ẩn';
@@ -5596,10 +5618,14 @@ const catalogItems = sortGalleryNewestFirst(
     // ==================== LOGIN ====================
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pw = pwInput.value.trim();
+      if (loginBtn.disabled) return;
+      const pw = secretValue(pwInput);
       if (!pw) return;
       loginErr.classList.add('hidden');
+      const prevHtml = loginBtn.innerHTML;
       loginBtn.disabled = true;
+      loginBtn.innerHTML =
+        '<span class="lang-vi">⏳ Đang kiểm tra mật\u00a0khẩu...</span><span class="lang-en">⏳ Checking password...</span>';
       try {
         const res = await fetch(webhook, {
           method: 'POST',
@@ -5613,6 +5639,7 @@ const catalogItems = sortGalleryNewestFirst(
         }
         adminToken = data.token;
         inMemoryEdgeKey = pw;
+        clearSecret(pwInput);
         localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
         sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
         saveWorkcalKeys(data);
@@ -5624,6 +5651,7 @@ const catalogItems = sortGalleryNewestFirst(
         loginErr.classList.remove('hidden');
       } finally {
         loginBtn.disabled = false;
+        loginBtn.innerHTML = prevHtml;
       }
     });
 

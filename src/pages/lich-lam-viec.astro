@@ -24,6 +24,7 @@ import WorkCalStaffPasswordDialog from '../components/workcal/WorkCalStaffPasswo
 import WorkCalStaffPendingPanel from '../components/workcal/WorkCalStaffPendingPanel.astro';
 import WorkCalStaffView from '../components/workcal/WorkCalStaffView.astro';
 import { SITE_CONFIG } from '../config/site';
+import { maskedClass } from '../utils/pw-field';
 import { withBase } from '../utils/url';
 import '../styles/global.css';
 
@@ -127,10 +128,16 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
             <label for="wc-gate-pw" class="block text-sm font-semibold">Mật&nbsp;khẩu Admin</label>
             <input
               id="wc-gate-pw"
-              type="password"
+              type="text"
               required
-              autocomplete="current-password"
-              class="w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:text-sm"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              data-1p-ignore
+              data-lpignore="true"
+              data-secret
+              class={`w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:text-sm ${maskedClass}`}
             />
             <button id="wc-gate-submit" type="submit" class={`${mainBtnClass} max-sm:min-h-[44px]`}>🔓 Vào quản&nbsp;lý lịch</button>
             <p class="text-xs text-muted">Máy đã đăng nhập trang quản&nbsp;trị thì không phải nhập ở&nbsp;đây.</p>
@@ -285,13 +292,16 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           <label for="wc-unlock-pw" class="mb-1 block text-xs font-semibold">Mật&nbsp;khẩu riêng</label>
           <input
             id="wc-unlock-pw"
-            type="password"
+            type="text"
             required
-            autocomplete="new-password"
+            autocomplete="off"
             autocapitalize="none"
             autocorrect="off"
             spellcheck="false"
-            class="min-h-[44px] w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm"
+            data-1p-ignore
+            data-lpignore="true"
+            data-secret
+            class={`min-h-[44px] w-full rounded-xl border border-rule bg-paper-2 px-3.5 py-2.5 text-base text-ink focus:border-amber-400 focus:outline-none sm:text-sm ${maskedClass}`}
           />
         </div>
         <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-muted">
@@ -311,6 +321,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
     ></p>
 
     <script>
+      import { clearSecret, secretValue, setupSecret, showSecret } from '../utils/pw-field';
       import {
         WorkcalAccessError,
         WorkcalAuthError,
@@ -348,6 +359,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         type ElevatedStaff,
         type WorkcalTab,
       } from '../utils/workcal/page-store';
+      import { expireStaleQlSession, watchQlSession } from '../utils/workcal/ql-session';
       import {
         STAFF_EVENT,
         STAFF_PASSWORD_EVENT,
@@ -372,6 +384,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const refreshBtn = byId<HTMLButtonElement>('wc-refresh');
       const gateError = byId('wc-gate-error');
+      const gatePw = byId<HTMLInputElement>('wc-gate-pw');
+      setupSecret(gatePw);
       const show = (id: string, on: boolean) => byId(id).classList.toggle('hidden', !on);
 
       const mode: 'ql' | 'admin' = new URLSearchParams(location.search).get('mode') === 'admin' ? 'admin' : 'ql';
@@ -419,6 +433,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         reportRound++;
         reportLoading = false;
         reportError = '';
+        token = '';
         latest = null;
         dutyAtUnlock = '';
         refreshBtn.disabled = false;
@@ -440,7 +455,10 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         show('wc-gate-admin', isAdmin);
         show('wc-gate-ql', !isAdmin);
         showScreen('gate');
-        if (isAdmin) byId('wc-gate-pw').focus();
+        if (isAdmin) {
+          clearSecret(gatePw);
+          gatePw.focus();
+        }
       }
 
       /** Người đăng nhập cá nhân được chọn sẵn để thấy ngay ca của mình. */
@@ -561,6 +579,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       async function load() {
         const mine = ++round;
+        if (!isAdmin && expireStaleQlSession()) return lock('Đã tự khóa. Vui lòng đăng nhập lại ở trang quầy.');
         token = sessionToken();
         if (!token) return lock();
         syncIdentity();
@@ -593,11 +612,13 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       byId<HTMLFormElement>('wc-gate-admin').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const input = byId<HTMLInputElement>('wc-gate-pw');
         const submit = byId<HTMLButtonElement>('wc-gate-submit');
-        const password = input.value.trim();
+        if (submit.disabled) return;
+        const password = secretValue(gatePw);
         if (!password) return;
+        const label = submit.textContent;
         submit.disabled = true;
+        submit.textContent = '⏳ Đang kiểm tra...';
         gateError.classList.add('hidden');
         try {
           const res = await postToSheet({ action: 'adminLogin', password, lightweight: true }).catch(() => ({ error: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }));
@@ -606,12 +627,13 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
             gateError.classList.remove('hidden');
             return;
           }
-          input.value = '';
+          clearSecret(gatePw);
           localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
           saveWorkcalKeys(res);
           await load();
         } finally {
           submit.disabled = false;
+          submit.textContent = label;
         }
       });
 
@@ -621,6 +643,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       const unlockForm = byId<HTMLFormElement>('wc-unlock-form');
       const unlockId = byId<HTMLInputElement>('wc-unlock-id');
       const unlockPw = byId<HTMLInputElement>('wc-unlock-pw');
+      setupSecret(unlockPw);
       const unlockShow = byId<HTMLInputElement>('wc-unlock-show');
       const unlockMsg = byId('wc-unlock-msg');
       const unlockSubmit = byId<HTMLButtonElement>('wc-unlock-submit');
@@ -643,7 +666,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           }),
         );
         unlockForm.reset();
-        unlockPw.type = 'password';
+        clearSecret(unlockPw);
+        showSecret(unlockPw, false);
         unlockSubmit.disabled = false;
         sayUnlock('');
         const duty = readStaffOnDuty();
@@ -682,8 +706,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       unlockForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const identifier = unlockId.value.trim();
-        const password = unlockPw.value;
-        if (!identifier || !password.trim()) {
+        const password = secretValue(unlockPw);
+        if (!identifier || !password) {
           sayUnlock('Vui lòng nhập đủ Tên và Mật khẩu riêng.');
           (identifier ? unlockPw : unlockId).focus();
           return;
@@ -704,7 +728,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           const level = normalizeWebLevel(res.staff?.quyenWeb);
           const displayName = String(res.staff?.tenHienThi || identifier);
           if (level === 'DANG_KY') {
-            unlockPw.value = '';
+            clearSecret(unlockPw);
             return sayUnlock(`Tài khoản của ${displayName} đang ở mức "Đăng ký nghỉ & xem lịch", chưa được cấp quyền xem báo cáo hay xếp lịch.`);
           }
           const auth: ElevatedStaff = {
@@ -730,13 +754,14 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         }
       });
 
-      unlockShow.addEventListener('change', () => (unlockPw.type = unlockShow.checked ? 'text' : 'password'));
+      unlockShow.addEventListener('change', () => showSecret(unlockPw, unlockShow.checked));
       byId('wc-unlock-close').addEventListener('click', () => unlockDialog.close());
       byId('wc-unlock-cancel').addEventListener('click', () => unlockDialog.close());
       unlockDialog.addEventListener('close', () => {
         unlockRound++;
         unlockForm.reset();
-        unlockPw.type = 'password';
+        clearSecret(unlockPw);
+        showSecret(unlockPw, false);
         sayUnlock('');
       });
       unlockDialog.addEventListener('keydown', (e) => e.stopPropagation());
@@ -915,6 +940,13 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         setPage({ token });
       });
 
+      if (!isAdmin) {
+        watchQlSession(
+          () => lock('Đã tự khóa. Vui lòng đăng nhập lại ở trang quầy.'),
+          () => scheduleState().busy,
+        );
+      }
+
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && getPage().result && Date.now() - loadedAt > REFRESH_AFTER_MS) void load();
       });
@@ -967,7 +999,11 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       setPage({ mode, webLevel: isAdmin ? 'SUA_LICH' : 'DANG_KY' });
       setupWindowGuard(isAdmin ? '/admin' : '/ql');
-      void load();
+      if (!isAdmin && expireStaleQlSession()) {
+        lock('Đã tự khóa. Vui lòng đăng nhập lại ở trang quầy.');
+      } else {
+        void load();
+      }
     </script>
   </body>
 </html>
