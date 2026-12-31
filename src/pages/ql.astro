@@ -86,7 +86,7 @@ const loginInputClass =
         </div>
 
         <p class="copy-readable text-[11px] leading-relaxed text-amber-300/90">
-          🔒 Máy dùng&nbsp;chung: đóng trình&nbsp;duyệt hoặc để&nbsp;yên 15&nbsp;phút là tự&nbsp;khóa.
+          🔒 Máy dùng&nbsp;chung: xong việc nhớ bấm Khóa hoặc khóa hồ&nbsp;sơ Chrome.
         </p>
 
         <p
@@ -222,8 +222,6 @@ const loginInputClass =
           if (!token || token.indexOf('qlv1.') === 0) return;
           if (!localStorage.getItem('itsme-ql-workspace-cache-v1')) return;
           if (!/(?:^|;\s*)itsme_ql_alive=1(?:;|$)/.test(document.cookie || '')) return;
-          var last = Number(localStorage.getItem('itsme-ql-last-active-v1'));
-          if (!isFinite(last) || last <= 0 || Date.now() - last >= 900000) return;
           document.getElementById('ql-login-screen').classList.add('hidden');
           document.getElementById('ql-workspace').classList.remove('hidden');
         } catch (e) {}
@@ -450,7 +448,7 @@ const loginInputClass =
       }
       if (!stopWatch) {
         stopWatch = watchQlSession(() => {
-          lockSession('🔒 Đã tự khóa quầy /ql sau 15 phút không thao tác. Vui lòng đăng nhập lại.');
+          lockSession('🔒 Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.');
         });
       }
     }
@@ -573,7 +571,7 @@ const loginInputClass =
       workspaceSec.classList.add('hidden');
       loginScreen.classList.remove('hidden');
       showLoginNotice(
-        savedLockNotice || (expiredOnOpen ? '🔒 Phiên đăng nhập trước đã tự khóa. Vui lòng đăng nhập lại.' : ''),
+        savedLockNotice || (expiredOnOpen ? '🔒 Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.' : ''),
       );
       return;
     }

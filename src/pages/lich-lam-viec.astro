@@ -384,8 +384,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       const SEEN_KEY = 'itsme-workcal-seen-v1';
       /** Quay lại cửa sổ sau chừng này thì tự tải bản mới. */
       const REFRESH_AFTER_MS = 2 * 60_000;
-      /** Quầy chung để yên chừng này (không bận, không sửa dở) thì tự khóa lại phần báo cáo / xếp lịch. */
-      const COUNTER_IDLE_MS = 15 * 60_000;
 
       const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
       const refreshBtn = byId<HTMLButtonElement>('wc-refresh');
@@ -419,7 +417,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       let latest: WorkcalResult<WorkcalKind> | null = null;
       /** Người trực quầy lúc vừa mở quyền ở quầy chung, để đổi người trực thì tự khóa lại. */
       let dutyAtUnlock = '';
-      let elevatedTouchedAt = Date.now();
 
       type Screen = 'loading' | 'gate' | 'fail' | 'app';
       function showScreen(screen: Screen) {
@@ -585,7 +582,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       async function load() {
         const mine = ++round;
-        if (!isAdmin && expireStaleQlSession()) return lock('Đã tự khóa. Vui lòng đăng nhập lại ở trang quầy.');
+        if (!isAdmin && expireStaleQlSession()) return lock('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại ở trang quầy.');
         token = sessionToken();
         if (!token) return lock();
         syncIdentity();
@@ -747,7 +744,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           };
           clearWorkcalKind('report');
           dutyAtUnlock = readStaffOnDuty()?.staffId || '';
-          elevatedTouchedAt = Date.now();
           unlockDialog.close();
           setPage({ staffAuth: auth, webLevel: level, report: null });
           openTab(level === 'SUA_LICH' ? 'xep-lich' : 'bao-cao');
@@ -948,7 +944,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       if (!isAdmin) {
         watchQlSession(
-          () => lock('Đã tự khóa. Vui lòng đăng nhập lại ở trang quầy.'),
+          () => lock('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại ở trang quầy.'),
           () => scheduleState().busy,
         );
       }
@@ -957,16 +953,13 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         if (!document.hidden && getPage().result && Date.now() - loadedAt > REFRESH_AFTER_MS) void load();
       });
 
-      // Quầy chung: tự khóa nếu để yên lâu hoặc rời trang, không để lại gói report trên máy
+      // Quầy chung: khóa lại khi phiên mở quyền hết hạn hoặc rời trang, không để lại gói report trên máy
       if (!isAdmin) {
-        for (const type of ['pointerdown', 'keydown', 'input', 'scroll']) {
-          window.addEventListener(type, () => (elevatedTouchedAt = Date.now()), { capture: true, passive: true });
-        }
         window.setInterval(() => {
           const auth = getPage().staffAuth;
           if (!auth) return;
-          if (auth.expiresAt <= Date.now() || (Date.now() - elevatedTouchedAt >= COUNTER_IDLE_MS && !scheduleState().busy && !hasUnsavedChanges())) {
-            lockCounterElevated('🔒 Đã tự khóa phần báo cáo & xếp lịch do để yên lâu.', false, true);
+          if (auth.expiresAt <= Date.now()) {
+            lockCounterElevated('Phiên mở quyền đã hết hạn. Nhập lại mật khẩu riêng để mở.', false, true);
           }
         }, 30_000);
         window.addEventListener('pagehide', () => {
@@ -1006,7 +999,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       setPage({ mode, webLevel: isAdmin ? 'SUA_LICH' : 'DANG_KY' });
       setupWindowGuard(isAdmin ? '/admin' : '/ql');
       if (!isAdmin && expireStaleQlSession()) {
-        lock('Đã tự khóa. Vui lòng đăng nhập lại ở trang quầy.');
+        lock('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại ở trang quầy.');
       } else {
         void load();
       }

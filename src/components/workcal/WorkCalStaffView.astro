@@ -4,7 +4,7 @@
  * - Người đang chọn lấy từ page-store. Phiếu đang sửa dở thì giữ nguyên người cũ cho tới khi lưu hoặc bỏ.
  * - Admin và chính chủ (đăng nhập cá nhân): chọn tên là phiếu tự mở, lưu thẳng.
  * - Còn lại: nhập mật khẩu riêng ở ô ngay dưới dãy tên (WorkCalStaffUnlock), 1 lượt gọi staffLeaveOpen là có phiếu.
- * - Mật khẩu vừa nhập chỉ dùng cho đúng người đó trong phiếu đang mở. Đổi người, đóng phiếu, khóa quầy, để yên 10 phút là hết.
+ * - Mật khẩu vừa nhập chỉ dùng cho đúng người đó trong phiếu đang mở. Đổi người, đóng phiếu, khóa quầy hoặc đổi mật khẩu là hết.
  * - Lưu là ghi đè cả 21 ca và ghi chú, nên có đăng ký cũ rồi mới cho tích, và luôn gửi kèm bản cũ (base) để máy chủ so lại.
  * Ô tích 21 ca nằm ở utils/workcal/leave-editor.ts.
  */
@@ -25,8 +25,8 @@ const selectClass =
         📝 Đăng&nbsp;ký nghỉ <span id="wc-register-who"></span>
         <AdminTooltip
           align="left"
-          vi="Đăng nhập bằng tài khoản cá nhân thì phiếu của bạn tự mở và lưu thẳng. Dùng máy quầy chung, hoặc đăng ký thay người khác: chọn tên ở phía trên rồi nhập Mật khẩu riêng của đúng người đó, phiếu tự hiện ra. Mật khẩu chỉ dùng cho phiếu đang mở; đổi người hoặc để yên 10 phút thì nhập lại. Người đang trực trên máy vẫn giữ nguyên."
-          en="With a personal login your own form opens by itself and saves directly. On the shared counter, or for someone else, pick a name above and type that person's own password: the form appears. The password only covers the open form; switch person or leave it for 10 minutes and it is asked again. The person on duty stays the same."
+          vi="Đăng nhập bằng tài khoản cá nhân thì phiếu của bạn tự mở và lưu thẳng. Dùng máy quầy chung, hoặc đăng ký thay người khác: chọn tên ở phía trên rồi nhập Mật khẩu riêng của đúng người đó, phiếu tự hiện ra. Mật khẩu chỉ dùng cho phiếu đang mở; đổi người hoặc đóng phiếu thì nhập lại. Người đang trực trên máy vẫn giữ nguyên."
+          en="With a personal login your own form opens by itself and saves directly. On the shared counter, or for someone else, pick a name above and type that person's own password: the form appears. The password only covers the open form; switch person or close the form and it is asked again. The person on duty stays the same."
         />
       </h2>
       <p id="wc-register-week" class="text-xs text-muted max-sm:text-[11px] max-sm:leading-tight"></p>
@@ -135,8 +135,6 @@ const selectClass =
     data: Leave;
   }
 
-  /** Để yên chừng này thì máy quầy tự đóng phiếu, và mật khẩu đã nhập hết hiệu lực. */
-  const IDLE_MS = 10 * 60_000;
   /** Admin bấm lướt qua nhiều tên để xem lịch: dừng lại ở ai mới đọc phiếu người đó. */
   const ADMIN_PAUSE_MS = 350;
   const STATUS: Record<string, string> = {
@@ -239,16 +237,15 @@ const selectClass =
   /** Xem phiếu được ngay. Người đang trực ở quầy chung xem được, còn lưu thì vẫn cần mật khẩu. */
   const canOpen = (person: WorkcalPerson) => isFree(person) || Boolean(dutyToken(person));
 
-  /** Mỗi lần đụng vào phiếu là tính lại giờ để yên. */
+  /** Ghi mốc tương tác gần nhất để quay lại cửa sổ sau 5 phút thì tải lại bản mới. */
   function touch() {
-    if (Date.now() - activeAt >= IDLE_MS) confirmed = null;
     activeAt = Date.now();
   }
   function confirm(person: WorkcalPerson, token: string) {
     confirmed = { staffId: person.staffId, token };
     activeAt = Date.now();
   }
-  const ownerToken = (person: WorkcalPerson) => (confirmed?.staffId === person.staffId && Date.now() - activeAt < IDLE_MS ? confirmed.token : '');
+  const ownerToken = (person: WorkcalPerson) => (confirmed?.staffId === person.staffId ? confirmed.token : '');
 
   function setBusy(on: boolean, saving?: LeaveEditor) {
     busy = on;
@@ -721,6 +718,7 @@ const selectClass =
     if (justPicked) {
       lastPicked = pickedId;
       pausedFor = dutyExpired = '';
+      if (!form && !opening && confirmed?.staffId !== pickedId) confirmed = null;
       clearSecret(pwInput);
       showSecret(pwInput, false);
       byId('wu-eye').textContent = 'Hiện mật\u00a0khẩu';
@@ -848,17 +846,6 @@ const selectClass =
   window.addEventListener(STAFF_PASSWORD_EVENT, () => (confirmed = null));
   for (const type of ['pointerdown', 'keydown', 'input']) byId('wc-register').addEventListener(type, touch, true);
 
-  // Máy quầy: để yên thì phiếu tự đóng. Đang sửa dở thì giữ phiếu, chỉ bỏ mật khẩu đã nhập.
-  window.setInterval(() => {
-    if (!form || busy || isFree(form.person) || Date.now() - activeAt < IDLE_MS) return;
-    confirmed = null;
-    if (isDirty()) return;
-    const { person } = form;
-    closeForm();
-    if (canOpen(person)) pausedFor = person.staffId;
-    sync();
-    say(`Phiếu của ${person.ten} đã tự đóng sau 10 phút để yên.`, 'info');
-  }, 30_000);
   // Quay lại cửa sổ sau một lúc: đọc bản mới, vì có thể đã đăng ký ở máy khác
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !form || busy || !isFree(form.person) || Date.now() - activeAt < 5 * 60_000) return;
