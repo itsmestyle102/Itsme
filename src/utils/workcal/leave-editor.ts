@@ -70,18 +70,30 @@ export function pastDeadline(han: { isoThu?: unknown; gio?: unknown } = {}): boo
 }
 
 /** Cùng cách tính với máy chủ, để báo vượt định mức ngay khi đang tích. */
-function quotaOf(shifts: boolean[], rule: any = {}) {
+function quotaOf(shifts: boolean[], rule: any = {}, fixed: boolean[] = []) {
   let days = 0;
   let canWork = 0;
+  let count = 0;
   for (let d = 0; d < 7; d++) {
-    const off = shifts.slice(d * 3, d * 3 + 3).filter(Boolean).length;
+    let off = 0;
+    for (let s = 0; s < 3; s++) {
+      const idx = d * 3 + s;
+      if (!fixed[idx] && shifts[idx]) off++;
+    }
+    count += off;
     days += off === 3 ? 1 : off === 2 ? 0.5 : 0;
     canWork += Math.min(2, 3 - off);
   }
   const limit = Number(rule.dinhMucNgay ?? 1);
   const over = !rule.khongApDung && (days > limit + 0.001 || (rule.nhomVaiTro === 'TTS' && canWork < Number(rule.soCaChuan || 0)));
-  return { days, limit, over, count: shifts.filter(Boolean).length };
+  return { days, limit, over, count };
 }
+
+const GROUP_TEXT: Record<string, string> = {
+  SANG: 'Bạn được ưu tiên xếp ca sáng.',
+  CHIEU: 'Bạn được ưu tiên xếp ca chiều.',
+  TOI: 'Bạn được ưu tiên xếp ca tối.',
+};
 
 export interface EditorHooks {
   onSave(): void;
@@ -89,6 +101,10 @@ export interface EditorHooks {
   rule(): any;
   /** Sau mỗi lần đổi ô tích hoặc ghi chú. */
   onEdit(): void;
+  /** 21 ca nghỉ cố định do quản lý đặt (tích đỏ, không đổi được, không đưa vào shifts và không tính định mức). */
+  fixed?(): boolean[];
+  /** Chuyên ca ưu tiên: '' | 'SANG' | 'CHIEU' | 'TOI'. */
+  shiftGroup?(): string;
 }
 
 const actionBars = new Set<HTMLElement>();
@@ -128,7 +144,15 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   /** Bản mới hơn ở máy chủ, khác với bản lúc bắt đầu sửa. */
   let newer: Saved | null = null;
 
+  const readFixed = (): boolean[] => {
+    const raw = hooks.fixed?.();
+    return Array.from({ length: 21 }, (_, i) => Boolean(raw && raw[i]));
+  };
+  const cleanShifts = (list: boolean[], fx = readFixed()): boolean[] =>
+    Array.from({ length: 21 }, (_, i) => !fx[i] && Boolean(list[i]));
+
   const grid = el('div', 'grid gap-2 lg:grid-cols-7');
+  const fixedNote = el('p', 'hidden');
   const count = el('p', 'my-3 text-sm font-semibold');
   count.setAttribute('role', 'status');
   const note = el(
@@ -155,6 +179,7 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   watchKeyboardBar(actionBar);
   host.replaceChildren(
     grid,
+    fixedNote,
     count,
     el('label', 'block text-sm font-semibold', el('span', 'mb-1.5 block', text.note), note),
     msg,
@@ -172,13 +197,18 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
     week: '',
     /** Lần gửi trước chưa rõ kết quả: lần bấm Lưu kế tiếp phải đọc lại để so trước. */
     unsure: false,
-    draft: () => toSaved(shifts, note.value),
+    draft: () => toSaved(cleanShifts(shifts), note.value),
     base: () => base,
     hasConflict: () => Boolean(newer),
-    isDirty: () => ready && (editor.unsure || !same(editor.draft(), base)),
+    isDirty: () => {
+      if (!ready) return false;
+      if (editor.unsure) return true;
+      const fx = readFixed();
+      return !same(toSaved(cleanShifts(shifts, fx), note.value), { ...base, shifts: cleanShifts(base.shifts, fx) });
+    },
     load(week: string, saved: Saved) {
       base = saved;
-      shifts = saved.shifts.slice();
+      shifts = cleanShifts(saved.shifts);
       note.value = saved.note;
       ready = Boolean(week);
       loading = '';
@@ -187,6 +217,11 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
       editor.unsure = false;
       editor.say('');
       paint();
+    },
+    /** Cập nhật lại ô cố định khi dữ liệu lịch cố định đổi ở nền. */
+    syncFixed() {
+      shifts = cleanShifts(shifts);
+      if (editor.week) paint();
     },
     /** Khung 21 ca trống trong lúc chờ đăng ký cũ: xem được ngày, chưa tích và chưa lưu được. */
     frame(week: string, why: string) {
@@ -221,7 +256,9 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
 
   function paintLock() {
     const off = locked || Boolean(loading);
-    host.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement>('button, textarea').forEach((b) => (b.disabled = off));
+    host.querySelectorAll<HTMLButtonElement | HTMLTextAreaElement>('button, textarea').forEach((b) => {
+      b.disabled = off || b.dataset.fixed === '1';
+    });
     save.textContent = loading ? '⏳ Đang tải...' : saving ? '⏳ Đang lưu, thường mất 5 đến 15 giây...' : text.save;
   }
 
@@ -243,7 +280,7 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
           '💾 Lưu phần tôi đang tích',
           () => {
             editor.rebase(latest);
-            if (same(editor.draft(), latest)) {
+            if (same(editor.draft(), { ...latest, shifts: cleanShifts(latest.shifts) })) {
               editor.load(editor.week, latest);
               editor.say('✅ Bản mới nhất đã giống phần bạn tích, không cần lưu nữa.', 'ok');
             } else hooks.onSave();
@@ -257,23 +294,35 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
 
   function paint() {
     const days = editor.week ? weekDays(editor.week) : [];
+    const fx = loading ? Array<boolean>(21).fill(false) : readFixed();
     const focused = grid.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.i : undefined;
-    const cell = (key: string, on: boolean, label: string, extraClass: string, ...children: (Node | string)[]) => {
-      const tone = on ? 'border-red-600 bg-red-600 text-white' : 'border-rule bg-paper text-ink hover:border-amber-400';
+    const cell = (key: string, on: boolean, label: string, extraClass: string, isFixed: boolean, ...children: (Node | string)[]) => {
+      const tone = isFixed
+        ? 'cursor-not-allowed border-red-600 bg-red-600 text-white disabled:cursor-not-allowed disabled:opacity-95'
+        : on
+          ? 'cursor-pointer border-red-600 bg-red-600 text-white disabled:cursor-wait disabled:opacity-60'
+          : 'cursor-pointer border-rule bg-paper text-ink hover:border-amber-400 disabled:cursor-wait disabled:opacity-60';
       const btn = el(
         'button',
-        `cursor-pointer rounded-lg border px-1.5 py-2 text-center text-sm font-semibold leading-tight disabled:cursor-wait disabled:opacity-60 max-sm:flex max-sm:min-h-[44px] max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:py-1.5 max-sm:text-xs ${extraClass} ${tone}`,
+        `rounded-lg border px-1.5 py-2 text-center text-sm font-semibold leading-tight max-sm:flex max-sm:min-h-[44px] max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:py-1.5 max-sm:text-xs ${extraClass} ${tone}`,
         ...children,
       );
       btn.type = 'button';
       btn.dataset.i = key;
-      btn.setAttribute('aria-pressed', String(on));
+      if (isFixed) {
+        btn.dataset.fixed = '1';
+        btn.disabled = true;
+        btn.title = 'Buổi nghỉ cố định do quản lý đặt, không thể đổi.';
+      }
+      btn.setAttribute('aria-pressed', String(isFixed || on));
       btn.setAttribute('aria-label', label);
       return btn;
     };
     grid.replaceChildren(
       ...days.map((date, d) => {
-        const all = [0, 1, 2].every((s) => shifts[d * 3 + s]);
+        const free = [0, 1, 2].map((s) => d * 3 + s).filter((idx) => !fx[idx]);
+        const allFixed = free.length === 0;
+        const all = !allFixed && free.every((idx) => shifts[idx]);
         return el(
           'div',
           'rounded-xl border border-rule bg-paper-2 p-2 max-sm:scroll-mb-24',
@@ -281,18 +330,40 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
             'div',
             'mb-2 flex items-center justify-between gap-2 lg:flex-col lg:items-stretch lg:text-center',
             el('p', 'text-sm font-bold', DAYS[d], el('span', 'ml-1.5 text-xs font-normal text-muted', date.slice(0, 5))),
-            cell(`d${d}`, all, `Nghỉ cả ngày ${DAYS[d]} ${date}`, 'max-sm:px-2.5', all ? '✕ Nghỉ cả\u00a0ngày' : 'Nghỉ cả\u00a0ngày'),
+            cell(
+              `d${d}`,
+              all,
+              allFixed ? `Nghỉ cố định cả ngày ${DAYS[d]} ${date}` : `Nghỉ cả ngày ${DAYS[d]} ${date}`,
+              'max-sm:px-2.5',
+              allFixed,
+              allFixed ? '✕ Nghỉ cố\u00a0định' : all ? '✕ Nghỉ cả\u00a0ngày' : 'Nghỉ cả\u00a0ngày',
+            ),
           ),
           el(
             'div',
             'grid grid-cols-3 gap-1.5 lg:grid-cols-1',
             ...SHIFTS.map(([name, hours], s) => {
-              const off = shifts[d * 3 + s];
+              const idx = d * 3 + s;
+              if (fx[idx]) {
+                return cell(
+                  String(idx),
+                  true,
+                  `Nghỉ cố định ca ${name} ${DAYS[d]} ${date}`,
+                  'max-sm:px-1',
+                  true,
+                  el('span', 'block text-[11px] font-semibold opacity-95', name),
+                  el('span', 'hidden text-xs leading-snug sm:block', '✕ Xin nghỉ làm (cố\u00a0định)'),
+                  el('span', 'block sm:hidden', '✕ Nghỉ cố\u00a0định'),
+                  el('span', 'block text-[11px] font-normal opacity-80', hours),
+                );
+              }
+              const off = shifts[idx];
               return cell(
-                String(d * 3 + s),
+                String(idx),
                 off,
                 `Nghỉ ca ${name} ${DAYS[d]} ${date}`,
                 'max-sm:px-1',
+                false,
                 off ? `✕ Nghỉ ${name}` : name,
                 el('span', 'block text-[11px] font-normal opacity-80', hours),
               );
@@ -301,6 +372,16 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
         );
       }),
     );
+    const hasFixed = !loading && Boolean(editor.week) && fx.some(Boolean);
+    const pref = !loading && Boolean(editor.week) ? GROUP_TEXT[String(hooks.shiftGroup?.() || '')] || '' : '';
+    const noteParts = [
+      hasFixed ? '🔴 Ca tích đỏ là buổi nghỉ cố định do quản lý đặt, tuần nào cũng giữ, không tính định mức.' : '',
+      pref,
+    ].filter(Boolean);
+    fixedNote.className = noteParts.length
+      ? `mt-2.5 rounded-xl border px-3 py-2 text-xs font-medium text-ink ${hasFixed ? 'border-red-500/40 bg-red-500/10' : 'border-rule bg-paper'}`
+      : 'hidden';
+    fixedNote.textContent = noteParts.join(' ');
     grid.setAttribute('aria-busy', String(Boolean(loading)));
     refresh();
     paintClash();
@@ -309,7 +390,7 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   }
 
   function refresh() {
-    const q = quotaOf(shifts, hooks.rule());
+    const q = quotaOf(shifts, hooks.rule(), loading ? [] : readFixed());
     count.textContent = loading
       ? loading
       : !q.count
@@ -327,13 +408,21 @@ export function makeEditor(host: HTMLElement, text: { save: string; note: string
   }
 
   grid.addEventListener('click', (e) => {
-    const key = (e.target as Element).closest<HTMLElement>('[data-i]')?.dataset.i;
-    if (!key || locked || loading) return;
+    const btn = (e.target as Element).closest<HTMLElement>('[data-i]');
+    const key = btn?.dataset.i;
+    if (!key || btn?.dataset.fixed === '1' || locked || loading) return;
+    const fx = readFixed();
     if (key.startsWith('d')) {
       const from = Number(key.slice(1)) * 3;
-      const on = !shifts.slice(from, from + 3).every(Boolean);
-      shifts.fill(on, from, from + 3);
-    } else shifts[Number(key)] = !shifts[Number(key)];
+      const free = [from, from + 1, from + 2].filter((idx) => !fx[idx]);
+      if (!free.length) return;
+      const on = !free.every((idx) => shifts[idx]);
+      for (const idx of free) shifts[idx] = on;
+    } else {
+      const idx = Number(key);
+      if (fx[idx]) return;
+      shifts[idx] = !shifts[idx];
+    }
     editor.say('');
     paint();
   });

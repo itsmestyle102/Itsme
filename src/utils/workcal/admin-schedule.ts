@@ -22,6 +22,7 @@ export type ScheduleAction =
   | 'adminSaveScheduleParams'
   | 'adminSaveAlertEmail'
   | 'adminSaveRules'
+  | 'adminSaveFixedShifts'
   | 'adminSaveSchedule'
   | 'adminClearOldMarks'
   | 'staffLeaveSaveWeek';

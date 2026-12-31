@@ -110,6 +110,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
             <AdminTooltip align="left" vi={tips.hardNote[0]} en={tips.hardNote[1]} />
           </div>
           <textarea id="wh-hardNote" name="hardNote" rows="3" maxlength="500" class={inputClass}></textarea>
+          <p class="mt-1 text-xs text-muted">Muốn máy xếp lịch theo: đặt ở thẻ Quy tắc &amp; tham số, khung Lịch cố định từng người.</p>
         </div>
         <div class="min-w-0 sm:col-span-2">
           <div class={labelClass}>
@@ -129,6 +130,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
 
   <div class="mb-3 flex flex-wrap items-center gap-3">
     <input id="wh-find" type="search" autocomplete="off" placeholder="Tìm tên, SĐT, Email, vị trí..." aria-label="Tìm nhân sự đang làm" class={`${inputClass} max-w-sm`} />
+    <select id="wh-role" aria-label="Lọc nhân sự theo vị trí" class={`${inputClass} min-h-[44px] max-w-full sm:min-h-0 sm:w-auto sm:max-w-[16rem]`}></select>
     <label class="inline-flex cursor-pointer items-center gap-2 text-sm">
       <input id="wh-only-nopw" type="checkbox" class="h-4 w-4 accent-amber-500" /> Chỉ hiện người chưa có mật&nbsp;khẩu
     </label>
@@ -192,7 +194,8 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     type WebLevel,
   } from '../../utils/workcal/admin-staff';
   import { trackChanges } from '../../utils/workcal-dirty-guard';
-  import { plain } from '../../utils/workcal/page-store';
+  import { plain, setPage } from '../../utils/workcal/page-store';
+  import { fill as fillRole, match as matchRole } from '../../utils/workcal/role-filter';
   import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, showDay, showTime, toast, todayIso, type Tone } from '../../utils/workcal/ui';
 
   const FIELDS = Object.keys(FIELD_LABELS).filter((f) => f !== 'quyen');
@@ -200,6 +203,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
   type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
   const field = (name: string) => byId<HTMLInputElement>(`wh-${name}`) as FieldEl;
   const find = byId<HTMLInputElement>('wh-find');
+  const roleFilter = byId<HTMLSelectElement>('wh-role');
   const formerFind = byId<HTMLInputElement>('wh-former-find');
   const onlyNoPw = byId<HTMLInputElement>('wh-only-nopw');
 
@@ -297,12 +301,14 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     if (!form) return;
     const now = readForm();
     const changed = changedFields();
-    if (!changed.length) return sayForm(form.id ? 'Bạn chưa sửa gì.' : 'Bạn chưa nhập gì.', 'info');
-    const bad = !now.hoTen ? 'hoTen' : !form.id && !now.phone && !now.email ? 'phone' : '';
-    if (bad) {
-      const text = bad === 'hoTen' ? 'Hãy nhập Họ tên.' : 'Hãy nhập ít nhất SĐT hoặc Email.';
+    if (form.id && !changed.length) {
+      closeForm();
+      return;
+    }
+    if (!now.hoTen) {
+      const text = 'Hãy nhập Họ tên.';
       sayForm(text);
-      field(bad).focus();
+      field('hoTen').focus();
       throw new Error(text);
     }
     const profile = Object.fromEntries((form.id ? changed : FIELDS.filter((f) => now[f])).map((f) => [f, now[f]]));
@@ -429,6 +435,19 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     b.dataset.act = 'audit';
     return b;
   }
+  function registerBtn(s: StaffProfile) {
+    const b = button('📝 Đăng ký thay', () => {
+      setPage({ pickedId: s.staffId });
+      document.querySelector<HTMLElement>('#wc-admin [data-wc-tab="lich"]')?.click();
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          document.getElementById('wc-register')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    });
+    b.dataset.act = 'register';
+    return b;
+  }
   const heading = (s: StaffProfile) =>
     el('div', 'min-w-0', el('h4', 'break-words text-base font-bold', s.tenHienThi || s.hoTen), el('p', 'break-words', s.hoTen), line('Vị trí', s.viTri), line('Sinh', showDay(s.dob)));
 
@@ -459,6 +478,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
         'div',
         'flex flex-wrap content-start gap-1.5 sm:col-span-2 xl:col-span-1',
         writeBtn('✏️ Sửa', 'edit', () => openForm(findStaff(s.staffId) ?? s)),
+        registerBtn(s),
         writeBtn(s.hasPassword ? '🔑 Cấp lại mật khẩu' : '🔑 Cấp mật khẩu', 'password', () => issuePassword(s.staffId), s.hasPassword ? pillClass : mainClass.replace('px-4 py-2 text-sm', 'px-3 py-1.5 text-xs')),
         auditBtn(s),
         writeBtn('📥 Đã nghỉ', 'leave', () => leave(findStaff(s.staffId) ?? s)),
@@ -497,14 +517,16 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       unconfirmed.length ? `⏳ Đang chờ bảng Google xác nhận: ${unconfirmed.map((u) => `${KIND[u.kind] || 'thay đổi'} ${u.name}`).join(', ')}. Thường xong trong vài phút, bấm "Đọc lại từ Google" để xem kết quả.` : '',
       'info',
     );
+    const roleVal = fillRole(roleFilter, active);
     const query = find.value.trim();
-    const rows = (onlyNoPw.checked ? noPw : active).filter((s) => matchesFind(s, query));
+    const rows = (onlyNoPw.checked ? noPw : active).filter((s) => matchRole(s.viTri, roleVal) && matchesFind(s, query));
     byId('wh-list').replaceChildren(...(rows.length ? rows.map(activeRow) : ready ? [el('p', 'py-4 text-center text-sm text-muted', active.length ? 'Không có ai khớp với phần đang lọc.' : 'Chưa có nhân sự nào.')] : []));
     const old = former.filter((s) => matchesFind(s, formerFind.value.trim()));
     byId('wh-former').replaceChildren(...(old.length ? old.map(formerCard) : ready ? [el('p', 'text-sm text-muted', former.length ? 'Không có ai khớp với phần đang tìm.' : 'Chưa có ai trong danh sách này.')] : []));
   }
 
   for (const input of [find, formerFind, onlyNoPw]) input.addEventListener('input', render);
+  roleFilter.addEventListener('change', render);
 
   let wasReady = false;
   onStaff((state) => {
@@ -512,6 +534,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       closeForm();
       say('');
       find.value = formerFind.value = '';
+      roleFilter.value = '';
       onlyNoPw.checked = false;
     }
     const opened = state.ready && !wasReady;

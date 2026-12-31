@@ -69,21 +69,21 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   <div class="mb-2 sm:mb-4">
     <div id="wc-picker">
       <label for="wc-find" class="mb-1.5 hidden text-sm font-semibold sm:block">
-        Tìm tên để xem ca của mình
+        <span id="wc-find-label">Tìm tên để xem ca của mình</span>
         <AdminTooltip
           align="left"
           vi="Gõ tên, biệt danh, Email hoặc SĐT (không cần dấu), hoặc bấm thẳng vào tên. Các ca của người đó được tô vàng và đếm tổng số ca. Bấm lại tên để bỏ chọn. Chỉ xem thì không cần mật khẩu; muốn đăng ký nghỉ thì nhập Mật khẩu riêng của người đó ở ô ngay bên dưới, phiếu tự hiện ra."
           en="Type a name, nickname, email or phone number, or tap a name. That person's shifts turn yellow and are counted. Tap again to clear. No password is needed to view. To ask for days off, type that person's own password in the box right below and the form opens."
         />
       </label>
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
         <input
           id="wc-find"
           type="search"
           autocomplete="off"
           aria-label="Tìm tên để xem ca của mình"
           placeholder="🔍 Tên, biệt danh, Email hoặc SĐT"
-          class="min-w-0 flex-1 max-w-md rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:px-3.5 sm:py-2.5 sm:text-sm"
+          class="min-w-[10rem] max-w-md flex-1 rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-amber-400 focus:outline-none max-sm:min-h-[44px] sm:px-3.5 sm:py-2.5 sm:text-sm"
         />
         <button
           id="wc-picker-close"
@@ -93,10 +93,22 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         >
           Thu&nbsp;gọn
         </button>
+        <select
+          id="wc-role"
+          aria-label="Lọc theo vị trí"
+          class="min-h-[44px] min-w-[8rem] max-w-full flex-1 rounded-xl border border-rule bg-paper px-3 py-2 text-base text-ink focus:border-amber-400 focus:outline-none sm:min-h-0 sm:w-auto sm:max-w-[16rem] sm:flex-none sm:py-2.5 sm:text-sm"
+        ></select>
       </div>
       <div id="wc-names" class="mt-1.5 flex flex-wrap gap-1.5 max-sm:max-h-[4.6rem] max-sm:overflow-y-auto sm:mt-2.5"></div>
     </div>
     <p id="wc-count" role="status" class="mt-2.5 text-sm font-semibold empty:hidden max-sm:hidden"></p>
+    <div id="wc-admin-reg-wrap" hidden class="mt-2 [&[hidden]]:hidden">
+      <button
+        id="wc-admin-reg-btn"
+        type="button"
+        class="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-stone-950 shadow-sm hover:opacity-90 sm:w-auto"
+      ></button>
+    </div>
     <WorkCalStaffUnlock />
   </div>
 
@@ -139,6 +151,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 
 <script>
   import { dayNumber, getPage, isNextOpen, lichKey, nameInCell, onPage, peopleOf, pickedPerson, plain, setPage, thisWeekLich, todayVn, type WorkcalPage } from '../../utils/workcal/page-store';
+  import { fill as fillRole, match as matchRole } from '../../utils/workcal/role-filter';
 
   type Lich = Record<string, any>;
   const SHORT_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -154,11 +167,14 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   const changePersonBtn = byId('wc-change-person') as HTMLButtonElement;
   const clearPersonBtn = byId('wc-clear-person') as HTMLButtonElement;
   const myList = byId('wc-my-list');
-  const picker = byId('wc-picker');
   const pickerClose = byId('wc-picker-close') as HTMLButtonElement;
+  const findLabel = byId('wc-find-label');
   const find = byId('wc-find') as HTMLInputElement;
+  const roleSelect = byId('wc-role') as HTMLSelectElement;
   const names = byId('wc-names');
   const count = byId('wc-count');
+  const adminRegWrap = byId('wc-admin-reg-wrap');
+  const adminRegBtn = byId('wc-admin-reg-btn') as HTMLButtonElement;
   const weekTabs = byId('wc-week-tabs');
   const dayView = byId('wc-day-view');
   const dayTabs = byId('wc-day-tabs');
@@ -249,10 +265,36 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     return dayNumber(days[0]) > dayNumber(today) ? 'Đây là lịch tuần tới, vừa công bố.' : 'Lịch tuần này chưa công bố, đang hiện tuần gần nhất.';
   }
 
+  function roleNamesOf(page: WorkcalPage | null, roleVal: string): Set<string> | null {
+    if (!page || !roleVal) return null;
+    const set = new Set<string>();
+    for (const p of peopleOf(page)) {
+      if (!matchRole(p.viTri, roleVal)) continue;
+      const t = plain(p.ten);
+      const h = plain(p.hoTen);
+      if (t) set.add(t);
+      if (h) set.add(h);
+    }
+    return set;
+  }
+
+  function syncAdminRegisterUi(page: WorkcalPage) {
+    const isAdmin = page.mode === 'admin';
+    const labelText = isAdmin ? 'Chọn nhân sự để đăng ký thay (hoặc xem ca)' : 'Tìm tên để xem ca của mình';
+    findLabel.textContent = labelText;
+    find.setAttribute('aria-label', labelText);
+    find.placeholder = isAdmin ? '🔍 Chọn người để đăng ký thay' : '🔍 Tên, biệt danh, Email hoặc SĐT';
+    const person = pickedPerson(page);
+    const showBtn = isAdmin && Boolean(person);
+    adminRegWrap.hidden = !showBtn;
+    adminRegBtn.textContent = person ? `📝 Đăng ký thay ${person.ten}` : '';
+  }
+
   function syncMobileControls() {
     const hasPicked = Boolean(shown && pickedPerson(shown));
     const collapsed = hasPicked && !pickingMobile;
-    picker.classList.toggle('max-sm:hidden', collapsed);
+    find.classList.toggle('max-sm:hidden', collapsed);
+    names.classList.toggle('max-sm:hidden', collapsed);
     pickerClose.hidden = !(hasPicked && pickingMobile);
     names.classList.toggle('max-sm:max-h-[4.6rem]', !pickingMobile);
     names.classList.toggle('max-sm:max-h-44', pickingMobile);
@@ -292,6 +334,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
 
     const person = shown ? pickedPerson(shown) : null;
     const mine = new Set(person ? [plain(person.ten), plain(person.hoTen)].filter(Boolean) : []);
+    const roleNames = roleNamesOf(shown, roleSelect.value);
 
     // 1. Dòng gọn "Ca của tôi" trên cùng khi đã chọn tên / đăng nhập cá nhân
     myShifts.hidden = !person;
@@ -401,10 +444,12 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         right.append(el('span', 'text-xs text-muted', '—'));
       } else {
         for (const line of entries) {
-          const hit = mine.has(nameInCell(line));
+          const cellName = nameInCell(line);
+          const hit = mine.has(cellName);
+          const dimByRole = Boolean(roleNames && !roleNames.has(cellName));
           const tone = hit
             ? 'border-amber-500 bg-amber-400 font-bold text-stone-950'
-            : `border-rule bg-paper text-ink ${mine.size ? 'opacity-50' : ''}`;
+            : `border-rule bg-paper text-ink ${roleNames ? (dimByRole ? 'opacity-35' : '') : mine.size ? 'opacity-50' : ''}`;
           const chip = el('span', `max-w-full break-words rounded-lg border px-2 py-0.5 text-[13px] leading-snug ${tone}`, line);
           if (hit) chip.dataset.mine = '';
           right.append(chip);
@@ -423,6 +468,7 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     const todayCol = columns.findIndex((c) => c.includes(today));
     const person = shown ? pickedPerson(shown) : null;
     const mine = new Set(person ? [plain(person.ten), plain(person.hoTen)].filter(Boolean) : []);
+    const roleNames = roleNamesOf(shown, roleSelect.value);
     const perShift: string[] = [];
     let total = 0;
 
@@ -456,11 +502,13 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
           const td = el('td', `border-r border-rule px-2 py-2 align-top last:border-r-0 ${i === todayCol ? 'bg-amber-400/15' : ''}`);
           const list = el('div', 'flex flex-col items-start gap-1');
           for (const line of cellLines(row[i])) {
-            const hit = mine.has(nameInCell(line));
+            const cellName = nameInCell(line);
+            const hit = mine.has(cellName);
             if (hit) mineInRow++;
+            const dimByRole = Boolean(roleNames && !roleNames.has(cellName));
             const tone = hit
               ? 'border-amber-500 bg-amber-400 font-bold text-stone-950'
-              : `border-rule bg-paper text-ink ${mine.size ? 'opacity-45' : ''}`;
+              : `border-rule bg-paper text-ink ${roleNames ? (dimByRole ? 'opacity-35' : '') : mine.size ? 'opacity-45' : ''}`;
             const chip = el('span', `rounded-lg border px-2 py-0.5 text-[13px] leading-snug ${tone}`, line);
             if (hit) chip.dataset.mine = '';
             list.append(chip);
@@ -526,12 +574,14 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
   function drawNames(page: WorkcalPage) {
     const query = plain(find.value);
     const digits = find.value.replace(/\D/g, '');
+    const roleVal = roleSelect.value;
     const people = peopleOf(page).filter(
       (s) =>
-        !query ||
-        s.staffId === page.pickedId ||
-        [s.ten, s.hoTen, s.email].some((v) => plain(v).includes(query)) ||
-        (digits.length >= 3 && s.phone.replace(/\D/g, '').includes(digits)),
+        matchRole(s.viTri, roleVal) &&
+        (!query ||
+          s.staffId === page.pickedId ||
+          [s.ten, s.hoTen, s.email].some((v) => plain(v).includes(query)) ||
+          (digits.length >= 3 && s.phone.replace(/\D/g, '').includes(digits))),
     );
     names.replaceChildren(
       ...people.map((s) => {
@@ -548,19 +598,24 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
         return btn;
       }),
     );
-    if (page.result && !people.length) names.append(el('span', 'text-sm text-muted', 'Không thấy ai khớp. Thử gõ tên khác.'));
+    if (page.result && !people.length) names.append(el('span', 'text-sm text-muted', query ? 'Không thấy ai khớp. Thử gõ tên khác.' : 'Không có ai thuộc vị trí này.'));
   }
 
   function draw(page: WorkcalPage) {
     if (!page.result) {
       find.value = '';
+      roleSelect.value = '';
+      fillRole(roleSelect, []);
       pickingMobile = false;
       fullTableMobile = false;
     }
     if (page.pickedId !== shown?.pickedId) pickingMobile = false;
-    if (page.result !== shown?.result || page.pickedId !== shown?.pickedId || page.nextWeek !== shown?.nextWeek || drawnOn !== todayVn()) {
+    if (page.result !== shown?.result || page.pickedId !== shown?.pickedId || page.nextWeek !== shown?.nextWeek || page.mode !== shown?.mode || drawnOn !== todayVn()) {
+      const resultChanged = page.result !== shown?.result;
       shown = page;
       drawnOn = todayVn();
+      if (resultChanged) fillRole(roleSelect, peopleOf(page));
+      syncAdminRegisterUi(page);
       drawNames(page);
       drawSchedule(drawWeekTabs(page));
     }
@@ -619,6 +674,14 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     if (document.activeElement === document.body) names.querySelector<HTMLElement>(`[data-staff-id="${CSS.escape(id)}"]`)?.focus();
   });
   find.addEventListener('input', () => shown && drawNames(shown));
+  roleSelect.addEventListener('change', () => {
+    if (!shown) return;
+    drawNames(shown);
+    drawSchedule(activeLich);
+  });
+  adminRegBtn.addEventListener('click', () => {
+    document.getElementById('wc-register')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   // Enter chọn người đầu danh sách đang lọc
   find.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || !find.value.trim()) return;

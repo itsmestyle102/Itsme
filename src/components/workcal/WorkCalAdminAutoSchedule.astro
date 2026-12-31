@@ -301,7 +301,7 @@ const WEEKS = [
   }
 
   async function compute(inputs: ScheduleInputs, alive: () => boolean) {
-    if (!inputs.engine.nhanSu.length) throw new Error('Danh sách nhân sự để xếp lịch đang trống. Người chưa có cả Email lẫn SĐT trong hồ sơ thì không được đưa vào xếp.');
+    if (!inputs.engine.nhanSu.length) throw new Error('Danh sách nhân sự để xếp lịch đang trống. Người không có Email/SĐT vẫn được xếp; người vắng mặt thường do để chế độ "Không trực ca" hoặc đã nghỉ.');
     const { runSmartSchedule } = await import('../../utils/workcal/scheduler/run');
     const result = await runSmartSchedule(inputs.engine).catch((err) => {
       console.error('[xếp lịch]', err);
@@ -574,7 +574,7 @@ const WEEKS = [
     const out = (data?.active ?? [])
       .filter((s) => plain(s.cheDoTrucCa) !== 'khong truc ca' && ![s.tenHienThi, s.bietDanh, s.hoTen].map(plain).some((n) => n && inside.has(n)))
       .map((s) => s.tenHienThi || s.hoTen);
-    byId('wz-left-out').textContent = out.length ? `Không có trong lượt xếp này: ${out.join(', ')}. Thường do hồ sơ thiếu cả Email lẫn SĐT.` : '';
+    byId('wz-left-out').textContent = out.length ? `Không có trong lượt xếp này: ${out.join(', ')}. Người không có Email/SĐT vẫn được xếp; người vắng mặt thường do để chế độ "Không trực ca" hoặc đã nghỉ.` : '';
   }
 
   /** Cảnh báo còn lại của đúng bản đang hiện. Rỗng là lịch đạt. */

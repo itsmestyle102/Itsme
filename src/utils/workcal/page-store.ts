@@ -94,7 +94,7 @@ export interface FreshPart {
 /** Gói R2 chậm hơn máy chủ 1 đến 2 phút: phần vừa lưu được đè lên mọi gói tạo trước nó. */
 const newer = new Map<string, { at: number; value: any }>();
 /** Các mục của quanLy.quyTac lưu riêng từng mục, mục này vừa lưu không kéo theo mục kia. */
-const RULE_PARTS = ['ngayLe', 'thamSo', 'dongQuyTac', 'emailKhan'];
+const RULE_PARTS = ['ngayLe', 'thamSo', 'dongQuyTac', 'emailKhan', 'coDinh'];
 
 function withNewer<K extends WorkcalKind>(result: WorkcalResult<K>): WorkcalResult<K> {
   const old = result.data as Partial<WorkcalDataMap['report']>;

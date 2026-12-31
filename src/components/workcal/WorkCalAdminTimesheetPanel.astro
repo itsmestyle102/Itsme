@@ -62,6 +62,11 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
   <div id="wt-busy" class="mb-4" role="status" hidden></div>
   <div id="wt-msg" class="mb-4 scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
 
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <label for="wt-role" class="text-sm font-semibold">Lọc theo vị&nbsp;trí</label>
+    <select id="wt-role" aria-label="Lọc bảng công theo vị trí" class={`${inputClass} min-h-[44px] max-w-full sm:min-h-0 sm:w-auto sm:max-w-[16rem]`}></select>
+  </div>
+
   <div class="adm-sub adm-bar-emerald">
     <h3 class="adm-sec-bar adm-sec-bar-title">
       📊 Công tuần và công&nbsp;tháng
@@ -141,6 +146,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
   import { hasUnsavedChanges, trackChanges } from '../../utils/workcal-dirty-guard';
   import { ScheduleError, onSchedule, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
   import { canSchedule, isAdminMode, isReportReadOnly, manageResult, mergeFresh, plain } from '../../utils/workcal/page-store';
+  import { fill as fillRole, match as matchRole } from '../../utils/workcal/role-filter';
   import { askAgain, button, byId, el, errorText, notice, showTime, type Tone } from '../../utils/workcal/ui';
   import { downloadExcel, type ExcelCell } from '../../utils/workcal/xlsx';
 
@@ -156,6 +162,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
   /** Ngày vừa thêm (true) hoặc vừa bỏ (false), chưa lưu. */
   const edits = new Map<string, boolean>();
 
+  const roleSelect = byId<HTMLSelectElement>('wt-role');
   const fromInput = byId<HTMLInputElement>('wt-from');
   const toInput = byId<HTMLInputElement>('wt-to');
   const yearly = byId<HTMLInputElement>('wt-yearly');
@@ -187,17 +194,25 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
 
   function drawTables() {
     const { tieuDeTK, baoCaoNgayLe } = overview();
+    const allPeople = people();
+    const allHolidays = holidays();
+    const roleVal = fillRole(roleSelect, [
+      ...allPeople.map((r) => ({ viTri: r[1] })),
+      ...allHolidays.filter((p) => p.viTri !== undefined).map((p) => ({ viTri: p.viTri })),
+    ]);
+    const shownPeople = roleVal ? allPeople.filter((r) => matchRole(r[1], roleVal)) : allPeople;
+    const shownHolidays = roleVal ? allHolidays.filter((p) => (p.viTri !== undefined ? matchRole(p.viTri, roleVal) : true)) : allHolidays;
     fill(
       'wt-table',
       TABLE_HEAD.map((name, i) => String(tieuDeTK?.[i] || name)),
-      people().map((r) => TABLE_HEAD.map((_, i) => String(r[i] ?? ''))),
-      'Chưa có bảng công. Cần có bảng lịch của tuần trước.',
+      shownPeople.map((r) => TABLE_HEAD.map((_, i) => String(r[i] ?? ''))),
+      allPeople.length ? 'Không có ai thuộc vị trí này.' : 'Chưa có bảng công. Cần có bảng lịch của tuần trước.',
     );
     byId('wt-holiday-month').textContent = baoCaoNgayLe?.thang ? `tháng ${baoCaoNgayLe.thang}` : '';
     fill(
       'wt-holiday-table',
       HOLIDAY_HEAD,
-      holidays().map((p) => {
+      shownHolidays.map((p) => {
         const later: string[] = p.chiTietSapToi ?? [];
         const worked: string[] = p.chiTietDaLam ?? [];
         const extra = Number(p.soNgayLe) > 0 ? el('b', '', `${p.congLeDuocCongThem} công`) : '0';
@@ -209,7 +224,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
           Number(p.soNgayLe) > 0 ? el('div', '', extra, el('p', 'text-xs text-muted', `${p.soNgayLe} ngày, ${p.soCaLe} ca, ${p.soGioLe} giờ`)) : '0',
         ];
       }),
-      'Chưa có số liệu công Lễ.',
+      allHolidays.length ? 'Không có ai thuộc vị trí này.' : 'Chưa có số liệu công Lễ.',
     );
   }
 
@@ -416,6 +431,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     byId('wt-save').textContent = busy ? '⏳ Đang chờ máy chủ...' : `💾 Lưu ${edits.size} thay đổi ngày Lễ`;
   }
 
+  roleSelect.addEventListener('change', drawTables);
   byId('wt-excel').addEventListener('click', exportExcel);
   byId('wt-close').addEventListener('click', askClose);
   byId('wt-save').addEventListener('click', () => void saveDays().catch(() => {})); // Câu báo lỗi đã hiện trên bảng
@@ -449,6 +465,8 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     notice(byId('wt-busy'), data && busy && !ro ? `⏳ ${busy}` : '', 'info');
     if (!data) {
       edits.clear();
+      roleSelect.value = '';
+      fillRole(roleSelect, []);
       fromInput.value = toInput.value = '';
       yearly.checked = false;
       for (const id of ['wt-table', 'wt-holiday-table', 'wt-days']) byId(id).replaceChildren();

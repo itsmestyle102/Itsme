@@ -1,0 +1,521 @@
+---
+/**
+ * Lịch cố định từng người (chuyên ca + buổi nghỉ cố định, giữ qua mọi tuần) trong khung "Quy tắc & tham số" ở /lich-lam-viec?mode=admin.
+ * Chỉ Admin. Mỗi lúc chỉ mở 1 dòng; bấm Lưu là ghi thẳng (không hỏi lại), lỗi thì giữ nguyên phần đang chọn.
+ */
+import AdminTooltip from '../AdminTooltip.astro';
+import { inputClass } from '../../utils/workcal/ui';
+---
+
+<div id="wf-box" class="adm-sub adm-bar-purple space-y-3">
+  <div class="adm-sec-bar">
+    <div>
+      <h3 class="adm-sec-bar-title">
+        📌 Lịch cố&nbsp;định từng&nbsp;người
+        <AdminTooltip
+          align="left"
+          vi="Dùng cho nhân sự bận cố định hằng tuần (đi học, việc riêng) hoặc ưu tiên xếp 1 buổi nhất định. Lưu xong áp dụng cho mọi tuần từ lần xếp lịch kế tiếp. Buổi nghỉ cố định sẽ hiện tích đỏ sẵn trên phiếu nghỉ của nhân sự và không tính vào định mức nghỉ."
+          en="For staff with recurring weekly unavailability or a preferred shift. Applies to every week from the next scheduling run. Fixed off shifts appear locked in red on the staff leave form and do not count toward the leave quota."
+        />
+      </h3>
+      <p class="text-xs text-muted">
+        Đặt 1&nbsp;lần, áp&nbsp;dụng cho MỌI tuần; buổi nghỉ cố&nbsp;định không tính vào định&nbsp;mức nghỉ; chuyên&nbsp;ca chỉ là ưu&nbsp;tiên, vẫn xin&nbsp;nghỉ được.
+      </p>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <input
+      id="wf-search"
+      type="search"
+      maxlength="100"
+      autocomplete="off"
+      aria-label="Tìm tên nhân sự"
+      placeholder="🔍 Tìm tên nhân sự..."
+      class={`${inputClass} min-w-[11rem] flex-1 max-sm:min-h-[44px] sm:max-w-xs`}
+    />
+    <select
+      id="wf-role"
+      aria-label="Lọc theo vị trí"
+      class={`${inputClass} w-auto min-w-[9.5rem] max-sm:min-h-[44px] max-sm:flex-1`}
+    ></select>
+  </div>
+
+  <div id="wf-msg" class="scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
+  <ul id="wf-list" class="space-y-2"></ul>
+  <p id="wf-empty" class="text-sm text-muted" hidden></p>
+</div>
+
+<script>
+  import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import type { FixedShiftGroup, WorkcalFixedShiftEntry } from '../../utils/workcal-edge-client';
+  import { DAY_NAMES, ScheduleError, onSchedule, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { isAdminMode, mergeFresh, plain } from '../../utils/workcal/page-store';
+  import { button, byId, el, errorText, mainClass, notice, pillClass, savedNote, type Tone } from '../../utils/workcal/ui';
+
+  const SHORT_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+  const SHIFTS = [
+    ['Sáng', 'buổi sáng'],
+    ['Chiều', 'buổi chiều'],
+    ['Tối', 'buổi tối'],
+  ] as const;
+  const GROUPS: [value: FixedShiftGroup, label: string, summary: string][] = [
+    ['', 'Không', ''],
+    ['SANG', 'Ca sáng', 'Chuyên ca sáng'],
+    ['CHIEU', 'Ca chiều', 'Chuyên ca chiều'],
+    ['TOI', 'Ca tối', 'Chuyên ca tối'],
+  ];
+
+  const normGroup = (v: unknown): FixedShiftGroup => (v === 'SANG' || v === 'CHIEU' || v === 'TOI' ? v : '');
+  const normBit21 = (v: unknown): string => {
+    const s = String(v ?? '');
+    return Array.from({ length: 21 }, (_, i) => (s[i] === '1' ? '1' : '0')).join('');
+  };
+  const bitsOf = (bit21: string): boolean[] => Array.from({ length: 21 }, (_, i) => bit21[i] === '1');
+  const bit21Of = (bits: boolean[]): string => bits.map((v) => (v ? '1' : '0')).join('');
+  const displayName = (p: WorkcalFixedShiftEntry) => p.ten || p.bietDanh || p.hoTen || '(chưa có tên)';
+  const entryKey = (p: WorkcalFixedShiftEntry) => p.maNV || [plain(p.hoTen), plain(p.bietDanh), p.sdt, p.email].join('|');
+
+  function rawList(d: AdminData | null = data): WorkcalFixedShiftEntry[] | undefined {
+    const list = d?.quanLy?.quyTac?.coDinh;
+    if (!Array.isArray(list)) return undefined;
+    return list.map((x: any) => ({
+      maNV: String(x?.maNV ?? ''),
+      ten: String(x?.ten ?? ''),
+      hoTen: String(x?.hoTen ?? ''),
+      bietDanh: String(x?.bietDanh ?? ''),
+      sdt: String(x?.sdt ?? ''),
+      email: String(x?.email ?? ''),
+      viTri: String(x?.viTri ?? ''),
+      chuyenCa: normGroup(x?.chuyenCa),
+      bit21: normBit21(x?.bit21),
+    }));
+  }
+
+  function summaryOf(chuyenCa: FixedShiftGroup, bit21: string): string {
+    const parts: string[] = [];
+    const groupText = GROUPS.find(([v]) => v === chuyenCa)?.[2];
+    if (groupText) parts.push(groupText);
+    const bits = bitsOf(bit21);
+    if (bits.some(Boolean)) {
+      const fullShift = [0, 1, 2].map((s) => SHORT_DAYS.every((_, d) => bits[d * 3 + s]));
+      const offParts: string[] = [];
+      for (let s = 0; s < 3; s++) if (fullShift[s]) offParts.push(`Cả tuần ${SHIFTS[s][0]}`);
+      for (let d = 0; d < 7; d++) {
+        const rest = [0, 1, 2].filter((s) => !fullShift[s] && bits[d * 3 + s]);
+        if (!rest.length) continue;
+        if (rest.length === 3) offParts.push(`${SHORT_DAYS[d]} cả ngày`);
+        else for (const s of rest) offParts.push(`${SHORT_DAYS[d]} ${SHIFTS[s][0]}`);
+      }
+      if (offParts.length) parts.push(`Nghỉ cố định: ${offParts.join(', ')}`);
+    }
+    return parts.length ? parts.join(' • ') : 'Chưa đặt';
+  }
+
+  const searchInput = byId<HTMLInputElement>('wf-search');
+  const roleSelect = byId<HTMLSelectElement>('wf-role');
+
+  let data: AdminData | null = null;
+  let busy = '';
+  let openKey = '';
+  let draft: { chuyenCa: FixedShiftGroup; bits: boolean[] } | null = null;
+  let savedFrom: { chuyenCa: FixedShiftGroup; bit21: string } | null = null;
+  let saving = false;
+  let rowError = '';
+  let roleFilter = '';
+  let roleKey = '';
+
+  function say(text: string, tone?: Tone) {
+    notice(byId('wf-msg'), text, tone);
+    if (text) byId('wf-msg').scrollIntoView({ block: 'nearest' });
+  }
+
+  const openEntry = (d = data) => (openKey ? rawList(d)?.find((x) => entryKey(x) === openKey) : undefined);
+
+  function isDirty(): boolean {
+    if (!openKey || !draft || !savedFrom) return false;
+    return draft.chuyenCa !== savedFrom.chuyenCa || bit21Of(draft.bits) !== savedFrom.bit21;
+  }
+
+  function closeRow() {
+    openKey = '';
+    draft = null;
+    savedFrom = null;
+    rowError = '';
+  }
+
+  function toggleRow(entry: WorkcalFixedShiftEntry) {
+    if (saving || busy) return;
+    const key = entryKey(entry);
+    if (openKey === key) {
+      if (isDirty()) {
+        rowError = 'Đang có thay đổi chưa lưu. Bấm "💾 Lưu" hoặc "Đóng" bên dưới.';
+        draw();
+        return;
+      }
+      closeRow();
+      say('');
+      draw();
+      return;
+    }
+    if (openKey && isDirty()) {
+      const cur = openEntry();
+      say(`Đang sửa dở lịch cố định của ${cur ? displayName(cur) : 'người khác'}. Bấm Lưu hoặc Đóng dòng đó rồi mới mở người khác.`, 'warn');
+      return;
+    }
+    openKey = key;
+    savedFrom = { chuyenCa: entry.chuyenCa, bit21: entry.bit21 };
+    draft = { chuyenCa: entry.chuyenCa, bits: bitsOf(entry.bit21) };
+    rowError = '';
+    say('');
+    draw();
+  }
+
+  async function saveOpen(): Promise<void> {
+    if (!data || !openKey || !draft || !savedFrom) return;
+    if (saving || busy) throw new Error('Đang lưu một thay đổi khác. Vui lòng chờ xong rồi bấm lại.');
+    const entry = openEntry();
+    if (!entry) throw new Error('Không tìm thấy nhân sự này trong danh sách hiện tại.');
+    const nextGroup = draft.chuyenCa;
+    const nextBit21 = bit21Of(draft.bits);
+    if (nextGroup === savedFrom.chuyenCa && nextBit21 === savedFrom.bit21) {
+      closeRow();
+      draw();
+      say('Không có thay đổi nào cần lưu.', 'info');
+      return;
+    }
+    saving = true;
+    rowError = '';
+    say('');
+    draw();
+    try {
+      const targetKey = openKey;
+      const reply = await writeSchedule(
+        'adminSaveFixedShifts',
+        {
+          maNV: entry.maNV,
+          person: {
+            hoTen: entry.hoTen,
+            bietDanh: entry.bietDanh,
+            sdt: entry.sdt,
+            email: entry.email,
+          },
+          shiftGroup: nextGroup,
+          fixed: nextBit21,
+          from: {
+            chuyenCa: savedFrom.chuyenCa,
+            bit21: savedFrom.bit21,
+          },
+        },
+        {
+          doing: `Đang lưu lịch cố định của ${displayName(entry)}, có thể mất 5 đến 15 giây.`,
+          landed: (d) => {
+            const found = rawList(d)?.find((x) => entryKey(x) === targetKey);
+            return Boolean(found && found.chuyenCa === nextGroup && found.bit21 === nextBit21);
+          },
+        },
+      );
+      if (!reply.hasFresh || !reply.data?.fresh?.quanLy?.quyTac?.coDinh) {
+        const cur = rawList();
+        if (cur) {
+          mergeFresh({ quanLy: { quyTac: { coDinh: cur.map((x) => (entryKey(x) === targetKey ? { ...x, chuyenCa: nextGroup, bit21: nextBit21 } : x)) } } });
+        }
+      }
+      const name = displayName(entry);
+      closeRow();
+      draw();
+      say(...savedNote(reply.message || `Đã lưu lịch cố định của ${name}.`, reply.warnings));
+    } catch (err) {
+      if (!data) throw err;
+      if (err instanceof ScheduleError && (err.data.fresh?.quanLy?.quyTac?.coDinh || err.data.current)) {
+        const cur = err.data.current;
+        if (cur && typeof cur === 'object') {
+          savedFrom = { chuyenCa: normGroup(cur.chuyenCa), bit21: normBit21(cur.bit21) };
+        } else {
+          const latest = openEntry();
+          if (latest) savedFrom = { chuyenCa: latest.chuyenCa, bit21: latest.bit21 };
+        }
+      }
+      rowError = errorText(err);
+      draw();
+      throw err;
+    } finally {
+      saving = false;
+      if (data) draw();
+    }
+  }
+
+  function buildEditor(entry: WorkcalFixedShiftEntry): HTMLElement {
+    const off = saving || Boolean(busy);
+    const curDraft = draft!;
+
+    const groupRow = el(
+      'div',
+      'flex flex-wrap gap-1.5',
+      ...GROUPS.map(([val, label]) => {
+        const active = curDraft.chuyenCa === val;
+        const btn = button(
+          label,
+          () => {
+            if (saving || busy) return;
+            curDraft.chuyenCa = val;
+            rowError = '';
+            draw();
+          },
+          `${pillClass} max-sm:min-h-[44px] ${active ? 'border-amber-500 bg-amber-400 font-bold text-stone-950' : ''}`,
+        );
+        btn.disabled = off;
+        btn.dataset.wfFocus = `g-${val || 'none'}`;
+        btn.setAttribute('aria-pressed', String(active));
+        return btn;
+      }),
+    );
+
+    const bulkRow = el(
+      'div',
+      'grid gap-1.5 sm:grid-cols-3',
+      ...SHIFTS.map(([, phrase], s) => {
+        const allOn = SHORT_DAYS.every((_, d) => curDraft.bits[d * 3 + s]);
+        const btn = button(
+          `${allOn ? '✕ ' : ''}Mặc định không đi làm ${phrase}`,
+          () => {
+            if (saving || busy) return;
+            for (let d = 0; d < 7; d++) curDraft.bits[d * 3 + s] = !allOn;
+            rowError = '';
+            draw();
+          },
+          `cursor-pointer rounded-xl border px-2.5 py-2 text-center text-xs font-semibold leading-snug disabled:cursor-wait disabled:opacity-60 min-h-[44px] ${
+            allOn ? 'border-red-600 bg-red-600 text-white' : 'border-rule bg-paper text-ink hover:border-red-400'
+          }`,
+        );
+        btn.disabled = off;
+        btn.dataset.wfFocus = `b-${s}`;
+        btn.setAttribute('aria-pressed', String(allOn));
+        return btn;
+      }),
+    );
+
+    const grid = el(
+      'div',
+      'grid gap-2 sm:grid-cols-2 lg:grid-cols-7',
+      ...DAY_NAMES.map((dayName, d) =>
+        el(
+          'div',
+          'rounded-xl border border-rule bg-paper-2 p-2',
+          el('p', 'mb-1.5 text-xs font-bold lg:text-center', dayName),
+          el(
+            'div',
+            'grid grid-cols-3 gap-1.5 lg:grid-cols-1',
+            ...SHIFTS.map(([shiftName], s) => {
+              const idx = d * 3 + s;
+              const on = curDraft.bits[idx];
+              const btn = button(
+                on ? `✕ ${shiftName}` : shiftName,
+                () => {
+                  if (saving || busy) return;
+                  curDraft.bits[idx] = !curDraft.bits[idx];
+                  rowError = '';
+                  draw();
+                },
+                `cursor-pointer rounded-lg border px-1.5 py-2 text-center text-xs font-semibold leading-tight disabled:cursor-wait disabled:opacity-60 max-sm:min-h-[44px] ${
+                  on ? 'border-red-600 bg-red-600 text-white' : 'border-rule bg-paper text-ink hover:border-amber-400'
+                }`,
+              );
+              btn.disabled = off;
+              btn.dataset.wfFocus = `c-${idx}`;
+              btn.setAttribute('aria-pressed', String(on));
+              btn.setAttribute('aria-label', `Nghỉ cố định ca ${shiftName} ${dayName} của ${displayName(entry)}`);
+              return btn;
+            }),
+          ),
+        ),
+      ),
+    );
+
+    const saveBtn = button(
+      saving ? '⏳ Đang lưu...' : busy ? '⏳ Đang chờ máy chủ...' : '💾 Lưu',
+      () => void saveOpen().catch(() => {}),
+      `${mainClass} max-sm:min-h-[44px]`,
+    );
+    saveBtn.disabled = off;
+    saveBtn.dataset.wfFocus = 'save';
+
+    const actions: HTMLElement[] = [saveBtn];
+    if (isDirty()) {
+      const undoBtn = button(
+        '↩️ Hoàn tác',
+        () => {
+          if (saving || busy || !savedFrom) return;
+          draft = { chuyenCa: savedFrom.chuyenCa, bits: bitsOf(savedFrom.bit21) };
+          rowError = '';
+          draw();
+        },
+        `${pillClass} max-sm:min-h-[44px]`,
+      );
+      undoBtn.disabled = off;
+      actions.push(undoBtn);
+    }
+    const closeBtn = button(
+      'Đóng',
+      () => {
+        if (saving || busy) return;
+        closeRow();
+        say('');
+        draw();
+      },
+      `${pillClass} max-sm:min-h-[44px]`,
+    );
+    closeBtn.disabled = off;
+    actions.push(closeBtn);
+
+    const errNode = rowError
+      ? (() => {
+          const p = el('p', 'whitespace-pre-line break-words rounded-xl border border-red-500/60 bg-red-500/15 px-3 py-2 text-sm text-ink', rowError);
+          p.setAttribute('role', 'alert');
+          return p;
+        })()
+      : null;
+
+    return el(
+      'div',
+      'space-y-3 border-t border-rule pt-3',
+      el('div', 'space-y-1.5', el('p', 'text-xs font-bold text-muted', 'Ưu tiên chuyên ca'), groupRow),
+      el('div', 'space-y-1.5', el('p', 'text-xs font-bold text-muted', 'Tắt / bật nhanh cả tuần'), bulkRow),
+      el('div', 'space-y-1.5', el('p', 'text-xs font-bold text-muted', 'Buổi nghỉ cố định (bấm để tích đỏ)'), grid),
+      ...(errNode ? [errNode] : []),
+      el('div', 'flex flex-wrap items-center gap-2 pt-1', ...actions),
+    );
+  }
+
+  function draw() {
+    if (!data) return;
+    const listEl = byId('wf-list');
+    const emptyEl = byId('wf-empty');
+    const focused = listEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.wfFocus : undefined;
+
+    const list = rawList();
+    if (list === undefined) {
+      roleSelect.replaceChildren(new Option('Tất cả vị trí', ''));
+      roleSelect.disabled = true;
+      searchInput.disabled = true;
+      listEl.replaceChildren();
+      emptyEl.hidden = false;
+      emptyEl.textContent = 'Chưa có dữ liệu lịch cố định.';
+      return;
+    }
+
+    searchInput.disabled = false;
+    roleSelect.disabled = false;
+
+    const roles = [...new Set(list.map((p) => p.viTri).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+    if (!roles.includes(roleFilter)) roleFilter = '';
+    const nextRoleKey = roles.join('|');
+    if (roleKey !== nextRoleKey) {
+      roleKey = nextRoleKey;
+      roleSelect.replaceChildren(...[['', 'Tất cả vị trí'], ...roles.map((r) => [r, r])].map(([v, text]) => new Option(text, v)));
+    }
+    roleSelect.value = roleFilter;
+
+    const q = plain(searchInput.value);
+    const filtered = list.filter((p) => {
+      if (roleFilter && p.viTri !== roleFilter) return false;
+      if (!q) return true;
+      return [p.ten, p.hoTen, p.bietDanh, p.viTri].some((v) => plain(v).includes(q));
+    });
+
+    // Giữ dòng đang sửa dở luôn hiện để không mất dấu thay đổi chưa lưu khi lọc
+    const shown =
+      openKey && isDirty() && !filtered.some((p) => entryKey(p) === openKey)
+        ? [...list.filter((p) => entryKey(p) === openKey), ...filtered]
+        : filtered;
+
+    listEl.replaceChildren(
+      ...shown.map((entry) => {
+        const key = entryKey(entry);
+        const isOpen = key === openKey && Boolean(draft);
+        const summary = summaryOf(entry.chuyenCa, entry.bit21);
+        const hasSet = summary !== 'Chưa đặt';
+
+        const headBtn = el(
+          'button',
+          'flex min-h-[44px] w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left disabled:cursor-wait disabled:opacity-60',
+          el(
+            'span',
+            'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5',
+            el('span', 'break-words text-sm font-bold text-ink', displayName(entry)),
+            ...(entry.viTri ? [el('span', 'text-xs text-muted', entry.viTri)] : []),
+          ),
+          el(
+            'span',
+            'flex min-w-0 items-center gap-2',
+            el('span', `break-words text-xs ${hasSet ? 'font-semibold text-ink' : 'text-muted'}`, summary),
+            el('span', 'shrink-0 text-xs text-muted', isOpen ? '▴' : '▾'),
+          ),
+        );
+        headBtn.type = 'button';
+        headBtn.disabled = saving || Boolean(busy);
+        headBtn.dataset.wfFocus = `row-${key}`;
+        headBtn.setAttribute('aria-expanded', String(isOpen));
+        headBtn.addEventListener('click', () => toggleRow(entry));
+
+        const li = el(
+          'li',
+          `min-w-0 space-y-2.5 rounded-xl border p-3 ${isOpen ? 'border-purple-500/70 bg-paper' : 'border-rule bg-paper'}`,
+          headBtn,
+          ...(isOpen ? [buildEditor(entry)] : []),
+        );
+        li.dataset.fixedKey = key;
+        return li;
+      }),
+    );
+
+    emptyEl.hidden = Boolean(shown.length);
+    emptyEl.textContent = list.length ? 'Không tìm thấy nhân sự phù hợp.' : 'Chưa có nhân sự trực ca nào.';
+
+    if (focused) listEl.querySelector<HTMLElement>(`[data-wf-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  searchInput.addEventListener('input', () => draw());
+  roleSelect.addEventListener('change', () => {
+    roleFilter = roleSelect.value;
+    draw();
+  });
+
+  trackChanges({
+    feeds: 'input',
+    get label() {
+      const entry = openEntry();
+      return entry ? `lịch cố định của ${displayName(entry)}` : 'lịch cố định';
+    },
+    isDirty,
+    save: saveOpen,
+  });
+
+  onSchedule((state) => {
+    const adm = isAdminMode();
+    byId('wf-box').hidden = !adm;
+    data = adm ? state.data : null;
+    busy = state.busy;
+    if (!data) {
+      closeRow();
+      searchInput.value = '';
+      roleFilter = '';
+      roleKey = '';
+      roleSelect.replaceChildren();
+      byId('wf-list').replaceChildren();
+      byId('wf-empty').hidden = true;
+      say('');
+      return;
+    }
+    if (openKey && !saving) {
+      const latest = openEntry();
+      if (!latest) {
+        if (!isDirty()) closeRow();
+      } else if (!isDirty()) {
+        savedFrom = { chuyenCa: latest.chuyenCa, bit21: latest.bit21 };
+        draft = { chuyenCa: latest.chuyenCa, bits: bitsOf(latest.bit21) };
+      }
+    }
+    draw();
+  });
+</script>

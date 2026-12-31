@@ -202,10 +202,18 @@ const selectClass =
   /** Dòng nhỏ nói phiếu đang hiện là bản nào. */
   let freshness = '';
 
+  const fixedBitsOf = (data?: Leave | null) => {
+    const bit21 = String(data?.coDinh?.bit21 ?? '');
+    return Array.from({ length: 21 }, (_, i) => bit21[i] === '1');
+  };
+  const shiftGroupOf = (data?: Leave | null) => String(data?.coDinh?.chuyenCa ?? '');
+
   const hooks = (save: () => LeaveEditor) => ({
     onSave: () => void press(save()),
     rule: () => form?.data.dinhMucNghi,
     onEdit: () => paintHold(),
+    fixed: () => fixedBitsOf(form?.data),
+    shiftGroup: () => shiftGroupOf(form?.data),
   });
   const week: LeaveEditor = makeEditor(
     byId('wr-week'),
@@ -529,14 +537,19 @@ const selectClass =
     const latest = leaveIn(res);
     if (!latest) return paintFresh('⚠️ Chưa kiểm tra được bản mới nhất. Bạn vẫn lưu được, hệ thống so lại trước khi ghi.');
 
+    const prevFixed = JSON.stringify(form.data.coDinh ?? null);
     form.data = latest;
     const newWeek = latest.kyDangKy.khoaTuan !== week.week;
     if (newWeek && week.isDirty()) week.say(weekChanged().message);
     else if (newWeek) week.load(latest.kyDangKy.khoaTuan, weekSaved(latest));
+    const fixedChanged = JSON.stringify(latest.coDinh ?? null) !== prevFixed;
     for (const ed of editors) {
       if (!ed.week || (ed === week && newWeek)) continue;
       const now = savedOf(ed, latest);
-      if (same(now, ed.base())) continue;
+      if (same(now, ed.base())) {
+        if (fixedChanged) ed.syncFixed();
+        continue;
+      }
       if (!ed.isDirty()) {
         ed.load(ed.week, now);
         ed.say('Đăng ký vừa được cập nhật theo bản mới nhất.', 'info');

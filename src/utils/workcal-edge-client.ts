@@ -45,10 +45,31 @@ interface WorkcalCommon {
   khungDangKy: Record<string, any>;
 }
 
+export type FixedShiftGroup = '' | 'SANG' | 'CHIEU' | 'TOI';
+
+export interface WorkcalFixedShift {
+  bit21: string;
+  chuyenCa: FixedShiftGroup;
+}
+
+export interface WorkcalFixedShiftEntry extends WorkcalFixedShift {
+  maNV: string;
+  ten: string;
+  hoTen: string;
+  bietDanh: string;
+  sdt: string;
+  email: string;
+  viTri: string;
+}
+
 /** Gói báo cáo (report) và phần quản lý chung mà cả gói report lẫn gói admin đều có. */
 export interface WorkcalReportData extends WorkcalCommon {
   active: Record<string, any>[];
-  quanLy: Record<string, any>;
+  quanLy: Record<string, any> & {
+    quyTac?: Record<string, any> & {
+      coDinh?: WorkcalFixedShiftEntry[];
+    };
+  };
 }
 
 export interface WorkcalDataMap {

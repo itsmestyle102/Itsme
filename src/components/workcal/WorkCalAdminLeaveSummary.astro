@@ -19,15 +19,15 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
         <span id="ws-tip-admin">
           <AdminTooltip
             align="left"
-            vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Trang tự nhận đăng ký mới sau khoảng 1 đến 3 phút, không cần bấm gì; dòng mới có nhãn Mới. Bấm Tải lại nếu muốn đọc ngay từ Google. Sửa: đổi ca nghỉ thay nhân sự. Từ chối: bỏ hết ca nghỉ của người đó, có hỏi lại. Người đang có đơn thì bấm Mở đơn để duyệt hoặc từ chối."
-            en="One row per person, including those who have not registered. X marks a shift off next week. One shift off in a day counts as 0 days, two as half a day, all three as one day. New registrations appear by themselves within about 1 to 3 minutes with a New label. Reload reads Google right away. Edit changes the shifts for that person. Reject clears all their shifts off after asking once. People with a request: open it to approve or reject."
+            vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới; ký hiệu 📌 là buổi nghỉ cố định do quản lý đặt, không cộng vào số ca xin nghỉ. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Trang tự nhận đăng ký mới sau khoảng 1 đến 3 phút, không cần bấm gì; dòng mới có nhãn Mới. Bấm Tải lại nếu muốn đọc ngay từ Google. Sửa: đổi ca nghỉ thay nhân sự. Từ chối: bỏ hết ca nghỉ của người đó, có hỏi lại. Người đang có đơn thì bấm Mở đơn để duyệt hoặc từ chối."
+            en="One row per person, including those who have not registered. X marks a shift off next week; 📌 marks a fixed off shift set by management and does not add to requested leave shifts. One shift off in a day counts as 0 days, two as half a day, all three as one day. New registrations appear by themselves within about 1 to 3 minutes with a New label. Reload reads Google right away. Edit changes the shifts for that person. Reject clears all their shifts off after asking once. People with a request: open it to approve or reject."
           />
         </span>
         <span id="ws-tip-staff" hidden>
           <AdminTooltip
             align="left"
-            vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Bấm Tải lại nếu muốn đọc ngay từ Google."
-            en="One row per person, including those who have not registered. X marks a shift off next week. One shift off in a day counts as 0 days, two as half a day, all three as one day. Reload reads Google right away."
+            vi="Mỗi nhân sự 1 dòng, kể cả người chưa đăng ký. Dấu X là ca xin nghỉ của tuần tới; ký hiệu 📌 là buổi nghỉ cố định do quản lý đặt, không cộng vào số ca xin nghỉ. Nghỉ 1 ca trong ngày tính 0 ngày, 2 ca tính nửa ngày, cả 3 ca tính 1 ngày. Bấm Tải lại nếu muốn đọc ngay từ Google."
+            en="One row per person, including those who have not registered. X marks a shift off next week; 📌 marks a fixed off shift set by management and does not add to requested leave shifts. One shift off in a day counts as 0 days, two as half a day, all three as one day. Reload reads Google right away."
           />
         </span>
       </h2>
@@ -123,6 +123,18 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   const isNew = (code: string) => isAdminMode() && fresh.has(code);
   const activeStaff = (now: AdminData) => (staffState().ready ? staffState().active : ((now.active ?? []) as StaffProfile[]));
   const rowOf = (staffId: string, list = rows) => (staffId ? list.find((r) => r.staffId === staffId) : undefined);
+  const GROUP_BADGE: Record<string, string> = {
+    SANG: '📌 Chuyên ca sáng',
+    CHIEU: '📌 Chuyên ca chiều',
+    TOI: '📌 Chuyên ca tối',
+  };
+  const fixedBitsOf = (r?: LeaveRow): boolean[] => {
+    const bit21 = String(r?.raw?.coDinh?.bit21 ?? '');
+    return Array.from({ length: 21 }, (_, i) => bit21[i] === '1');
+  };
+  const fixedGroupOf = (r?: LeaveRow): string => String(r?.raw?.coDinh?.chuyenCa ?? '');
+  const reqShiftsOf = (r: LeaveRow, fixed = fixedBitsOf(r)): boolean[] => r.saved.shifts.map((off, i) => Boolean(off) && !fixed[i]);
+  const reqCountOf = (r: LeaveRow, fixed = fixedBitsOf(r)): number => reqShiftsOf(r, fixed).filter(Boolean).length;
   function say(text: string, tone?: Tone) {
     notice(byId('ws-msg'), text, tone);
     if (text) byId('ws-msg').scrollIntoView({ block: 'nearest' });
@@ -133,12 +145,15 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   /** Chưa có số liệu mới từ Google: sửa tạm đúng dòng đó. Số ngày chưa biết thì để trống, không ghi 0. */
   function patchRow(staffId: string, saved: Saved, quota: Raw = {}, order?: Raw | null) {
     const list = data?.quanLy?.dangKyNghi;
-    const raw = rowOf(staffId)?.raw;
+    const row = rowOf(staffId);
+    const raw = row?.raw;
     if (!list || !raw) return;
-    const count = saved.shifts.filter(Boolean).length;
+    const fixed = fixedBitsOf(row);
+    const reqShifts = saved.shifts.map((v, i) => Boolean(v) && !fixed[i]);
+    const count = reqShifts.filter(Boolean).length;
     const next: Raw = {
       ...raw,
-      mangNghi21: saved.shifts,
+      mangNghi21: reqShifts,
       soCaNghi: count,
       ghiChuNguyenVong: saved.note,
       daDangKy: count > 0 || Boolean(saved.note),
@@ -146,7 +161,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
       dinhMucNgay: quota.dinhMucNgay ?? raw.dinhMucNgay,
       vuotTheoSoCa: Boolean(quota.vuot),
       ghiChuFile1: saved.note,
-      dauX: { tinhTrang: count || saved.note ? 'TOI' : '', tuan: week, bit21: saved.shifts.map((v) => (v ? '1' : '0')).join('') },
+      dauX: { tinhTrang: count || saved.note ? 'TOI' : '', tuan: week, bit21: reqShifts.map((v) => (v ? '1' : '0')).join('') },
       ...(order === undefined ? {} : { duyetCode: order?.duyetCode ?? '', duyetNhan: order?.duyetNhan ?? '', vuotDinhMuc: Boolean(order?.vuotDinhMuc), uuTienCao: Boolean(order?.uuTienCao) }),
     };
     const orders: Raw[] = list.dsDonNghiTruoc ?? [];
@@ -216,6 +231,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
         return { dinhMucNgay: quota, khongApDung: !quota }; // 0 = không áp dụng, chưa biết thì không đoán
       },
       onEdit: () => {},
+      fixed: () => fixedBitsOf(rowOf(editing?.staffId ?? '')),
     },
   );
   const isDirty = () => Boolean(editing) && editor.isDirty();
@@ -322,10 +338,12 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   function reject(row: LeaveRow) {
     if (busy || !data) return;
     if (isDirty() && editing!.staffId === row.staffId) return say(`Đang sửa dở đăng ký của ${row.name}. Lưu hoặc đóng phần đó trước.`, 'warn');
+    const reqShifts = reqShiftsOf(row);
+    const reqCount = reqShifts.filter(Boolean).length;
     askAgain({
       title: `Từ chối đăng ký nghỉ của ${row.name}?`,
       text: [
-        `Bỏ hết ${row.count} ca nghỉ tuần tới: ${describe({ shifts: row.saved.shifts, note: '' })}. Khi xếp lịch, hệ thống có thể xếp ${row.name} vào các ca đó.`,
+        `Bỏ hết ${reqCount} ca nghỉ tuần tới: ${describe({ shifts: reqShifts, note: '' })}. Khi xếp lịch, hệ thống có thể xếp ${row.name} vào các ca đó.`,
         row.saved.note && `Ghi chú nguyện vọng vẫn giữ: ${row.saved.note}`,
         `Hệ thống không gửi Email cho ${row.name}, bạn nhớ nhắn cho người đó.`,
         sideEffects(),
@@ -337,7 +355,7 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
       run: async () => {
         try {
           const notes = await push(row, toSaved([], row.saved.note), row.saved);
-          say([`✅ Đã từ chối, bỏ ${row.count} ca nghỉ tuần tới của ${row.name}.`, ...notes].join('\n'), notes.length ? 'warn' : 'ok');
+          say([`✅ Đã từ chối, bỏ ${reqCount} ca nghỉ tuần tới của ${row.name}.`, ...notes].join('\n'), notes.length ? 'warn' : 'ok');
         } catch (err) {
           if (!data || !(err instanceof ScheduleError) || err.data.code !== 'LEAVE_CHANGED') throw err;
           say(`Chưa từ chối: ${row.name} vừa đổi đăng ký. Xem lại dòng của người này rồi bấm lại nếu vẫn muốn từ chối.`, 'warn');
@@ -363,8 +381,10 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
 
   function chips(r: LeaveRow): HTMLElement[] {
     const status = statusOf(r);
+    const groupLabel = GROUP_BADGE[fixedGroupOf(r)];
     return [
       chip(status, TONES[r.order] ?? (status.startsWith('⚠️') ? TONES.CHO_DUYET : undefined)),
+      ...(groupLabel ? [chip(groupLabel, 'border-purple-500/50 bg-purple-500/10')] : []),
       ...(r.over ? [chip('Vượt định mức', TONES.KHONG)] : []),
       ...(r.raw?.uuTienCao ? [chip('⭐ Đăng ký sớm')] : []),
       ...(r.marks === 'KHONG_RO' ? [chip('❓ Dấu X chưa rõ tuần', TONES.CHO_DUYET)] : []),
@@ -380,9 +400,10 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
       return list;
     }
     if (!r.staffId || !r.known) return r.why ? [el('p', 'max-w-[18rem] text-xs text-muted', r.why)] : [];
+    const reqCount = reqCountOf(r);
     const list = [
       button('✏️ Sửa', () => openEdit(r), btnCls),
-      ...(r.order ? [button('Mở đơn', () => openOrderOf(r), btnCls)] : r.count ? [button('✕ Từ\u00a0chối', () => reject(r), btnCls)] : []),
+      ...(r.order ? [button('Mở đơn', () => openOrderOf(r), btnCls)] : reqCount ? [button('✕ Từ\u00a0chối', () => reject(r), btnCls)] : []),
     ];
     list.forEach((b) => (b.disabled = Boolean(busy)));
     return list;
@@ -447,16 +468,26 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
     );
     const td = (cls: string, ...children: (Node | string)[]) => el('td', `border border-rule px-1.5 py-1.5 align-top ${cls}`, ...children);
     const body = list.map((r) => {
+      const fixed = fixedBitsOf(r);
+      const reqShifts = reqShiftsOf(r, fixed);
+      const reqCount = reqShifts.filter(Boolean).length;
       const line = el(
         'tr',
         r.offDuty ? 'text-muted' : '',
         td('sticky left-0 z-10 bg-paper', el('p', 'break-words font-bold', r.name), el('p', 'text-xs text-muted', r.viTri), ...newMark(weekStamp(r.raw, week))),
-        ...r.saved.shifts.map((off, i) => {
-          const cell = td(`!px-0 text-center font-bold ${i % 3 ? '' : 'border-l-2'} ${off ? 'bg-red-600 text-white' : ''}`, off ? 'X' : r.known ? '' : '·');
-          if (off) cell.title = `${r.name} nghỉ ca ${['Sáng', 'Chiều', 'Tối'][i % 3]} ${DAY_NAMES[Math.floor(i / 3)]}`;
+        ...reqShifts.map((off, i) => {
+          const isFixed = fixed[i];
+          const cell = td(
+            `!px-0 text-center font-bold ${i % 3 ? '' : 'border-l-2'} ${
+              isFixed ? 'bg-red-500/20 text-red-700 dark:text-red-300' : off ? 'bg-red-600 text-white' : ''
+            }`,
+            isFixed ? '📌' : off ? 'X' : r.known ? '' : '·',
+          );
+          if (isFixed) cell.title = `${r.name} nghỉ cố định ca ${['Sáng', 'Chiều', 'Tối'][i % 3]} ${DAY_NAMES[Math.floor(i / 3)]} (không tính định mức)`;
+          else if (off) cell.title = `${r.name} nghỉ ca ${['Sáng', 'Chiều', 'Tối'][i % 3]} ${DAY_NAMES[Math.floor(i / 3)]}`;
           return cell;
         }),
-        td('text-center font-bold', r.known ? String(r.count) : '–'),
+        td('text-center font-bold', r.known ? String(reqCount) : '–'),
         td('text-center', daysText(r)),
         td('break-words', r.saved.note),
         td('', el('div', 'flex flex-wrap gap-1', ...chips(r))),
@@ -469,13 +500,26 @@ const pill = 'inline-flex cursor-pointer items-center gap-1 rounded-full border 
   }
 
   const card = (r: LeaveRow) => {
+    const fixed = fixedBitsOf(r);
+    const reqShifts = reqShiftsOf(r, fixed);
+    const reqCount = reqShifts.filter(Boolean).length;
+    const fixedCount = fixed.filter(Boolean).length;
     const acts = actions(r);
     const node = el(
       'article',
       'min-w-0 space-y-1.5 rounded-xl border border-rule bg-paper p-3',
       el('div', 'flex flex-wrap items-center gap-1.5', el('h3', 'mr-1 break-words text-base font-bold', r.name), el('span', 'text-xs text-muted', r.viTri), ...newMark(weekStamp(r.raw, week))),
       el('div', 'flex flex-wrap gap-1', ...chips(r)),
-      ...(r.known && r.count ? [el('p', 'break-words text-sm', `Nghỉ ${r.count} ca: ${describe({ shifts: r.saved.shifts, note: '' })}`), el('p', 'text-xs text-muted', `Số ngày / định mức: ${daysText(r)}`)] : []),
+      ...(r.known && reqCount ? [el('p', 'break-words text-sm', `Nghỉ ${reqCount} ca: ${describe({ shifts: reqShifts, note: '' })}`), el('p', 'text-xs text-muted', `Số ngày / định mức: ${daysText(r)}`)] : []),
+      ...(fixedCount
+        ? [
+            el(
+              'p',
+              'break-words rounded-lg border border-red-500/35 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300',
+              `📌 Nghỉ cố định: ${describe({ shifts: fixed, note: '' })} (không tính định mức)`,
+            ),
+          ]
+        : []),
       ...(r.saved.note ? [el('p', 'break-words text-sm', `Ghi chú: ${r.saved.note}`)] : []),
       ...(acts.length ? [el('div', 'flex flex-wrap gap-1.5', ...acts)] : []),
     );
