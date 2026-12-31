@@ -366,6 +366,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         type WorkcalTab,
       } from '../utils/workcal/page-store';
       import { expireStaleQlSession, watchQlSession } from '../utils/workcal/ql-session';
+      import { TOKEN_RENEWED_EVENT, sameSession } from '../utils/session-keepalive';
       import {
         STAFF_EVENT,
         STAFF_PASSWORD_EVENT,
@@ -632,6 +633,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
           }
           clearSecret(gatePw);
           localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+          sessionStorage.setItem(ADMIN_TOKEN_KEY, res.token); // để phiên được gia hạn khi trang còn mở
           saveWorkcalKeys(res);
           await load();
         } finally {
@@ -916,6 +918,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         }
         const now = sessionToken();
         if (now === token) return;
+        if (sameSession(token, now)) return adoptToken(now); // Cùng người, chỉ là token mới: không tải lại, không khóa
         token = now;
         if (now) {
           setPage({ report: null, staffAuth: null, webLevel: isAdmin ? 'SUA_LICH' : 'DANG_KY', tab: 'lich' });
@@ -923,6 +926,15 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         }
         clearWorkcalAccess(); // Lượt tải đang dở không được ghi khóa đọc trở lại máy
         lock();
+      });
+      function adoptToken(next: string) {
+        token = next;
+        setPage({ token });
+      }
+      // Phiên vừa được gia hạn ngay trong cửa sổ này
+      window.addEventListener(TOKEN_RENEWED_EVENT, () => {
+        const now = sessionToken();
+        if (now !== token && sameSession(token, now)) adoptToken(now);
       });
       window.addEventListener(STAFF_EVENT, () => {
         if (token) syncIdentity();

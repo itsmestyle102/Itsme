@@ -242,6 +242,8 @@ const loginInputClass =
     startQlSession,
     watchQlSession,
   } from '../utils/workcal/ql-session';
+  import { staffLogin } from '../utils/workcal/hosting-auth';
+  import { TOKEN_RENEWED_EVENT, sameSession } from '../utils/session-keepalive';
   import {
     STAFF_EVENT,
     STAFF_PASSWORD_EVENT,
@@ -499,12 +501,9 @@ const loginInputClass =
       loginBtn.textContent = '⏳ Đang kiểm tra mật khẩu...';
 
       try {
-        const data = await postToSheet(
-          adminMode
-            ? { action: 'adminLogin', password: pw, lightweight: true }
-            : { action: 'staffLeaveOpen', data: { identifier, password: pw, login: true, leave: false } },
-          webhook,
-        );
+        const data = adminMode
+          ? await postToSheet({ action: 'adminLogin', password: pw, lightweight: true }, webhook)
+          : await staffLogin(identifier, pw, webhook);
         if (!data?.ok || !data.token) {
           throw new Error(data?.error || (adminMode ? 'Sai mật khẩu Admin.' : 'Sai thông tin đăng nhập hoặc mật khẩu.'));
         }
@@ -550,6 +549,13 @@ const loginInputClass =
       startSession({ token: fresh, role: 'staff', staffProfile }, null);
     };
 
+    /** Phiên vừa được gia hạn: dùng token mới, giữ nguyên màn hình. */
+    const onTokenRenewed = (e: Event) => {
+      const { slot, token: fresh } = (e as CustomEvent).detail || {};
+      if (slot === QL_TOKEN_KEY && sameSession(token, fresh)) token = fresh;
+    };
+
+    window.addEventListener(TOKEN_RENEWED_EVENT, onTokenRenewed);
     window.addEventListener(STAFF_EVENT, renderStaffBar);
     window.addEventListener(STAFF_PASSWORD_EVENT, onPasswordChanged);
     window.addEventListener('storage', onStorage);
@@ -559,6 +565,7 @@ const loginInputClass =
       () => {
         stopSessionWatch();
         setCustomersLoading(false);
+        window.removeEventListener(TOKEN_RENEWED_EVENT, onTokenRenewed);
         window.removeEventListener(STAFF_EVENT, renderStaffBar);
         window.removeEventListener(STAFF_PASSWORD_EVENT, onPasswordChanged);
         window.removeEventListener('storage', onStorage);

@@ -3118,6 +3118,7 @@ const siteGraphSchema = {
               const data = await res.json();
               if (!data?.ok || !data.token) throw new Error(data?.error || 'Sai Email hoặc mật khẩu Admin');
               localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+              sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
               localStorage.setItem(ADMIN_EMAIL_KEY, data.adminHeartEmail || email);
               wlAdmForm.classList.add('hidden');
               clearSecret(wlAdmPw);
@@ -3360,6 +3361,10 @@ const siteGraphSchema = {
       document.addEventListener('astro:page-load', () => {
         expireStaleQlSession();
       });
+    </script>
+    <script>
+      // Trang đang mở thì phiên đăng nhập tự gia hạn
+      import '../utils/session-keepalive';
     </script>
   </body>
 </html>

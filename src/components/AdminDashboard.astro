@@ -5049,6 +5049,11 @@ const catalogItems = sortGalleryNewestFirst(
     const catalogMap = new Map(catalog.map((c) => [c.title.toUpperCase(), c]));
 
     let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+    // Phiên được gia hạn khi trang còn mở (utils/session-keepalive.ts): cầm theo token mới
+    window.addEventListener('itsme:token-renewed', (e) => {
+      const { slot, token } = (e as CustomEvent).detail || {};
+      if (slot === ADMIN_TOKEN_KEY && adminToken && token) adminToken = token;
+    });
     // Giữ khóa Edge tạm thời trong RAM phiên trình duyệt hiện tại (TUYỆT ĐỐI không lưu vào code hay localStorage!)
     let inMemoryEdgeKey = '';
     let state: any = null;

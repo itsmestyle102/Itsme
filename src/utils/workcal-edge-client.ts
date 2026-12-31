@@ -9,6 +9,7 @@
  * Trên máy chỉ lưu gói CÒN mã hóa và khóa đọc, không lưu dữ liệu nhân sự đã giải mã.
  */
 import { SITE_CONFIG } from '../config/site';
+import { TOKEN_RENEWED_EVENT, ensureSessionAlive, latestToken } from './session-keepalive';
 
 export type WorkcalKind = 'ql' | 'report' | 'admin';
 export type WebLevel = 'DANG_KY' | 'XEM_BAO_CAO' | 'SUA_LICH';
@@ -235,6 +236,23 @@ export function clearWorkcalAccess(): void {
   for (const kind of KINDS) clearWorkcalKind(kind);
 }
 
+/** Phiên vừa được máy chủ gia hạn: khóa đọc đang giữ được dùng tiếp 12 giờ nữa (hạ quyền thì máy chủ đã đổi khóa). */
+function extendReadKeys(token: string): void {
+  for (const kind of KINDS) {
+    if (kind === 'admin' && !token.startsWith('v2.')) continue;
+    const mem = memoryKeys.get(kind);
+    if (mem) mem.at = Date.now();
+    try {
+      const saved = JSON.parse(readStore(readKeyName(kind)) || 'null');
+      if (saved?.key) writeStore(readKeyName(kind), JSON.stringify({ key: saved.key, at: Date.now() }));
+    } catch {}
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(TOKEN_RENEWED_EVENT, (e) => extendReadKeys(String((e as CustomEvent).detail?.token || '')));
+}
+
 /* ---------- Giải mã ---------- */
 
 const toBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -273,7 +291,8 @@ async function askGoogle(kind: WorkcalKind, keyOnly: boolean, opts: WorkcalLoadO
   const startedKind = kindEpoch[kind];
   const persist = opts.persistCache !== false;
   let authMessage: string | undefined;
-  for (const token of tokensFor(kind, opts.token)) {
+  await ensureSessionAlive(); // Máy vừa ngủ dậy quá hạn phiên: đổi token xong rồi mới hỏi
+  for (const token of tokensFor(kind, opts.token).map(latestToken)) {
     const payload: Record<string, unknown> = { action: 'workcalGetBundle', token, data: { kind, keyOnly } };
     if (opts.staffToken) payload.staffToken = opts.staffToken;
     const res = JSON.parse(

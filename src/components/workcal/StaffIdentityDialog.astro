@@ -78,6 +78,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     type StaffOnDuty,
     type StaffOwner,
   } from '../../utils/workcal/staff-identity';
+  import { staffConfirm } from '../../utils/workcal/hosting-auth';
 
   type View = 'verify' | 'change' | 'forgot';
 
@@ -210,7 +211,7 @@ const linkClass = 'cursor-pointer font-semibold text-accent underline-offset-2 h
     async function verify(identifier: string, password: string, mine: number) {
       const who = owner ? { staffId: owner.staffId } : { identifier };
       // leave: false = chỉ xác nhận người. Nhanh hơn staffVerifyPassword vì không chờ khóa chung và không đồng bộ khi hồ sơ còn mới
-      const res = await postToSheet({ action: 'staffLeaveOpen', token: currentQlToken(), data: { ...who, password, leave: false } });
+      const res = await staffConfirm(who, password, currentQlToken());
       if (mine !== round) return;
       if (!res?.ok) return say(res?.error || 'Chưa xác nhận được.');
       const duty: StaffOnDuty = {
