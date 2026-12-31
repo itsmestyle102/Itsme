@@ -9,10 +9,10 @@ import { postToSheet } from './staff-identity';
 const HOSTING_AUTH = true;
 const TIMEOUT_MS = 4000;
 
-async function askHosting(body: Record<string, unknown>): Promise<any | null> {
+async function askHosting(body: Record<string, unknown>, path = '/api/auth/login'): Promise<any | null> {
   if (!HOSTING_AUTH) return null;
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -43,4 +43,19 @@ export async function staffLogin(identifier: string, password: string, webhook: 
 export async function staffConfirm(who: { staffId: string } | { identifier: string }, password: string, deviceToken: string): Promise<any> {
   const fast = await askHosting({ ...who, password, mode: 'confirm' });
   return fast ?? postToSheet({ action: 'staffLeaveOpen', token: deviceToken, data: { ...who, password, leave: false } });
+}
+
+/** Đọc bản chép phiếu đăng ký nghỉ trên hosting (nhanh). Không có hoặc sai người thì trả null để trang hỏi Google. */
+export async function leaveFromHosting(
+  person: { staffId: string },
+  opts: { password?: string; token?: string },
+): Promise<any | null> {
+  if (!HOSTING_AUTH || !person?.staffId) return null;
+  let data: any = null;
+  if (opts.password) {
+    data = await askHosting({ staffId: person.staffId, password: opts.password, mode: 'confirm', leave: true }, '/api/auth/login');
+  } else if (opts.token && opts.token.startsWith('stv1.')) {
+    data = await askHosting({ token: opts.token }, '/api/auth/leave');
+  }
+  return data && data.staffId === person.staffId ? data : null;
 }

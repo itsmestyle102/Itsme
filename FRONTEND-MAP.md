@@ -3,7 +3,7 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (3371 dòng, 150.6 KB)
+## `src/layouts/Layout.astro` (3371 dòng, 153.9 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
@@ -35,7 +35,7 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 
 **API `action` gọi sang Apps Script (4):** `adminLogin`, `adminSaveDemoted`, `adminSavePinned`, `adminSetDesignDisplay`
 
-## `src/components/AdminDashboard.astro` (14743 dòng, 812.8 KB)
+## `src/components/AdminDashboard.astro` (14743 dòng, 827.2 KB)
 _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **Mốc khung HTML / Tab / Script:**

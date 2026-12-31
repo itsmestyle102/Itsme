@@ -5,6 +5,7 @@
  * Cách băm và token phải giống hệt file 14 (hashStaffPassword_, createSignedStaffToken_, findActiveStaff_).
  */
 import type { D1Database } from './env';
+import { acceptLeave, readLeave } from './staff-leave';
 
 const SESSION_TTL_SEC = 43200; // bằng QL_SESSION_TTL_SEC trong 00_config.gs
 const STALE_AFTER_MS = 3 * 3600_000; // Google đẩy ít nhất mỗi giờ: cũ hơn 3 giờ thì không tin nữa
@@ -19,6 +20,7 @@ export interface StoredStaff {
   nameKeys: string[];
   pwHash: string;
   profile: Record<string, any> & { staffId: string };
+  leaveOwner?: string;
 }
 
 export interface StaffSnapshot {
@@ -31,12 +33,12 @@ export interface StaffSnapshot {
 
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-const toB64 = (bytes: Uint8Array) => {
+export const toB64 = (bytes: Uint8Array) => {
   let out = '';
   for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]!);
   return btoa(out);
 };
-const fromB64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+export const fromB64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 async function hmacRaw(secret: string, text: string): Promise<ArrayBuffer> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -60,8 +62,18 @@ async function ensureTables(db: D1Database): Promise<void> {
   ]);
 }
 
-async function storeKey(statsKey: string): Promise<CryptoKey> {
+export async function storeKey(statsKey: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', await hmacRaw(statsKey, 'itsme-staff-store-v1'), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export async function readFreshSnapshot(db: D1Database, statsKey: string): Promise<StaffSnapshot | null> {
+  const snap = await readSnapshot(db, statsKey);
+  return snap && Date.now() - snap.saved < STALE_AFTER_MS ? snap.data : null;
+}
+
+export function staffBadge(staff: StoredStaff) {
+  const p = staff.profile;
+  return { staffId: p.staffId, tenHienThi: p.tenHienThi, viTri: p.viTri, quyen: p.quyen, quyenWeb: p.quyenWeb };
 }
 
 async function readSnapshot(db: D1Database, statsKey: string): Promise<{ saved: number; data: StaffSnapshot } | null> {
@@ -86,7 +98,13 @@ function isSnapshot(v: any): v is StaffSnapshot {
     typeof v.pepper === 'string' && v.pepper.length >= 32 &&
     typeof v.qlReadKey === 'string' && typeof v.reportReadKey === 'string' &&
     Array.isArray(v.staff) &&
-    v.staff.every((s: any) => Array.isArray(s?.nameKeys) && typeof s.pwHash === 'string' && typeof s.profile?.staffId === 'string')
+    v.staff.every(
+      (s: any) =>
+        Array.isArray(s?.nameKeys) &&
+        typeof s.pwHash === 'string' &&
+        typeof s.profile?.staffId === 'string' &&
+        (s.leaveOwner === undefined || typeof s.leaveOwner === 'string'),
+    )
   );
 }
 
@@ -97,11 +115,14 @@ export async function acceptPush(db: D1Database, statsKey: string, ts: string, s
   const key = await hmacHex(statsKey, 'itsme-staff-auth-v1');
   if (!sameText(sig, await hmacHex(key, `${ts}.${body}`))) return { status: 401 };
 
-  let snap: unknown;
+  let snap: any;
   try {
     snap = JSON.parse(body);
   } catch {
     return { status: 400 };
+  }
+  if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'leave') {
+    return acceptLeave(db, statsKey, snap);
   }
   if (!isSnapshot(snap) || snap.at > now + PUSH_SKEW_MS) return { status: 400 };
 
@@ -167,6 +188,20 @@ export async function signToken(staffId: string, pwHash: string, pepper: string)
   return `stv1.${body}.${await hmacHex(pepper, `TK|${body}|${pwHash}`)}`;
 }
 
+/** Kiểm token nhân sự (stv1.) theo bản chụp đang có. Trả StoredStaff hoặc null. */
+export async function verifyStaffToken(token: unknown, snap: StaffSnapshot): Promise<StoredStaff | null> {
+  if (typeof token !== 'string') return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 5 || parts[0] !== 'stv1') return null;
+  const [, id, expStr, nonce, sig] = parts;
+  if (!id || !nonce || !sig || !/^\d+$/.test(expStr!)) return null;
+  if (Number(expStr) <= Date.now()) return null;
+  const staff = snap.staff.find((s) => s.profile.staffId === id);
+  if (!staff || !staff.pwHash) return null;
+  const expected = await hmacHex(snap.pepper, `TK|${id}.${expStr}.${nonce}|${staff.pwHash}`);
+  return sameText(sig, expected) ? staff : null;
+}
+
 /** Đếm trước khi kiểm, nên gửi nhiều lượt cùng lúc cũng không vượt được giới hạn. */
 async function bump(db: D1Database, key: string, now: number): Promise<number> {
   const row = await db
@@ -205,8 +240,9 @@ export async function login(db: D1Database, statsKey: string, ip: string, input:
 
   const p = staff.profile;
   const token = await signToken(p.staffId, staff.pwHash, snap.data.pepper);
-  const badge = { staffId: p.staffId, tenHienThi: p.tenHienThi, viTri: p.viTri, quyen: p.quyen, quyenWeb: p.quyenWeb };
-  if (input?.mode === 'confirm') return { ok: true, staffId: p.staffId, staff: badge, staffToken: token, expiresIn: SESSION_TTL_SEC };
+  const badge = staffBadge(staff);
+  const leavePart = input?.leave === true ? (await readLeave(db, statsKey, staff)) ?? {} : {};
+  if (input?.mode === 'confirm') return { ok: true, staffId: p.staffId, staff: badge, staffToken: token, expiresIn: SESSION_TTL_SEC, ...leavePart };
   const canReport = p.quyenWeb === 'XEM_BAO_CAO' || p.quyenWeb === 'SUA_LICH';
   return {
     ok: true,
@@ -218,5 +254,6 @@ export async function login(db: D1Database, statsKey: string, ip: string, input:
     staffProfile: p,
     qlReadKey: snap.data.qlReadKey,
     ...(canReport ? { reportReadKey: snap.data.reportReadKey } : {}),
+    ...leavePart,
   };
 }

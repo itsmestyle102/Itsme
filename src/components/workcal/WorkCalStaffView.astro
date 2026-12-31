@@ -123,6 +123,7 @@ const selectClass =
 <script>
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../../utils/pw-field';
   import { trackChanges } from '../../utils/workcal-dirty-guard';
+  import { leaveFromHosting } from '../../utils/workcal/hosting-auth';
   import { attendanceView } from '../../utils/workcal/leave-attendance';
   import { NOTE_MAX, makeEditor, num, pastDeadline, same, sayIn, toSaved, type Draft, type LeaveEditor, type Saved } from '../../utils/workcal/leave-editor';
   import { getPage, onPage, pickedPerson, setPage, todayVn, type WorkcalPerson } from '../../utils/workcal/page-store';
@@ -137,6 +138,9 @@ const selectClass =
 
   /** Admin bấm lướt qua nhiều tên để xem lịch: dừng lại ở ai mới đọc phiếu người đó. */
   const ADMIN_PAUSE_MS = 350;
+  /** Trong 60 giây sau khi bấm lưu/hủy của 1 người trên máy này, mở lại phiếu bỏ qua hosting. */
+  const SKIP_HOSTING_MS = 60_000;
+  const SKIP_HOSTING_KEY = 'itsme-leave-skip-hosting-v1';
   const STATUS: Record<string, string> = {
     CO: '✅ Quản lý đã duyệt',
     KHONG: '❌ Quản lý không duyệt',
@@ -199,6 +203,52 @@ const selectClass =
   let dutyExpired = '';
   /** Dòng nhỏ nói phiếu đang hiện là bản nào. */
   let freshness = '';
+  const skipHostingUntil = new Map<string, number>();
+
+  function readSkipStorage(): Record<string, number> {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(SKIP_HOSTING_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  function markLocalWrite(staffId: string) {
+    const now = Date.now();
+    const until = now + SKIP_HOSTING_MS;
+    skipHostingUntil.set(staffId, until);
+    try {
+      const saved = readSkipStorage();
+      const next: Record<string, number> = {};
+      for (const [id, exp] of Object.entries(saved)) if (Number(exp) > now) next[id] = Number(exp);
+      next[staffId] = until;
+      sessionStorage.setItem(SKIP_HOSTING_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  function shouldSkipHosting(staffId: string): boolean {
+    const now = Date.now();
+    const mem = skipHostingUntil.get(staffId) ?? 0;
+    if (mem > now) return true;
+    if (mem) skipHostingUntil.delete(staffId);
+    const saved = Number(readSkipStorage()[staffId] || 0);
+    if (saved > now) {
+      skipHostingUntil.set(staffId, saved);
+      return true;
+    }
+    return false;
+  }
+  /** Sau khi lưu/hủy thành công: gọi ngầm Google đọc bản mới để tự đẩy bản chép sang hosting. */
+  function warmHostingCopy(person: WorkcalPerson) {
+    const token = getPage().token;
+    if (!token) return;
+    const staffToken = ownerToken(person) || dutyToken(person);
+    void postToSheet({
+      action: 'staffLeaveOpen',
+      token,
+      ...(staffToken && !isFree(person) ? { staffToken } : {}),
+      data: { staffId: person.staffId, fresh: true },
+    }).catch(() => {});
+  }
 
   const fixedBitsOf = (data?: Leave | null) => {
     const bit21 = String(data?.coDinh?.bit21 ?? '');
@@ -336,6 +386,7 @@ const selectClass =
     const { person } = form;
     const sent = ed.draft();
     if (ed === future && !sent.shifts.some(Boolean)) throw new Error('Hãy chọn ít nhất 1 ca nghỉ. Muốn bỏ đơn đã gửi thì bấm "Hủy đơn".');
+    markLocalWrite(person.staffId);
     reading++;
     paintFresh('');
     setBusy(true, ed);
@@ -380,11 +431,13 @@ const selectClass =
       paintForm();
       const done = [`✅ Đã lưu đăng ký nghỉ của ${person.ten}${time}.`, ...notes].join('\n');
       ed.say(done, notes.length ? 'warn' : 'ok');
+      warmHostingCopy(person);
       return done;
     } catch (err) {
       if (mine === epoch) throw err;
       throw new Error(LOCKED);
     } finally {
+      markLocalWrite(person.staffId);
       if (mine === epoch) {
         setBusy(false);
         sync();
@@ -407,6 +460,7 @@ const selectClass =
     if (future.isDirty()) return future.say('Tuần này đang sửa dở. Lưu hoặc hoàn tác trước khi hủy đơn.');
     const mine = epoch;
     const { person } = form;
+    markLocalWrite(person.staffId);
     reading++;
     paintFresh('');
     setBusy(true);
@@ -431,9 +485,11 @@ const selectClass =
         );
       }
       say(`✅ Đã hủy đơn nghỉ tuần ${order.khoaTuan}.`, 'ok');
+      warmHostingCopy(person);
     } catch (err) {
       if (mine === epoch) say(errorText(err));
     } finally {
+      markLocalWrite(person.staffId);
       if (mine === epoch) {
         setBusy(false);
         sync();
@@ -450,6 +506,8 @@ const selectClass =
   async function openForm(person: WorkcalPerson, password = '') {
     if (busy) return;
     const mine = ++ticket;
+    const startEpoch = epoch;
+    const stale = () => mine !== ticket || startEpoch !== epoch;
     if (password) confirmed = null;
     form = null;
     opening = person;
@@ -467,24 +525,44 @@ const selectClass =
     let res: any;
     let failed = '';
     try {
-      if (isAdminSession()) await new Promise((done) => window.setTimeout(done, ADMIN_PAUSE_MS));
-      if (mine !== ticket) return;
-      const token = ownerToken(person) || dutyToken(person);
-      res = password || token || isFree(person) ? await request(person, 'staffLeaveOpen', password ? { password } : {}, token) : { needStaff: true };
-      if (mine !== ticket) return;
-      if (res.ok && res.staffToken) {
-        confirm(person, res.staffToken);
-        clearSecret(pwInput);
+      if (isAdminSession()) {
+        await new Promise((done) => window.setTimeout(done, ADMIN_PAUSE_MS));
+        if (stale()) return;
       }
-      if (res.ok && !leaveIn(res)) {
-        // Mật khẩu đã đúng, chỉ chưa đọc được phiếu: tự đọc lại 1 lần, không bắt nhập lại
-        week.frame(week.week, `⏳ Chưa đọc được đăng ký cũ của ${person.ten}, đang đọc lại...`);
-        res = await request(person, 'staffLeaveOpen', { fresh: true }, ownerToken(person) || dutyToken(person));
+      let token = ownerToken(person) || dutyToken(person);
+      let pw = password;
+      const hostingToken = token || (tokenStaffId(getPage().token) === person.staffId ? getPage().token : '');
+      if (!isAdminSession() && !shouldSkipHosting(person.staffId) && (pw || hostingToken)) {
+        const fast = await leaveFromHosting(person, pw ? { password: pw } : { token: hostingToken });
+        if (stale()) return;
+        if (fast) {
+          if (fast.staffToken) {
+            confirm(person, fast.staffToken);
+            clearSecret(pwInput);
+            token = fast.staffToken;
+            pw = '';
+          }
+          if (leaveIn(fast)) res = fast;
+        }
+      }
+      if (!res) {
+        res = pw || token || isFree(person) ? await request(person, 'staffLeaveOpen', pw ? { password: pw } : {}, token) : { needStaff: true };
+        if (stale()) return;
+        if (res.ok && res.staffToken) {
+          confirm(person, res.staffToken);
+          clearSecret(pwInput);
+        }
+        if (res.ok && !leaveIn(res)) {
+          // Mật khẩu đã đúng, chỉ chưa đọc được phiếu: tự đọc lại 1 lần, không bắt nhập lại
+          week.frame(week.week, `⏳ Chưa đọc được đăng ký cũ của ${person.ten}, đang đọc lại...`);
+          res = await request(person, 'staffLeaveOpen', { fresh: true }, ownerToken(person) || dutyToken(person));
+          if (stale()) return;
+        }
       }
     } catch (err) {
       failed = errorText(err);
     }
-    if (mine !== ticket) return;
+    if (stale()) return;
     opening = null;
     const leave = leaveIn(res);
     if (!failed && res.ok && leave) return fillForm(person, leave, res);
