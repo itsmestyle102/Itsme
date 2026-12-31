@@ -209,13 +209,19 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
       shownPeople.map((r) =>
         TABLE_HEAD.map((_, i) => {
           const text = String(r[i] ?? '');
-          if (!isAdm || i !== 4) return text;
+          // Điện thoại: cột công tháng nằm khuất bên phải nên nút nằm dưới tên
+          if (!isAdm || (i !== 0 && i !== 4)) return text;
           const personName = String(r[0] ?? '').trim();
           if (!personName) return text;
-          const editBtn = button('✏️ Sửa', () => openAdjustDialog(personName), `${pillClass} shrink-0 whitespace-nowrap max-sm:min-h-[44px]`);
+          const onPhone = i === 0;
+          const editBtn = button(
+            onPhone ? '✏️ Sửa công' : '✏️ Sửa',
+            () => openAdjustDialog(personName),
+            `${pillClass} shrink-0 whitespace-nowrap ${onPhone ? 'min-h-[44px] sm:hidden' : 'max-sm:hidden'}`,
+          );
           editBtn.setAttribute('aria-label', `Sửa công của ${personName}`);
           editBtn.disabled = Boolean(busy);
-          return el('div', 'flex flex-wrap items-center justify-between gap-2', el('span', '', text), editBtn);
+          return el('div', onPhone ? 'flex flex-col items-start gap-1' : 'flex flex-wrap items-center justify-between gap-2', el('span', '', text), editBtn);
         }),
       ),
       allPeople.length ? 'Không có ai thuộc vị trí này.' : 'Chưa có bảng công. Cần có bảng lịch của tuần trước.',
