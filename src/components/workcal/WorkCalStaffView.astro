@@ -675,7 +675,7 @@ const selectClass =
     const shown = Boolean(form || opening);
     const locked = Boolean(picked) && !shown && !canOpen(picked!) && pausedFor !== picked!.staffId;
     byId('wc-register-who').textContent = person ? `cho ${person.ten}` : '';
-    byId('wc-register-pick').textContent = locked ? '🔐 Nhập mật khẩu để mở phiếu' : person ? '👤 Đổi người' : '👤 Chọn tên của bạn trước';
+    byId('wc-register-pick').textContent = locked ? '🔐 Nhập mật khẩu để mở phiếu' : person ? '👤 Đổi người' : getPage().mode === 'admin' ? '👤 Chọn nhân sự để đăng ký thay' : '👤 Chọn tên của bạn trước';
     document.querySelector<HTMLElement>('[data-wr-ql]')!.hidden = getPage().mode === 'admin';
 
     const frame = getPage().result?.data.khungDangKy ?? {};

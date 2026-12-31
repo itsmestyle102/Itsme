@@ -282,8 +282,11 @@ import WorkCalStaffUnlock from './WorkCalStaffUnlock.astro';
     const isAdmin = page.mode === 'admin';
     const labelText = isAdmin ? 'Chọn nhân sự để đăng ký thay (hoặc xem ca)' : 'Tìm tên để xem ca của mình';
     findLabel.textContent = labelText;
+    // Điện thoại: Admin cũng cần thấy dòng chữ này để biết bấm tên là đăng ký thay được
+    findLabel.closest('label')!.classList.toggle('hidden', !isAdmin);
+    findLabel.closest('label')!.classList.toggle('block', isAdmin);
     find.setAttribute('aria-label', labelText);
-    find.placeholder = isAdmin ? '🔍 Chọn người để đăng ký thay' : '🔍 Tên, biệt danh, Email hoặc SĐT';
+    find.placeholder = isAdmin ? '🔍 Tên nhân sự' : '🔍 Tên, biệt danh, Email hoặc SĐT';
     const person = pickedPerson(page);
     const showBtn = isAdmin && Boolean(person);
     adminRegWrap.hidden = !showBtn;
