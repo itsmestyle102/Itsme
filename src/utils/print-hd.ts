@@ -40,7 +40,17 @@ async function findFreePrint(normCode: string): Promise<FreePrintItem | undefine
     freeMapSource = list;
     freePrintByCode = new Map(list.map((item) => [normalizePrintCode(item.code) || item.code, item]));
   }
-  return freePrintByCode.get(normCode);
+  return freePrintByCode.get(normCode) || (await findRetiredPrint(normCode));
+}
+
+/** Pictures taken off the shelf: not listed anywhere, but old designs can still load their 4K. */
+let retiredPrints: Promise<FreePrintItem[]> | null = null;
+
+async function findRetiredPrint(normCode: string): Promise<FreePrintItem | undefined> {
+  retiredPrints ??= fetch('/free-library-cu.json')
+    .then((res) => (res.ok ? (res.json() as Promise<FreePrintItem[]>) : []))
+    .catch(() => []);
+  return (await retiredPrints).find((item) => (normalizePrintCode(item.code) || item.code) === normCode);
 }
 
 interface StaffFreeHdResponse {

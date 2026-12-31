@@ -261,6 +261,11 @@ const FREE_GROUP_EN: Record<string, string> = {
   'Chữ Địa Danh Thế Giới': 'World places',
   'Chữ Phong Cách': 'Artistic lettering',
   'Biểu tượng': 'Icons',
+  'Graffiti': 'Graffiti',
+  'Hình xăm': 'Tattoo',
+  'Ký tự Rune': 'Runes',
+  'Vẽ tay': 'Hand-drawn',
+  'Hoa văn trong suốt': 'Patterns',
 };
 
 const FREE_PAGE_SIZE = 48;
