@@ -1,6 +1,6 @@
 /**
- * POST /api/ai-print — dùng Workers AI (mức miễn phí) dịch/lọc mô tả và vẽ hình in nền trắng.
- * Thân JSON: { prompt } (3..200 ký tự). Không lưu prompt, không lưu ảnh.
+ * GET / POST /api/ai-print — kiểm tra lượt còn lại & dùng Workers AI (mức miễn phí) dịch/lọc mô tả và vẽ hình in nền trắng.
+ * Thân JSON POST: { prompt } (3..200 ký tự). Không lưu prompt, không lưu ảnh.
  */
 import { verifyEdgeTicket } from '../_lib/edge-ticket';
 import {
@@ -42,6 +42,7 @@ const DEFAULT_SHOP_DAILY_LIMIT = 120;
 const MIN_SHOP_DAILY_LIMIT = 1;
 const MAX_SHOP_DAILY_LIMIT = 10000;
 const SHOP_VISITOR_KEY = '*';
+const DAILY_QUOTA_VISITOR_KEY = '!quota';
 
 const CREATE_USAGE_TABLE_SQL =
   'CREATE TABLE IF NOT EXISTS ai_print_usage (day TEXT NOT NULL, visitor TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, visitor))';
@@ -51,6 +52,13 @@ const RESERVE_SLOT_SQL =
 
 const REFUND_SLOT_SQL =
   'UPDATE ai_print_usage SET n = CASE WHEN n > 0 THEN n - 1 ELSE 0 END WHERE day = ? AND visitor = ?';
+
+const MARK_DAILY_QUOTA_SQL =
+  'INSERT INTO ai_print_usage (day, visitor, n) VALUES (?, ?, 1) ON CONFLICT(day, visitor) DO UPDATE SET n = 1';
+
+function toUtcDay(epochMs: number): string {
+  return new Date(epochMs).toISOString().slice(0, 10);
+}
 
 const FLUX_PROMPT_SUFFIX =
   'graphic t-shirt sticker design, single centered subject, bold clean outline, flat colors, isolated on pure solid white background, no text, no watermark, no mockup';
@@ -360,40 +368,77 @@ async function refundSlot(db: D1Database, day: string, visitor: string): Promise
   await db.prepare(REFUND_SLOT_SQL).bind(day, visitor).run();
 }
 
+async function markUtcDailyQuotaExhausted(db: D1Database, utcDay: string): Promise<void> {
+  try {
+    await db.prepare(MARK_DAILY_QUOTA_SQL).bind(utcDay, DAILY_QUOTA_VISITOR_KEY).run();
+  } catch {
+    // Best-effort: vẫn trả limit-shop kể cả khi ghi dấu thất bại
+  }
+}
+
+async function hasUtcDailyQuotaExhausted(db: D1Database, utcDay: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT n FROM ai_print_usage WHERE day = ? AND visitor = ?')
+    .bind(utcDay, DAILY_QUOTA_VISITOR_KEY)
+    .first<{ n?: number }>();
+  return Number(row?.n ?? 0) > 0;
+}
+
 async function readRemainingTurns(
   db: D1Database,
   day: string,
+  utcDay: string,
   visitorHash: string,
   isAdmin: boolean,
   shopLimit: number,
   visitorLimit: number,
-): Promise<number> {
+): Promise<number | null> {
   try {
     if (isAdmin) {
-      const row = await db
-        .prepare('SELECT n FROM ai_print_usage WHERE day = ? AND visitor = ?')
-        .bind(day, SHOP_VISITOR_KEY)
-        .first<{ n?: number }>();
-      const shopUsed = Number(row?.n ?? 0);
+      const res = await db
+        .prepare(
+          'SELECT day, visitor, n FROM ai_print_usage WHERE (day = ? AND visitor = ?) OR (day = ? AND visitor = ?)',
+        )
+        .bind(day, SHOP_VISITOR_KEY, utcDay, DAILY_QUOTA_VISITOR_KEY)
+        .all<{ day?: string; visitor?: string; n?: number }>();
+      if (res.success === false) return null;
+
+      let shopUsed = 0;
+      for (const row of res.results || []) {
+        if (row.visitor === DAILY_QUOTA_VISITOR_KEY && row.day === utcDay && Number(row.n ?? 0) > 0) {
+          return 0;
+        }
+        if (row.day === day && row.visitor === SHOP_VISITOR_KEY) {
+          shopUsed = Number(row.n ?? 0);
+        }
+      }
       return Math.max(0, shopLimit - shopUsed);
     }
 
     const res = await db
-      .prepare('SELECT visitor, n FROM ai_print_usage WHERE day = ? AND visitor IN (?, ?)')
-      .bind(day, visitorHash, SHOP_VISITOR_KEY)
-      .all<{ visitor?: string; n?: number }>();
+      .prepare(
+        'SELECT day, visitor, n FROM ai_print_usage WHERE (day = ? AND visitor IN (?, ?)) OR (day = ? AND visitor = ?)',
+      )
+      .bind(day, visitorHash, SHOP_VISITOR_KEY, utcDay, DAILY_QUOTA_VISITOR_KEY)
+      .all<{ day?: string; visitor?: string; n?: number }>();
+    if (res.success === false) return null;
 
     let visitorUsed = 0;
     let shopUsed = 0;
     for (const row of res.results || []) {
-      if (row.visitor === visitorHash) visitorUsed = Number(row.n ?? 0);
-      else if (row.visitor === SHOP_VISITOR_KEY) shopUsed = Number(row.n ?? 0);
+      if (row.visitor === DAILY_QUOTA_VISITOR_KEY && row.day === utcDay && Number(row.n ?? 0) > 0) {
+        return 0;
+      }
+      if (row.day === day) {
+        if (row.visitor === visitorHash) visitorUsed = Number(row.n ?? 0);
+        else if (row.visitor === SHOP_VISITOR_KEY) shopUsed = Number(row.n ?? 0);
+      }
     }
     const visitorLeft = Math.max(0, visitorLimit - visitorUsed);
     const shopLeft = Math.max(0, shopLimit - shopUsed);
     return Math.min(visitorLeft, shopLeft);
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -429,46 +474,42 @@ function extractFluxImage(result: unknown): string {
   return raw.trim().replace(/^data:image\/[a-z+.-]+;base64,/i, '').trim();
 }
 
+function extractErrorText(err: unknown, depth = 0): string {
+  if (err instanceof Error) {
+    const cause = depth < 2 ? (err as { cause?: unknown }).cause : undefined;
+    return cause ? `${err.message} ${extractErrorText(cause, depth + 1)}` : err.message;
+  }
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return String(err);
+    }
+  }
+  return '';
+}
+
 function isWorkersAiDailyQuotaError(err: unknown): boolean {
-  const status =
-    err && typeof err === 'object' && 'status' in err
-      ? Number((err as { status?: unknown }).status)
-      : Number.NaN;
   const code =
     err && typeof err === 'object' && 'code' in err
       ? Number((err as { code?: unknown }).code)
       : Number.NaN;
-
-  let msg = '';
-  if (err instanceof Error) {
-    msg = err.message;
-  } else if (typeof err === 'string') {
-    msg = err;
-  } else if (err && typeof err === 'object') {
-    try {
-      msg = JSON.stringify(err);
-    } catch {
-      msg = String(err);
-    }
-  }
+  const msg = extractErrorText(err);
 
   if (code === 4006 || code === 3036) return true;
   if (/\b(?:4006|3036)\b/.test(msg)) return true;
   if (
-    /daily\s+free\s+allocation|free\s+allocation|10,?000\s+neurons?|neurons?\s+(?:limit|quota)|quota\s+exceeded|daily\s+limit/i.test(
+    /daily\s+free\s+allocation|free\s+(?:daily\s+)?allocation|10,?000\s+neurons?|neurons?\s+(?:limit|quota|exhausted)|out\s+of\s+neurons?|quota\s+exceeded|daily\s+limit/i.test(
       msg,
     )
   ) {
     return true;
   }
-  if (status === 429 && !/\b3040\b|capacity\s+temporarily/i.test(msg)) {
-    return true;
-  }
   return false;
 }
 
-export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env }) => {
-  // 1. Kiểm cấu hình & công tắc khẩn cấp
+function isAiPrintConfigured(env: AiPrintEnv): { ok: true; statsKey: string; db: D1Database } | null {
   const statsKey = typeof env.STATS_KEY === 'string' ? env.STATS_KEY.trim() : '';
   if (
     !env.AI ||
@@ -477,8 +518,60 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
     !statsKey ||
     String(env.AI_PRINT_ENABLED ?? '').trim().toLowerCase() === 'false'
   ) {
+    return null;
+  }
+  return { ok: true, statsKey, db: env.STATS_DB };
+}
+
+export const onRequestGet: PagesFunction<AiPrintEnv> = async ({ request, env }) => {
+  const configured = isAiPrintConfigured(env);
+  if (!configured) {
     return jsonResponse({ ok: false, code: 'not-configured' }, 503);
   }
+  const { statsKey, db } = configured;
+
+  const ticket = (request.headers.get('X-ITSME-Ticket') || '').trim();
+  const isAdmin = ticket ? await verifyEdgeTicket(ticket, statsKey) : false;
+  const siteSettings = await readAiPrintSiteSettings();
+  if (!isAdmin && !siteSettings.enabled) {
+    return jsonResponse({ ok: false, code: 'off' }, 403);
+  }
+
+  const now = Date.now();
+  const day = toVnDay(now);
+  const utcDay = toUtcDay(now);
+  let visitorHash = '';
+  try {
+    await db.prepare(CREATE_USAGE_TABLE_SQL).run();
+    if (!isAdmin) {
+      visitorHash = await computeVisitorHash(request, day, statsKey);
+    }
+  } catch {
+    return jsonResponse({ ok: false, code: 'failed' }, 502);
+  }
+
+  const remaining = await readRemainingTurns(
+    db,
+    day,
+    utcDay,
+    visitorHash,
+    isAdmin,
+    siteSettings.shopLimit,
+    siteSettings.visitorLimit,
+  );
+  if (remaining === null) {
+    return jsonResponse({ ok: false, code: 'failed' }, 502);
+  }
+  return jsonResponse({ ok: true, remaining }, 200);
+};
+
+export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env }) => {
+  // 1. Kiểm cấu hình & công tắc khẩn cấp
+  const configured = isAiPrintConfigured(env);
+  if (!configured) {
+    return jsonResponse({ ok: false, code: 'not-configured' }, 503);
+  }
+  const { statsKey, db } = configured;
 
   // 2. Chỉ nhận yêu cầu cùng origin với trang đang chạy
   let requestOrigin = '';
@@ -535,8 +628,9 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   }
 
   // 5. Giữ chỗ hạn mức ngày trong D1 trước khi gọi AI
-  const db = env.STATS_DB;
-  const day = toVnDay(Date.now());
+  const now = Date.now();
+  const day = toVnDay(now);
+  const utcDay = toUtcDay(now);
   let visitorHash = '';
   let reservedVisitor = false;
   let reservedShop = false;
@@ -559,6 +653,10 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   try {
     await db.prepare(CREATE_USAGE_TABLE_SQL).run();
 
+    if (await hasUtcDailyQuotaExhausted(db, utcDay)) {
+      return jsonResponse({ ok: false, code: 'limit-shop' }, 429);
+    }
+
     if (!isAdmin) {
       visitorHash = await computeVisitorHash(request, day, statsKey);
       reservedVisitor = await reserveSlot(db, day, visitorHash, siteSettings.visitorLimit);
@@ -580,7 +678,7 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   // 6. Dịch sang tiếng Anh & lọc nội dung bằng Llama 3.3
   let englishDesc = '';
   try {
-    const llmResult = await env.AI.run(LLM_MODEL, {
+    const llmResult = await env.AI!.run(LLM_MODEL, {
       messages: [
         { role: 'system', content: TRANSLATE_SYSTEM_PROMPT },
         { role: 'user', content: buildModerationUserMessage(prompt) },
@@ -594,6 +692,7 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   } catch (err) {
     await refundReserved();
     if (isWorkersAiDailyQuotaError(err)) {
+      await markUtcDailyQuotaExhausted(db, utcDay);
       return jsonResponse({ ok: false, code: 'limit-shop' }, 429);
     }
     return jsonResponse({ ok: false, code: 'failed' }, 502);
@@ -617,7 +716,7 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   // 7. Vẽ hình in nền trắng bằng FLUX.1 Schnell (Apache 2.0)
   let image = '';
   try {
-    const fluxResult = await env.AI.run(IMAGE_MODEL, {
+    const fluxResult = await env.AI!.run(IMAGE_MODEL, {
       prompt: `${subject}, ${FLUX_PROMPT_SUFFIX}`,
       steps: 4,
     });
@@ -625,6 +724,7 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
   } catch (err) {
     await refundReserved();
     if (isWorkersAiDailyQuotaError(err)) {
+      await markUtcDailyQuotaExhausted(db, utcDay);
       return jsonResponse({ ok: false, code: 'limit-shop' }, 429);
     }
     return jsonResponse({ ok: false, code: 'failed' }, 502);
@@ -635,14 +735,17 @@ export const onRequestPost: PagesFunction<AiPrintEnv> = async ({ request, env })
     return jsonResponse({ ok: false, code: 'failed' }, 502);
   }
 
-  // 8. Thành công: trả ảnh JPEG base64 và số lượt còn lại trong ngày
+  // 8. Thành công: trả ảnh JPEG base64 và số lượt còn lại trong ngày (bỏ remaining nếu đọc DB lỗi)
   const remaining = await readRemainingTurns(
     db,
     day,
+    utcDay,
     visitorHash,
     isAdmin,
     siteSettings.shopLimit,
     siteSettings.visitorLimit,
   );
-  return jsonResponse({ ok: true, image, mimeType: 'image/jpeg', remaining }, 200);
+  const payload: Record<string, unknown> = { ok: true, image, mimeType: 'image/jpeg' };
+  if (remaining !== null) payload.remaining = remaining;
+  return jsonResponse(payload, 200);
 };

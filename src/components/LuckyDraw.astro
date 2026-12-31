@@ -1219,6 +1219,24 @@ const { BASE_URL } = import.meta.env;
       }
     }
 
+    function triggerFollowUpJobs(job: unknown) {
+      if (!job || !webhook) return;
+      const payload = JSON.stringify({ action: 'flushSubmitJobs', job });
+      const sendOnce = () =>
+        fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload,
+        }).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        });
+      void sendOnce().catch(() => {
+        void sendOnce().catch(() => {});
+      });
+    }
+
     function showTicketResult(ticket: {
       code: string;
       email: string;
@@ -1226,6 +1244,7 @@ const { BASE_URL } = import.meta.env;
       alreadyRegistered?: boolean;
       returningCustomer?: boolean;
       emailSent?: boolean;
+      emailQueued?: boolean;
       emailThrottled?: boolean;
       crossEnrolledSurvey?: boolean;
       surveyPhoneLast4?: string;
@@ -1261,6 +1280,16 @@ const { BASE_URL } = import.meta.env;
             (isEn()
               ? `<span class="block">Your code was already sent to <strong>${safeEmail}</strong>.</span><span class="block mt-0.5">Please check your inbox (or Spam folder) and keep this code safe!</span>`
               : `<span class="block">Mã này đã được gửi về email <strong>${safeEmail}</strong>${expText} trước&nbsp;đó.</span><span class="block mt-0.5">Hãy kiểm tra hộp thư đến (hoặc mục Spam/Quảng cáo) và lưu mã lại&nbsp;nhé!</span>`) +
+            crossSurveyHtml;
+        } else if (
+          ticket.emailQueued === true &&
+          // Lời cảm ơn chủ shop tự viết (không khẳng định đã gửi) thì vẫn giữ nguyên lời đó
+          (!String((isEn() ? wc.luckyThankYouNoteEn : wc.luckyThankYouNoteVi) || '').trim() ||
+            /đã được gửi về email|has been sent to/i.test(String((isEn() ? wc.luckyThankYouNoteEn : wc.luckyThankYouNoteVi) || '')))
+        ) {
+          resultMetaEl.innerHTML =
+            `<span class="lang-vi"><span class="block">Mã đang được gửi về email <strong>${safeEmail}</strong> — chụp màn&nbsp;hình mã để lưu&nbsp;lại.</span><span class="block mt-0.5">${ticket.validUntil ? `Hiệu&nbsp;lực đến ${escapeHtml(ticket.validUntil)} • ` : ''}Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả&nbsp;nhé!</span></span>` +
+            `<span class="lang-en"><span class="block">Your code is being sent to <strong>${safeEmail}</strong> — screenshot this code to save&nbsp;it.</span><span class="block mt-0.5">${ticket.validUntil ? `Valid until ${escapeHtml(ticket.validUntil)} • ` : ''}Revisit every Friday to check winning&nbsp;numbers!</span></span>` +
             crossSurveyHtml;
         } else if (ticket.emailSent === false) {
           resultMetaEl.innerHTML =
@@ -1537,6 +1566,7 @@ const { BASE_URL } = import.meta.env;
             note,
             lang: isEn() ? 'en' : 'vi',
             marketingOk,
+            deferMail: true,
           }),
         });
 
@@ -1552,6 +1582,7 @@ const { BASE_URL } = import.meta.env;
           throw new Error(data?.error || 'Không thể tạo mã dự thưởng lúc này.');
         }
 
+        const emailQueued = data.emailQueued === true;
         const ticket = {
           code: String(data.customerCode),
           email,
@@ -1559,7 +1590,7 @@ const { BASE_URL } = import.meta.env;
           validUntil: data.validUntil || '',
           alreadyRegistered: Boolean(data.alreadyRegistered),
           returningCustomer: Boolean(data.returningCustomer),
-          emailSent: data.emailSent !== false,
+          emailSent: emailQueued ? true : data.emailSent !== false,
           emailThrottled: Boolean(data.emailThrottled),
           crossEnrolledSurvey: Boolean(data.crossEnrolledSurvey),
           surveyPhoneLast4: data.surveyPhoneLast4 || '',
@@ -1567,7 +1598,8 @@ const { BASE_URL } = import.meta.env;
         };
 
         localStorage.setItem(TICKET_KEY, JSON.stringify(ticket));
-        showTicketResult(ticket);
+        showTicketResult({ ...ticket, emailQueued });
+        if (data.followUp) triggerFollowUpJobs(data.followUp);
         try {
           (window as any).__ITSME_TRACK__?.('lucky_submit', {
             targetId: ticket.alreadyRegistered ? 'returning' : 'new',

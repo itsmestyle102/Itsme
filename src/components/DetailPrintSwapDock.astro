@@ -93,7 +93,7 @@ const sliders = [
         id="dps-ai-btn"
         type="button"
         aria-expanded="false"
-        class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_9.5rem] justify-center border-accent/60 px-3 py-1.5 text-center text-xs font-semibold"
+        class="cps-btn hidden min-h-11 min-w-0 max-w-full flex-[1_1_9.5rem] flex-wrap justify-center gap-x-1.5 gap-y-0.5 border-accent/60 px-3 py-1.5 text-center text-xs font-semibold"
       >
         <span set:html={t('✨ AI vẽ hình in', '✨ AI draw print')} />
       </button>
@@ -314,6 +314,7 @@ const sliders = [
     STUDIO_PATH,
   } from '../utils/print-studio';
   import type { AiPrintPanelHandle } from '../utils/ai-print-client';
+  import { bindAiQuotaButton, type AiQuotaButtonHandle } from '../utils/ai-print-quota';
   import {
     printSwapBridge,
     setActiveSwapPrintCode,
@@ -466,6 +467,9 @@ const sliders = [
     let textEditor: TextPrintEditorHandle | null = null;
     let aiClientPromise: Promise<typeof import('../utils/ai-print-client')> | null = null;
     let aiPanel: AiPrintPanelHandle | null = null;
+    let aiQuotaBinding: AiQuotaButtonHandle | null = null;
+    let shopPrintItems: PrintLibraryItem[] = [];
+    let freePrintItems: PrintLibraryItem[] = [];
     let studioLinkSeq = 0;
     const loadTextComposer = () => (textComposerPromise ??= import('../utils/text-print-composer'));
     const loadAiClient = () => (aiClientPromise ??= import('../utils/ai-print-client'));
@@ -690,12 +694,14 @@ const sliders = [
         const live = liveConfig();
         const parentCode = studioRoot!.dataset.code?.match(/ITSME-\d+/i)?.[0];
         const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
-        return mergePrintsWithLiveOverrides(raw, cfg, {
+        const mergedFree = mergePrintsWithLiveOverrides(raw, cfg, {
           parentCode,
           categories,
           live,
           includeAdminUploads: false,
         }).filter((p) => (p as Partial<FreePrintItem>).free === true);
+        freePrintItems = mergedFree.filter((p) => p.r2Key || p.src || p.driveId);
+        return mergedFree;
       },
       onPick: (item) => {
         textEditor?.close();
@@ -910,6 +916,39 @@ const sliders = [
             aiPanel?.close();
             trackHabit('studio_pick', 'ai-print', 'Dùng hình AI vẽ ở Đổi hình in');
             void wear(own);
+          },
+          onFindSimilar(prompt) {
+            if (gone) return;
+            aiPanel?.close();
+            const searchEl = $<HTMLInputElement>('dps-search');
+            const styleEl = $<HTMLSelectElement>('dps-style');
+            const gridEl = $('dps-prints');
+            const trimmed = String(prompt || '').trim();
+            if (!trimmed) {
+              if (searchEl.value) {
+                searchEl.value = '';
+                searchEl.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            } else {
+              const isFree = gridEl.classList.contains('is-free-grid');
+              if (!isFree && styleEl.value) {
+                styleEl.value = '';
+                styleEl.dispatchEvent(new Event('change', { bubbles: true }));
+              } else if (isFree) {
+                const allFreeChip = gridEl.parentElement?.querySelector<HTMLButtonElement>('[data-cps-free-group=""]');
+                if (allFreeChip && !allFreeChip.classList.contains('is-active')) {
+                  allFreeChip.click();
+                }
+              }
+              const pool = isFree && freePrintItems.length ? freePrintItems : shopPrintItems;
+              searchEl.value = mod.findBestSimilarPrintQuery(trimmed, pool);
+              searchEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            requestAnimationFrame(() => {
+              if (gone) return;
+              gridEl.scrollTop = 0;
+              gridEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
           },
           onClose() {
             syncTextEditorVisibility();
@@ -1710,6 +1749,9 @@ const sliders = [
       if (!textAllowed && textEditor?.isOpen()) textEditor.close();
       const aiAllowed = isAiPrintEnabled(cfg);
       $('dps-ai-btn').classList.toggle('hidden', !aiAllowed);
+      if (aiAllowed && !aiQuotaBinding) {
+        aiQuotaBinding = bindAiQuotaButton($<HTMLButtonElement>('dps-ai-btn'));
+      }
       if (!aiAllowed && aiPanel?.isOpen()) aiPanel.close();
       renderTextChips();
 
@@ -1727,7 +1769,9 @@ const sliders = [
       $('dps-upload').classList.toggle('hidden', !(cfg.allowCustomerUploadPreview || isStudioPreview()));
       if (!print) placement.blendStrength = cfg.realisticBlendStrength;
       const categories: string[] = JSON.parse(studioRoot!.dataset.categories || '[]');
-      library.setPrints(mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live }));
+      const mergedPrints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, categories, live });
+      shopPrintItems = mergedPrints.filter((p) => (p.r2Key || p.src || p.driveId) && (p as Partial<FreePrintItem>).free !== true);
+      library.setPrints(mergedPrints);
       renderBlanks();
       bgBar.sync();
       void refresh();
@@ -1819,6 +1863,8 @@ const sliders = [
         window.removeEventListener('itsme:lang-change', onLangChange);
         textEditor?.dispose();
         aiPanel?.dispose();
+        aiQuotaBinding?.dispose();
+        aiQuotaBinding = null;
         bgBar.dispose();
         library.dispose();
         delete printSwapBridge.swap;

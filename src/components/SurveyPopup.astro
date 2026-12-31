@@ -954,6 +954,24 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       applyDockVisibility();
     }
 
+    function triggerFollowUpJobs(job: unknown) {
+      if (!job || !webhook) return;
+      const payload = JSON.stringify({ action: 'flushSubmitJobs', job });
+      const sendOnce = () =>
+        fetch(webhook, {
+          method: 'POST',
+          redirect: 'follow',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload,
+        }).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        });
+      void sendOnce().catch(() => {
+        void sendOnce().catch(() => {});
+      });
+    }
+
     function showSuccessView(info: {
       name: string;
       phoneLast4: string;
@@ -967,6 +985,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       returningCustomer?: boolean;
       existing?: any;
       emailSent?: boolean;
+      emailQueued?: boolean;
       emailThrottled?: boolean;
       targetEmailMasked?: string;
       crossEnrolledLuckyDraw?: boolean;
@@ -1040,7 +1059,11 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 
       if (info.targetEmailMasked) {
         emailStatusEl.classList.remove('hidden');
-        if (info.emailSent) {
+        if (info.emailQueued === true) {
+          emailStatusEl.innerHTML = formatVietnameseInlineHtml(
+            `📩 Mã đang được gửi về email ${info.targetEmailMasked} — chụp màn hình mã để lưu lại`,
+          );
+        } else if (info.emailSent) {
           emailStatusEl.innerHTML = formatReadableCopyHtml(
             `📩 Đã gửi Mã Khách Hàng ${info.customerCode || ''} về email ${info.targetEmailMasked}!`,
             'block',
@@ -1296,6 +1319,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
             answers,
             source,
             marketingOk,
+            deferMail: true,
           }),
         });
 
@@ -1318,6 +1342,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           return;
         }
 
+        const emailQueued = data.emailQueued === true;
         const giftComp = computeVoucherValidity(cfg);
         const savedInfo = {
           campaignId: cfg.campaignId || '',
@@ -1332,9 +1357,9 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           duplicate: Boolean(data.duplicate),
           returningCustomer: Boolean(data.returningCustomer),
           existing: data.existing || null,
-          emailSent: Boolean(data.emailSent),
+          emailSent: emailQueued ? true : Boolean(data.emailSent),
           emailThrottled: Boolean(data.emailThrottled),
-          targetEmailMasked: data.targetEmailMasked || '',
+          targetEmailMasked: data.targetEmailMasked || (emailQueued ? email : ''),
           crossEnrolledLuckyDraw: Boolean(data.crossEnrolledLuckyDraw),
           luckyValidUntil: data.luckyValidUntil || '',
           registeredAt: data.registeredAt || '',
@@ -1357,7 +1382,8 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           }
         } catch {}
 
-        showSuccessView(savedInfo);
+        showSuccessView({ ...savedInfo, emailQueued });
+        if (data.followUp) triggerFollowUpJobs(data.followUp);
 
         if (typeof (window as any).__ITSME_TRACK__ === 'function') {
           (window as any).__ITSME_TRACK__('survey_submit', {

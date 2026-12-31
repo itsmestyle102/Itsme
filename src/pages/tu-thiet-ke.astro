@@ -331,7 +331,7 @@ const sliders = [
             id="cps-ai-btn"
             type="button"
             aria-expanded="false"
-            class="cps-btn hidden min-h-11 min-w-0 flex-[1_1_9.5rem] justify-center border-accent/60 px-3 py-2 text-center text-xs font-semibold"
+            class="cps-btn hidden min-h-11 min-w-0 max-w-full flex-[1_1_9.5rem] flex-wrap justify-center gap-x-1.5 gap-y-0.5 border-accent/60 px-3 py-2 text-center text-xs font-semibold"
           >
             <span set:html={t('✨ AI vẽ hình in', '✨ AI draw print')} />
           </button>
@@ -547,6 +547,7 @@ const sliders = [
     mountPrintLibrary,
   } from '../utils/print-library';
   import type { AiPrintPanelHandle } from '../utils/ai-print-client';
+  import { bindAiQuotaButton, type AiQuotaButtonHandle } from '../utils/ai-print-quota';
   import { bindButtonDoubleClickReset, bindSliderDoubleClickReset } from '../utils/dblclick-reset';
   import {
     buildStudioShareUrl,
@@ -596,6 +597,8 @@ const sliders = [
     let shownOrder = '';
     let currentCatalogCodes: string[] = [];
     let freeCatalogCodes: string[] = [];
+    let shopPrintItems: PrintLibraryItem[] = [];
+    let freePrintItems: PrintLibraryItem[] = [];
 
     // What the customer chose; empty = follow the settings
     const isPreviewParam = params.get(PREVIEW_PARAM) === '1';
@@ -638,6 +641,7 @@ const sliders = [
     const loadTextComposer = () => (textComposerPromise ??= import('../utils/text-print-composer'));
     let aiClientPromise: Promise<typeof import('../utils/ai-print-client')> | null = null;
     let aiPanel: AiPrintPanelHandle | null = null;
+    let aiQuotaBinding: AiQuotaButtonHandle | null = null;
     const loadAiClient = () => (aiClientPromise ??= import('../utils/ai-print-client'));
     const isTextCode = (code: string) => textLayers.has(code);
     const shortTextTitle = (raw: string) => {
@@ -1118,6 +1122,40 @@ const sliders = [
               trackHabit('studio_pick', 'ai-print', 'Dùng hình AI vẽ lên áo');
             }
           },
+          onFindSimilar(prompt) {
+            if (gone) return;
+            aiPanel?.close();
+            showTab('prints');
+            const searchEl = $<HTMLInputElement>('cps-search');
+            const styleEl = $<HTMLSelectElement>('cps-style');
+            const gridEl = $('cps-prints');
+            const trimmed = String(prompt || '').trim();
+            if (!trimmed) {
+              if (searchEl.value) {
+                searchEl.value = '';
+                searchEl.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            } else {
+              const isFree = gridEl.classList.contains('is-free-grid');
+              if (!isFree && styleEl.value) {
+                styleEl.value = '';
+                styleEl.dispatchEvent(new Event('change', { bubbles: true }));
+              } else if (isFree) {
+                const allFreeChip = gridEl.parentElement?.querySelector<HTMLButtonElement>('[data-cps-free-group=""]');
+                if (allFreeChip && !allFreeChip.classList.contains('is-active')) {
+                  allFreeChip.click();
+                }
+              }
+              const pool = isFree && freePrintItems.length ? freePrintItems : shopPrintItems;
+              searchEl.value = mod.findBestSimilarPrintQuery(trimmed, pool);
+              searchEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            requestAnimationFrame(() => {
+              if (gone) return;
+              gridEl.scrollTop = 0;
+              gridEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+          },
           onClose() {
             syncTextEditorVisibility();
             syncControls();
@@ -1381,7 +1419,8 @@ const sliders = [
         live,
         includeAdminUploads: false,
       }).filter((p) => (p as Partial<FreePrintItem>).free === true);
-      freeCatalogCodes = merged.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
+      freePrintItems = merged.filter((p) => p.r2Key || p.src || p.driveId);
+      freeCatalogCodes = freePrintItems.map((p) => p.code);
       return merged;
     }
 
@@ -2387,6 +2426,7 @@ const sliders = [
         shownSettings = settings;
         const parentCode = params.get('from')?.match(/itsme-\d+/i)?.[0];
         const mergedPrints = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { parentCode, live });
+        shopPrintItems = mergedPrints.filter((p) => (p.r2Key || p.src || p.driveId) && (p as Partial<FreePrintItem>).free !== true);
         currentCatalogCodes = mergedPrints.filter((p) => p.r2Key || p.src || p.driveId).map((p) => p.code);
         library.setPrints(mergedPrints);
         applyStudioCopy(root, cfg);
@@ -2396,6 +2436,9 @@ const sliders = [
         if (!textAllowed && textEditor?.isOpen()) textEditor.close();
         const aiAllowed = isAiPrintEnabled(cfg);
         $('cps-ai-btn').classList.toggle('hidden', !aiAllowed);
+        if (willOpen && aiAllowed && !aiQuotaBinding) {
+          aiQuotaBinding = bindAiQuotaButton($<HTMLButtonElement>('cps-ai-btn'));
+        }
         if (!aiAllowed && aiPanel?.isOpen()) aiPanel.close();
         if (willOpen) tryDecodeInitialShare(known);
         const wanted = params.get('color') || '';
@@ -2426,6 +2469,9 @@ const sliders = [
       if (!textAllowedNow && textEditor?.isOpen()) textEditor.close();
       const aiAllowedNow = isAiPrintEnabled(cfg);
       $('cps-ai-btn').classList.toggle('hidden', !aiAllowedNow);
+      if (willOpen && aiAllowedNow && !aiQuotaBinding) {
+        aiQuotaBinding = bindAiQuotaButton($<HTMLButtonElement>('cps-ai-btn'));
+      }
       if (!aiAllowedNow && aiPanel?.isOpen()) aiPanel.close();
       bgBar.sync();
       renderTextChips();
@@ -2462,6 +2508,8 @@ const sliders = [
         window.removeEventListener('pointerup', onStageUp);
         textEditor?.dispose();
         aiPanel?.dispose();
+        aiQuotaBinding?.dispose();
+        aiQuotaBinding = null;
         bgBar.dispose();
         library.dispose();
         engine?.dispose();

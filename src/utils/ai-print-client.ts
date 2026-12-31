@@ -13,16 +13,27 @@
  *   original prompt attached so order messages include "Hình AI vẽ: <mô tả>, mình gửi kèm ảnh đã lưu".
  */
 import { SITE_CONFIG } from '../config/site';
+import {
+  AI_QUOTA_EVENT,
+  aiPrintEndpoint,
+  readAdminToken,
+  readStoredQuota,
+  writeStoredQuota,
+  type AiQuotaEventDetail,
+} from './ai-print-quota';
 import { removeBackground } from './bg-removal';
+import { printDoc } from './print-doc';
 import { addOwnPicture, type OwnPicture } from './print-library';
 import { bilingualHtml } from './print-studio';
+import type { PrintLibraryItem } from './prints';
 import { formatReadableCopyHtml } from './readable-copy';
-import { withBase } from './url';
+import { smartSearch, words } from './smart-search';
 import { withKolTag } from './zalo-message';
 
 export interface AiPrintPanelOptions {
   container: HTMLElement;
   onUse: (own: OwnPicture, prompt: string) => void;
+  onFindSimilar?: (prompt: string) => void;
   onClose?: () => void;
   onToast?: (vi: string, en: string) => void;
 }
@@ -53,22 +64,14 @@ interface GeneratedAiArt {
   bgNoteEn: string;
 }
 
-type StoredLimitKind = 'limit-you' | 'limit-shop' | null;
-
-interface StoredQuotaState {
-  remaining: number | null;
-  limitKind: StoredLimitKind;
-}
-
 interface AiErrorView {
   vi: string;
   en: string;
   showZalo: boolean;
+  showFindSimilar: boolean;
   clearOnEdit: boolean;
 }
 
-const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
-const REMAINING_STORAGE_KEY = 'itsme-ai-print-rem-v1';
 const STYLES_ID = 'itsme-ai-print-styles';
 const AI_OUTPUT_FILENAME = 'ai-ve.png';
 const MIN_PROMPT_LEN = 3;
@@ -128,11 +131,6 @@ let inflightTicket: Promise<string> | null = null;
 const isEnLang = () =>
   typeof document !== 'undefined' && document.documentElement.dataset.lang === 'en';
 
-function aiEndpoint(): string {
-  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
-  return withBase(base, 'api/ai-print');
-}
-
 function getWebhookUrl(): string {
   const domUrl =
     typeof document !== 'undefined'
@@ -148,68 +146,6 @@ function getLiveZaloContact(): { url: string; phone: string } {
   const phone =
     (typeof contact?.zaloPhone === 'string' && contact.zaloPhone.trim()) || SITE_CONFIG.zaloPhone;
   return { url, phone };
-}
-
-function readAdminToken(): string {
-  try {
-    return (
-      localStorage.getItem(ADMIN_TOKEN_KEY) ||
-      sessionStorage.getItem(ADMIN_TOKEN_KEY) ||
-      ''
-    ).trim();
-  } catch {
-    return '';
-  }
-}
-
-function currentVnDay(): string {
-  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
-function readStoredQuota(isAdmin: boolean): StoredQuotaState {
-  try {
-    const raw = sessionStorage.getItem(REMAINING_STORAGE_KEY);
-    if (!raw) return { remaining: null, limitKind: null };
-    const parsed = JSON.parse(raw) as {
-      day?: unknown;
-      remaining?: unknown;
-      isAdmin?: unknown;
-      limitKind?: unknown;
-    };
-    if (
-      parsed &&
-      parsed.day === currentVnDay() &&
-      Boolean(parsed.isAdmin) === isAdmin &&
-      typeof parsed.remaining === 'number' &&
-      Number.isFinite(parsed.remaining) &&
-      parsed.remaining >= 0
-    ) {
-      const limitKind: StoredLimitKind =
-        parsed.limitKind === 'limit-you' || parsed.limitKind === 'limit-shop'
-          ? parsed.limitKind
-          : null;
-      return { remaining: Math.floor(parsed.remaining), limitKind };
-    }
-  } catch {}
-  return { remaining: null, limitKind: null };
-}
-
-function writeStoredQuota(
-  remaining: number,
-  isAdmin: boolean,
-  limitKind: StoredLimitKind = null,
-): void {
-  try {
-    sessionStorage.setItem(
-      REMAINING_STORAGE_KEY,
-      JSON.stringify({
-        day: currentVnDay(),
-        remaining: Math.max(0, Math.floor(remaining)),
-        isAdmin,
-        limitKind,
-      }),
-    );
-  } catch {}
 }
 
 function cleanPromptText(raw: string): string {
@@ -241,7 +177,7 @@ function parseExpiresAtMs(rawExpires: unknown, ticket: string): number {
   return Date.now() + 5 * 60_000;
 }
 
-async function fetchAdminEdgeTicket(
+export async function fetchAdminEdgeTicket(
   token: string,
   forceRefresh: boolean,
   outerSignal?: AbortSignal,
@@ -373,20 +309,134 @@ async function blobToPngBlob(rawBlob: Blob): Promise<Blob> {
   }
 }
 
+const PROMPT_FILLER_PHRASES: readonly string[] = [
+  'phong cách', 'phong cach', 'kiểu vẽ', 'kieu ve', 'tranh vẽ', 'tranh ve',
+  'hình vẽ', 'hinh ve', 'minh họa', 'minh hoa', 'nền trắng', 'nen trang',
+  'không kèm chữ', 'khong kem chu', 'không chữ', 'khong chu', 'vẽ màu nước',
+  've mau nuoc', 'màu nước', 'mau nuoc', 'vẽ tay', 've tay', 'tinh tế', 'tinh te',
+  'cho mình', 'cho minh', 'giúp mình', 'giup minh', 'tạo hình', 'tao hinh',
+  'thiết kế', 'thiet ke', 'in lên áo', 'in len ao', 'trên áo', 'tren ao',
+  'rất đẹp', 'rat dep', 'siêu đẹp', 'sieu dep', 'sắc nét', 'sac net',
+  'in the style of', 'style of', 'illustration of', 'drawing of',
+  'picture of', 'image of', 'white background', 'no text',
+  'holding a', 'wearing a', 'with a', 'for a',
+];
+
+const VN_ACCENTED_FILLER_WORDS = new Set(
+  (
+    'vẽ tạo làm kiểu dạng ảnh hình tranh mẫu áo in và với của cho một những các ' +
+    'con chú chiếc cái bức đang đội cầm ôm mặc ngồi đứng nhìn rất thật đẹp xinh ' +
+    'nhỏ lớn to trên dưới trong ngoài bên cạnh như có là ở tại này đó nền màu ' +
+    'nét tay giúp mình tinh tế kèm không phong cách'
+  ).split(' '),
+);
+
+const ASCII_FILLER_WORDS = new Set(
+  (
+    've tao lam phong cach kieu dang anh hinh tranh mau ao in va voi cua mot nhung cac ' +
+    'con chiec cai buc dang doi cam om mac ngoi dung nhin rat that dep xinh ' +
+    'nho lon tren duoi trong ngoai ben canh nhu o tai nay nen net tay giup minh ' +
+    'tinh te kem khong draw drawing paint painting illustrate illustration sketch ' +
+    'render design style styled graphic art artwork sticker image picture photo ' +
+    'shirt tshirt tee print background white isolated centered simple delicate ' +
+    'hand drawn watercolor a an the of on at to for with and or by from very ' +
+    'wearing holding sitting standing looking'
+  ).split(' '),
+);
+
+function extractMeaningfulPromptTokens(rawPrompt: string): string[] {
+  const nfc = cleanPromptText(rawPrompt);
+  if (!nfc) return [];
+  const hasVnAccents = /[à-ỹ]/i.test(nfc);
+
+  let stripped = nfc;
+  for (const phrase of PROMPT_FILLER_PHRASES) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    stripped = stripped.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu'), ' ');
+  }
+
+  const rawTokens = stripped
+    .split(/[\s,.;:!?/()[\]{}"'–—|+-]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  return rawTokens.filter((tok) => {
+    const low = tok.toLowerCase();
+    const norm = words(low);
+    if (!norm) return false;
+    if (hasVnAccents) {
+      if (VN_ACCENTED_FILLER_WORDS.has(low)) return false;
+    } else if (ASCII_FILLER_WORDS.has(norm)) {
+      return false;
+    }
+    return ASCII_FILLER_WORDS.has(low) ? false : norm.length >= 2 || /\d/.test(norm);
+  });
+}
+
+/**
+ * Picks the best search query for ready-made prints when AI quota runs out:
+ * tries the full prompt via `smartSearch` first (same as `print-library.ts`), then meaningful
+ * phrases/words after dropping prompt filler like "phong cách" / "vẽ", and returns `''` if
+ * nothing matches so the caller clears the search box to show the whole library.
+ */
+export function findBestSimilarPrintQuery(
+  rawPrompt: string,
+  prints: ReadonlyArray<PrintLibraryItem>,
+): string {
+  const cleaned = cleanPromptText(rawPrompt);
+  if (!cleaned) return '';
+
+  const docs = prints.filter((p) => p.r2Key || p.src || p.driveId).map(printDoc);
+  if (!docs.length) return '';
+
+  if (smartSearch(cleaned, docs).items.length > 0) return cleaned;
+
+  const tokens = extractMeaningfulPromptTokens(cleaned);
+  if (!tokens.length) return '';
+
+  const seen = new Set<string>([words(cleaned)]);
+  const pickFromTier = (candidates: string[]): string => {
+    let nearFallback = '';
+    for (const cand of candidates) {
+      const norm = words(cand);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      const res = smartSearch(cand, docs);
+      if (res.items.length > 0) {
+        if (!res.near) return cand;
+        if (!nearFallback) nearFallback = cand;
+      }
+    }
+    return nearFallback;
+  };
+
+  if (tokens.length >= 2) {
+    const joined = pickFromTier([tokens.join(' ')]);
+    if (joined) return joined;
+  }
+
+  for (const size of [3, 2]) {
+    if (tokens.length < size) continue;
+    const phrases: string[] = [];
+    for (let i = 0; i <= tokens.length - size; i += 1) {
+      phrases.push(tokens.slice(i, i + size).join(' '));
+    }
+    const found = pickFromTier(phrases);
+    if (found) return found;
+  }
+
+  return pickFromTier(tokens);
+}
+
 function mapServerError(code: string): AiErrorView {
   switch (code) {
     case 'limit-you':
-      return {
-        vi: 'Hôm nay bạn đã dùng hết lượt\u00A0vẽ miễn phí rồi — ngày\u00A0mai quay lại thử tiếp nhé!',
-        en: "You've used all your free draws for today — come back tomorrow to try again!",
-        showZalo: false,
-        clearOnEdit: false,
-      };
     case 'limit-shop':
       return {
-        vi: 'Hôm nay đã hết lượt\u00A0vẽ AI miễn phí — bạn nhắn Zalo để shop thiết kế giúp miễn phí nhé!',
-        en: "Today's free AI draws are full — message us on Zalo and ITSME will design it for you free!",
+        vi: 'Lượt dùng đã hết, vì lượng khách sử dụng quá nhiều trong 1 ngày. Vui lòng quay lại sau',
+        en: 'Daily draws have run out due to high demand today. Please check back later',
         showZalo: true,
+        showFindSimilar: true,
         clearOnEdit: false,
       };
     case 'blocked':
@@ -394,6 +444,7 @@ function mapServerError(code: string): AiErrorView {
         vi: 'Mô\u00A0tả này chưa vẽ được — bạn thử ý tưởng khác, không dùng tên thương\u00A0hiệu hay nhân\u00A0vật nhé!',
         en: "This description can't be drawn — please try another idea without brands or copyrighted characters!",
         showZalo: false,
+        showFindSimilar: false,
         clearOnEdit: true,
       };
     case 'prompt':
@@ -401,6 +452,7 @@ function mapServerError(code: string): AiErrorView {
         vi: 'Bạn gõ mô\u00A0tả ngắn từ 3 đến 200 ký tự để AI dễ vẽ nhé!',
         en: 'Please enter a short description (3 to 200 characters) so AI can draw it!',
         showZalo: false,
+        showFindSimilar: false,
         clearOnEdit: true,
       };
     default:
@@ -408,6 +460,7 @@ function mapServerError(code: string): AiErrorView {
         vi: 'Tạm chưa vẽ được lúc này — bạn thử lại sau ít phút nhé!',
         en: "AI drawing isn't available right now — please try again in a few minutes!",
         showZalo: false,
+        showFindSimilar: false,
         clearOnEdit: true,
       };
   }
@@ -726,9 +779,7 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
   const initialQuota = readStoredQuota(Boolean(readAdminToken()));
   let remaining: number | null = initialQuota.remaining;
   let currentError: AiErrorView | null =
-    initialQuota.remaining === 0 && initialQuota.limitKind
-      ? mapServerError(initialQuota.limitKind)
-      : null;
+    initialQuota.remaining === 0 ? mapServerError(initialQuota.limitKind || 'limit-shop') : null;
   let generated: GeneratedAiArt | null = null;
 
   const box = document.createElement('div');
@@ -815,7 +866,7 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
   const busyText = document.createElement('span');
   busyBox.append(spinEl, busyText);
 
-  // Error box + optional Zalo button for `limit-shop`
+  // Error box + Zalo & free library fallback buttons when daily draws run out
   const errorBox = document.createElement('div');
   errorBox.className = 'itsme-ai-error hidden';
   errorBox.setAttribute('role', 'alert');
@@ -839,7 +890,17 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
       });
     } catch {}
   });
-  errorBox.append(errorMsgEl, zaloLink);
+  const findSimilarBtn = document.createElement('button');
+  findSimilarBtn.type = 'button';
+  findSimilarBtn.className = 'itsme-ai-btn hidden';
+  findSimilarBtn.innerHTML = bilingualHtml(
+    '🔎 Chọn tạm hình có\u00A0sẵn gần\u00A0giống',
+    '🔎 Browse similar ready-made prints',
+  );
+  findSimilarBtn.addEventListener('click', () => {
+    options.onFindSimilar?.(cleanPromptText(textarea.value));
+  });
+  errorBox.append(errorMsgEl, zaloLink, findSimilarBtn);
 
   // Generated preview + controls
   const resultWrap = document.createElement('div');
@@ -935,7 +996,7 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
               `Hôm nay còn ${remaining} lượt\u00A0vẽ miễn phí`,
               `${remaining} free draw${remaining === 1 ? '' : 's'} left today`,
             )
-          : bilingualHtml('Hôm nay đã hết lượt\u00A0vẽ miễn phí', 'No free draws left today');
+          : bilingualHtml('Hôm nay đã hết lượt\u00A0dùng', 'Daily draws used up');
     } else if (adminSignedIn) {
       const { shopLimit } = getLiveAiPrintLimits();
       quotaEl.innerHTML = bilingualHtml(
@@ -976,9 +1037,14 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
       } else {
         zaloLink.classList.add('hidden');
       }
+      findSimilarBtn.classList.toggle(
+        'hidden',
+        !(currentError.showFindSimilar && Boolean(options.onFindSimilar)),
+      );
     } else {
       errorBox.classList.add('hidden');
       zaloLink.classList.add('hidden');
+      findSimilarBtn.classList.add('hidden');
     }
 
     if (generated) {
@@ -1014,7 +1080,7 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
     prompt: string,
     signal: AbortSignal,
   ): Promise<{ res: Response; data: any }> {
-    const endpoint = aiEndpoint();
+    const endpoint = aiPrintEndpoint();
     const adminToken = readAdminToken();
     const ticket = adminToken ? await fetchAdminEdgeTicket(adminToken, false, signal) : '';
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -1267,14 +1333,31 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
     }
   });
 
+  const onQuotaEvent = (ev: Event) => {
+    if (disposed) return;
+    const detail = (ev as CustomEvent<AiQuotaEventDetail>).detail;
+    if (!detail || typeof detail.remaining !== 'number' || !Number.isFinite(detail.remaining)) return;
+    if (Boolean(detail.isAdmin) !== Boolean(readAdminToken())) return;
+    remaining = Math.max(0, Math.floor(detail.remaining));
+    if (remaining === 0 && !busy) {
+      currentError = mapServerError(detail.limitKind || 'limit-shop');
+    } else if (remaining > 0 && currentError && !currentError.clearOnEdit) {
+      currentError = null;
+    }
+    if (openState) syncUi();
+  };
+  window.addEventListener(AI_QUOTA_EVENT, onQuotaEvent);
+
   const handle: AiPrintPanelHandle = {
     open() {
       if (disposed) return;
       const stored = readStoredQuota(Boolean(readAdminToken()));
       if (stored.remaining !== null) {
         remaining = stored.remaining;
-        if (stored.remaining === 0 && stored.limitKind && !currentError) {
-          currentError = mapServerError(stored.limitKind);
+        if (stored.remaining === 0) {
+          currentError = mapServerError(stored.limitKind || 'limit-shop');
+        } else if (currentError && !currentError.clearOnEdit) {
+          currentError = null;
         }
       }
       openState = true;
@@ -1309,6 +1392,7 @@ export function mountAiPrintPanel(options: AiPrintPanelOptions): AiPrintPanelHan
 
     dispose() {
       disposed = true;
+      window.removeEventListener(AI_QUOTA_EVENT, onQuotaEvent);
       if (activeAbort) {
         activeAbort.abort();
         activeAbort = null;
