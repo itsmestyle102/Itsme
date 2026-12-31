@@ -18,8 +18,8 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
         <span id="wt-title-tip-admin">
           <AdminTooltip
             align="left"
-            vi="Công tính theo tên trên bảng lịch đã lưu và số giờ của từng ca. Công tháng chỉ cộng những ca đã qua giờ. Nhân sự xem được ngày công của mình ở phần đăng ký nghỉ; bảng công Lễ thì chỉ Admin thấy."
-            en="Workdays come from the names in the saved schedule and the hours of each shift. The monthly total only counts shifts that are already over. Staff can see their own workdays in the leave section; the holiday table is visible to admins only."
+            vi="Công tính theo tên trên bảng lịch đã lưu và số giờ của từng ca. Công tháng chỉ cộng những ca đã qua giờ. Nhân sự xem được ngày công của mình ở phần đăng ký nghỉ; bảng công Lễ thì chỉ Admin thấy. Admin bấm ✏️ để sửa số công nếu máy tính sai; khoản sửa được giữ riêng, công tính lại không đè mất."
+            en="Workdays come from the names in the saved schedule and the hours of each shift. The monthly total only counts shifts that are already over. Staff can see their own workdays in the leave section; the holiday table is visible to admins only. Admins can click ✏️ to adjust workdays if the calculation is off; adjustments are kept separately so recalculations never overwrite them."
           />
         </span>
         <span id="wt-title-tip-staff" hidden>
@@ -144,10 +144,10 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
 
 <script>
   import { hasUnsavedChanges, trackChanges } from '../../utils/workcal-dirty-guard';
-  import { ScheduleError, onSchedule, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { ScheduleError, onSchedule, readAttendance, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
   import { canSchedule, isAdminMode, isReportReadOnly, manageResult, mergeFresh, plain } from '../../utils/workcal/page-store';
   import { fill as fillRole, match as matchRole } from '../../utils/workcal/role-filter';
-  import { askAgain, button, byId, el, errorText, notice, showTime, type Tone } from '../../utils/workcal/ui';
+  import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, savedNote, showTime, todayIso, type Tone } from '../../utils/workcal/ui';
   import { downloadExcel, type ExcelCell } from '../../utils/workcal/xlsx';
 
   const TABLE_HEAD = ['Nhân sự', 'Vị trí', 'Công tuần', 'Chi tiết', 'Công đã làm trong tháng'];
@@ -202,10 +202,22 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     ]);
     const shownPeople = roleVal ? allPeople.filter((r) => matchRole(r[1], roleVal)) : allPeople;
     const shownHolidays = roleVal ? allHolidays.filter((p) => (p.viTri !== undefined ? matchRole(p.viTri, roleVal) : true)) : allHolidays;
+    const isAdm = isAdminMode();
     fill(
       'wt-table',
       TABLE_HEAD.map((name, i) => String(tieuDeTK?.[i] || name)),
-      shownPeople.map((r) => TABLE_HEAD.map((_, i) => String(r[i] ?? ''))),
+      shownPeople.map((r) =>
+        TABLE_HEAD.map((_, i) => {
+          const text = String(r[i] ?? '');
+          if (!isAdm || i !== 4) return text;
+          const personName = String(r[0] ?? '').trim();
+          if (!personName) return text;
+          const editBtn = button('✏️ Sửa', () => openAdjustDialog(personName), `${pillClass} shrink-0 whitespace-nowrap max-sm:min-h-[44px]`);
+          editBtn.setAttribute('aria-label', `Sửa công của ${personName}`);
+          editBtn.disabled = Boolean(busy);
+          return el('div', 'flex flex-wrap items-center justify-between gap-2', el('span', '', text), editBtn);
+        }),
+      ),
       allPeople.length ? 'Không có ai thuộc vị trí này.' : 'Chưa có bảng công. Cần có bảng lịch của tuần trước.',
     );
     byId('wt-holiday-month').textContent = baoCaoNgayLe?.thang ? `tháng ${baoCaoNgayLe.thang}` : '';
@@ -289,6 +301,250 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     } catch {
       say('Trình duyệt chưa tạo được file Excel. Bấm "Tải mới" rồi thử lại.');
     }
+  }
+
+  /* ---------- Sửa ngày công (chỉ Admin) ---------- */
+
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const fmtWorkday = (n: number) => round2(n).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  const fmtDelta = (n: number) => {
+    const d = round2(n);
+    return `${d > 0 ? '+' : ''}${d.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} công`;
+  };
+
+  let adjDialog: HTMLDialogElement | null = null;
+  let adjReqId = 0;
+  let adjSaving = false;
+
+  function destroyAdjustDialog() {
+    adjReqId++;
+    adjSaving = false;
+    if (adjDialog) {
+      if (adjDialog.open) adjDialog.close();
+      adjDialog.remove();
+      adjDialog = null;
+    }
+  }
+
+  function monthChoices(): string[] {
+    const raw = String(overview().baoCaoNgayLe?.thang || overview().thangCongHienThi || '').trim();
+    const m = raw.match(/^(\d{1,2})\/(\d{4})$/);
+    let month: number;
+    let year: number;
+    if (m) {
+      month = Number(m[1]);
+      year = Number(m[2]);
+    } else {
+      const [y, mo] = todayIso().split('-').map(Number);
+      month = mo;
+      year = y;
+    }
+    const cur = `${String(month).padStart(2, '0')}/${year}`;
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    return [cur, `${String(prevMonth).padStart(2, '0')}/${prevYear}`];
+  }
+
+  function openAdjustDialog(personName: string) {
+    if (!data || !isAdminMode() || busy) return;
+    if (!adjDialog) {
+      adjDialog = el(
+        'dialog',
+        'm-auto max-h-[90dvh] w-[min(34rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border-2 border-amber-400/60 bg-paper p-5 text-ink shadow-2xl backdrop:bg-black/65',
+      );
+      adjDialog.id = 'wt-adj-dialog';
+      adjDialog.setAttribute('aria-labelledby', 'wt-adj-title');
+      adjDialog.addEventListener('cancel', (e) => {
+        if (adjSaving) e.preventDefault();
+      });
+      adjDialog.addEventListener('close', () => {
+        adjReqId++;
+        adjSaving = false;
+        adjDialog?.replaceChildren();
+      });
+      document.body.append(adjDialog);
+    }
+    const dialog = adjDialog;
+    const months = monthChoices();
+    let loadedCong = 0;
+    let loadedReady = false;
+    let loading = false;
+
+    const title = el('h2', 'font-display text-lg font-semibold break-words', `✏️ Sửa ngày công — ${personName}`);
+    title.id = 'wt-adj-title';
+
+    const monthSelect = el('select', `${inputClass} max-sm:min-h-[44px]`, ...months.map((mm) => Object.assign(el('option', '', `Tháng ${mm}`), { value: mm })));
+    monthSelect.setAttribute('aria-label', 'Chọn tháng cần sửa công');
+
+    const currentLine = el('p', 'text-sm font-semibold text-ink', '⏳ Đang đọc số công...');
+    currentLine.setAttribute('role', 'status');
+
+    const toInput = el('input', `${inputClass} max-sm:min-h-[44px]`);
+    toInput.type = 'number';
+    toInput.step = '0.01';
+    toInput.min = '0';
+    toInput.max = '62';
+    toInput.inputMode = 'decimal';
+
+    const diffLine = el('p', 'text-xs font-semibold text-muted');
+
+    const reasonInput = el('input', `${inputClass} max-sm:min-h-[44px]`);
+    reasonInput.type = 'text';
+    reasonInput.maxLength = 200;
+    reasonInput.placeholder = 'Ví dụ: bù ca quên ghi tên, sửa ca tính nhầm...';
+
+    const errBox = el('div');
+    errBox.setAttribute('role', 'alert');
+    errBox.hidden = true;
+
+    const saveBtn = el('button', `${mainClass} max-sm:min-h-[44px]`, '💾 Lưu');
+    saveBtn.type = 'submit';
+    const closeBtn = button('Đóng', () => !adjSaving && dialog.close(), `${pillClass} !px-4 !py-2 !text-sm max-sm:min-h-[44px]`);
+
+    const historyList = el('ul', 'space-y-1.5 text-xs text-muted');
+    const historyWrap = el('div', 'border-t border-rule pt-3 space-y-1.5', el('p', 'text-xs font-bold text-ink', 'Đã sửa trước đây'), historyList);
+
+    function syncControls() {
+      const lockInputs = adjSaving || loading || !loadedReady;
+      monthSelect.disabled = adjSaving;
+      toInput.disabled = lockInputs;
+      reasonInput.disabled = lockInputs;
+      saveBtn.disabled = lockInputs;
+      closeBtn.disabled = adjSaving;
+      saveBtn.textContent = adjSaving ? '⏳ Đang lưu...' : '💾 Lưu';
+    }
+
+    function updateDiff() {
+      if (!loadedReady) {
+        diffLine.textContent = '';
+        return;
+      }
+      const raw = toInput.value.trim().replace(',', '.');
+      if (!raw) {
+        diffLine.textContent = 'Nhập số công đúng (từ 0 đến 62).';
+        return;
+      }
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 62) {
+        diffLine.textContent = 'Số công phải từ 0 đến 62.';
+        return;
+      }
+      const diff = round2(parsed - loadedCong);
+      diffLine.textContent = Math.abs(diff) < 0.0001 ? 'Không thay đổi (0 công)' : `Chênh lệch: ${fmtDelta(diff)}`;
+    }
+
+    async function loadMonth(month: string, opts: { keepTyped?: boolean; keepError?: boolean } = {}) {
+      const reqId = ++adjReqId;
+      loading = true;
+      loadedReady = false;
+      currentLine.textContent = '⏳ Đang đọc số công...';
+      if (!opts.keepTyped) {
+        toInput.value = '';
+        diffLine.textContent = '';
+      }
+      if (!opts.keepError) notice(errBox, '');
+      historyList.replaceChildren(el('li', '', 'Đang tải lịch sử...'));
+      syncControls();
+      try {
+        const rec = await readAttendance(personName, month);
+        if (reqId !== adjReqId || !dialog.open || !data) return;
+        loadedCong = round2(rec.cong);
+        loadedReady = true;
+        loading = false;
+        currentLine.textContent = `Đang tính: ${fmtWorkday(loadedCong)} công`;
+        if (!opts.keepTyped) toInput.value = String(loadedCong);
+        updateDiff();
+        historyList.replaceChildren(
+          ...(rec.lichSu.length
+            ? rec.lichSu.map((item) => {
+                const when = showTime(item.luc) || item.luc;
+                const line = [when, item.nguoi, `${fmtWorkday(item.truoc)} → ${fmtWorkday(item.sau)}`, item.lyDo].filter(Boolean).join(' • ');
+                return el('li', 'break-words rounded-lg border border-rule/70 bg-paper-2 px-2.5 py-1.5 text-ink', line);
+              })
+            : [el('li', '', 'Chưa có lần sửa nào trong tháng này.')]),
+        );
+        syncControls();
+      } catch (err) {
+        if (reqId !== adjReqId || !dialog.open || !data) return;
+        loading = false;
+        loadedReady = false;
+        currentLine.textContent = 'Chưa đọc được số công.';
+        historyList.replaceChildren(el('li', '', 'Không tải được lịch sử.'));
+        notice(
+          errBox,
+          errorText(err),
+          'error',
+          button('🔄 Thử lại', () => void loadMonth(monthSelect.value, { keepTyped: opts.keepTyped }), `${pillClass} max-sm:min-h-[44px]`),
+        );
+        syncControls();
+      }
+    }
+
+    const form = el(
+      'form',
+      'space-y-3',
+      title,
+      el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Tháng'), monthSelect),
+      currentLine,
+      el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Số công đúng'), toInput, diffLine),
+      el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Lý do (không bắt buộc)'), reasonInput),
+      errBox,
+      el('div', 'flex flex-wrap gap-2 pt-1', saveBtn, closeBtn),
+      historyWrap,
+    );
+    form.noValidate = true;
+
+    monthSelect.addEventListener('change', () => {
+      if (adjSaving) return;
+      void loadMonth(monthSelect.value);
+    });
+    toInput.addEventListener('input', updateDiff);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!loadedReady || adjSaving || !data) return;
+      const raw = toInput.value.trim().replace(',', '.');
+      const parsed = Number(raw);
+      if (!raw || !Number.isFinite(parsed) || parsed < 0 || parsed > 62) {
+        notice(errBox, 'Nhập số công hợp lệ từ 0 đến 62.');
+        toInput.focus();
+        return;
+      }
+      const toVal = round2(parsed);
+      if (Math.abs(toVal - loadedCong) < 0.0001) {
+        dialog.close();
+        return;
+      }
+      const month = monthSelect.value;
+      adjSaving = true;
+      notice(errBox, '');
+      syncControls();
+      try {
+        const reply = await writeSchedule(
+          'adminAdjustAttendance',
+          { name: personName, month, from: loadedCong, to: toVal, reason: reasonInput.value.trim() },
+          { doing: `Đang lưu điều chỉnh công của ${personName}, có thể mất 5 đến 15 giây.` },
+        );
+        if (!dialog.isConnected || !data) return;
+        adjSaving = false;
+        dialog.close();
+        say(...savedNote(reply.message || `Đã sửa công tháng ${month} của ${personName}.`, reply.warnings));
+      } catch (err) {
+        if (!dialog.isConnected || !data) return;
+        adjSaving = false;
+        notice(errBox, errorText(err));
+        const code = err instanceof ScheduleError && err.data.code;
+        if (code === 'CHANGED') {
+          void loadMonth(month, { keepTyped: true, keepError: true });
+        } else {
+          syncControls();
+        }
+      }
+    });
+
+    dialog.replaceChildren(form);
+    dialog.showModal();
+    void loadMonth(months[0]);
   }
 
   /* ---------- Chốt công ---------- */
@@ -463,6 +719,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     const ro = isReportReadOnly();
     const isAdm = isAdminMode();
     notice(byId('wt-busy'), data && busy && !ro ? `⏳ ${busy}` : '', 'info');
+    if (!data || !isAdm) destroyAdjustDialog();
     if (!data) {
       edits.clear();
       roleSelect.value = '';

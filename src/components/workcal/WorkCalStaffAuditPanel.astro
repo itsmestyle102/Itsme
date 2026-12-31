@@ -86,6 +86,9 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
   import { AUDIT_EVENT, onStaff, readFromServer, staffState } from '../../utils/workcal/admin-staff';
   import { byId, el, errorText, notice, showTime } from '../../utils/workcal/ui';
 
+  const ACTION_LABELS: Record<string, string> = {
+    STAFF_DELETE: 'Xóa hẳn nhân sự',
+  };
   const box = byId('wa-box');
   const staffSelect = byId<HTMLSelectElement>('wa-staff');
   const about = byId<HTMLInputElement>('wa-about');
@@ -113,7 +116,12 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       'grid gap-x-4 gap-y-0.5 py-2.5 text-sm sm:grid-cols-[9.5rem_10rem_1fr]',
       el('span', 'text-xs text-muted sm:text-sm', showTime(item.timestamp)),
       el('span', 'min-w-0 break-words font-bold', item.staffName || 'Quầy chung'),
-      el('span', 'min-w-0 break-words', item.summary || item.actionType, ...(item.customerCode ? [el('span', 'text-muted', ` • Mã khách ${item.customerCode}`)] : [])),
+      el(
+        'span',
+        'min-w-0 break-words',
+        item.summary || ACTION_LABELS[item.actionType] || item.actionType,
+        ...(item.customerCode ? [el('span', 'text-muted', ` • Mã khách ${item.customerCode}`)] : []),
+      ),
     );
   }
 
@@ -199,6 +207,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       ...state.former.map((s) => new Option(`${s.tenHienThi} (đã nghỉ)`, s.staffId)),
     );
     staffSelect.value = picked;
+    if (!staffSelect.value) staffSelect.value = '';
     maybeLoad();
   });
 </script>

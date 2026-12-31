@@ -5,7 +5,7 @@
 import { clearWorkcalKind, normalizeWebLevel, type WebLevel, type WorkcalDataMap, type WorkcalKind, type WorkcalResult } from '../workcal-edge-client';
 import type { StaffBadge } from './staff-identity';
 
-export type WorkcalTab = 'lich' | 'bao-cao' | 'xep-lich' | 'quy-tac' | 'nhan-su';
+export type WorkcalTab = 'lich' | 'bao-cao' | 'xep-lich' | 'quy-tac' | 'email-lich' | 'nhan-su';
 
 /** Nhân sự vừa nhập Tên & Mật khẩu riêng ở quầy chung để mở phần báo cáo / xếp lịch. Chỉ nằm trong bộ nhớ cửa sổ. */
 export interface ElevatedStaff {

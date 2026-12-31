@@ -713,7 +713,7 @@ const WEEKS = [
         : sameWeek(v)
           ? `• ${diffs(v).length} ô trong lịch nhân viên đang xem sẽ đổi theo bản này. Bảng cũ được cất lại.`
           : `• Hệ thống chỉ có 1 bảng lịch: bảng tuần ${onSheet.key || 'cũ'} mà nhân viên đang xem sẽ được thay bằng tuần ${week.key}. Bảng cũ được cất lại.`,
-      '• Lưu không gửi Email cho ai. Nhân viên thấy lịch mới sau 1 đến 2 phút.',
+      '• Chỉ gửi Email khi bạn tích ô bên dưới. Nhân viên thấy lịch mới sau 1 đến 2 phút.',
       past ? `• Có ${past} ô của ngày đã qua bị đổi, ngày công của những ngày đó cũng đổi theo.` : '',
       autoRerunSaturday ? `• ⏰ ${SATURDAY}` : '',
       left.length ? `\nCòn cảnh báo:\n${left.join('\n')}` : '',
@@ -725,20 +725,29 @@ const WEEKS = [
   const cellsOf = (now: AdminData): string[][] => (now.lich?.bangCa ?? []).map((row: string[]) => row.slice(1, 8));
 
   /** Trả true khi đã lưu. false = dữ liệu vừa đổi, chưa ghi gì, bản xem trước đã được kiểm tra lại để Admin xem. */
-  async function push(): Promise<boolean> {
+  async function push(sendEmail: boolean): Promise<boolean> {
     const v = view!;
     try {
       const reply = await writeSchedule(
         'adminSaveSchedule',
-        { weekKey: v.inputs.week.key, cells: v.cells, seen: v.inputs.seen, source: v.source, aiRunId: v.aiRunId, edited: edited(v).length > 0 },
+        { weekKey: v.inputs.week.key, cells: v.cells, seen: v.inputs.seen, source: v.source, aiRunId: v.aiRunId, edited: edited(v).length > 0, sendEmail },
         {
-          doing: 'Đang cất bảng cũ và lưu lịch mới, có thể mất 20 đến 60 giây. Cứ để cửa sổ này mở.',
+          doing: sendEmail
+            ? 'Đang cất bảng cũ, lưu lịch mới và gửi Email báo lịch, có thể mất 20 đến 60 giây. Cứ để cửa sổ này mở.'
+            : 'Đang cất bảng cũ và lưu lịch mới, có thể mất 20 đến 60 giây. Cứ để cửa sổ này mở.',
           landed: (now) => weekKey(now.lich?.kyLich) === v.inputs.week.key && KEYS.every((key) => same(cellsOf(now), v.cells, key)),
         },
       );
       view = null;
       draw();
-      say(...savedNote(`${reply.message || 'Đã lưu bảng lịch.'} Không gửi Email cho ai.`, reply.warnings));
+      const baseMsg = reply.message || 'Đã lưu bảng lịch.';
+      const rereadConfirmed = !reply.data?.ok;
+      const msg = !sendEmail && !/không gửi email/i.test(baseMsg) ? `${baseMsg} Không gửi Email cho ai.` : baseMsg;
+      const warnings = [
+        ...reply.warnings,
+        ...(rereadConfirmed && sendEmail ? ['Mạng chậm nên chưa có báo cáo gửi Email. Máy chủ thường vẫn gửi tiếp trong ít phút.'] : []),
+      ];
+      say(...savedNote(msg, warnings));
       return true;
     } catch (err) {
       if (!data || !view) throw err; // Trang vừa khóa: không vẽ gì lên màn hình
@@ -773,15 +782,30 @@ const WEEKS = [
     return new Promise((resolve, reject) => {
       let failed = 'Chưa lưu lịch, bản xem trước vẫn còn.';
       let saved = false;
+      const sendMailBox = el('input', 'h-4 w-4 shrink-0 accent-amber-500');
+      sendMailBox.type = 'checkbox';
+      sendMailBox.checked = false;
+      const sendMailWrap = el(
+        'label',
+        'flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-rule bg-paper-2 px-3 py-2 text-sm font-semibold text-ink sm:min-h-0',
+        sendMailBox,
+        el('span', '', '📧 Gửi Email báo lịch cho nhân viên'),
+      );
       askAgain({
         title: `Lưu lịch tuần ${v.inputs.week.key}?`,
         text: consequences(v),
+        body: sendMailWrap,
         yes: '💾 Có, lưu lịch này',
         no: 'Không, xem lại',
         doing: '⏳ Đang lưu, có thể mất 20 đến 60 giây...',
         run: async () => {
-          saved = await push();
-          if (!saved) failed = 'Chưa lưu lịch vì dữ liệu vừa đổi. Chọn ở lại để xem lại bản xem trước rồi lưu.';
+          sendMailBox.disabled = true;
+          try {
+            saved = await push(sendMailBox.checked);
+            if (!saved) failed = 'Chưa lưu lịch vì dữ liệu vừa đổi. Chọn ở lại để xem lại bản xem trước rồi lưu.';
+          } finally {
+            sendMailBox.disabled = false;
+          }
         },
         onError: say,
       });

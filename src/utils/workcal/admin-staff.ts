@@ -103,6 +103,7 @@ let unsureKey = '';
 /** Thời điểm đọc thẳng máy chủ gần nhất. */
 let readAt = 0;
 const newer = new Map<string, StaffProfile>();
+const deleted = new Set<string>();
 const closedEdits = new Set<string>();
 let serverPending: StaffEdit[] = [];
 const listeners = new Set<(s: StaffState) => void>();
@@ -133,6 +134,7 @@ function rebuild(unconfirmed = state.unconfirmed): void {
     if (state.ready) epoch++;
     state = EMPTY;
     newer.clear();
+    deleted.clear();
     closedEdits.clear();
     serverPending = [];
     readAt = 0;
@@ -145,6 +147,10 @@ function rebuild(unconfirmed = state.unconfirmed): void {
       if (old && old.updatedAt > mine.updatedAt) newer.delete(id);
       else all.set(id, mine);
     }
+    for (const id of deleted) {
+      all.delete(id);
+      newer.delete(id);
+    }
     if (Date.parse(getPage().result!.publishedAt) > readAt) serverPending = [];
     const edits = new Map([...(data.pendingEdits as StaffEdit[]), ...serverPending].map((e) => [e.reqId, e]));
     const list = [...all.values()].sort((a, b) => plain(a.tenHienThi || a.hoTen).localeCompare(plain(b.tenHienThi || b.hoTen)));
@@ -152,7 +158,7 @@ function rebuild(unconfirmed = state.unconfirmed): void {
       ready: true,
       active: list.filter((s) => s.status === 'ACTIVE'),
       former: list.filter((s) => s.status !== 'ACTIVE'),
-      pending: [...edits.values()].filter((e) => !closedEdits.has(e.reqId)),
+      pending: [...edits.values()].filter((e) => !closedEdits.has(e.reqId) && !deleted.has(e.staffId)),
       unconfirmed,
     };
   }
@@ -177,12 +183,35 @@ export async function readFromServer(action: string, data: Record<string, unknow
   return res;
 }
 
+function markDeleted(staffId: string): void {
+  if (!staffId) return;
+  newer.delete(staffId);
+  deleted.add(staffId);
+  state.pending.forEach((e) => e.staffId === staffId && closedEdits.add(e.reqId));
+}
+
 /** Đọc thẳng danh sách từ máy chủ. fresh: đọc lại cả bảng nhân sự Google, chậm hơn vài giây. */
 export async function refreshStaff(fresh: boolean): Promise<{ syncOk: boolean }> {
   const res = await readFromServer('adminGetStaff', fresh ? { fresh: true } : {});
-  for (const s of [...res.active, ...res.former] as StaffProfile[]) {
+  const live = [...res.active, ...res.former] as StaffProfile[];
+  const liveIds = new Set(live.map((s) => s.staffId));
+  for (const s of live) {
+    deleted.delete(s.staffId);
     const old = newer.get(s.staffId);
     if (!old || s.updatedAt >= old.updatedAt) newer.set(s.staffId, s);
+  }
+  const data = adminData();
+  const knownIds = new Set<string>([
+    ...state.active.map((s) => s.staffId),
+    ...state.former.map((s) => s.staffId),
+    ...newer.keys(),
+    ...(data ? [...data.active, ...data.former].map((s: any) => String(s.staffId || '')) : []),
+  ]);
+  for (const id of knownIds) {
+    if (id && !liveIds.has(id)) {
+      newer.delete(id);
+      deleted.add(id);
+    }
   }
   const open = new Set((res.pendingEdits as StaffEdit[]).map((e) => e.reqId));
   state.pending.forEach((e) => !open.has(e.reqId) && closedEdits.add(e.reqId));
@@ -231,9 +260,27 @@ export async function writeStaff(action: string, data: Record<string, unknown>, 
       if (done) return done;
       throw new StaffWriteError(UNSURE, { maybeSaved: true });
     }
-    if (!res.ok) throw new StaffWriteError(res.error || 'Chưa lưu được. Vui lòng thử lại.', res);
+    if (!res.ok) {
+      if (action === 'adminStaffDelete' && res.code === 'NOT_FOUND') {
+        markDeleted(String(data.staffId || ''));
+        rebuild();
+        await refreshStaff(true).catch((err) => {
+          if (mine !== epoch) throw err;
+        });
+        return { staff: undefined, warnings: res.warnings ?? [], reply: { ...res, deleted: true } };
+      }
+      throw new StaffWriteError(res.error || 'Chưa lưu được. Vui lòng thử lại.', res);
+    }
     const staff: StaffProfile | undefined = res.staff ?? res.staffProfile;
-    if (staff?.updatedAt) newer.set(staff.staffId, staff);
+    if (res.deleted || (staff as any)?.deleted) {
+      markDeleted(String(staff?.staffId || data.staffId || ''));
+      rebuild();
+      return { staff: undefined, warnings: res.warnings ?? [], reply: res };
+    }
+    if (staff?.updatedAt) {
+      deleted.delete(staff.staffId);
+      newer.set(staff.staffId, staff);
+    }
     if (action === 'adminDecideStaffEdit') closedEdits.add(String(data.reqId));
     rebuild();
     return { staff, warnings: res.warnings ?? [], reply: res };

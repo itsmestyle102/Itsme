@@ -16,6 +16,7 @@ import WorkCalAdminLeavePanel from '../components/workcal/WorkCalAdminLeavePanel
 import WorkCalAdminLeaveSummary from '../components/workcal/WorkCalAdminLeaveSummary.astro';
 import WorkCalAdminPermissions from '../components/workcal/WorkCalAdminPermissions.astro';
 import WorkCalAdminRulesPanel from '../components/workcal/WorkCalAdminRulesPanel.astro';
+import WorkCalAdminScheduleMail from '../components/workcal/WorkCalAdminScheduleMail.astro';
 import WorkCalAdminSchedulePanel from '../components/workcal/WorkCalAdminSchedulePanel.astro';
 import WorkCalAdminTimesheetPanel from '../components/workcal/WorkCalAdminTimesheetPanel.astro';
 import WorkCalScheduleBoard from '../components/workcal/WorkCalScheduleBoard.astro';
@@ -174,14 +175,15 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
               <span id="wc-tab-leave" class="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white empty:hidden"></span>
             </button>
             <button type="button" data-wc-tab="quy-tac" aria-pressed="false" class={tabClass}>📐 Quy&nbsp;tắc &amp; tham&nbsp;số</button>
+            <button type="button" data-wc-tab="email-lich" aria-pressed="false" class={tabClass}>📧 Email&nbsp;lịch</button>
             <button type="button" data-wc-tab="nhan-su" aria-pressed="false" class={tabClass}>
               👥 Nhân&nbsp;sự &amp; nhật&nbsp;ký
               <span id="wc-tab-nopw" class="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white empty:hidden"></span>
             </button>
             <AdminTooltip
               align="left"
-              vi="Lịch và đăng ký nghỉ: xem lịch tuần, đăng ký nghỉ thay nhân sự. Xếp lịch và duyệt nghỉ: xếp lịch cho tuần này hoặc tuần tới, xem ai đăng ký nghỉ, duyệt đơn nghỉ, đổi người trong từng ca, rà soát lịch, chốt công, ngày Lễ, tải Excel; số đỏ là số đơn nghỉ đang chờ duyệt cộng số đăng ký mới bạn chưa xem, tự cập nhật khi trang đang mở. Quy tắc và tham số: quy tắc điều phối, giờ ca, ngày nghỉ, Email thông báo, khóa AI. Nhân sự và nhật ký: thêm, sửa hồ sơ, phân quyền, cấp mật khẩu, nhân sự cũ, xem ai đã làm gì; số đỏ là số người chưa có mật khẩu riêng. Chuyển qua lại không mất phần đang nhập dở."
-              en="Schedule and leave: weekly schedule and leave requests. Scheduling: build this or next week's schedule, see who registered leave, decide leave requests, change who works each shift, check the table, close attendance, holidays, Excel; the red number counts waiting requests plus new registrations you have not seen, and updates by itself while the page is open. Rules and numbers: scheduling rules, shift hours, days off, alert emails, AI keys. Staff and log: profiles, roles, passwords, former staff, activity log; the red number counts people without a password. Switching keeps unsaved input."
+              vi="Lịch và đăng ký nghỉ: xem lịch tuần, đăng ký nghỉ thay nhân sự. Xếp lịch và duyệt nghỉ: xếp lịch cho tuần này hoặc tuần tới, xem ai đăng ký nghỉ, duyệt đơn nghỉ, đổi người trong từng ca, rà soát lịch, chốt công, ngày Lễ, tải Excel; số đỏ là số đơn nghỉ đang chờ duyệt cộng số đăng ký mới bạn chưa xem, tự cập nhật khi trang đang mở. Quy tắc và tham số: quy tắc điều phối, giờ ca, ngày nghỉ, Email thông báo, khóa AI. Email lịch: soạn mẫu Email báo lịch gửi nhân viên và bật hoặc tắt tự gửi trưa Thứ Bảy. Nhân sự và nhật ký: thêm, sửa hồ sơ, phân quyền, cấp mật khẩu, nhân sự cũ, xem ai đã làm gì; số đỏ là số người chưa có mật khẩu riêng. Chuyển qua lại không mất phần đang nhập dở."
+              en="Schedule and leave: weekly schedule and leave requests. Scheduling: build this or next week's schedule, see who registered leave, decide leave requests, change who works each shift, check the table, close attendance, holidays, Excel; the red number counts waiting requests plus new registrations you have not seen, and updates by itself while the page is open. Rules and numbers: scheduling rules, shift hours, days off, alert emails, AI keys. Schedule email: edit the schedule email template and turn Saturday noon auto-send on or off. Staff and log: profiles, roles, passwords, former staff, activity log; the red number counts people without a password. Switching keeps unsaved input."
             />
           </div>
         </section>
@@ -205,8 +207,8 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
             <button type="button" data-wc-tab="xep-lich" aria-pressed="false" hidden class={tabClass}>🧩 Xếp&nbsp;lịch &amp; duyệt&nbsp;nghỉ</button>
             <AdminTooltip
               align="left"
-              vi="Báo cáo: chỉ xem tổng hợp đăng ký nghỉ, bảng công và lịch tuần, không có nút sửa. Xếp lịch và duyệt nghỉ (nếu được cấp): xếp lịch, duyệt đơn nghỉ, đổi ca, rà soát lịch, chốt công và danh sách ngày Lễ. Quy tắc, nhân sự và nhật ký chỉ có ở trang Admin."
-              en="Reports: read-only leave summary, timesheet and weekly schedule. Scheduling & leave (when granted): build schedules, decide leave requests, edit shifts, check schedule, close attendance and holidays. Rules, HR and logs are Admin-only."
+              vi="Báo cáo: chỉ xem tổng hợp đăng ký nghỉ, bảng công và lịch tuần, không có nút sửa. Xếp lịch và duyệt nghỉ (nếu được cấp): xếp lịch, duyệt đơn nghỉ, đổi ca, rà soát lịch, chốt công và danh sách ngày Lễ. Quy tắc, Email lịch, nhân sự và nhật ký chỉ có ở trang Admin."
+              en="Reports: read-only leave summary, timesheet and weekly schedule. Scheduling & leave (when granted): build schedules, decide leave requests, edit shifts, check schedule, close attendance and holidays. Rules, schedule email, HR and logs are Admin-only."
             />
           </div>
         </section>
@@ -238,6 +240,10 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
         <div data-wc-view="quy-tac" hidden class="space-y-10 sm:space-y-12">
           <WorkCalAdminRulesPanel />
+        </div>
+
+        <div data-wc-view="email-lich" hidden class="space-y-10 sm:space-y-12">
+          <WorkCalAdminScheduleMail />
         </div>
 
         <div data-wc-view="nhan-su" hidden class="space-y-10 sm:space-y-12">
@@ -786,7 +792,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       function openTab(name: WorkcalTab) {
         const p = getPage();
         if (!isAdmin) {
-          if (name === 'quy-tac' || name === 'nhan-su') name = 'lich';
+          if (name === 'quy-tac' || name === 'email-lich' || name === 'nhan-su') name = 'lich';
           if (name === 'xep-lich' && !canSchedule(p)) name = canReport(p) ? 'bao-cao' : 'lich';
           if (name === 'bao-cao' && !canReport(p)) name = 'lich';
         } else if (name === 'bao-cao') {

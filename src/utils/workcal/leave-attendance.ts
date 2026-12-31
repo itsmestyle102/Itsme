@@ -26,8 +26,18 @@ export function attendanceView(res: Record<string, any>, headers: string[]): (No
       ),
     ),
   );
+  const adjusts: any[] = Array.isArray(res.dieuChinh) ? res.dieuChinh : [];
+  const adjustText = adjusts
+    .map((a) => {
+      const diff = Number(a?.chenh) || 0;
+      const signed = `${diff > 0 ? '+' : ''}${num(diff)} công`;
+      const reason = String(a?.lyDo || '').trim();
+      return reason ? `${signed} (${reason})` : signed;
+    })
+    .join('; ');
   return [
     el('p', 'font-semibold', `Tháng ${res.thang}: ${num(res.tongNgayCong)} ngày công • ${num(res.tongCa)} ca • ${num(res.tongGio)} giờ`),
+    ...(adjusts.length ? [el('p', '', `✏️ Quản lý đã điều chỉnh: ${adjustText} (đã tính trong tổng).`)] : []),
     el('p', '', holidays.length ? `🎌 Ngày Lễ: đi làm ${holidays.length} ngày, ${sum(holidays, 'ngayCong')} công (đã nằm trong tổng trên).` : '🎌 Ngày Lễ: chưa đi làm ngày Lễ nào trong tháng này.'),
     rows.length ? el('div', 'overflow-x-auto rounded-xl border border-rule bg-paper', table) : 'Chưa có ca nào đã làm trong tháng này.',
   ];

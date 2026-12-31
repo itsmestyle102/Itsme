@@ -24,6 +24,8 @@ export type ScheduleAction =
   | 'adminSaveRules'
   | 'adminSaveFixedShifts'
   | 'adminSaveSchedule'
+  | 'adminSaveScheduleMail'
+  | 'adminAdjustAttendance'
   | 'adminClearOldMarks'
   | 'staffLeaveSaveWeek';
 
@@ -275,6 +277,125 @@ export async function writeAiKey(
   } finally {
     if (mine === epoch) setBusy('');
   }
+}
+
+/* ---------- Email báo lịch ---------- */
+
+export interface ScheduleMail {
+  auto: boolean;
+  subject: string;
+  body: string;
+}
+
+export interface ScheduleMailReply {
+  message: string;
+  warnings: string[];
+  /** null khi máy chủ đã lưu nhưng không kịp trả mẫu mới. */
+  mail: ScheduleMail | null;
+}
+
+const normMailText = (text: unknown) => String(text ?? '').replace(/\r\n?/g, '\n').trim();
+const parseScheduleMail = (raw: Record<string, any>): ScheduleMail => ({
+  auto: raw.auto === true,
+  subject: String(raw.subject ?? ''),
+  body: String(raw.body ?? ''),
+});
+const sameScheduleMail = (a: ScheduleMail, b: ScheduleMail) =>
+  Boolean(a.auto) === Boolean(b.auto) && normMailText(a.subject) === normMailText(b.subject) && normMailText(a.body) === normMailText(b.body);
+
+/** Mẫu Email báo lịch và công tắc tự gửi trưa Thứ Bảy. Không nằm trong gói R2 nên đọc thẳng từ Google. */
+export async function readScheduleMail(): Promise<ScheduleMail> {
+  const res = await send('adminGetScheduleMail', {});
+  if (!res?.ok || !res.scheduleMail) throw new ScheduleError(res?.error || 'Chưa đọc được mẫu Email báo lịch. Kiểm tra mạng rồi thử lại.', res ?? {});
+  return parseScheduleMail(res.scheduleMail);
+}
+
+/** Lưu mẫu Email báo lịch kèm bản đang đọc được (from) để máy chủ phát hiện nếu nơi khác vừa sửa (code CHANGED). */
+export async function saveScheduleMail(next: ScheduleMail, from: ScheduleMail): Promise<ScheduleMailReply> {
+  if (busy) throw new ScheduleError('Đang lưu một thay đổi khác. Vui lòng chờ xong rồi bấm lại.');
+  const mine = epoch;
+  const payload = {
+    auto: next.auto === true,
+    subject: next.subject,
+    body: next.body,
+    from: { auto: from.auto === true, subject: from.subject, body: from.body },
+  };
+  const key = JSON.stringify(['adminSaveScheduleMail' as ScheduleAction, payload]);
+  const doing = 'Đang lưu mẫu Email báo lịch, có thể mất 5 đến 15 giây.';
+  const check = async (): Promise<ScheduleMailReply | null> => {
+    const current = await readScheduleMail();
+    if (!sameScheduleMail(current, next)) return null;
+    unsureKey = '';
+    return { message: 'Đã kiểm tra lại: mẫu Email báo lịch đã được lưu.', warnings: [], mail: current };
+  };
+  setBusy(unsureKey === key ? 'Đang kiểm tra xem lần bấm trước đã lưu chưa...' : doing);
+  try {
+    if (unsureKey === key) {
+      const done = await check();
+      if (done) return done;
+      setBusy(doing);
+    }
+    unsureKey = '';
+    const res = await send('adminSaveScheduleMail', payload);
+    if (!res || res.maybeSaved) {
+      unsureKey = key;
+      setBusy('Hệ thống trả lời chậm. Đang đọc lại mẫu Email báo lịch để kiểm tra, không gửi lần hai...');
+      const done = await check().catch((err) => {
+        if (mine !== epoch) throw err;
+        return null;
+      });
+      if (done) return done;
+      throw new ScheduleError(UNSURE, { maybeSaved: true });
+    }
+    if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được mẫu Email báo lịch. Vui lòng thử lại.', res);
+    return {
+      message: String(res.message || 'Đã lưu mẫu Email báo lịch.'),
+      warnings: res.warnings ?? [],
+      mail: res.scheduleMail ? parseScheduleMail(res.scheduleMail) : null,
+    };
+  } finally {
+    if (mine === epoch) setBusy('');
+  }
+}
+
+/* ---------- Sửa ngày công ---------- */
+
+export interface AttendanceHistoryItem {
+  luc: string;
+  nguoi: string;
+  truoc: number;
+  sau: number;
+  chenh: number;
+  lyDo: string;
+}
+
+export interface AttendanceRecord {
+  ten: string;
+  thang: string;
+  cong: number;
+  lichSu: AttendanceHistoryItem[];
+}
+
+/** Số công hiện tại và lịch sử điều chỉnh của 1 người trong 1 tháng. Không nằm trong gói R2 nên đọc thẳng từ Google. */
+export async function readAttendance(name: string, month: string): Promise<AttendanceRecord> {
+  const res = await send('adminGetAttendance', { name, month });
+  if (!res?.ok || !res.attendance) throw new ScheduleError(res?.error || 'Chưa đọc được số công. Kiểm tra mạng rồi thử lại.', res ?? {});
+  const a = res.attendance;
+  return {
+    ten: String(a.ten ?? name),
+    thang: String(a.thang ?? month),
+    cong: Number(a.cong) || 0,
+    lichSu: Array.isArray(a.lichSu)
+      ? a.lichSu.map((x: Record<string, any>) => ({
+          luc: String(x?.luc ?? ''),
+          nguoi: String(x?.nguoi ?? ''),
+          truoc: Number(x?.truoc) || 0,
+          sau: Number(x?.sau) || 0,
+          chenh: Number(x?.chenh) || 0,
+          lyDo: String(x?.lyDo ?? ''),
+        }))
+      : [],
+  };
 }
 
 /* ---------- Xếp lịch cả tuần ---------- */

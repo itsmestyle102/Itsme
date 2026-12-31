@@ -165,8 +165,8 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
         🗂️ Danh&nbsp;sách nhân&nbsp;sự cũ (Đã nghỉ&nbsp;việc) <span id="wh-former-count"></span>
         <AdminTooltip
           align="left"
-          vi="Người đã nghỉ không đăng nhập và không được xếp lịch nữa, nhưng hồ sơ, ghi chú và nhật ký vẫn còn đủ. Bấm Khôi phục là làm việc lại ngay với đúng hồ sơ và mật khẩu cũ."
-          en="Former staff cannot sign in and are not scheduled, but the profile, notes and log are kept. Restore brings them back with the same profile and password."
+          vi="Người đã nghỉ không đăng nhập và không được xếp lịch nữa, nhưng hồ sơ, ghi chú và nhật ký vẫn còn đủ. Bấm Khôi phục là làm việc lại ngay với đúng hồ sơ và mật khẩu cũ. Nút Xóa hẳn chỉ dùng cho tài khoản lập để thử hoặc nhập nhầm; sổ chấm công cũ được cất riêng trong Google Drive, không khôi phục được trên web."
+          en="Former staff cannot sign in and are not scheduled, but the profile, notes and log are kept. Restore brings them back with the same profile and password. Delete permanently is only for test or mistaken entries; old attendance is archived in Google Drive and cannot be restored on the web."
         />
       </h3>
     </div>
@@ -199,7 +199,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
   import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, showDay, showTime, toast, todayIso, type Tone } from '../../utils/workcal/ui';
 
   const FIELDS = Object.keys(FIELD_LABELS).filter((f) => f !== 'quyen');
-  const KIND: Record<string, string> = { add: 'thêm nhân sự', save: 'sửa hồ sơ', leave: 'chuyển sang nhân sự cũ', restore: 'khôi phục làm việc lại' };
+  const KIND: Record<string, string> = { add: 'thêm nhân sự', save: 'sửa hồ sơ', leave: 'chuyển sang nhân sự cũ', restore: 'khôi phục làm việc lại', delete: 'xóa hẳn' };
   type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
   const field = (name: string) => byId<HTMLInputElement>(`wh-${name}`) as FieldEl;
   const find = byId<HTMLInputElement>('wh-find');
@@ -397,6 +397,22 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     }
   }
 
+  function removeStaff(staff: StaffProfile) {
+    if (isStaffBusy()) return;
+    const name = staff.tenHienThi || staff.hoTen;
+    askAgain({
+      title: `Xóa hẳn ${name}?`,
+      text: 'Người này biến khỏi danh sách nhân sự, không còn được tính ngày công. Sổ chấm công cũ được cất riêng trong Google Drive, lịch cố định, đơn nghỉ và mật khẩu bị xóa. Không khôi phục được trên web. Chỉ dùng cho tài khoản lập để thử hoặc nhập nhầm; nhân viên nghỉ thật thì cứ để ở danh sách nhân sự cũ.',
+      yes: '🗑️ Xóa hẳn',
+      run: async () => {
+        const res = await writeStaff('adminStaffDelete', { staffId: staff.staffId }, () => !findStaff(staff.staffId));
+        if (editing?.id === staff.staffId) closeForm();
+        say(withWarnings(`✅ Đã xóa hẳn ${name}.`, res.warnings), res.warnings.length ? 'warn' : 'ok');
+      },
+      onError: say,
+    });
+  }
+
   async function reload(fresh = true) {
     if (isStaffBusy()) return;
     const btn = byId<HTMLButtonElement>('wh-reload');
@@ -430,8 +446,8 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     b.disabled = isStaffBusy();
     return b;
   }
-  function auditBtn(s: StaffProfile) {
-    const b = button('📜 Nhật ký', () => window.dispatchEvent(new CustomEvent(AUDIT_EVENT, { detail: s.staffId })));
+  function auditBtn(s: StaffProfile, className = pillClass) {
+    const b = button('📜 Nhật ký', () => window.dispatchEvent(new CustomEvent(AUDIT_EVENT, { detail: s.staffId })), className);
     b.dataset.act = 'audit';
     return b;
   }
@@ -496,7 +512,18 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
       el('div', '', line('SĐT', s.phone), line('Email', s.email), line('Quyền trên web', WEB_LEVEL_LABELS[normalizeWebLevel(s.quyenWeb)])),
       el('div', '', line('Ghi chú cứng', s.hardNote, 'whitespace-pre-line'), line('Ghi chú phụ', s.extraNote, 'whitespace-pre-line')),
       el('div', '', line('Ngày nghỉ', showDay(s.leftAt.slice(0, 10))), line('Lý do', s.leftReason)),
-      el('div', 'flex flex-wrap gap-1.5', writeBtn('↩️ Khôi phục làm việc lại', 'restore', () => void restore(s)), auditBtn(s)),
+      el(
+        'div',
+        'flex flex-wrap gap-1.5',
+        writeBtn('↩️ Khôi phục làm việc lại', 'restore', () => void restore(s), `${pillClass} max-sm:min-h-[44px]`),
+        auditBtn(s, `${pillClass} max-sm:min-h-[44px]`),
+        writeBtn(
+          '🗑️ Xóa hẳn',
+          'delete',
+          () => removeStaff(findStaff(s.staffId) ?? s),
+          `${pillClass} !border-red-500 !text-red-700 hover:bg-red-500/15 dark:!text-red-300 max-sm:min-h-[44px]`,
+        ),
+      ),
     );
     card.dataset.staff = s.staffId;
     return card;
