@@ -389,14 +389,16 @@ export function findBestSimilarPrintQuery(
   const docs = prints.filter((p) => p.r2Key || p.src || p.driveId).map(printDoc);
   if (!docs.length) return '';
 
-  if (smartSearch(cleaned, docs).items.length > 0) return cleaned;
+  // Kết quả "gần đúng" của cả câu thường lạc đề: chỉ dùng khi không từ nào khớp thật
+  const full = smartSearch(cleaned, docs);
+  if (full.items.length > 0 && !full.near) return cleaned;
+  let nearFallback = full.items.length > 0 ? cleaned : '';
 
   const tokens = extractMeaningfulPromptTokens(cleaned);
-  if (!tokens.length) return '';
+  if (!tokens.length) return nearFallback;
 
   const seen = new Set<string>([words(cleaned)]);
   const pickFromTier = (candidates: string[]): string => {
-    let nearFallback = '';
     for (const cand of candidates) {
       const norm = words(cand);
       if (!norm || seen.has(norm)) continue;
@@ -407,7 +409,7 @@ export function findBestSimilarPrintQuery(
         if (!nearFallback) nearFallback = cand;
       }
     }
-    return nearFallback;
+    return '';
   };
 
   if (tokens.length >= 2) {
@@ -425,7 +427,7 @@ export function findBestSimilarPrintQuery(
     if (found) return found;
   }
 
-  return pickFromTier(tokens);
+  return pickFromTier(tokens) || nearFallback;
 }
 
 function mapServerError(code: string): AiErrorView {
