@@ -1719,6 +1719,66 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (workspace) workspace.workspaceStamp = '';
     }
 
+    // ==================== LƯU NHANH TẠI QUẦY (/ql) ====================
+    // Máy chủ ghi xong là đáp ngay, không kèm danh sách khách. Thẻ khách vừa lưu khóa nút cho tới khi bản mới tải xong ở nền.
+    const quickSave = mode === 'ql' ? { lite: true } : {};
+    const QUICK_LOCK_GIFTS = '[data-gift-btn],[data-camp-toggle],[data-prof-claim-all],[data-sv-claim],[data-sv-undo]';
+    const QUICK_LOCK_ALL = `${QUICK_LOCK_GIFTS},[data-prof-ord-paid],[data-prof-ord-edit],[data-prof-act],[data-prof-resolve-complaint]`;
+    /** Khách vừa lưu, đang chờ bản mới -> các nút cần khóa. */
+    const quickPending = new Map<string, string>();
+    /** Tăng sau mỗi lần lưu nhanh: bản tải về mà bắt đầu đọc TRƯỚC lần lưu cuối là bản cũ, phải bỏ. */
+    let quickSaveSeq = 0;
+    let quickTimer: number | null = null;
+    let quickBusy = false;
+
+    function lockQuickCard(card: HTMLElement) {
+      const selector = quickPending.get(card.dataset.svmCard || '');
+      if (selector) card.querySelectorAll<HTMLButtonElement>(selector).forEach((b) => (b.disabled = true));
+    }
+
+    /** Đã lưu (trả lời gọn): báo ngay trên nút, khóa nút cùng khách, rồi tải bản mới ở nền. */
+    function finishQuickSave(btn: HTMLElement, lockAll = false) {
+      quickSaveSeq++;
+      dropWorkspaceStamp();
+      btn.textContent = '✅ Đã lưu';
+      const card = btn.closest<HTMLElement>('[data-svm-card]');
+      const key = card?.dataset.svmCard || '';
+      if (card && key) {
+        if (lockAll || !quickPending.has(key)) quickPending.set(key, lockAll ? QUICK_LOCK_ALL : QUICK_LOCK_GIFTS);
+        document.querySelectorAll<HTMLElement>('[data-svm-card]').forEach(lockQuickCard);
+      }
+      planQuickRefresh(800, true);
+    }
+
+    function planQuickRefresh(delayMs: number, canRetry: boolean) {
+      if (quickTimer !== null) window.clearTimeout(quickTimer);
+      quickTimer = window.setTimeout(() => void runQuickRefresh(canRetry), delayMs);
+    }
+
+    async function runQuickRefresh(canRetry: boolean) {
+      quickTimer = null;
+      // Lượt đang chạy tự thấy có lần lưu mới hơn và đọc lại
+      if (quickBusy) return;
+      quickBusy = true;
+      const seq = quickSaveSeq;
+      const fresh = await refreshFromServer(true);
+      quickBusy = false;
+      if (seq !== quickSaveSeq) {
+        planQuickRefresh(300, true);
+        return;
+      }
+      if (fresh || quickPending.size === 0) return;
+      if (canRetry) {
+        planQuickRefresh(5000, false);
+        return;
+      }
+      quickPending.clear();
+      refreshMgmtViews(['checkin']);
+      renderQlCounterResults();
+      renderCrmOverview();
+      toast('✅ Đã lưu. Bấm làm mới để xem số mới nhất.');
+    }
+
     function closeManagementModal() {
       if (mode !== 'ql' || !mgmtShell) return;
       mgmtShell.classList.add('hidden');
@@ -2830,7 +2890,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           try {
             ref = JSON.parse(btn.dataset.ref || '{}');
           } catch {}
-          const data: Record<string, any> = { ...ref, giftId, expectedUsedCount: used };
+          const data: Record<string, any> = { ...ref, ...quickSave, giftId, expectedUsedCount: used };
           if (isDelta) data.delta = value;
           else data.usedCount = value;
 
@@ -2841,12 +2901,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             } catch (apiErr: any) {
               // Tương thích ngược khi Code.gs trên Google Sheet là bản rất cũ, chỉ có 1 ưu đãi mặc định
               if (!isCustom && giftId === 'default_offer' && String(apiErr?.message || '').toLowerCase().includes('unknown')) {
-                res = await callApi('surveyClaimGift', { data: { ...ref, claimed: !isUndo } });
+                res = await callApi('surveyClaimGift', { data: { ...ref, ...quickSave, claimed: !isUndo } });
               } else {
                 throw apiErr;
               }
             }
-            applyWorkspaceDelta(res);
+            if (res?.lite) finishQuickSave(btn);
+            else applyWorkspaceDelta(res);
             toast(isUndo ? `↩ Đã hoàn tác "${giftName}" của ${customerName}` : `✅ ${customerName} đã nhận "${giftName}"`);
           } catch (err: any) {
             btn.disabled = false;
@@ -2875,9 +2936,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       btn.textContent = '⏳ Đang lưu...';
       try {
         const res = await callApi('surveyClaimGift', {
-          data: { ...surveyRowPayload(entry, prof), claimed: want, expectedClaimedUnits: used },
+          data: { ...surveyRowPayload(entry, prof), ...quickSave, claimed: want, expectedClaimedUnits: used },
         });
-        applyWorkspaceDelta(res);
+        if (res?.lite) finishQuickSave(btn);
+        else applyWorkspaceDelta(res);
         toast(want ? `✅ ${who} đã nhận đủ quà "${camp}"` : `↩ Đã hoàn tác quà "${camp}" của ${who}`);
       } catch (err: any) {
         btn.disabled = false;
@@ -3037,9 +3099,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       try {
         let skipped: Array<{ name: string; error: string }> = [];
         try {
-          const res = await callApi('qlClaimAllBenefits', { data: { surveys, customGifts, wins, selectedCampaignId } });
+          const res = await callApi('qlClaimAllBenefits', { data: { surveys, customGifts, wins, selectedCampaignId, ...quickSave } });
           skipped = Array.isArray(res.skipped) ? res.skipped : [];
-          applyWorkspaceDelta(res);
+          if (res?.lite) finishQuickSave(btn);
+          else applyWorkspaceDelta(res);
         } catch (apiErr: any) {
           if (!String(apiErr?.message || '').toLowerCase().includes('unknown action')) throw apiErr;
           // Code.gs trên Google Sheet chưa cập nhật bản mới -> ghi lần lượt từng phần
@@ -3262,6 +3325,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       try {
         const res = await callApi('qlUpsertCustomer', {
           data: {
+            ...quickSave,
             resolveComplaint: true,
             customerCode: String(prof?.customerCode || ''),
             phone: String(prof?.phoneNorm || prof?.phone || ''),
@@ -3269,7 +3333,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             crmRowIndex: Number(prof?.crmRowIndex || 0),
           },
         });
-        applyWorkspaceDelta(res);
+        if (res?.lite) finishQuickSave(btn, true);
+        else applyWorkspaceDelta(res);
         toast(
           res?.alreadyResolved
             ? '✅ Khiếu nại này đã được đánh dấu xử lý trước đó.'
@@ -3297,6 +3362,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const camps: any[] = Array.isArray(prof.campaigns) ? prof.campaigns : [];
 
       const card = document.createElement('div');
+      card.dataset.svmCard = profileKey(prof);
       if (!embedded) {
         card.className = `rounded-2xl p-3.5 sm:p-4 transition-all ${
           hasOpenComplaint
@@ -3718,10 +3784,11 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           btn.disabled = true;
           try {
             const res = await callApi('qlUpdateOrderStatus', {
-              data: { orderId, rowIndex, status: 'Đã thanh toán đủ & Giao' },
+              data: { ...quickSave, orderId, rowIndex, status: 'Đã thanh toán đủ & Giao' },
             });
             syncOrderStatus(orderId, 'Đã thanh toán đủ & Giao');
-            applyWorkspaceDelta(res);
+            if (res?.lite) finishQuickSave(btn, true);
+            else applyWorkspaceDelta(res);
             toast(`✅ Đã chốt đơn ${orderId} — Thanh toán đủ & Giao hàng!`);
           } catch (err: any) {
             btn.disabled = false;
@@ -3751,6 +3818,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         });
       });
 
+      lockQuickCard(card);
       return card;
     }
 
@@ -3990,6 +4058,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       rows.slice(0, 250).forEach((item) => {
         const prof = findProfileForItem(item, lookup);
         const card = document.createElement('div');
+        card.dataset.svmCard = profileKey(prof || item);
         card.className = item.claimed
           ? 'rounded-2xl border border-emerald-500/35 bg-emerald-500/6 p-3.5 transition-all'
           : 'rounded-2xl border border-rule bg-paper-2/90 p-3.5 transition-all hover:border-amber-400/60';
@@ -4146,6 +4215,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         });
 
         bindLuckyWinnerButtons(card);
+        lockQuickCard(card);
         listWrap.appendChild(card);
       });
 
@@ -5330,7 +5400,13 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       syncCrmBirthday();
     }
 
-    async function refreshFromServer(silent = false, campaignIdOverride?: string) {
+    let refreshSeq = 0;
+    let refreshShownSeq = 0;
+
+    /** Trả về true khi màn hình đã là bản mới nhất; false khi lỗi hoặc bản vừa tải đã cũ hơn lần lưu cuối. */
+    async function refreshFromServer(silent = false, campaignIdOverride?: string): Promise<boolean> {
+      const mySeq = ++refreshSeq;
+      const savesAtStart = quickSaveSeq;
       refreshBtn.disabled = true;
       refreshIco.classList.add('animate-spin');
       try {
@@ -5344,13 +5420,17 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             force: !silent,
           },
         });
+        // Lưu thêm trong lúc đang đọc, hoặc lượt đọc sau đã hiện trước: bỏ bản này, không để số cũ đè số mới.
+        if (savesAtStart !== quickSaveSeq || mySeq < refreshShownSeq) return false;
+        refreshShownSeq = mySeq;
+        quickPending.clear();
         if (ws.unchanged) {
           const syncTimeEl = document.getElementById('svm-sync-time');
           if (syncTimeEl) {
             syncTimeEl.textContent = `• Cập nhật ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
           }
           if (!silent) toast('✅ Đang là dữ liệu mới nhất, chưa có gì thay đổi!');
-          return;
+          return true;
         }
         setWorkspace(ws);
         if (onConfigChangedCb) onConfigChangedCb(ws);
@@ -5361,8 +5441,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               : `🔄 Đã tải mới ${ws.stats?.total || 0} khách hàng khảo sát!`,
           );
         }
+        return true;
       } catch (err: any) {
         if (!silent) toast(`❌ ${err?.message || 'Không tải được dữ liệu khảo sát'}`);
+        return false;
       } finally {
         refreshBtn.disabled = false;
         refreshIco.classList.remove('animate-spin');

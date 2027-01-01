@@ -1139,7 +1139,7 @@ const { BASE_URL } = import.meta.env;
         //    - Người dùng bấm "Cập nhật" thủ công, HOẶC
         //    - Edge lỗi / thiếu survey, HOẶC
         //    - Đang đăng nhập phiên Admin (để Admin thấy ngay ảnh vừa đổi màu/khôi phục trên mọi trang!), HOẶC
-        //    - Bản Edge đã cũ hơn 10 phút (tối đa 1 lượt kiểm tra mỗi 3 phút/phiên khách — vẫn an toàn 100% quota GAS!)
+        //    - Bản Edge đã cũ hơn 24 giờ (mỗi lần lưu ở /admin đều đẩy bản mới lên Edge, nên khách không cần chờ Google)
         const isAdminBrowser = Boolean(localStorage.getItem('itsme-admin-token-v1'));
         let lastGasSyncAt = 0;
         try {
@@ -1147,7 +1147,7 @@ const { BASE_URL } = import.meta.env;
         } catch {}
         const gasCooldownMs = isAdminBrowser ? 15_000 : 180_000;
         const canPollGas = Date.now() - lastGasSyncAt >= gasCooldownMs;
-        const edgeLooksStale = !edgePublishedAt || Date.now() - edgePublishedAt > 10 * 60 * 1000;
+        const edgeLooksStale = !edgePublishedAt || Date.now() - edgePublishedAt > 24 * 60 * 60 * 1000;
 
         const shouldHitGas = Boolean(
           webhook &&

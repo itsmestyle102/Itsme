@@ -21,6 +21,7 @@ const { BASE_URL } = import.meta.env;
   <div
     id="live-detail-root"
     data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
+    data-edge-config={SITE_CONFIG.edgeConfigUrl}
     data-home-url={withBase(BASE_URL)}
     data-zalo-url={SITE_CONFIG.zaloUrl}
     class="container mx-auto cursor-pointer px-2.5 pt-2 pb-6 sm:px-4 sm:pt-2.5 sm:pb-8"
@@ -287,18 +288,35 @@ const { BASE_URL } = import.meta.env;
     let cfg = (window as any).__ITSME_LIVE_CONFIG__ || null;
     let design = findDesign(cfg);
 
-    if (!design) {
-      const webhook = root.dataset.webhook || '';
-      if (webhook) {
-        try {
-          const res = await fetch(`${webhook}?action=getConfig&_t=${Date.now()}`, { redirect: 'follow' });
-          const data = await res.json();
-          if (data?.ok) {
-            cfg = data;
-            (window as any).__ITSME_LIVE_CONFIG__ = cfg;
-            design = findDesign(cfg);
-          }
-        } catch {}
+    const loadJson = async (url: string, timeoutMs: number): Promise<any> => {
+      const ctrl = new AbortController();
+      const tid = window.setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { redirect: 'follow', signal: ctrl.signal });
+        return res.ok ? await res.json() : null;
+      } catch {
+        return null;
+      } finally {
+        window.clearTimeout(tid);
+      }
+    };
+
+    // Bản cấu hình trên hosting trước (rất nhanh); chỉ hỏi Google khi bản đó chưa có mẫu này
+    if (!design && root.dataset.edgeConfig) {
+      const edge = await loadJson(`${root.dataset.edgeConfig}?_t=${Math.floor(Date.now() / 60000)}`, 3500);
+      const found = findDesign(edge);
+      if (found) {
+        cfg = edge;
+        design = found;
+        (window as any).__ITSME_LIVE_CONFIG__ = cfg;
+      }
+    }
+    if (!design && root.dataset.webhook) {
+      const data = await loadJson(`${root.dataset.webhook}?action=getConfig&_t=${Date.now()}`, 20000);
+      if (data?.ok) {
+        cfg = data;
+        (window as any).__ITSME_LIVE_CONFIG__ = cfg;
+        design = findDesign(cfg);
       }
     }
 
