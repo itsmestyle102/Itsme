@@ -7,6 +7,8 @@
  */
 const TTL_MS = 10 * 60_000;
 const MAX_PAGES = 8;
+/** A product page nobody opened since the last publish can be stuck at the host for 10-40 s: then /xem shows the shirt */
+const STUCK_MS = 1500;
 const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
 const PRIVATE_PATH = /^\/(admin|ql|kol|go|r|api|lich-lam-viec)([\d/.]|$)/i;
 
@@ -51,6 +53,33 @@ function loadPage(url: URL, background = false): Promise<string | null> {
   pages.set(key, entry);
   if (pages.size > MAX_PAGES) pages.delete(pages.keys().next().value!);
   return entry.html;
+}
+
+/** All shirts of the gallery, read by /xem too (one download per visit) */
+export function loadDesignDetails(): Promise<Record<string, any> | null> {
+  const w = window as any;
+  w.__ITSME_DESIGN_DETAILS__ ||= fetch('/design-details.json')
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null)
+    .then((all) => {
+      if (!all) w.__ITSME_DESIGN_DETAILS__ = null;
+      return all;
+    });
+  return w.__ITSME_DESIGN_DETAILS__;
+}
+
+async function pageOrShared(to: URL, mayReplace: boolean): Promise<{ to: URL; html: string | null }> {
+  const own = loadPage(to).then((html) => ({ to, html }));
+  const id = to.pathname.match(/^\/image\/(itsme-[\w-]+)\/$/i)?.[1];
+  if (!id || !mayReplace) return own;
+  const early = window.setTimeout(() => void loadDesignDetails(), STUCK_MS / 3);
+  const first = await Promise.race([own, new Promise<null>((done) => setTimeout(() => done(null), STUCK_MS))]);
+  if (first) {
+    window.clearTimeout(early);
+    return first;
+  }
+  const shared = new URL(`/xem/?code=${encodeURIComponent(id.toUpperCase())}`, location.href);
+  return Promise.race([own, loadPage(shared).then((html) => (html ? { to: shared, html } : own))]);
 }
 
 /** The styles must be there before the new page is shown, as the router itself does it */
@@ -109,7 +138,8 @@ function warmNext(): void {
   if (saveData()) return;
   const arrow = document.querySelector<HTMLAnchorElement>('#itsme-side-arrow');
   if (arrow) void warmPage(arrow.href);
-  else if (/^\/(image|xem|tu-thiet-ke)(\/|$)/.test(location.pathname)) {
+  if (document.getElementById('gallery-grid')) void warmPage('/xem/'); // its scripts are those of every product page
+  if (!arrow && /^\/(image|xem|tu-thiet-ke)(\/|$)/.test(location.pathname)) {
     let last = '';
     try {
       last = sessionStorage.getItem(LAST_GALLERY_URL_KEY) || '';
@@ -185,11 +215,11 @@ export function initPageCache(): void {
   document.addEventListener('astro:before-preparation', (ev: any) => {
     if (ev.defaultPrevented || ev.formData) return;
     showBar(true);
-    const to = customerPage(ev.to);
-    if (!to) return;
+    const wanted = customerPage(ev.to);
+    if (!wanted) return;
     const original = ev.loader;
     ev.loader = async () => {
-      const html = await loadPage(to);
+      const { to, html } = await pageOrShared(wanted, ev.navigationType !== 'traverse');
       if (ev.signal?.aborted) return;
       const doc = html ? new DOMParser().parseFromString(html, 'text/html') : null;
       if (!doc?.querySelector('[name="astro-view-transitions-enabled"]')) return original();

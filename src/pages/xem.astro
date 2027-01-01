@@ -92,6 +92,7 @@ const { BASE_URL } = import.meta.env;
                 data-width="1200"
                 class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
                 loading="eager"
+                fetchpriority="high"
                 decoding="async"
               />
               <canvas
@@ -194,6 +195,7 @@ const { BASE_URL } = import.meta.env;
   import { isHidden } from '../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
+  import { loadDesignDetails } from '../utils/page-cache';
   import { describePrintSwap } from '../utils/print-swap-bridge';
   import { resolveStudioConfig } from '../utils/print-studio';
   import { decorateSale, saleLevelOf, salePercentOf, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
@@ -301,6 +303,17 @@ const { BASE_URL } = import.meta.env;
       }
     };
 
+    // Mẫu có sẵn trong kho của web (trang riêng của mẫu đang bị máy chủ giữ lâu, xem utils/page-cache.ts)
+    if (!design) {
+      const builtIn = (await loadDesignDetails())?.[targetCode];
+      if (builtIn) {
+        design = builtIn;
+        if (!cfg?.fetchedAt && root.dataset.edgeConfig) {
+          const edge = await loadJson(`${root.dataset.edgeConfig}?_t=${Math.floor(Date.now() / 60000)}`, 3500);
+          if (edge) cfg = edge;
+        }
+      }
+    }
     // Bản cấu hình trên hosting trước (rất nhanh); chỉ hỏi Google khi bản đó chưa có mẫu này
     if (!design && root.dataset.edgeConfig) {
       const edge = await loadJson(`${root.dataset.edgeConfig}?_t=${Math.floor(Date.now() / 60000)}`, 3500);
