@@ -15,7 +15,6 @@ import {
   SITE_CONFIG,
   DEFAULT_SHIRT_COLORS,
   DEFAULT_SEO_COLLECTIONS,
-  DEFAULT_EMAIL_TEMPLATES,
 } from '../config/site';
 import { SHOW_ORDER_ENTRY } from '../config/counter-features';
 import { STYLE_GROUPS } from '../data/styles';
@@ -102,7 +101,6 @@ const catalogItems = sortGalleryNewestFirst(
     data-catalog={JSON.stringify(catalogItems)}
     data-default-colors={JSON.stringify(DEFAULT_SHIRT_COLORS)}
     data-default-collections={JSON.stringify(DEFAULT_SEO_COLLECTIONS)}
-    data-default-email-templates={JSON.stringify(DEFAULT_EMAIL_TEMPLATES)}
     class="w-full max-w-none px-3 py-4 sm:px-5 lg:px-8 xl:px-10"
   >
     <!-- ==================== 1. PASSWORD LOCK SCREEN ==================== -->
@@ -1919,20 +1917,20 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
         </div>
 
-        <!-- 4. CUSTOMER EMAIL CONTENT CONTROL TABLE (5 TEMPLATES + IMAGES + ANTI-SPAM 3 TIERS) -->
+        <!-- 4. CUSTOMER EMAIL CONTENT CONTROL TABLE (6 TEMPLATES + IMAGES + ANTI-SPAM 3 TIERS) -->
         <div class="adm-box adm-bar-purple bg-paper-2/85 space-y-4">
           <div class="adm-sec-bar">
             <div>
               <h2 class="adm-sec-bar-title">
-                📧 <span class="lang-vi">4. Bảng kiểm&nbsp;soát 5 mẫu Email gửi khách&nbsp;hàng (có gắn ảnh &amp; Sinh&nbsp;nhật)</span>
-                <span class="lang-en">4. Outgoing Customer Email Control Table (5 Templates + Images)</span>
+                📧 <span class="lang-vi">4. Bảng kiểm&nbsp;soát các mẫu Email gửi khách&nbsp;hàng</span>
+                <span class="lang-en">4. Outgoing Customer Email Control Table</span>
                 <AdminTooltip
-                  vi="Kiểm soát toàn bộ 5 mẫu Email tự động (Đăng ký Bốc thăm VI/EN, Trúng thưởng, Khảo sát & Chúc mừng Sinh nhật). Bấm 'Sửa & Gắn ảnh' để mở cửa sổ toàn màn hình soạn thảo, gắn link ảnh từ Cloudflare / Google Drive / Cloudinary và xem trước trực tiếp!"
-                  en="View, edit, attach Cloudflare/Drive/Cloudinary images, preview live, and test-send all 5 automated customer emails."
+                  vi="Xem và sửa toàn bộ chữ, câu quà và ảnh trong các mẫu Email gửi khách. Bấm '✏️ Sửa chữ & ảnh' để mở khung toàn màn hình và xem trước đúng như thư thật!"
+                  en="View, edit text and images, preview live, and test-send all automated customer emails."
                 />
               </h2>
               <p class="mt-0.5 text-xs text-muted">
-                Đồng bộ 2 chiều với <strong>Sheet 02 (dòng 45–80)</strong> • Mọi Email khách bấm Trả&nbsp;lời (Reply-To) luôn gửi thẳng về <strong id="em-replyto-display" class="text-ink">itsmestyle102@gmail.com</strong>.
+                Khi khách bấm Trả&nbsp;lời trong thư, thư luôn gửi thẳng về <strong id="em-replyto-display" class="text-ink">itsmestyle102@gmail.com</strong>.
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1940,7 +1938,7 @@ const catalogItems = sortGalleryNewestFirst(
                 id="em-test-to"
                 type="email"
                 value={SITE_CONFIG.email}
-                placeholder="Email nhận bản test..."
+                placeholder="Email nhận thư thử..."
                 class="w-52 rounded-full border border-rule bg-paper px-3 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
               />
               <button
@@ -1948,19 +1946,12 @@ const catalogItems = sortGalleryNewestFirst(
                 type="button"
                 class="cursor-pointer rounded-full border border-accent/60 bg-accent/15 px-3.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent hover:text-paper"
               >
-                🖥️ Mở cửa&nbsp;sổ Sửa &amp; Gắn&nbsp;ảnh
-              </button>
-              <button
-                id="em-reset-defaults-btn"
-                type="button"
-                class="cursor-pointer rounded-full border border-rule bg-paper px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-ink"
-              >
-                ↺ Khôi&nbsp;phục mẫu chuẩn
+                ✏️ Sửa chữ &amp; ảnh
               </button>
             </div>
           </div>
 
-          <!-- Summary Control Table of All 5 Automated Customer Emails -->
+          <!-- Summary Control Table of Automated Customer Emails -->
           <div class="overflow-x-auto rounded-xl border border-rule bg-paper">
             <table class="w-full min-w-[780px] border-collapse text-left text-xs">
               <thead>
@@ -1984,8 +1975,8 @@ const catalogItems = sortGalleryNewestFirst(
                     <div id="em-img-badge-regVi" class="mt-1 text-[10.5px] text-muted"></div>
                   </td>
                   <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-em-modal="regVi" class="cursor-pointer rounded-full border border-accent/55 bg-accent/12 px-2.5 py-1 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper">✏️ Sửa &amp; Gắn ảnh</button>
-                    <button type="button" data-em-test="regVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                    <button type="button" data-em-modal="regVi" class="cursor-pointer rounded-full border border-accent/55 bg-accent/12 px-2.5 py-1 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper">✏️ Sửa chữ &amp; ảnh</button>
+                    <button type="button" data-em-test="regVi" class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">📧 Gửi thử</button>
                   </td>
                 </tr>
                 <tr>
@@ -2000,44 +1991,44 @@ const catalogItems = sortGalleryNewestFirst(
                     <div id="em-img-badge-regEn" class="mt-1 text-[10.5px] text-muted"></div>
                   </td>
                   <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-em-modal="regEn" class="cursor-pointer rounded-full border border-accent/55 bg-accent/12 px-2.5 py-1 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper">✏️ Sửa &amp; Gắn ảnh</button>
-                    <button type="button" data-em-test="regEn" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                    <button type="button" data-em-modal="regEn" class="cursor-pointer rounded-full border border-accent/55 bg-accent/12 px-2.5 py-1 text-[11px] font-semibold text-accent hover:bg-accent hover:text-paper">✏️ Sửa chữ &amp; ảnh</button>
+                    <button type="button" data-em-test="regEn" class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">📧 Gửi thử</button>
                   </td>
                 </tr>
                 <tr>
-                  <td class="px-3.5 py-3 font-semibold text-amber-300">
+                  <td class="px-3.5 py-3 font-semibold text-amber-300 light:text-amber-800">
                     3. 🏆 Chúc Mừng Trúng Thưởng (Tiếng Việt)
                   </td>
                   <td class="px-3.5 py-3 text-muted">
-                    <strong class="text-amber-300">CHỈ gửi</strong> khi shop bật <strong>Publish</strong> + chọn <strong>Cho phép trúng</strong> &amp; quay trúng khách thật
+                    <strong class="text-amber-300 light:text-amber-800">CHỈ gửi</strong> khi shop bật <strong>Publish</strong> + chọn <strong>Cho phép trúng</strong> &amp; quay trúng khách thật
                   </td>
                   <td class="px-3.5 py-3">
-                    <div id="em-sum-winVi" class="font-mono text-[11px] text-amber-300"></div>
+                    <div id="em-sum-winVi" class="font-mono text-[11px] text-amber-300 light:text-amber-800"></div>
                     <div id="em-img-badge-winVi" class="mt-1 text-[10.5px] text-muted"></div>
                   </td>
                   <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-em-modal="winVi" class="cursor-pointer rounded-full border border-amber-400/55 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/25">✏️ Sửa &amp; Gắn ảnh</button>
-                    <button type="button" data-em-test="winVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                    <button type="button" data-em-modal="winVi" class="cursor-pointer rounded-full border border-amber-500/55 bg-amber-500/12 px-2.5 py-1 text-[11px] font-semibold text-amber-300 light:text-amber-800 hover:bg-amber-500/25">✏️ Sửa chữ &amp; ảnh</button>
+                    <button type="button" data-em-test="winVi" class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">📧 Gửi thử</button>
                   </td>
                 </tr>
                 <tr>
-                  <td class="px-3.5 py-3 font-semibold text-emerald-300">
+                  <td class="px-3.5 py-3 font-semibold text-emerald-300 light:text-emerald-800">
                     4. 🎁 Khảo sát &amp; Duy trì Mã KH (Tiếng Việt)
                   </td>
                   <td class="px-3.5 py-3 text-muted">
                     Gửi cho khách có Email khi điền Khảo sát mới hoặc điền trùng SĐT/Email (tự dò &amp; gửi lại Mã KH cũ!)
                   </td>
                   <td class="px-3.5 py-3">
-                    <div id="em-sum-surveyVi" class="font-mono text-[11px] text-emerald-300"></div>
+                    <div id="em-sum-surveyVi" class="font-mono text-[11px] text-emerald-300 light:text-emerald-800"></div>
                     <div id="em-img-badge-surveyVi" class="mt-1 text-[10.5px] text-muted"></div>
                   </td>
                   <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-em-modal="surveyVi" class="cursor-pointer rounded-full border border-emerald-400/55 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">✏️ Sửa &amp; Gắn ảnh</button>
-                    <button type="button" data-em-test="surveyVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                    <button type="button" data-em-modal="surveyVi" class="cursor-pointer rounded-full border border-emerald-500/55 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">✏️ Sửa chữ &amp; ảnh</button>
+                    <button type="button" data-em-test="surveyVi" class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">📧 Gửi thử</button>
                   </td>
                 </tr>
                 <tr class="bg-purple-500/5">
-                  <td class="px-3.5 py-3 font-semibold text-purple-300">
+                  <td class="px-3.5 py-3 font-semibold text-purple-300 light:text-purple-800">
                     5. 🎂 Chúc mừng Sinh nhật Khách hàng (Tiếng Việt)
                     <label class="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] font-normal text-muted">
                       <input id="lk-birthday-auto" type="checkbox" class="h-3.5 w-3.5 accent-purple-400" />
@@ -2048,103 +2039,33 @@ const catalogItems = sortGalleryNewestFirst(
                     Gửi chúc mừng &amp; nhắc quà tặng tháng sinh nhật cho khách có ngày sinh &amp; Email (tự chống gửi trùng trong cùng 1 năm!).
                   </td>
                   <td class="px-3.5 py-3">
-                    <div id="em-sum-birthdayVi" class="font-mono text-[11px] text-purple-300"></div>
+                    <div id="em-sum-birthdayVi" class="font-mono text-[11px] text-purple-300 light:text-purple-800"></div>
                     <div id="em-img-badge-birthdayVi" class="mt-1 text-[10.5px] text-muted"></div>
                   </td>
                   <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-em-modal="birthdayVi" class="cursor-pointer rounded-full border border-purple-400/55 bg-purple-500/15 px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:bg-purple-500/30">✏️ Sửa &amp; Gắn ảnh</button>
-                    <button type="button" data-em-test="birthdayVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
-                    <button id="em-send-bday-today-btn" type="button" class="cursor-pointer rounded-full border border-purple-400/60 bg-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-200 hover:bg-purple-500/35" title="Gửi ngay cho khách có ngày sinh hôm nay (bỏ qua người đã nhận trong năm nay)">🎂 Gửi SN hôm nay</button>
+                    <button type="button" data-em-modal="birthdayVi" class="cursor-pointer rounded-full border border-purple-500/55 bg-purple-500/15 px-2.5 py-1 text-[11px] font-semibold text-purple-200 light:text-purple-800 hover:bg-purple-500/30">✏️ Sửa chữ &amp; ảnh</button>
+                    <button type="button" data-em-test="birthdayVi" class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                    <button id="em-send-bday-today-btn" type="button" class="cursor-pointer rounded-full border border-purple-500/60 bg-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-200 light:text-purple-800 hover:bg-purple-500/35" title="Gửi ngay cho khách có ngày sinh hôm nay (bỏ qua người đã nhận trong năm nay)">🎂 Gửi SN hôm nay</button>
                   </td>
                 </tr>
                 <tr hidden={!SHOW_ORDER_ENTRY} class:list={['bg-sky-500/5', !SHOW_ORDER_ENTRY && 'hidden']}>
-                  <td class="px-3.5 py-3 font-semibold text-sky-300">
+                  <td class="px-3.5 py-3 font-semibold text-sky-300 light:text-sky-800">
                     6. 📦 Xác nhận Đặt cọc Đơn hàng (Tiếng Việt)
                   </td>
                   <td class="px-3.5 py-3 text-muted">
                     Tự động gửi khi chủ shop tạo đơn đặt hàng có Email khách (gồm bảng mã SP, màu sắc, size, giá, tổng tiền, tiền đã cọc &amp; số tiền còn lại thanh toán khi nhận hàng).
                   </td>
                   <td class="px-3.5 py-3">
-                    <div id="em-sum-orderDepositVi" class="font-mono text-[11px] text-sky-300"></div>
+                    <div id="em-sum-orderDepositVi" class="font-mono text-[11px] text-sky-300 light:text-sky-800"></div>
                     <div id="em-img-badge-orderDepositVi" class="mt-1 text-[10.5px] text-muted"></div>
                   </td>
                   <td class="px-3.5 py-3 text-right whitespace-nowrap space-x-1">
-                    <button type="button" data-em-modal="orderDepositVi" class="cursor-pointer rounded-full border border-sky-400/55 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/30">✏️ Sửa &amp; Gắn ảnh</button>
-                    <button type="button" data-em-test="orderDepositVi" class="cursor-pointer rounded-full border border-emerald-400/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📧 Gửi thử</button>
+                    <button type="button" data-em-modal="orderDepositVi" class="cursor-pointer rounded-full border border-sky-500/55 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 light:text-sky-800 hover:bg-sky-500/30">✏️ Sửa chữ &amp; ảnh</button>
+                    <button type="button" data-em-test="orderDepositVi" class="cursor-pointer rounded-full border border-emerald-500/50 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25">📧 Gửi thử</button>
                   </td>
                 </tr>
               </tbody>
             </table>
-          </div>
-
-          <!-- Active Inline Quick Email Editor Card -->
-          <div class="rounded-xl border border-rule bg-paper p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="inline-flex flex-wrap gap-1 rounded-xl border border-rule bg-paper-2 p-1 text-xs">
-                <button type="button" data-em-tab="regVi" class="adm-tab-btn is-active cursor-pointer rounded-lg px-3 py-1 font-semibold">1. Đăng ký (VI)</button>
-                <button type="button" data-em-tab="regEn" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">2. Đăng ký (EN)</button>
-                <button type="button" data-em-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">3. 🏆 Trúng giải (VI)</button>
-                <button type="button" data-em-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">4. 🎁 Khảo sát (VI)</button>
-                <button type="button" data-em-tab="birthdayVi" class="adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold">5. 🎂 Sinh nhật (VI)</button>
-                <button type="button" data-em-tab="orderDepositVi" hidden={!SHOW_ORDER_ENTRY} class:list={['adm-tab-btn cursor-pointer rounded-lg px-3 py-1 font-semibold', !SHOW_ORDER_ENTRY && 'hidden']}>6. 📦 Đặt cọc đơn (VI)</button>
-              </div>
-              <button
-                id="em-preview-active-btn"
-                type="button"
-                class="cursor-pointer rounded-full bg-accent/15 border border-accent/50 px-3.5 py-1 text-xs font-semibold text-accent hover:bg-accent hover:text-paper"
-              >
-                🖥️ Mở cửa&nbsp;sổ Sửa &amp; Xem&nbsp;trước toàn màn&nbsp;hình
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 gap-3">
-              <div>
-                <label class="adm-label">Tiêu đề Email (Subject)</label>
-                <input id="em-edit-subject" type="text" class="adm-input text-xs font-medium" />
-              </div>
-              <div>
-                <label class="adm-label">
-                  🖼️ Link ảnh đính kèm trong Email (Cloudflare R2 / Google Drive / Cloudinary — mỗi dòng 1 link)
-                </label>
-                <textarea
-                  id="em-edit-images"
-                  rows="2"
-                  class="adm-input font-mono text-xs leading-relaxed"
-                  placeholder="Dán link ảnh từ https://img.itsme.style/... hoặc https://drive.google.com/file/d/.../view hoặc https://res.cloudinary.com/... (bấm 'Mở cửa sổ Sửa & Gắn ảnh' để chọn nhanh từ kho ảnh & xem ảnh trực tiếp!)"
-                ></textarea>
-                <div id="em-edit-images-pills" class="mt-1.5 flex flex-wrap gap-1.5"></div>
-              </div>
-              <div>
-                <label class="adm-label">Lời mở đầu (mỗi lần Enter xuống dòng sẽ thành 1 đoạn riêng dễ đọc)</label>
-                <textarea id="em-edit-intro" rows="2" class="adm-input text-xs leading-relaxed"></textarea>
-              </div>
-              <div>
-                <label id="em-edit-rules-label" class="adm-label">Nội dung thể lệ &amp; lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)</label>
-                <textarea id="em-edit-rules" rows="3" class="adm-input text-xs leading-relaxed"></textarea>
-              </div>
-              <div>
-                <label class="adm-label">Chữ ký chân trang Email (Footer)</label>
-                <input id="em-edit-footer" type="text" class="adm-input text-xs" />
-              </div>
-            </div>
-
-            <div class="rounded-lg border border-rule/70 bg-paper-2/60 px-3 py-2 text-[11px] text-muted leading-relaxed">
-              <strong class="text-ink">💡 Biến tự động điền khi gửi:</strong>
-              <code class="mx-1 text-accent">&#123;name&#125;</code>
-              <code class="mx-1 text-accent">&#123;code&#125;</code>
-              <code class="mx-1 text-accent">&#123;validUntil&#125;</code>
-              <code class="mx-1 text-accent">&#123;claimMonths&#125;</code>
-              <code class="mx-1 text-accent">&#123;storeAddress&#125;</code>
-              <code class="mx-1 text-accent">&#123;zalo&#125;</code>
-              <code class="mx-1 text-accent">&#123;website&#125;</code>
-              <code class="mx-1 text-accent">&#123;companyEmail&#125;</code>
-              <span class="text-emerald-300">(Khảo sát: <code>&#123;campaignName&#125;</code> <code>&#123;giftValidityText&#125;</code> <code>&#123;replyMessage&#125;</code>)</span>
-              <span class="text-amber-300">(Trúng giải: <code>&#123;rank&#125;</code> <code>&#123;prize&#125;</code> <code>&#123;drawDate&#125;</code> <code>&#123;deadline&#125;</code>)</span>
-              <span class="text-purple-300">(Sinh nhật: <code>&#123;dob&#125;</code> <code>&#123;birthMonth&#125;</code>)</span>
-              {SHOW_ORDER_ENTRY && (
-                <span class="text-sky-300">(Đặt cọc đơn: <code>&#123;orderId&#125;</code> <code>&#123;totalAmount&#125;</code> <code>&#123;depositAmount&#125;</code> <code>&#123;remainingAmount&#125;</code> <code>&#123;dueDate&#125;</code>)</span>
-              )}
-            </div>
           </div>
 
           <!-- 4B. Anti-Spam Email Delivery (3-Tier: Resend + Brevo Fallback + Gmail, Cloudflare DNS Checker) -->
@@ -4704,100 +4625,164 @@ const catalogItems = sortGalleryNewestFirst(
       </div>
     </div>
 
-    <!-- Full-Screen Customer Email Editor + Image Attachment (Cloudflare/Drive/Cloudinary) + Live Preview Modal (Portaled to document.body at z-[200]) -->
+    <!-- Full-Screen Customer Email Studio Modal (Portaled to document.body at z-[200], controlled by utils/email-studio.ts) -->
     <div
       id="email-preview-modal"
-      class="fixed inset-0 z-[200] hidden h-[100dvh] w-screen max-w-none flex-col bg-paper text-ink"
+      class="fixed inset-0 z-[200] hidden h-[100dvh] w-screen max-w-none flex-col overflow-hidden bg-paper text-ink"
       role="dialog"
       aria-modal="true"
-      aria-label="Cửa sổ chỉnh sửa nội dung và gắn ảnh Email"
+      aria-label="Khung sửa chữ và ảnh Email"
     >
-      <!-- Top Full-Width Header Toolbar -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-2 px-3 py-2.5 sm:px-6">
-        <div class="min-w-0 flex-1">
-          <p id="em-modal-kind" class="text-xs font-bold uppercase tracking-wider text-accent">
-            ✏️ Cửa sổ Chỉnh&nbsp;sửa Nội&nbsp;dung &amp; Gắn&nbsp;ảnh Email (Toàn màn&nbsp;hình)
-          </p>
-          <p id="em-modal-subject" class="truncate text-xs font-medium text-muted"></p>
+      <!-- Top Sticky Toolbar: Row 1 always keeps Title + Save + Close visible even at 360px -->
+      <div class="shrink-0 border-b border-rule bg-paper-2 px-3 py-2 sm:px-5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <p id="em-modal-kind" class="truncate text-xs font-bold text-ink sm:text-sm">
+              ✏️ Sửa chữ &amp; ảnh Email
+            </p>
+            <span
+              id="em-modal-dirty-badge"
+              class="hidden shrink-0 items-center rounded-full border border-amber-500/60 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-300 light:text-amber-800"
+            >
+              ● Chưa lưu
+            </span>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button
+              id="em-modal-save-btn"
+              type="button"
+              class="cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-paper shadow-sm hover:opacity-90 sm:px-4"
+            >
+              💾 Lưu
+            </button>
+            <button
+              id="em-modal-close"
+              type="button"
+              aria-label="Đóng khung sửa Email"
+              class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-rule bg-paper text-muted hover:border-accent hover:text-ink"
+            >
+              ✕
+            </button>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <input
-            id="em-modal-test-to"
-            type="email"
-            value={SITE_CONFIG.email}
-            placeholder="Email test..."
-            class="w-44 sm:w-52 rounded-full border border-rule bg-paper px-3 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-          />
-          <button
-            id="em-modal-test-btn"
-            type="button"
-            class="cursor-pointer rounded-full border border-emerald-400/60 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/30"
-          >
-            📧 Gửi thử
-          </button>
-          <button
-            id="em-modal-save-btn"
-            type="button"
-            class="cursor-pointer rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-paper shadow-sm hover:opacity-90"
-          >
-            💾 Lưu Email &amp; Ảnh ngay
-          </button>
-          <button
-            id="em-modal-close"
-            type="button"
-            aria-label="Đóng cửa sổ sửa Email"
-            class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-rule bg-paper text-muted hover:border-accent hover:text-ink"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
 
-      <!-- 5-Template Full-Width Tab Switcher -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rule/80 bg-paper px-3 py-2 sm:px-6">
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <button type="button" data-em-modal-tab="regVi" class="adm-tab-btn is-active cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">1. Đăng ký Bốc thăm (VI)</button>
-          <button type="button" data-em-modal-tab="regEn" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">2. Lucky Draw (EN)</button>
-          <button type="button" data-em-modal-tab="winVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">3. 🏆 Trúng thưởng (VI)</button>
-          <button type="button" data-em-modal-tab="surveyVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">4. 🎁 Khảo sát &amp; Quà tặng (VI)</button>
-          <button type="button" data-em-modal-tab="birthdayVi" class="adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">5. 🎂 Sinh nhật Khách hàng (VI)</button>
-          <button type="button" data-em-modal-tab="orderDepositVi" hidden={!SHOW_ORDER_ENTRY} class:list={['adm-tab-btn cursor-pointer rounded-lg border border-rule/70 px-3 py-1.5 font-semibold', !SHOW_ORDER_ENTRY && 'hidden']}>6. 📦 Đặt cọc Đơn hàng (VI)</button>
-        </div>
-        <span class="text-[11px] text-muted">
-          💡 Hỗ trợ gắn link ảnh đã tải lên <strong class="text-ink">Cloudflare R2</strong>, <strong class="text-ink">Google Drive</strong>, <strong class="text-ink">Cloudinary</strong>
-        </span>
-      </div>
-
-      <!-- 2-Column Split Full-Screen Workspace: Left Editor + Images | Right Live Gmail Preview -->
-      <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
-        <!-- Left Panel: Content & Image Attachment -->
-        <div class="flex flex-col gap-3 border-b border-rule bg-paper p-4 sm:p-5 lg:col-span-6 lg:overflow-y-auto lg:border-b-0 lg:border-r">
-          <div>
-            <label for="em-m-subject" class="adm-label">Tiêu đề Email (Subject)</label>
-            <input id="em-m-subject" type="text" class="adm-input text-xs font-semibold sm:text-sm" />
+        <!-- Row 2: Mobile Edit/Preview switcher + Reset + Test send -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex shrink-0 rounded-full border border-rule bg-paper p-0.5 text-xs lg:hidden">
+            <button type="button" data-em-mobile-pane="edit" class="adm-tab-btn is-active cursor-pointer rounded-full px-3 py-1 font-semibold">
+              ✏️ Sửa
+            </button>
+            <button type="button" data-em-mobile-pane="preview" class="adm-tab-btn cursor-pointer rounded-full px-3 py-1 font-semibold">
+              👁️ Xem trước
+            </button>
           </div>
 
-          <!-- Image Attachment Box (Cloudflare / Google Drive / Cloudinary) -->
-          <div class="rounded-xl border border-accent/40 bg-paper-2/70 p-3 space-y-2.5">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
+            <button
+              id="em-modal-reset-btn"
+              type="button"
+              class="shrink-0 cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink"
+            >
+              ↺ Về chữ mẫu chuẩn
+            </button>
+            <input
+              id="em-modal-test-to"
+              type="email"
+              value={SITE_CONFIG.email}
+              placeholder="Email nhận thư thử..."
+              class="min-w-0 w-36 flex-1 rounded-full border border-rule bg-paper px-2.5 py-1 font-mono text-xs text-ink focus:border-accent focus:outline-none sm:w-48 sm:flex-none"
+            />
+            <button
+              id="em-modal-test-btn"
+              type="button"
+              class="shrink-0 cursor-pointer rounded-full border border-emerald-500/55 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300 light:text-emerald-800 hover:bg-emerald-500/25"
+            >
+              📧 Gửi thử
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Single-Row Horizontally Scrollable Template Tab Strip (no horizontal page overflow at 360px) -->
+      <div class="shrink-0 border-b border-rule/80 bg-paper px-3 py-2 sm:px-5">
+        <div class="flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs">
+          <button type="button" data-em-modal-tab="regVi" class="adm-tab-btn is-active shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">1. Đăng ký (VI)<span data-em-tab-dot class="ml-1 hidden h-1.5 w-1.5 rounded-full bg-amber-400"></span></button>
+          <button type="button" data-em-modal-tab="regEn" class="adm-tab-btn shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">2. Đăng ký (EN)<span data-em-tab-dot class="ml-1 hidden h-1.5 w-1.5 rounded-full bg-amber-400"></span></button>
+          <button type="button" data-em-modal-tab="winVi" class="adm-tab-btn shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">3. 🏆 Trúng thưởng<span data-em-tab-dot class="ml-1 hidden h-1.5 w-1.5 rounded-full bg-amber-400"></span></button>
+          <button type="button" data-em-modal-tab="surveyVi" class="adm-tab-btn shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">4. 🎁 Khảo sát<span data-em-tab-dot class="ml-1 hidden h-1.5 w-1.5 rounded-full bg-amber-400"></span></button>
+          <button type="button" data-em-modal-tab="birthdayVi" class="adm-tab-btn shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-rule/70 px-3 py-1.5 font-semibold">5. 🎂 Sinh nhật<span data-em-tab-dot class="ml-1 hidden h-1.5 w-1.5 rounded-full bg-amber-400"></span></button>
+          <button type="button" data-em-modal-tab="orderDepositVi" hidden={!SHOW_ORDER_ENTRY} class:list={['adm-tab-btn shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-rule/70 px-3 py-1.5 font-semibold', !SHOW_ORDER_ENTRY && 'hidden']}>6. 📦 Đặt cọc đơn<span data-em-tab-dot class="ml-1 hidden h-1.5 w-1.5 rounded-full bg-amber-400"></span></button>
+        </div>
+      </div>
+
+      <!-- 2-Column Split Workspace (Mobile switches Edit/Preview; lg+ shows both side by side) -->
+      <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12">
+        <!-- Left Column: Editor Fields + Images -->
+        <div id="em-pane-edit" class="min-h-0 min-w-0 overflow-y-auto bg-paper p-3 space-y-6 sm:p-5 lg:col-span-6 lg:border-r lg:border-rule">
+          <!-- Survey Campaign Selector (shown only for surveyVi) -->
+          <div id="em-m-campaign-bar" class="hidden adm-strip adm-bar-indigo space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label for="em-m-images" class="text-xs font-bold text-accent">
-                🖼️ Gắn Link Ảnh vào Email (Cloudflare R2 / Google Drive / Cloudinary)
+              <label for="em-m-campaign-select" class="text-xs font-bold text-ink">
+                📣 Đang sửa thư của chiến dịch
               </label>
-              <button
-                id="em-m-picker-toggle"
-                type="button"
-                class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent"
-              >
-                📂 Chọn nhanh ảnh có sẵn trên kho ITSME
-              </button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="em-m-campaign-status" class="inline-flex items-center rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                  Chưa sửa riêng, đang dùng mẫu chung
+                </span>
+                <button
+                  id="em-m-use-global-btn"
+                  type="button"
+                  class="hidden cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-accent hover:text-accent"
+                >
+                  ↺ Dùng lại mẫu chung
+                </button>
+              </div>
+            </div>
+            <select id="em-m-campaign-select" class="adm-input text-xs font-medium"></select>
+          </div>
+
+          <!-- Formatting & Auto-Fill Placeholders Helper -->
+          <div class="rounded-xl border border-rule bg-paper-2/75 p-3 space-y-2">
+            <p id="em-m-bold-hint" class="text-[11.5px] font-medium text-ink">
+              💡 Chữ nằm giữa hai dấu <strong>**</strong> sẽ in đậm (ví dụ: <code>**ITSME**</code>).
+            </p>
+            <p class="text-[11px] font-semibold text-muted">
+              ✨ Chỗ tự điền (bấm để chèn vào đúng vị trí đang gõ):
+            </p>
+            <div id="em-m-tokens-list" class="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"></div>
+          </div>
+
+          <!-- Dynamic Field Groups Rendered from EMAIL_FIELDS -->
+          <div id="em-m-fields" class="space-y-7"></div>
+
+          <!-- Image Attachment Box -->
+          <div class="adm-sub adm-bar-cyan space-y-2.5">
+            <div class="adm-sec-bar">
+              <h3 class="adm-sec-bar-title">🖼️ Ảnh đính kèm trong thư</h3>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-em-reset-field="imageUrl"
+                  class="hidden cursor-pointer rounded-full border border-rule bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-muted hover:border-accent hover:text-accent"
+                >
+                  ↺ chữ gốc
+                </button>
+                <button
+                  id="em-m-picker-toggle"
+                  type="button"
+                  class="cursor-pointer rounded-full border border-rule bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent"
+                >
+                  📂 Chọn ảnh có sẵn trên kho ITSME
+                </button>
+              </div>
             </div>
 
             <div class="flex gap-1.5">
               <input
                 id="em-m-quick-url"
                 type="url"
-                class="adm-input py-1.5 font-mono text-xs"
-                placeholder="Dán 1 link ảnh (img.itsme.style / drive.google.com/file/d/... / res.cloudinary.com/...) rồi bấm + Thêm"
+                class="adm-input min-w-0 flex-1 py-1.5 font-mono text-xs"
+                placeholder="Dán 1 đường dẫn ảnh rồi bấm + Thêm ảnh"
               />
               <button
                 id="em-m-quick-add"
@@ -4812,70 +4797,66 @@ const catalogItems = sortGalleryNewestFirst(
               id="em-m-images"
               rows="2"
               class="adm-input font-mono text-[11.5px] leading-relaxed"
-              placeholder="Mỗi dòng 1 link ảnh (tối đa 6 ảnh). Link Google Drive chia sẻ công khai sẽ tự chuyển sang link ảnh trực tiếp hiển thị nét trong Gmail!"
+              placeholder="Mỗi dòng 1 đường dẫn ảnh (tối đa 6 ảnh)."
             ></textarea>
 
-            <!-- Mini Catalog Image Picker (R2 / Cloudinary / Drive) -->
+            <!-- Mini Catalog Image Picker -->
             <div id="em-m-picker-panel" class="hidden rounded-xl border border-rule bg-paper p-2.5 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <input
                   id="em-m-picker-search"
                   type="search"
-                  class="adm-input py-1 text-xs"
-                  placeholder="Tìm mã thiết kế hoặc tên mẫu trong kho ITSME..."
+                  class="adm-input min-w-0 flex-1 py-1 text-xs"
+                  placeholder="Tìm mã áo hoặc tên mẫu..."
                 />
                 <span class="shrink-0 text-[10.5px] text-muted">Bấm vào ảnh để gắn</span>
               </div>
-              <div id="em-m-picker-grid" class="grid max-h-44 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6"></div>
+              <div id="em-m-picker-grid" class="grid max-h-44 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5"></div>
             </div>
 
-            <!-- Attached Images Live Status & Thumbnails -->
+            <!-- Attached Images Thumbnails -->
             <div id="em-m-images-thumbs" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div>
-            <p class="text-[10.5px] text-muted leading-snug">
-              📌 <strong>Mẹo cho ảnh Google Drive:</strong> Chuột phải ảnh trên Drive → <em>Chia sẻ</em> → chọn <em>Bất kỳ ai có đường liên kết đều xem được</em> → copy link dán vào đây, hệ thống tự chuyển sang link ảnh trực tiếp!
+            <p class="text-[10.5px] leading-snug text-muted">
+              📌 Nếu dùng ảnh từ Google Drive: mở quyền chia sẻ <em>Bất kỳ ai có đường liên kết đều xem được</em> rồi dán link vào đây.
             </p>
-          </div>
-
-          <div>
-            <label for="em-m-intro" class="adm-label">Lời mở đầu (mỗi lần Enter xuống dòng thành 1 đoạn rõ ràng)</label>
-            <textarea id="em-m-intro" rows="3" class="adm-input text-xs leading-relaxed sm:text-sm"></textarea>
-          </div>
-
-          <div>
-            <label id="em-m-rules-label" for="em-m-rules" class="adm-label">Nội dung quyền lợi / hướng dẫn (mỗi dòng thành 1 gạch đầu dòng)</label>
-            <textarea id="em-m-rules" rows="4" class="adm-input text-xs leading-relaxed sm:text-sm"></textarea>
-          </div>
-
-          <div>
-            <label for="em-m-footer" class="adm-label">Chữ ký chân trang Email (Footer)</label>
-            <input id="em-m-footer" type="text" class="adm-input text-xs sm:text-sm" />
-          </div>
-
-          <div id="em-m-vars-hint" class="rounded-lg border border-rule/70 bg-paper-2/60 px-3 py-2 text-[11px] leading-relaxed text-muted">
-            <strong class="text-ink">💡 Biến tự động:</strong>
-            <code class="mx-1 text-accent">&#123;name&#125;</code>
-            <code class="mx-1 text-accent">&#123;code&#125;</code>
-            <code class="mx-1 text-accent">&#123;storeAddress&#125;</code>
-            <code class="mx-1 text-accent">&#123;zalo&#125;</code>
-            <code class="mx-1 text-accent">&#123;website&#125;</code>
-            <code class="mx-1 text-accent">&#123;companyEmail&#125;</code>
-            <code class="mx-1 text-purple-300">&#123;dob&#125;</code>
-            <code class="mx-1 text-purple-300">&#123;birthMonth&#125;</code>
-            <code class="mx-1 text-emerald-300">&#123;campaignName&#125;</code>
-            <code class="mx-1 text-emerald-300">&#123;giftValidityText&#125;</code>
-            <code class="mx-1 text-amber-300">&#123;rank&#125;</code>
-            <code class="mx-1 text-amber-300">&#123;prize&#125;</code>
-            <code class="mx-1 text-amber-300">&#123;deadline&#125;</code>
           </div>
         </div>
 
-        <!-- Right Panel: Live Gmail-Style Rendered Preview -->
-        <div class="flex flex-col bg-slate-950/80 lg:col-span-6 lg:overflow-y-auto">
-          <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 bg-paper-2/95 px-4 py-2 text-[11px] text-muted backdrop-blur">
-            <span class="font-bold text-ink">👁️ Xem trước trực tiếp đúng giao diện Email khách nhận</span>
-            <span id="em-m-preview-meta" class="font-mono text-[10.5px] text-accent"></span>
+        <!-- Right Column: Isolated Sandboxed Iframe Preview -->
+        <div id="em-pane-preview" class="hidden min-h-0 min-w-0 flex-col overflow-hidden bg-paper-2/60 lg:col-span-6 lg:flex">
+          <div class="shrink-0 border-b border-rule bg-paper-2 px-3 py-2 sm:px-4 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="text-xs font-bold text-ink">👁️ Xem trước đúng như thư khách nhận</span>
+              <span id="em-m-preview-meta" class="truncate text-[10.5px] text-muted"></span>
+            </div>
+            <p id="em-modal-subject" class="truncate text-xs font-semibold text-accent"></p>
+
+            <!-- Survey Preview State Toggles -->
+            <div id="em-m-preview-toggles" class="hidden flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+              <div class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper p-0.5">
+                <span class="pl-2 pr-1 text-[10.5px] text-muted">Khách chọn:</span>
+                <button type="button" data-em-prev-answer="yes" class="adm-tab-btn is-active cursor-pointer rounded-full px-2 py-0.5 font-semibold">Có</button>
+                <button type="button" data-em-prev-answer="no" class="adm-tab-btn cursor-pointer rounded-full px-2 py-0.5 font-semibold">Không</button>
+              </div>
+              <div class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper p-0.5">
+                <button type="button" data-em-prev-returning="0" class="adm-tab-btn is-active cursor-pointer rounded-full px-2 py-0.5 font-semibold">Khách mới</button>
+                <button type="button" data-em-prev-returning="1" class="adm-tab-btn cursor-pointer rounded-full px-2 py-0.5 font-semibold">Khách cũ</button>
+              </div>
+              <div class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper p-0.5">
+                <button type="button" data-em-prev-lucky="1" class="adm-tab-btn is-active cursor-pointer rounded-full px-2 py-0.5 font-semibold">Có bốc thăm</button>
+                <button type="button" data-em-prev-lucky="0" class="adm-tab-btn cursor-pointer rounded-full px-2 py-0.5 font-semibold">Không bốc thăm</button>
+              </div>
+            </div>
           </div>
-          <div id="em-modal-body" class="flex-1 p-3 sm:p-5"></div>
+
+          <div class="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
+            <iframe
+              id="em-preview-iframe"
+              sandbox="allow-same-origin"
+              title="Xem trước thư gửi khách"
+              class="block w-full min-h-[360px] rounded-xl border border-rule bg-white"
+            ></iframe>
+          </div>
         </div>
       </div>
     </div>
@@ -4929,7 +4910,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { DEFAULT_STORAGE_CONFIG, DEFAULT_WEBSITE_COPY } from '../config/site';
   import type { WebsiteDisplayCopyConfig } from '../config/site';
   import { findStyleMeta } from '../data/styles';
-  import { STORE_ZALO_PHONE, withCurrentStoreZalo } from '../utils/store-contact.mjs';
+  import { withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import {
     clearAdminBgTicket,
     createAdminBgQueueController,
@@ -4966,12 +4947,9 @@ const catalogItems = sortGalleryNewestFirst(
   import { isSubPicCode, listSubPics, parseExplicitSubPicName, parseSubPicName, shirtCodeOfFolder, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { clearMasked, guardMaskedInput, maskedValue } from '../utils/masked-input';
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../utils/pw-field';
-  import { computeVoucherValidity } from '../utils/survey-schedule';
-  import {
-    checkDomainEmailDns,
-    parseEmailImageUrls,
-    renderEmailImagesPreviewHtml,
-  } from '../utils/email-media';
+  import { checkDomainEmailDns } from '../utils/email-media';
+  import type { EmailKind } from '../utils/email-copy';
+  import { mountEmailStudio } from '../utils/email-studio';
   import {
     ALL_STORAGE_PROVIDERS,
     buildStorageCandidates,
@@ -5015,10 +4993,6 @@ const catalogItems = sortGalleryNewestFirst(
     const edgeConfigUrl = app.dataset.edgeConfigUrl || 'https://img.itsme.style/config/site-config.json';
     const siteCacheKey = app.dataset.cacheKey || 'itsme-site-config-v6';
     const defaultCompanyEmail = app.dataset.companyEmail || 'itsmestyle102@gmail.com';
-    let defaultEmailTemplates: Record<string, { subject: string; intro: string; rulesOrGuide: string; footer: string; imageUrl?: string }> = {};
-    try {
-      defaultEmailTemplates = JSON.parse(app.dataset.defaultEmailTemplates || '{}');
-    } catch {}
     const loginScreen = document.getElementById('admin-login-screen')!;
     const dashboard = document.getElementById('admin-dashboard')!;
     const loginForm = document.getElementById('admin-login-form') as HTMLFormElement;
@@ -5521,6 +5495,7 @@ const catalogItems = sortGalleryNewestFirst(
       stopPcAutoPoll();
       kolPanel.reset();
       missedSearchPanel.reset();
+      emailStudio.reset();
       marketingFormReady = false;
       pendingSynonymKeywords = [];
       dashboard.classList.add('hidden');
@@ -7760,7 +7735,7 @@ const catalogItems = sortGalleryNewestFirst(
         else surveyMgr()?.forgetOrder?.(orderId);
       },
       onOpenEmailTemplate() {
-        openEmailPreviewModal('orderDepositVi');
+        emailStudio.open('orderDepositVi');
       },
       onStale: () => refreshStateFromServer(true),
     });
@@ -8316,6 +8291,7 @@ const catalogItems = sortGalleryNewestFirst(
         clearPublicSiteCaches();
         renderOverview();
         renderCustomers();
+        emailStudio.syncState();
         publishEdgeConfig(true);
       }
     });
@@ -8325,687 +8301,45 @@ const catalogItems = sortGalleryNewestFirst(
       publishEdgeConfig(true);
     });
 
-    type EmailTplKey = 'regVi' | 'regEn' | 'winVi' | 'surveyVi' | 'birthdayVi' | 'orderDepositVi';
-    type EmailTplRecord = { subject: string; intro: string; rulesOrGuide: string; footer: string; imageUrl: string };
-    const ALL_EMAIL_KEYS: EmailTplKey[] = ['regVi', 'regEn', 'winVi', 'surveyVi', 'birthdayVi', 'orderDepositVi'];
-    const makeEmptyTpl = (src?: any): EmailTplRecord => ({
-      subject: String(src?.subject || ''),
-      intro: String(src?.intro || ''),
-      rulesOrGuide: String(src?.rulesOrGuide || ''),
-      footer: String(src?.footer || ''),
-      imageUrl: String(src?.imageUrl || ''),
-    });
-
-    let workingEmailTemplates: Record<EmailTplKey, EmailTplRecord> = {
-      regVi: makeEmptyTpl(defaultEmailTemplates.regVi),
-      regEn: makeEmptyTpl(defaultEmailTemplates.regEn),
-      winVi: makeEmptyTpl(defaultEmailTemplates.winVi),
-      surveyVi: makeEmptyTpl(defaultEmailTemplates.surveyVi),
-      birthdayVi: makeEmptyTpl(defaultEmailTemplates.birthdayVi),
-      orderDepositVi: makeEmptyTpl(defaultEmailTemplates.orderDepositVi),
-    };
-    let activeEmailTab: EmailTplKey = 'regVi';
-
-    // Portal full-screen Email Editor modal directly to document.body (z-[200]) so top nav / announcement bar NEVER overlaps it!
-    const emailModalEl = document.getElementById('email-preview-modal');
-    if (emailModalEl && emailModalEl.parentElement !== document.body) {
-      document.body.appendChild(emailModalEl);
-      const cleanupEmailModal = () => {
-        if (emailModalEl.parentElement === document.body) emailModalEl.remove();
-        document.removeEventListener('astro:before-swap', cleanupEmailModal);
+    function readEmailDeliveryInputs() {
+      return {
+        customFromEmail: ((document.getElementById('em-custom-from') as HTMLInputElement | null)?.value || '').trim(),
+        resendApiKey: maskedValue(document.getElementById('em-resend-key') as HTMLInputElement | null),
+        brevoApiKey: maskedValue(document.getElementById('em-brevo-key') as HTMLInputElement | null),
+        useWorkerRelay: Boolean((document.getElementById('em-use-worker-relay') as HTMLInputElement | null)?.checked),
       };
-      document.addEventListener('astro:before-swap', cleanupEmailModal);
     }
 
-    function renderInlineImagePills(rawImages: string) {
-      const wrap = document.getElementById('em-edit-images-pills');
-      if (!wrap) return;
-      const imgs = parseEmailImageUrls(rawImages);
-      if (!imgs.length) {
-        wrap.innerHTML = '<span class="text-[10.5px] text-muted">Chưa gắn ảnh — có thể dán link Cloudflare R2, Google Drive hoặc Cloudinary.</span>';
-        return;
-      }
-      wrap.innerHTML = imgs
-        .map((im, i) => {
-          const badgeColor =
-            im.provider === 'r2'
-              ? 'border-amber-400/50 bg-amber-400/12 text-amber-300'
-              : im.provider === 'gdrive'
-                ? 'border-emerald-400/50 bg-emerald-500/12 text-emerald-300'
-                : im.provider === 'cloudinary'
-                  ? 'border-sky-400/50 bg-sky-500/12 text-sky-300'
-                  : 'border-rule bg-paper-2 text-muted';
-          return `<span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium ${badgeColor}">🖼️ Ảnh #${i + 1}: ${esc(im.providerLabel)}</span>`;
-        })
-        .join('');
-    }
-
-    function flushActiveEmailInputsToState() {
-      const sub = document.getElementById('em-edit-subject') as HTMLInputElement | null;
-      const intro = document.getElementById('em-edit-intro') as HTMLTextAreaElement | null;
-      const rules = document.getElementById('em-edit-rules') as HTMLTextAreaElement | null;
-      const footer = document.getElementById('em-edit-footer') as HTMLInputElement | null;
-      const imgs = document.getElementById('em-edit-images') as HTMLTextAreaElement | null;
-      if (!sub || !intro || !rules || !footer) return;
-      workingEmailTemplates[activeEmailTab] = {
-        subject: sub.value,
-        intro: intro.value,
-        rulesOrGuide: rules.value,
-        footer: footer.value,
-        imageUrl: imgs ? imgs.value : workingEmailTemplates[activeEmailTab]?.imageUrl || '',
-      };
-      renderInlineImagePills(workingEmailTemplates[activeEmailTab].imageUrl);
-      renderEmailSummaryTable();
-    }
-
-    function renderEmailSummaryTable() {
-      ALL_EMAIL_KEYS.forEach((k) => {
-        const td = document.getElementById(`em-sum-${k}`);
-        if (td) td.textContent = workingEmailTemplates[k]?.subject || '--';
-        const imgBadge = document.getElementById(`em-img-badge-${k}`);
-        if (imgBadge) {
-          const imgs = parseEmailImageUrls(workingEmailTemplates[k]?.imageUrl || '');
-          if (imgs.length > 0) {
-            const sources = Array.from(new Set(imgs.map((x) => x.provider === 'r2' ? 'Cloudflare' : x.provider === 'gdrive' ? 'Google Drive' : x.provider === 'cloudinary' ? 'Cloudinary' : 'HTTPS'))).join(', ');
-            imgBadge.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">🖼️ Đính kèm ${imgs.length} ảnh (${esc(sources)})</span>`;
-          } else {
-            imgBadge.innerHTML = '<span class="text-[10px] text-muted/80">Chưa gắn ảnh</span>';
-          }
-        }
-      });
-      const replyEl = document.getElementById('em-replyto-display');
-      const emailInput = document.getElementById('lk-company-email') as HTMLInputElement | null;
-      if (replyEl) replyEl.textContent = (emailInput?.value || state?.lucky?.companyEmail || defaultCompanyEmail).trim();
-    }
-
-    function loadEmailTabIntoInputs(tab: EmailTplKey) {
-      activeEmailTab = tab;
-      document.querySelectorAll<HTMLButtonElement>('[data-em-tab]').forEach((b) => {
-        b.classList.toggle('is-active', b.dataset.emTab === tab);
-      });
-      const cur = workingEmailTemplates[tab] || makeEmptyTpl();
-      const sub = document.getElementById('em-edit-subject') as HTMLInputElement | null;
-      const intro = document.getElementById('em-edit-intro') as HTMLTextAreaElement | null;
-      const rules = document.getElementById('em-edit-rules') as HTMLTextAreaElement | null;
-      const footer = document.getElementById('em-edit-footer') as HTMLInputElement | null;
-      const imgs = document.getElementById('em-edit-images') as HTMLTextAreaElement | null;
-      const rulesLbl = document.getElementById('em-edit-rules-label');
-      if (sub) sub.value = cur.subject || '';
-      if (intro) intro.value = cur.intro || '';
-      if (rules) rules.value = cur.rulesOrGuide || '';
-      if (footer) footer.value = cur.footer || '';
-      if (imgs) imgs.value = cur.imageUrl || '';
-      renderInlineImagePills(cur.imageUrl || '');
-      if (rulesLbl) {
-        rulesLbl.textContent =
-          tab === 'winVi'
-            ? 'Hướng dẫn nhận thưởng (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)'
-            : tab === 'birthdayVi'
-              ? 'Quà tặng & hướng dẫn nhận ưu đãi tháng sinh nhật (mỗi dòng 1 gạch đầu dòng)'
-              : tab === 'orderDepositVi'
-                ? 'Lưu ý thanh toán số tiền còn lại & nhận hàng (mỗi dòng 1 gạch đầu dòng)'
-                : 'Nội dung thể lệ & lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)';
-      }
-      renderEmailSummaryTable();
-    }
-
-    function renderModalImageThumbs(rawImages: string) {
-      const wrap = document.getElementById('em-m-images-thumbs');
-      if (!wrap) return;
-      const imgs = parseEmailImageUrls(rawImages);
-      if (!imgs.length) {
-        wrap.innerHTML = '';
-        return;
-      }
-      wrap.innerHTML = imgs
-        .map((im, idx) => `
-          <div class="flex items-center gap-2 rounded-lg border border-rule bg-paper p-1.5">
-            <img src="${esc(im.embedUrl)}" alt="Ảnh #${idx + 1}" class="h-12 w-12 shrink-0 rounded-md border border-rule object-cover bg-paper-2" onerror="this.style.opacity='0.3';this.nextElementSibling?.querySelector('[data-img-err]')?.classList.remove('hidden')" />
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-[11px] font-semibold text-ink">Ảnh #${idx + 1} • ${esc(im.providerLabel)}</p>
-              <p class="truncate font-mono text-[10px] text-muted">${esc(im.rawUrl)}</p>
-              <p data-img-err class="hidden text-[10px] font-semibold text-red-400">⚠️ Không tải được — kiểm tra quyền chia sẻ công khai!</p>
-            </div>
-            <button type="button" data-em-m-del-img="${idx}" class="shrink-0 cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10.5px] font-semibold text-red-300 hover:bg-red-500/25" title="Gỡ ảnh này">✕</button>
-          </div>
-        `)
-        .join('');
-
-      wrap.querySelectorAll<HTMLButtonElement>('[data-em-m-del-img]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const removeIdx = Number(btn.dataset.emMDelImg);
-          const ta = document.getElementById('em-m-images') as HTMLTextAreaElement | null;
-          if (!ta) return;
-          const lines = ta.value
-            .replace(/\r\n/g, '\n')
-            .split('\n')
-            .map((l) => l.trim())
-            .filter(Boolean);
-          lines.splice(removeIdx, 1);
-          ta.value = lines.join('\n');
-          syncModalInputsToStateAndPreview();
-        });
-      });
-    }
-
-    function renderEmailLivePreview(kind: EmailTplKey) {
-      const tpl = workingEmailTemplates[kind];
-      const kindEl = document.getElementById('em-modal-kind');
-      const subEl = document.getElementById('em-modal-subject');
-      const metaEl = document.getElementById('em-m-preview-meta');
-      const bodyEl = document.getElementById('em-modal-body');
-      if (!tpl || !bodyEl) return;
-
-      const p1 = (document.getElementById(kind === 'regEn' ? 'lk-p1-en' : 'lk-p1-vi') as HTMLInputElement)?.value || '1 chuyến du lịch 10.000.000đ';
-      const p2 = (document.getElementById(kind === 'regEn' ? 'lk-p2-en' : 'lk-p2-vi') as HTMLInputElement)?.value || '3.000.000đ tiền mặt';
-      const p3 = (document.getElementById(kind === 'regEn' ? 'lk-p3-en' : 'lk-p3-vi') as HTMLInputElement)?.value || '500.000đ tiền mặt';
-      const claimMonths = (document.getElementById('lk-claim-months') as HTMLInputElement)?.value || '3';
-      const validYears = (document.getElementById('lk-valid-years') as HTMLInputElement)?.value || '1';
-      const storeAddress = (document.getElementById('lk-store-address') as HTMLInputElement)?.value || 'Cửa hàng ITSME — 80 Bà Triệu, TP. Huế';
-      const companyEmail = (document.getElementById('lk-company-email') as HTMLInputElement)?.value || defaultCompanyEmail;
-      const customFrom = ((document.getElementById('em-custom-from') as HTMLInputElement)?.value || '').trim();
-
-      const now = new Date();
-      const mNum = now.getMonth() + 1;
-      const bMonthLabel = `Tháng ${mNum < 10 ? `0${mNum}` : mNum}`;
-      const giftValidityInfo = computeVoucherValidity(state?.survey?.config);
-      const vars: Record<string, string> = {
-        name: kind === 'regEn' ? 'Alex Nguyen' : 'Nguyễn Minh Anh',
-        code: 'ITSME-886699',
-        phone: STORE_ZALO_PHONE,
-        phoneLast4: '4902',
-        dob: now.toLocaleDateString('vi-VN'),
-        birthMonth: bMonthLabel,
-        campaignName: state?.survey?.config?.campaignName || 'Chiến dịch Khai trương 230K',
-        giftValidUntil: giftValidityInfo.validUntilDisplay,
-        giftValidityText: giftValidityInfo.summaryVi,
-        voucherValidUntil: giftValidityInfo.validUntilDisplay,
-        voucherValidityText: giftValidityInfo.summaryVi,
-        replyMessage: 'Itsme đã chuẩn bị cho bạn 2 món quà bí mật trị giá 230k. Hãy đến ngay 80 Bà Triệu để nhận hoàn toàn miễn phí!',
-        validUntil: '22/12/2027',
-        validYears,
-        claimMonths,
-        prize1: p1,
-        prize2: p2,
-        prize3: p3,
-        rank: 'GIẢI NHẤT',
-        prize: p1,
-        drawDate: now.toLocaleDateString('vi-VN'),
-        deadline: '22/03/2027',
-        orderId: 'DH-261227-001',
-        orderDate: now.toLocaleDateString('vi-VN'),
-        dueDate: now.toLocaleDateString('vi-VN'),
-        status: 'Đã đặt cọc',
-        itemsSummary: 'ITSME-051 - Áo thun DTG (Màu: Đen • Size: L • SL: 1 • 250.000đ); ITSME-012 (Màu: Trắng • Size: M • SL: 1 • 250.000đ)',
-        totalAmount: '500.000đ',
-        depositAmount: '200.000đ',
-        remainingAmount: '300.000đ',
-        depositMethod: 'Chuyển khoản ngân hàng',
-        depositNote: 'Đã nhận cọc 200.000đ — Hẹn lấy tại 80 Bà Triệu',
-        address: storeAddress,
-        storeAddress,
-        zalo: withCurrentStoreZalo(state?.marketing?.contact?.zaloPhone) || STORE_ZALO_PHONE,
-        website: 'https://itsme.style',
-        companyEmail,
-      };
-      const fill = (s: string) => {
-        let out = String(s || '');
-        for (const [k, v] of Object.entries(vars)) {
-          out = out.replace(new RegExp(`\\{${k}\\}`, 'gi'), v);
-        }
-        return out;
-      };
-      const paras = (txt: string) =>
-        fill(txt)
-          .split(/\n+/)
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .map((l) => `<p style="font-size:14px;line-height:1.65;color:#334155;margin:0 0 8px;">${esc(l)}</p>`)
-          .join('');
-      const bullets = (txt: string) =>
-        fill(txt)
-          .split(/\n+/)
-          .map((l) => l.trim().replace(/^[•\-*]\s*/, ''))
-          .filter(Boolean)
-          .map((l) => `<div style="margin:0 0 6px;color:#334155;">• ${esc(l)}</div>`)
-          .join('');
-
-      const imagesHtml = renderEmailImagesPreviewHtml(tpl.imageUrl || '', vars.website);
-      const renderedSubject = fill(tpl.subject);
-      if (kindEl) {
-        kindEl.textContent =
-          kind === 'winVi'
-            ? '🏆 CHỈNH SỬA & XEM TRƯỚC — EMAIL TRÚNG THƯỞNG (VI)'
-            : kind === 'regEn'
-              ? '📧 EDIT & PREVIEW — REGISTRATION CONFIRMATION (EN)'
-              : kind === 'surveyVi'
-                ? '🎁 CHỈNH SỬA & XEM TRƯỚC — EMAIL KHẢO SÁT & QUÀ TẶNG (VI)'
-                : kind === 'birthdayVi'
-                  ? '🎂 CHỈNH SỬA & XEM TRƯỚC — EMAIL CHÚC MỪNG SINH NHẬT KHÁCH HÀNG (VI)'
-                  : kind === 'orderDepositVi'
-                    ? '📦 CHỈNH SỬA & XEM TRƯỚC — EMAIL XÁC NHẬN ĐẶT CỌC ĐƠN HÀNG (VI)'
-                    : '📧 CHỈNH SỬA & XEM TRƯỚC — EMAIL ĐĂNG KÝ BỐC THĂM (VI)';
-      }
-      if (subEl) subEl.textContent = `Tiêu đề: ${renderedSubject}`;
-      if (metaEl) metaEl.textContent = `From: ${customFrom || companyEmail} • Reply-To: ${companyEmail}`;
-
-      if (kind === 'winVi') {
-        bodyEl.innerHTML = `
-          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
-            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #fde68a;border-radius:14px;padding:24px;">
-              <div style="border-bottom:2px solid #d97706;padding-bottom:12px;margin-bottom:14px;">
-                <div style="font-size:19px;font-weight:bold;color:#b45309;">Thông báo trúng thưởng — ITSME DTG Studio</div>
-                <div style="font-size:12px;color:#64748b;margin-top:3px;">ITSME — Nuông chiều mọi cá tính • Kỳ quay ${esc(vars.drawDate)}</div>
-              </div>
-              ${imagesHtml}
-              ${paras(tpl.intro)}
-              <div style="margin:16px 0;padding:18px;text-align:center;background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;">
-                <div style="font-size:12px;color:#b45309;font-weight:bold;letter-spacing:0.8px;">${esc(vars.rank)}</div>
-                <div style="font-size:18px;font-weight:bold;color:#0f172a;margin-top:6px;">${esc(vars.prize)}</div>
-                <div style="margin-top:10px;display:inline-block;padding:8px 18px;background:#ffffff;border:1.5px dashed #0284c7;border-radius:8px;font-family:monospace;font-size:20px;font-weight:bold;color:#0369a1;">${esc(vars.code)}</div>
-              </div>
-              <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:14px 16px;border-radius:10px;font-size:13px;line-height:1.7;">
-                <div style="font-weight:bold;color:#0369a1;margin-bottom:6px;">Hướng dẫn nhận giải:</div>
-                ${bullets(tpl.rulesOrGuide)}
-              </div>
-              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
-              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
-            </div>
-          </div>
-        `;
-      } else if (kind === 'orderDepositVi') {
-        bodyEl.innerHTML = `
-          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
-            <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #bae6fd;border-radius:14px;padding:24px;">
-              <div style="border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:14px;">
-                <div style="font-size:19px;font-weight:bold;color:#0369a1;">ITSME DTG Studio — Xác nhận đặt cọc đơn hàng</div>
-                <div style="font-size:12px;color:#64748b;margin-top:3px;">Mã đơn: <strong>${esc(vars.orderId)}</strong> • Mã KH: <strong>${esc(vars.code)}</strong> • ${esc(storeAddress)}</div>
-              </div>
-              ${imagesHtml}
-              ${paras(tpl.intro)}
-              <div style="margin:12px 0;padding:10px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;font-size:12.5px;color:#0c4a6e;line-height:1.6;">
-                <div><strong>Mã đơn hàng:</strong> <span style="font-family:monospace;font-weight:bold;">${esc(vars.orderId)}</span> | <strong>Mã KH:</strong> <span style="font-family:monospace;font-weight:bold;">${esc(vars.code)}</span></div>
-                <div><strong>Khách hàng:</strong> ${esc(vars.name)} • SĐT: ${esc(vars.phone)}</div>
-              </div>
-              <table style="width:100%;border-collapse:collapse;margin:12px 0;border:1px solid #cbd5e1;font-size:12.5px;">
-                <thead><tr style="background:#f1f5f9;border-bottom:1px solid #cbd5e1;">
-                  <th style="padding:7px;text-align:left;">Sản phẩm / Mã SP</th>
-                  <th style="padding:7px;text-align:left;">Màu &amp; Size</th>
-                  <th style="padding:7px;text-align:center;">SL</th>
-                  <th style="padding:7px;text-align:right;">Thành tiền</th>
-                </tr></thead>
-                <tbody>
-                  <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:7px;"><strong style="color:#0369a1;">ITSME-051</strong> — Áo thun DTG</td><td style="padding:7px;">Màu: Đen • Size: L</td><td style="padding:7px;text-align:center;">1</td><td style="padding:7px;text-align:right;font-weight:bold;">250.000đ</td></tr>
-                  <tr><td style="padding:7px;"><strong style="color:#0369a1;">ITSME-012</strong> — Áo thun Oversize</td><td style="padding:7px;">Màu: Trắng • Size: M</td><td style="padding:7px;text-align:center;">1</td><td style="padding:7px;text-align:right;font-weight:bold;">250.000đ</td></tr>
-                </tbody>
-              </table>
-              <div style="margin:14px 0;padding:14px 16px;background:#f8fafc;border:1.5px solid #0284c7;border-radius:12px;">
-                <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span>Tổng giá trị đơn hàng:</span><strong style="font-family:monospace;">${esc(vars.totalAmount)}</strong></div>
-                <div style="display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;color:#15803d;font-weight:bold;"><span>Số tiền đã đặt cọc:</span><strong style="font-family:monospace;">${esc(vars.depositAmount)}</strong></div>
-                <hr style="border:none;border-top:1px dashed #cbd5e1;margin:6px 0;"/>
-                <div style="display:flex;justify-content:space-between;font-size:15px;padding:4px 0;color:#b45309;font-weight:bold;"><span>Còn thanh toán khi nhận hàng:</span><strong style="font-family:monospace;font-size:18px;color:#d97706;">${esc(vars.remainingAmount)}</strong></div>
-              </div>
-              <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(tpl.rulesOrGuide)}</div>
-              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
-              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
-            </div>
-          </div>
-        `;
-      } else if (kind === 'birthdayVi') {
-        bodyEl.innerHTML = `
-          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
-            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e9d5ff;border-radius:14px;padding:24px;">
-              <div style="border-bottom:2px solid #9333ea;padding-bottom:12px;margin-bottom:14px;">
-                <div style="font-size:19px;font-weight:bold;color:#7e22ce;">Chúc mừng sinh nhật từ ITSME DTG Studio</div>
-                <div style="font-size:12px;color:#64748b;margin-top:3px;">Quà tặng đặc quyền ${esc(vars.birthMonth)} • ${esc(storeAddress)}</div>
-              </div>
-              ${imagesHtml}
-              ${paras(tpl.intro)}
-              <div style="margin:16px 0;padding:16px;text-align:center;background:#faf5ff;border:1.5px dashed #9333ea;border-radius:12px;">
-                <div style="font-size:11px;color:#6b21a8;text-transform:uppercase;letter-spacing:0.8px;font-weight:bold;">Mã khách hàng nhận quà tháng sinh nhật</div>
-                <div style="font-size:25px;font-weight:bold;letter-spacing:2.5px;color:#7e22ce;margin-top:4px;font-family:monospace;">${esc(vars.code)}</div>
-                <div style="font-size:12px;color:#475569;margin-top:6px;">Khi ghé cửa hàng, bạn chỉ cần báo <strong>Số điện thoại</strong>, <strong>Họ tên</strong> hoặc <strong>Mã KH ${esc(vars.code)}</strong>.</div>
-              </div>
-              <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(tpl.rulesOrGuide)}</div>
-              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
-              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
-            </div>
-          </div>
-        `;
-      } else if (kind === 'surveyVi') {
-        bodyEl.innerHTML = `
-          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
-            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;">
-              <div style="border-bottom:2px solid #d97706;padding-bottom:12px;margin-bottom:14px;">
-                <div style="font-size:19px;font-weight:bold;color:#0f172a;">ITSME DTG Studio</div>
-                <div style="font-size:12px;color:#64748b;margin-top:3px;">${esc(vars.campaignName)} • ${esc(storeAddress)}</div>
-              </div>
-              ${imagesHtml}
-              <p style="font-size:14px;margin:0 0 8px;color:#0f172a;">Chào <strong>${esc(vars.name)}</strong>,</p>
-              ${paras(tpl.intro)}
-              <div style="margin:16px 0;padding:16px;text-align:center;background:#fffbeb;border:1.5px dashed #d97706;border-radius:12px;">
-                <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;">Mã khách hàng duy nhất (Quà tặng • Bốc thăm • Tích lũy nhiều năm)</div>
-                <div style="font-size:25px;font-weight:bold;letter-spacing:2.5px;color:#b45309;margin-top:4px;font-family:monospace;">${esc(vars.code)}</div>
-                <div style="font-size:12px;color:#475569;margin-top:6px;">Khi ghé cửa hàng, bạn chỉ cần báo <strong>Số điện thoại</strong>, <strong>Họ tên</strong> hoặc <strong>Mã KH ${esc(vars.code)}</strong>.</div>
-              </div>
-              <div style="margin:12px 0;padding:10px 14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;font-size:12.5px;color:#166534;">
-                <strong>Thời hạn sử dụng quà tặng:</strong> ${esc(vars.giftValidityText)}
-              </div>
-              <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(tpl.rulesOrGuide)}</div>
-              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
-              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
-            </div>
-          </div>
-        `;
-      } else {
-        const isEnTpl = kind === 'regEn';
-        bodyEl.innerHTML = `
-          <div style="background:#f8fafc;padding:20px 10px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;border-radius:12px;">
-            <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;">
-              <div style="border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:14px;">
-                <div style="font-size:19px;font-weight:bold;color:#0f172a;">ITSME DTG Studio</div>
-                <div style="font-size:12px;color:#64748b;margin-top:3px;">${isEnTpl ? 'Pampering every personality' : 'Nuông chiều mọi cá tính'} • ${esc(storeAddress)}</div>
-              </div>
-              ${imagesHtml}
-              <p style="font-size:14px;margin:0 0 8px;color:#0f172a;">${isEnTpl ? 'Hello' : 'Chào'} <strong>${esc(vars.name)}</strong>,</p>
-              ${paras(tpl.intro)}
-              <div style="margin:16px 0;padding:16px;text-align:center;background:#f0f9ff;border:1.5px dashed #0284c7;border-radius:12px;">
-                <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.8px;">${isEnTpl ? 'Customer & Lucky Draw Code' : 'Mã khách hàng & dự thưởng của bạn'}</div>
-                <div style="font-size:25px;font-weight:bold;letter-spacing:2.5px;color:#0369a1;margin-top:4px;font-family:monospace;">${esc(vars.code)}</div>
-                <div style="font-size:12px;color:#475569;margin-top:4px;">${isEnTpl ? `Valid until ${esc(vars.validUntil)} (${esc(validYears)} year)` : `Hiệu lực quay số năm nay đến ${esc(vars.validUntil)}`}</div>
-              </div>
-              <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;color:#1e293b;">
-                <div style="font-weight:bold;color:#b45309;margin-bottom:4px;">${isEnTpl ? 'Weekly Prizes:' : 'Cơ cấu giải thưởng hàng tuần:'}</div>
-                <div>• <strong>${isEnTpl ? '1st Prize:' : 'Giải Nhất:'}</strong> ${esc(p1)}</div>
-                <div>• <strong>${isEnTpl ? '2nd Prize:' : 'Giải Nhì:'}</strong> ${esc(p2)}</div>
-                <div>• <strong>${isEnTpl ? '3rd Prize:' : 'Giải Ba:'}</strong> ${esc(p3)}</div>
-              </div>
-              <div style="margin-top:14px;font-size:13px;line-height:1.65;">${bullets(tpl.rulesOrGuide)}</div>
-              <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>
-              <p style="font-size:12px;color:#64748b;margin:0;">${esc(fill(tpl.footer))}</p>
-            </div>
-          </div>
-        `;
-      }
-    }
-
-    function loadEmailTabIntoModal(tab: EmailTplKey) {
-      activeEmailTab = tab;
-      document.querySelectorAll<HTMLButtonElement>('[data-em-modal-tab]').forEach((b) => {
-        b.classList.toggle('is-active', b.dataset.emModalTab === tab);
-      });
-      const cur = workingEmailTemplates[tab] || makeEmptyTpl();
-      const sub = document.getElementById('em-m-subject') as HTMLInputElement | null;
-      const intro = document.getElementById('em-m-intro') as HTMLTextAreaElement | null;
-      const rules = document.getElementById('em-m-rules') as HTMLTextAreaElement | null;
-      const footer = document.getElementById('em-m-footer') as HTMLInputElement | null;
-      const imgs = document.getElementById('em-m-images') as HTMLTextAreaElement | null;
-      const lbl = document.getElementById('em-m-rules-label');
-      if (sub) sub.value = cur.subject || '';
-      if (intro) intro.value = cur.intro || '';
-      if (rules) rules.value = cur.rulesOrGuide || '';
-      if (footer) footer.value = cur.footer || '';
-      if (imgs) imgs.value = cur.imageUrl || '';
-      if (lbl) {
-        lbl.textContent =
-          tab === 'winVi'
-            ? 'Hướng dẫn nhận thưởng (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)'
-            : tab === 'birthdayVi'
-              ? 'Quà tặng & hướng dẫn nhận ưu đãi tháng sinh nhật (mỗi dòng 1 gạch đầu dòng)'
-              : tab === 'orderDepositVi'
-                ? 'Lưu ý thanh toán số tiền còn lại & nhận hàng (mỗi dòng 1 gạch đầu dòng)'
-                : 'Nội dung thể lệ & lưu ý (mỗi dòng tự thành 1 gạch đầu dòng rõ ràng)';
-      }
-      loadEmailTabIntoInputs(tab);
-      renderModalImageThumbs(cur.imageUrl || '');
-      renderEmailLivePreview(tab);
-    }
-
-    function syncModalInputsToStateAndPreview() {
-      const sub = document.getElementById('em-m-subject') as HTMLInputElement | null;
-      const intro = document.getElementById('em-m-intro') as HTMLTextAreaElement | null;
-      const rules = document.getElementById('em-m-rules') as HTMLTextAreaElement | null;
-      const footer = document.getElementById('em-m-footer') as HTMLInputElement | null;
-      const imgs = document.getElementById('em-m-images') as HTMLTextAreaElement | null;
-      if (!sub || !intro || !rules || !footer || !imgs) return;
-      workingEmailTemplates[activeEmailTab] = {
-        subject: sub.value,
-        intro: intro.value,
-        rulesOrGuide: rules.value,
-        footer: footer.value,
-        imageUrl: imgs.value,
-      };
-      // Keep inline form synchronized too
-      const subIn = document.getElementById('em-edit-subject') as HTMLInputElement | null;
-      const introIn = document.getElementById('em-edit-intro') as HTMLTextAreaElement | null;
-      const rulesIn = document.getElementById('em-edit-rules') as HTMLTextAreaElement | null;
-      const footerIn = document.getElementById('em-edit-footer') as HTMLInputElement | null;
-      const imgsIn = document.getElementById('em-edit-images') as HTMLTextAreaElement | null;
-      if (subIn) subIn.value = sub.value;
-      if (introIn) introIn.value = intro.value;
-      if (rulesIn) rulesIn.value = rules.value;
-      if (footerIn) footerIn.value = footer.value;
-      if (imgsIn) imgsIn.value = imgs.value;
-      renderInlineImagePills(imgs.value);
-      renderEmailSummaryTable();
-      renderModalImageThumbs(imgs.value);
-      renderEmailLivePreview(activeEmailTab);
-    }
-
-    function openEmailPreviewModal(kind: EmailTplKey) {
-      flushActiveEmailInputsToState();
-      if (!emailModalEl) return;
-      const mainTo = (document.getElementById('em-test-to') as HTMLInputElement | null)?.value || defaultCompanyEmail;
-      const mTo = document.getElementById('em-modal-test-to') as HTMLInputElement | null;
-      if (mTo && mainTo) mTo.value = mainTo;
-      loadEmailTabIntoModal(kind);
-      emailModalEl.classList.remove('hidden');
-      emailModalEl.classList.add('flex');
-      document.body.style.overflow = 'hidden';
-    }
-
-    function closeEmailPreviewModal() {
-      if (!emailModalEl) return;
-      emailModalEl.classList.add('hidden');
-      emailModalEl.classList.remove('flex');
-      document.body.style.overflow = '';
-    }
-
-    // Allow Survey/Birthday panel to open this full-screen Email Editor directly!
-    window.addEventListener('itsme:open-email-editor', (ev: any) => {
-      const k = (ev?.detail?.kind as EmailTplKey) || 'surveyVi';
-      if (ev?.detail?.surveyEmailTemplate && k === 'surveyVi') {
-        workingEmailTemplates.surveyVi = makeEmptyTpl({
-          ...workingEmailTemplates.surveyVi,
-          ...ev.detail.surveyEmailTemplate,
-        });
-      }
-      openEmailPreviewModal(ALL_EMAIL_KEYS.includes(k) ? k : 'surveyVi');
+    const emailStudio = mountEmailStudio({
+      getState: () => state,
+      apiPost,
+      saveAdminStateCache,
+      toast,
+      esc,
+      getCatalog: () => catalog,
+      defaultCompanyEmail,
+      readEmailDelivery: readEmailDeliveryInputs,
     });
 
-    function buildCatalogImageUrlForEmail(item: any): string {
-      const r2Base = sanitizePublicR2Url(state?.storage?.r2PublicUrl || DEFAULT_STORAGE_CONFIG.r2PublicUrl);
-      if (item.r2Key) return `${r2Base}/${String(item.r2Key).replace(/^\/+/, '')}`;
-      if (item.cldSrc && /^https?:\/\//i.test(item.cldSrc)) return item.cldSrc;
-      if (item.driveId) return `https://lh3.googleusercontent.com/d/${item.driveId}=w1200`;
-      return item.thumb || '';
-    }
-
-    function renderEmailCatalogPicker(query = '') {
-      const grid = document.getElementById('em-m-picker-grid');
-      if (!grid) return;
-      const q = query.trim().toLowerCase();
-      const list = catalog
-        .filter((item) => !q || `${item.id} ${item.title}`.toLowerCase().includes(q))
-        .slice(0, 36);
-      grid.innerHTML = list
-        .map((item) => {
-          const emailUrl = buildCatalogImageUrlForEmail(item);
-          const srcLabel = item.r2Key ? 'R2' : item.cldSrc ? 'CLD' : 'Drive';
-          return `
-            <button type="button" data-pick-email-img="${esc(emailUrl)}" class="group cursor-pointer overflow-hidden rounded-lg border border-rule bg-paper-2 text-left hover:border-accent">
-              <img src="${esc(item.thumb)}" alt="${esc(item.title)}" loading="lazy" class="aspect-square w-full object-cover" />
-              <div class="px-1.5 py-1">
-                <p class="truncate text-[10px] font-semibold text-ink">${esc(item.id)}</p>
-                <span class="text-[9px] text-accent">${srcLabel}</span>
-              </div>
-            </button>
-          `;
-        })
-        .join('');
-
-      grid.querySelectorAll<HTMLButtonElement>('[data-pick-email-img]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const url = btn.dataset.pickEmailImg || '';
-          const ta = document.getElementById('em-m-images') as HTMLTextAreaElement | null;
-          if (!ta || !url) return;
-          const cur = ta.value.trim();
-          ta.value = cur ? `${cur}\n${url}` : url;
-          syncModalInputsToStateAndPreview();
-          toast('🖼️ Đã gắn ảnh từ kho ITSME vào Email!');
-        });
-      });
-    }
-
-    document.getElementById('em-m-picker-toggle')?.addEventListener('click', () => {
-      const panel = document.getElementById('em-m-picker-panel');
-      if (!panel) return;
-      const opening = panel.classList.contains('hidden');
-      panel.classList.toggle('hidden', !opening);
-      if (opening) renderEmailCatalogPicker((document.getElementById('em-m-picker-search') as HTMLInputElement)?.value || '');
-    });
-    document.getElementById('em-m-picker-search')?.addEventListener('input', (ev) => {
-      renderEmailCatalogPicker((ev.target as HTMLInputElement).value || '');
-    });
-
-    document.getElementById('em-m-quick-add')?.addEventListener('click', () => {
-      const inp = document.getElementById('em-m-quick-url') as HTMLInputElement | null;
-      const ta = document.getElementById('em-m-images') as HTMLTextAreaElement | null;
-      if (!inp || !ta) return;
-      const u = inp.value.trim();
-      if (!/^https?:\/\//i.test(u)) {
-        toast('⚠️ Hãy dán đường dẫn ảnh bắt đầu bằng https:// (Cloudflare R2, Google Drive hoặc Cloudinary).');
-        return;
-      }
-      ta.value = ta.value.trim() ? `${ta.value.trim()}\n${u}` : u;
-      inp.value = '';
-      syncModalInputsToStateAndPreview();
-      toast('🖼️ Đã thêm ảnh vào mẫu Email — xem ngay bên khung Xem trước!');
-    });
-
-    ['em-m-subject', 'em-m-intro', 'em-m-rules', 'em-m-footer', 'em-m-images'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('input', syncModalInputsToStateAndPreview);
-    });
-
-    document.querySelectorAll<HTMLButtonElement>('[data-em-modal-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        syncModalInputsToStateAndPreview();
-        loadEmailTabIntoModal((btn.dataset.emModalTab as EmailTplKey) || 'regVi');
-      });
-    });
-
-    document.getElementById('em-modal-close')?.addEventListener('click', closeEmailPreviewModal);
-    window.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && emailModalEl && !emailModalEl.classList.contains('hidden')) {
-        closeEmailPreviewModal();
-      }
-    });
-
-    async function sendEmailTestRequest(kind: EmailTplKey, targetEmail: string) {
-      const to = targetEmail.trim();
-      if (!to || !to.includes('@')) {
-        toast('❌ Vui lòng nhập địa chỉ Email nhận bản test hợp lệ!');
-        return;
-      }
-      const res = await apiPost({
-        action: 'adminSendTestEmail',
-        data: {
-          kind,
-          to,
-          emailTemplates: workingEmailTemplates,
-          emailDelivery: {
-            customFromEmail: ((document.getElementById('em-custom-from') as HTMLInputElement)?.value || '').trim(),
-            resendApiKey: maskedValue(document.getElementById('em-resend-key') as HTMLInputElement | null),
-            brevoApiKey: maskedValue(document.getElementById('em-brevo-key') as HTMLInputElement | null),
-            useWorkerRelay: Boolean((document.getElementById('em-use-worker-relay') as HTMLInputElement)?.checked),
-          },
-        },
-      });
-      toast(`✅ Đã gửi Email mẫu (${kind}) tới ${to} qua ${res.detail || res.provider || 'Gmail'}!`);
-    }
-
-    document.getElementById('em-modal-test-btn')?.addEventListener('click', async () => {
-      syncModalInputsToStateAndPreview();
-      const btn = document.getElementById('em-modal-test-btn') as HTMLButtonElement;
-      const to = (document.getElementById('em-modal-test-to') as HTMLInputElement)?.value || defaultCompanyEmail;
-      btn.disabled = true;
-      try {
-        await sendEmailTestRequest(activeEmailTab, to);
-      } catch (err: any) {
-        toast(`❌ ${err.message}`);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    document.getElementById('em-modal-save-btn')?.addEventListener('click', async () => {
-      syncModalInputsToStateAndPreview();
-      const btn = document.getElementById('em-modal-save-btn') as HTMLButtonElement;
-      btn.disabled = true;
-      try {
-        const res = await apiPost({
-          action: 'adminSaveLuckyControl',
-          data: {
-            emailTemplates: workingEmailTemplates,
-            birthdayAutoEnabled: Boolean((document.getElementById('lk-birthday-auto') as HTMLInputElement)?.checked),
-          },
-        });
-        state.lucky = res.lucky;
-        window.dispatchEvent(
-          new CustomEvent('itsme:email-templates-updated', {
-            detail: { emailTemplates: res.lucky?.emailTemplates || workingEmailTemplates },
-          }),
-        );
-        announceBirthdayAuto(res);
-        saveAdminStateCache(state);
-        renderLuckyForm();
-        toast('✅ Đã lưu nội dung & hình ảnh của 6 mẫu Email lên Google Sheet!');
-      } catch (err: any) {
-        toast(`❌ ${err.message}`);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    ['em-edit-subject', 'em-edit-intro', 'em-edit-rules', 'em-edit-footer', 'em-edit-images', 'lk-company-email'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('input', flushActiveEmailInputsToState);
-    });
-
-    document.querySelectorAll<HTMLButtonElement>('[data-em-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        flushActiveEmailInputsToState();
-        loadEmailTabIntoInputs((btn.dataset.emTab as EmailTplKey) || 'regVi');
-      });
+    document.getElementById('lk-company-email')?.addEventListener('input', () => {
+      emailStudio.renderSummary();
     });
 
     document.querySelectorAll<HTMLButtonElement>('[data-em-modal]').forEach((btn) => {
-      btn.addEventListener('click', () => openEmailPreviewModal((btn.dataset.emModal as EmailTplKey) || 'regVi'));
+      btn.addEventListener('click', () => emailStudio.open((btn.dataset.emModal as EmailKind) || 'regVi'));
     });
+
     document.getElementById('em-open-fullscreen-btn')?.addEventListener('click', () => {
-      openEmailPreviewModal(activeEmailTab);
-    });
-    document.getElementById('em-preview-active-btn')?.addEventListener('click', () => {
-      openEmailPreviewModal(activeEmailTab);
+      emailStudio.open(emailStudio.getActiveKind());
     });
 
     document.querySelectorAll<HTMLButtonElement>('[data-em-test]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        flushActiveEmailInputsToState();
-        const kind = (btn.dataset.emTest as EmailTplKey) || 'regVi';
-        const to = ((document.getElementById('em-test-to') as HTMLInputElement)?.value || defaultCompanyEmail).trim();
+        const kind = (btn.dataset.emTest as EmailKind) || 'regVi';
+        const to = ((document.getElementById('em-test-to') as HTMLInputElement | null)?.value || defaultCompanyEmail).trim();
         btn.disabled = true;
         try {
-          await sendEmailTestRequest(kind, to);
+          await emailStudio.sendTest(kind, to);
         } catch (err: any) {
           toast(`❌ ${err.message}`);
         } finally {
@@ -9015,12 +8349,11 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     document.getElementById('em-test-delivery-btn')?.addEventListener('click', async () => {
-      flushActiveEmailInputsToState();
       const btn = document.getElementById('em-test-delivery-btn') as HTMLButtonElement;
-      const to = ((document.getElementById('em-test-to') as HTMLInputElement)?.value || defaultCompanyEmail).trim();
+      const to = ((document.getElementById('em-test-to') as HTMLInputElement | null)?.value || defaultCompanyEmail).trim();
       btn.disabled = true;
       try {
-        await sendEmailTestRequest(activeEmailTab, to);
+        await emailStudio.sendTest(emailStudio.getActiveKind(), to);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -9098,14 +8431,13 @@ const catalogItems = sortGalleryNewestFirst(
 
     // Send Birthday Emails to Today's Birthday Customers
     document.getElementById('em-send-bday-today-btn')?.addEventListener('click', async () => {
-      flushActiveEmailInputsToState();
       if (!confirm('Gửi Email Chúc mừng Sinh nhật cho các khách có ngày sinh HÔM NAY (và có Email)?\nKhách đã nhận năm nay sẽ tự động được bỏ qua!')) return;
       const btn = document.getElementById('em-send-bday-today-btn') as HTMLButtonElement;
       btn.disabled = true;
       try {
         const res = await apiPost({
           action: 'adminSendBirthdayEmails',
-          data: { scope: 'today', emailTemplates: workingEmailTemplates },
+          data: { scope: 'today' },
         });
         toast(`🎂 Đã quét ${res.matched || 0} khách sinh nhật hôm nay • Đã gửi: ${res.sent || 0} • Đã gửi trước đó: ${res.skippedAlreadySent || 0}`);
       } catch (err: any) {
@@ -9113,20 +8445,6 @@ const catalogItems = sortGalleryNewestFirst(
       } finally {
         btn.disabled = false;
       }
-    });
-
-    document.getElementById('em-reset-defaults-btn')?.addEventListener('click', () => {
-      if (!confirm('Khôi phục toàn bộ 6 mẫu Email gửi khách về nội dung chuẩn ITSME? (Nhớ bấm Lưu để áp dụng!)')) return;
-      workingEmailTemplates = {
-        regVi: makeEmptyTpl(defaultEmailTemplates.regVi),
-        regEn: makeEmptyTpl(defaultEmailTemplates.regEn),
-        winVi: makeEmptyTpl(defaultEmailTemplates.winVi),
-        surveyVi: makeEmptyTpl(defaultEmailTemplates.surveyVi),
-        birthdayVi: makeEmptyTpl(defaultEmailTemplates.birthdayVi),
-        orderDepositVi: makeEmptyTpl(defaultEmailTemplates.orderDepositVi),
-      };
-      loadEmailTabIntoInputs(activeEmailTab);
-      toast('↺ Đã nạp lại nội dung mẫu chuẩn — bấm "💾 Lưu cài đặt Bốc thăm" để lưu lên Sheet!');
     });
 
     function updateWinWarning() {
@@ -9281,16 +8599,7 @@ const catalogItems = sortGalleryNewestFirst(
             : '🛡️ Kỳ quay hiện tại trên Website: <strong>0 hạng giải được Publish trúng thật</strong> (mọi mã khách dò đều ở trạng thái chưa trúng).';
       }
 
-      const incomingTpl = lk.emailTemplates || {};
-      workingEmailTemplates = {
-        regVi: makeEmptyTpl({ ...(defaultEmailTemplates.regVi || {}), ...(incomingTpl.regVi || {}) }),
-        regEn: makeEmptyTpl({ ...(defaultEmailTemplates.regEn || {}), ...(incomingTpl.regEn || {}) }),
-        winVi: makeEmptyTpl({ ...(defaultEmailTemplates.winVi || {}), ...(incomingTpl.winVi || {}) }),
-        surveyVi: makeEmptyTpl({ ...(defaultEmailTemplates.surveyVi || {}), ...(incomingTpl.surveyVi || {}) }),
-        birthdayVi: makeEmptyTpl({ ...(defaultEmailTemplates.birthdayVi || {}), ...(incomingTpl.birthdayVi || {}) }),
-        orderDepositVi: makeEmptyTpl({ ...(defaultEmailTemplates.orderDepositVi || {}), ...(incomingTpl.orderDepositVi || {}) }),
-      };
-      loadEmailTabIntoInputs(activeEmailTab);
+      emailStudio.syncState();
       updateWinWarning();
     }
 
@@ -12663,16 +11972,6 @@ const catalogItems = sortGalleryNewestFirst(
         renderCustomers();
       }
     });
-    window.addEventListener('itsme:survey-config-saved', (ev: any) => {
-      if (state && ev?.detail) {
-        state.survey = ev.detail;
-        if (ev.detail.surveyEmailTemplate && state.lucky?.emailTemplates) {
-          state.lucky.emailTemplates.surveyVi = ev.detail.surveyEmailTemplate;
-          workingEmailTemplates.surveyVi = { ...ev.detail.surveyEmailTemplate };
-          loadEmailTabIntoInputs(activeEmailTab);
-        }
-      }
-    });
 
     function renderHistory() {
       renderDrawCycleAndWinners();
@@ -12734,7 +12033,6 @@ const catalogItems = sortGalleryNewestFirst(
     // ==================== SAVE HANDLERS & ACTIONS ====================
     document.getElementById('adm-lucky-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      flushActiveEmailInputsToState();
       const btn = document.getElementById('lk-save-btn') as HTMLButtonElement;
       btn.disabled = true;
       try {
@@ -12770,7 +12068,6 @@ const catalogItems = sortGalleryNewestFirst(
           validYears: Number((document.getElementById('lk-valid-years') as HTMLInputElement).value),
           storeAddress: (document.getElementById('lk-store-address') as HTMLInputElement).value,
           companyEmail: ((document.getElementById('lk-company-email') as HTMLInputElement)?.value || defaultCompanyEmail).trim(),
-          emailTemplates: workingEmailTemplates,
           emailDelivery: {
             customFromEmail: ((document.getElementById('em-custom-from') as HTMLInputElement)?.value || '').trim(),
             resendApiKey: maskedValue(document.getElementById('em-resend-key') as HTMLInputElement | null),
@@ -12789,17 +12086,12 @@ const catalogItems = sortGalleryNewestFirst(
             detail: { enabled: payload.crossEnrollEnabled, luckyToSurvey: payload.luckyCrossEnrollSurvey },
           }),
         );
-        window.dispatchEvent(
-          new CustomEvent('itsme:email-templates-updated', {
-            detail: { emailTemplates: res.lucky?.emailTemplates || workingEmailTemplates },
-          }),
-        );
         clearPublicSiteCaches();
         saveAdminStateCache(state);
         renderOverview();
         renderLuckyForm();
         const edgePushed = res.edgePublished || (await publishEdgeConfig(true));
-        toast(`✅ Đã lưu cài đặt Bốc thăm, chống Spam 3 tầng & 5 mẫu Email (+ ảnh) lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã lưu cài đặt Bốc thăm & gửi Email chống Spam!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
