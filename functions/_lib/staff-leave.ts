@@ -4,7 +4,9 @@
  * Không chắc chắn thì luôn trả null để trang tự hỏi Google như cũ.
  */
 import type { D1Database, D1PreparedStatement } from './env';
-import { fromB64, storeKey, toB64, type StoredStaff } from './staff-auth';
+import { verifyAdminToken } from './admin-auth';
+import { applyLeaveJob, listPendingJobs } from './leave-jobs';
+import { fromB64, readFreshSnapshot, storeKey, toB64, verifyStaffToken, type StoredStaff } from './staff-auth';
 
 const STAFF_ID_RE = /^NV-[A-Z0-9]{6}$/;
 const AT_FUTURE_MS = 5 * 60_000;
@@ -20,6 +22,57 @@ export interface LeaveReadResult {
   leave: Record<string, unknown>;
   leaveFrom: 'copy';
   leaveAt: number;
+  pending: number;
+}
+
+export interface LeaveCallerAuth {
+  staff: StoredStaff;
+  by: string;
+}
+
+/**
+ * Kiểm quyền xem/sửa phiếu nghỉ giống requireLeaveOwner_ (file 17):
+ * token phải đúng; và là Admin (v2.), hoặc token stv1. của đúng staffId, hoặc staffToken stv1. của đúng staffId.
+ */
+export async function authorizeLeaveCaller(
+  db: D1Database,
+  statsKey: string,
+  input: Record<string, unknown>,
+  requireStaffId = false,
+): Promise<LeaveCallerAuth | null> {
+  if (typeof input.token !== 'string' || !input.token.trim()) return null;
+  if (input.staffId !== undefined && (typeof input.staffId !== 'string' || !STAFF_ID_RE.test(input.staffId))) {
+    return null;
+  }
+  if (requireStaffId && typeof input.staffId !== 'string') return null;
+
+  const snap = await readFreshSnapshot(db, statsKey);
+  if (!snap) return null;
+
+  const token = input.token.trim();
+  if (token.startsWith('v2.')) {
+    if (typeof input.staffId !== 'string') return null;
+    if (!(await verifyAdminToken(db, statsKey, token))) return null;
+    const target = snap.staff.find((s) => s.profile.staffId === input.staffId);
+    if (!target) return null;
+    return { staff: target, by: 'admin' };
+  }
+
+  if (token.startsWith('stv1.')) {
+    const caller = await verifyStaffToken(token, snap);
+    if (!caller) return null;
+    const targetId = typeof input.staffId === 'string' ? input.staffId : caller.profile.staffId;
+    const target = snap.staff.find((s) => s.profile.staffId === targetId);
+    if (!target) return null;
+    if (caller.profile.staffId === target.profile.staffId) {
+      return { staff: target, by: caller.profile.staffId };
+    }
+    const confirmed = await verifyStaffToken(input.staffToken, snap);
+    if (!confirmed || confirmed.profile.staffId !== target.profile.staffId) return null;
+    return { staff: target, by: caller.profile.staffId };
+  }
+
+  return null;
 }
 
 interface LeaveRow {
@@ -132,6 +185,9 @@ export async function readLeave(db: D1Database, statsKey: string, staff: StoredS
     if (typeof staffId !== 'string' || !STAFF_ID_RE.test(staffId)) return null;
     if (typeof expectedOwner !== 'string' || !expectedOwner) return null;
 
+    // Đọc việc đang chờ TRƯỚC bản chép: việc vừa xong giữa chừng thì phủ thừa một lần (vô hại), không bao giờ thiếu. Lỗi thì trả null
+    const pendingJobs = await listPendingJobs(db, statsKey, staffId);
+
     const { results } = await db
       .prepare("SELECT k, at, mark, iv, data FROM staff_leave_store WHERE k IN (?1, 'ALL')")
       .bind(staffId)
@@ -159,7 +215,12 @@ export async function readLeave(db: D1Database, statsKey: string, staff: StoredS
     if (leaveCopyDay(box.at) !== leaveCopyDay(now)) return null;
     if (!isPlainObject(box.leave)) return null;
 
-    return { leave: box.leave, leaveFrom: 'copy', leaveAt: box.at };
+    let merged: Record<string, unknown> = box.leave;
+    for (const job of pendingJobs) {
+      merged = applyLeaveJob(merged, job);
+    }
+
+    return { leave: merged, leaveFrom: 'copy', leaveAt: box.at, pending: pendingJobs.length };
   } catch {
     return null;
   }

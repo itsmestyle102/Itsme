@@ -6,7 +6,8 @@
  */
 import type { D1Database } from './env';
 import { acceptAdmin, adminStatus } from './admin-auth';
-import { acceptAdminState } from './admin-state';
+import { acceptAdminState, acceptQlWorkspace } from './admin-state';
+import { countPendingJobs, listFailedJobs } from './leave-jobs';
 import { acceptLeave, readLeave } from './staff-leave';
 
 const SESSION_TTL_SEC = 43200; // bằng QL_SESSION_TTL_SEC trong 00_config.gs
@@ -115,12 +116,25 @@ function isSnapshot(v: any): v is StaffSnapshot {
   );
 }
 
+/** Kiểm chữ ký yêu cầu từ Apps Script: HMAC(khóa suy từ STATS_KEY, ts + "." + nội dung). */
+export async function verifyPushSignature(
+  statsKey: string,
+  ts: string,
+  sig: string,
+  body: string,
+  maxChars = PUSH_MAX_CHARS,
+): Promise<boolean> {
+  if (!statsKey || !sig || !/^\d{13}$/.test(ts) || Math.abs(Date.now() - Number(ts)) > PUSH_SKEW_MS || body.length > maxChars) {
+    return false;
+  }
+  const key = await hmacHex(statsKey, 'itsme-staff-auth-v1');
+  return sameText(sig, await hmacHex(key, `${ts}.${body}`));
+}
+
 /** Nhận bản chép từ Apps Script. Chữ ký = HMAC(khóa suy từ STATS_KEY, ts + "." + nội dung). */
 export async function acceptPush(db: D1Database, statsKey: string, ts: string, sig: string, body: string): Promise<{ status: number; applied?: boolean }> {
+  if (!(await verifyPushSignature(statsKey, ts, sig, body))) return { status: 401 };
   const now = Date.now();
-  if (!/^\d{13}$/.test(ts) || Math.abs(now - Number(ts)) > PUSH_SKEW_MS || body.length > PUSH_MAX_CHARS) return { status: 401 };
-  const key = await hmacHex(statsKey, 'itsme-staff-auth-v1');
-  if (!sameText(sig, await hmacHex(key, `${ts}.${body}`))) return { status: 401 };
 
   let snap: any;
   try {
@@ -136,6 +150,9 @@ export async function acceptPush(db: D1Database, statsKey: string, ts: string, s
   }
   if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'adminState') {
     return acceptAdminState(db, statsKey, snap);
+  }
+  if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'qlWorkspace') {
+    return acceptQlWorkspace(db, statsKey, snap);
   }
   if (!isSnapshot(snap) || snap.at > now + PUSH_SKEW_MS) return { status: 400 };
 
@@ -254,7 +271,19 @@ export async function login(db: D1Database, statsKey: string, ip: string, input:
   const p = staff.profile;
   const token = await signToken(p.staffId, staff.pwHash, snap.data.pepper);
   const badge = staffBadge(staff);
-  const leavePart = input?.leave === true ? (await readLeave(db, statsKey, staff)) ?? {} : {};
+  let leavePart: Record<string, unknown> = {};
+  if (input?.leave === true) {
+    const [found, failed] = await Promise.all([
+      readLeave(db, statsKey, staff),
+      listFailedJobs(db, statsKey, p.staffId).catch(() => []),
+    ]);
+    if (found) {
+      leavePart = { ...found, failed };
+    } else {
+      const pending = await countPendingJobs(db, p.staffId).catch(() => 0);
+      leavePart = { pending, failed };
+    }
+  }
   if (input?.mode === 'confirm') return { ok: true, staffId: p.staffId, staff: badge, staffToken: token, expiresIn: SESSION_TTL_SEC, ...leavePart };
   const canReport = p.quyenWeb === 'XEM_BAO_CAO' || p.quyenWeb === 'SUA_LICH';
   return {

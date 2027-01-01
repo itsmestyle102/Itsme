@@ -232,6 +232,7 @@ const loginInputClass =
 
 <script>
   import { adminLogin } from '../utils/admin-login';
+  import { loadQlWorkspaceCopy } from '../utils/ql-workspace-copy';
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../utils/pw-field';
   import { loadWorkcal, saveWorkcalKeys } from '../utils/workcal-edge-client';
   import {
@@ -304,8 +305,44 @@ const loginInputClass =
 
     let adminMode = false;
     let locking = false;
+    let hasWorkspace = false;
+    let disposed = false;
     let stopWatch: (() => void) | null = null;
     let loadingBannerTimer: number | null = null;
+    let pendingCopyReadyCleanup: (() => void) | null = null;
+
+    function clearPendingCopyListener() {
+      pendingCopyReadyCleanup?.();
+      pendingCopyReadyCleanup = null;
+    }
+
+    function applyWorkspaceCopyIfStillEmpty(wsCopy: any, reqToken: string) {
+      if (disposed || locking || hasWorkspace || !token || token !== reqToken) return;
+      if (workspaceSec.classList.contains('hidden')) return;
+      const mgr = (window as any).__ITSME_SURVEY_MGR__;
+      if (mgr?.setWorkspace) {
+        hasWorkspace = true;
+        mgr.setWorkspace(wsCopy);
+        setCustomersLoading(false);
+        return;
+      }
+      // Bản chép về trước khi khối quản lý khách gắn xong: đợi sự kiện sẵn sàng rồi mới vẽ, sau khi lệnh làm mới đã gửi đi.
+      clearPendingCopyListener();
+      const onReady = () => {
+        pendingCopyReadyCleanup = null;
+        applyWorkspaceCopyIfStillEmpty(wsCopy, reqToken);
+      };
+      window.addEventListener('itsme:survey-mgr-ready', onReady, { once: true });
+      pendingCopyReadyCleanup = () => window.removeEventListener('itsme:survey-mgr-ready', onReady);
+    }
+
+    function fetchWorkspaceCopy(reqToken: string) {
+      if (!reqToken || hasWorkspace) return;
+      void loadQlWorkspaceCopy(reqToken).then((copy) => {
+        if (!copy?.ws) return;
+        applyWorkspaceCopyIfStillEmpty(copy.ws, reqToken);
+      });
+    }
 
     function toast(msg: string) {
       if (typeof (window as any).__ITSME_SHOW_TOAST__ === 'function') {
@@ -348,6 +385,8 @@ const loginInputClass =
       locking = true;
       const wasUnlocked = !workspaceSec.classList.contains('hidden');
       stopSessionWatch();
+      clearPendingCopyListener();
+      hasWorkspace = false;
       setCustomersLoading(false);
       token = '';
       endQlSession();
@@ -424,6 +463,7 @@ const loginInputClass =
       loginErr.classList.add('hidden');
       showLoginNotice('');
       renderStaffBar();
+      if (ws) hasWorkspace = true;
       setCustomersLoading(!ws);
       const opts = {
         getAuth: () => ({ token, role }),
@@ -431,6 +471,8 @@ const loginInputClass =
           lockSession('🔐 Phiên đăng nhập /ql đã hết hạn hoặc mật khẩu đã đổi — vui lòng đăng nhập lại!');
         },
         onWorkspaceUpdated: (nextWs: any) => {
+          hasWorkspace = true;
+          clearPendingCopyListener();
           saveCachedWorkspace(nextWs);
           setCustomersLoading(false);
         },
@@ -449,6 +491,7 @@ const loginInputClass =
           focusSearch: true,
         };
       }
+      if (!ws && refreshSilent) fetchWorkspaceCopy(token);
       if (!stopWatch) {
         stopWatch = watchQlSession(() => {
           lockSession('🔒 Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.');
@@ -564,6 +607,8 @@ const loginInputClass =
     document.addEventListener(
       'astro:before-swap',
       () => {
+        disposed = true;
+        clearPendingCopyListener();
         stopSessionWatch();
         setCustomersLoading(false);
         window.removeEventListener(TOKEN_RENEWED_EVENT, onTokenRenewed);

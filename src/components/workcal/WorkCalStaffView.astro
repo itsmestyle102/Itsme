@@ -123,7 +123,15 @@ const selectClass =
 <script>
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../../utils/pw-field';
   import { trackChanges } from '../../utils/workcal-dirty-guard';
-  import { leaveFromHosting } from '../../utils/workcal/hosting-auth';
+  import {
+    leaveFromHosting,
+    leaveJobSeen,
+    leaveJobStatus,
+    saveLeaveOnHosting,
+    type HostingFailedJob,
+    type HostingLeaveAction,
+    type HostingLeaveAuth,
+  } from '../../utils/workcal/hosting-auth';
   import { attendanceView } from '../../utils/workcal/leave-attendance';
   import { NOTE_MAX, makeEditor, num, pastDeadline, same, sayIn, toSaved, type Draft, type LeaveEditor, type Saved } from '../../utils/workcal/leave-editor';
   import { getPage, onPage, pickedPerson, setPage, todayVn, type WorkcalPerson } from '../../utils/workcal/page-store';
@@ -137,7 +145,9 @@ const selectClass =
   }
 
   /** Admin bấm lướt qua nhiều tên để xem lịch: dừng lại ở ai mới đọc phiếu người đó. */
-  const ADMIN_PAUSE_MS = 350;
+  const ADMIN_PAUSE_MS = 150;
+  /** Các mốc hỏi kết quả nền sau khi lưu/hủy nhanh (ms). */
+  const POLL_AT_MS = [6_000, 12_000, 20_000, 35_000, 60_000];
   /** Trong 60 giây sau khi bấm lưu/hủy của 1 người trên máy này, mở lại phiếu bỏ qua hosting. */
   const SKIP_HOSTING_MS = 60_000;
   const SKIP_HOSTING_KEY = 'itsme-leave-skip-hosting-v1';
@@ -203,6 +213,10 @@ const selectClass =
   let dutyExpired = '';
   /** Dòng nhỏ nói phiếu đang hiện là bản nào. */
   let freshness = '';
+  /** Thứ tự từng lần lưu/hủy: kết quả nền của việc trước không được đè lên việc lưu sau đó. */
+  let saveSeq = 0;
+  const latestWriteSeq = new Map<string, number>();
+  const latestEditorSeq = new Map<LeaveEditor, number>();
   const skipHostingUntil = new Map<string, number>();
 
   function readSkipStorage(): Record<string, number> {
@@ -378,26 +392,261 @@ const selectClass =
     ].filter(Boolean) as string[];
   }
 
+  function readHostingAuth(person: WorkcalPerson): HostingLeaveAuth {
+    const staffToken = ownerToken(person) || dutyToken(person);
+    return { token: getPage().token, ...(staffToken && !isFree(person) ? { staffToken } : {}) };
+  }
+
+  /** Lấy quyền ghi như call(..., write = true): ở quầy chung luôn hỏi Mật khẩu riêng, kể cả người đang trực. */
+  async function ensureWriteAuth(person: WorkcalPerson): Promise<HostingLeaveAuth> {
+    const mine = epoch;
+    let staffToken = ownerToken(person);
+    if (!staffToken && !isFree(person)) {
+      staffToken = await confirmOwner(
+        { staffId: person.staffId, name: person.ten },
+        `Đăng ký nghỉ của ${person.ten}: nhập Mật khẩu riêng của ${person.ten} để lưu.`,
+      );
+      if (mine !== epoch) throw new Error(LOCKED);
+      confirm(person, staffToken);
+    }
+    return { token: getPage().token, ...(staffToken && !isFree(person) ? { staffToken } : {}) };
+  }
+
+  /** Phủ 1 việc vừa lưu/hủy nhanh lên phiếu đang hiện theo đúng hợp đồng. */
+  function applyJobOverlay(data: Leave, action: HostingLeaveAction, input: Record<string, any>) {
+    if (action === 'staffLeaveSaveWeek') {
+      if (data.kyDangKy?.khoaTuan === input.week) {
+        data.dangKyHienTai = {
+          ...data.dangKyHienTai,
+          mangNghi21: Array.isArray(input.shifts) ? input.shifts.slice(0, 21) : Array(21).fill(false),
+          ghiChuNguyenVong: String(input.note ?? ''),
+          dauXHetHan: false,
+        };
+      }
+      return;
+    }
+    if (action === 'staffLeaveSaveFuture') {
+      const list: any[] = Array.isArray(data.dsDangKyTuongLai) ? data.dsDangKyTuongLai.slice() : [];
+      const weekKey = String(input.week ?? '');
+      const shifts = Array.isArray(input.shifts) ? input.shifts.slice(0, 21) : Array(21).fill(false);
+      const lyDo = String(input.note ?? '');
+      const idx = list.findIndex((d) => d?.khoaTuan === weekKey);
+      if (idx >= 0) {
+        const next: Record<string, any> = {
+          ...(list[idx] ?? {}),
+          khoaTuan: weekKey,
+          mangNghi21: shifts,
+          lyDo,
+          dangGui: true,
+        };
+        delete next.tomTatCa;
+        delete next.soNgayText;
+        delete next.duyetCode;
+        delete next.duyetNhan;
+        delete next.ghiChuQL;
+        delete next.uuTienCao;
+        list[idx] = next;
+      } else {
+        const weekInfo = (data.dsTuanTuongLai ?? []).find((w: any) => String(w?.khoaTuan) === weekKey);
+        list.push({
+          id: '',
+          khoaTuan: weekKey,
+          offsetTuan: Number(weekInfo?.offsetTuan) || 2,
+          mangNghi21: shifts,
+          lyDo,
+          dangGui: true,
+        });
+      }
+      data.dsDangKyTuongLai = list;
+      return;
+    }
+    if (action === 'staffLeaveCancelFuture') {
+      const id = String(input.requestId ?? '');
+      data.dsDangKyTuongLai = (data.dsDangKyTuongLai ?? []).filter((d: any) => d?.id !== id);
+    }
+  }
+
+  function formatFailTime(ms: unknown): string {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    const d = new Date(n);
+    const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
+    const time = d.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+    return day === todayVn() ? time : `${time} ${day.slice(0, 5)}`;
+  }
+
+  function formatFailedJob(f: HostingFailedJob): string {
+    const weekPart = f.week ? ` ${f.week}` : '';
+    const at = formatFailTime(f.savedAt);
+    const atPart = at ? ` gửi lúc ${at}` : '';
+    const rawErr = String(f.error || 'chưa rõ lý do').trim().replace(/\.+$/, '');
+    const isCancel = f.action === 'staffLeaveCancelFuture';
+    const label = isCancel ? 'Hủy đăng ký nghỉ' : 'Đăng ký nghỉ';
+    const tail = /vui lòng (đăng ký|thử|hủy) lại/i.test(rawErr) ? '.' : isCancel ? '. Vui lòng thử lại.' : '. Vui lòng đăng ký lại.';
+    return `${label}${weekPart}${atPart} chưa vào được lịch: ${rawErr}${tail}`;
+  }
+
+  function showFailedJobs(person: WorkcalPerson, failedJobs: HostingFailedJob[]) {
+    if (!failedJobs.length) return;
+    say(failedJobs.map(formatFailedJob).join('\n'), 'error');
+    const auth = readHostingAuth(person);
+    for (const item of failedJobs) {
+      if (item?.id) void leaveJobSeen(person, auth, item.id);
+    }
+  }
+
+  function reconcileLeave(latest: Leave, opts: { announceUpdate?: boolean; keepWeekOnChange?: boolean } = {}) {
+    if (!form) return;
+    const prevFixed = JSON.stringify(form.data.coDinh ?? null);
+    form.data = latest;
+    const newWeek = latest.kyDangKy.khoaTuan !== week.week;
+    if (newWeek && (week.isDirty() || opts.keepWeekOnChange)) week.say(weekChanged().message);
+    else if (newWeek) week.load(latest.kyDangKy.khoaTuan, weekSaved(latest));
+    const fixedChanged = JSON.stringify(latest.coDinh ?? null) !== prevFixed;
+    for (const item of editors) {
+      if (!item.week || (item === week && newWeek)) continue;
+      const now = savedOf(item, latest);
+      if (same(now, item.base())) {
+        if (fixedChanged) item.syncFixed();
+        continue;
+      }
+      if (!item.isDirty()) {
+        item.load(item.week, now);
+        if (opts.announceUpdate) item.say('Đăng ký vừa được cập nhật theo bản mới nhất.', 'info');
+      } else if (!item.unsure) item.conflict(now);
+    }
+    sayExpired(latest);
+    paintForm();
+    paintHeader();
+  }
+
+  /** Hỏi kết quả nền sau khi lưu/hủy nhanh. Dừng khi có kết quả, phiếu đóng hoặc khóa quầy. */
+  async function watchSaveJob(job: {
+    person: WorkcalPerson;
+    auth: HostingLeaveAuth;
+    jobId: string;
+    action: HostingLeaveAction;
+    ed: LeaveEditor | null;
+    targetWeek: string;
+    mineTicket: number;
+    mineEpoch: number;
+    mySeq: number;
+  }) {
+    const { person, auth, jobId, action, ed, targetWeek, mineTicket, mineEpoch, mySeq } = job;
+    const stopped = () => mineTicket !== ticket || mineEpoch !== epoch || !form || form.person.staffId !== person.staffId;
+    const t0 = Date.now();
+    for (const at of POLL_AT_MS) {
+      const wait = Math.max(0, t0 + at - Date.now());
+      await new Promise((done) => window.setTimeout(done, wait));
+      if (stopped()) return;
+      const status = await leaveJobStatus(person, auth, jobId);
+      if (stopped()) return;
+      if (!status || status.status === 'pending') continue;
+
+      const res = status.result ?? {};
+      if (status.status === 'done') {
+        if (latestWriteSeq.get(person.staffId) === mySeq) {
+          if (Array.isArray(res.dsDangKyTuongLai)) form!.data.dsDangKyTuongLai = res.dsDangKyTuongLai;
+          if (action === 'staffLeaveSaveWeek') form!.data.donTuanToi = res.donTuanToi ?? null;
+          if (action === 'staffLeaveCancelFuture' && future.week && !future.isDirty()) {
+            future.load(future.week, futureSaved(form!.data, future.week));
+          }
+          freshness = '✓ Bản mới nhất';
+          paintForm();
+        }
+        const notes = savedNotes(res);
+        const time = res.thoiGianLuu ? ` lúc ${res.thoiGianLuu}` : '';
+        if (ed) {
+          const doneMsg = [`✅ Đã lưu đăng ký nghỉ của ${person.ten}${time}.`, ...notes].join('\n');
+          const tone: Tone = notes.length ? 'warn' : 'ok';
+          const onSameEditor = latestEditorSeq.get(ed) === mySeq && (ed === week || ed.week === targetWeek);
+          if (onSameEditor && (!ed.isDirty() || notes.length > 0)) ed.say(doneMsg, tone);
+          else if (notes.length > 0 && (latestEditorSeq.get(ed) === mySeq || (ed === future && targetWeek !== future.week))) {
+            const topMsg = ed === future && targetWeek !== future.week
+              ? [`✅ Đã lưu đăng ký nghỉ tuần ${targetWeek} của ${person.ten}${time}.`, ...notes].join('\n')
+              : doneMsg;
+            say(topMsg, 'warn');
+          }
+        } else if (notes.length > 0) {
+          say([`✅ Đã hủy đơn nghỉ tuần ${targetWeek}.`, ...notes].join('\n'), 'warn');
+        }
+        return;
+      }
+
+      void leaveJobSeen(person, auth, jobId);
+      const latest = leaveIn(res);
+      const isWeekAction = action === 'staffLeaveSaveWeek';
+      const weekRolled = Boolean(latest && latest.kyDangKy.khoaTuan !== week.week);
+      if (latest) {
+        reconcileLeave(latest, { keepWeekOnChange: isWeekAction });
+        paintFresh('✓ Bản mới nhất');
+      } else if (res.code === 'WEEK_CHANGED' && isWeekAction) {
+        weekChanged();
+      }
+      const errDetail = String(res.error || '').trim();
+      const prefix = action === 'staffLeaveCancelFuture' ? `Chưa hủy được đơn nghỉ tuần ${targetWeek}` : 'Chưa lưu được';
+      const fallback = isWeekAction && (weekRolled || res.code === 'WEEK_CHANGED')
+        ? `${prefix}: ${weekChanged().message}`
+        : `${prefix}. Vui lòng thử lại.`;
+      const failMsg = errDetail
+        ? errDetail.toLowerCase().startsWith(prefix.toLowerCase())
+          ? errDetail
+          : `${prefix}: ${errDetail}`
+        : fallback;
+      if (ed && (ed === week || ed.week === targetWeek)) ed.say(failMsg, 'error');
+      else say(failMsg, 'error');
+      return;
+    }
+  }
+
   /** Lưu 1 phần của phiếu, trả câu báo kết quả. Chưa lưu được thì ném Error có câu báo cho người dùng. */
   async function submit(ed: LeaveEditor): Promise<string> {
     if (!form || busy) throw new Error('Đang xử lý, vui lòng chờ một chút.');
     if (ed.hasConflict()) throw new ConflictError('Đăng ký này vừa được đổi ở nơi khác. Hãy chọn giữ bản nào trong phiếu trước.');
     const mine = epoch;
+    const mineTicket = ticket;
     const { person } = form;
     const sent = ed.draft();
     if (ed === future && !sent.shifts.some(Boolean)) throw new Error('Hãy chọn ít nhất 1 ca nghỉ. Muốn bỏ đơn đã gửi thì bấm "Hủy đơn".');
-    markLocalWrite(person.staffId);
+    const action: HostingLeaveAction = ed === week ? 'staffLeaveSaveWeek' : 'staffLeaveSaveFuture';
+    const targetWeek = ed.week;
+    let usedGoogle = false;
     reading++;
     paintFresh('');
     setBusy(true, ed);
     ed.say('');
     try {
+      const input = { week: targetWeek, shifts: sent.shifts, note: sent.note, base: baseOf(ed.base()) };
+      if (!ed.unsure) {
+        const auth = await ensureWriteAuth(person);
+        const fast = await saveLeaveOnHosting(person, auth, action, input);
+        if (mine !== epoch || !form) throw new Error(LOCKED);
+        if (fast) {
+          const mySeq = ++saveSeq;
+          latestWriteSeq.set(person.staffId, mySeq);
+          latestEditorSeq.set(ed, mySeq);
+          applyJobOverlay(form.data, action, input);
+          freshness = '✓ Đã lưu, đang cập nhật vào lịch';
+          activeAt = Date.now();
+          ed.load(targetWeek, toSaved(sent.shifts, sent.note));
+          paintForm();
+          const done = `✅ Đã lưu đăng ký nghỉ của ${person.ten}.`;
+          ed.say(done, 'ok');
+          void watchSaveJob({ person, auth, jobId: fast.id, action, ed, targetWeek, mineTicket, mineEpoch: mine, mySeq });
+          return done;
+        }
+      }
+
+      usedGoogle = true;
+      markLocalWrite(person.staffId);
+      const mySeq = ++saveSeq;
+      latestWriteSeq.set(person.staffId, mySeq);
+      latestEditorSeq.set(ed, mySeq);
       let notes: string[] = [];
       let time = '';
       if (!(ed.unsure && (await alreadySaved(ed, sent)))) {
         ed.unsure = false;
-        const input = { week: ed.week, shifts: sent.shifts, note: sent.note, base: baseOf(ed.base()) };
-        const res = await call(person, ed === week ? 'staffLeaveSaveWeek' : 'staffLeaveSaveFuture', input, true).catch((err) => {
+        const res = await call(person, action, input, true).catch((err) => {
           if (err instanceof NoReplyError) return { maybeSaved: true };
           throw err;
         });
@@ -427,7 +676,7 @@ const selectClass =
       if (ed === week) form.data.dangKyHienTai = { ...form.data.dangKyHienTai, mangNghi21: sent.shifts, ghiChuNguyenVong: sent.note, dauXHetHan: false };
       freshness = '✓ Bản mới nhất';
       activeAt = Date.now();
-      ed.load(ed.week, toSaved(sent.shifts, sent.note));
+      ed.load(targetWeek, toSaved(sent.shifts, sent.note));
       paintForm();
       const done = [`✅ Đã lưu đăng ký nghỉ của ${person.ten}${time}.`, ...notes].join('\n');
       ed.say(done, notes.length ? 'warn' : 'ok');
@@ -437,7 +686,7 @@ const selectClass =
       if (mine === epoch) throw err;
       throw new Error(LOCKED);
     } finally {
-      markLocalWrite(person.staffId);
+      if (usedGoogle) markLocalWrite(person.staffId);
       if (mine === epoch) {
         setBusy(false);
         sync();
@@ -456,17 +705,41 @@ const selectClass =
   }
 
   async function cancelOrder(order: any) {
-    if (!form || busy) return;
+    if (!form || busy || !order?.id) return;
     if (future.isDirty()) return future.say('Tuần này đang sửa dở. Lưu hoặc hoàn tác trước khi hủy đơn.');
     const mine = epoch;
+    const mineTicket = ticket;
     const { person } = form;
-    markLocalWrite(person.staffId);
+    const targetWeek = String(order.khoaTuan || '');
+    let usedGoogle = false;
     reading++;
     paintFresh('');
     setBusy(true);
     say('Đang hủy đơn...', 'info');
     try {
-      const input = { requestId: order.id, base: baseOf(toSaved(order.mangNghi21, order.lyDo)) };
+      const base = baseOf(toSaved(order.mangNghi21, order.lyDo));
+      const hostingInput = { requestId: order.id, week: targetWeek, base };
+      const auth = await ensureWriteAuth(person);
+      const fast = await saveLeaveOnHosting(person, auth, 'staffLeaveCancelFuture', hostingInput);
+      if (mine !== epoch || !form) throw new Error(LOCKED);
+      if (fast) {
+        const mySeq = ++saveSeq;
+        latestWriteSeq.set(person.staffId, mySeq);
+        applyJobOverlay(form.data, 'staffLeaveCancelFuture', hostingInput);
+        freshness = '✓ Đã lưu, đang cập nhật vào lịch';
+        activeAt = Date.now();
+        future.load(future.week, future.week ? futureSaved(form.data, future.week) : toSaved());
+        paintForm();
+        say(`✅ Đã hủy đơn nghỉ tuần ${targetWeek}.`, 'ok');
+        void watchSaveJob({ person, auth, jobId: fast.id, action: 'staffLeaveCancelFuture', ed: null, targetWeek, mineTicket, mineEpoch: mine, mySeq });
+        return;
+      }
+
+      usedGoogle = true;
+      markLocalWrite(person.staffId);
+      const mySeq = ++saveSeq;
+      latestWriteSeq.set(person.staffId, mySeq);
+      const input = { requestId: order.id, base };
       const res = await call(person, 'staffLeaveCancelFuture', input, true).catch((err) => {
         if (err instanceof NoReplyError) return { maybeSaved: true };
         throw err;
@@ -475,6 +748,7 @@ const selectClass =
       if (res.maybeSaved || changed) form.data = leaveIn(res) ?? (await readLatest(person));
       else if (!res.ok) throw new Error(res.error || 'Chưa hủy được. Vui lòng thử lại.');
       else form.data.dsDangKyTuongLai = res.dsDangKyTuongLai ?? [];
+      freshness = '✓ Bản mới nhất';
       future.load(future.week, future.week ? futureSaved(form.data, future.week) : toSaved());
       paintForm();
       if (ordersOf(form.data).some((d) => d.id === order.id)) {
@@ -484,12 +758,12 @@ const selectClass =
             : 'Đơn này vẫn còn trong hệ thống. Chờ khoảng 1 phút rồi mở lại phiếu để kiểm tra.',
         );
       }
-      say(`✅ Đã hủy đơn nghỉ tuần ${order.khoaTuan}.`, 'ok');
+      say(`✅ Đã hủy đơn nghỉ tuần ${targetWeek}.`, 'ok');
       warmHostingCopy(person);
     } catch (err) {
       if (mine === epoch) say(errorText(err));
     } finally {
-      markLocalWrite(person.staffId);
+      if (usedGoogle) markLocalWrite(person.staffId);
       if (mine === epoch) {
         setBusy(false);
         sync();
@@ -524,6 +798,7 @@ const selectClass =
 
     let res: any;
     let failed = '';
+    let failedJobs: HostingFailedJob[] = [];
     try {
       if (isAdminSession()) {
         await new Promise((done) => window.setTimeout(done, ADMIN_PAUSE_MS));
@@ -531,9 +806,13 @@ const selectClass =
       }
       let token = ownerToken(person) || dutyToken(person);
       let pw = password;
-      const hostingToken = token || (tokenStaffId(getPage().token) === person.staffId ? getPage().token : '');
-      if (!isAdminSession() && !shouldSkipHosting(person.staffId) && (pw || hostingToken)) {
-        const fast = await leaveFromHosting(person, pw ? { password: pw } : { token: hostingToken });
+      const pageToken = getPage().token;
+      const canTryHosting = Boolean(pw || isAdminSession() || token || tokenStaffId(pageToken) === person.staffId);
+      if (!shouldSkipHosting(person.staffId) && canTryHosting) {
+        const fast = await leaveFromHosting(
+          person,
+          pw ? { password: pw } : { token: pageToken, ...(token && !isFree(person) ? { staffToken: token } : {}) },
+        );
         if (stale()) return;
         if (fast) {
           if (fast.staffToken) {
@@ -542,6 +821,7 @@ const selectClass =
             token = fast.staffToken;
             pw = '';
           }
+          if (Array.isArray(fast.failed) && fast.failed.length) failedJobs = fast.failed;
           if (leaveIn(fast)) res = fast;
         }
       }
@@ -565,7 +845,7 @@ const selectClass =
     if (stale()) return;
     opening = null;
     const leave = leaveIn(res);
-    if (!failed && res.ok && leave) return fillForm(person, leave, res);
+    if (!failed && res.ok && leave) return fillForm(person, leave, res, failedJobs);
 
     paintFresh('');
     week.load('', toSaved());
@@ -584,7 +864,7 @@ const selectClass =
     paintHeader();
   }
 
-  function fillForm(person: WorkcalPerson, leave: Leave, res: any) {
+  function fillForm(person: WorkcalPerson, leave: Leave, res: any, failedJobs: HostingFailedJob[] = []) {
     const typed = Boolean(confirmed);
     form = { person, data: leave };
     freshness = '';
@@ -593,10 +873,11 @@ const selectClass =
     sayExpired(leave);
     paintForm();
     paintHeader();
+    showFailedJobs(person, failedJobs);
     // Vừa gõ mật khẩu xong: bàn phím dùng tiếp được ngay ở ô đầu tiên
     if (typed && document.activeElement === document.body) byId('wr-week').querySelector<HTMLElement>('[data-i]')?.focus({ preventScroll: true });
     if (res.leaveFrom === 'copy') void refreshLeave(res.leaveAt);
-    else paintFresh('✓ Bản mới nhất');
+    else paintFresh(res.leavePending ? '✓ Đã lưu, đang cập nhật vào lịch' : '✓ Bản mới nhất');
   }
 
   /** Đọc lại bản thật ở nền. Phần đang tích dở không bao giờ bị thay. */
@@ -609,30 +890,11 @@ const selectClass =
     paintFresh(`🔄 Đang hiện bản lưu${at}, đang kiểm tra bản mới nhất...`);
     const res = await request(person, 'staffLeaveOpen', { fresh: true }, ownerToken(person) || dutyToken(person)).catch(() => null);
     if (mine !== ticket || turn !== reading || !form) return; // Phiếu đã đóng, hoặc vừa lưu xong nên bản này đã cũ
+    if (res?.leavePending) return paintFresh('✓ Đã lưu, đang cập nhật vào lịch');
     const latest = leaveIn(res);
     if (!latest) return paintFresh('⚠️ Chưa kiểm tra được bản mới nhất. Bạn vẫn lưu được, hệ thống so lại trước khi ghi.');
 
-    const prevFixed = JSON.stringify(form.data.coDinh ?? null);
-    form.data = latest;
-    const newWeek = latest.kyDangKy.khoaTuan !== week.week;
-    if (newWeek && week.isDirty()) week.say(weekChanged().message);
-    else if (newWeek) week.load(latest.kyDangKy.khoaTuan, weekSaved(latest));
-    const fixedChanged = JSON.stringify(latest.coDinh ?? null) !== prevFixed;
-    for (const ed of editors) {
-      if (!ed.week || (ed === week && newWeek)) continue;
-      const now = savedOf(ed, latest);
-      if (same(now, ed.base())) {
-        if (fixedChanged) ed.syncFixed();
-        continue;
-      }
-      if (!ed.isDirty()) {
-        ed.load(ed.week, now);
-        ed.say('Đăng ký vừa được cập nhật theo bản mới nhất.', 'info');
-      } else if (!ed.unsure) ed.conflict(now);
-    }
-    sayExpired(latest);
-    paintForm();
-    paintHeader();
+    reconcileLeave(latest, { announceUpdate: true });
     paintFresh('✓ Bản mới nhất');
   }
 
@@ -671,6 +933,7 @@ const selectClass =
   }
 
   function orderText(order: any): string {
+    if (order.dangGui) return '⏳ Đang đưa vào lịch';
     return [order.uuTienCao && '⭐ Đã đăng ký trước, được ưu tiên cao', STATUS[order.duyetCode] || order.duyetNhan, order.ghiChuQL].filter(Boolean).join(' • ');
   }
 
@@ -691,18 +954,27 @@ const selectClass =
     byId('wr-orders').replaceChildren(
       ...orders.map((order) => {
         const edit = el('button', orderBtn, '✏️ Sửa');
+        edit.type = 'button';
+        edit.disabled = busy;
         edit.addEventListener('click', () => pickWeek(order.khoaTuan));
-        const drop = el('button', orderBtn, '🗑️ Hủy đơn');
-        drop.addEventListener('click', () => {
-          if (drop.dataset.sure) return void cancelOrder(order);
-          drop.dataset.sure = '1';
-          drop.textContent = 'Bấm lần nữa để hủy';
-          window.setTimeout(() => {
-            delete drop.dataset.sure;
-            drop.textContent = '🗑️ Hủy đơn';
-          }, 4000);
-        });
-        edit.type = drop.type = 'button';
+        const actions: HTMLElement[] = [edit];
+        if (order.id && !order.dangGui) {
+          const drop = el('button', orderBtn, '🗑️ Hủy đơn');
+          drop.type = 'button';
+          drop.disabled = busy;
+          drop.addEventListener('click', () => {
+            if (drop.dataset.sure) return void cancelOrder(order);
+            drop.dataset.sure = '1';
+            drop.textContent = 'Bấm lần nữa để hủy';
+            window.setTimeout(() => {
+              delete drop.dataset.sure;
+              drop.textContent = '🗑️ Hủy đơn';
+            }, 4000);
+          });
+          actions.push(drop);
+        }
+        const offCount = Array.isArray(order.mangNghi21) ? order.mangNghi21.filter(Boolean).length : 0;
+        const summary = order.tomTatCa || (offCount ? `Nghỉ ${offCount} ca` : '');
         return el(
           'div',
           'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule bg-paper px-3 py-2 text-sm',
@@ -710,10 +982,10 @@ const selectClass =
             'div',
             'min-w-0',
             el('p', 'font-semibold', `Tuần ${order.khoaTuan}`),
-            el('p', 'text-xs', [order.tomTatCa, order.soNgayText, order.lyDo].filter(Boolean).join(' • ')),
-            el('p', 'text-xs', orderText(order)),
+            el('p', 'text-xs break-words', [summary, order.soNgayText, order.lyDo].filter(Boolean).join(' • ')),
+            el('p', 'text-xs break-words', orderText(order)),
           ),
-          el('div', 'flex flex-wrap gap-1.5', edit, drop),
+          el('div', 'flex flex-wrap gap-1.5', ...actions),
         );
       }),
     );

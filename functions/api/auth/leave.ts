@@ -1,7 +1,8 @@
-/** Đọc bản chép phiếu đăng ký nghỉ trên hosting bằng token nhân sự (stv1.). Không có / không chắc thì trả { ok: false } để trang hỏi Google như cũ. */
+/** Đọc bản chép phiếu đăng ký nghỉ trên hosting (đã phủ việc đang chờ + danh sách việc hỏng chưa xem). Không có / không chắc thì trả { ok: false } để trang hỏi Google như cũ. */
 import { jsonResponse, type Env, type PagesFunction } from '../../_lib/env';
-import { readFreshSnapshot, staffBadge, verifyStaffToken } from '../../_lib/staff-auth';
-import { readLeave } from '../../_lib/staff-leave';
+import { countPendingJobs, listFailedJobs } from '../../_lib/leave-jobs';
+import { staffBadge } from '../../_lib/staff-auth';
+import { authorizeLeaveCaller, readLeave } from '../../_lib/staff-leave';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   // Bắt buộc application/json: trang web khác muốn gọi phải qua bước hỏi trước (CORS) và bị chặn
@@ -12,22 +13,33 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const text = await request.text();
     if (text.length > 2000) return jsonResponse({ ok: false });
     const input = JSON.parse(text);
-    if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.token !== 'string') {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return jsonResponse({ ok: false });
     }
     const statsKey = env.STATS_KEY.trim();
-    const snap = await readFreshSnapshot(env.STATS_DB, statsKey);
-    if (!snap) return jsonResponse({ ok: false });
-    const staff = await verifyStaffToken(input.token, snap);
-    if (!staff) return jsonResponse({ ok: false });
-    if (input.staffId !== undefined && input.staffId !== staff.profile.staffId) return jsonResponse({ ok: false });
-    const found = await readLeave(env.STATS_DB, statsKey, staff);
-    if (!found) return jsonResponse({ ok: false });
+    const auth = await authorizeLeaveCaller(env.STATS_DB, statsKey, input as Record<string, unknown>, false);
+    if (!auth) return jsonResponse({ ok: false });
+
+    const { staff } = auth;
+    const staffId = staff.profile.staffId;
+    const [found, failed] = await Promise.all([
+      readLeave(env.STATS_DB, statsKey, staff),
+      listFailedJobs(env.STATS_DB, statsKey, staffId).catch(() => []),
+    ]);
+    if (found) {
+      return jsonResponse({
+        ok: true,
+        staffId,
+        staff: staffBadge(staff),
+        ...found,
+        failed,
+      });
+    }
+    const pending = await countPendingJobs(env.STATS_DB, staffId).catch(() => 0);
     return jsonResponse({
-      ok: true,
-      staffId: staff.profile.staffId,
-      staff: staffBadge(staff),
-      ...found,
+      ok: false,
+      pending,
+      failed,
     });
   } catch {
     return jsonResponse({ ok: false });
