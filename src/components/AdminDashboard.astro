@@ -367,9 +367,14 @@ const catalogItems = sortGalleryNewestFirst(
         </div>
       </div>
 
-      <!-- Đang xem bản chép: mọi bảng chỉ xem cho tới khi có số mới (setViewOnly) -->
-      <div id="adm-view-only" role="status" class="adm-strip adm-bar-amber hidden">
-        <p id="adm-view-only-text" class="text-sm font-medium leading-relaxed"></p>
+      <!-- Chờ số mới: mọi bảng chỉ xem, dải này bám theo màn hình (utils/admin-wait.ts) -->
+      <div id="adm-view-only" class="adm-strip adm-bar-amber sticky z-20 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="min-w-0 flex-1 text-sm font-medium leading-relaxed"><span id="adm-view-only-text" role="status"></span> <span id="adm-view-only-clock" class="text-muted"></span></p>
+          <button id="adm-view-only-retry" type="button" class="hidden shrink-0 cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-paper hover:opacity-90">
+            🔄 <span class="lang-vi">Thử lại ngay</span><span class="lang-en">Try again</span>
+          </button>
+        </div>
       </div>
 
       <!-- Navigation Tabs: one colour per feature group (styles: .adm-tab-group in global.css) -->
@@ -4698,6 +4703,14 @@ const catalogItems = sortGalleryNewestFirst(
                 <button type="button" data-em-prev-lucky="0" class="adm-tab-btn cursor-pointer rounded-full px-2 py-0.5 font-semibold">Không bốc thăm</button>
               </div>
             </div>
+            <div id="em-m-preview-pay" class="hidden pt-1 text-[11px]">
+              <div class="inline-flex items-center gap-1 rounded-full border border-rule bg-paper p-0.5">
+                <span class="pl-2 pr-1 text-[10.5px] text-muted">Khách:</span>
+                <button type="button" data-em-prev-pay="deposit" class="adm-tab-btn is-active cursor-pointer rounded-full px-2 py-0.5 font-semibold">Đã cọc</button>
+                <button type="button" data-em-prev-pay="paid" class="adm-tab-btn cursor-pointer rounded-full px-2 py-0.5 font-semibold">Trả đủ</button>
+                <button type="button" data-em-prev-pay="unpaid" class="adm-tab-btn cursor-pointer rounded-full px-2 py-0.5 font-semibold">Chưa trả</button>
+              </div>
+            </div>
           </div>
 
           <div class="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
@@ -4799,6 +4812,7 @@ const catalogItems = sortGalleryNewestFirst(
   import { adminLogin } from '../utils/admin-login';
   import { mountAdminPassword } from '../utils/admin-password';
   import { loadAdminStateCopy } from '../utils/admin-state-copy';
+  import { mountAdminWait } from '../utils/admin-wait';
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../utils/pw-field';
   import { checkDomainEmailDns } from '../utils/email-media';
   import type { EmailKind } from '../utils/email-copy';
@@ -4837,6 +4851,9 @@ const catalogItems = sortGalleryNewestFirst(
   const ADMIN_STATE_CACHE_KEY = 'itsme-admin-state-cache-v1';
   /** Vừa vào bằng mật khẩu gốc: khung đổi mật khẩu mở thêm lối không cần mã. Máy chủ vẫn bắt gõ lại mật khẩu gốc. */
   const ADMIN_BY_ROOT_KEY = 'itsme-admin-by-root';
+
+  /** Máy chủ thường trả số liệu trong vài giây; quá mức này coi như hỏng để thử lại */
+  const LOAD_TIMEOUT_MS = 60_000;
 
   function setupAdminDashboard() {
     const app = document.getElementById('admin-app');
@@ -5097,8 +5114,9 @@ const catalogItems = sortGalleryNewestFirst(
       });
     }
 
-    async function apiPost(body: Record<string, any>, isRetry = false): Promise<any> {
+    async function apiPost(body: Record<string, any>, isRetry = false, timeoutMs = 0): Promise<any> {
       const res = await fetch(webhook, {
+        signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
         method: 'POST',
         redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -5132,40 +5150,33 @@ const catalogItems = sortGalleryNewestFirst(
       return data;
     }
 
-    /**
-     * Đang hiện bản chép (at = giờ của bản đó): xem được mọi tab nhưng chưa bấm, chưa gõ được gì, để số cũ không lưu đè số mới.
-     * at = 0: số mới đã về, mở khóa.
-     */
-    let viewOnlyAt = 0;
-    function setViewOnly(at: number, failed = '') {
-      viewOnlyAt = at;
-      app!.querySelectorAll<HTMLElement>('[data-adm-panel]').forEach((p) => (p.inert = at > 0));
-      document.getElementById('adm-view-only')!.classList.toggle('hidden', !at);
-      if (!at) return;
-      const when = new Date(at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-      document.getElementById('adm-view-only-text')!.textContent = failed
-        ? (isEn() ? `⚠️ Showing data from ${when}. ${failed} Tap Reload above.` : `⚠️ Đang xem số liệu lúc ${when}. ${failed} Bấm "Tải lại" ở trên để lấy số mới.`)
-        : (isEn() ? `👀 Showing data from ${when}. Getting the latest, editing opens in a few seconds.` : `👀 Đang xem số liệu lúc ${when}. Đang lấy số mới, vài giây nữa là sửa được.`);
+    /** Khóa các bảng trong lúc chờ số mới (utils/admin-wait.ts) */
+    const wait = mountAdminWait({ dashboard, isEn, toast, reload: () => void loadLatest().catch(showLoginAgain) });
+
+    /** Số mới nhất từ máy chủ. Đang hiện bản chép mà lỗi thì cho xem tiếp và tự thử lại. */
+    async function loadLatest() {
+      try {
+        const full = await apiPost({ action: 'adminGetAll', keepCopy: true }, true, LOAD_TIMEOUT_MS);
+        showUnlocked(full);
+      } catch (err: any) {
+        if (!adminToken || !wait.copyAt()) throw err;
+        console.error(err);
+        wait.failed();
+      }
     }
 
     /** Hiện ngay bản chép gần nhất (chỉ xem), rồi thay bằng số mới của máy chủ. */
     async function loadDashboard() {
-      const token = adminToken;
       let settled = false;
       if (adminMode === 'primary') {
-        void loadAdminStateCopy(token).then((copy) => {
-          if (copy && !settled && adminToken && copy.at > viewOnlyAt) showUnlocked(copy.state, copy.at);
+        void loadAdminStateCopy(adminToken).then((copy) => {
+          if (copy && !settled && adminToken && copy.at > wait.copyAt()) showUnlocked(copy.state, copy.at);
         });
       }
       try {
-        const full = await apiPost({ action: 'adminGetAll', keepCopy: true }, true);
+        await loadLatest();
+      } finally {
         settled = true;
-        showUnlocked(full);
-      } catch (err: any) {
-        settled = true;
-        // Mạng hỏng mà đang có bản chép trên màn hình: cứ cho xem tiếp
-        if (!adminToken || !viewOnlyAt) throw err;
-        setViewOnly(viewOnlyAt, isEn() ? 'Could not get the latest.' : 'Chưa lấy được số mới.');
       }
     }
 
@@ -5176,9 +5187,9 @@ const catalogItems = sortGalleryNewestFirst(
       localStorage.setItem(ADMIN_EMAIL_KEY, heartEmail);
       loginScreen.classList.add('hidden');
       dashboard.classList.remove('hidden');
-      dashboard.inert = false;
       renderAll();
-      setViewOnly(copyAt);
+      if (copyAt) wait.viewing(copyAt);
+      else wait.done();
       if (copyAt) {
         const syncEl = document.getElementById('adm-last-sync');
         if (syncEl) syncEl.textContent = isEn() ? '⏳ Getting the latest...' : '⏳ Đang lấy số mới...';
@@ -5202,7 +5213,6 @@ const catalogItems = sortGalleryNewestFirst(
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       sessionStorage.removeItem(ADMIN_STATE_CACHE_KEY);
       sessionStorage.removeItem(ADMIN_BY_ROOT_KEY);
-      setViewOnly(0);
       clearWorkcalAccess();
       clearAdminBgTicket();
       stopPcAutoPoll();
@@ -5212,7 +5222,7 @@ const catalogItems = sortGalleryNewestFirst(
       marketingFormReady = false;
       pendingSynonymKeywords = [];
       dashboard.classList.add('hidden');
-      dashboard.inert = false;
+      wait.done(); // sau khi đã ẩn trang: không tự mở khung sửa nào nữa
       loginScreen.classList.remove('hidden');
       clearSecret(pwInput);
       showSecret(pwInput, false);
@@ -5331,7 +5341,7 @@ const catalogItems = sortGalleryNewestFirst(
     function showLoading() {
       loginScreen.classList.add('hidden');
       dashboard.classList.remove('hidden');
-      dashboard.inert = true;
+      wait.begin();
       const syncEl = document.getElementById('adm-last-sync');
       if (syncEl) syncEl.textContent = isEn() ? '⏳ Loading data...' : '⏳ Đang tải số liệu...';
       toast(isEn() ? '✓ Password accepted, loading data...' : '✓ Đúng mật khẩu, đang tải số liệu...');
@@ -5359,7 +5369,7 @@ const catalogItems = sortGalleryNewestFirst(
           showLoading();
           await loadDashboard();
         }
-        if (!viewOnlyAt) toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
+        if (!wait.copyAt()) toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
       } catch (err: any) {
         showLoginAgain(err);
       } finally {
@@ -5371,9 +5381,9 @@ const catalogItems = sortGalleryNewestFirst(
     /** Chưa tải được số liệu: về lại màn đăng nhập để thử lại. */
     function showLoginAgain(err: any) {
       dashboard.classList.add('hidden');
-      dashboard.inert = false;
+      wait.done();
       loginScreen.classList.remove('hidden');
-      loginErr.textContent = err?.message || 'Không kết nối được máy chủ.';
+      loginErr.textContent = /TimeoutError|TypeError/.test(err?.name) ? 'Máy chủ chưa trả lời, bạn đợi một phút rồi thử lại giúp nhé.' : err?.message || 'Không kết nối được máy chủ.';
       loginErr.classList.remove('hidden');
     }
 
@@ -11933,6 +11943,7 @@ const catalogItems = sortGalleryNewestFirst(
     });
 
     async function refreshStateFromServer(silent = false) {
+      if (wait.reloadNow()) return;
       const spin = document.getElementById('adm-refresh-spin');
       spin?.classList.add('inline-block', 'animate-spin');
       try {
@@ -11940,7 +11951,6 @@ const catalogItems = sortGalleryNewestFirst(
         state = res;
         saveAdminStateCache(res);
         renderAll();
-        setViewOnly(0);
         if (!silent) toast('✓ Đã đồng bộ mới nhất');
       } catch (err: any) {
         if (!silent) toast(`❌ ${err.message}`);
@@ -13709,7 +13719,9 @@ const catalogItems = sortGalleryNewestFirst(
           if (parsed?.state && Date.now() - savedAt < 30 * 60 * 1000) showUnlocked(parsed.state, savedAt);
         } catch {}
       }
-      loadDashboard().catch(() => handleLogout(false));
+      loadDashboard().catch((err) => {
+        if (adminToken) showLoginAgain(err); // mạng lỗi: giữ phiên, tải lại trang là vào tiếp
+      });
     }
 
     document.addEventListener(

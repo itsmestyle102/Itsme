@@ -14,13 +14,13 @@ import {
   EMAIL_COPY_BASE_KEYS,
   EMAIL_COPY_VALID_KEYS,
   EMAIL_FIELDS,
-  EMAIL_RICH_KINDS,
   EMAIL_TOKENS,
+  buildBirthdayEmail,
+  buildOrderDepositEmail,
   buildRegistrationEmail,
   buildSurveyEmail,
   buildWinnerEmail,
   getEmailCopyCodeDefault,
-  renderEmailImagesHtml,
   resolveEmailCopy,
   type EmailKind,
 } from './email-copy';
@@ -123,6 +123,7 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
   let previewAnswer: 'yes' | 'no' = 'yes';
   let previewReturning = false;
   let previewLucky = true;
+  let previewPay: 'deposit' | 'paid' | 'unpaid' = 'deposit';
   let previewTimer: number | null = null;
   let lastFocusedField: HTMLInputElement | HTMLTextAreaElement | null = null;
   let lastSelectionStart = 0;
@@ -310,21 +311,15 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
       return copy;
     }
     // Global save: always include all 5 base keys + any extra key differing from code default.
-    const isRich = Boolean(EMAIL_RICH_KINDS[kind]);
     for (let i = 0; i < EMAIL_COPY_BASE_KEYS.length; i++) {
       const bk = EMAIL_COPY_BASE_KEYS[i];
       copy[bk] = normText(values[bk]);
     }
-    if (isRich) {
-      for (let i = 0; i < validKeys.length; i++) {
-        const k = validKeys[i];
-        if ((EMAIL_COPY_BASE_KEYS as readonly string[]).includes(k)) continue;
-        const v = normText(values[k]);
-        const defVal = normText(getCodeDefaultForScope(kind, k, ''));
-        if (v !== defVal) {
-          copy[k] = v;
-        }
-      }
+    for (let i = 0; i < validKeys.length; i++) {
+      const k = validKeys[i];
+      if ((EMAIL_COPY_BASE_KEYS as readonly string[]).includes(k)) continue;
+      const v = normText(values[k]);
+      if (v !== normText(getCodeDefaultForScope(kind, k, ''))) copy[k] = v;
     }
     return copy;
   }
@@ -396,13 +391,6 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
     const values = getEffectiveValues(kind, campaignId);
     const validKeys = EMAIL_COPY_VALID_KEYS[kind];
     const out: Record<string, string> = {};
-    if (!EMAIL_RICH_KINDS[kind]) {
-      for (let i = 0; i < EMAIL_COPY_BASE_KEYS.length; i++) {
-        const bk = EMAIL_COPY_BASE_KEYS[i];
-        out[bk] = normText(values[bk]);
-      }
-      return out;
-    }
     for (let i = 0; i < validKeys.length; i++) {
       const k = validKeys[i];
       const v = normText(values[k]);
@@ -462,119 +450,52 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
     };
   }
 
-  function buildLegacySimplePreview(kind: 'birthdayVi' | 'orderDepositVi'): { subject: string; htmlBody: string } {
-    const vals = getEffectiveValues(kind, '');
+  /** Thư sinh nhật và thư đơn hàng với khách mẫu (đơn mẫu giống thư thử của máy chủ). */
+  function buildBirthdayOrOrderPreview(kind: 'birthdayVi' | 'orderDepositVi') {
+    const copy = buildCopyForPreview(kind, '');
     const live = readLiveFormContext();
-    const now = new Date();
-    const mNum = new Date(now.getTime() + 7 * 60 * 60 * 1000).getUTCMonth() + 1;
-    const birthMonth = `Tháng ${mNum < 10 ? `0${mNum}` : mNum}`;
-    const vars: Record<string, string> = {
-      name: 'Nguyễn Minh Anh',
-      code: 'ITSME-886699',
-      phone: live.zalo,
-      dob: live.drawDate,
-      birthMonth,
-      orderId: 'DH-261227-001',
-      orderDate: live.drawDate,
-      dueDate: live.drawDate,
-      status: 'Đã đặt cọc',
-      totalAmount: '500.000đ',
-      depositAmount: '200.000đ',
-      remainingAmount: '300.000đ',
-      depositMethod: 'Chuyển khoản ngân hàng',
-      depositNote: 'Đã nhận cọc 200.000đ — Hẹn lấy tại 80 Bà Triệu',
-      address: live.storeAddress,
+    const shop = {
       storeAddress: live.storeAddress,
       zalo: live.zalo,
       website: live.website,
       companyEmail: live.companyEmail,
     };
-    const fill = (s: string) => {
-      let out = String(s || '');
-      for (const [k, v] of Object.entries(vars)) {
-        out = out.replace(new RegExp(`\\{${k}\\}`, 'gi'), () => v);
-      }
-      return out;
-    };
-    const paras = (txt: string, style: string) =>
-      fill(txt)
-        .replace(/\r\n/g, '\n')
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map((l) => `<p style="${style}">${deps.esc(l)}</p>`)
-        .join('');
-    const bullets = (txt: string) =>
-      fill(txt)
-        .replace(/\r\n/g, '\n')
-        .split('\n')
-        .map((l) => l.trim().replace(/^[•\-*]\s*/, ''))
-        .filter(Boolean)
-        .map((l) => `<div style="margin:0 0 6px;color:#334155;">• ${deps.esc(l)}</div>`)
-        .join('');
-
-    const imagesHtml = renderEmailImagesHtml(vals.imageUrl || '', live.website);
-    const subject = fill(vals.subject || getEmailCopyCodeDefault(kind, 'subject'));
-    const introStr = vals.intro || getEmailCopyCodeDefault(kind, 'intro');
-    const rulesStr = vals.rulesOrGuide || getEmailCopyCodeDefault(kind, 'rulesOrGuide');
-    const footerStr = vals.footer || getEmailCopyCodeDefault(kind, 'footer');
-
-    if (kind === 'orderDepositVi') {
-      const htmlBody =
-        '<div style="background:#f8fafc;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">' +
-        '<div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #bae6fd;border-radius:14px;padding:24px;">' +
-        '<div style="border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:14px;">' +
-        '<div style="font-size:19px;font-weight:bold;color:#0369a1;">ITSME DTG Studio — Xác nhận đặt cọc đơn hàng</div>' +
-        `<div style="font-size:12px;color:#64748b;margin-top:3px;">Mã đơn: <strong>${deps.esc(vars.orderId)}</strong> • Mã KH: <strong>${deps.esc(vars.code)}</strong> • ${deps.esc(live.storeAddress)}</div>` +
-        '</div>' +
-        imagesHtml +
-        paras(introStr, 'font-size:14px;line-height:1.65;color:#334155;margin:0 0 8px;') +
-        '<div style="margin:12px 0;padding:10px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;font-size:12.5px;color:#0c4a6e;line-height:1.6;">' +
-        `<div><strong>Mã đơn hàng:</strong> <span style="font-family:monospace;font-weight:bold;">${deps.esc(vars.orderId)}</span> | <strong>Mã KH:</strong> <span style="font-family:monospace;font-weight:bold;">${deps.esc(vars.code)}</span></div>` +
-        `<div><strong>Khách hàng:</strong> ${deps.esc(vars.name)} • SĐT: ${deps.esc(vars.phone)}</div>` +
-        '</div>' +
-        '<table style="width:100%;border-collapse:collapse;margin:12px 0;border:1px solid #cbd5e1;font-size:12.5px;">' +
-        '<thead><tr style="background:#f1f5f9;border-bottom:1px solid #cbd5e1;">' +
-        '<th style="padding:7px;text-align:left;">Sản phẩm / Mã SP</th>' +
-        '<th style="padding:7px;text-align:left;">Màu &amp; Size</th>' +
-        '<th style="padding:7px;text-align:center;">SL</th>' +
-        '<th style="padding:7px;text-align:right;">Thành tiền</th>' +
-        '</tr></thead><tbody>' +
-        '<tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:7px;"><strong style="color:#0369a1;">ITSME-051</strong> — Áo thun DTG</td><td style="padding:7px;">Màu: Đen • Size: L</td><td style="padding:7px;text-align:center;">1</td><td style="padding:7px;text-align:right;font-weight:bold;">250.000đ</td></tr>' +
-        '<tr><td style="padding:7px;"><strong style="color:#0369a1;">ITSME-012</strong> — Áo thun Oversize</td><td style="padding:7px;">Màu: Trắng • Size: M</td><td style="padding:7px;text-align:center;">1</td><td style="padding:7px;text-align:right;font-weight:bold;">250.000đ</td></tr>' +
-        '</tbody></table>' +
-        '<div style="margin:14px 0;padding:14px 16px;background:#f8fafc;border:1.5px solid #0284c7;border-radius:12px;">' +
-        `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span>Tổng giá trị đơn hàng:</span><strong style="font-family:monospace;">${deps.esc(vars.totalAmount)}</strong></div>` +
-        `<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;color:#15803d;font-weight:bold;"><span>Số tiền đã đặt cọc:</span><strong style="font-family:monospace;">${deps.esc(vars.depositAmount)}</strong></div>` +
-        '<hr style="border:none;border-top:1px dashed #cbd5e1;margin:6px 0;"/>' +
-        `<div style="display:flex;justify-content:space-between;font-size:15px;padding:4px 0;color:#b45309;font-weight:bold;"><span>Còn thanh toán khi nhận hàng:</span><strong style="font-family:monospace;font-size:18px;color:#d97706;">${deps.esc(vars.remainingAmount)}</strong></div>` +
-        '</div>' +
-        `<div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;">${bullets(rulesStr)}</div>` +
-        '<hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;"/>' +
-        `<p style="font-size:12px;color:#64748b;margin:0;line-height:1.6;">${deps.esc(fill(footerStr))}</p>` +
-        '</div></div>';
-      return { subject, htmlBody };
+    if (kind === 'birthdayVi') {
+      return buildBirthdayEmail(copy, {
+        ...shop,
+        name: 'Nguyễn Minh Anh',
+        code: 'ITSME-886699',
+        phone: live.zalo,
+        dob: live.drawDate,
+        birthMonth: `Tháng ${live.drawDate.slice(3, 5)}`,
+        claimMonths: live.claimMonths,
+        validYears: live.validYears,
+      });
     }
-
-    const htmlBody =
-      '<div style="background:#f8fafc;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">' +
-      '<div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e9d5ff;border-radius:14px;padding:26px;">' +
-      '<div style="border-bottom:2px solid #9333ea;padding-bottom:12px;margin-bottom:16px;">' +
-      '<div style="font-size:20px;font-weight:bold;color:#7e22ce;">Chúc mừng sinh nhật từ ITSME DTG Studio</div>' +
-      `<div style="font-size:12.5px;color:#64748b;margin-top:3px;">Quà tặng đặc quyền ${deps.esc(vars.birthMonth)} • ${deps.esc(live.storeAddress)}</div>` +
-      '</div>' +
-      imagesHtml +
-      paras(introStr, 'font-size:14.5px;line-height:1.65;color:#1e293b;margin:0 0 8px;') +
-      '<div style="margin:18px 0;padding:18px;text-align:center;background:#faf5ff;border:1.5px dashed #9333ea;border-radius:12px;">' +
-      '<div style="font-size:11.5px;color:#6b21a8;text-transform:uppercase;letter-spacing:0.8px;font-weight:bold;">Mã khách hàng nhận quà tháng sinh nhật</div>' +
-      `<div style="font-size:26px;font-weight:bold;letter-spacing:2.5px;color:#7e22ce;margin-top:6px;font-family:monospace;">${deps.esc(vars.code)}</div>` +
-      `<div style="font-size:12.5px;color:#475569;margin-top:6px;">Khi ghé cửa hàng, bạn chỉ cần báo <strong>Số điện thoại</strong>, <strong>Họ tên</strong> hoặc <strong>Mã KH ${deps.esc(vars.code)}</strong>.</div>` +
-      '</div>' +
-      `<div style="background:#f8fafc;border:1px solid #e2e8f0;padding:14px 16px;border-radius:10px;font-size:13px;line-height:1.7;color:#1e293b;">${bullets(rulesStr)}</div>` +
-      '<hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;"/>' +
-      `<p style="font-size:12px;color:#64748b;margin:0;line-height:1.6;">${deps.esc(fill(footerStr))}</p>` +
-      '</div></div>';
-    return { subject, htmlBody };
+    const paid = previewPay === 'paid';
+    const unpaid = previewPay === 'unpaid';
+    return buildOrderDepositEmail(copy, {
+      ...shop,
+      order: {
+        orderId: 'DH-TEST-001',
+        createdAt: live.drawDate,
+        dueDate: live.drawDate,
+        customerCode: 'ITSME-886699',
+        name: 'Nguyễn Minh Anh',
+        phone: live.zalo,
+        address: '80 Bà Triệu, TP. Huế',
+        items: [
+          { code: 'ITSME-051', name: 'Áo thun DTG Cotton', color: 'Đen', size: 'L', qty: 1, unitPrice: 250000, lineTotal: 250000, note: 'In lưng + ngực trái' },
+          { code: 'ITSME-012', name: 'Áo thun DTG Oversize', color: 'Trắng', size: 'M', qty: 1, unitPrice: 250000, lineTotal: 250000, note: '' },
+        ],
+        totalAmount: 500000,
+        depositAmount: paid ? 500000 : unpaid ? 0 : 200000,
+        remainingAmount: paid ? 0 : unpaid ? 500000 : 300000,
+        status: paid ? 'Đã thanh toán đủ & Giao' : 'Đã đặt cọc',
+        depositMethod: 'Chuyển khoản ngân hàng',
+        depositNote: paid || unpaid ? 'Hẹn lấy tại 80 Bà Triệu' : 'Đã nhận cọc 200.000đ qua chuyển khoản — Hẹn lấy tại 80 Bà Triệu',
+      },
+    });
   }
 
   function resizeIframe(iframe: HTMLIFrameElement, secondPass = false) {
@@ -679,7 +600,7 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
       builtSubject = built.subject;
       builtHtml = built.htmlBody;
     } else {
-      const simple = buildLegacySimplePreview(activeKind);
+      const simple = buildBirthdayOrOrderPreview(activeKind);
       builtSubject = simple.subject;
       builtHtml = simple.htmlBody;
     }
@@ -792,10 +713,6 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
   }
 
   function renderTokensBar() {
-    const boldHint = document.getElementById('em-m-bold-hint');
-    if (boldHint) {
-      boldHint.classList.toggle('hidden', !EMAIL_RICH_KINDS[activeKind]);
-    }
     const listEl = document.getElementById('em-m-tokens-list');
     if (!listEl) return;
     const tokens = EMAIL_TOKENS[activeKind] || [];
@@ -836,9 +753,7 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
             const placeholder =
               f.key === 'subject'
                 ? 'Để trống: dùng tiêu đề gốc'
-                : EMAIL_RICH_KINDS[activeKind]
-                  ? 'Để trống: thư bỏ dòng này'
-                  : 'Để trống: dùng chữ mẫu chuẩn';
+                : 'Để trống: thư bỏ dòng này';
             const inputId = `em-f-${f.key}`;
             const controlHtml =
               f.rows <= 1
@@ -947,6 +862,11 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
   }
 
   function syncPreviewToggleButtons() {
+    const payWrap = document.getElementById('em-m-preview-pay');
+    payWrap?.classList.toggle('hidden', activeKind !== 'orderDepositVi');
+    payWrap?.querySelectorAll<HTMLButtonElement>('[data-em-prev-pay]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.emPrevPay === previewPay);
+    });
     const wrap = document.getElementById('em-m-preview-toggles');
     if (!wrap) return;
     wrap.classList.toggle('hidden', activeKind !== 'surveyVi');
@@ -1210,6 +1130,7 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
         answerKind: ansKind,
         returning,
         lucky,
+        payKind: useModalScope ? previewPay : 'deposit',
         emailCopy,
         emailDelivery: deps.readEmailDelivery(),
       },
@@ -1510,6 +1431,14 @@ export function mountEmailStudio(deps: EmailStudioDeps): EmailStudioHandle {
       } else {
         return;
       }
+      syncPreviewToggleButtons();
+      renderPreviewNow();
+    });
+
+    document.getElementById('em-m-preview-pay')?.addEventListener('click', (ev) => {
+      const pay = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-em-prev-pay]')?.dataset.emPrevPay;
+      if (!pay) return;
+      previewPay = pay as typeof previewPay;
       syncPreviewToggleButtons();
       renderPreviewNow();
     });
