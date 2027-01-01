@@ -151,6 +151,29 @@ const { BASE_URL } = import.meta.env;
     if (!pin || !card || pin.dataset.bound === 'true') return;
     pin.dataset.bound = 'true';
 
+    let artIdle = 0;
+    let artTimer = 0;
+    const scheduleArt = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        artIdle = window.requestIdleCallback(
+          () => {
+            artIdle = 0;
+            card.dataset.art = '1';
+          },
+          { timeout: 1500 },
+        );
+      } else {
+        artTimer = window.setTimeout(() => {
+          artTimer = 0;
+          card.dataset.art = '1';
+        }, 300);
+      }
+    };
+    if (card.hasAttribute('data-built') && !card.hasAttribute('data-art')) {
+      if (document.readyState === 'complete') scheduleArt();
+      else window.addEventListener('load', scheduleArt, { once: true });
+    }
+
     // A hidden card (closed in /admin) has no height: no pin either
     const watcher = new IntersectionObserver(
       (entries) => {
@@ -169,6 +192,9 @@ const { BASE_URL } = import.meta.env;
     document.addEventListener(
       'astro:before-swap',
       () => {
+        window.removeEventListener('load', scheduleArt);
+        if (artIdle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(artIdle);
+        if (artTimer) window.clearTimeout(artTimer);
         sizes.disconnect();
         watcher.disconnect();
       },

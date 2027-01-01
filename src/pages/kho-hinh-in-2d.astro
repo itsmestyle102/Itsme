@@ -46,7 +46,7 @@ const pickSelect =
     data-base={BASE_URL}
     data-zalo-url={SITE_CONFIG.zaloUrl}
     data-build-display={JSON.stringify(buildDisplay)}
-    class="w-full px-3 pb-4 pt-2 text-ink max-sm:min-h-dvh sm:px-6 sm:pb-5 lg:px-28"
+    class="w-full px-3 pb-4 pt-2 text-ink min-h-dvh sm:px-6 sm:pb-5 lg:px-28"
   >
     <!-- Title, search and order share one slim row; count + 50/100/All sit beside them on xl+ or wrap cleanly below on phones/tablets -->
     <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 sm:gap-x-3 xl:flex-nowrap xl:gap-x-4">
@@ -1912,6 +1912,10 @@ const pickSelect =
       $('p2d-view-bar').classList.toggle('hidden', !prints.length);
       renderStyles();
       filter(true);
+      if (root.classList.contains('min-h-dvh')) {
+        root.classList.remove('min-h-dvh');
+        root.classList.add('max-sm:min-h-dvh');
+      }
       syncSaleBadges();
       if (viewer.open && viewed) {
         const curCode = normalizePrintCode(viewed.print.code) || viewed.print.code;

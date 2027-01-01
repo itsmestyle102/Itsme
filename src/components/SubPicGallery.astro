@@ -246,6 +246,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
   import { buildStorageCandidates, providerOfUrl, withBase } from '../utils/url';
 
   const PRINT_THUMB_WIDTH = 360;
+  const PRINT_BATCH = 24;
 
   interface Picture {
     code: string;
@@ -295,8 +296,16 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
     let mode: 'hidden' | 'subs' | 'prints' = 'hidden';
     let signature = '';
     let activePrintCode = normalizePrintCode(getActiveSwapPrintCode());
+    let printObserver: IntersectionObserver | null = null;
+    let printRenderToken = 0;
     // ?sub=2 opens the page on sub-picture 2; kept until the list has arrived.
     let wanted = Number(new URLSearchParams(window.location.search).get('sub')) || 0;
+
+    const stopPrintObserver = () => {
+      printRenderToken += 1;
+      printObserver?.disconnect();
+      printObserver = null;
+    };
 
     const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__ || null;
     const storage = () => liveConfig()?.storage || null;
@@ -319,6 +328,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
     };
 
     const setMode = (nextMode: 'hidden' | 'subs' | 'prints') => {
+      stopPrintObserver();
       mode = nextMode;
       const visible = nextMode !== 'hidden';
       root.dataset.mode = nextMode;
@@ -395,7 +405,18 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
     const printThumb = (item: PrintLibraryItem) => {
       const st = storage();
       const normCode = normalizePrintCode(item.code) || item.code;
-      const first = getPrintImageCandidates(item, st, PRINT_THUMB_WIDTH)[0];
+      const src = String(item.src || '').trim();
+      const cldSrc = providerOfUrl(src, st?.r2PublicUrl) === 'cloudinary' ? src : '';
+      const thumbKey = String(item.thumbKey || '').trim();
+      const first =
+        buildStorageCandidates({
+          cloudinaryUrl: cldSrc,
+          r2Key: item.r2Key,
+          thumbKey,
+          driveId: item.driveId,
+          width: PRINT_THUMB_WIDTH,
+          storage: st,
+        })[0] || getPrintImageCandidates(item, st, PRINT_THUMB_WIDTH)[0];
 
       const li = document.createElement('li');
       const btn = document.createElement('button');
@@ -414,9 +435,10 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
       img.decoding = 'async';
       img.dataset.multiCdnImg = '';
       img.dataset.width = String(PRINT_THUMB_WIDTH);
-      img.dataset.cldSrc = providerOfUrl(item.src, st?.r2PublicUrl) === 'cloudinary' ? item.src : '';
+      img.dataset.cldSrc = cldSrc;
       img.dataset.driveId = item.driveId || '';
       img.dataset.r2Key = item.r2Key || '';
+      if (thumbKey) img.dataset.thumbKey = thumbKey;
       if (first) img.src = first.url;
       stage.append(img);
 
@@ -456,6 +478,54 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
       list.querySelectorAll<HTMLButtonElement>('button[data-print-code]').forEach((b) => {
         b.setAttribute('aria-pressed', String(Boolean(code) && b.dataset.printCode === code));
       });
+    };
+
+    const renderPrints = (items: PrintLibraryItem[]) => {
+      const token = ++printRenderToken;
+      printObserver?.disconnect();
+      printObserver = null;
+
+      const more = moreTile();
+      let shown = Math.min(PRINT_BATCH, items.length);
+      list.replaceChildren(...items.slice(0, shown).map(printThumb), more);
+      applyMultiCdnToContainer(list, storage());
+
+      if (shown >= items.length || typeof IntersectionObserver !== 'function') return;
+
+      const observeTrigger = () => {
+        if (token !== printRenderToken || shown >= items.length) {
+          printObserver?.disconnect();
+          printObserver = null;
+          return;
+        }
+        const trigger = list.children[Math.max(0, shown - 6)];
+        if (trigger && trigger !== more) printObserver?.observe(trigger);
+      };
+
+      printObserver = new IntersectionObserver((entries) => {
+        if (token !== printRenderToken || !list.isConnected || more.parentElement !== list) {
+          printObserver?.disconnect();
+          printObserver = null;
+          return;
+        }
+        if (!entries.some((e) => e.isIntersecting)) return;
+        printObserver?.disconnect();
+        if (shown >= items.length) {
+          printObserver = null;
+          return;
+        }
+        const nextShown = Math.min(items.length, shown + PRINT_BATCH);
+        const batch = items.slice(shown, nextShown).map(printThumb);
+        shown = nextShown;
+        const frag = document.createDocumentFragment();
+        frag.append(...batch);
+        list.insertBefore(frag, more);
+        const st = storage();
+        for (const node of batch) applyMultiCdnToContainer(node, st);
+        observeTrigger();
+      });
+
+      observeTrigger();
     };
 
     const refresh = () => {
@@ -502,7 +572,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
       if (suggested.length > 0) {
         const nextSig = JSON.stringify([
           'prints',
-          suggested.map((p) => [p.code, p.title, p.r2Key || '', p.src || '', p.driveId || '']),
+          suggested.map((p) => [p.code, p.title, p.r2Key || '', p.thumbKey || '', p.src || '', p.driveId || '']),
         ]);
         if (nextSig === signature) {
           applyMultiCdnToContainer(list, st);
@@ -511,8 +581,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
         signature = nextSig;
         pictures = [main];
         setMode('prints');
-        list.replaceChildren(...suggested.map(printThumb), moreTile());
-        applyMultiCdnToContainer(list, st);
+        renderPrints(suggested);
         return;
       }
 
@@ -534,6 +603,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
     document.addEventListener(
       'astro:before-swap',
       () => {
+        stopPrintObserver();
         window.removeEventListener('itsme:config-updated', refresh);
         window.removeEventListener(SWAP_PRINT_ACTIVE_EVENT, onSwapPrintActive);
       },

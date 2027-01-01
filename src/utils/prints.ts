@@ -1,5 +1,6 @@
 import type { CustomPrintStudioConfig } from '../config/site';
 import { isFreeCode } from '../data/free-library';
+import overrideThumbs from '../data/override-thumbs.json';
 import type { PrintGraphicItem } from '../types';
 import { normalizePrintCode, parsePrintCode } from './print-code.mjs';
 import { normalizePinCode } from './pins';
@@ -13,6 +14,16 @@ import {
 } from './url';
 
 export { normalizePrintCode };
+
+const OVERRIDE_THUMBS = overrideThumbs as Record<string, string>;
+
+export function overrideThumbKey(r2Key?: string): string {
+  const clean = String(r2Key || '').trim().replace(/^\/+/, '').split(/[?#]/)[0];
+  if (!clean) return '';
+  const stem = clean.slice(clean.lastIndexOf('/') + 1).replace(/\.[^./]+$/, '');
+  const hash = stem && Object.prototype.hasOwnProperty.call(OVERRIDE_THUMBS, stem) ? OVERRIDE_THUMBS[stem] : '';
+  return typeof hash === 'string' && hash ? `designs/print-thumb/${stem}_${hash}.webp` : '';
+}
 
 /** A print as shown to customers: catalog entry + what the admin changed. */
 export interface PrintLibraryItem extends PrintGraphicItem {
@@ -118,7 +129,11 @@ export function mergePrintsWithLiveOverrides(
       pinned: pins.includes(normalizePrintCode(print.code)),
       place: placeOf(normalizePrintCode(print.code)),
     };
-    if (hasOverridePic) delete item.thumbKey;
+    if (hasOverridePic) {
+      const thumb = overrideThumbKey(item.r2Key);
+      if (thumb) item.thumbKey = thumb;
+      else delete item.thumbKey;
+    }
     merged.push(item);
   }
 
