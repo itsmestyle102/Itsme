@@ -8,19 +8,19 @@ import AdminTooltip from '../AdminTooltip.astro';
 import { inputClass, mainClass, pillClass } from '../../utils/workcal/ui';
 
 const tips = {
-  hoTen: ['Tên đầy đủ. Tên gốc nằm ở bảng nhân sự Google, trang này sửa cả hai nơi cùng lúc.', 'Full name. Saved to both this site and the Google staff table.'],
+  hoTen: ['Tên đầy đủ. Tên gốc nằm ở danh sách nhân sự gốc, trang này sửa cả hai nơi cùng lúc.', 'Full name. Saved to both this site and the master staff list.'],
   bietDanh: ['Tên ngắn hiện trên bảng lịch. Hai người đang làm không được trùng. Đổi biệt danh thì lịch đã xếp vẫn ghi tên cũ.', 'Short name shown on the schedule. Must be unique among current staff. Existing schedules keep the old name.'],
   dob: ['Hiện trong Danh sách nhân sự ở trang quầy.', 'Shown in the staff list at the counter.'],
   phone: ['10 số, bắt đầu bằng số 0. Dùng để đăng nhập và mở Zalo gửi mật khẩu.', '10 digits starting with 0. Used to sign in and to open Zalo.'],
   email: ['Nơi nhận mật khẩu riêng và kết quả duyệt nghỉ. Dùng để đăng nhập được.', 'Receives the password and leave results. Can be used to sign in.'],
-  viTri: ['Công việc đảm nhận, ví dụ: Bán hàng, In ấn, Quản lý. Có trong bảng nhân sự Google.', 'Job role, for example Sales, Printing, Manager.'],
+  viTri: ['Công việc đảm nhận, ví dụ: Bán hàng, In ấn, Quản lý. Có trong danh sách nhân sự gốc.', 'Job role, for example Sales, Printing, Manager.'],
   cheDoTrucCa: [
     'Trực ca: máy xếp lịch bình thường. Không trực ca: không bao giờ xếp. Chỉ trực ca khi lịch bị thiếu nhân sự: chỉ xếp khi không còn ai khác, dùng cho quản lý đặc biệt.',
     'On shifts: scheduled normally. No shifts: never scheduled. Only when short-staffed: scheduled only when nobody else is available.',
   ],
   quyenWeb: [
-    'Quyền của nhân sự khi dùng trang web này, tính cộng dồn từ thấp lên cao. Đăng ký nghỉ & xem lịch (mặc định): làm việc quầy, xem lịch và tự đăng ký nghỉ. Xem báo cáo: thêm quyền xem báo cáo, thống kê. Sửa & xếp lịch: thêm quyền xếp lịch, duyệt nghỉ, đổi ca. Quyền này tự chép sang Google Sheet (Xem báo cáo hoặc Sửa & xếp lịch = "Quyền xem báo cáo"; còn lại = "Quyền xem lịch đi làm"), sửa trong Sheet cũng cập nhật về đây.',
-    'Web permission on this site, cumulative. Leave & schedule (default): counter work, view schedule and submit leave. View reports: also view reports. Edit & schedule: also build schedules and approve leave. Syncs automatically to Google Sheet (View reports or Edit & schedule = "Quyền xem báo cáo"; others = "Quyền xem lịch đi làm"), and edits in the Sheet sync back here.',
+    'Quyền của nhân sự khi dùng trang web này, tính cộng dồn từ thấp lên cao. Đăng ký nghỉ & xem lịch (mặc định): làm việc quầy, xem lịch và tự đăng ký nghỉ. Xem báo cáo: thêm quyền xem báo cáo, thống kê. Sửa & xếp lịch: thêm quyền xếp lịch, duyệt nghỉ, đổi ca.',
+    'Web permission on this site, cumulative. Leave & schedule (default): counter work, view schedule and submit leave. View reports: also view reports. Edit & schedule: also build schedules and approve leave.',
   ],
   hardNote: ['Do bạn quy định, ví dụ: chuyên ca sáng. Mọi người xem được ở trang quầy, nhân sự không tự sửa được.', 'Set by you, for example: mornings only. Visible at the counter; staff cannot change it.'],
   extraNote: ['Nhân sự tự điền ở trang quầy để báo mọi người. Bạn sửa ở đây sẽ thay ghi chú đó.', 'Written by staff at the counter. Editing it here replaces their note.'],
@@ -44,19 +44,19 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
         👥 Nhân&nbsp;sự đang&nbsp;làm, phân&nbsp;quyền &amp; cấp mật&nbsp;khẩu <span id="wh-count"></span>
         <AdminTooltip
           align="left"
-          vi="Sửa ở đây là sửa luôn bảng nhân sự Google, không cần mở Google Sheet. Mỗi lần lưu mất khoảng 5 đến 15 giây. Trang quầy và bảng lịch thấy bản mới sau 1 đến 2 phút."
-          en="Changes here also update the Google staff table; no need to open the Sheet. Each save takes about 5 to 15 seconds. The counter and the schedule show it after 1 to 2 minutes."
+          vi="Mỗi lần lưu mất khoảng 5 đến 15 giây. Trang quầy và bảng lịch thấy bản mới sau 1 đến 2 phút."
+          en="Each save takes about 5 to 15 seconds. The counter and the schedule show it after 1 to 2 minutes."
         />
       </h2>
       <p class="text-xs text-muted">Thêm, sửa hồ sơ, cấp mật&nbsp;khẩu riêng, chuyển người đã nghỉ sang danh&nbsp;sách&nbsp;cũ.</p>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
       <button id="wh-add" type="button" data-staff-write class={mainClass}>➕ Thêm nhân&nbsp;sự</button>
-      <button id="wh-reload" type="button" data-staff-write class={pillClass}>🔄 Đọc lại từ Google</button>
+      <button id="wh-reload" type="button" data-staff-write class={pillClass}>🔄 Đọc lại bản mới nhất</button>
       <AdminTooltip
         align="right"
-        vi="Đọc lại bảng nhân sự Google ngay lúc này. Dùng khi vừa có người sửa thẳng trong Google Sheet, hoặc khi trang báo chưa rõ đã lưu hay chưa."
-        en="Reads the Google staff table right now. Use it after someone edited the Sheet directly, or when a save result is unclear."
+        vi="Đọc lại danh sách nhân sự mới nhất ngay lúc này. Dùng khi trang báo chưa rõ đã lưu hay chưa."
+        en="Reads the latest staff list right now. Use it when a save result is unclear."
       />
     </div>
   </div>
@@ -420,12 +420,12 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     if (fresh) btn.textContent = '⏳ Đang đọc...';
     try {
       const { syncOk } = await refreshStaff(fresh);
-      if (fresh) say(syncOk ? '✅ Danh sách đã khớp với bảng nhân sự Google.' : 'Chưa đọc được bảng nhân sự Google, đang hiện bản lưu gần nhất. Thử lại sau ít phút.', syncOk ? 'ok' : 'warn');
+      if (fresh) say(syncOk ? '✅ Danh sách đã khớp với danh sách nhân sự gốc.' : 'Chưa đọc được danh sách nhân sự gốc, đang hiện bản lưu gần nhất. Thử lại sau ít phút.', syncOk ? 'ok' : 'warn');
     } catch (err) {
       if (fresh) say(errorText(err));
     } finally {
       btn.disabled = isStaffBusy();
-      btn.textContent = '🔄 Đọc lại từ Google';
+      btn.textContent = '🔄 Đọc lại bản mới nhất';
     }
   }
   byId('wh-reload').addEventListener('click', () => void reload());
@@ -541,7 +541,7 @@ const labelClass = 'mb-1.5 flex items-center text-sm font-semibold';
     );
     notice(
       byId('wh-wait'),
-      unconfirmed.length ? `⏳ Đang chờ bảng Google xác nhận: ${unconfirmed.map((u) => `${KIND[u.kind] || 'thay đổi'} ${u.name}`).join(', ')}. Thường xong trong vài phút, bấm "Đọc lại từ Google" để xem kết quả.` : '',
+      unconfirmed.length ? `⏳ Đang chờ máy chủ xác nhận: ${unconfirmed.map((u) => `${KIND[u.kind] || 'thay đổi'} ${u.name}`).join(', ')}. Thường xong trong vài phút, bấm "Đọc lại bản mới nhất" để xem kết quả.` : '',
       'info',
     );
     const roleVal = fillRole(roleFilter, active);

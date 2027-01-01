@@ -24,7 +24,6 @@ import WorkCalStaffAuditPanel from '../components/workcal/WorkCalStaffAuditPanel
 import WorkCalStaffPasswordDialog from '../components/workcal/WorkCalStaffPasswordDialog.astro';
 import WorkCalStaffPendingPanel from '../components/workcal/WorkCalStaffPendingPanel.astro';
 import WorkCalStaffView from '../components/workcal/WorkCalStaffView.astro';
-import { SITE_CONFIG } from '../config/site';
 import { maskedClass } from '../utils/pw-field';
 import { withBase } from '../utils/url';
 import '../styles/global.css';
@@ -36,7 +35,6 @@ const mainBtnClass =
   'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 hover:opacity-90 disabled:cursor-wait disabled:opacity-60 [&[hidden]]:hidden';
 const tabClass =
   'inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-4 py-2 text-sm font-semibold text-ink hover:border-accent aria-pressed:border-amber-500 aria-pressed:bg-amber-400 aria-pressed:font-bold aria-pressed:text-stone-950 [&[hidden]]:hidden';
-const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent hover:underline';
 ---
 
 <!doctype html>
@@ -155,7 +153,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
       <section id="wc-fail" class="mx-auto mt-6 hidden max-w-md">
         <div class="adm-box adm-bar-rose space-y-3">
           <h2 class="adm-sec-bar adm-sec-bar-title">📡 Chưa tải được lịch</h2>
-          <p class="text-sm">Kiểm tra mạng rồi bấm "Tải&nbsp;mới", hoặc mở tạm bản Google bên dưới.</p>
+          <p class="text-sm">Kiểm tra mạng rồi bấm "Tải&nbsp;mới".</p>
         </div>
       </section>
 
@@ -166,7 +164,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
               <h2 class="adm-sec-bar-title">👑 Quản&nbsp;lý cao&nbsp;cấp</h2>
               <p id="wc-admin-counts" class="mt-0.5 text-sm"></p>
             </div>
-            <a href={SITE_CONFIG.workCalendarAdminUrl} target="_blank" rel="noopener" class={plainLinkClass}>Bản dự&nbsp;phòng trên Google ↗</a>
           </div>
           <div role="group" aria-label="Chọn phần quản lý" class="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" data-wc-tab="lich" aria-pressed="true" class={tabClass}>🗓️ Lịch &amp; đăng&nbsp;ký nghỉ</button>
@@ -253,11 +250,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         </div>
       </div>
 
-      <p class="mt-8 text-center">
-        <a id="wc-google" href={SITE_CONFIG.workCalendarStaffUrl} data-admin-url={SITE_CONFIG.workCalendarAdminUrl} target="_blank" rel="noopener" class={plainLinkClass}>
-          Mở bản Google Sheet dự&nbsp;phòng ↗
-        </a>
-      </p>
     </main>
 
     <StaffIdentityDialog />
@@ -897,8 +889,6 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
 
       refreshBtn.addEventListener('click', () => void load());
       byId('wc-close').addEventListener('click', requestExit);
-      const google = byId<HTMLAnchorElement>('wc-google');
-      if (isAdmin) google.href = google.dataset.adminUrl!;
 
       function checkCounterDutySwitch() {
         if (isAdmin || qlSessionKind(token) !== 'shared') return;

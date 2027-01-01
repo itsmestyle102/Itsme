@@ -175,8 +175,8 @@ const stepClass = 'h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-ru
       📨 Email thông&nbsp;báo khẩn
       <AdminTooltip
         align="left"
-        vi="Những Email này nhận tin khi nhân sự xin nghỉ cần bạn để ý. Để trống thì tin gửi tới chủ file Google Sheet và các Quản lý có Email trong danh sách nhân sự."
-        en="These addresses are notified when a leave request needs your attention. If left empty, messages go to the Google Sheet owner and to managers with an email in the staff list."
+        vi="Những Email này nhận tin khi nhân sự xin nghỉ cần bạn để ý. Để trống thì tin gửi tới chủ shop và các Quản lý có Email trong danh sách nhân sự."
+        en="These addresses are notified when a leave request needs your attention. If left empty, messages go to the shop owner and to managers with an email in the staff list."
       />
     </h3>
     <div class="space-y-2" data-field="emails">
@@ -443,7 +443,7 @@ const stepClass = 'h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-ru
       byId('wr-emails').replaceChildren(
         ...next.map((m) => chip(m, saved.includes(m) ? 'border-rule bg-paper font-semibold' : 'border-dashed border-sky-500 bg-sky-500/15 font-semibold', '✕', 'Bỏ', () => next.filter((x) => x !== m))),
         ...saved.filter((m) => !next.includes(m)).map((m) => chip(m, 'border-dashed border-red-500 bg-red-500/15 line-through', '↩️', 'Giữ lại', () => [...next, m])),
-        ...(next.length || !data ? [] : [el('span', 'text-sm text-muted', 'Chưa có Email riêng: tin gửi tới chủ file Google Sheet và các Quản lý.')]),
+        ...(next.length || !data ? [] : [el('span', 'text-sm text-muted', 'Chưa có Email riêng: tin gửi tới chủ shop và các Quản lý.')]),
       );
       const off = Boolean(busy) || !mails.now().emails;
       newMail.disabled = byId<HTMLButtonElement>('wr-mail-add-btn').disabled = off;

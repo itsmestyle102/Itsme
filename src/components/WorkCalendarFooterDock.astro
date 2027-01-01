@@ -1,5 +1,4 @@
 ---
-import { SITE_CONFIG } from '../config/site';
 import { withBase } from '../utils/url';
 import AdminTooltip from './AdminTooltip.astro';
 
@@ -9,9 +8,6 @@ interface Props {
 
 const { mode } = Astro.props;
 const isAdmin = mode === 'admin';
-const fallbackGasUrl = isAdmin
-  ? SITE_CONFIG.workCalendarAdminUrl
-  : SITE_CONFIG.workCalendarStaffUrl;
 const pageUrl = `${withBase(import.meta.env.BASE_URL, 'lich-lam-viec')}?mode=${mode}`;
 const plainLabel = isAdmin
   ? 'QL xếp lịch làm việc'
@@ -67,16 +63,8 @@ const plainLabel = isAdmin
       </button>
     )}
     {!isAdmin && (
-      <AdminTooltip align="left" vi="Nút vàng mở lịch làm việc ở một cửa sổ mới. Nút xanh mở bảng thông tin liên hệ và ghi chú của nhân sự đang làm. Cửa sổ quầy này vẫn giữ nguyên, khách đang nhập dở không bị mất. Trang lịch mới bị lỗi thì dùng bản Google dự phòng." en="The yellow button opens the work schedule in a new window. The blue button lists contact details and notes for current staff. This counter window stays as it is, so nothing you are typing is lost. If the new schedule page fails, use the Google backup." />
+      <AdminTooltip align="left" vi="Nút vàng mở lịch làm việc ở một cửa sổ mới. Nút xanh mở bảng thông tin liên hệ và ghi chú của nhân sự đang làm. Cửa sổ quầy này vẫn giữ nguyên, khách đang nhập dở không bị mất." en="The yellow button opens the work schedule in a new window. The blue button lists contact details and notes for current staff. This counter window stays as it is, so nothing you are typing is lost." />
     )}
-    <a
-      href={fallbackGasUrl}
-      target="_blank"
-      rel="noopener"
-      class="px-1.5 text-[11px] text-muted underline-offset-2 hover:text-accent hover:underline max-sm:py-1"
-    >
-      Mở bản Google Sheet dự&nbsp;phòng
-    </a>
   </div>
 </div>
 
