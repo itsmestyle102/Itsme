@@ -347,6 +347,8 @@
           });
 
           if (res?.ok) {
+            // Thư báo shop gửi ở nền, khách không phải chờ
+            if (res.followUp) void postToSheet({ action: 'flushSubmitJobs', job: res.followUp }).catch(() => {});
             submittedOk = true;
             form.reset();
             syncCount();
