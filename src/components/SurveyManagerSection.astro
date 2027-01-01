@@ -112,8 +112,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         <label for="svm-campaign-select" class="font-semibold text-ink">
           📂 Đang xem chiến dịch:
           <AdminTooltip
-            vi="Chuyển qua lại để xem danh sách khách hàng của chiến dịch hiện tại hoặc các chiến dịch cũ đã kết thúc — mỗi chiến dịch được lưu tách ở 1 Sheet tab riêng!"
-            en="Switch between the active campaign and past campaigns — each campaign is stored in its own dedicated Sheet tab."
+            vi="Chuyển qua lại để xem danh sách khách hàng của chiến dịch hiện tại hoặc các chiến dịch cũ đã kết thúc — mỗi chiến dịch được lưu riêng!"
+            en="Switch between the active campaign and past campaigns — each campaign is stored separately."
           />
         </label>
         <select
@@ -162,23 +162,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       <button
         id="svm-sync-now-btn"
         type="button"
-        title="Xóa Cache Google Sheet, đẩy cấu hình Form mới nhất lên Cloudflare Edge (<100ms) và sao lưu shard R2!"
+        title="Đẩy cấu hình Form mới nhất lên Cloudflare Edge (<100ms) và sao lưu shard R2!"
         class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-stone-950 shadow transition-opacity hover:opacity-90"
       >
         <span>⚡</span>
         <span>Đồng bộ ngay</span>
       </button>
-
-      <a
-        id="svm-open-sheet-btn"
-        href="#"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25"
-      >
-        <span>📊</span>
-        <span>Mở File Sheet</span>
-      </a>
 
       {isAdmin ? (
         <a
@@ -484,8 +473,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           </h3>
           <p class="mt-1 text-xs leading-relaxed text-muted">
             {isAdmin
-              ? 'Chỉnh sửa câu hỏi & nội dung tại đây để chạy nhiều chiến dịch khác nhau với cùng 1 Link khảo sát cố định. Khi bạn bấm "Kết thúc chiến dịch cũ & Kích hoạt chiến dịch mới", hệ thống tự đóng ngày kết thúc chiến dịch cũ, mở Sheet tab lưu data riêng cho chiến dịch mới (và tự tách file mới nếu tràn dữ liệu)!'
-              : 'Nhân sự tại quầy xem cấu hình Form hiện tại ở đây. Để chỉnh nội dung hoặc tạo chiến dịch mới, chủ shop đăng nhập /admin hoặc Google Sheet 11.'}
+              ? 'Chỉnh sửa câu hỏi & nội dung tại đây để chạy nhiều chiến dịch khác nhau với cùng 1 Link khảo sát cố định. Khi bạn bấm "Kết thúc chiến dịch cũ & Kích hoạt chiến dịch mới", hệ thống tự đóng ngày kết thúc chiến dịch cũ, mở chỗ lưu riêng cho chiến dịch mới (và tự tách file mới nếu tràn dữ liệu)!'
+              : 'Nhân sự tại quầy xem cấu hình Form hiện tại ở đây. Để chỉnh nội dung hoặc tạo chiến dịch mới, chủ shop đăng nhập /admin.'}
           </p>
         </div>
         <div class="rounded-xl border border-accent/40 bg-paper px-3 py-2 text-[11px]">
@@ -910,7 +899,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
               🔗 Chiều&nbsp;1: Khảo&nbsp;sát → Tự&nbsp;kích&nbsp;hoạt Bốc&nbsp;thăm may&nbsp;mắn (Mặc&nbsp;định BẬT)
             </span>
             <span class="block text-[11.5px] leading-relaxed text-muted">
-              Khách điền Form Khảo&nbsp;sát tự&nbsp;động nhận chung 1&nbsp;<strong>Mã&nbsp;Khách&nbsp;Hàng</strong> để tham&nbsp;gia quay&nbsp;số Bốc&nbsp;thăm hàng&nbsp;tuần (đồng&nbsp;bộ 2&nbsp;chiều với tab Bốc&nbsp;thăm &amp; Sheet&nbsp;02 B59 ↔ Sheet&nbsp;11 B53).
+              Khách điền Form Khảo&nbsp;sát tự&nbsp;động nhận chung 1&nbsp;<strong>Mã&nbsp;Khách&nbsp;Hàng</strong> để tham&nbsp;gia quay&nbsp;số Bốc&nbsp;thăm hàng&nbsp;tuần (đồng&nbsp;bộ với tab Bốc&nbsp;thăm).
             </span>
           </div>
         </label>
@@ -923,7 +912,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
                 🎁 Chiều&nbsp;2: Bốc&nbsp;thăm → Tặng&nbsp;kèm quà chiến&nbsp;dịch Khảo&nbsp;sát (Mặc&nbsp;định TẮT)
               </span>
               <span class="block text-[11.5px] leading-relaxed text-muted">
-                Chỉ khi chủ&nbsp;shop chủ&nbsp;động BẬT công&nbsp;tắc này, khách đăng&nbsp;ký Bốc&nbsp;thăm mới được cộng&nbsp;thêm suất quà Khảo&nbsp;sát đang&nbsp;chạy. Để TẮT giúp tách&nbsp;bạch rõ quà Bốc&nbsp;thăm và quà Khảo&nbsp;sát (Sheet&nbsp;02 B60 ↔ Sheet&nbsp;11 B67).
+                Chỉ khi chủ&nbsp;shop chủ&nbsp;động BẬT công&nbsp;tắc này, khách đăng&nbsp;ký Bốc&nbsp;thăm mới được cộng&nbsp;thêm suất quà Khảo&nbsp;sát đang&nbsp;chạy. Để TẮT giúp tách&nbsp;bạch rõ quà Bốc&nbsp;thăm và quà Khảo&nbsp;sát.
               </span>
             </div>
           </label>
@@ -1136,7 +1125,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
       <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-rule/60">
         <p id="svm-cfg-hint" class="text-[11px] text-muted">
-          Tự động đồng bộ 2 chiều: Web /admin ↔ /admin1 ↔ /ql ↔ Google Sheet 11 &amp; 12 ↔ Cloudflare Edge!
+          Tự động đồng bộ 2 chiều: Web /admin ↔ /admin1 ↔ /ql ↔ Cloudflare Edge!
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <button
@@ -1166,12 +1155,12 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           <h3 class="adm-sec-bar-title uppercase tracking-wider">
             📅 Lịch sử tất cả các Chiến dịch Khảo sát đã từng làm
             <AdminTooltip
-              vi="Lưu danh sách tất cả chiến dịch cũ và mới kèm ngày mở, ngày kết thúc, số khách tham gia, tab Google Sheet và nút Sao lưu tách Shard Cloudflare R2 chống tràn dung lượng."
-              en="Complete archive of all campaigns with dates, participant counts, dedicated Sheet tabs, and R2 shard backups."
+              vi="Lưu danh sách tất cả chiến dịch cũ và mới kèm ngày mở, ngày kết thúc, số khách tham gia và nút Sao lưu tách Shard Cloudflare R2 chống tràn dung lượng."
+              en="Complete archive of all campaigns with dates, participant counts and R2 shard backups."
             />
           </h3>
           <p class="mt-1 text-xs leading-relaxed text-muted">
-            Mỗi chiến dịch lưu ở <strong>Sheet tab riêng</strong> (và tự tạo <strong>file Google Sheet mới / shard Cloudflare R2 mới</strong> khi dữ liệu tràn đầy), nhưng <strong>Link gửi khách luôn cố định</strong> và tra cứu đồng bộ trên /admin, /admin1, /ql và Google Sheet!
+            Mỗi chiến dịch được <strong>lưu riêng</strong> (tự mở thêm chỗ chứa khi dữ liệu đầy), nhưng <strong>Link gửi khách luôn cố định</strong> và tra cứu đồng bộ trên /admin, /admin1 và /ql!
             <br />
             <span class="text-amber-300/90">• Quy tắc tự kết thúc: Khi bạn ẩn/tắt pop-up khảo sát hoặc kích hoạt 1 chiến dịch khảo sát mới, chiến dịch cũ sẽ tự ghi nhận ngày giờ kết thúc!</span>
           </p>
@@ -2153,7 +2142,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const icon = c.status === 'active' ? '🟢' : '⏹️';
           return `<option value="${esc(c.id)}" ${curSelected === c.id ? 'selected' : ''}>${icon} ${esc(c.id)} — ${esc(c.name)} (${c.totalResponses || 0} KH)</option>`;
         }),
-        `<option value="all" ${curSelected === 'all' ? 'selected' : ''}>📊 Tất cả chiến dịch (Đồng bộ toàn bộ Sheet/File)</option>`,
+        `<option value="all" ${curSelected === 'all' ? 'selected' : ''}>📊 Tất cả chiến dịch</option>`,
       ].join('');
       campaignSelect.innerHTML = optionsHtml;
 
@@ -2499,8 +2488,6 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const staticLinkEl = document.getElementById('svm-static-link-display');
       if (staticLinkEl) staticLinkEl.textContent = `${getSiteBase()}/?survey=open`;
 
-      const sheetLink = document.getElementById('svm-open-sheet-btn') as HTMLAnchorElement | null;
-      if (sheetLink && workspace?.surveySheetUrl) sheetLink.href = workspace.surveySheetUrl;
       const sheetNameEl = document.getElementById('svm-sheet-name');
       if (sheetNameEl && workspace?.surveySheetName) sheetNameEl.textContent = workspace.surveySheetName;
       const syncTimeEl = document.getElementById('svm-sync-time');
@@ -2895,7 +2882,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       } catch (err: any) {
         btn.disabled = false;
         btn.innerHTML = orig;
-        await reportClaimError(err, 'Lỗi đồng bộ Google Sheet');
+        await reportClaimError(err, 'Lỗi đồng bộ');
       }
     }
 
@@ -3707,7 +3694,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         delBtn.addEventListener('click', async () => {
           const entry = camps[Number(delBtn.dataset.campDel)];
           if (!entry) return;
-          if (!confirm(`Xóa vĩnh viễn dòng "${entry.campaignName}" của "${prof.name}" khỏi Google Sheet?`)) return;
+          if (!confirm(`Xóa vĩnh viễn dòng "${entry.campaignName}" của "${prof.name}" khỏi hệ thống?`)) return;
           try {
             const res = await callApi('adminDeleteSurveyResponse', {
               data: surveyRowPayload(entry, prof),
@@ -4146,7 +4133,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
 
         const delBtn = card.querySelector<HTMLButtonElement>('[data-sv-del]');
         delBtn?.addEventListener('click', async () => {
-          if (!confirm(`Xóa vĩnh viễn dòng khảo sát của "${item.name}" khỏi Google Sheet?`)) return;
+          if (!confirm(`Xóa vĩnh viễn dòng khảo sát của "${item.name}" khỏi hệ thống?`)) return;
           try {
             const res = await callApi('adminDeleteSurveyResponse', {
               data: surveyRowPayload(item),
@@ -4219,10 +4206,10 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         statusEl.innerHTML = !autoOn
           ? '⏸️ Gửi Email tự&nbsp;động đang <strong class="text-ink">TẮT</strong> — khách sinh&nbsp;nhật chỉ hiện ở đây và tại quầy.'
           : !info
-            ? '⚠️ Đã bật, nhưng Google&nbsp;Sheet chưa dán bản Code.gs mới nên chưa xem được lịch gửi.'
+            ? '⚠️ Đã bật, nhưng máy chủ chưa có bản mới nên chưa xem được lịch gửi.'
             : info.scheduleReady
               ? `🟢 Tự&nbsp;động gửi đang <strong class="text-ink">BẬT</strong>: 8h sáng mỗi ngày, 17h quét lại khách mới.${lastTxt}`
-              : '🔴 Đã bật nhưng Google chưa cho tạo lịch: mở Google&nbsp;Sheet → menu <strong class="text-ink">ITSME Admin</strong> → <strong class="text-ink">Bật lịch tự động gửi Email Sinh nhật</strong>.';
+              : '🔴 Đã bật nhưng máy chủ chưa tạo được lịch gửi. Bạn báo người phụ trách web giúp.';
       }
 
       // 2. Số liệu
@@ -5590,7 +5577,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       e.preventDefault();
       saveCfgBtn.disabled = true;
       const origText = saveCfgBtn.textContent;
-      saveCfgBtn.textContent = '⏳ Đang lưu lên Google Sheet & Cloudflare Edge...';
+      saveCfgBtn.textContent = '⏳ Đang lưu...';
       try {
         const payload = collectConfigPayload(false);
         const res = await callApi('adminSaveSurveyConfig', { data: payload });
@@ -5606,8 +5593,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
             : payload.resumedAfterExpiry
               ? '▶️ Đã bật hiển thị lại & TIẾP NỐI chiến dịch hiện tại trên Website!'
               : res.edgePublished
-                ? '✅ Đã lưu nội dung & lịch chiến dịch lên Sheet 11 & đẩy Cloudflare Edge (<100ms)!'
-                : '✅ Đã lưu cấu hình chiến dịch lên Sheet 11 thành công!',
+                ? '✅ Đã lưu nội dung & lịch chiến dịch & đẩy Cloudflare Edge (<100ms)!'
+                : '✅ Đã lưu cấu hình chiến dịch thành công!',
         );
       } catch (err: any) {
         toast(`❌ ${err?.message || 'Chưa lưu được cấu hình Form'}`);
@@ -5623,14 +5610,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       const campName = ((document.getElementById('svcfg-campname') as HTMLInputElement)?.value || '').trim();
       if (
         !confirm(
-          `Kết thúc chiến dịch đang chạy (ghi ngày kết thúc hôm nay) và KÍCH HOẠT chiến dịch mới "${campName || 'Chiến dịch mới'}" trên 1 Sheet lưu data riêng?\n\n(Link gửi khách ${getSiteBase()}/?survey=open vẫn giữ nguyên không đổi!)`,
+          `Kết thúc chiến dịch đang chạy (ghi ngày kết thúc hôm nay) và KÍCH HOẠT chiến dịch mới "${campName || 'Chiến dịch mới'}"?\n\n(Link gửi khách ${getSiteBase()}/?survey=open vẫn giữ nguyên không đổi!)`,
         )
       ) {
         return;
       }
       startNewCampBtn.disabled = true;
       const origText = startNewCampBtn.textContent;
-      startNewCampBtn.textContent = '⏳ Đang tạo Sheet mới & Kích hoạt...';
+      startNewCampBtn.textContent = '⏳ Đang kích hoạt...';
       try {
         const payload = collectConfigPayload(true);
         const res = await callApi('adminStartNewSurveyCampaign', { data: payload });
@@ -5641,7 +5628,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         }
         window.dispatchEvent(new CustomEvent('itsme:survey-config-saved', { detail: res.workspace }));
         switchSubtab('campaigns');
-        toast(`🚀 Đã kích hoạt chiến dịch mới "${payload.campaignName}" trên Sheet riêng (Link cũ vẫn dùng bình thường)!`);
+        toast(`🚀 Đã kích hoạt chiến dịch mới "${payload.campaignName}" (Link cũ vẫn dùng bình thường)!`);
       } catch (err: any) {
         toast(`❌ ${err?.message || 'Chưa tạo được chiến dịch mới'}`);
       } finally {
@@ -5995,8 +5982,8 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       crmSaveStatusEl.className = styles[kind] || styles.idle;
       if (kind === 'idle') crmSaveStatusEl.textContent = extraText || '⚪ Tự động lưu khi nhập';
       else if (kind === 'typing') crmSaveStatusEl.textContent = extraText || '🟡 Đang soạn...';
-      else if (kind === 'local_only') crmSaveStatusEl.textContent = extraText || '🟡 Đã giữ nháp • Nhập Tên + SĐT/Email để lưu Sheet';
-      else if (kind === 'saving') crmSaveStatusEl.textContent = extraText || '⏳ Đang lưu lên Google Sheet...';
+      else if (kind === 'local_only') crmSaveStatusEl.textContent = extraText || '🟡 Đã giữ nháp • Nhập Tên + SĐT/Email để lưu';
+      else if (kind === 'saving') crmSaveStatusEl.textContent = extraText || '⏳ Đang lưu...';
       else if (kind === 'saved') crmSaveStatusEl.textContent = extraText || `🟢 Đã lưu • ${crmState.lastSavedAt || formatNowHms()}`;
       else if (kind === 'error') crmSaveStatusEl.textContent = extraText || '🔴 Lỗi mạng — đã giữ nháp (Bấm Ctrl+S thử lại)';
     }
@@ -6772,7 +6759,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         crmState.complaintBase = payload.complaintNote;
         crmState.contactBase = contactBaseAfterSave(payload, crmState.contactBase);
         if (res.contactSyncOk === false) {
-          toast('⚠️ Hồ sơ đã lưu, nhưng có Google Sheet chưa đổi được tên / SĐT mới. Báo Admin kiểm tra lại giúp.');
+          toast('⚠️ Hồ sơ đã lưu, nhưng có chỗ chưa đổi được tên / SĐT mới. Báo Admin kiểm tra lại giúp.');
         }
         if (crmNoteStatusEl && !crmNoteStatusEl.classList.contains('hidden') && isCrmNoteSaved()) {
           setCrmNoteStatus('ok', `✅ Đã lưu lúc ${crmState.lastSavedAt}, trang Admin và Quầy đều thấy.`);
@@ -6809,7 +6796,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           else askStaffWhenIdle();
         } else setCrmSavePill('error');
         if (isManual) {
-          toast(`❌ ${err?.message || 'Chưa đồng bộ được Google Sheet — đã giữ nháp trên máy!'}`);
+          toast(`❌ ${err?.message || 'Chưa lưu được — đã giữ nháp trên máy!'}`);
         }
       } finally {
         st.isSaving = false;
@@ -6987,7 +6974,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         const held = list.find((h) => h.payload.orderDraftId === draftId);
         if (held) held.auto = false;
         writeHeld(list);
-        toast(`⚠️ Chưa lưu được ${next.payload.name || 'khách vừa rồi'} lên Google Sheet — vẫn giữ trong ô "Khách đang lưu tạm".`);
+        toast(`⚠️ Chưa lưu được ${next.payload.name || 'khách vừa rồi'} — vẫn giữ trong ô "Khách đang lưu tạm".`);
       } finally {
         crmSaveInFlight = false;
         runQueuedCrmSaves();
@@ -7008,14 +6995,14 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
           const sameDay = d.toDateString() === new Date().toDateString();
           const when = `${pad(d.getHours())}:${pad(d.getMinutes())}${sameDay ? '' : ` ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`}`;
           const status = !h.needsSync
-            ? 'đã lưu lên Sheet'
+            ? 'đã lưu'
             : !canSyncCrmToCloud(p).ok
               ? 'thiếu hoặc sai tên / SĐT, chỉ giữ trên máy này'
               : heldSyncFailed.has(p.orderDraftId)
-                ? 'chưa lên được Sheet'
+                ? 'chưa lưu được'
                 : isWaitingForStaff()
                   ? 'chờ xác nhận người thao tác'
-                  : 'đang lưu lên Sheet...';
+                  : 'đang lưu...';
           return `
             <div class="flex flex-wrap items-center gap-2.5 rounded-xl border border-cyan-400/45 bg-paper px-3 py-2">
               <div class="min-w-0">
@@ -7034,7 +7021,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
         b.addEventListener('click', () => {
           const id = b.dataset.heldDrop || '';
           const held = readHeld().find((h) => h.payload.orderDraftId === id);
-          if (held?.needsSync && !confirm(`Dữ liệu của "${held.payload.name || 'khách này'}" chưa lên Google Sheet. Bỏ luôn?`)) return;
+          if (held?.needsSync && !confirm(`Dữ liệu của "${held.payload.name || 'khách này'}" chưa lưu xong. Bỏ luôn?`)) return;
           writeHeld(readHeld().filter((h) => h.payload.orderDraftId !== id));
         });
       });
@@ -7271,7 +7258,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmState.customerCode !== code) return;
       const prof = buildProfileLookupMap().get(`code:${code}`);
       if (!saved || !prof) {
-        toast('⚠️ Đơn đang mở chưa lưu xong lên Google Sheet — bấm "Lưu ngay" rồi thử lại nhé!');
+        toast('⚠️ Đơn đang mở chưa lưu xong — bấm "Lưu ngay" rồi thử lại nhé!');
         return;
       }
       resetCrmFormState({ profile: prof, checkDraft: false });
@@ -7371,7 +7358,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       }
       const check = canSyncCrmToCloud(collectCrmPayload(false));
       if (!check.ok) {
-        setCrmNoteStatus('warn', `⚠️ Ghi chú chưa lên Google Sheet. ${check.reason} Có đủ là máy tự lưu.`);
+        setCrmNoteStatus('warn', `⚠️ Ghi chú chưa lưu. ${check.reason} Có đủ là máy tự lưu.`);
         return;
       }
       const st = crmState;
@@ -7381,7 +7368,7 @@ const currentMonthLabel = `Tháng ${currentMonthNum < 10 ? `0${currentMonthNum}`
       if (crmNoteAddBtn) crmNoteAddBtn.disabled = false;
       // Lưu được thì triggerCrmSaveNow đã báo ✅. Đã chuyển sang khách khác thì phần này nằm ở "Khách đang lưu tạm".
       if (crmState === st && !isCrmNoteSaved()) {
-        setCrmNoteStatus('warn', '⚠️ Chưa lưu được lên Google Sheet, chữ vẫn còn đây. Bấm "Ghi lại" để thử lại.');
+        setCrmNoteStatus('warn', '⚠️ Chưa lưu được, chữ vẫn còn đây. Bấm "Ghi lại" để thử lại.');
       }
     }
 

@@ -1748,7 +1748,7 @@ export function mountAdminPrintStudio(options: {
       log.textContent = lines.join('\n');
     };
     if (stored === undefined) {
-      return say('⚠️ Chưa tải xong cấu hình Xưởng hình in từ Google Sheet. Hãy bấm "Tải lại Sheet" rồi thử lại.');
+      return say('⚠️ Chưa tải xong cấu hình Xưởng hình in. Hãy bấm "Tải lại" rồi thử lại.');
     }
 
     const typedShirt = normalizeDesignCode(upShirtInput?.value || '');

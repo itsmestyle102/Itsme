@@ -469,12 +469,12 @@ export const RULE_EXTRA_TIPS: Record<string, AdminTipCopy> = {
     en: 'Ignores visits from devices signed into /admin or /ql. Keeping it ON prevents staff browsing from inflating stats; turn OFF only when testing. Keep ON during live operations.',
   },
   'stats.logRows': {
-    vi: 'Số dòng lịch sử chi tiết giữ lại trong Sheet 08 (còn bảng cộng dồn theo ngày Sheet 22 vẫn giữ riêng). Đặt quá cao dễ làm file Google Sheet nặng; đặt quá thấp sẽ mất bớt dòng cũ (giảm số này là xóa bớt dòng cũ). Giữ 20.000 dòng là vừa nhẹ vừa đủ tra.',
-    en: 'Maximum raw event rows kept in Sheet 08 (daily rollups in Sheet 22 stay separate). Too high slows Sheets; lowering it trims older raw logs. 20,000 rows balances speed and history.',
+    vi: 'Số dòng lịch sử chi tiết giữ lại (bảng cộng dồn theo ngày vẫn giữ riêng). Đặt quá cao dễ làm kho dữ liệu nặng; đặt quá thấp sẽ mất bớt dòng cũ (giảm số này là xóa bớt dòng cũ). Giữ 20.000 dòng là vừa nhẹ vừa đủ tra.',
+    en: 'Maximum raw event rows kept (daily rollups stay separate). Too high slows the system; lowering it trims older raw logs. 20,000 rows balances speed and history.',
   },
   'stats.pullMinutes': {
-    vi: 'Cứ sau từng này phút, Google Sheet tự kéo số liệu mới từ web về 1 lần. Số nhỏ cập nhật nhanh hơn nhưng tốn lượt chạy của Google; số lớn nhẹ máy hơn. Muốn xem liền lúc vừa đăng bài chỉ cần bấm nút Lấy số liệu ngay ở Tab Thống kê.',
-    en: 'How often Google Sheets pulls fresh web stats automatically. Shorter intervals update faster; longer ones save script quota. Use "Pull stats now" in Insights anytime you want instant numbers.',
+    vi: 'Cứ sau từng này phút, máy chủ tự kéo số liệu mới từ web về 1 lần. Số nhỏ cập nhật nhanh hơn nhưng tốn lượt chạy của máy chủ; số lớn nhẹ máy hơn. Muốn xem liền lúc vừa đăng bài chỉ cần bấm nút Lấy số liệu ngay ở Tab Thống kê.',
+    en: 'How often the server pulls fresh web stats automatically. Shorter intervals update faster; longer ones save script quota. Use "Pull stats now" in Insights anytime you want instant numbers.',
   },
   'stats.minViews': {
     vi: 'Một mẫu áo phải có ít nhất từng này lượt xem thì Tab Thống kê mới đưa ra lời khuyên "xem nhiều ít đặt". Đặt thấp quá sẽ hay báo nhầm các mẫu mới đăng; đặt cao quá thì lâu mới có nhận xét. Giữ khoảng 30–50 lượt xem là hợp lý.',
@@ -597,8 +597,8 @@ export const INSIGHTS_TIPS: Record<string, AdminTipCopy> = {
     en: 'Unique visits to this storefront section (1 per visit per area). Higher shows where shoppers spend attention; lower may need clearer navigation links.',
   },
   menuClickCol: {
-    vi: 'Tổng số lần khách bấm vào mục menu này (tích lũy lâu dài ở Sheet 14). Số cao chứng tỏ phong cách này được khách tìm xem nhiều; số 0 là chưa ai bấm. Ưu tiên ra thêm mẫu mới cho các dòng nhiều click.',
-    en: 'Total all-time clicks on this menu item (Sheet 14). High means strong shopper interest; 0 means unexplored. Prioritize new designs for top-clicked rows.',
+    vi: 'Tổng số lần khách bấm vào mục menu này (tích lũy lâu dài). Số cao chứng tỏ phong cách này được khách tìm xem nhiều; số 0 là chưa ai bấm. Ưu tiên ra thêm mẫu mới cho các dòng nhiều click.',
+    en: 'Total all-time clicks on this menu item. High means strong shopper interest; 0 means unexplored. Prioritize new designs for top-clicked rows.',
   },
   menuPctCol: {
     vi: 'Phần trăm lượt bấm của mục này so với toàn bộ bảng menu. Tỷ lệ cao là phong cách chủ lực của shop; thấp là phong cách ngách. Dựa vào tỷ lệ này để chia ngân sách ra mẫu mới hợp lý.',
@@ -681,8 +681,8 @@ export const PROMO_CARD_TIPS: Record<string, AdminTipCopy> = {
     en: 'Upload one image or short video (<6MB) straight into this card. Clean, bold visuals earn more clicks. Paste the destination link and Save below.',
   },
   del: {
-    vi: 'Bỏ thẻ khung nổi này khỏi danh sách trên màn hình. Chỉ xóa thật trên Google Sheet sau khi bạn bấm Lưu tất cả ở cuối khung. Nếu chỉ muốn tạm ngưng nên bỏ tích Hiển thị nổi thay vì xóa.',
-    en: 'Removes this card from the list (only saved to Sheet after clicking Save All). Uncheck Show instead of deleting if you may reuse it later.',
+    vi: 'Bỏ thẻ khung nổi này khỏi danh sách trên màn hình. Chỉ xóa thật sau khi bạn bấm Lưu tất cả ở cuối khung. Nếu chỉ muốn tạm ngưng nên bỏ tích Hiển thị nổi thay vì xóa.',
+    en: 'Removes this card from the list (only saved after clicking Save All). Uncheck Show instead of deleting if you may reuse it later.',
   },
   title: {
     vi: 'Dòng chữ ngắn hiện ngay dưới ảnh/video trên khung nổi của website. Ngắn gọn, có lợi ích rõ (ví dụ "Giảm 40% trên Shopee") giúp khách bấm nhiều hơn; dài quá dễ bị cắt chữ trên điện thoại. Viết gọn trong 1 dòng ngắn.',

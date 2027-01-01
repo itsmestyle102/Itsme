@@ -1878,7 +1878,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       try {
         return JSON.parse(txt);
       } catch {
-        throw new Error(`Máy chủ Google Apps Script trả về dữ liệu không hợp lệ (${res.status}). Hãy kiểm tra đã Deploy bản Code.gs mới nhất chưa!`);
+        throw new Error(`Máy chủ đang bận (${res.status}), bạn đợi một phút rồi thử lại giúp nhé.`);
       }
     }
 
@@ -1899,7 +1899,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
           ? `\n• Có kèm chỉnh tay Admin: ${[usedBrush ? 'Bút tô màu cũ' : '', usedBlur ? 'Cọ Blur khử ám' : ''].filter(Boolean).join(' + ')} (${totalBrushStrokes} nét).`
           : '';
       const confirmed = window.confirm(
-        `Lưu màu "${curColor.nameVi}" (${curColor.hex}) làm màu hiển thị LÂU DÀI cho mẫu ${curCode} trên toàn bộ Website?${retouchSummary}\n\n• Ảnh mới sẽ hiện trên Trang chủ, Danh mục & Trang chi tiết.\n• Hệ thống tự lưu dấu vào Bảng Thống Kê Đổi Màu (/admin & Sheet 12) và giữ 100% ảnh gốc để khôi phục 1 chạm bất cứ lúc nào!`,
+        `Lưu màu "${curColor.nameVi}" (${curColor.hex}) làm màu hiển thị LÂU DÀI cho mẫu ${curCode} trên toàn bộ Website?${retouchSummary}\n\n• Ảnh mới sẽ hiện trên Trang chủ, Danh mục & Trang chi tiết.\n• Hệ thống tự lưu dấu vào Bảng Thống Kê Đổi Màu (/admin) và giữ 100% ảnh gốc để khôi phục 1 chạm bất cứ lúc nào!`,
       );
       if (!confirmed) return;
 
@@ -1952,7 +1952,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         if (!data?.ok) {
           if (/unknown action|không hỗ trợ/i.test(String(data?.error || ''))) {
             throw new Error(
-              'Bản Google Apps Script (Code.gs) đang chạy chưa được cập nhật lên phiên bản mới nhất! Hãy dán Code.gs mới và bấm Deploy → New version để lưu màu & giữ ảnh gốc an toàn.',
+              'Máy chủ chưa có bản mới nên chưa lưu màu được. Ảnh gốc vẫn an toàn.',
             );
           }
           throw new Error(data?.error || 'Lưu màu áo lâu dài thất bại');
@@ -1974,12 +1974,12 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         await applyShirtColor(null, true);
         syncAdminBarUI();
 
-        const storageNote = data.r2Updated ? 'Cloudflare R2 + Google Drive' : 'Google Drive + Sheet 09/13';
+        const storageNote = data.r2Updated ? 'Cloudflare R2 + Google Drive' : 'Google Drive';
         if (adminStatusEl) {
           adminStatusEl.className = 'text-[11px] font-semibold text-emerald-300';
           adminStatusEl.textContent = data.edgePublished
             ? `✅ Đã lưu "${curColor.nameVi}" (${curColor.hex}) lên ${storageNote} & đẩy Cloudflare Edge thành công!`
-            : `✅ Đã lưu "${curColor.nameVi}" (${curColor.hex}) vào ${storageNote} & Bảng thống kê! (Đang dùng đồng bộ tự động qua Sheet)`;
+            : `✅ Đã lưu "${curColor.nameVi}" (${curColor.hex}) vào ${storageNote} & Bảng thống kê!`;
         }
         toast(
           `✅ Đã lưu màu "${curColor.nameVi}" (${curColor.hex}) lâu dài cho ${curCode} & ghi vào Bảng thống kê /admin!`,
@@ -2026,7 +2026,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         if (!data?.ok) {
           throw new Error(
             /unknown action/i.test(String(data?.error || ''))
-              ? 'Hãy cập nhật bản Google Apps Script (Code.gs) mới nhất để dùng nút Khôi phục 1 chạm!'
+              ? 'Máy chủ chưa có bản mới nên chưa dùng được nút Khôi phục 1 chạm!'
               : data?.error || 'Khôi phục ảnh gốc thất bại',
           );
         }

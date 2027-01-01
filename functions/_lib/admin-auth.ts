@@ -91,6 +91,15 @@ async function bumpAdmin(db: D1Database, key: string, now: number): Promise<numb
   }
 }
 
+/** Phiên v2. còn hạn và đúng chữ ký của mật khẩu đang dùng. Bản chép cũ quá 3 giờ thì coi như không chắc. */
+export async function verifyAdminToken(db: D1Database, statsKey: string, token: unknown): Promise<boolean> {
+  const parts = typeof token === 'string' ? token.trim().split('.') : [];
+  if (parts.length !== 4 || parts[0] !== 'v2' || !/^\d+$/.test(parts[1]!) || !parts[2] || Number(parts[1]) <= Date.now()) return false;
+  const snap = await readAdminSnapshot(db, statsKey);
+  if (!snap || Date.now() - snap.saved >= STALE_AFTER_MS) return false;
+  return sameText(parts[3]!, await sha256Hex(`${parts[1]}|${parts[2]}|${snap.data.sessionSig}|${snap.data.tokenSalt}`));
+}
+
 /** Vé 1 lần gửi về Google Apps Script (adminPassOk_ ở file 30): p1.<hạn ms>.<nonce hex 32>.<mac hex>. */
 export async function signAdminPass(statsKey: string, now = Date.now()): Promise<string> {
   const exp = now + PASS_TTL_MS;

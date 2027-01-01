@@ -724,7 +724,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
   function showConflict(msg: string) {
     if (conflictMsg) {
       conflictMsg.textContent =
-        msg || 'Giá trị cũ không khớp với Google Sheet (có người khác vừa sửa). Hãy bấm Tải lại để lấy bản mới nhất.';
+        msg || 'Giá trị cũ không khớp (có người khác vừa sửa). Hãy bấm Tải lại để lấy bản mới nhất.';
     }
     conflictStrip?.classList.remove('hidden');
     conflictStrip?.classList.add('flex');
@@ -742,7 +742,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
 
     if (stickyBar && stickyText) {
       stickyBar.classList.toggle('hidden', count === 0);
-      stickyText.textContent = `✏️ Đang sửa ${count} cài đặt chưa lưu vào Sheet 20`;
+      stickyText.textContent = `✏️ Đang sửa ${count} cài đặt chưa lưu`;
     }
 
     const tabBadge = document.getElementById('adm-tab-rules-badge');
@@ -1194,7 +1194,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
                 ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300'
                 : 'border-rule bg-paper text-muted'
             }">
-              ${hasSaved ? '🔐 Đã có mã trên Sheet (không hiện ra web)' : '⚪ Chưa lưu mã nào'}
+              ${hasSaved ? '🔐 Đã có mã (không hiện ra web)' : '⚪ Chưa lưu mã nào'}
             </span>
           </div>
           <input
@@ -1286,7 +1286,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
 
           ${
             item.sheetWarning
-              ? `<p class="rounded-lg border border-amber-400/45 bg-amber-400/10 px-2.5 py-1 text-[11px] text-amber-200">⚠️ Ô trên Sheet đang ngoài giới hạn (${esc(item.sheetWarning)}) — hệ thống tạm lấy giá trị ban đầu.</p>`
+              ? `<p class="rounded-lg border border-amber-400/45 bg-amber-400/10 px-2.5 py-1 text-[11px] text-amber-200">⚠️ Giá trị đang lưu ngoài giới hạn (${esc(item.sheetWarning)}) — hệ thống tạm lấy giá trị ban đầu.</p>`
               : ''
           }
 
@@ -1930,7 +1930,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
     syncGlobalDirtyCounters();
 
     const origTop = saveTopBtn?.textContent || '💾 Lưu thay đổi';
-    const origBottom = saveBottomBtn?.textContent || '💾 Lưu vào Sheet 20';
+    const origBottom = saveBottomBtn?.textContent || '💾 Lưu cài đặt';
     if (saveTopBtn) saveTopBtn.textContent = '⏳ Đang lưu...';
     if (saveBottomBtn) saveBottomBtn.textContent = '⏳ Đang lưu...';
 
@@ -1944,7 +1944,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
       if (res && res.ok === false) {
         if (res.conflict) {
           showConflict(res.error);
-          deps.toast(`⚠️ ${res.error || 'Dữ liệu trên Sheet vừa thay đổi, vui lòng tải lại!'}`);
+          deps.toast(`⚠️ ${res.error || 'Dữ liệu vừa thay đổi, vui lòng tải lại!'}`);
           return;
         }
         throw new Error(res.error || 'Không lưu được cài đặt quy tắc.');
@@ -1954,7 +1954,7 @@ export function mountAdminRules(deps: MountAdminRulesDeps) {
       const changedKeys = changes.map((c) => c.key);
       applyServerPayload(nextRules);
       await deps.onRulesSynced(nextRules, pubChanged, Boolean(res?.edgePublished), changedKeys);
-      deps.toast(`✅ Đã lưu ${changes.length} cài đặt vào Sheet 20!`);
+      deps.toast(`✅ Đã lưu ${changes.length} cài đặt!`);
     } catch (err: any) {
       if (err?.conflict) {
         showConflict(err?.message);

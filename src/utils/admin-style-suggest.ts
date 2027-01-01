@@ -130,10 +130,10 @@ function parseRawSuggestionsMap(json: unknown): Record<string, RawSuggestion> {
 function formatServerError(err: any): string {
   const raw = String(err?.message || err || 'Không lưu được phân loại.');
   if (/unknown action/i.test(raw) && /adminApplyStyleSuggestions/i.test(raw)) {
-    return 'Máy chủ Google Sheet đang chạy bản cũ nên chưa có lệnh lưu duyệt phân loại AI (adminApplyStyleSuggestions). Các lựa chọn của bạn vẫn được giữ nguyên — hãy cập nhật Apps Script rồi bấm Áp dụng lại.';
+    return 'Máy chủ chưa có bản mới nên chưa lưu được phần duyệt này. Các lựa chọn của bạn vẫn được giữ nguyên.';
   }
   if (/unknown action/i.test(raw)) {
-    return 'Máy chủ chưa hỗ trợ lệnh này. Các lựa chọn của bạn vẫn được giữ nguyên — hãy cập nhật Apps Script rồi thử lại.';
+    return 'Máy chủ chưa hỗ trợ lệnh này. Các lựa chọn của bạn vẫn được giữ nguyên.';
   }
   return raw;
 }

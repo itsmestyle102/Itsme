@@ -5,6 +5,7 @@ import AdminHelpStart from './AdminHelpStart.astro';
 import AdminHiddenDesigns from './AdminHiddenDesigns.astro';
 import AdminKolPanel from './AdminKolPanel.astro';
 import AdminOrdersPanel from './AdminOrdersPanel.astro';
+import AdminPasswordDialog from './AdminPasswordDialog.astro';
 import AdminPrintStudioPanel from './AdminPrintStudioPanel.astro';
 import AdminRulesPanel from './AdminRulesPanel.astro';
 import AdminStyleSuggestPanel from './AdminStyleSuggestPanel.astro';
@@ -76,13 +77,13 @@ const catalogItems = sortGalleryNewestFirst(
 <Layout
   title={
     isBackup
-      ? 'ITSME Admin1 (Bản Dự Phòng Google Sheet) — Quản Trị Cửa Hàng'
+      ? 'ITSME Admin1 (Bản Dự Phòng) — Quản Trị Cửa Hàng'
       : 'ITSME Admin — Bảng Điều Khiển Quản Trị Cửa Hàng'
   }
   description={
     isBackup
-      ? 'Trang quản trị dự phòng (/admin1) kết nối trực tiếp Google Sheet All-QL-GG-sheet.'
-      : 'Trang quản trị nội bộ ITSME DTG Studio đồng bộ trực tiếp với Google Sheet All-QL-GG-sheet.'
+      ? 'Trang quản trị dự phòng (/admin1).'
+      : 'Trang quản trị nội bộ ITSME DTG Studio.'
   }
   canonicalPath={isBackup ? '/admin1' : '/admin'}
   noIndex={true}
@@ -125,27 +126,6 @@ const catalogItems = sortGalleryNewestFirst(
             </>
           )}
         </h1>
-        <p class="mt-1.5 text-xs font-light leading-relaxed text-muted sm:text-sm">
-          {isBackup ? (
-            <>
-              <span class="lang-vi">
-                Bản dự phòng kết nối trực tiếp Google Sheet <strong class="font-medium text-ink">All-QL-GG-sheet</strong> (đồng bộ 100% tính năng như bản chính).
-              </span>
-              <span class="lang-en">
-                Direct Google Sheet backup panel with 100% feature parity.
-              </span>
-            </>
-          ) : (
-            <>
-              <span class="lang-vi">
-                Bảng điều khiển đồng bộ 100% với Google Sheet <strong class="font-medium text-ink">All-QL-GG-sheet</strong>
-              </span>
-              <span class="lang-en">
-                Full management dashboard synced 100% with Master Sheet <strong class="font-medium text-ink">All-QL-GG-sheet</strong>
-              </span>
-            </>
-          )}
-        </p>
       </div>
 
       <form id="admin-login-form" class="mt-6 space-y-4">
@@ -200,21 +180,14 @@ const catalogItems = sortGalleryNewestFirst(
         </button>
       </form>
 
-      <!-- Password Recovery Helper Box -->
-      <div class="mt-6 rounded-xl border border-rule/80 bg-paper/80 p-3.5 text-xs leading-relaxed text-muted">
-        <p class="font-semibold text-ink">
-          <span class="lang-vi">💡 Quên hoặc muốn đổi mật khẩu?</span>
-          <span class="lang-en">💡 Forgot or want to change password?</span>
-        </p>
-        <p class="mt-1">
-          <span class="lang-vi">
-            Nhờ chủ shop cấp lại mật khẩu cho bạn.
-          </span>
-          <span class="lang-en">
-            Ask the shop owner to reset the password for you.
-          </span>
-        </p>
-      </div>
+      <button
+        type="button"
+        data-apw-open
+        class="mt-4 w-full cursor-pointer rounded-full border border-rule bg-paper px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+      >
+        <span class="lang-vi">🔑 Quên mật&nbsp;khẩu? Nhận mã qua&nbsp;email</span>
+        <span class="lang-en">🔑 Forgot password? Get a code by email</span>
+      </button>
 
       <div class="mt-4 flex flex-wrap items-center justify-center gap-3 text-center">
         <a
@@ -228,7 +201,7 @@ const catalogItems = sortGalleryNewestFirst(
         <a
           href={withBase(BASE_URL, isBackup ? 'admin' : 'admin1')}
           class={isBackup ? 'text-xs text-accent transition-colors hover:underline' : 'text-xs text-amber-300/85 transition-colors hover:text-amber-300'}
-          title={isBackup ? 'Mở trang quản trị chính tốc độ cao (/admin)' : 'Bản quản trị dự phòng kết nối trực tiếp Google Sheet gốc'}
+          title={isBackup ? 'Mở trang quản trị chính tốc độ cao (/admin)' : 'Dùng khi trang chính có trục trặc'}
         >
           {isBackup ? (
             <>
@@ -273,8 +246,8 @@ const catalogItems = sortGalleryNewestFirst(
             <h1 class="font-display text-xl font-semibold text-ink sm:text-2xl">
               {isBackup ? (
                 <>
-                  <span class="lang-vi">🛡️ ITSME Admin1 (Dự Phòng Google Sheet)</span>
-                  <span class="lang-en">🛡️ ITSME Admin1 (Sheet Backup)</span>
+                  <span class="lang-vi">🛡️ ITSME Admin1 (Dự Phòng)</span>
+                  <span class="lang-en">🛡️ ITSME Admin1 (Backup)</span>
                 </>
               ) : (
                 <>
@@ -291,11 +264,11 @@ const catalogItems = sortGalleryNewestFirst(
               }
               title={
                 isBackup
-                  ? 'Bản dự phòng kết nối trực tiếp Google Sheet (đồng bộ 100% tính năng)'
-                  : 'Bản chính tốc độ cao: khởi động tức thì từ bộ nhớ đệm + đồng bộ Cloudflare Edge & Google Sheet'
+                  ? 'Bản dự phòng, đủ tính năng như bản chính'
+                  : 'Bản chính: mở ngay số liệu gần nhất rồi tự cập nhật'
               }
             >
-              {isBackup ? 'Bản dự phòng trực tiếp Sheet' : 'Bản chính • Siêu tốc'}
+              {isBackup ? 'Bản dự phòng' : 'Bản chính • Siêu tốc'}
             </span>
             <span
               id="adm-pc-badge"
@@ -311,16 +284,12 @@ const catalogItems = sortGalleryNewestFirst(
             </span>
           </div>
           <p class="mt-1 text-xs text-muted">
-            <span class="lang-vi">Đồng bộ trực tiếp Google Sheet:</span>
-            <span class="lang-en">Live synced with Google Sheet:</span>
-            <strong id="adm-sheet-name" class="font-medium text-ink">All-QL-GG-sheet</strong>
-            <span class="mx-1.5 text-muted/40">•</span>
             <span id="adm-last-sync">--</span>
           </p>
         </div>
 
         <!-- Owner handbook tab: always in the middle of the top bar -->
-        <button type="button" data-adm-tab="guide" title="Sổ tay giải thích dễ hiểu toàn bộ 12 Sheet, mọi nút bấm trong Google Sheet và quy trình đăng ảnh" class="adm-gtab justify-self-center border border-accent/50 cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition-all sm:px-5 sm:text-base">
+        <button type="button" data-adm-tab="guide" title="Sổ tay giải thích dễ hiểu từng công cụ và cách đăng ảnh" class="adm-gtab justify-self-center border border-accent/50 cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition-all sm:px-5 sm:text-base">
           📘 <span class="lang-vi">Hướng dẫn</span><span class="lang-en">Guide</span>
         </button>
 
@@ -328,39 +297,13 @@ const catalogItems = sortGalleryNewestFirst(
           <button
             id="adm-refresh-btn"
             type="button"
-            title="Lấy dữ liệu mới nhất từ file Google Sheet gốc ngay lập tức"
+            title="Lấy số liệu mới nhất ngay"
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
           >
             <span id="adm-refresh-spin">🔄</span>
-            <span class="lang-vi">Tải lại Sheet</span>
+            <span class="lang-vi">Tải lại</span>
             <span class="lang-en">Sync Now</span>
           </button>
-
-          <a
-            id="adm-open-sheet-link"
-            href="#"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Mở trực tiếp bảng tính Google Sheet All-QL-GG-sheet trên Google Drive"
-            class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
-          >
-            <span>📊</span>
-            <span class="lang-vi">Mở Google Sheet gốc</span>
-            <span class="lang-en">Open Master Sheet</span>
-          </a>
-
-          <a
-            id="adm-open-survey-sheet-top"
-            href="#"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Mở nhanh File Google Sheet riêng lưu thông tin khách khảo sát 230K"
-            class="hidden items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/12 px-3 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-400/22"
-          >
-            <span>📋</span>
-            <span class="lang-vi">Sheet Data Khảo sát</span>
-            <span class="lang-en">Survey Sheet</span>
-          </a>
 
           <a
             href={withBase(BASE_URL, 'ql')}
@@ -379,7 +322,7 @@ const catalogItems = sortGalleryNewestFirst(
             title={
               isBackup
                 ? 'Chuyển về trang quản trị chính tốc độ cao (/admin)'
-                : 'Trang quản trị dự phòng (/admin1) kết nối trực tiếp Google Sheet (giữ nguyên để phòng hờ)'
+                : 'Trang quản trị dự phòng (/admin1)'
             }
             class={
               isBackup
@@ -403,6 +346,16 @@ const catalogItems = sortGalleryNewestFirst(
           </a>
 
           <button
+            type="button"
+            data-apw-open
+            class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            <span>🔑</span>
+            <span class="lang-vi">Đổi mật khẩu</span>
+            <span class="lang-en">Password</span>
+          </button>
+
+          <button
             id="adm-logout-btn"
             type="button"
             class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20"
@@ -412,6 +365,11 @@ const catalogItems = sortGalleryNewestFirst(
             <span class="lang-en">Sign out</span>
           </button>
         </div>
+      </div>
+
+      <!-- Đang xem bản chép: mọi bảng chỉ xem cho tới khi có số mới (setViewOnly) -->
+      <div id="adm-view-only" role="status" class="adm-strip adm-bar-amber hidden">
+        <p id="adm-view-only-text" class="text-sm font-medium leading-relaxed"></p>
       </div>
 
       <!-- Navigation Tabs: one colour per feature group (styles: .adm-tab-group in global.css) -->
@@ -503,7 +461,7 @@ const catalogItems = sortGalleryNewestFirst(
         <div class="adm-tab-group adm-bar-rose">
           <p class="adm-tab-group-label"><span class="lang-vi">Quy tắc &amp; Con số</span><span class="lang-en">Business Rules</span></p>
           <div class="adm-tab-group-row">
-            <button type="button" data-adm-tab="rules" title="Chỉnh mọi con số kinh doanh, phần trăm hoa hồng, hạn mức VIP, công tắc Đặt áo nhanh & công cụ quảng cáo (Sheet 20)" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
+            <button type="button" data-adm-tab="rules" title="Chỉnh mọi con số kinh doanh, phần trăm hoa hồng, hạn mức VIP, công tắc Đặt áo nhanh & công cụ quảng cáo" class="adm-gtab cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition-all sm:px-3.5 sm:text-sm">
               ⚙️ <span class="lang-vi">Cài đặt quy tắc</span><span class="lang-en">Rules</span>
               <span id="adm-tab-rules-badge" class="hidden ml-1 rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">0</span>
             </button>
@@ -523,7 +481,7 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 1: OVERVIEW ==================== -->
       <div data-adm-panel="overview" class="space-y-8">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Tổng quan dùng để làm gì?</strong> Xem nhanh tình hình khách bốc thăm, 3 mã trúng thưởng tuần này, trạng thái App PC và bấm các thao tác nhanh 1 chạm. <span class="text-accent">Mẹo:</span> Mọi cấu hình nặng &amp; kho ảnh chính chạy ưu tiên trên <strong>Cloudflare R2 + GitHub</strong> siêu nhanh; Google Sheet chỉ đóng vai trò bảng điều khiển dễ dùng cho chủ shop!
+          <strong class="text-ink">💡 Tab Tổng quan dùng để làm gì?</strong> Xem nhanh tình hình khách bốc thăm, 3 mã trúng thưởng tuần này, trạng thái App PC và bấm các thao tác nhanh 1 chạm. <span class="text-accent">Mẹo:</span> Mọi cấu hình nặng &amp; kho ảnh chính chạy ưu tiên trên <strong>Cloudflare R2 + GitHub</strong> siêu nhanh.
         </div>
         <!-- KPI Cards -->
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -556,7 +514,7 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="lang-vi">Kỳ quay đã thực hiện</span><span class="lang-en">Weekly Draws</span>
               <AdminTooltip
                 vi="Tổng số kỳ quay số đã được ghi nhận trong tab 04. Draw History | Lịch sử quay."
-                en="Total weekly draws recorded in Sheet 04. Draw History."
+                en="Total weekly draws recorded."
               />
             </p>
             <p id="kpi-total-draws" class="mt-2 font-display text-3xl font-semibold text-ink">0</p>
@@ -618,10 +576,6 @@ const catalogItems = sortGalleryNewestFirst(
                 en="The 4 most common 1-click owner commands: PC Change-Pic, run weekly draw, force website refresh, and check file split."
               />
             </h2>
-            <p class="mt-1 text-xs text-muted">
-              <span class="lang-vi">Đầy đủ tính năng giống menu "🎯 ITSME Admin" trong Google Sheet gốc:</span>
-              <span class="lang-en">Same powerful actions as the custom menu inside Master Google Sheet:</span>
-            </p>
 
             <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
@@ -694,15 +648,6 @@ const catalogItems = sortGalleryNewestFirst(
               🎯 Quản lý &amp; Đối chiếu 1 chạm →
             </button>
             <a
-              id="ov-open-survey-sheet-btn"
-              href="#"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="hidden items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
-            >
-              📊 Mở File Data Khảo Sát
-            </a>
-            <a
               href={withBase(BASE_URL, 'ql')}
               target="_blank"
               rel="noopener noreferrer"
@@ -717,7 +662,7 @@ const catalogItems = sortGalleryNewestFirst(
         <div class="adm-strip adm-bar-purple flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="adm-sec-bar-title">
-              🎨 Thống Kê Đổi Màu Áo Lâu Dài &amp; Lưu Dấu Khôi Phục (Sheet 13)
+              🎨 Thống Kê Đổi Màu Áo Lâu Dài &amp; Lưu Dấu Khôi Phục
             </p>
             <p id="ov-recolor-summary" class="mt-1 text-xs text-muted">
               Đang kiểm tra danh sách mẫu áo đã đổi màu...
@@ -735,8 +680,8 @@ const catalogItems = sortGalleryNewestFirst(
         <!-- Security Notice Banner -->
         <div class="rounded-2xl border border-accent/30 bg-accent/8 px-4 py-3 text-xs leading-relaxed text-muted">
           <strong class="text-ink">🔐 <span class="lang-vi">Nguyên tắc đồng bộ &amp; bảo mật:</span><span class="lang-en">Sync &amp; Security Principle:</span></strong>
-          <span class="lang-vi"> Mọi thay đổi bạn lưu trên trang <code>/admin</code> này đều ghi trực tiếp vào file Google Sheet <strong>All-QL-GG-sheet</strong> (và ngược lại).</span>
-          <span class="lang-en"> Every change saved here writes directly to your Master Google Sheet <strong>All-QL-GG-sheet</strong> (and vice versa).</span>
+          <span class="lang-vi"> Mọi thay đổi bạn lưu trên trang <code>/admin</code> này đều được lưu và đưa lên website ngay.</span>
+          <span class="lang-en"> Every change saved here is stored and published right away.</span>
         </div>
       </div>
 
@@ -776,13 +721,13 @@ const catalogItems = sortGalleryNewestFirst(
               <h2 class="adm-sec-bar-title">
                 📌 <span data-pin-only="shirts"><span class="lang-vi">Ghim mẫu áo lên đầu trang (Trang chủ &amp; Danh mục)</span><span class="lang-en">Pin shirts to the top (Home &amp; Categories)</span></span><span data-pin-only="prints" class="hidden"><span class="lang-vi">Ghim hình in lên đầu trang Kho hình in 2D</span><span class="lang-en">Pin prints to the top of the 2D Print Library</span></span>
                 <AdminTooltip
-                  vi="Các mẫu trong danh sách này luôn đứng ở vị trí #1, #2, #3... đầu tiên trên Website! Bạn có thể nhập nhanh số thứ tự (vd: 051 hoặc 51), tên đầy đủ (ITSME-051), sửa trực tiếp tại Sheet 05 ô B32, HOẶC bấm nút Trái tim (♡) ngay trên trang chủ khi đang đăng nhập tài khoản Admin!"
-                  en="Designs listed here always appear first (#1, #2, #3...) on the storefront! Enter short numbers (051) or full codes (ITSME-051), edit Sheet 05 B32, or simply tap the Heart button on the website while logged in as Admin."
+                  vi="Các mẫu trong danh sách này luôn đứng ở vị trí #1, #2, #3... đầu tiên trên Website! Bạn có thể nhập nhanh số thứ tự (vd: 051 hoặc 51), tên đầy đủ (ITSME-051) hoặc bấm nút Trái tim (♡) ngay trên trang chủ khi đang đăng nhập tài khoản Admin!"
+                  en="Designs listed here always appear first (#1, #2, #3...) on the storefront! Enter short numbers (051) or full codes (ITSME-051), or simply tap the Heart button on the website while logged in as Admin."
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ 2 chiều với Sheet <code>05. Admin &amp; PC Sync</code> (ô <strong>B32</strong> &amp; <strong>B33</strong>) — hỗ trợ gõ số ngắn <code>051</code>, mã đầy đủ <code>ITSME-051</code>, hay hình in 2D <code>C15</code>!</span>
-                <span class="lang-en">Two-way synced with Sheet <code>05. Admin &amp; PC Sync</code> (cells <strong>B32</strong> &amp; <strong>B33</strong>).</span>
+                <span class="lang-vi">Gõ được số ngắn <code>051</code>, mã đầy đủ <code>ITSME-051</code>, hay hình in 2D <code>C15</code>!</span>
+                <span class="lang-en">Type a short number, a full code, or a 2D print code.</span>
               </p>
             </div>
             <a
@@ -839,8 +784,8 @@ const catalogItems = sortGalleryNewestFirst(
 
             <div class="lg:col-span-5 rounded-xl border border-rose-400/35 bg-rose-500/8 p-3.5 space-y-2">
               <label class="adm-label text-rose-300">
-                ❤️ <span class="lang-vi">Email Admin được quyền Thả tim ghim đầu trang (ô B33)</span>
-                <span class="lang-en">Admin Email with Heart-Pin Permission (Cell B33)</span>
+                ❤️ <span class="lang-vi">Email Admin được quyền Thả tim ghim đầu trang</span>
+                <span class="lang-en">Admin Email with Heart-Pin Permission</span>
                 <AdminTooltip
                   vi="Khi bạn đăng nhập /admin trên trình duyệt này (hoặc xác thực bằng Email này trong mục Đã lưu trên Web), mỗi cú bấm ♡ trên bất kỳ mẫu áo nào sẽ tự ghim/bỏ ghim lên vị trí #1 cho tất cả khách hàng!"
                   en="When signed in on this browser with this email, tapping ♡ on any design toggles its top pinned status for all visitors!"
@@ -874,7 +819,7 @@ const catalogItems = sortGalleryNewestFirst(
               type="button"
               class="cursor-pointer rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-paper shadow-md hover:opacity-90"
             >
-              💾 <span class="lang-vi">Lưu thứ tự ưu tiên lên Website &amp; Sheet</span><span class="lang-en">Save Pinned Order Live</span>
+              💾 <span class="lang-vi">Lưu thứ tự ưu tiên lên Website</span><span class="lang-en">Save Pinned Order Live</span>
             </button>
           </div>
         </div>
@@ -892,8 +837,8 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ 3 nơi: <code>/admin</code> ↔ <code>/admin1</code> ↔ Sheet <code>05. Admin &amp; PC Sync</code> (ô <strong>B34</strong>) + tự đẩy Cloudflare Edge. Ngoài ra, khi đang đăng nhập Admin xem Web, bạn cũng có thể bấm nút <strong>⬇</strong> ngay trên góc ảnh!</span>
-                <span class="lang-en">Synced across /admin, /admin1, Sheet 05 (B34), and Cloudflare Edge.</span>
+                <span class="lang-vi">Đồng bộ <code>/admin</code> ↔ <code>/admin1</code> + tự đẩy Cloudflare Edge. Ngoài ra, khi đang đăng nhập Admin xem Web, bạn cũng có thể bấm nút <strong>⬇</strong> ngay trên góc ảnh!</span>
+                <span class="lang-en">Synced across /admin, /admin1 and Cloudflare Edge.</span>
               </p>
             </div>
             <span class="rounded-full border border-slate-400/40 bg-slate-500/15 px-3 py-1 text-xs font-semibold text-slate-200">
@@ -969,7 +914,7 @@ const catalogItems = sortGalleryNewestFirst(
               type="button"
               class="cursor-pointer rounded-full bg-accent px-6 py-2 text-xs font-semibold text-paper shadow hover:opacity-90 sm:text-sm"
             >
-              💾 <span class="lang-vi">Lưu nhóm lùi về sau cùng lên Website &amp; Sheet</span><span class="lang-en">Save Bottom Group Live</span>
+              💾 <span class="lang-vi">Lưu nhóm lùi về sau cùng lên Website</span><span class="lang-en">Save Bottom Group Live</span>
             </button>
           </div>
         </div>
@@ -993,8 +938,8 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ trực tiếp với Sheet <code>05. Admin &amp; PC Sync</code> (ô <strong>B37:B40</strong>) &amp; Sheet <code>09. Media Map | Kho 3 Nền Tảng</code>.</span>
-                <span class="lang-en">Synced with Sheet 05 (B37:B40) &amp; Sheet 09 Media Map.</span>
+                <span class="lang-vi">Chọn kho chứa ảnh chính và thứ tự dự phòng.</span>
+                <span class="lang-en">Choose the main picture store and the fallback order.</span>
               </p>
             </div>
             <button
@@ -1083,7 +1028,7 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div>
               <label class="adm-label">
-                🚀 <span class="lang-vi">Link Public Custom Domain Cloudflare R2 (Ô B39)</span><span class="lang-en">Cloudflare R2 Public Custom Domain</span>
+                🚀 <span class="lang-vi">Link Public Custom Domain Cloudflare R2</span><span class="lang-en">Cloudflare R2 Public Custom Domain</span>
                 <AdminTooltip
                   vi="CHỈ điền Public Custom Domain của Bucket R2 (vd: https://img.itsme.style). TUYỆT ĐỐI KHÔNG dán link *.r2.cloudflarestorage.com hay khóa bí mật vào đây!"
                   en="ONLY enter your public R2 custom domain (e.g. https://img.itsme.style). NEVER paste *.r2.cloudflarestorage.com!"
@@ -1093,7 +1038,7 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
             <div>
               <label class="adm-label">
-                ⚡ <span class="lang-vi">Link Cloudflare Worker Cache Google Drive (Ô B38 — Tùy chọn)</span><span class="lang-en">Google Drive Worker Cache URL (Optional)</span>
+                ⚡ <span class="lang-vi">Link Cloudflare Worker Cache Google Drive (Tùy chọn)</span><span class="lang-en">Google Drive Worker Cache URL (Optional)</span>
                 <AdminTooltip
                   vi="CHỈ dùng cho Cloudflare Worker cache Google Drive (vd: https://cdn.itsme.style hoặc https://itsme-img-cdn.<user>.workers.dev). KHÔNG điền nhầm https://img.itsme.style của R2 vào ô này! Để trống thì Google Drive vẫn tự chạy qua lh3.googleusercontent.com."
                   en="Optional Cloudflare Worker URL for Drive cache (e.g. https://cdn.itsme.style). Leave blank to use direct Google Drive CDN."
@@ -1103,7 +1048,7 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
             <div>
               <label class="adm-label">
-                🛡️ <span class="lang-vi">Thứ tự dự phòng tự động khi ảnh lỗi (Ô B40)</span><span class="lang-en">Auto-Fallback Order</span>
+                🛡️ <span class="lang-vi">Thứ tự dự phòng tự động khi ảnh lỗi</span><span class="lang-en">Auto-Fallback Order</span>
                 <AdminTooltip
                   vi="Thứ tự ưu tiên các kho ảnh dự phòng (ngăn cách dấu phẩy). Mặc định 'r2,cloudinary,gdrive': nếu kho chính gặp sự cố, trình duyệt tự chuyển mượt sang kho kế tiếp."
                   en="Comma-separated backup order (default: r2,cloudinary,gdrive). If the primary server fails, browsers automatically switch to the next one."
@@ -1139,7 +1084,7 @@ const catalogItems = sortGalleryNewestFirst(
             <div class="adm-sec-bar">
               <div class="space-y-0.5">
                 <p class="adm-sec-bar-title">
-                  ⚡ Bộ Tăng Tốc Cấu Hình Cloudflare Edge (Tải Web &lt; 100ms thay vì chờ Apps Script ~4–5 giây!)
+                  ⚡ Bộ Tăng Tốc Cấu Hình Cloudflare Edge (Tải Web &lt; 100ms thay vì chờ 4–5 giây!)
                   <AdminTooltip
                     vi="Đẩy 1 bản sao nhẹ toàn bộ cấu hình (Banner, Ghim, Khảo sát, Link KOL/Shopee, Màu áo...) lên Cloudflare R2 giúp khách vào Website tải cấu hình tức thì dưới 0.1 giây!"
                     en="Publishes a lightweight snapshot of your site config to Cloudflare R2 so visitors load settings in under 100ms!"
@@ -1155,7 +1100,7 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
               <p class="text-[11px] text-muted">
-                <strong class="text-ink">Cách hoạt động:</strong> Khách vào Website sẽ đọc cấu hình tức thì từ <strong>Cloudflare R2</strong> trước, Google Sheet chỉ chạy ngầm phía sau làm kho lưu báo cáo.
+                <strong class="text-ink">Cách hoạt động:</strong> Khách vào Website sẽ đọc cấu hình tức thì từ <strong>Cloudflare R2</strong> trước.
               </p>
               <div class="flex flex-wrap items-center gap-2">
                 <button
@@ -1169,7 +1114,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <button
                   id="st-publish-edge-btn"
                   type="button"
-                  title="Tự động đẩy bản cấu hình mới nhất lên Cloudflare R2 Edge qua Google Apps Script (khi đã điền khóa riêng ở Sheet 05 ô B58:B61) hoặc qua Cloudflare Worker"
+                  title="Tự động đẩy bản cấu hình mới nhất lên Cloudflare R2 Edge"
                   class="cursor-pointer rounded-full border border-cyan-400/60 bg-cyan-500/20 px-3.5 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30"
                 >
                   ⚡ Đẩy cấu hình lên Cloudflare Edge
@@ -1178,21 +1123,18 @@ const catalogItems = sortGalleryNewestFirst(
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px]">
               <span id="st-edge-r2-ready-pill" class="hidden rounded-full border border-emerald-500/45 bg-emerald-500/12 px-2.5 py-0.5 font-medium text-emerald-300">
-                🔑 Kết nối R2 1-chạm (Sheet 05): Đã sẵn sàng
+                🔑 Kết nối R2 1-chạm: Đã sẵn sàng
               </span>
             </div>
             <!-- Inline Friendly Setup Help (shown cleanly if neither Sheet 05 R2 keys nor Worker is configured yet) -->
             <div id="st-edge-setup-help" class="hidden rounded-xl border border-amber-400/50 bg-amber-400/10 p-3.5 text-xs leading-relaxed space-y-2">
               <div class="flex items-start justify-between gap-2">
-                <p class="font-bold text-amber-300">🛠️ Để bấm nút "⚡ Đẩy cấu hình lên Cloudflare Edge" chạy 1 chạm ngay trên Web, chỉ cần chọn 1 trong 2 cách sau (làm 1 lần duy nhất):</p>
+                <p class="font-bold text-amber-300">🛠️ Để bấm nút "⚡ Đẩy cấu hình lên Cloudflare Edge" chạy 1 chạm ngay trên Web, bạn báo người phụ trách web gắn khóa kho ảnh giúp. Trong lúc chờ:</p>
                 <button id="st-edge-help-close" type="button" class="cursor-pointer text-muted hover:text-ink">✕</button>
               </div>
               <ul class="list-disc space-y-1 pl-5 text-muted">
                 <li>
-                  <strong class="text-ink">Cách 1 (Khuyên dùng — 1 chạm trên Web không cần PC hay Worker):</strong> Mở file Google Sheet gốc → tab <strong>05. Admin &amp; PC Sync</strong> → kéo xuống <strong>Mục 10 (ô B58:B61)</strong> → dán 4 dòng <code>R2 Account ID</code>, <code>Bucket Name (itsme-image)</code>, <code>Access Key ID</code>, <code>Secret Access Key</code> từ file <code>Upload-Tools/storage.env</code> trên máy tính (chỉ lưu riêng trong Google Sheet, tuyệt đối không lộ ra Web/GitHub!). Sau đó bấm lại nút này là chạy tức thì!
-                </li>
-                <li>
-                  <strong class="text-ink">Cách 2 (Không nhập khóa lên Sheet — chạy từ PC):</strong> Nhấp đúp file <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> trên máy tính → gõ phím <strong>7</strong> để đẩy <code>site-config.json</code> lên R2 trong 2 giây!
+                  <strong class="text-ink">Chạy từ máy tính của shop:</strong> Nhấp đúp file <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> trên máy tính → gõ phím <strong>7</strong> để đẩy <code>site-config.json</code> lên R2 trong 2 giây!
                 </li>
               </ul>
             </div>
@@ -1304,13 +1246,13 @@ const catalogItems = sortGalleryNewestFirst(
                 🎨📊 <span class="lang-vi">3. Bảng Thống Kê &amp; Lịch Sử Đổi Màu Áo (Lưu dấu • Khôi phục 1 chạm • Chỉnh tay Bút/Blur)</span>
                 <span class="lang-en">3. Shirt Recolor Statistics, History &amp; 1-Click Restore</span>
                 <AdminTooltip
-                  vi="Ghi lại toàn bộ các mẫu áo Admin đã đổi màu lâu dài (kèm mã màu HEX, ảnh trước/sau, thông số tách nền & Bút/Blur) đồng bộ 2 chiều với Sheet 13 & Sheet 09. Bạn có thể bấm Khôi phục gốc 1 chạm, Áp dụng lại bản màu cũ, hoặc mở thẳng Bút chỉnh tay!"
-                  en="Tracks every permanent shirt color change with HEX codes, before/after thumbnails, brush/blur tags, and 1-click restore synced with Sheet 13 & Sheet 09."
+                  vi="Ghi lại toàn bộ các mẫu áo Admin đã đổi màu lâu dài (kèm mã màu HEX, ảnh trước/sau, thông số tách nền & Bút/Blur). Bạn có thể bấm Khôi phục gốc 1 chạm, Áp dụng lại bản màu cũ, hoặc mở thẳng Bút chỉnh tay!"
+                  en="Tracks every permanent shirt color change with HEX codes, before/after thumbnails, brush/blur tags, and 1-click restore."
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ 3 nơi: <code>/admin</code> ↔ <code>/admin1</code> ↔ Google Sheet <code>13. Recolor History</code> (chỉ lưu dữ liệu siêu nhẹ, toàn bộ ảnh &amp; công cụ Bút/Blur nằm trên Cloudflare!).</span>
-                <span class="lang-en">3-way synced across /admin, /admin1, and Google Sheet 13 (lightweight metadata only).</span>
+                <span class="lang-vi">Đồng bộ <code>/admin</code> ↔ <code>/admin1</code> (chỉ lưu dữ liệu siêu nhẹ, toàn bộ ảnh &amp; công cụ Bút/Blur nằm trên Cloudflare!).</span>
+                <span class="lang-en">Synced across /admin and /admin1 (lightweight metadata only).</span>
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1321,15 +1263,6 @@ const catalogItems = sortGalleryNewestFirst(
               >
                 🔄 Tải lại danh sách
               </button>
-              <a
-                id="rc-open-sheet-link"
-                href="#"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
-              >
-                📑 Mở Sheet 13 ↗
-              </a>
             </div>
           </div>
 
@@ -1612,8 +1545,8 @@ const catalogItems = sortGalleryNewestFirst(
             <div class="adm-sec-bar">
               <div>
                 <h3 class="adm-sec-bar-title">
-                  📋 <span class="lang-vi">Danh sách ảnh đã Upload nhanh lên Google Drive (Sheet 10. Quick Uploads)</span>
-                  <span class="lang-en">Quick Uploaded Designs in Google Drive (Sheet 10)</span>
+                  📋 <span class="lang-vi">Danh sách ảnh đã Upload nhanh lên Google Drive</span>
+                  <span class="lang-en">Quick Uploaded Designs in Google Drive</span>
                 </h3>
                 <p id="qu-stats-line" class="mt-0.5 text-[11px] text-muted">--</p>
               </div>
@@ -1644,7 +1577,7 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 2: LUCKY DRAW CONTROL (SHEET 02) ==================== -->
       <form id="adm-lucky-form" data-adm-panel="lucky" class="hidden space-y-8">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Bốc thăm &amp; Giải thưởng dùng để làm gì?</strong> Sửa tên Giải Nhất/Nhì/Ba hiện trên Web, chọn chế độ <em>Không trúng giải</em> (mặc định an toàn) hay <em>Cho phép trúng giải</em> cho từng kỳ quay Thứ 6. Đồng bộ 2 chiều với <strong>Sheet 02. Control | Điều khiển</strong>.
+          <strong class="text-ink">💡 Tab Bốc thăm &amp; Giải thưởng dùng để làm gì?</strong> Sửa tên Giải Nhất/Nhì/Ba hiện trên Web, chọn chế độ <em>Không trúng giải</em> (mặc định an toàn) hay <em>Cho phép trúng giải</em> cho từng kỳ quay Thứ 6.
         </div>
         <!-- Prizes -->
         <div class="adm-box adm-bar-amber bg-paper-2/80 space-y-4">
@@ -1657,7 +1590,7 @@ const catalogItems = sortGalleryNewestFirst(
                 en="Values edited here appear automatically in the Website Lucky Draw popup and customer emails."
               />
             </h2>
-            <span class="text-[11px] text-muted">Sheet 02 (B4:B9)</span>
+            
           </div>
 
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1695,11 +1628,11 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="lang-vi">2. Khóa tổng Publish &amp; Điều khiển chế độ trúng thưởng (Bảo vệ tuyệt đối)</span>
               <span class="lang-en">2. Master Win Publish Lock &amp; Prize Mode Controls</span>
               <AdminTooltip
-                vi="QUAN TRỌNG: Khi Công tắc tổng Publish đang TẮT (mặc định), KHÔNG MỘT MÃ KHÁCH HÀNG NÀO được phép trúng giải — hệ thống chặn 3 lớp (Google Sheet, Apps Script & Website). Chỉ bật Publish + chọn 'Cho phép trúng giải' ở hạng giải mong muốn khi shop chính thức cho kỳ quay tiếp theo có khách trúng!"
-                en="CRITICAL: While Master Publish Lock is OFF (default), ZERO customer codes can win (enforced at Sheet, Apps Script & Website). Turn it ON only when officially publishing a winning draw!"
+                vi="QUAN TRỌNG: Khi Công tắc tổng Publish đang TẮT (mặc định), KHÔNG MỘT MÃ KHÁCH HÀNG NÀO được phép trúng giải — hệ thống chặn nhiều lớp. Chỉ bật Publish + chọn 'Cho phép trúng giải' ở hạng giải mong muốn khi shop chính thức cho kỳ quay tiếp theo có khách trúng!"
+                en="CRITICAL: While Master Publish Lock is OFF (default), ZERO customer codes can win (enforced in several layers). Turn it ON only when officially publishing a winning draw!"
               />
             </h2>
-            <span class="text-[11px] text-muted">Sheet 02 (B12:B16 &amp; B41:B42)</span>
+            
           </div>
 
           <!-- Master Win Publish Lock Card -->
@@ -1777,7 +1710,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <span class="lang-vi">Tự khóa Publish &amp; reset về "Không trúng giải" sau khi quay?</span>
                 <span class="lang-en">Auto-lock Publish &amp; reset to "No Win" after draw?</span>
                 <AdminTooltip
-                  vi="Khuyên luôn BẬT để ngay sau khi quay xong, hệ thống tự khóa lại Publish (B41) và reset B12:B14 về Không trúng giải — tránh quên tắt cho tuần sau!"
+                  vi="Khuyên luôn BẬT để ngay sau khi quay xong, hệ thống tự khóa lại Publish và đưa 3 giải về Không trúng giải — tránh quên tắt cho tuần sau!"
                   en="Recommended ON so Publish Lock and all prize modes safely reset right after a draw."
                 />
               </span>
@@ -1806,12 +1739,12 @@ const catalogItems = sortGalleryNewestFirst(
                     🔗 <span class="lang-vi">Chiều&nbsp;1: Khảo&nbsp;sát → Tự&nbsp;kích&nbsp;hoạt Bốc&nbsp;thăm may&nbsp;mắn (Mặc&nbsp;định BẬT)</span>
                     <span class="lang-en">Direction 1: Survey → Auto-Enroll Lucky Draw (Default ON)</span>
                     <AdminTooltip
-                      vi="Bật để khách điền Form Khảo sát tự động có chung 1 Mã KH tham gia Bốc thăm hàng tuần (đồng bộ 2 chiều với tab Khảo sát & Sheet 02 B59 ↔ Sheet 11 B53)."
+                      vi="Bật để khách điền Form Khảo sát tự động có chung 1 Mã KH tham gia Bốc thăm hàng tuần (đồng bộ với tab Khảo sát)."
                       en="When ON, completing a Survey automatically enrolls the customer into Lucky Draw under the same lifelong Customer ID."
                     />
                   </span>
                   <span class="block text-[11px] leading-relaxed text-muted">
-                    Khách điền Form Khảo&nbsp;sát sẽ tự&nbsp;động được cấp chung 1&nbsp;<strong>Mã&nbsp;Khách&nbsp;Hàng</strong> để tham&nbsp;gia quay&nbsp;số Bốc&nbsp;thăm hàng&nbsp;tuần (Sheet&nbsp;02 B59 ↔ Sheet&nbsp;11 B53).
+                    Khách điền Form Khảo&nbsp;sát sẽ tự&nbsp;động được cấp chung 1&nbsp;<strong>Mã&nbsp;Khách&nbsp;Hàng</strong> để tham&nbsp;gia quay&nbsp;số Bốc&nbsp;thăm hàng&nbsp;tuần.
                   </span>
                 </span>
                 <input id="lk-cross-enroll" type="checkbox" checked class="mt-0.5 h-5 w-5 shrink-0 accent-emerald-400 cursor-pointer" />
@@ -1825,12 +1758,12 @@ const catalogItems = sortGalleryNewestFirst(
                     🎁 <span class="lang-vi">Chiều&nbsp;2: Tặng&nbsp;kèm quà ở chiến&nbsp;dịch Khảo&nbsp;sát khi khách tham&nbsp;gia Bốc&nbsp;thăm (Mặc&nbsp;định TẮT)</span>
                     <span class="lang-en">Direction 2: Lucky Draw → Include Active Survey Campaign Gift (Default OFF)</span>
                     <AdminTooltip
-                      vi="Mặc định TẮT để khách chỉ bấm Bốc thăm không tự động nhận quà chiến dịch Khảo sát. Chỉ tích BẬT khi chủ shop chủ động muốn tặng kèm quà khảo sát cho khách đăng ký Bốc thăm (Sheet 02 B60 ↔ Sheet 11 B67)."
+                      vi="Mặc định TẮT để khách chỉ bấm Bốc thăm không tự động nhận quà chiến dịch Khảo sát. Chỉ tích BẬT khi chủ shop chủ động muốn tặng kèm quà khảo sát cho khách đăng ký Bốc thăm."
                       en="Default OFF: Lucky Draw signups do not receive Survey gifts unless explicitly enabled here."
                     />
                   </span>
                   <span class="block text-[11px] leading-relaxed text-muted">
-                    Chỉ khi chủ&nbsp;shop tích BẬT ô này, khách đăng&nbsp;ký Bốc&nbsp;thăm mới được tự&nbsp;động cộng&nbsp;thêm suất quà ở chiến&nbsp;dịch Khảo&nbsp;sát đang&nbsp;chạy (Sheet&nbsp;02 B60 ↔ Sheet&nbsp;11 B67).
+                    Chỉ khi chủ&nbsp;shop tích BẬT ô này, khách đăng&nbsp;ký Bốc&nbsp;thăm mới được tự&nbsp;động cộng&nbsp;thêm suất quà ở chiến&nbsp;dịch Khảo&nbsp;sát đang&nbsp;chạy.
                   </span>
                 </span>
                 <input id="lk-cross-to-survey" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-amber-400 cursor-pointer" />
@@ -1850,7 +1783,7 @@ const catalogItems = sortGalleryNewestFirst(
                 en="Controls ticket validity, claim period, public company email, pickup address, and auto-split limit."
               />
             </h2>
-            <span class="text-[11px] text-muted">Sheet 02 (B26:B30 &amp; B43)</span>
+            
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -2118,7 +2051,7 @@ const catalogItems = sortGalleryNewestFirst(
                   data-1p-ignore
                   data-lpignore="true"
                   class={`adm-input font-mono text-xs ${maskedClass}`}
-                  placeholder="Dán re_... (lưu bảo mật Sheet 02 B67)"
+                  placeholder="Dán re_... (được giữ kín)"
                 />
                 <p id="em-resend-status" class="mt-1 text-[10.5px] text-muted"></p>
               </div>
@@ -2136,7 +2069,7 @@ const catalogItems = sortGalleryNewestFirst(
                   data-1p-ignore
                   data-lpignore="true"
                   class={`adm-input font-mono text-xs ${maskedClass}`}
-                  placeholder="Dán xkeysib-... (lưu bảo mật Sheet 02 B71)"
+                  placeholder="Dán xkeysib-... (được giữ kín)"
                 />
                 <p id="em-brevo-status" class="mt-1 text-[10.5px] text-muted"></p>
               </div>
@@ -2147,7 +2080,7 @@ const catalogItems = sortGalleryNewestFirst(
                 <input id="em-use-worker-relay" type="checkbox" class="h-4 w-4 accent-cyan-400" />
                 <span>⚡ Tùy chọn phát qua <strong>Cloudflare Worker</strong> (<code>/api/send-email</code>)</span>
                 <AdminTooltip
-                  vi="Chỉ bật nếu bạn đã cập nhật file worker-gdrive-cache.js mới lên Cloudflare Worker và gắn link Worker tại tab Kho 3 CDN. Nếu để Tắt, Apps Script vẫn tự gọi trực tiếp Resend → Brevo → Gmail cực nhanh!"
+                  vi="Chỉ bật nếu bạn đã cập nhật file worker-gdrive-cache.js mới lên Cloudflare Worker và gắn link Worker tại tab Kho 3 CDN. Nếu để Tắt, hệ thống vẫn tự gọi trực tiếp Resend → Brevo → Gmail cực nhanh!"
                   en="Optional: route Resend/Brevo calls through your Cloudflare Worker /api/send-email edge endpoint."
                 />
               </label>
@@ -2217,7 +2150,7 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 3: MARKETING, SEO & SYNONYMS (SHEET 03) ==================== -->
       <form id="adm-marketing-form" data-adm-panel="marketing" class="hidden space-y-8">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Marketing &amp; SEO dùng để làm gì?</strong> Chỉnh Banner khuyến mãi đầu trang, quản lý <strong>Bộ từ khóa SEO 3 Cấp chuẩn Quốc tế</strong> (Cấp 1 vàng → Cấp 2 dòng SP → Cấp 3 mở rộng), số Zalo/Messenger, đồng hồ Flash Sale và bảng từ đồng nghĩa tìm kiếm. Đồng bộ với <strong>Sheet 03. Marketing &amp; SEO</strong>.
+          <strong class="text-ink">💡 Tab Marketing &amp; SEO dùng để làm gì?</strong> Chỉnh Banner khuyến mãi đầu trang, quản lý <strong>Bộ từ khóa SEO 3 Cấp chuẩn Quốc tế</strong> (Cấp 1 vàng → Cấp 2 dòng SP → Cấp 3 mở rộng), số Zalo/Messenger, đồng hồ Flash Sale và bảng từ đồng nghĩa tìm kiếm.
         </div>
         <!-- 1. Top Announcement Banner -->
         <div class="adm-box adm-bar-cyan bg-paper-2/80 space-y-4">
@@ -2377,7 +2310,7 @@ const catalogItems = sortGalleryNewestFirst(
             <!-- Spacious Resizable Bulk Textarea Mode (Synced with 3 tiers & Sheet 03 B13) -->
             <div id="seo-raw-wrap" class="hidden space-y-2">
               <p class="text-[11px] text-muted">
-                Chế độ văn bản đầy đủ (đồng bộ 100% với Sheet <code>03. Marketing &amp; SEO</code> ô <strong>B13</strong> — dùng nhãn <code>[CAP1]</code>, <code>[CAP2]</code>, <code>[CAP3]</code> và kéo góc dưới phải để mở rộng thêm):
+                Chế độ văn bản đầy đủ (dùng nhãn <code>[CAP1]</code>, <code>[CAP2]</code>, <code>[CAP3]</code> và kéo góc dưới phải để mở rộng thêm):
               </p>
               <textarea id="mk-seo-kw" rows="9" class="adm-input min-h-[210px] resize-y font-mono text-xs leading-relaxed"></textarea>
               <div class="flex justify-end">
@@ -2527,8 +2460,8 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-0.5 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ trực tiếp với dòng 31+ của Sheet <code>03. Marketing &amp; SEO</code></span>
-                <span class="lang-en">Synced directly with Row 31+ of Sheet <code>03. Marketing &amp; SEO</code></span>
+                <span class="lang-vi">Lưu xong là ô tìm kiếm trên web dùng ngay</span>
+                <span class="lang-en">Used by the site search as soon as you save</span>
               </p>
             </div>
             <button
@@ -2593,7 +2526,7 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-0.5 text-xs text-muted">
-                Đồng bộ 2 chiều qua <code>Sheet 05 (B63)</code> &amp; Cloudflare Edge — đổi chiến dịch là cập nhật tức thì ngoài Web!
+                Đổi chiến dịch là cập nhật tức thì ngoài Web!
               </p>
               <p class="mt-1 text-xs text-muted">
                 Muốn ẩn chữ nào: bấm nút <strong class="text-ink">🚫 Ẩn chữ này</strong> (hoặc xóa trống ô) rồi bấm <strong class="text-ink">💾 Lưu</strong>.
@@ -2722,9 +2655,9 @@ const catalogItems = sortGalleryNewestFirst(
         <div class="adm-strip adm-bar-sky text-xs leading-relaxed text-muted space-y-1">
           <p class="font-bold text-ink">🧭 Phân&nbsp;biệt nhanh 3 chỗ KOL &amp;&nbsp;Shopee trên trang quản&nbsp;trị:</p>
           <ul class="list-disc pl-5 space-y-0.5">
-            <li><strong class="text-ink">1. Đối tác KOL &amp; Hoa hồng (ngay khung số 1 bên dưới — Sheet 21):</strong> Thêm/sửa KOL, lấy link <code>/r/&lt;mã&gt;</code> gửi KOL và xem lượt bấm / đơn / hoa hồng.</li>
-            <li><strong class="text-ink">2. Khung ảnh/video nổi góc web (khung số 2 bên dưới — Sheet 07):</strong> Cửa sổ nhỏ nổi ở góc màn hình dẫn khách sang Shopee, TikTok hoặc ưu đãi quảng bá chéo.</li>
-            <li><strong class="text-ink">3. Link Shopee / TikTok theo từng mẫu áo (ở Tab 🖼️ Thay ảnh &amp; App PC — Sheet 25):</strong> Gắn nút mua sàn trên trang chi tiết từng mẫu áo và mã giảm Shopee riêng theo KOL.</li>
+            <li><strong class="text-ink">1. Đối tác KOL &amp; Hoa hồng (ngay khung số 1 bên dưới):</strong> Thêm/sửa KOL, lấy link <code>/r/&lt;mã&gt;</code> gửi KOL và xem lượt bấm / đơn / hoa hồng.</li>
+            <li><strong class="text-ink">2. Khung ảnh/video nổi góc web (khung số 2 bên dưới):</strong> Cửa sổ nhỏ nổi ở góc màn hình dẫn khách sang Shopee, TikTok hoặc ưu đãi quảng bá chéo.</li>
+            <li><strong class="text-ink">3. Link Shopee / TikTok theo từng mẫu áo (ở Tab 🖼️ Thay ảnh &amp; App PC):</strong> Gắn nút mua sàn trên trang chi tiết từng mẫu áo và mã giảm Shopee riêng theo KOL.</li>
           </ul>
         </div>
         <AdminKolPanel />
@@ -2732,8 +2665,8 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="adm-sec-bar">
             <div>
               <h2 class="adm-sec-bar-title">
-                🪟 <span class="lang-vi">2. Khung ảnh / video nổi góc màn hình (Sheet&nbsp;07)</span>
-                <span class="lang-en">2. Floating Corner Media Dock (Sheet&nbsp;07)</span>
+                🪟 <span class="lang-vi">2. Khung ảnh / video nổi góc màn hình</span>
+                <span class="lang-en">2. Floating Corner Media Dock</span>
                 <AdminTooltip
                   align="left"
                   vi="Cửa sổ ảnh/video nhỏ nổi ở góc web để dẫn khách sang Shopee, TikTok hoặc trang ưu đãi (tự đếm lượt hiện và lượt bấm). Bật nhiều thẻ thì web tự xoay vòng; tắt khi hết đợt sale cho thoáng màn hình. Khác với danh sách KOL (khung 1) và link từng mẫu áo (Tab Thay ảnh & App PC)."
@@ -2741,8 +2674,8 @@ const catalogItems = sortGalleryNewestFirst(
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Hiển thị cửa&nbsp;sổ nổi ở góc website (tự xoay vòng nếu bật nhiều mục) — đồng&nbsp;bộ Sheet <code>07. Affiliate &amp; KOL</code> &amp; tự đếm lượt bấm.</span>
-                <span class="lang-en">Floating corner promo card synced with Sheet <code>07. Affiliate &amp; KOL</code> with live click tracking.</span>
+                <span class="lang-vi">Hiển thị cửa&nbsp;sổ nổi ở góc website (tự xoay vòng nếu bật nhiều mục) — tự đếm lượt bấm.</span>
+                <span class="lang-en">Floating corner promo card with live click tracking.</span>
               </p>
             </div>
 
@@ -2861,8 +2794,8 @@ const catalogItems = sortGalleryNewestFirst(
               </button>
               <AdminTooltip
                 align="right"
-                vi="Ghi toàn bộ danh sách khung nổi lên Google Sheet 07 và đẩy ngay ra website (giữ nguyên số lượt hiện và lượt bấm đã đếm). Nếu quên bấm nút này thì mọi thay đổi ở khung 2 sẽ chưa lên web. Bấm xong đợi thông báo xanh là hoàn tất."
-                en="Saves all floating cards to Sheet 07 and publishes live (preserving view & click counts). Changes won't appear on the site until you click Save."
+                vi="Ghi toàn bộ danh sách khung nổi và đẩy ngay ra website (giữ nguyên số lượt hiện và lượt bấm đã đếm). Nếu quên bấm nút này thì mọi thay đổi ở khung 2 sẽ chưa lên web. Bấm xong đợi thông báo xanh là hoàn tất."
+                en="Saves all floating cards and publishes live (preserving view & click counts). Changes won't appear on the site until you click Save."
               />
             </span>
           </div>
@@ -2874,7 +2807,7 @@ const catalogItems = sortGalleryNewestFirst(
         <AdminHelpStart tab="insights" color="amber" />
         <div class="adm-strip adm-bar-sky flex flex-wrap items-center justify-between gap-3 text-xs leading-relaxed text-muted">
           <div class="min-w-0 flex-1">
-            <strong class="text-ink">💡 Tab Thống kê &amp; AI dùng để làm gì?</strong> Xem số lượt khách vào Web, mẫu áo nào đang HOT được hỏi Zalo nhiều nhất, từ khóa nào khách tìm mà shop chưa có mẫu (ý tưởng làm mẫu mới!), và công cụ tạo link đo nguồn (UTM) xem hiệu quả đăng bài TikTok/Facebook. Đồng bộ với <strong>Sheet 08 &amp; Sheet 22</strong>.
+            <strong class="text-ink">💡 Tab Thống kê &amp; AI dùng để làm gì?</strong> Xem số lượt khách vào Web, mẫu áo nào đang HOT được hỏi Zalo nhiều nhất, từ khóa nào khách tìm mà shop chưa có mẫu (ý tưởng làm mẫu mới!), và công cụ tạo link đo nguồn (UTM) xem hiệu quả đăng bài TikTok/Facebook.
           </div>
           <span class="inline-flex shrink-0 items-center">
             <button
@@ -2901,8 +2834,8 @@ const catalogItems = sortGalleryNewestFirst(
                 <span class="lang-en">Time-Range Funnel, Traffic Sources &amp; Actionable Insights</span>
                 <AdminTooltip
                   align="left"
-                  vi="Tổng hợp hành trình khách (phễu), tỷ lệ chuyển đổi (phần trăm khách đi tiếp sang bước mua), nguồn khách và doanh thu hoàn thành theo từng ngày từ Sheet 22. Số cao đều nghĩa là kênh bán đang khỏe; tụt mạnh ở bước nào là điểm cần sửa. Chọn 7, 30, 90 ngày hoặc so Tháng này với Tháng trước để theo dõi."
-                  en="Shows daily shopper journey (funnel), conversion rates, traffic sources, and completed revenue from Sheet 22. Spot drops at each step and compare 7d/30d/90d or monthly ranges."
+                  vi="Tổng hợp hành trình khách (phễu), tỷ lệ chuyển đổi (phần trăm khách đi tiếp sang bước mua), nguồn khách và doanh thu hoàn thành theo từng ngày. Số cao đều nghĩa là kênh bán đang khỏe; tụt mạnh ở bước nào là điểm cần sửa. Chọn 7, 30, 90 ngày hoặc so Tháng này với Tháng trước để theo dõi."
+                  en="Shows daily shopper journey (funnel), conversion rates, traffic sources, and completed revenue. Spot drops at each step and compare 7d/30d/90d or monthly ranges."
                 />
               </h2>
               <p id="an-range-period-note" class="mt-0.5 text-xs text-muted">Chưa có số liệu</p>
@@ -3046,8 +2979,8 @@ const catalogItems = sortGalleryNewestFirst(
                   />
                 </h3>
                 <p class="mt-0.5 text-[11px] text-muted">
-                  <span class="lang-vi">Tự động nhận xét theo các con số trong tab Cài đặt quy tắc (Sheet 20).</span>
-                  <span class="lang-en">Evaluated against your thresholds in Business Rules (Sheet 20).</span>
+                  <span class="lang-vi">Tự động nhận xét theo các con số trong tab Cài đặt quy tắc.</span>
+                  <span class="lang-en">Evaluated against your thresholds in Business Rules.</span>
                 </p>
               </div>
             </div>
@@ -3136,8 +3069,8 @@ const catalogItems = sortGalleryNewestFirst(
                 <span class="lang-en">Top Most Viewed Designs (Scroll for 20+)</span>
                 <AdminTooltip
                   align="left"
-                  vi="Xếp hạng tối đa 50 mẫu áo khách mở xem chi tiết nhiều nhất (mỗi mẫu chỉ tính 1 lần xem trong một lượt ghé, cộng dồn từ Sheet 14). Xem nhiều kèm nhiều bấm Zalo là mẫu bán chạy; xem nhiều mà 0 Zalo là khách còn ngại. Đẩy quảng bá mẫu nhiều Zalo và xem lại ảnh/mô tả mẫu ít Zalo."
-                  en="Top 50 most viewed designs (1 view per design per visit, cumulative in Sheet 14). High views + Zalo clicks = winners; high views + 0 clicks = review photos or details."
+                  vi="Xếp hạng tối đa 50 mẫu áo khách mở xem chi tiết nhiều nhất (mỗi mẫu chỉ tính 1 lần xem trong một lượt ghé, cộng dồn lâu dài). Xem nhiều kèm nhiều bấm Zalo là mẫu bán chạy; xem nhiều mà 0 Zalo là khách còn ngại. Đẩy quảng bá mẫu nhiều Zalo và xem lại ảnh/mô tả mẫu ít Zalo."
+                  en="Top 50 most viewed designs (1 view per design per visit, cumulative). High views + Zalo clicks = winners; high views + 0 clicks = review photos or details."
                 />
               </h3>
               <span id="an-top-viewed-badge" class="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">0 mẫu</span>
@@ -3266,12 +3199,12 @@ const catalogItems = sortGalleryNewestFirst(
                 <span class="lang-en">Style Navigation Click Analytics (Main Menus &amp; Sub-Menus)</span>
                 <AdminTooltip
                   align="left"
-                  vi="Đo lượt khách bấm vào từng nhóm Menu chính và từng phong cách trong Menu phụ trên thanh đầu trang (tích lũy lâu dài ở Sheet 14). Nhóm chiếm % cao là gu khách thích nhất; nhóm % thấp là ít khách tìm. Tập trung ra mẫu và gắn nhãn đúng cho các mục đầu bảng."
-                  en="Tracks clicks on Main Style Groups and Sub-Menus in the header (stored cumulatively in Sheet 14). High % shows core customer tastes. Release more shirts in top-clicked categories."
+                  vi="Đo lượt khách bấm vào từng nhóm Menu chính và từng phong cách trong Menu phụ trên thanh đầu trang (tích lũy lâu dài). Nhóm chiếm % cao là gu khách thích nhất; nhóm % thấp là ít khách tìm. Tập trung ra mẫu và gắn nhãn đúng cho các mục đầu bảng."
+                  en="Tracks clicks on Main Style Groups and Sub-Menus in the header (stored cumulatively). High % shows core customer tastes. Release more shirts in top-clicked categories."
                 />
               </h2>
               <p class="mt-0.5 text-xs text-muted">
-                <span class="lang-vi">Tự động ghi nhận mỗi khi khách bấm chọn Menu trên thanh đầu trang hoặc Menu di động — lưu tích lũy lâu dài vào Sheet <code>14. Stats Counters</code>!</span>
+                <span class="lang-vi">Tự động ghi nhận mỗi khi khách bấm chọn Menu trên thanh đầu trang hoặc Menu di động — lưu tích lũy lâu dài!</span>
                 <span class="lang-en">Tracks clicks from desktop header nav, mobile accordion, and in-stock quick filters.</span>
               </p>
             </div>
@@ -3558,8 +3491,8 @@ const catalogItems = sortGalleryNewestFirst(
         <section class="rounded-2xl border-2 border-cyan-400/40 bg-paper-2/80 p-5 space-y-3 shadow-md">
           <div class="adm-sec-bar adm-bar-cyan">
             <h2 class="adm-sec-bar-title uppercase tracking-wider">
-              📦 <span class="lang-vi">Các file lưu trữ đã tách (Sheet 06. Archive Files)</span>
-              <span class="lang-en">Split Archive Spreadsheets (Sheet 06. Archive Files)</span>
+              📦 <span class="lang-vi">Các file lưu trữ đã tách</span>
+              <span class="lang-en">Split Archive Spreadsheets</span>
               <AdminTooltip
                 vi="Khi danh sách khách vượt ngưỡng tối đa (mặc định 10.000 dòng), dữ liệu cũ được tự động chuyển sang các file riêng trong cùng folder Google Drive để hệ thống luôn nhanh, nhưng vẫn được quét đầy đủ khi quay số!"
                 en="When rows exceed the limit (default 10,000), older customers are archived to separate Drive sheets while still included in weekly draws."
@@ -3573,7 +3506,7 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 5: DRAW HISTORY, 1-YEAR CYCLE & WINNERS CLAIM LIST (SHEET 04) ==================== -->
       <div data-adm-panel="history" class="hidden space-y-8">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Lịch sử quay &amp; Trúng giải dùng để làm gì?</strong> Theo dõi <strong>chu kỳ năm quay 1 năm</strong> (tự hết hạn lượt bốc thăm cũ khi sang năm mới trong khi giữ nguyên Mã KH &amp; SĐT), quản lý <strong>danh sách khách đã trúng giải + đếm ngược 3 tháng nhận quà</strong> (đồng bộ với <code>/ql</code>), và lưu toàn bộ các kỳ quay Thứ 6. Đồng bộ với <strong>Sheet 04. Draw History</strong> &amp; <strong>Sheet 02 (B69:B70)</strong>.
+          <strong class="text-ink">💡 Tab Lịch sử quay &amp; Trúng giải dùng để làm gì?</strong> Theo dõi <strong>chu kỳ năm quay 1 năm</strong> (tự hết hạn lượt bốc thăm cũ khi sang năm mới trong khi giữ nguyên Mã KH &amp; SĐT), quản lý <strong>danh sách khách đã trúng giải + đếm ngược 3 tháng nhận quà</strong> (đồng bộ với <code>/ql</code>), và lưu toàn bộ các kỳ quay Thứ 6.
         </div>
 
         <!-- 1. 1-YEAR LUCKY DRAW CYCLE MANAGER -->
@@ -3696,8 +3629,8 @@ const catalogItems = sortGalleryNewestFirst(
         <div class="adm-box adm-bar-sky bg-paper-2/80 space-y-4">
           <div class="adm-sec-bar">
             <h2 class="adm-sec-bar-title">
-              🏆 <span class="lang-vi">3. Nhật ký toàn bộ các kỳ quay thưởng Thứ 6 (Sheet 04)</span>
-              <span class="lang-en">3. Complete Weekly Draw History (Sheet 04)</span>
+              🏆 <span class="lang-vi">3. Nhật ký toàn bộ các kỳ quay thưởng Thứ 6</span>
+              <span class="lang-en">3. Complete Weekly Draw History</span>
               <AdminTooltip
                 vi="Hiển thị đầy đủ ngày quay, chế độ từng giải, mã công bố, thông tin người trúng thưởng (nếu có) và log gửi Email."
                 en="Shows every draw date, mode, winning numbers, full winner info (private to admin), and email status."
@@ -3718,7 +3651,7 @@ const catalogItems = sortGalleryNewestFirst(
       <!-- ==================== TAB 6: CHANGE-PIC, WEB REPLACE IMAGE & BATCH STYLE EDITOR ==================== -->
       <div data-adm-panel="pcsync" class="hidden space-y-8">
         <div class="rounded-xl border border-accent/30 bg-accent/6 px-4 py-2.5 text-xs leading-relaxed text-muted">
-          <strong class="text-ink">💡 Tab Change-Pic &amp; Thay ảnh dùng để làm gì?</strong> Gồm 3 công cụ mạnh mẽ đặt cạnh nhau: <strong>(1) Thay thế ảnh cũ ngay trên Web</strong> mà giữ nguyên 100% từ khóa SEO &amp; phân loại phong cách cũ; <strong>(2) Sửa nhanh phân nhóm / phong cách</strong> cho 1 hoặc nhiều ảnh (đồng bộ thẳng Sheet 09); và <strong>(3) Điều khiển App PC</strong> khi cần AI tách nền trong suốt chuẩn studio!
+          <strong class="text-ink">💡 Tab Change-Pic &amp; Thay ảnh dùng để làm gì?</strong> Gồm 3 công cụ mạnh mẽ đặt cạnh nhau: <strong>(1) Thay thế ảnh cũ ngay trên Web</strong> mà giữ nguyên 100% từ khóa SEO &amp; phân loại phong cách cũ; <strong>(2) Sửa nhanh phân nhóm / phong cách</strong> cho 1 hoặc nhiều ảnh; và <strong>(3) Điều khiển App PC</strong> khi cần AI tách nền trong suốt chuẩn studio!
         </div>
 
         <!-- KHU 1: WEB REPLACE EXISTING IMAGE (PRESERVES KEYWORDS & STYLES 100%!) -->
@@ -3729,7 +3662,7 @@ const catalogItems = sortGalleryNewestFirst(
                 🔄 <span class="lang-vi">1. Thay thế ảnh cũ trực tiếp trên Web (Giữ nguyên 100% Keyword &amp; Phong cách cũ!)</span>
                 <span class="lang-en">1. Replace Existing Image on Web (Preserves 100% SEO Keywords &amp; Styles)</span>
                 <AdminTooltip
-                  vi="Tải ảnh mới lên để thay thế ảnh cũ đã có trên Website (cả mẫu có sẵn lẫn mẫu Upload nhanh). Hệ thống CHỈ thay file hình ảnh (lên Google Drive + R2 + Sheet 09 cột H), TUYỆT ĐỐI KHÔNG làm hỏng từ khóa SEO, mô tả hay phân loại phong cách bạn đã gắn trước đó!"
+                  vi="Tải ảnh mới lên để thay thế ảnh cũ đã có trên Website (cả mẫu có sẵn lẫn mẫu Upload nhanh). Hệ thống CHỈ thay file hình ảnh (lên Google Drive + R2), TUYỆT ĐỐI KHÔNG làm hỏng từ khóa SEO, mô tả hay phân loại phong cách bạn đã gắn trước đó!"
                   en="Replaces an existing image's visual file only — strictly preserving all existing SEO keywords, descriptions, and style categories!"
                 />
               </h2>
@@ -3853,7 +3786,7 @@ const catalogItems = sortGalleryNewestFirst(
           </div>
 
           <p id="sub-old-script" class="hidden rounded-xl border border-red-500/45 bg-red-500/10 px-3.5 py-2.5 text-xs font-semibold text-red-300">
-            Google Sheet đang chạy bản Code.gs cũ nên chưa dùng được phần này. Hãy dán bản Code.gs mới, bấm Triển khai phiên bản mới, rồi tải lại trang.
+            Máy chủ chưa có bản mới nên chưa dùng được phần này. Bạn báo người phụ trách web giúp, rồi tải lại trang.
           </p>
 
           <!-- Way 1: right here -->
@@ -3962,16 +3895,16 @@ const catalogItems = sortGalleryNewestFirst(
           <div class="adm-sec-bar">
             <div>
               <h2 class="adm-sec-bar-title">
-                🏷️ <span class="lang-vi">2. Chỉnh sửa Phân nhóm / Phong cách cho 1 hoặc nhiều ảnh (Web &amp; Sheet 09)</span>
+                🏷️ <span class="lang-vi">2. Chỉnh sửa Phân nhóm / Phong cách cho 1 hoặc nhiều ảnh</span>
                 <span class="lang-en">2. Batch Edit Style Categories for 1 or Multiple Designs</span>
                 <AdminTooltip
-                  vi="Gõ tên 1 hoặc nhiều mã ảnh (vd: 001, 012, ITSME-052) hoặc bấm tick chọn nhanh trên lưới ảnh, rồi gắn lại 1 hoặc nhiều phong cách mới. Hệ thống lưu đồng bộ vào Cột I, J, K (có sẵn ô chọn Dropdown) của Sheet '09. Media Map' và cập nhật ngay lên Website!"
-                  en="Edit styles for one or multiple designs at once; syncs two-way with Sheet 09 dropdown columns I-K and updates the live storefront immediately."
+                  vi="Gõ tên 1 hoặc nhiều mã ảnh (vd: 001, 012, ITSME-052) hoặc bấm tick chọn nhanh trên lưới ảnh, rồi gắn lại 1 hoặc nhiều phong cách mới. Hệ thống lưu đồng bộ và cập nhật ngay lên Website!"
+                  en="Edit styles for one or multiple designs at once; updates the live storefront immediately."
                 />
               </h2>
               <p class="mt-1 text-xs text-muted">
-                <span class="lang-vi">Đồng bộ 2 chiều với Sheet <code>09. Media Map | Kho 3 Nền Tảng</code> (Cột <strong>I: Phong cách 1</strong>, <strong>J: Phong cách 2</strong>, <strong>K: Phong cách 3+</strong> có sẵn Dropdown chọn tiện lợi ngay trên Google Sheet!).</span>
-                <span class="lang-en">Two-way synced with Sheet 09 Media Map dropdown columns I–K.</span>
+                <span class="lang-vi">Mỗi mẫu gắn được 3 phong cách trở lên.</span>
+                <span class="lang-en">Up to 3 or more styles per design.</span>
               </p>
             </div>
             <button
@@ -4053,10 +3986,10 @@ const catalogItems = sortGalleryNewestFirst(
                 <button
                   id="cat-save-btn"
                   type="button"
-                  title="Lưu phân loại phong cách mới lên Website ngay lập tức & ghi chuẩn vào Cột I, J, K của Google Sheet 09"
+                  title="Lưu phân loại phong cách mới lên Website ngay lập tức"
                   class="cursor-pointer rounded-full bg-accent px-5 py-2 text-xs font-bold text-paper shadow hover:opacity-90 disabled:opacity-50 sm:text-sm"
                 >
-                  💾 Lưu phân loại phong cách lên Web &amp; Sheet 09
+                  💾 Lưu phân loại phong cách lên Web
                 </button>
               </div>
             </div>
@@ -4310,8 +4243,8 @@ const catalogItems = sortGalleryNewestFirst(
         <!-- Website URL & Security Info (Sheet 05 B4:B6) -->
         <div class="adm-box adm-bar-rose bg-paper-2/80 space-y-4">
           <h2 class="adm-sec-bar adm-sec-bar-title">
-            🔐 <span class="lang-vi">Cấu hình Domain &amp; Bảo mật (Sheet 05)</span>
-            <span class="lang-en">Domain &amp; Security Info (Sheet 05)</span>
+            🔐 <span class="lang-vi">Cấu hình Domain &amp; Bảo mật</span>
+            <span class="lang-en">Domain &amp; Security Info</span>
             <AdminTooltip
               vi="Hiển thị địa chỉ tên miền chính thức dùng để tạo link trong Email & Mã QR."
               en="Shows the official domain used in emails & QR codes."
@@ -4319,15 +4252,14 @@ const catalogItems = sortGalleryNewestFirst(
           </h2>
 
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div class="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-xs leading-relaxed">
-              <p class="font-semibold text-amber-300">
-                🔑 <span class="lang-vi">Mật khẩu trang /admin (Chỉ lưu trên Google Sheet gốc)</span>
-                <span class="lang-en">Admin Password (Stored Exclusively in Master Sheet)</span>
+            <div class="space-y-2.5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-xs leading-relaxed">
+              <p class="text-muted">
+                <span class="lang-vi">Đổi mật&nbsp;khẩu vào trang này, hoặc thêm bớt email nhận mã xác&nbsp;nhận.</span>
+                <span class="lang-en">Change the password of this page, or edit the emails that receive codes.</span>
               </p>
-              <p class="mt-1.5 text-muted">
-                <span class="lang-vi">Trang này <strong>không hiển thị mật khẩu</strong>. Quên hoặc muốn đổi thì nhờ chủ shop cấp lại.</span>
-                <span class="lang-en">This page <strong>never shows the password</strong>. Ask the shop owner to reset it.</span>
-              </p>
+              <button type="button" data-apw-open class="cursor-pointer rounded-full border border-accent bg-accent/15 px-4 py-2 text-xs font-semibold text-accent hover:bg-accent hover:text-paper">
+                🔑 <span class="lang-vi">Đổi mật khẩu &amp; email nhận mã</span><span class="lang-en">Password &amp; code emails</span>
+              </button>
             </div>
 
             <form id="adm-sitemeta-form" class="space-y-3">
@@ -4362,14 +4294,14 @@ const catalogItems = sortGalleryNewestFirst(
               <span class="lang-en">Complete Store Owner Handbook (Zero Coding Required)</span>
             </h2>
             <p class="mt-1 text-xs text-muted">
-              <span class="lang-vi">Mọi công cụ, nút bấm trong Google Sheet và 11 tab dữ liệu đều được giải thích bằng tiếng Việt đời thường ngay bên dưới (và đồng bộ sẵn ở Sheet <code>00. Hướng Dẫn | Owner Guide</code>).</span>
-              <span class="lang-en">Plain-language reference for every admin tool, Google Sheet menu item, and data tab.</span>
+              <span class="lang-vi">Mọi công cụ đều được giải thích bằng tiếng Việt đời thường ngay bên dưới.</span>
+              <span class="lang-en">Plain-language reference for every admin tool.</span>
             </p>
           </div>
 
-          <!-- 1. COMPARISON: /admin vs /admin1 vs PC App vs Google Sheet -->
+          <!-- 1. COMPARISON: /admin vs /admin1 vs PC App -->
           <div class="adm-sub adm-bar-cyan bg-paper space-y-3">
-            <h3 class="adm-sec-bar adm-sec-bar-title">🧭 1. Phân biệt 4 công cụ quản trị (Dùng cái nào cho việc gì?)</h3>
+            <h3 class="adm-sec-bar adm-sec-bar-title">🧭 1. Phân biệt 3 công cụ quản trị (Dùng cái nào cho việc gì?)</h3>
             <div class="overflow-x-auto">
               <table class="w-full min-w-[640px] border-collapse text-left text-xs">
                 <thead class="border-b border-rule text-[11px] uppercase text-muted">
@@ -4387,13 +4319,8 @@ const catalogItems = sortGalleryNewestFirst(
                   </tr>
                   <tr>
                     <td class="py-2.5 pr-3 font-semibold text-amber-300">🛡️ Trang <code>/admin1</code> (Dự phòng)</td>
-                    <td class="py-2.5 pr-3 text-ink">Khi muốn dùng bản gốc dự phòng trực tiếp Sheet</td>
-                    <td class="py-2.5">Kết nối thẳng Google Sheet (giữ nguyên toàn bộ để phòng hờ).</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2.5 pr-3 font-semibold text-emerald-300">📊 Google Sheet <code>All-QL-GG-sheet</code></td>
-                    <td class="py-2.5 pr-3 text-ink">Xem báo cáo Excel</td>
-                    <td class="py-2.5">Là bảng lưu dữ liệu điều khiển dễ nhìn; Website ưu tiên đọc bản sao siêu tốc trên Cloudflare R2 để không bị chậm!</td>
+                    <td class="py-2.5 pr-3 text-ink">Khi trang chính có trục trặc</td>
+                    <td class="py-2.5">Đủ tính năng như trang chính, luôn đọc thẳng số liệu mới nên mở chậm hơn.</td>
                   </tr>
                   <tr>
                     <td class="py-2.5 pr-3 font-semibold text-purple-300">💻 App PC <code>ITSME-Manager.exe</code></td>
@@ -4417,84 +4344,6 @@ const catalogItems = sortGalleryNewestFirst(
             </ul>
           </div>
 
-          <!-- 3. GOOGLE SHEET CUSTOM MENU EXPLAINED -->
-          <div class="adm-sub adm-bar-emerald bg-paper space-y-3">
-            <h3 class="adm-sec-bar adm-sec-bar-title">🎯 3. Giải thích từng nút bấm trong Menu "🎯 ITSME Admin | Quản Trị" trên Google Sheet</h3>
-            <p class="text-xs text-muted">Khi mở file <code>All-QL-GG-sheet</code> trên Google Drive, thanh trên cùng có menu <strong>🎯 ITSME Admin | Quản Trị</strong> với các nút sau:</p>
-            <div class="overflow-x-auto">
-              <table class="w-full min-w-[640px] border-collapse text-left text-xs">
-                <thead class="border-b border-rule text-[11px] uppercase text-muted">
-                  <tr>
-                    <th class="py-2 pr-3">Tên nút trong Menu Google Sheet</th>
-                    <th class="py-2 pr-3">Nút này làm gì?</th>
-                    <th class="py-2">Khi nào cần bấm?</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-rule/50">
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">🚀 1. Khởi tạo / Làm mới toàn bộ 11 Sheet</td>
-                    <td class="py-2 pr-3">Tự tạo đủ các tab chuẩn (00 → 10), màu tiêu đề, dọn dòng rác <code>TEST-CHECK</code> (KHÔNG xóa dữ liệu khách).</td>
-                    <td class="py-2">Bấm 1 lần sau khi cập nhật file <code>Code.gs</code> mới.</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">⏰ 2. Bật lịch tự động quay số Thứ 6</td>
-                    <td class="py-2 pr-3">Cài hẹn giờ tự động chạy quay số may mắn mỗi sáng Thứ 6 hàng tuần.</td>
-                    <td class="py-2">Chỉ cần bấm 1 lần duy nhất lúc thiết lập.</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">🎲 3. Chạy QUAY SỐ TUẦN NÀY ngay</td>
-                    <td class="py-2 pr-3">Quay ngay 3 mã Giải Nhất/Nhì/Ba theo chế độ ở Sheet 02 và gửi Email nếu có khách trúng.</td>
-                    <td class="py-2">Khi muốn quay số thủ công ngay lập tức.</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">🖼️ 4. CHẠY CHANGE PIC NGAY (App PC)</td>
-                    <td class="py-2 pr-3">Gửi lệnh từ xa cho phần mềm <code>ITSME-Manager.exe</code> quét folder <code>Change-pic</code> thay ảnh trùng tên.</td>
-                    <td class="py-2">Sau khi đã bỏ ảnh cần thay vào folder <code>Change-pic</code> trên PC.</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">🚀 5. Upload tất cả ảnh mới (App PC)</td>
-                    <td class="py-2 pr-3">Lệnh App PC quét cả <code>Change-pic</code> và <code>Image-upload</code> (tách nền AI + đẩy lên GitHub/CDN).</td>
-                    <td class="py-2">Khi đăng lô ảnh lớn cần tách nền AI trên PC.</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">☁️ 6. Quét Google Drive (Ảnh SP / KOL)</td>
-                    <td class="py-2 pr-3">Đọc danh sách file trong Drive <code>01-Kho-Anh-San-Pham</code> / <code>Add-Link-pic-video</code> ghi vào Sheet 09 / 07.</td>
-                    <td class="py-2">Sau khi tự kéo thả ảnh trực tiếp vào Google Drive.</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">🔄 7. Cập nhật cấu hình lên Website</td>
-                    <td class="py-2 pr-3">Xóa bộ nhớ đệm Apps Script &amp; đánh dấu thời gian mới để Website tải cấu hình vừa sửa.</td>
-                    <td class="py-2">Sau khi sửa trực tiếp ô chữ trên Google Sheet (trên Web <code>/admin</code> tự động làm bước này).</td>
-                  </tr>
-                  <tr>
-                    <td class="py-2 pr-3 font-semibold text-ink">📦 8. Kiểm tra &amp; Tách file Archive</td>
-                    <td class="py-2 pr-3">Khi khách vượt ngưỡng (mặc định 10.000 dòng), tự tách dữ liệu cũ sang file mới để Sheet chính luôn nhẹ.</td>
-                    <td class="py-2">Chạy định kỳ hoặc để hệ thống tự kiểm tra.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- 4. ALL 11 SHEETS EXPLAINED -->
-          <div class="adm-sub adm-bar-purple bg-paper space-y-3">
-            <h3 class="adm-sec-bar adm-sec-bar-title">📑 4. Giải thích nhanh 11 Tab Sheet trong file All-QL-GG-sheet</h3>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-accent">00. Hướng Dẫn | Owner Guide:</strong> Bảng hướng dẫn nhanh bằng tiếng Việt ngay đầu file Sheet.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">01. Customers | Khách hàng:</strong> Danh sách khách đăng ký mã dự thưởng (Họ tên, SĐT, Email, Mã).</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">02. Control | Điều khiển:</strong> Giải thưởng tuần, chế độ trúng thưởng &amp; 3 mã công bố tuần hiện tại.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">03. Marketing &amp; SEO:</strong> Banner khuyến mãi, Bộ từ khóa SEO 3 cấp (ô B13), Zalo, Từ đồng nghĩa.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">04. Draw History | Lịch sử quay:</strong> Lưu lịch sử tất cả các kỳ quay số Thứ 6 &amp; người trúng thưởng.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-amber-300">05. Admin &amp; PC Sync:</strong> Ghim đầu trang (B32), Công tắc 3 CDN (B37:B40), Trạng thái CDN &amp; Ghi chú AI tách nền.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">06. Archive Files:</strong> Danh sách các file lưu trữ cũ khi tách dữ liệu vượt 10.000 khách.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">07. Affiliate &amp; KOL:</strong> Danh sách khung ảnh/video nổi Shopee, TikTok, KOL + số lượt click thật.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">08. Analytics:</strong> Nhật ký lượt xem Web, click đặt Zalo, từ khóa khách tìm thiếu.</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-ink">09. Media Map | Kho 3 Nền Tảng:</strong> Bản đồ link ảnh của từng mẫu trên 3 kho (Cloudflare R2, Cloudinary, Drive).</div>
-              <div class="rounded-lg border border-rule/70 bg-paper-2/50 p-2.5"><strong class="text-emerald-300">10. Quick Uploads | Upload Nhanh:</strong> Lưu các mẫu ảnh đăng nhanh từ tab 📤 Upload nhanh (trạng thái <code>draft</code> / <code>published</code> / <code>hidden</code>).</div>
-              <div class="rounded-lg border border-amber-400/40 bg-amber-400/8 p-2.5"><strong class="text-amber-300">11. Survey | Khảo Sát Khai Trương:</strong> Bật/Tắt &amp; chỉnh nội dung Form 230K, danh sách Link/QR gắn nguồn Tracking (<code>?survey=open&amp;src=...</code>) &amp; liên kết tới file Data khảo sát riêng <code>Data-Khao-Sat-Khai-Truong-ITSME</code> + trang quầy <code>/ql</code> (mật khẩu tại Sheet 05 ô <strong>B7</strong>).</div>
-            </div>
-          </div>
-
           <!-- 5. QUICK REFERENCE CARDS -->
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div class="adm-sub adm-bar-amber bg-paper space-y-2">
@@ -4502,10 +4351,10 @@ const catalogItems = sortGalleryNewestFirst(
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
                 <li><strong>Thả tim trực tiếp trên Web:</strong> Khi đã đăng nhập Admin, bấm <strong>♡</strong> trên bao nhiêu mẫu tùy thích (không giới hạn số lượng!) → mẫu tự ghim lên đầu trang.</li>
                 <li>Mở mục <strong>♥ Đã lưu</strong> ngay trên trang chủ để xem toàn bộ danh sách đã thả tim và kéo/bấm <code>⤒ ↑ ↓</code> đổi thứ tự lập tức!</li>
-                <li>Hoặc quản lý tập trung ngay tại tab <strong>📌 Ghim đầu trang</strong> (đồng bộ Sheet 05 ô <strong>B32</strong>).</li>
+                <li>Hoặc quản lý tập trung ngay tại tab <strong>📌 Ghim đầu trang</strong>.</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
-                <li>Tap ♡ without limits while signed in as admin, or manage priority codes in the Pinned tab / Sheet 05 B32.</li>
+                <li>Tap ♡ without limits while signed in as admin, or manage priority codes in the Pinned tab.</li>
               </ul>
             </div>
 
@@ -4514,7 +4363,7 @@ const catalogItems = sortGalleryNewestFirst(
               <ul class="lang-vi list-disc space-y-1 pl-4 text-xs">
                 <li>Mặc định ưu tiên số 1 là <strong>Cloudflare R2 (Mode 3)</strong> qua domain <code>https://img.itsme.style</code> (0đ băng thông mãi mãi, hỗ trợ CORS cho Đổi màu áo &amp; 3D/AR).</li>
                 <li>Nếu 1 ảnh trên R2 gặp lỗi tải thật, Web tự động chuyển mượt sang <strong>Cloudinary → Google Drive</strong> (thứ tự <code>r2,cloudinary,gdrive</code>) mà không gây giật lag!</li>
-                <li><strong>Khi kho ảnh lỗi thật:</strong> khách không thấy thông báo nào, chỉ trang quản trị và Google Sheet hiện <strong class="text-red-400">báo cáo đỏ to ở đầu trang</strong>. Hết lỗi thì báo cáo tự biến mất. Bấm <strong>🔄 Kiểm tra lại ngay</strong> ở tab Kho 3 CDN &amp; 3D/AR để thử kết nối bất cứ lúc nào.</li>
+                <li><strong>Khi kho ảnh lỗi thật:</strong> khách không thấy thông báo nào, chỉ trang quản trị hiện <strong class="text-red-400">báo cáo đỏ to ở đầu trang</strong>. Hết lỗi thì báo cáo tự biến mất. Bấm <strong>🔄 Kiểm tra lại ngay</strong> ở tab Kho 3 CDN &amp; 3D/AR để thử kết nối bất cứ lúc nào.</li>
                 <li>Chạy <code>4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat</code> trên PC: phím <strong>6</strong> để đồng bộ ảnh Upload nhanh sang R2, phím <strong>7</strong> để đẩy Edge Config siêu tốc.</li>
               </ul>
               <ul class="lang-en list-disc space-y-1 pl-4 text-xs">
@@ -4538,6 +4387,8 @@ const catalogItems = sortGalleryNewestFirst(
       </div>
     </section>
 
+    <AdminPasswordDialog />
+
     <!-- ==================== MODAL: SAFE RE-AUTH (PRESERVES ALL UNSAVED FORM DATA!) ==================== -->
     <div
       id="reauth-modal"
@@ -4550,7 +4401,7 @@ const catalogItems = sortGalleryNewestFirst(
           <div>
             <h3 class="font-display text-lg font-semibold text-amber-300">🔐 Phiên đăng nhập cần xác nhận lại</h3>
             <p class="mt-1 text-xs text-muted leading-relaxed">
-              Dữ liệu bạn vừa nhập vẫn được <strong>giữ nguyên 100%</strong> phía sau! Nhập lại mật khẩu Admin để tự động tiếp tục lưu ngay lên Google Sheet.
+              Dữ liệu bạn vừa nhập vẫn được <strong>giữ nguyên 100%</strong> phía sau! Nhập lại mật khẩu Admin để tự động tiếp tục lưu.
             </p>
           </div>
           <button id="reauth-close-btn" type="button" class="cursor-pointer rounded-full bg-paper-2 px-2 py-1 text-xs text-muted hover:text-ink">✕</button>
@@ -4946,6 +4797,8 @@ const catalogItems = sortGalleryNewestFirst(
   import { isSubPicCode, listSubPics, parseExplicitSubPicName, parseSubPicName, shirtCodeOfFolder, splitSubPicCode } from '../utils/sub-pics.mjs';
   import { clearMasked, guardMaskedInput, maskedValue } from '../utils/masked-input';
   import { adminLogin } from '../utils/admin-login';
+  import { mountAdminPassword } from '../utils/admin-password';
+  import { loadAdminStateCopy } from '../utils/admin-state-copy';
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../utils/pw-field';
   import { checkDomainEmailDns } from '../utils/email-media';
   import type { EmailKind } from '../utils/email-copy';
@@ -4982,6 +4835,8 @@ const catalogItems = sortGalleryNewestFirst(
   const ADMIN_TOKEN_KEY = 'itsme-admin-token-v1';
   const ADMIN_EMAIL_KEY = 'itsme-admin-email-v1';
   const ADMIN_STATE_CACHE_KEY = 'itsme-admin-state-cache-v1';
+  /** Vừa vào bằng mật khẩu gốc: khung đổi mật khẩu mở thêm lối không cần mã. Máy chủ vẫn bắt gõ lại mật khẩu gốc. */
+  const ADMIN_BY_ROOT_KEY = 'itsme-admin-by-root';
 
   function setupAdminDashboard() {
     const app = document.getElementById('admin-app');
@@ -5080,18 +4935,18 @@ const catalogItems = sortGalleryNewestFirst(
         if (!res.ok) {
           badge.textContent = `⚪ Chưa bật (${res.status})`;
           badge.className = 'rounded-full border border-amber-400/50 bg-amber-400/12 px-2.5 py-1 font-mono text-[10px] text-amber-300';
-          detail.textContent = 'Chưa có file cấu hình nhanh trên R2 — Website đang đọc trực tiếp từ Google Sheet (~4s). Chạy 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat phím 7 hoặc gắn Cloudflare Worker để bật tốc độ <100ms!';
+          detail.textContent = 'Chưa có file cấu hình nhanh trên R2 — Website đang đọc trực tiếp từ máy chủ (~4s). Chạy 4_Dong-Bo-Kho-Anh-3-Nen-Tang.bat phím 7 hoặc gắn Cloudflare Worker để bật tốc độ <100ms!';
           return;
         }
         const data = await res.json();
         const upd = data?.updatedAt ? new Date(data.updatedAt).toLocaleString('vi-VN') : 'vừa cập nhật';
         badge.textContent = `🟢 Edge Live • ${ms}ms`;
         badge.className = 'rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-300';
-        detail.textContent = `Đang phân phát siêu tốc từ Cloudflare R2 (${ms}ms — nhanh gấp ~40 lần Apps Script!). Cập nhật lúc: ${upd} • Nguồn ảnh: ${(data?.storage?.activeProvider || 'r2').toUpperCase()}.`;
+        detail.textContent = `Đang phân phát siêu tốc từ Cloudflare R2 (${ms}ms). Cập nhật lúc: ${upd} • Nguồn ảnh: ${(data?.storage?.activeProvider || 'r2').toUpperCase()}.`;
       } catch {
         badge.textContent = '⚪ Chưa kết nối Edge';
         badge.className = 'rounded-full border border-rule bg-paper px-2.5 py-1 font-mono text-[10px] text-muted';
-        detail.textContent = 'Không đọc được file site-config.json trên R2 (Web vẫn tự đọc từ Google Sheet bình thường).';
+        detail.textContent = 'Không đọc được file site-config.json trên R2 (Web vẫn chạy bình thường).';
       }
     }
 
@@ -5119,13 +4974,13 @@ const catalogItems = sortGalleryNewestFirst(
           return false;
         }
         if (!silent) {
-          toast(`⚠️ Chưa đẩy được lên Cloudflare Edge: ${res?.error || 'Hãy kiểm tra lại khóa R2 ở Sheet 05 (B58:B61)!'}`);
+          toast(`⚠️ Chưa đẩy được lên Cloudflare Edge: ${res?.error || 'Khóa kho ảnh R2 chưa đúng, báo người phụ trách web giúp.'}`);
         }
         return false;
       } catch (err: any) {
         if (!silent) {
           setupHelp?.classList.remove('hidden');
-          toast(`⚠️ ${err?.message || 'Chưa cập nhật Code.gs mới nhất trên Apps Script — hãy xem hướng dẫn bên dưới!'}`);
+          toast(`⚠️ ${err?.message || 'Máy chủ chưa có bản mới, hãy xem hướng dẫn bên dưới!'}`);
         }
         return false;
       }
@@ -5256,8 +5111,8 @@ const catalogItems = sortGalleryNewestFirst(
       } catch {
         throw new Error(
           isEn()
-            ? 'Google Apps Script returned invalid JSON. Please re-deploy the latest Code.gs version!'
-            : 'Google Apps Script chưa trả về JSON hợp lệ — hãy kiểm tra đã dán Code.gs mới nhất và bấm Triển khai phiên bản mới chưa!',
+            ? 'The server sent an unreadable reply. Please try again in a minute.'
+            : 'Máy chủ đang bận, bạn đợi một phút rồi thử lại giúp nhé.',
         );
       }
       if (data?.authError) {
@@ -5277,18 +5132,57 @@ const catalogItems = sortGalleryNewestFirst(
       return data;
     }
 
-    function showUnlocked(fullState: any, fromCache = false) {
+    /**
+     * Đang hiện bản chép (at = giờ của bản đó): xem được mọi tab nhưng chưa bấm, chưa gõ được gì, để số cũ không lưu đè số mới.
+     * at = 0: số mới đã về, mở khóa.
+     */
+    let viewOnlyAt = 0;
+    function setViewOnly(at: number, failed = '') {
+      viewOnlyAt = at;
+      app!.querySelectorAll<HTMLElement>('[data-adm-panel]').forEach((p) => (p.inert = at > 0));
+      document.getElementById('adm-view-only')!.classList.toggle('hidden', !at);
+      if (!at) return;
+      const when = new Date(at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      document.getElementById('adm-view-only-text')!.textContent = failed
+        ? (isEn() ? `⚠️ Showing data from ${when}. ${failed} Tap Reload above.` : `⚠️ Đang xem số liệu lúc ${when}. ${failed} Bấm "Tải lại" ở trên để lấy số mới.`)
+        : (isEn() ? `👀 Showing data from ${when}. Getting the latest, editing opens in a few seconds.` : `👀 Đang xem số liệu lúc ${when}. Đang lấy số mới, vài giây nữa là sửa được.`);
+    }
+
+    /** Hiện ngay bản chép gần nhất (chỉ xem), rồi thay bằng số mới của máy chủ. */
+    async function loadDashboard() {
+      const token = adminToken;
+      let settled = false;
+      if (adminMode === 'primary') {
+        void loadAdminStateCopy(token).then((copy) => {
+          if (copy && !settled && adminToken && copy.at > viewOnlyAt) showUnlocked(copy.state, copy.at);
+        });
+      }
+      try {
+        const full = await apiPost({ action: 'adminGetAll', keepCopy: true }, true);
+        settled = true;
+        showUnlocked(full);
+      } catch (err: any) {
+        settled = true;
+        // Mạng hỏng mà đang có bản chép trên màn hình: cứ cho xem tiếp
+        if (!adminToken || !viewOnlyAt) throw err;
+        setViewOnly(viewOnlyAt, isEn() ? 'Could not get the latest.' : 'Chưa lấy được số mới.');
+      }
+    }
+
+    function showUnlocked(fullState: any, copyAt = 0) {
       state = fullState;
-      if (!fromCache) saveAdminStateCache(fullState);
+      if (!copyAt) saveAdminStateCache(fullState);
       const heartEmail = fullState?.pinned?.adminHeartEmail || 'itsmestyle102@gmail.com';
       localStorage.setItem(ADMIN_EMAIL_KEY, heartEmail);
       loginScreen.classList.add('hidden');
       dashboard.classList.remove('hidden');
       dashboard.inert = false;
       renderAll();
-      if (fromCache) {
+      setViewOnly(copyAt);
+      if (copyAt) {
         const syncEl = document.getElementById('adm-last-sync');
-        if (syncEl) syncEl.textContent = '⚡ Mở tức thì từ bộ nhớ đệm • đang đồng bộ mới nhất...';
+        if (syncEl) syncEl.textContent = isEn() ? '⏳ Getting the latest...' : '⏳ Đang lấy số mới...';
+        return;
       }
       checkEdgeConfigHealth();
       void refreshStorageReport();
@@ -5307,6 +5201,8 @@ const catalogItems = sortGalleryNewestFirst(
       localStorage.removeItem(ADMIN_EMAIL_KEY);
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       sessionStorage.removeItem(ADMIN_STATE_CACHE_KEY);
+      sessionStorage.removeItem(ADMIN_BY_ROOT_KEY);
+      setViewOnly(0);
       clearWorkcalAccess();
       clearAdminBgTicket();
       stopPcAutoPoll();
@@ -5417,6 +5313,12 @@ const catalogItems = sortGalleryNewestFirst(
     async function signIn(pw: string, googleOnly: boolean) {
       const data = await adminLogin(pw, { webhook, googleOnly });
       if (!data?.ok || !data.token) throw new Error(data?.error || 'Sai mật khẩu Admin.');
+      holdSession(data);
+      if (data.byRoot) sessionStorage.setItem(ADMIN_BY_ROOT_KEY, '1');
+      else sessionStorage.removeItem(ADMIN_BY_ROOT_KEY);
+    }
+
+    function holdSession(data: any) {
       adminToken = data.token;
       clearSecret(pwInput);
       localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
@@ -5448,30 +5350,49 @@ const catalogItems = sortGalleryNewestFirst(
       try {
         await signIn(pw, false);
         showLoading();
-        let full: any;
         try {
-          full = await apiPost({ action: 'adminGetAll' }, true);
+          await loadDashboard();
         } catch (err) {
           if (adminToken) throw err;
           // Google không nhận phiên của hosting (mật khẩu vừa đổi): đăng nhập lại thẳng với Google
           await signIn(pw, true);
           showLoading();
-          full = await apiPost({ action: 'adminGetAll' }, true);
+          await loadDashboard();
         }
-        showUnlocked(full, false);
-        toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
+        if (!viewOnlyAt) toast(isEn() ? '✓ Welcome to ITSME Admin!' : '✓ Đã đăng nhập Quản trị ITSME thành công!');
       } catch (err: any) {
-        // Mạng hỏng lúc đang tải số liệu: phiên vẫn đúng, về lại màn đăng nhập để thử lại
-        dashboard.classList.add('hidden');
-        dashboard.inert = false;
-        loginScreen.classList.remove('hidden');
-        loginErr.textContent = err?.message || 'Không kết nối được máy chủ.';
-        loginErr.classList.remove('hidden');
+        showLoginAgain(err);
       } finally {
         loginBtn.disabled = false;
         loginBtn.innerHTML = prevHtml;
       }
     });
+
+    /** Chưa tải được số liệu: về lại màn đăng nhập để thử lại. */
+    function showLoginAgain(err: any) {
+      dashboard.classList.add('hidden');
+      dashboard.inert = false;
+      loginScreen.classList.remove('hidden');
+      loginErr.textContent = err?.message || 'Không kết nối được máy chủ.';
+      loginErr.classList.remove('hidden');
+    }
+
+    // ==================== ĐỔI MẬT KHẨU ====================
+    const passwordDialog = mountAdminPassword({
+      webhook,
+      getToken: () => adminToken,
+      byRoot: () => sessionStorage.getItem(ADMIN_BY_ROOT_KEY) === '1',
+      isEn,
+      onChanged: (res, wasIn) => {
+        holdSession(res);
+        toast(isEn() ? '✅ Password changed. Other devices are signed out.' : '✅ Đã đổi mật khẩu. Các máy khác phải đăng nhập lại bằng mật khẩu mới.');
+        if (wasIn) return;
+        loginErr.classList.add('hidden');
+        showLoading();
+        loadDashboard().catch(showLoginAgain);
+      },
+    });
+    document.querySelectorAll('[data-apw-open]').forEach((btn) => btn.addEventListener('click', () => passwordDialog.open()));
 
     // ==================== RENDER FUNCTIONS ====================
     function renderAll() {
@@ -5479,12 +5400,6 @@ const catalogItems = sortGalleryNewestFirst(
       const nowTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const syncEl = document.getElementById('adm-last-sync');
       if (syncEl) syncEl.textContent = (isEn() ? 'Synced ' : 'Đồng bộ lúc ') + nowTime;
-
-      const nameEl = document.getElementById('adm-sheet-name');
-      if (nameEl && state.spreadsheetName) nameEl.textContent = state.spreadsheetName;
-
-      const sheetLink = document.getElementById('adm-open-sheet-link') as HTMLAnchorElement | null;
-      if (sheetLink && state.spreadsheetUrl) sheetLink.href = state.spreadsheetUrl;
 
       renderOverview();
       renderSurveyAdminTab();
@@ -6388,7 +6303,7 @@ const catalogItems = sortGalleryNewestFirst(
           if (item.kind === 'print') {
             if (progTxt) progTxt.textContent = `🎨 Đang tải hình in 2D (${i + 1}/${readyItems.length}): ${uploadFile.name} → ${item.targetName}...`;
             if (!printStudio.isReady()) {
-              throw new Error('Google Sheet đang chạy Code.gs cũ chưa hỗ trợ Kho hình in 2D. Hãy dán bản Code.gs mới và triển khai lại!');
+              throw new Error('Máy chủ chưa có bản mới nên chưa lưu được Kho hình in 2D.');
             }
             const picture = await encodePrintFile(uploadFile);
             if (
@@ -6921,7 +6836,7 @@ const catalogItems = sortGalleryNewestFirst(
         saveAdminStateCache(state);
         renderPinnedPanel();
         const edgePushed = await publishEdgeConfig(true);
-        toast(`✅ Đã lưu thứ tự ghim (${describePinPages(workingPinnedCodes)}) lên Google Sheet & Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã lưu thứ tự ghim (${describePinPages(workingPinnedCodes)}) lên Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -7204,10 +7119,10 @@ const catalogItems = sortGalleryNewestFirst(
 
       const sheet = state?.storage?.runtimeStatus;
       const sheetNote = !sheetCanCheck
-        ? 'Google Sheet: chưa dán bản Code.gs mới nên chưa tự kiểm tra kho ảnh được.'
+        ? 'Máy chủ chưa có bản mới nên chưa tự kiểm tra kho ảnh được.'
         : !sheet?.checkedAt
-          ? 'Google Sheet: đang kiểm tra...'
-          : `Google Sheet tự kiểm tra lúc ${sheet.checkedAt}: ${
+          ? 'Máy chủ: đang kiểm tra...'
+          : `Máy chủ tự kiểm tra lúc ${sheet.checkedAt}: ${
             sheet.failedProviders?.length
               ? `${sheet.failedProviders.map((p: StorageProvider) => PROVIDER_LABELS[p]?.short || p).join(', ')} không mở được.`
               : 'chạy tốt.'
@@ -7384,7 +7299,7 @@ const catalogItems = sortGalleryNewestFirst(
         renderStorageAndStudioPanel();
         renderPinnedCards();
         const edgePushed = await publishEdgeConfig(true);
-        toast(`✅ Đã chuyển nguồn ảnh chính sang ${provLabel} — trạng thái đã kích hoạt trên Web & Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã chuyển nguồn ảnh chính sang ${provLabel} — trạng thái đã kích hoạt trên Web!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
         void refreshStorageReport(true);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
@@ -7662,13 +7577,13 @@ const catalogItems = sortGalleryNewestFirst(
           timestamp: '',
           code,
           action: 'Đổi màu lâu dài',
-          colorName: 'Đã đổi màu (Sheet 09)',
+          colorName: 'Đã đổi màu',
           colorHex: '',
           status: 'Đang áp dụng',
           overrideUrl: entry.o,
           originalUrl: entry.r ? `${r2Base}/${String(entry.r).replace(/^\/+/, '')}` : `${r2Base}/designs/${slug}.webp`,
           meta: { source: 'Sheet 09' },
-          note: 'Nhận diện tự động từ Sheet 09 Media Map',
+          note: 'Nhận diện tự động',
           fromLegacyMediaMap: true,
         });
       }
@@ -7770,8 +7685,6 @@ const catalogItems = sortGalleryNewestFirst(
             : 'Chưa có mẫu nào đổi màu lâu dài — mở bất kỳ trang chi tiết mẫu áo nào khi đang đăng nhập Admin để đổi màu, tô Bút/Blur và lưu!';
       }
 
-      const sheetLink = document.getElementById('rc-open-sheet-link') as HTMLAnchorElement | null;
-      if (sheetLink && state?.spreadsheetUrl) sheetLink.href = state.spreadsheetUrl;
 
       const tbody = document.getElementById('rc-history-tbody');
       if (!tbody) return;
@@ -7831,7 +7744,7 @@ const catalogItems = sortGalleryNewestFirst(
               </td>
               <td class="px-3 py-2.5">
                 <a href="${escRecHtml(detailUrl)}" target="_blank" rel="noopener noreferrer" class="font-mono text-xs font-bold text-ink hover:text-accent">${escRecHtml(it.code)} ↗</a>
-                <p class="mt-0.5 text-[11px] text-muted">${escRecHtml(it.timestamp || 'Ghi nhận từ Sheet 09')}</p>
+                <p class="mt-0.5 text-[11px] text-muted">${escRecHtml(it.timestamp || 'Ghi nhận tự động')}</p>
                 <p class="text-[10px] text-muted/80">${escRecHtml(it.action || '')}</p>
               </td>
               <td class="px-3 py-2.5">
@@ -7977,7 +7890,7 @@ const catalogItems = sortGalleryNewestFirst(
       const delBtn = target.closest<HTMLButtonElement>('[data-rc-del]');
       if (delBtn) {
         const rowIndex = Number(delBtn.dataset.rcDel || 0);
-        if (!rowIndex || !window.confirm('Xóa dòng lịch sử cũ này khỏi Sheet 13?')) return;
+        if (!rowIndex || !window.confirm('Xóa dòng lịch sử cũ này khỏi hệ thống?')) return;
         delBtn.disabled = true;
         try {
           const res = await apiPost({ action: 'adminDeleteRecolorLog', rowIndex });
@@ -7985,7 +7898,7 @@ const catalogItems = sortGalleryNewestFirst(
           if (res.recolorStats) state.recolorStats = res.recolorStats;
           saveAdminStateCache(state);
           renderRecolorHistoryPanel();
-          toast('🗑️ Đã xóa dòng lịch sử cũ khỏi Sheet 13.');
+          toast('🗑️ Đã xóa dòng lịch sử cũ khỏi hệ thống.');
         } catch (err: any) {
           toast(`❌ ${err.message}`);
           delBtn.disabled = false;
@@ -8037,20 +7950,6 @@ const catalogItems = sortGalleryNewestFirst(
         'ov-survey-summary',
         `Tổng ${svStats.total ?? 0} khách đã đăng ký • 🎁 Đã trao quà: ${svStats.claimed ?? 0} • ⏳ Chưa nhận: ${svStats.pending ?? 0} • ✅ Chọn Có: ${svStats.yesCount ?? 0} (${sv?.config?.enabled === false ? '⏸️ Form đang TẮT' : '🟢 Form đang BẬT trên Web'})`,
       );
-      const topSvLink = document.getElementById('adm-open-survey-sheet-top') as HTMLAnchorElement | null;
-      const ovSvLink = document.getElementById('ov-open-survey-sheet-btn') as HTMLAnchorElement | null;
-      if (sv?.surveySheetUrl) {
-        if (topSvLink) {
-          topSvLink.href = sv.surveySheetUrl;
-          topSvLink.classList.remove('hidden');
-          topSvLink.classList.add('inline-flex');
-        }
-        if (ovSvLink) {
-          ovSvLink.href = sv.surveySheetUrl;
-          ovSvLink.classList.remove('hidden');
-          ovSvLink.classList.add('inline-flex');
-        }
-      }
     }
 
     function renderSurveyAdminTab() {
@@ -8356,7 +8255,7 @@ const catalogItems = sortGalleryNewestFirst(
         };
         resendInp.placeholder = deliv.hasResendKey
           ? `Đã lưu an toàn (${deliv.resendKeyMasked || 're_••••'}) — để trống nếu giữ nguyên`
-          : 'Dán re_... (lưu bảo mật Sheet 02 B67)';
+          : 'Dán re_... (được giữ kín)';
       }
       const brevoInp = document.getElementById('em-brevo-key') as HTMLInputElement | null;
       if (brevoInp) {
@@ -8372,7 +8271,7 @@ const catalogItems = sortGalleryNewestFirst(
         };
         brevoInp.placeholder = deliv.hasBrevoKey
           ? `Đã lưu an toàn (${deliv.brevoKeyMasked || 'xkeysib_••••'}) — để trống nếu giữ nguyên`
-          : 'Dán xkeysib-... (lưu bảo mật Sheet 02 B71)';
+          : 'Dán xkeysib-... (được giữ kín)';
       }
       const delivBadge = document.getElementById('em-delivery-badge');
       if (delivBadge) {
@@ -9009,7 +8908,7 @@ const catalogItems = sortGalleryNewestFirst(
       if (!res?.mediaUrl) {
         throw new Error(
           res?.error ||
-            'Hãy cập nhật bản Google Apps Script (Code.gs) mới nhất để dùng tính năng tải ảnh/video trực tiếp lên R2 & Drive!',
+            'Máy chủ chưa có bản mới nên chưa dùng được tính năng tải ảnh/video trực tiếp lên R2 & Drive!',
         );
       }
       return {
@@ -10296,7 +10195,7 @@ const catalogItems = sortGalleryNewestFirst(
             ok: Boolean(hl.hasWeeklyTrigger),
             text: hl.hasWeeklyTrigger
               ? '✅ Lịch tự động quay số Thứ 6 hàng tuần đang hoạt động.'
-              : '⚠️ Chưa bật lịch tự động quay số Thứ 6 — mở Google Sheet → Menu ITSME → Bật lịch Thứ 6.',
+              : '⚠️ Chưa bật lịch tự động quay số Thứ 6. Bạn báo người phụ trách web giúp.',
           },
           {
             ok: Boolean(hl.hasMessenger),
@@ -10373,7 +10272,7 @@ const catalogItems = sortGalleryNewestFirst(
         const res = await apiPost({ action: 'adminPullWebStats' });
         await refreshStateFromServer(true);
         if (res?.skipped && res?.reason === 'missing_key') {
-          toast('ℹ️ Chưa cài khóa trạm số liệu, đã tải lại số hiện có trên Sheet.');
+          toast('ℹ️ Chưa cài khóa trạm số liệu, đã tải lại số hiện có.');
         } else {
           const evCount = Number(res?.events || 0);
           toast(
@@ -10502,7 +10401,7 @@ const catalogItems = sortGalleryNewestFirst(
           toast(
             edgePushed
               ? '✅ Đã lưu toàn bộ Link KOL / Shopee & đẩy trực tiếp lên Cloudflare Edge (<100ms)!'
-              : '✅ Đã lưu toàn bộ Link Quảng Bá & KOL lên Website & Sheet 07!',
+              : '✅ Đã lưu toàn bộ Link Quảng Bá & KOL lên Website!',
           );
         }
       } catch (err: any) {
@@ -11302,7 +11201,7 @@ const catalogItems = sortGalleryNewestFirst(
               <button type="button" data-crm-row="${c.rowIndex}" data-crm-code="${esc(prof?.customerCode || c.code)}" data-crm-phone="${esc(prof?.phoneNorm || c.phone)}" data-crm-email="${esc(prof?.email || c.email)}" data-crm-target="top" title="Mở hồ sơ khách này ở bảng nhập phía trên" class="cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25">📋 Mở hồ sơ</button>
               ${
                 c.rowIndex > 0
-                  ? `<button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" title="Chỉ sửa dòng Bốc thăm của khách (Sheet 01): ghi chú, trạng thái trúng giải" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa vé</button>
+                  ? `<button type="button" data-edit-row="${c.rowIndex}" data-edit-code="${esc(c.code)}" title="Chỉ sửa dòng Bốc thăm của khách: ghi chú, trạng thái trúng giải" class="cursor-pointer rounded-lg border border-rule bg-paper px-2 py-1 text-[11px] text-ink hover:border-accent">Sửa vé</button>
                      <button type="button" data-del-row="${c.rowIndex}" data-del-code="${esc(c.code)}" class="cursor-pointer rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-500/20">Xóa</button>`
                   : ''
               }
@@ -11480,7 +11379,7 @@ const catalogItems = sortGalleryNewestFirst(
         btn.addEventListener('click', async () => {
           const rowIdx = Number(btn.dataset.delRow);
           const code = btn.dataset.delCode || '';
-          if (!confirm(`Xóa vĩnh viễn khách hàng mã ${code} khỏi Google Sheet?`)) return;
+          if (!confirm(`Xóa vĩnh viễn khách hàng mã ${code} khỏi hệ thống?`)) return;
           try {
             const res = await apiPost({ action: 'adminDeleteCustomer', data: { rowIndex: rowIdx, code } });
             state = res.state;
@@ -11742,7 +11641,7 @@ const catalogItems = sortGalleryNewestFirst(
           renderAll();
         }
         if (!res.edgePublished) await publishEdgeConfig(true);
-        toast('✅ Đã lưu mốc chu kỳ năm quay 1 năm lên Google Sheet & Cloudflare Edge!');
+        toast('✅ Đã lưu mốc chu kỳ năm quay 1 năm!');
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -12009,7 +11908,7 @@ const catalogItems = sortGalleryNewestFirst(
         });
         missedSearchPanel.refresh();
         const edgePushed = await publishEdgeConfig(true);
-        toast(`✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Chữ hiển thị Website lên Google Sheet!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
+        toast(`✅ Đã lưu toàn bộ Marketing, SEO, Flash Sale & Chữ hiển thị Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`);
       } catch (err: any) {
         toast(`❌ ${err.message}`);
       } finally {
@@ -12037,11 +11936,12 @@ const catalogItems = sortGalleryNewestFirst(
       const spin = document.getElementById('adm-refresh-spin');
       spin?.classList.add('inline-block', 'animate-spin');
       try {
-        const res = await apiPost({ action: 'adminGetAll' });
+        const res = await apiPost({ action: 'adminGetAll', keepCopy: true });
         state = res;
         saveAdminStateCache(res);
         renderAll();
-        if (!silent) toast('✓ Đã đồng bộ mới nhất từ Google Sheet');
+        setViewOnly(0);
+        if (!silent) toast('✓ Đã đồng bộ mới nhất');
       } catch (err: any) {
         if (!silent) toast(`❌ ${err.message}`);
       } finally {
@@ -12606,7 +12506,7 @@ const catalogItems = sortGalleryNewestFirst(
             : item.bg.originalPreviewUrl;
           if (item.kind === 'print') {
             if (!printStudio.isReady()) {
-              throw new Error('Google Sheet đang chạy Code.gs cũ chưa hỗ trợ Kho hình in 2D.');
+              throw new Error('Máy chủ chưa có bản mới nên chưa lưu được Kho hình in 2D.');
             }
             const pic = await encodePrintFile(uploadFile);
             if (
@@ -12686,7 +12586,7 @@ const catalogItems = sortGalleryNewestFirst(
       if (progTxt) {
         progTxt.textContent = `✅ Hoàn tất thay thế: ${okCount} ảnh thành công${errCount > 0 ? ` • ${errCount} lỗi` : ''} (giữ nguyên toàn bộ SEO & Phong cách cũ!).`;
       }
-      toast(`🔄 Đã thay thế thành công ${okCount} ảnh cũ trên Website & Sheet 09 (giữ nguyên Keyword & Phong cách)!`);
+      toast(`🔄 Đã thay thế thành công ${okCount} ảnh cũ trên Website (giữ nguyên Keyword & Phong cách)!`);
     });
 
     // ==================== SUB-PICTURES ("ảnh phụ") ====================
@@ -13298,7 +13198,7 @@ const catalogItems = sortGalleryNewestFirst(
         renderQuickUploadsPanel();
         const edgePushed = res.edgePublished || (await publishEdgeConfig(true));
         toast(
-          `✅ Đã cập nhật phân loại phong cách cho ${res.updatedCount || codes.length} ảnh lên Website & Sheet 09!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`,
+          `✅ Đã cập nhật phân loại phong cách cho ${res.updatedCount || codes.length} ảnh lên Website!${edgePushed ? ' (⚡ + Cloudflare Edge)' : ''}`,
         );
       } catch (err: any) {
         toast(`❌ ${err.message}`);
@@ -13494,7 +13394,7 @@ const catalogItems = sortGalleryNewestFirst(
       saveAdminStateCache(state);
       renderShopLinksAdmin();
       if (res?.edgePublished === false) {
-        window.setTimeout(() => toast('⚠️ Đã lưu vào Sheet nhưng chưa đưa được lên web khách. Bấm Lưu lại sau ít phút.'), 2500);
+        window.setTimeout(() => toast('⚠️ Đã lưu nhưng chưa đưa được lên web khách. Bấm Lưu lại sau ít phút.'), 2500);
       }
       return res;
     }
@@ -13800,28 +13700,16 @@ const catalogItems = sortGalleryNewestFirst(
       }
     });
 
-    // Primary (/admin): Instant 0ms cache boot + background Sheet revalidate.
-    // Backup (/admin1): Always reads fresh directly from Google Sheet!
+    // /admin: hiện ngay bản có sẵn trong tab này hoặc trên hosting (chỉ xem), rồi thay bằng số mới. /admin1 luôn đọc thẳng số mới.
     if (adminToken) {
-      let bootedFromCache = false;
       if (adminMode === 'primary') {
         try {
-          const rawCache = sessionStorage.getItem(ADMIN_STATE_CACHE_KEY);
-          if (rawCache) {
-            const parsed = JSON.parse(rawCache);
-            if (parsed?.state && Date.now() - Number(parsed.savedAt || 0) < 30 * 60 * 1000) {
-              showUnlocked(parsed.state, true);
-              bootedFromCache = true;
-            }
-          }
+          const parsed = JSON.parse(sessionStorage.getItem(ADMIN_STATE_CACHE_KEY) || 'null');
+          const savedAt = Number(parsed?.savedAt || 0);
+          if (parsed?.state && Date.now() - savedAt < 30 * 60 * 1000) showUnlocked(parsed.state, savedAt);
         } catch {}
       }
-
-      apiPost({ action: 'adminGetAll' })
-        .then((res) => showUnlocked(res, false))
-        .catch(() => {
-          if (!bootedFromCache) handleLogout(false);
-        });
+      loadDashboard().catch(() => handleLogout(false));
     }
 
     document.addEventListener(

@@ -6,12 +6,13 @@
  */
 import type { D1Database } from './env';
 import { acceptAdmin, adminStatus } from './admin-auth';
+import { acceptAdminState } from './admin-state';
 import { acceptLeave, readLeave } from './staff-leave';
 
 const SESSION_TTL_SEC = 43200; // bằng QL_SESSION_TTL_SEC trong 00_config.gs
 const STALE_AFTER_MS = 3 * 3600_000; // Google đẩy ít nhất mỗi giờ: cũ hơn 3 giờ thì không tin nữa
 const PUSH_SKEW_MS = 5 * 60_000;
-const PUSH_MAX_CHARS = 600_000;
+const PUSH_MAX_CHARS = 1_100_000; // gói số liệu /admin (admin-state.ts) là lớn nhất
 const WINDOW_MS = 10 * 60_000;
 /** Chỉ là đường tắt: hết lượt thì Google tự đếm tiếp (khóa sau 6 lần sai). */
 const MAX_PER_PERSON = 4;
@@ -36,10 +37,15 @@ const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 export const toB64 = (bytes: Uint8Array) => {
   let out = '';
-  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]!);
+  for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(out);
 };
-export const fromB64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+export const fromB64 = (text: string) => {
+  const raw = atob(text);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+};
 
 async function hmacRaw(secret: string, text: string): Promise<ArrayBuffer> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -127,6 +133,9 @@ export async function acceptPush(db: D1Database, statsKey: string, ts: string, s
   }
   if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'admin') {
     return acceptAdmin(db, statsKey, snap);
+  }
+  if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'adminState') {
+    return acceptAdminState(db, statsKey, snap);
   }
   if (!isSnapshot(snap) || snap.at > now + PUSH_SKEW_MS) return { status: 400 };
 

@@ -990,7 +990,7 @@ export function mountAdminOrders(deps: MountAdminOrdersDeps) {
       btn.addEventListener('click', async () => {
         const orderId = btn.dataset.ordDel || '';
         const rowIndex = Number(btn.dataset.ordRow || '0');
-        if (!confirm(`Xóa vĩnh viễn đơn đặt hàng ${orderId} khỏi Google Sheet?`)) return;
+        if (!confirm(`Xóa vĩnh viễn đơn đặt hàng ${orderId} khỏi hệ thống?`)) return;
         btn.disabled = true;
         try {
           const res = await deps.apiPost({

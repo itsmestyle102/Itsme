@@ -1062,7 +1062,7 @@ export function mountAdminKol(deps: MountAdminKolDeps) {
 
     if (kols === null) {
       listWrap.innerHTML =
-        '<div class="rounded-xl border border-rule/70 bg-paper-2/50 px-4 py-6 text-center text-xs text-muted">⏳ Đang tải danh sách KOL từ Google Sheet...</div>';
+        '<div class="rounded-xl border border-rule/70 bg-paper-2/50 px-4 py-6 text-center text-xs text-muted">⏳ Đang tải danh sách KOL...</div>';
       return;
     }
 

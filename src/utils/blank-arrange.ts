@@ -81,7 +81,7 @@ async function save() {
     // The Sheet stores the whole section at once, so the order goes on top of what it holds right now
     const res = await fetch(`${shop()?.webhook}?action=getConfig&fresh=1&_t=${Date.now()}`, { redirect: 'follow' });
     const now = await res.json();
-    if (!now?.ok || !now.customPrintStudio) throw new Error('Chưa đọc được Google Sheet, bạn thử lại sau giây lát nhé!');
+    if (!now?.ok || !now.customPrintStudio) throw new Error('Chưa đọc được số liệu, bạn thử lại sau giây lát nhé!');
     const saved = await post({ action: 'adminSaveCustomPrintStudio', data: { ...now.customPrintStudio, ...order } });
     before = saved.customPrintStudio;
     done = true;
@@ -92,7 +92,7 @@ async function save() {
     if (!wanted) showStatus(bilingualHtml('✅ Đã lưu, khách thấy thứ tự mới', '✅ Saved for customers'));
   } catch (err: any) {
     const known = err instanceof Error && !(err instanceof TypeError) && !(err instanceof SyntaxError);
-    toast(done ? '⚠️ Đã lưu vào Google Sheet, khách sẽ thấy thứ tự mới chậm hơn vài phút.' : `❌ ${known ? err.message : 'Mạng chập chờn, chưa lưu được thứ tự áo phôi. Bạn thử lại nhé!'}`);
+    toast(done ? '⚠️ Đã lưu, khách sẽ thấy thứ tự mới chậm hơn vài phút.' : `❌ ${known ? err.message : 'Mạng chập chờn, chưa lưu được thứ tự áo phôi. Bạn thử lại nhé!'}`);
     if (!done && !wanted) showEverywhere(before);
     if (!wanted) showStatus(done ? '' : bilingualHtml('❌ Chưa lưu được', '❌ Not saved'));
   } finally {

@@ -2090,7 +2090,7 @@ const siteGraphSchema = {
         pinSyncInFlight = true;
         pinSyncDirty = false;
         const snapshot = getLivePinnedList();
-        setPinSyncBanner(`⏳ Đang đồng bộ ${snapshot.length} mẫu ghim lên Google Sheet...`, true);
+        setPinSyncBanner(`⏳ Đang đồng bộ ${snapshot.length} mẫu ghim...`, true);
 
         try {
           const res = await fetch(webhook, {
@@ -2113,16 +2113,16 @@ const siteGraphSchema = {
             return;
           }
           if (data?.ok) {
-            setPinSyncBanner(`✅ Đã lưu đủ ${snapshot.length} mẫu ghim đầu trang lên Google Sheet!`, true);
+            setPinSyncBanner(`✅ Đã lưu đủ ${snapshot.length} mẫu ghim đầu trang!`, true);
             window.setTimeout(() => {
               if (!pinSyncInFlight && !pinSyncDirty) setPinSyncBanner('', false);
             }, 3000);
           } else {
-            showToast(`❌ ${data?.error || 'Chưa lưu được danh sách ghim lên Sheet'}`);
-            setPinSyncBanner(`⚠️ Lỗi đồng bộ Sheet: ${data?.error || 'thử lại sau'}`, true);
+            showToast(`❌ ${data?.error || 'Chưa lưu được danh sách ghim'}`);
+            setPinSyncBanner(`⚠️ Lỗi lưu: ${data?.error || 'thử lại sau'}`, true);
           }
         } catch {
-          showToast('❌ Lỗi kết nối Google Sheet khi đồng bộ danh sách ghim');
+          showToast('❌ Lỗi kết nối khi đồng bộ danh sách ghim');
           setPinSyncBanner('⚠️ Lỗi mạng khi đồng bộ danh sách ghim — thử bấm lại', true);
         } finally {
           pinSyncInFlight = false;
@@ -2142,7 +2142,7 @@ const siteGraphSchema = {
         (window as any).__ITSME_PIN_SYNC_LOCK__ = true;
         updateLocalPinnedCache(nextList);
         if (toastMsg) showToast(toastMsg);
-        setPinSyncBanner(`⏳ Đã chọn ${nextList.length} mẫu — đang tự động lưu về Google Sheet...`, true);
+        setPinSyncBanner(`⏳ Đã chọn ${nextList.length} mẫu — đang tự động lưu...`, true);
         if (pinDebounceTimer !== null) window.clearTimeout(pinDebounceTimer);
         pinDebounceTimer = window.setTimeout(() => {
           pinDebounceTimer = null;
@@ -3184,7 +3184,7 @@ const siteGraphSchema = {
           wlClear?.addEventListener('click', () => {
             const adminSess = getAdminHeartSession();
             if (adminSess.active) {
-              if (!confirm('Bỏ ghim toàn bộ mẫu áo VÀ hình in 2D ưu tiên đầu trang trên Website & Google Sheet?')) return;
+              if (!confirm('Bỏ ghim toàn bộ mẫu áo VÀ hình in 2D ưu tiên đầu trang trên Website?')) return;
               commitAdminPinnedList([], 'Đã xóa toàn bộ danh sách ghim ưu tiên đầu trang');
             } else {
               saveWishlist([]);
