@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   site: 'https://itsme.style',
   base: '/',
-  prefetch: { defaultStrategy: 'viewport' },
+  prefetch: { defaultStrategy: 'hover' },
   vite: { plugins: [tailwindcss()] },
   image: { remotePatterns: [{ protocol: 'https' }] },
 });

@@ -9,12 +9,14 @@ import { withBase } from '../utils/url';
 import StudioBackdrop from './StudioBackdrop.astro';
 import StudioTeeArt from './StudioTeeArt.astro';
 
+/** built: the card was on in /admin when the site was built, so it keeps its place from the first paint */
+const { built = false } = Astro.props as { built?: boolean };
 const { BASE_URL } = import.meta.env;
 const studioCopy = (vi: string, en: string) =>
   `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
 ---
 
-<div id="gallery-custom-studio-card" class="gallery-card relative hidden">
+<div id="gallery-custom-studio-card" data-built={built ? '1' : undefined} class:list={['gallery-card relative', { hidden: !built }]}>
   <a
     href={withBase(BASE_URL, 'tu-thiet-ke')}
     class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"

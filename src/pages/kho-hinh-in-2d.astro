@@ -9,9 +9,11 @@ import StudioPin from '../components/StudioPin.astro';
 import Layout from '../layouts/Layout.astro';
 import { SITE_CONFIG } from '../config/site';
 import printsData from '../data/prints.json';
+import { getBuildDisplay } from '../utils/build-display';
 import { formatReadableCopyHtml, formatVietnameseInlineHtml } from '../utils/readable-copy';
 
 const { BASE_URL } = import.meta.env;
+const buildDisplay = await getBuildDisplay();
 const t = (vi: string, en: string) =>
   `<span class="lang-vi">${formatVietnameseInlineHtml(vi)}</span><span class="lang-en">${formatVietnameseInlineHtml(en)}</span>`;
 
@@ -43,6 +45,7 @@ const pickSelect =
     id="p2d-root"
     data-base={BASE_URL}
     data-zalo-url={SITE_CONFIG.zaloUrl}
+    data-build-display={JSON.stringify(buildDisplay)}
     class="w-full px-3 pb-4 pt-2 text-ink max-sm:min-h-dvh sm:px-6 sm:pb-5 lg:px-28"
   >
     <!-- Title, search and order share one slim row; count + 50/100/All sit beside them on xl+ or wrap cleanly below on phones/tablets -->
@@ -132,7 +135,7 @@ const pickSelect =
     <StudioPin inMargin />
 
     <div id="p2d-grid" class="mt-2 grid sm:mt-3 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6">
-      <StudioCard />
+      <StudioCard built={buildDisplay.studioCard} />
       <div id="p2d-empty" class="hidden flex-col items-center justify-center gap-4 px-1 text-center text-sm sm:px-6 sm:text-lg">
         <div data-p2d-empty="none">
           <div class="lang-vi space-y-1" set:html={formatReadableCopyHtml('Hình in 2D đang được ITSME cập nhật. Bạn ghé lại sau ít hôm nhé!')} />
@@ -580,7 +583,7 @@ const pickSelect =
   import { findStyleMeta, getStyleSlug, STYLE_GROUPS } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
-  import { applyMoves, sanitizeDesignMoves } from '../utils/design-display';
+  import { applyMoves, hiddenSetOf, isHidden, sanitizeDesignMoves } from '../utils/design-display';
   import { printDoc } from '../utils/print-doc';
   import {
     bilingualHtml,
@@ -599,7 +602,7 @@ const pickSelect =
   import { mountStyleSuggest } from '../utils/style-suggest';
   import { bindVisualIndexTriggers } from '../utils/search-index';
   import { correctSearch, flushSearch, trackHabit, trackSearch, trackSessionOnce } from '../utils/track';
-  import { providerOfUrl, withBase } from '../utils/url';
+  import { buildStorageCandidates, providerOfUrl, withBase } from '../utils/url';
   import { withKolTag } from '../utils/zalo-message';
 
   const PAGE_SIZE_STORAGE_KEY = 'itsme-p2d-page-size-v1';
@@ -624,7 +627,7 @@ const pickSelect =
     return `<span class="lang-vi">${names('vi')}</span><span class="lang-en">${names('en')}</span>`;
   };
   const entrySig = (e: Entry) =>
-    `${e.print.code}\t${e.print.title}\t${e.print.categories.join(',')}\t${e.print.r2Key || ''}\t${e.print.src || ''}\t${e.print.driveId || ''}\t${e.print.uploadedAt || ''}`;
+    `${e.print.code}\t${e.print.title}\t${e.print.categories.join(',')}\t${e.print.r2Key || ''}\t${e.print.thumbKey || ''}\t${e.print.src || ''}\t${e.print.driveId || ''}\t${e.print.uploadedAt || ''}`;
   const listSignature = (items: Entry[]) => items.map(entrySig).join('\n');
 
   function isAdminBrowser(): boolean {
@@ -653,6 +656,14 @@ const pickSelect =
     const here = window.location.pathname;
     const liveConfig = () => (window as any).__ITSME_LIVE_CONFIG__;
     const storage = () => liveConfig()?.storage || null;
+    const buildDisplay = (() => {
+      try {
+        const parsed = JSON.parse(root.dataset.buildDisplay || 'null');
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch {
+        return null;
+      }
+    })();
 
     const grid = $('p2d-grid');
     const search = $<HTMLInputElement>('p2d-search');
@@ -770,9 +781,12 @@ const pickSelect =
 
     function readPrints() {
       const live = liveConfig();
-      const pinnedList = Array.isArray(live?.pinnedDesigns) ? live.pinnedDesigns : [];
-      const demotedList = Array.isArray(live?.demotedDesigns) ? live.demotedDesigns : [];
-      const designMoves = sanitizeDesignMoves(live?.designMoves);
+      const hasLive = Boolean(live?.fetchedAt); // before that LuckyDraw.astro only broadcasts built-in defaults
+      const displaySource = hasLive ? live : buildDisplay;
+      const pinnedList = Array.isArray(displaySource?.pinnedDesigns) ? displaySource.pinnedDesigns : [];
+      const demotedList = Array.isArray(displaySource?.demotedDesigns) ? displaySource.demotedDesigns : [];
+      const designMoves = sanitizeDesignMoves(displaySource?.designMoves);
+      const hiddenSet = hiddenSetOf(displaySource?.hiddenDesigns);
 
       const pinRankMap = new Map<string, number>();
       pinnedList.forEach((raw: unknown, idx: number) => {
@@ -791,8 +805,12 @@ const pickSelect =
       pinnedSet = new Set(pinRankMap.keys());
       demotedSet = new Set(demoteRankMap.keys());
 
-      const allEntries = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live })
-        .filter((p) => p.r2Key || p.src || p.driveId)
+      const allEntries = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live: displaySource })
+        .filter((p) => {
+          if (!(p.r2Key || p.src || p.driveId)) return false;
+          const code = normalizePrintCode(p.code) || p.code;
+          return !(code && isHidden(code, hiddenSet));
+        })
         .map((print) => {
           const doc = printDoc(print);
           return { print, doc, slugs: doc.slugs, time: Date.parse(print.uploadedAt || print.date || '') || 0 };
@@ -847,14 +865,29 @@ const pickSelect =
 
     function picture(print: PrintLibraryItem, width: number): HTMLImageElement {
       const img = new Image();
+      const st = storage();
+      const src = String(print.src || '').trim();
+      const cldSrc = providerOfUrl(src, st?.r2PublicUrl) === 'cloudinary' ? src : '';
+      const thumbKey = width <= 720 ? String(print.thumbKey || '').trim() : '';
       img.alt = print.title || print.code;
       img.decoding = 'async';
       img.dataset.multiCdnImg = '';
       img.dataset.width = String(width);
-      img.dataset.cldSrc = providerOfUrl(print.src) === 'cloudinary' ? print.src : '';
+      img.dataset.cldSrc = cldSrc;
       img.dataset.driveId = print.driveId || '';
       img.dataset.r2Key = print.r2Key || '';
-      img.src = getPrintImageCandidates(print, storage(), width)[0]?.url || print.src;
+      if (thumbKey) img.dataset.thumbKey = thumbKey;
+      const first = thumbKey
+        ? buildStorageCandidates({
+            cloudinaryUrl: cldSrc,
+            r2Key: print.r2Key,
+            thumbKey,
+            driveId: print.driveId,
+            width,
+            storage: st,
+          })[0]
+        : undefined;
+      img.src = first?.url || getPrintImageCandidates(print, st, width)[0]?.url || src;
       return img;
     }
 
@@ -886,9 +919,10 @@ const pickSelect =
 
       const favBtn = card.querySelector<HTMLElement>('[data-fav-toggle]');
       if (favBtn) {
+        const favSrc = getPrintImageCandidates(print, storage(), 720)[0]?.url || print.src;
         Object.assign(favBtn.dataset, {
           favId: print.id,
-          favSrc: img.src,
+          favSrc,
           favCldSrc: img.dataset.cldSrc,
           favDriveId: img.dataset.driveId,
           favR2Key: img.dataset.r2Key,
@@ -919,10 +953,11 @@ const pickSelect =
         <button type="button" data-fav-toggle="${escapeHtml(print.code)}" aria-label="Lưu hình yêu thích ${escapeHtml(print.code)}" class="fav-btn absolute top-2 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"><span data-fav-icon>♡</span></button>
         <button type="button" data-p2d-zoom="${escapeHtml(print.code)}" aria-label="Xem to, đặt áo / View larger, order" title="Xem to, đặt áo / View larger, order" class="on-dark p2d-zoom-btn absolute top-10 right-2 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-xs leading-none text-white/90 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-black/70"><span aria-hidden="true">🔍</span></button>`;
       const img = picture(print, 720);
+      const favSrc = getPrintImageCandidates(print, storage(), 720)[0]?.url || print.src;
       // Read by the heart button (Layout.astro): customers save the print, the admin pins it
       Object.assign(card.querySelector<HTMLElement>('[data-fav-toggle]')!.dataset, {
         favId: print.id,
-        favSrc: img.src,
+        favSrc,
         favCldSrc: img.dataset.cldSrc,
         favDriveId: img.dataset.driveId,
         favR2Key: img.dataset.r2Key,
@@ -1855,11 +1890,15 @@ const pickSelect =
       studioCard.classList.toggle('hidden', !updateStudioCard(studioCard, cfg, here));
       syncOwnFeatureUi();
       // The same settings are broadcast several times: the list is rebuilt only when a print or display order changed.
+      const live = liveConfig();
+      const hasLive = Boolean(live?.fetchedAt); // before that LuckyDraw.astro only broadcasts built-in defaults
       const settings = JSON.stringify([
+        hasLive,
         cfg.printOverrides,
-        liveConfig()?.pinnedDesigns,
-        liveConfig()?.demotedDesigns,
-        liveConfig()?.designMoves,
+        live?.pinnedDesigns,
+        live?.demotedDesigns,
+        live?.designMoves,
+        live?.hiddenDesigns,
       ]);
       if (settings === shownSettings) {
         applyMultiCdnToContainer(grid, storage());

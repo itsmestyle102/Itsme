@@ -988,6 +988,10 @@ export class ItsmeGarment3DStudio {
   /** Downloads Three.js and shows the garment. Rejects when both CDNs, the model or WebGL are unavailable. */
   async init(): Promise<void> {
     if (this.renderer) return;
+    // The garment file travels together with Three.js instead of after it (buildGarment then finds it in the browser cache)
+    if (!this.preset?.customGlbUrl?.trim()) {
+      void fetch((GARMENT_MODELS[this.preset?.shapeType || 'oversize-tee'] || GARMENT_MODELS['oversize-tee']).url).catch(() => {});
+    }
     const kit = await loadThree();
     if (this.disposed || this.renderer) return;
     this.kit = kit;

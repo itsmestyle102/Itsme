@@ -1033,28 +1033,51 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         return sourceBitmapCanvas;
       }
 
-      const storageToUse = wantOrigBase
-        ? buildStorageWithoutOverride()
-        : (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
-
       const version = sourceVersion;
-      const loaded = await loadImageWithCorsFailover({
-        code: getCode(),
-        cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
-        driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
-        r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
-        width: 1200,
-        preferredUrl: wantOrigBase ? undefined : getCurrentImgUrl(),
-        storage: storageToUse,
-      }).catch((err) => {
-        if (version === sourceVersion) throw err;
-        return null;
-      });
-      // The visitor moved to another picture meanwhile: this one must not end up in the cache.
-      if (!loaded || version !== sourceVersion) return ensureSourceCanvas(maxDim, forceOriginalBase);
-      const { img } = loaded;
+      let an: ShirtSourceAnalysis | null = null;
+      const currentUrl = getCurrentImgUrl();
+      const mainSrc = mainImg?.currentSrc || mainImg?.src || '';
+      if (
+        !wantOrigBase &&
+        mainImg &&
+        mainImg.complete &&
+        mainImg.naturalWidth > 0 &&
+        mainImg.crossOrigin === 'anonymous' &&
+        /^https:\/\//i.test(mainSrc) &&
+        mainSrc === currentUrl &&
+        (maxDim <= 960 || mainImg.naturalWidth >= 1200)
+      ) {
+        try {
+          an = analyzeShirtImage(mainImg, maxDim);
+        } catch {
+          an = null;
+        }
+      }
 
-      const an = analyzeShirtImage(img, maxDim);
+      if (!an) {
+        const storageToUse = wantOrigBase
+          ? buildStorageWithoutOverride()
+          : (window as any).__ITSME_LIVE_CONFIG__?.storage || null;
+
+        const loaded = await loadImageWithCorsFailover({
+          code: getCode(),
+          cloudinaryUrl: mainImg?.dataset.cldSrc || root.dataset.imageSrc || '',
+          driveId: root.dataset.driveId || mainImg?.dataset.driveId || '',
+          r2Key: root.dataset.r2Key || mainImg?.dataset.r2Key || '',
+          width: 1200,
+          preferredUrl: wantOrigBase ? undefined : currentUrl,
+          storage: storageToUse,
+        }).catch((err) => {
+          if (version === sourceVersion) throw err;
+          return null;
+        });
+        // The visitor moved to another picture meanwhile: this one must not end up in the cache.
+        if (!loaded || version !== sourceVersion) return ensureSourceCanvas(maxDim, forceOriginalBase);
+        an = analyzeShirtImage(loaded.img, maxDim);
+      } else if (version !== sourceVersion) {
+        return ensureSourceCanvas(maxDim, forceOriginalBase);
+      }
+
       if (maxDim <= 960) {
         sourceAnalysis = an;
         sourceBitmapCanvas = an.canvas;
@@ -2136,6 +2159,10 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
     let threeCamera: any = null;
     let threeControls: any = null;
     let threeAnimId = 0;
+    let threeClock: any = null;
+    let threeAnimateFn: (() => void) | null = null;
+    let threeOnResize: (() => void) | null = null;
+    let threeDisposed = false;
     let isWalking = true;
     let isAutoSpin = false;
     let shirtTextureRef: any = null;
@@ -2216,6 +2243,30 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       }
     }
 
+    function isThreePanelOpen(): boolean {
+      return Boolean(
+        !threeDisposed &&
+          modal3d &&
+          !modal3d.classList.contains('hidden') &&
+          panel3d &&
+          !panel3d.classList.contains('hidden'),
+      );
+    }
+
+    function stopThreeLoop() {
+      if (threeAnimId) {
+        cancelAnimationFrame(threeAnimId);
+        threeAnimId = 0;
+      }
+    }
+
+    function startThreeLoop() {
+      if (threeAnimId || !threeAnimateFn || !isThreePanelOpen()) return;
+      if (threeMount?.clientWidth && threeMount?.clientHeight) threeOnResize?.();
+      threeClock?.getDelta();
+      threeAnimateFn();
+    }
+
     async function initThreeStudio() {
       if (threeInitialized || !threeMount) return;
       threeInitialized = true;
@@ -2236,6 +2287,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
           THREE = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js');
         }
         THREE_MOD = THREE;
+        if (threeDisposed) return;
 
         const w = threeMount.clientWidth || 640;
         const h = threeMount.clientHeight || 420;
@@ -2512,6 +2564,14 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
           rig = { rootGroup, bodyPivot, headGroup, leftArm, rightArm, leftLeg, rightLeg };
         }
 
+        if (threeDisposed) {
+          try {
+            renderer.dispose();
+            renderer.forceContextLoss?.();
+          } catch {}
+          return;
+        }
+
         threeRenderer = renderer;
         threeScene = scene;
         threeCamera = camera;
@@ -2559,7 +2619,6 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
           controls.update();
           renderer.render(scene, camera);
         };
-        animate();
 
         const onResize = () => {
           if (!threeMount || !threeRenderer || !threeCamera) return;
@@ -2569,8 +2628,12 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
           threeCamera.updateProjectionMatrix();
           threeRenderer.setSize(nw, nh);
         };
+        threeClock = clock;
+        threeAnimateFn = animate;
+        threeOnResize = onResize;
         window.addEventListener('resize', onResize);
         threeLoader?.classList.add('hidden');
+        if (isThreePanelOpen()) startThreeLoop();
       } catch (e) {
         if (threeLoader) {
           threeLoader.innerHTML = isEn()
@@ -2789,7 +2852,10 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       panelAr?.classList.toggle('hidden', is3d);
       if (is3d) {
         stopArCamera();
-        initThreeStudio();
+        if (threeInitialized) startThreeLoop();
+        else initThreeStudio();
+      } else {
+        stopThreeLoop();
       }
     }
 
@@ -2803,6 +2869,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
 
     function close3dModal() {
       if (!modal3d) return;
+      stopThreeLoop();
       stopArCamera();
       modal3d.classList.add('hidden');
       modal3d.classList.remove('flex');
@@ -2851,7 +2918,13 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
         if (brushActive) setBrushModeActive(false);
         brushCursorEl?.remove();
         stopArCamera();
-        if (threeAnimId) cancelAnimationFrame(threeAnimId);
+        threeDisposed = true;
+        stopThreeLoop();
+        if (threeOnResize) window.removeEventListener('resize', threeOnResize);
+        try {
+          threeRenderer?.dispose();
+          threeRenderer?.forceContextLoss?.();
+        } catch {}
       },
       { once: true },
     );
@@ -2861,12 +2934,18 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
     const cached = (window as any).__ITSME_LIVE_CONFIG__;
     if (cached) applyStudioConfig(cached);
 
-    // Pre-warm fabric analysis lazily when detail image exists so first swatch tap feels instantaneous!
+    // Pre-warm fabric analysis so the first swatch tap feels instantaneous. It freezes a phone for most of a second,
+    // so phones only start when the finger touches the color button. Always after the photo, never a second download.
     const prewarm = () => {
-      if (getCurrentImgUrl()) ensureSourceCanvas().catch(() => {});
+      if (!getCurrentImgUrl()) return;
+      const run = () => void ensureSourceCanvas().catch(() => {});
+      if (!mainImg || (mainImg.complete && mainImg.naturalWidth > 0)) run();
+      else mainImg.addEventListener('load', () => window.setTimeout(run, 50), { once: true });
     };
-    if ('requestIdleCallback' in window) {
-      (window as any).requestIdleCallback(prewarm, { timeout: 1800 });
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      openColorBtn?.addEventListener('click', () => window.setTimeout(prewarm, 60), { once: true });
+    } else if ('requestIdleCallback' in window) {
+      (window as any).requestIdleCallback(prewarm, { timeout: 4000 });
     } else {
       window.setTimeout(prewarm, 600);
     }

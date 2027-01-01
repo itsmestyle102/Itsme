@@ -16,7 +16,7 @@ import { smartSearch, type SearchDoc, type SearchResult } from './smart-search';
 import { loadVisualIndex } from './search-index';
 import { correctSearch, flushSearch, trackHabit, trackSearch } from './track';
 import { designerToken } from './staff-print-save';
-import { providerOfUrl, type StorageRuntimeConfig } from './url';
+import { buildStorageCandidates, providerOfUrl, type StorageRuntimeConfig } from './url';
 
 const OWN_CODE = 'OWN';
 const TILE_WIDTH = 360;
@@ -268,7 +268,9 @@ const FREE_GROUP_EN: Record<string, string> = {
   'Hoa văn trong suốt': 'Patterns',
 };
 
+const SHOP_PAGE_SIZE = 24;
 const FREE_PAGE_SIZE = 48;
+const MAX_ACTIVE_REVEAL = 72;
 
 const isFreePrint = (p: PrintLibraryItem): boolean => (p as Partial<FreePrintItem>).free === true;
 
@@ -865,14 +867,16 @@ export function mountPrintLibrary(options: {
   let freeLoadPromise: Promise<PrintLibraryItem[]> | null = null;
   let freeLoadVersion = 0;
   let freeGroup = '';
-  let currentFreeItems: PrintLibraryItem[] = [];
-  let freeShown = FREE_PAGE_SIZE;
+  let currentItems: PrintLibraryItem[] = [];
+  let shownCount = SHOP_PAGE_SIZE;
   let moreObserver: IntersectionObserver | null = null;
   let observeRaf = 0;
   let disposed = false;
 
   let active = new Set<string>();
   let source: 'shop' | 'free' = 'shop';
+  const pageSize = () => (source === 'free' ? FREE_PAGE_SIZE : SHOP_PAGE_SIZE);
+  const canPaginate = () => !disposed && (source === 'shop' || freeState === 'loaded');
   const images = new Map<string, HTMLImageElement>();
 
   grid.dataset.cpsPrintGrid = '';
@@ -901,7 +905,7 @@ export function mountPrintLibrary(options: {
   const moreBtn = document.createElement('button');
   moreBtn.type = 'button';
   moreBtn.className = 'cps-btn min-h-10 px-4 py-2 text-xs font-semibold';
-  moreBtn.addEventListener('click', () => loadMoreFree());
+  moreBtn.addEventListener('click', () => loadMore());
   moreWrap.append(moreBtn);
 
   function stopMoreObserver() {
@@ -978,6 +982,7 @@ export function mountPrintLibrary(options: {
       syncSourceBar();
       renderFilters();
       renderTiles(true);
+      if (grid.scrollTop > 0) grid.scrollTop = 0;
     });
     return btn;
   };
@@ -1102,17 +1107,28 @@ export function mountPrintLibrary(options: {
 
   function makePrintTileNode(p: PrintLibraryItem, hasStaffToken: boolean): HTMLElement {
     const free = isFreePrint(p);
-    const thumbKey = free ? String((p as Partial<FreePrintItem>).thumbKey || '').trim() : '';
-    const tilePic = thumbKey ? { src: '', r2Key: thumbKey, driveId: p.driveId } : p;
-    const first = getPrintImageCandidates(tilePic, storage(), TILE_WIDTH)[0];
+    const st = storage();
+    const src = String(p.src || '').trim();
+    const cldSrc = providerOfUrl(src, st?.r2PublicUrl) === 'cloudinary' ? src : '';
+    const thumbKey = String(p.thumbKey || '').trim();
+    const first =
+      buildStorageCandidates({
+        cloudinaryUrl: cldSrc,
+        r2Key: p.r2Key,
+        thumbKey,
+        driveId: p.driveId,
+        width: TILE_WIDTH,
+        storage: st,
+      })[0] || getPrintImageCandidates(p, st, TILE_WIDTH)[0];
     const img = new Image();
     img.loading = 'lazy';
     img.decoding = 'async';
     img.dataset.multiCdnImg = '';
     img.dataset.width = String(TILE_WIDTH);
-    img.dataset.cldSrc = thumbKey ? '' : providerOfUrl(p.src) === 'cloudinary' ? p.src : '';
+    img.dataset.cldSrc = cldSrc;
     img.dataset.driveId = p.driveId || '';
-    img.dataset.r2Key = thumbKey || p.r2Key || '';
+    img.dataset.r2Key = p.r2Key || '';
+    if (thumbKey) img.dataset.thumbKey = thumbKey;
     if (first) img.src = first.url;
     const cleanTitle = (p.title || '').trim();
     const caption = free ? cleanTitle || p.code : p.code;
@@ -1189,8 +1205,8 @@ export function mountPrintLibrary(options: {
 
   function syncMoreButton() {
     stopMoreObserver();
-    const remaining = currentFreeItems.length - freeShown;
-    if (source !== 'free' || freeState !== 'loaded' || remaining <= 0) {
+    const remaining = currentItems.length - shownCount;
+    if (!canPaginate() || remaining <= 0) {
       moreWrap.remove();
       return;
     }
@@ -1199,11 +1215,11 @@ export function mountPrintLibrary(options: {
     if (typeof IntersectionObserver !== 'function') return;
     observeRaf = requestAnimationFrame(() => {
       observeRaf = 0;
-      if (disposed || source !== 'free' || freeState !== 'loaded' || moreWrap.parentElement !== grid) return;
+      if (!canPaginate() || moreWrap.parentElement !== grid) return;
       const scrollRoot = findScrollRoot(grid);
       moreObserver = new IntersectionObserver(
         (entries) => {
-          if (entries.some((e) => e.isIntersecting)) loadMoreFree();
+          if (entries.some((e) => e.isIntersecting)) loadMore();
         },
         { root: scrollRoot, rootMargin: '160px 0px' },
       );
@@ -1211,13 +1227,13 @@ export function mountPrintLibrary(options: {
     });
   }
 
-  function loadMoreFree() {
-    if (disposed || source !== 'free' || freeState !== 'loaded') return;
-    if (freeShown >= currentFreeItems.length) return;
-    const prevShown = freeShown;
-    freeShown = Math.min(currentFreeItems.length, freeShown + FREE_PAGE_SIZE);
+  function loadMore() {
+    if (!canPaginate()) return;
+    if (shownCount >= currentItems.length) return;
+    const prevShown = shownCount;
+    shownCount = Math.min(currentItems.length, shownCount + pageSize());
     const hasStaffToken = Boolean(designerToken());
-    const newNodes = currentFreeItems.slice(prevShown, freeShown).map((p) => makePrintTileNode(p, hasStaffToken));
+    const newNodes = currentItems.slice(prevShown, shownCount).map((p) => makePrintTileNode(p, hasStaffToken));
     const frag = document.createDocumentFragment();
     frag.append(...newNodes);
     if (moreWrap.parentElement === grid) {
@@ -1237,8 +1253,8 @@ export function mountPrintLibrary(options: {
     stopMoreObserver();
 
     if (source === 'free' && freeState === 'loading') {
-      currentFreeItems = [];
-      freeShown = FREE_PAGE_SIZE;
+      currentItems = [];
+      shownCount = FREE_PAGE_SIZE;
       grid.replaceChildren();
       count.innerHTML = '';
       empty.classList.remove('hidden', 'cursor-pointer');
@@ -1246,8 +1262,8 @@ export function mountPrintLibrary(options: {
       return { items: [], slugs: [], near: false };
     }
     if (source === 'free' && freeState === 'error') {
-      currentFreeItems = [];
-      freeShown = FREE_PAGE_SIZE;
+      currentItems = [];
+      shownCount = FREE_PAGE_SIZE;
       grid.replaceChildren();
       count.innerHTML = '';
       empty.classList.remove('hidden');
@@ -1286,19 +1302,19 @@ export function mountPrintLibrary(options: {
     });
     const hasStaffToken = Boolean(designerToken());
 
-    if (source === 'free') {
-      currentFreeItems = found;
-      if (resetPage) freeShown = FREE_PAGE_SIZE;
-      const slice = found.slice(0, freeShown);
-      const printTiles = slice.map((p) => makePrintTileNode(p, hasStaffToken));
-      grid.replaceChildren(...ownTiles, ...printTiles);
-      syncMoreButton();
-    } else {
-      currentFreeItems = [];
-      moreWrap.remove();
-      const printTiles = found.map((p) => makePrintTileNode(p, hasStaffToken));
-      grid.replaceChildren(...ownTiles, ...printTiles);
+    currentItems = found;
+    const step = pageSize();
+    if (resetPage) shownCount = step;
+    else if (shownCount < step) shownCount = step;
+    if (active.size) {
+      const limit = Math.min(found.length, MAX_ACTIVE_REVEAL);
+      for (let i = shownCount; i < limit; i++) {
+        if (active.has(found[i].code)) shownCount = i + 1;
+      }
     }
+    const printTiles = found.slice(0, shownCount).map((p) => makePrintTileNode(p, hasStaffToken));
+    grid.replaceChildren(...ownTiles, ...printTiles);
+    syncMoreButton();
 
     applyMultiCdnToContainer(grid, storage());
     markActive();
@@ -1330,7 +1346,7 @@ export function mountPrintLibrary(options: {
 
   search.addEventListener('input', () => {
     const res = renderTiles(true);
-    if (source === 'free' && grid.scrollTop > 0) grid.scrollTop = 0;
+    if (grid.scrollTop > 0) grid.scrollTop = 0;
     trackSearch(search.value, res);
   });
   search.addEventListener(
@@ -1345,6 +1361,7 @@ export function mountPrintLibrary(options: {
   });
   style.addEventListener('change', () => {
     renderTiles(true);
+    if (grid.scrollTop > 0) grid.scrollTop = 0;
     if (style.value) trackHabit('style_pick', style.value);
   });
 

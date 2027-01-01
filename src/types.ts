@@ -13,6 +13,7 @@ export interface ImageData {
   photographerLink?: string;
   driveId?: string;
   r2Key?: string;
+  thumbKey?: string;
   /** True 4K original shirt master on R2 (used for 4K downloads; web shows r2Key/src) */
   hdKey?: string;
   hdDriveId?: string;
@@ -34,6 +35,7 @@ export interface PrintGraphicItem {
   keywords?: string[];
   src: string;
   r2Key?: string;
+  thumbKey?: string;
   driveId?: string;
   /** True 4K original print master on R2 / Drive (used for 4K downloads; web shows r2Key/src) */
   hdKey?: string;

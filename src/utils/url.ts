@@ -12,6 +12,8 @@ export interface StorageCandidate {
   url: string;
   /** The recolored / replaced picture chosen by the admin (Sheet 09 column H). Where it is stored is a choice, never an outage. */
   isOverride?: boolean;
+  /** Small grid thumbnail on R2; 404 silently falls back to the full picture without triggering outage checks. */
+  isThumb?: boolean;
 }
 
 export interface StorageRuntimeStatus {
@@ -196,6 +198,12 @@ export function cloudinaryMirrorUrl(r2KeyOrUrl: string, r2Base?: string, width?:
   );
 }
 
+function r2FileStem(key?: string): string {
+  const clean = String(key || '').trim().replace(/^\/+/, '').split(/[?#]/)[0];
+  if (!clean) return '';
+  return clean.slice(clean.lastIndexOf('/') + 1).replace(/\.webp$/i, '');
+}
+
 /**
  * Builds an ordered list of `{ provider, url }` candidates across Cloudflare R2,
  * Cloudinary, and Google Drive (+ optional Cloudflare Worker Cache).
@@ -207,6 +215,7 @@ export function buildStorageCandidates(opts: {
   cloudinaryUrl?: string;
   driveId?: string;
   r2Key?: string;
+  thumbKey?: string;
   width?: number;
   storage?: StorageRuntimeConfig | null;
 }): StorageCandidate[] {
@@ -249,6 +258,25 @@ export function buildStorageCandidates(opts: {
   const out: StorageCandidate[] = [];
   const seenUrls = new Set<string>();
 
+  const cleanThumbKey = String(opts.thumbKey || '').trim().replace(/^\/+/, '');
+  const mappedR = typeof mapped?.r === 'string' ? mapped.r.trim() : '';
+  const optR2 = String(opts.r2Key || '').trim();
+  if (cleanThumbKey && !ovUrl && (!mappedR || mappedR === optR2) && order[0] === 'r2' && r2Base) {
+    const thumbStem = r2FileStem(cleanThumbKey);
+    const fullStem = r2FileStem(rKey);
+    const cleanFullKey = rKey.trim().replace(/^\/+/, '');
+    if (
+      thumbStem &&
+      fullStem &&
+      cleanThumbKey !== cleanFullKey &&
+      (thumbStem === fullStem || thumbStem.startsWith(`${fullStem}_`))
+    ) {
+      const thumbUrl = `${r2Base}/${cleanThumbKey}`;
+      seenUrls.add(thumbUrl);
+      out.push({ provider: 'r2', url: thumbUrl, isThumb: true });
+    }
+  }
+
   // Nếu ảnh vừa được Thay thế trực tiếp (Web Change-Pic hoặc Sheet 09 cột H), ưu tiên hiển thị bản mới nhất #0 ngay lập tức!
   // Bản sao Cloudinary của chính ảnh đó đứng kế tiếp, để khi R2 lỗi khách vẫn thấy đúng màu áo đã đổi.
   if (ovUrl && /^https?:\/\//i.test(ovUrl) && !isPrivateR2S3Endpoint(ovUrl)) {
@@ -281,6 +309,7 @@ export function buildStorageCandidateUrls(opts: {
   cloudinaryUrl?: string;
   driveId?: string;
   r2Key?: string;
+  thumbKey?: string;
   width?: number;
   storage?: StorageRuntimeConfig | null;
 }): string[] {
@@ -294,12 +323,14 @@ export function buildStorageCandidateUrls(opts: {
 export function resolveInitialImage(opts: {
   src?: string;
   r2Key?: string;
+  thumbKey?: string;
   driveId?: string;
   width?: number;
 }): { src: string; srcset?: string; provider: StorageProvider } {
   const candidates = buildStorageCandidates({
     cloudinaryUrl: opts.src,
     r2Key: opts.r2Key,
+    thumbKey: opts.thumbKey,
     driveId: opts.driveId,
     width: opts.width,
     storage: DEFAULT_STORAGE_CONFIG,

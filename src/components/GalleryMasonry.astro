@@ -3,6 +3,7 @@ import { findStyleMeta, getStyleSlug } from '../data/styles';
 import { searchTextOf } from '../utils/smart-search';
 import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
 import { adminCardToolsHtml } from '../utils/admin-card-tools';
+import { getBuildDisplay, orderLikeLive } from '../utils/build-display';
 import StudioCard from './StudioCard.astro';
 import StudioPin from './StudioPin.astro';
 import {
@@ -21,6 +22,7 @@ interface ImageItem {
   keywords?: string[];
   driveId?: string;
   r2Key?: string;
+  thumbKey?: string;
   printPngUrl?: string;
 }
 
@@ -32,6 +34,9 @@ interface Props {
 
 const { images, pageSize = 50, activeCategorySlug = 'all' } = Astro.props;
 const { BASE_URL } = import.meta.env;
+const buildDisplay = await getBuildDisplay();
+const orderedImages = orderLikeLive(images, (img) => img.title, buildDisplay);
+const visibleCount = orderedImages.filter((entry) => !entry.hidden).length;
 
 function formatLocalizedCategories(img: ImageItem) {
   const cats = img.categories ?? (img.category ? [img.category] : []);
@@ -149,10 +154,10 @@ function formatLocalizedCategories(img: ImageItem) {
           <div class="ml-auto flex shrink-0 items-center gap-2">
             <p id="gallery-status" class="hidden text-xs font-light text-muted md:block">
               <span class="lang-vi">
-                <strong class="font-medium text-ink" data-shown-count>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-vi>{images.length}</span> mẫu
+                <strong class="font-medium text-ink" data-shown-count>{Math.min(visibleCount, pageSize)}</strong> / <span data-total-matched-vi>{visibleCount}</span> mẫu
               </span>
               <span class="lang-en">
-                <strong class="font-medium text-ink" data-shown-count-en>{Math.min(images.length, pageSize)}</strong> / <span data-total-matched-en>{images.length}</span>
+                <strong class="font-medium text-ink" data-shown-count-en>{Math.min(visibleCount, pageSize)}</strong> / <span data-total-matched-en>{visibleCount}</span>
               </span>
             </p>
 
@@ -185,7 +190,7 @@ function formatLocalizedCategories(img: ImageItem) {
                 title="Hiển thị toàn bộ ảnh đang có / Show all designs"
                 class="page-size-btn cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors sm:px-2.5"
               >
-                All<span class="hidden md:inline text-[10px] opacity-80"> (<span data-all-count>{images.length}</span>)</span>
+                All<span class="hidden md:inline text-[10px] opacity-80"> (<span data-all-count>{visibleCount}</span>)</span>
               </button>
             </div>
           </div>
@@ -255,9 +260,9 @@ function formatLocalizedCategories(img: ImageItem) {
           class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 xl:gap-5 min-[2000px]:grid-cols-6"
         >
           <!-- Card #1: door to the 3D print studio (see syncCustomStudioCard) -->
-          <StudioCard />
+          <StudioCard built={buildDisplay.studioCard && (activeCategorySlug === 'all' || buildDisplay.studioCardOnCategories)} />
 
-          {images.map((image, index) => {
+          {orderedImages.map(({ item: image, baseIndex, hidden: isHiddenItem }, index) => {
             const labels = formatLocalizedCategories(image);
             const itemKeywords = Array.isArray(image.keywords) ? image.keywords : [];
             const numMatch = image.title.match(/(\d+)/);
@@ -268,20 +273,30 @@ function formatLocalizedCategories(img: ImageItem) {
             const initialImg = resolveInitialImage({
               src: image.src,
               r2Key: image.r2Key,
+              thumbKey: image.thumbKey,
               driveId: image.driveId,
               width: 720,
             });
+            const favImg = image.thumbKey
+              ? resolveInitialImage({
+                  src: image.src,
+                  r2Key: image.r2Key,
+                  driveId: image.driveId,
+                  width: 720,
+                })
+              : initialImg;
             const detailUrl = withBase(BASE_URL, 'image', image.id);
 
             return (
               <div
                 class:list={[
                   'gallery-card relative',
-                  { hidden: index >= pageSize },
+                  { hidden: isHiddenItem || index >= pageSize },
                 ]}
                 data-gallery-item
                 data-title={image.title}
-                data-base-order={index}
+                data-base-order={baseIndex}
+                data-build-hidden={isHiddenItem ? '1' : undefined}
                 data-code-num={codeNum}
                 data-search={searchKey}
                 data-styles={labels.cats.map(getStyleSlug).join(' ')}
@@ -289,7 +304,6 @@ function formatLocalizedCategories(img: ImageItem) {
                 <a
                   href={detailUrl}
                   class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
-                  transition:name={`image-${image.id}`}
                 >
                   <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
                     <img
@@ -305,10 +319,11 @@ function formatLocalizedCategories(img: ImageItem) {
                       data-cld-src={image.src}
                       data-drive-id={image.driveId || ''}
                       data-r2-key={image.r2Key || ''}
+                      data-thumb-key={image.thumbKey || ''}
                       data-width="720"
                       class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
-                      loading={index < 10 ? 'eager' : 'lazy'}
-                      fetchpriority={index < 4 ? 'high' : undefined}
+                      loading={!isHiddenItem && index < 10 ? 'eager' : 'lazy'}
+                      fetchpriority={!isHiddenItem && index < 4 ? 'high' : undefined}
                       decoding="sync"
                     />
                     <div class="gallery-caption pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2 pt-5 sm:px-3 sm:pb-2.5">
@@ -342,7 +357,7 @@ function formatLocalizedCategories(img: ImageItem) {
                   type="button"
                   data-fav-toggle={image.title}
                   data-fav-id={image.id}
-                  data-fav-src={initialImg.src}
+                  data-fav-src={favImg.src}
                   data-fav-cld-src={image.src}
                   data-fav-drive-id={image.driveId || ''}
                   data-fav-r2-key={image.r2Key || ''}
@@ -363,7 +378,7 @@ function formatLocalizedCategories(img: ImageItem) {
           id="gallery-pagination"
           class="mt-8 flex flex-wrap items-center justify-center gap-2.5 sm:mt-10 sm:gap-3"
         >
-          <div id="page-nav-group" class:list={['flex flex-wrap items-center justify-center gap-2', { hidden: images.length <= pageSize }]}>
+          <div id="page-nav-group" class:list={['flex flex-wrap items-center justify-center gap-2', { hidden: visibleCount <= pageSize }]}>
             <button
               type="button"
               id="page-prev"
@@ -415,7 +430,7 @@ function formatLocalizedCategories(img: ImageItem) {
               data-page-size-btn="all"
               class="page-size-btn cursor-pointer rounded-full px-3 py-1 font-medium transition-colors"
             >
-              <span>All (<span data-all-count>{images.length}</span>)</span>
+              <span>All (<span data-all-count>{visibleCount}</span>)</span>
             </button>
           </div>
         </div>
@@ -475,6 +490,7 @@ function formatLocalizedCategories(img: ImageItem) {
 </style>
 
 <script>
+  import { initCardMorph } from '../utils/card-morph';
   import { normalizeDesignCode, buildStorageCandidates } from '../utils/url';
   import { normalizePinCode } from '../utils/pins';
   import {
@@ -489,7 +505,7 @@ function formatLocalizedCategories(img: ImageItem) {
   import { decorateSale, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { normalizePrintCode } from '../utils/print-code.mjs';
-  import { resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
+  import { isStudioCardBuilt, resolveStudioConfig, updateStudioCard } from '../utils/print-studio';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { countStyles, searchTextOf, smartSearch, words, type SearchDoc } from '../utils/smart-search';
   import { mountStyleSuggest, styleName } from '../utils/style-suggest';
@@ -525,7 +541,7 @@ function formatLocalizedCategories(img: ImageItem) {
     }
 
     const baseItems = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
-    let orderedItems = [...baseItems];
+    let orderedItems = baseItems.filter((el) => el.dataset.buildHidden !== '1');
     const activeCatSlug = root.dataset.activeCategory || 'all';
     const baseUrlClean = (root.dataset.baseUrl || '/').replace(/\/+$/, '');
     const injectedLiveCodes = new Set<string>();
@@ -939,7 +955,7 @@ function formatLocalizedCategories(img: ImageItem) {
     /** Always the very first card, on every page and in every search. Scrolled away, StudioPin.astro takes over. */
     function syncCustomStudioCard() {
       if (!studioCard || !gridEl) return;
-      const visible = studioCardOpen && (activeCatSlug === 'all' || studioConfig.showCardOnCategoryPages);
+      const visible = studioCardOpen && (activeCatSlug === 'all' || studioConfig.showCardOnCategoryPages || isStudioCardBuilt(studioCard));
       studioCard.classList.toggle('hidden', !visible);
       if (!visible) return;
 
@@ -1394,6 +1410,7 @@ function formatLocalizedCategories(img: ImageItem) {
     }
   }
 
+  initCardMorph();
   setupGalleryControls();
   document.addEventListener('astro:page-load', setupGalleryControls);
 </script>

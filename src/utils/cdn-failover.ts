@@ -392,7 +392,7 @@ function watch(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
   img.onerror = () => {
     if (!isCurrent()) return;
     state.failed.add(cand.url);
-    noteFailure(cand);
+    if (!cand.isThumb) noteFailure(cand);
     advance(img, state);
   };
   if (isLoaded(img)) return;
@@ -530,11 +530,13 @@ export function attachSafeCdnFailover(img: HTMLImageElement, storage?: StorageRu
     cloudinaryUrl: img.dataset.cldSrc || '',
     driveId: img.dataset.driveId || '',
     r2Key: img.dataset.r2Key || '',
+    thumbKey: img.dataset.thumbKey || '',
     width: Number(img.dataset.width || 720),
     storage: effectiveStorage,
   });
   if (candidates.length === 0) return;
   for (const c of candidates) {
+    if (c.isThumb) continue;
     const known = sampleUrls[c.provider];
     if (known.length < 6 && !known.includes(c.url)) known.push(c.url);
   }
@@ -562,7 +564,7 @@ export function attachSafeCdnFailover(img: HTMLImageElement, storage?: StorageRu
   if (shown && failedAlready) {
     // The picture failed before this script ran (for example R2 blocked at the very first moment).
     state.failed.add(shown.url);
-    noteFailure(shown);
+    if (!shown.isThumb) noteFailure(shown);
   }
   if (failedAlready) {
     advance(img, state);

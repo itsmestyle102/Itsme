@@ -171,11 +171,17 @@ export function applyStudioCopy(container: ParentNode, cfg: CustomPrintStudioCon
   });
 }
 
+/** The card is already in the page as the owner last set it, and the live settings have not arrived yet (only defaults, no fetchedAt). */
+export function isStudioCardBuilt(card: HTMLElement): boolean {
+  return card.dataset.built === '1' && !(window as any).__ITSME_LIVE_CONFIG__?.fetchedAt;
+}
+
 /**
  * Texts, picture and link of the studio card (StudioCard.astro) and of its pinned copy (StudioPin.astro).
  * from: page the studio leads back to. Returns false while the card is closed to this visitor.
  */
 export function updateStudioCard(card: HTMLElement, cfg: CustomPrintStudioConfig, from = ''): boolean {
+  if (isStudioCardBuilt(card)) return true;
   fillStudioCard(card, cfg, from);
   const pin = document.getElementById('itsme-studio-pin');
   if (pin) fillStudioCard(pin, cfg, from);

@@ -624,10 +624,10 @@ const { BASE_URL } = import.meta.env;
 
   @keyframes luckyShimmer {
     0%, 55% {
-      left: -120%;
+      transform: translateX(0) skewX(-20deg);
     }
     100% {
-      left: 160%;
+      transform: translateX(430.8%) skewX(-20deg);
     }
   }
 
@@ -1376,7 +1376,11 @@ const { BASE_URL } = import.meta.env;
         closeModal();
       }
     };
+    let lastLang = document.documentElement.dataset.lang || '';
     const onLangChange = () => {
+      const nextLang = document.documentElement.dataset.lang || '';
+      if (nextLang === lastLang) return;
+      lastLang = nextLang;
       applyConfigToUI(liveConfig);
       if (checkResultEl && !checkResultEl.classList.contains('hidden')) {
         runCodeCheck();

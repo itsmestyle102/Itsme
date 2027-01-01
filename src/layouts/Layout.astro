@@ -17,9 +17,8 @@ import { SITE_CONFIG, DEFAULT_MARKETING_CONFIG } from '../config/site';
 import { STORE_ZALO_INTL } from '../utils/store-contact.mjs';
 import printsData from '../data/prints.json';
 import { getCategoryCounts } from '../data/styles';
-import { printPageUrl } from '../utils/pins';
 import { maskedClass } from '../utils/pw-field';
-import { withBase, resolveInitialImage } from '../utils/url';
+import { withBase } from '../utils/url';
 import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
 import '../styles/global.css';
 
@@ -68,46 +67,11 @@ const metaKeywords = buildMetaKeywordsValue(keywords, defaultSeoTiers, 15);
 
 let navCounts: Record<string, number> = {};
 let navTotal = 0;
-let navCatalogLookup: Record<
-  string,
-  { id: string; code: string; thumb: string; provider: string; cldSrc: string; driveId: string; r2Key: string; url: string }
-> = {};
 if (!hideCategoryNav) {
   const navCollection = await getCollection('gallery');
   const navImages = navCollection.map((a) => ({ ...a.data, id: a.id }));
   navCounts = getCategoryCounts(navImages);
   navTotal = navImages.length;
-  for (const img of navImages) {
-    const init = resolveInitialImage({
-      src: img.src,
-      r2Key: img.r2Key,
-      driveId: img.driveId,
-      width: 240,
-    });
-    navCatalogLookup[img.title.toUpperCase()] = {
-      id: img.id,
-      code: img.title,
-      thumb: init.src,
-      provider: init.provider,
-      cldSrc: img.src,
-      driveId: img.driveId || '',
-      r2Key: img.r2Key || '',
-      url: withBase(BASE_URL, 'image', img.id),
-    };
-  }
-  for (const print of printsData) {
-    const init = resolveInitialImage({ src: print.src, r2Key: print.r2Key, driveId: print.driveId, width: 240 });
-    navCatalogLookup[print.code] = {
-      id: print.id,
-      code: print.code,
-      thumb: init.src,
-      provider: init.provider,
-      cldSrc: print.src,
-      driveId: print.driveId || '',
-      r2Key: print.r2Key || '',
-      url: printPageUrl(BASE_URL, print.code),
-    };
-  }
 }
 
 const siteGraphSchema = {
@@ -242,6 +206,8 @@ const siteGraphSchema = {
     <meta name="apple-mobile-web-app-title" content="ITSME" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://img.itsme.style" />
+    <link rel="preconnect" href="https://img.itsme.style" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,500;0,600;1,400&display=swap"
       rel="stylesheet"
@@ -549,10 +515,10 @@ const siteGraphSchema = {
 
       @keyframes zaloShimmerSweep {
         0%, 58% {
-          left: -130%;
+          transform: translateX(0) skewX(-22deg);
         }
         100% {
-          left: 165%;
+          transform: translateX(536.4%) skewX(-22deg);
         }
       }
 
@@ -1089,7 +1055,6 @@ const siteGraphSchema = {
       data-webhook={SITE_CONFIG.googleSheetWebhookUrl}
       data-cache-key={SITE_CONFIG.cacheKey}
       data-admin-email={SITE_CONFIG.adminHeartEmail}
-      data-catalog={JSON.stringify(navCatalogLookup)}
       class="fixed inset-0 z-[55] hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
@@ -1429,6 +1394,7 @@ const siteGraphSchema = {
     </script>
 
     <script>
+      import { prefetch } from 'astro:prefetch';
       import { initAttributionTracker, shouldSkipTracking } from '../utils/attribution';
       import { initPixels } from '../utils/pixels';
       import { applyMultiCdnToContainer, describeOutage, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
@@ -1456,6 +1422,42 @@ const siteGraphSchema = {
 
       initPixels(shouldSkipTracking); // trước bộ đếm để không lọt sự kiện đầu phiên
       initAttributionTracker();
+
+      // Prefetch same-origin links on first finger touch (hover handles mouse; avoids viewport waste on mobile)
+      if (!(window as any).__ITSME_TOUCH_PREFETCH_BOUND__) {
+        (window as any).__ITSME_TOUCH_PREFETCH_BOUND__ = true;
+        document.addEventListener(
+          'touchstart',
+          (ev: TouchEvent) => {
+            try {
+              const rawTarget = ev.target;
+              const el = rawTarget instanceof Element ? rawTarget : (rawTarget as Node | null)?.parentElement;
+              const a = el?.closest<HTMLAnchorElement>('a[href]');
+              if (!a) return;
+              if (a.hasAttribute('download')) return;
+              if ((a.getAttribute('target') || '').trim().toLowerCase() === '_blank') return;
+              if (a.getAttribute('data-astro-prefetch') === 'false') return;
+              const rawHref = (a.getAttribute('href') || '').trim();
+              if (!rawHref || rawHref.startsWith('#') || /^javascript:/i.test(rawHref)) return;
+              const url = new URL(a.href, window.location.href);
+              if (url.origin !== window.location.origin) return;
+              if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+              const p = url.pathname.toLowerCase();
+              if (
+                p.startsWith('/go/') ||
+                p.startsWith('/r/') ||
+                p.startsWith('/api/') ||
+                p.startsWith('/admin') ||
+                p.startsWith('/ql')
+              ) {
+                return;
+              }
+              prefetch(url.href);
+            } catch {}
+          },
+          { passive: true },
+        );
+      }
 
       // One delegated capture click listener across soft navigations for Zalo / Messenger / Maps & Flash Sale CTAs
       if (!(window as any).__ITSME_LINK_TRACK_BOUND__) {
@@ -1613,7 +1615,6 @@ const siteGraphSchema = {
       let footerObserver: IntersectionObserver | null = null;
       let stackResizeObserver: ResizeObserver | null = null;
 
-      let catalogLookupCache: Record<string, CatalogMeta> | null = null;
       let pinDebounceTimer: number | null = null;
       let pinSyncInFlight = false;
       let pinSyncDirty = false;
@@ -1626,25 +1627,24 @@ const siteGraphSchema = {
       let displayPendingMoves: Array<{ code: string; before?: string; after?: string }> = [];
       let displayRollbackMoves: DesignMove[] | null = null;
 
-      function getCatalogLookup(): Record<string, CatalogMeta> {
-        if (!catalogLookupCache) {
-          catalogLookupCache = {};
-          try {
-            const raw = document.getElementById('wishlist-modal')?.dataset.catalog || '{}';
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              catalogLookupCache = parsed;
-            }
-          } catch {}
+      function getCatalogCache(): Record<string, CatalogMeta> {
+        const win = window as any;
+        if (!win.__ITSME_CATALOG_LOOKUP__ || typeof win.__ITSME_CATALOG_LOOKUP__ !== 'object') {
+          win.__ITSME_CATALOG_LOOKUP__ = {};
         }
+        return win.__ITSME_CATALOG_LOOKUP__;
+      }
+
+      function getCatalogLookup(): Record<string, CatalogMeta> {
+        const cache = getCatalogCache();
         const liveDesigns: any[] = (window as any).__ITSME_LIVE_CONFIG__?.liveDesigns || [];
         for (const d of liveDesigns) {
           const code = normalizeCodeSimple(d?.title || '');
-          if (!code || catalogLookupCache[code]) continue;
+          if (!code || cache[code]) continue;
           const thumb = d.driveId
             ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(d.driveId)}=w240`
             : d.cloudinaryUrl || '';
-          catalogLookupCache[code] = {
+          cache[code] = {
             id: d.id || code.toLowerCase(),
             code,
             thumb,
@@ -1658,9 +1658,9 @@ const siteGraphSchema = {
         // Prints uploaded straight from /admin
         const liveCfg = (window as any).__ITSME_LIVE_CONFIG__;
         for (const [code, meta] of Object.entries<any>(liveCfg?.customPrintStudio?.printOverrides || {})) {
-          if (catalogLookupCache[code] || !(meta?.r2Key || meta?.driveId)) continue;
+          if (cache[code] || !(meta?.r2Key || meta?.driveId)) continue;
           const picture = getPrintImageCandidates({ src: '', ...meta }, liveCfg.storage, 240)[0];
-          catalogLookupCache[code] = {
+          cache[code] = {
             id: code.toLowerCase(),
             code,
             thumb: picture?.url || '',
@@ -1671,7 +1671,43 @@ const siteGraphSchema = {
             url: printPageUrl('/', code),
           };
         }
-        return catalogLookupCache;
+        return cache;
+      }
+
+      function ensureCatalog(): Promise<Record<string, CatalogMeta>> {
+        const win = window as any;
+        if (win.__ITSME_CATALOG_LOADED__) {
+          return Promise.resolve(getCatalogLookup());
+        }
+        if (win.__ITSME_CATALOG_PROMISE__) {
+          return win.__ITSME_CATALOG_PROMISE__;
+        }
+        const promise: Promise<Record<string, CatalogMeta>> = fetch('/catalog-lookup.json', {
+          credentials: 'same-origin',
+        })
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .then((data) => {
+            if (!data || typeof data !== 'object' || Array.isArray(data)) {
+              throw new Error('Invalid catalog payload');
+            }
+            const cache = getCatalogCache();
+            Object.assign(cache, data);
+            win.__ITSME_CATALOG_LOADED__ = true;
+            const merged = getCatalogLookup();
+            syncWishlistUI();
+            return merged;
+          })
+          .catch(() => getCatalogLookup())
+          .finally(() => {
+            if (win.__ITSME_CATALOG_PROMISE__ === promise) {
+              win.__ITSME_CATALOG_PROMISE__ = null;
+            }
+          });
+        win.__ITSME_CATALOG_PROMISE__ = promise;
+        return promise;
       }
 
       function normalizeCodeSimple(raw: string): string {
@@ -2221,7 +2257,6 @@ const siteGraphSchema = {
         const flashBottomPx = isMobile
           ? promoAutoTuckedForFooter || promoAutoTuckedForDetail ? 46 : 50
           : Math.max(14, footerLiftPx);
-        rootStyle.setProperty('--itsme-flash-bottom', `${flashBottomPx}px`);
 
         let activeFlashTopPx = isMobile ? 46 : flashBottomPx;
         if (promoEl && !promoEl.classList.contains('hidden')) {
@@ -2237,7 +2272,6 @@ const siteGraphSchema = {
           isMobile && promoAutoTuckedForFooter
             ? 10
             : Math.max(isMobile ? 46 : 14, activeFlashTopPx);
-        rootStyle.setProperty('--itsme-survey-bottom', `${surveyBottomPx}px`);
 
         // 3. Affiliate / KOL Dock sits cleanly ABOVE Survey Dock!
         let promoDockBottomPx = surveyBottomPx;
@@ -2245,7 +2279,16 @@ const siteGraphSchema = {
           const sRect = surveyDock.getBoundingClientRect();
           promoDockBottomPx = surveyBottomPx + Math.ceil(sRect.height || 44) + 10;
         }
-        rootStyle.setProperty('--itsme-promo-dock-bottom', `${promoDockBottomPx}px`);
+
+        // Measure first, write last and only what changed: each write makes the browser restyle the whole page.
+        const places: Array<[string, number]> = [
+          ['--itsme-flash-bottom', flashBottomPx],
+          ['--itsme-survey-bottom', surveyBottomPx],
+          ['--itsme-promo-dock-bottom', promoDockBottomPx],
+        ];
+        for (const [name, px] of places) {
+          if (rootStyle.getPropertyValue(name) !== `${px}px`) rootStyle.setProperty(name, `${px}px`);
+        }
       }
 
       function renderPromoToastVisibility() {
@@ -2538,16 +2581,21 @@ const siteGraphSchema = {
           actionsEl.classList.toggle('flex', list.length > 0);
 
           list.forEach((item) => {
-            const meta = catalogMap[normalizeCodeSimple(item.code)];
-            const thumbSrc = meta?.thumb || item.src;
+            const normCode = normalizeCodeSimple(item.code);
+            const meta = catalogMap[normCode];
+            const thumbSrc = meta?.thumb || item.src || '';
+            const href =
+              item.url ||
+              meta?.url ||
+              (isPrintPin(normCode) ? printPageUrl('/', normCode) : `/image/${(item.id || normCode).toLowerCase()}`);
             const row = document.createElement('div');
             row.className =
               'flex items-center gap-3 rounded-xl border border-rule/80 bg-paper-2/70 p-2';
             row.innerHTML = `
-              <a href="${item.url}" class="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60 bg-paper">
-                <img src="${thumbSrc}" alt="${item.code}" data-multi-cdn-img data-cdn-provider="${meta?.provider || 'r2'}" data-code="${item.code}" data-cld-src="${meta?.cldSrc || item.cldSrc || item.src}" data-drive-id="${meta?.driveId || item.driveId || ''}" data-r2-key="${meta?.r2Key || item.r2Key || ''}" data-width="240" class="h-full w-full object-contain p-0.5" loading="lazy" />
+              <a href="${href}" class="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-rule/60 bg-paper">
+                <img src="${thumbSrc}" alt="${item.code}" data-multi-cdn-img data-cdn-provider="${meta?.provider || 'r2'}" data-code="${item.code}" data-cld-src="${meta?.cldSrc || item.cldSrc || item.src || ''}" data-drive-id="${meta?.driveId || item.driveId || ''}" data-r2-key="${meta?.r2Key || item.r2Key || ''}" data-width="240" class="h-full w-full object-contain p-0.5" loading="lazy" />
               </a>
-              <a href="${item.url}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${item.code}</a>
+              <a href="${href}" class="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent truncate">${item.code}</a>
               <button type="button" data-remove-code="${item.code}" class="cursor-pointer rounded-lg border border-rule px-2 py-1 text-xs text-muted hover:border-accent hover:text-ink">✕</button>
             `;
             row.querySelector('[data-remove-code]')?.addEventListener('click', () => {
@@ -3112,6 +3160,7 @@ const siteGraphSchema = {
               wlAdmForm.classList.add('hidden');
               clearSecret(wlAdmPw);
               syncWishlistUI();
+              void ensureCatalog();
               window.dispatchEvent(new CustomEvent('itsme:admin-session-changed', { detail: { active: true } }));
               showToast(`👑 Đã bật chế độ Admin (Thả tim ghim & Lưu màu áo lâu dài) cho ${data.adminHeartEmail || email}!`);
             } catch (e: any) {
@@ -3176,6 +3225,7 @@ const siteGraphSchema = {
             wlModal.classList.remove('hidden');
             wlModal.classList.add('flex');
             document.body.style.overflow = 'hidden';
+            void ensureCatalog();
           });
           wlClose?.addEventListener('click', closeWl);
           wlModal.addEventListener('click', (e) => {
@@ -3229,11 +3279,20 @@ const siteGraphSchema = {
               window.open(zaloUrl, '_blank', 'noopener,noreferrer');
             }, 450);
           });
-          wlQuickBook?.addEventListener('click', () => {
+          wlQuickBook?.addEventListener('click', async () => {
             if (getAdminHeartSession().active) return;
             const list = getWishlist();
             if (list.length === 0) return;
-            const catalogMap = getCatalogLookup();
+            let catalogMap = getCatalogLookup();
+            if (list.some((item) => !catalogMap[normalizeCodeSimple(item.code)])) {
+              if (wlQuickBook.dataset.loading === 'true') return;
+              wlQuickBook.dataset.loading = 'true';
+              try {
+                catalogMap = await ensureCatalog();
+              } finally {
+                delete wlQuickBook.dataset.loading;
+              }
+            }
             const items = list.map((item) => {
               const meta = catalogMap[normalizeCodeSimple(item.code)];
               return {
@@ -3254,6 +3313,9 @@ const siteGraphSchema = {
         }
 
         syncWishlistUI();
+        if (getAdminHeartSession().active) {
+          void ensureCatalog();
+        }
 
         try {
           if (sessionStorage.getItem('itsme-pending-delete-undo-v1')) {
@@ -3333,6 +3395,35 @@ const siteGraphSchema = {
           input.dispatchEvent(new Event('change', { bubbles: true }));
           showToast(document.documentElement.dataset.lang === 'en' ? '↺ Reset to default' : '↺ Đã trả về mặc định');
         });
+      }
+
+      if (!(window as any).__ITSME_SCROLL_PAUSE_INIT__ && window.matchMedia?.('(pointer: coarse)').matches) {
+        (window as any).__ITSME_SCROLL_PAUSE_INIT__ = true;
+        let scrollPauseTimer = 0;
+        const clearScrolling = () => {
+          if (scrollPauseTimer) {
+            window.clearTimeout(scrollPauseTimer);
+            scrollPauseTimer = 0;
+          }
+          if (document.documentElement.dataset.scrolling) {
+            delete document.documentElement.dataset.scrolling;
+          }
+        };
+        window.addEventListener(
+          'scroll',
+          () => {
+            if (!document.documentElement.dataset.scrolling) {
+              document.documentElement.dataset.scrolling = '1';
+            }
+            window.clearTimeout(scrollPauseTimer);
+            scrollPauseTimer = window.setTimeout(() => {
+              scrollPauseTimer = 0;
+              delete document.documentElement.dataset.scrolling;
+            }, 180);
+          },
+          { passive: true },
+        );
+        document.addEventListener('astro:before-swap', clearScrolling);
       }
 
       setupLayoutControls();

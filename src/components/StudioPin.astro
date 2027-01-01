@@ -77,6 +77,9 @@ const { BASE_URL } = import.meta.env;
   #itsme-studio-pin:not([data-on='1']) :global(*) {
     animation-play-state: paused !important;
   }
+  :global(#gallery-custom-studio-card[data-off] *) {
+    animation-play-state: paused !important;
+  }
   .pin-picture {
     position: relative;
     display: block;
@@ -153,6 +156,7 @@ const { BASE_URL } = import.meta.env;
       (entries) => {
         const { isIntersecting, boundingClientRect: rect } = entries[entries.length - 1];
         pin.dataset.on = !isIntersecting && rect.height > 0 && rect.top < 0 ? '1' : '0';
+        card.toggleAttribute('data-off', !isIntersecting);
       },
       { rootMargin: `-${HEADER_HEIGHT}px 0px 0px 0px` },
     );

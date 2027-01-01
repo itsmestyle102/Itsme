@@ -252,6 +252,7 @@ const productSchema = {
                 data-width="1200"
                 class="product-cutout-img h-auto max-h-[42vh] w-auto max-w-full rounded-xl object-contain sm:max-h-[54vh] lg:max-h-[calc(100vh-9.5rem)]"
                 loading="eager"
+                fetchpriority="high"
                 decoding="async"
               />
               <canvas
@@ -430,11 +431,12 @@ const productSchema = {
             <span class="lang-en">Related Designs</span>
           </h2>
           <div class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">
-            {related.map((item, i) => {
+            {related.map((item) => {
               const relCats = categoriesOf(item).map((c) => findStyleMeta(c));
               const relImg = resolveInitialImage({
                 src: item.src,
                 r2Key: item.r2Key,
+                thumbKey: item.thumbKey,
                 driveId: item.driveId,
                 width: 520,
               });
@@ -449,7 +451,7 @@ const productSchema = {
                       <img
                         src={relImg.src}
                         alt={item.alt}
-                        loading={i < 5 ? 'eager' : 'lazy'}
+                        loading="lazy"
                         decoding="async"
                         width="520"
                         height="520"
@@ -459,6 +461,7 @@ const productSchema = {
                         data-cld-src={item.src}
                         data-drive-id={item.driveId || ''}
                         data-r2-key={item.r2Key || ''}
+                        data-thumb-key={item.thumbKey || ''}
                         data-width="520"
                         class="product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
                       />
