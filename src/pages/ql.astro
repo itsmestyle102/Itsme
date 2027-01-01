@@ -231,6 +231,7 @@ const loginInputClass =
 </Layout>
 
 <script>
+  import { adminLogin } from '../utils/admin-login';
   import { clearSecret, isSecretVisible, secretValue, setupSecret, showSecret } from '../utils/pw-field';
   import { loadWorkcal, saveWorkcalKeys } from '../utils/workcal-edge-client';
   import {
@@ -502,7 +503,7 @@ const loginInputClass =
 
       try {
         const data = adminMode
-          ? await postToSheet({ action: 'adminLogin', password: pw, lightweight: true }, webhook)
+          ? await adminLogin(pw, { webhook })
           : await staffLogin(identifier, pw, webhook);
         if (!data?.ok || !data.token) {
           throw new Error(data?.error || (adminMode ? 'Sai mật khẩu Admin.' : 'Sai thông tin đăng nhập hoặc mật khẩu.'));

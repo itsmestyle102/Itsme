@@ -1,10 +1,11 @@
 /**
  * Đăng nhập nhân sự ngay trên hosting. Google Sheet vẫn là nơi gốc: Google-Apps-Script/28_hosting_auth.gs đẩy bản chép sang.
- * D1 chỉ giữ 1 khối đã mã hóa (khóa suy ra từ bí mật STATS_KEY). Mật khẩu Admin không bao giờ có ở đây.
+ * D1 chỉ giữ 1 khối đã mã hóa (khóa suy ra từ bí mật STATS_KEY). Đăng nhập Admin nằm riêng ở admin-auth.ts.
  * Mọi trường hợp không chắc chắn đều trả { ok: false }: trang tự hỏi Google như cũ, nên ở đây không lộ gì về tên hay mật khẩu.
  * Cách băm và token phải giống hệt file 14 (hashStaffPassword_, createSignedStaffToken_, findActiveStaff_).
  */
 import type { D1Database } from './env';
+import { acceptAdmin, adminStatus } from './admin-auth';
 import { acceptLeave, readLeave } from './staff-leave';
 
 const SESSION_TTL_SEC = 43200; // bằng QL_SESSION_TTL_SEC trong 00_config.gs
@@ -44,10 +45,10 @@ async function hmacRaw(secret: string, text: string): Promise<ArrayBuffer> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return crypto.subtle.sign('HMAC', key, enc.encode(text));
 }
-const hmacHex = async (secret: string, text: string) => hex(await hmacRaw(secret, text));
-const sha256Hex = async (text: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+export const hmacHex = async (secret: string, text: string) => hex(await hmacRaw(secret, text));
+export const sha256Hex = async (text: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
 
-function sameText(a: string, b: string): boolean {
+export function sameText(a: string, b: string): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ (b.charCodeAt(i) || 0);
   return diff === 0;
@@ -55,7 +56,7 @@ function sameText(a: string, b: string): boolean {
 
 /* ---------- Kho ---------- */
 
-async function ensureTables(db: D1Database): Promise<void> {
+export async function ensureTables(db: D1Database): Promise<void> {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS staff_auth_store (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, saved INTEGER NOT NULL, iv TEXT NOT NULL, data TEXT NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS staff_auth_fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)'),
@@ -87,9 +88,9 @@ async function readSnapshot(db: D1Database, statsKey: string): Promise<{ saved: 
   }
 }
 
-export async function statusOf(db: D1Database, statsKey: string): Promise<{ ready: boolean; fresh: boolean }> {
+export async function statusOf(db: D1Database, statsKey: string): Promise<{ ready: boolean; fresh: boolean; adminReady: boolean; adminFresh: boolean }> {
   const snap = await readSnapshot(db, statsKey);
-  return { ready: Boolean(snap), fresh: Boolean(snap && Date.now() - snap.saved < STALE_AFTER_MS) };
+  return { ready: Boolean(snap), fresh: Boolean(snap && Date.now() - snap.saved < STALE_AFTER_MS), ...(await adminStatus(db, statsKey)) };
 }
 
 function isSnapshot(v: any): v is StaffSnapshot {
@@ -123,6 +124,9 @@ export async function acceptPush(db: D1Database, statsKey: string, ts: string, s
   }
   if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'leave') {
     return acceptLeave(db, statsKey, snap);
+  }
+  if (snap && typeof snap === 'object' && !Array.isArray(snap) && snap.kind === 'admin') {
+    return acceptAdmin(db, statsKey, snap);
   }
   if (!isSnapshot(snap) || snap.at > now + PUSH_SKEW_MS) return { status: 400 };
 
@@ -203,7 +207,7 @@ export async function verifyStaffToken(token: unknown, snap: StaffSnapshot): Pro
 }
 
 /** Đếm trước khi kiểm, nên gửi nhiều lượt cùng lúc cũng không vượt được giới hạn. */
-async function bump(db: D1Database, key: string, now: number): Promise<number> {
+export async function bump(db: D1Database, key: string, now: number): Promise<number> {
   const row = await db
     .prepare(
       'INSERT INTO staff_auth_fails (k, n, until) VALUES (?1, 1, ?2 + ?3) ON CONFLICT(k) DO UPDATE SET ' +

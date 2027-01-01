@@ -1,5 +1,6 @@
-/** Đăng nhập / xác nhận mật khẩu riêng của nhân sự. Trả { ok: false } thì trang hỏi Google như cũ. */
+/** Đăng nhập / xác nhận mật khẩu riêng của nhân sự, và đăng nhập Admin (mode: 'admin'). Trả { ok: false } thì trang hỏi Google như cũ. */
 import { jsonResponse, type Env, type PagesFunction } from '../../_lib/env';
+import { adminLogin } from '../../_lib/admin-auth';
 import { login } from '../../_lib/staff-auth';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -11,7 +12,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const text = await request.text();
     if (text.length > 2000) return jsonResponse({ ok: false });
     const ip = request.headers.get('CF-Connecting-IP') || '';
-    return jsonResponse(await login(env.STATS_DB, env.STATS_KEY.trim(), ip, JSON.parse(text)));
+    const input = JSON.parse(text);
+    const run = input?.mode === 'admin' ? adminLogin : login;
+    return jsonResponse(await run(env.STATS_DB, env.STATS_KEY.trim(), ip, input));
   } catch {
     return jsonResponse({ ok: false });
   }

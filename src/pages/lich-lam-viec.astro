@@ -327,6 +327,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
     ></p>
 
     <script>
+      import { adminLogin } from '../utils/admin-login';
       import { clearSecret, secretValue, setupSecret, showSecret } from '../utils/pw-field';
       import {
         WorkcalAccessError,
@@ -625,7 +626,7 @@ const plainLinkClass = 'text-xs text-muted underline-offset-2 hover:text-accent 
         submit.textContent = '⏳ Đang kiểm tra...';
         gateError.classList.add('hidden');
         try {
-          const res = await postToSheet({ action: 'adminLogin', password, lightweight: true }).catch(() => ({ error: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }));
+          const res = await adminLogin(password).catch(() => ({ error: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' }));
           if (!res?.ok || !res.token) {
             gateError.textContent = res?.error || 'Mật khẩu không đúng.';
             gateError.classList.remove('hidden');

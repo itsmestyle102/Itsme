@@ -726,6 +726,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
 <script>
   import { loadImageWithCorsFailover, mirrorToCloudinary } from '../utils/cdn-failover';
   import { bindSliderDoubleClickReset } from '../utils/dblclick-reset';
+  import { adminLogin } from '../utils/admin-login';
   import { clearSecret, secretValue, setupSecret } from '../utils/pw-field';
   import { trackHabit } from '../utils/track';
   import { normalizeDesignCode } from '../utils/url';
@@ -2081,13 +2082,7 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       if (!pw || !webhookUrl) return;
       adminReauthBtn.disabled = true;
       try {
-        const res = await fetch(webhookUrl, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'adminLogin', password: pw, lightweight: true }),
-        });
-        const data = await res.json();
+        const data = await adminLogin(pw, { webhook: webhookUrl });
         if (!data?.ok || !data.token) throw new Error(data?.error || 'Mật khẩu Admin chưa đúng!');
         localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
         sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);

@@ -4,6 +4,7 @@ import { sanitizeDesignMoves, sanitizeHiddenDesigns } from './design-display';
 import { normalizePinCode } from './pins';
 import { normalizePrintCode } from './print-code.mjs';
 import { getPrintImageCandidates } from './prints';
+import { adminLogin } from './admin-login';
 import { clearSecret, maskedClass, secretValue, setupSecret } from './pw-field';
 import { isSubPicCode } from './sub-pics.mjs';
 import { normalizeDesignCode } from './url';
@@ -339,13 +340,7 @@ function promptAdminPhotoReauth(reasonText?: string): Promise<string> {
       errEl.classList.add('hidden');
       submitBtn.disabled = true;
       try {
-        const res = await fetch(webhook, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'adminLogin', password: pw, lightweight: true }),
-        });
-        const data = await res.json();
+        const data = await adminLogin(pw, { webhook });
         if (!data?.ok || !data.token) {
           throw new Error(data?.error || 'Mật khẩu Admin chưa đúng.');
         }

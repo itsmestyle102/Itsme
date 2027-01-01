@@ -1446,6 +1446,7 @@ const siteGraphSchema = {
         type SaleTagsMap,
       } from '../utils/sale-tags';
       import { getPrintImageCandidates } from '../utils/prints';
+      import { adminLogin } from '../utils/admin-login';
       import { clearSecret, secretValue, setupSecret } from '../utils/pw-field';
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
@@ -3103,19 +3104,7 @@ const siteGraphSchema = {
             errEl.classList.add('hidden');
             subBtn.disabled = true;
             try {
-              const res = await fetch(webhook, {
-                method: 'POST',
-                redirect: 'follow',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({
-                  action: 'adminLogin',
-                  email,
-                  password: pw,
-                  requireHeartEmail: true,
-                  lightweight: true,
-                }),
-              });
-              const data = await res.json();
+              const data = await adminLogin(pw, { webhook, email });
               if (!data?.ok || !data.token) throw new Error(data?.error || 'Sai Email hoặc mật khẩu Admin');
               localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
               sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
