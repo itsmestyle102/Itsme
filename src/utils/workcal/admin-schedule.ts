@@ -70,7 +70,25 @@ let busy = '';
 let epoch = 0;
 /** Lệnh gần nhất chưa rõ kết quả: bấm lại đúng lệnh đó thì kiểm tra trước khi gửi. */
 let unsureKey = '';
+/** Mọi lệnh ghi (và đọc đầu vào xếp lịch) đi qua 1 làn chung để không chạy chồng lên nhau. */
+let lane: Promise<void> = Promise.resolve();
 const listeners = new Set<(s: ScheduleState) => void>();
+
+function runInLane<T>(fn: () => Promise<T>): Promise<T> {
+  const mine = epoch;
+  let release!: () => void;
+  const hold = new Promise<void>((done) => (release = done));
+  const prev = lane;
+  lane = prev.then(() => hold);
+  return prev.then(async () => {
+    try {
+      if (mine !== epoch || !manageData()) throw new ScheduleError(LOCKED);
+      return await fn();
+    } finally {
+      release();
+    }
+  });
+}
 
 export const scheduleState = (): ScheduleState => ({ data: manageData(), busy });
 
@@ -182,38 +200,201 @@ export async function writeSchedule(action: ScheduleAction, data: Record<string,
   };
   setBusy(unsureKey === key ? 'Đang kiểm tra xem lần bấm trước đã lưu chưa...' : doing);
   try {
-    if (unsureKey === key && landed) {
-      const done = await check();
-      if (done) return done;
-      setBusy(doing);
-    }
-    unsureKey = '';
-    const res = await send(action, data);
-    if (!res || res.maybeSaved) {
-      unsureKey = key;
-      setBusy('Hệ thống trả lời chậm. Đang đọc lại bảng lịch để kiểm tra, không gửi lần hai...');
-      const done = await check().catch((err) => {
-        if (mine !== epoch) throw err;
-        return null;
-      });
-      if (done) return done;
-      throw new ScheduleError(landed ? UNSURE : UNSURE_RUN, { maybeSaved: true });
-    }
-    if (res.fresh) mergeFresh(res.fresh);
-    if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được. Vui lòng thử lại.', res);
-    if (!res.fresh) void rereadSchedule().catch(() => {}); // Đã lưu xong, chỉ thiếu bản mới để vẽ
-    return {
-      message: String(res.message || ''),
-      warnings: res.warnings ?? [],
-      unchanged: Boolean(res.unchanged),
-      hasFresh: Boolean(res.fresh),
-      emailSent: res.emailSent,
-      nothingToClose: res.nothingToClose,
-      data: res,
-    };
+    return await runInLane(async () => {
+      if (unsureKey === key && landed) {
+        const done = await check();
+        if (done) return done;
+        setBusy(doing);
+      }
+      unsureKey = '';
+      const res = await send(action, data);
+      if (!res || res.maybeSaved) {
+        unsureKey = key;
+        setBusy('Hệ thống trả lời chậm. Đang đọc lại bảng lịch để kiểm tra, không gửi lần hai...');
+        const done = await check().catch((err) => {
+          if (mine !== epoch) throw err;
+          return null;
+        });
+        if (done) return done;
+        throw new ScheduleError(landed ? UNSURE : UNSURE_RUN, { maybeSaved: true });
+      }
+      if (res.fresh) mergeFresh(res.fresh);
+      if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được. Vui lòng thử lại.', res);
+      if (!res.fresh) void rereadSchedule().catch(() => {}); // Đã lưu xong, chỉ thiếu bản mới để vẽ
+      return {
+        message: String(res.message || ''),
+        warnings: res.warnings ?? [],
+        unchanged: Boolean(res.unchanged),
+        hasFresh: Boolean(res.fresh),
+        emailSent: res.emailSent,
+        nothingToClose: res.nothingToClose,
+        data: res,
+      };
+    });
   } finally {
     if (mine === epoch) setBusy('');
   }
+}
+
+/* ---------- Lưu nhanh từng ô ca, đọc tuần đã qua, tính lại công ---------- */
+
+export interface AdjustmentWarning {
+  name: string;
+  month: string;
+  total: number;
+}
+
+export interface ShiftCellChange {
+  shift: number;
+  day: number;
+  from: string;
+  to: string;
+}
+
+export interface SaveCellsRequest {
+  /** true = tuần đã qua (adminSavePastShiftCells), false/bỏ trống = bảng chính (adminSaveShiftCells với fast: true). */
+  past?: boolean;
+  /** kyLich của bảng chính hoặc khoaTuan của tuần đã qua. */
+  week: string;
+  cells: ShiftCellChange[];
+}
+
+export interface SaveCellsReply {
+  ok: boolean;
+  message: string;
+  warnings: string[];
+  unchanged: boolean;
+  savedAt?: number;
+  recalc: boolean;
+  adjustments: AdjustmentWarning[];
+  code?: string;
+  error?: string;
+  conflicts?: Array<{ shift: number; day: number; from?: string; current: string; to?: string }>;
+  maybeSaved?: boolean;
+}
+
+/** Lưu 1 hoặc nhiều ô ca ngay, KHÔNG đặt `busy` để người dùng sửa tiếp ô khác. Không tự gọi rereadSchedule khi thiếu fresh. */
+export async function saveCells(req: SaveCellsRequest): Promise<SaveCellsReply> {
+  return runInLane(async () => {
+    const action = req.past ? 'adminSavePastShiftCells' : 'adminSaveShiftCells';
+    const payload = req.past ? { weekKey: req.week, cells: req.cells } : { week: req.week, fast: true, cells: req.cells };
+    const res = await send(action, payload);
+    if (!res || res.maybeSaved) {
+      return {
+        ok: false,
+        message: '',
+        warnings: [],
+        unchanged: false,
+        recalc: false,
+        adjustments: [],
+        maybeSaved: true,
+        error: String(res?.error || UNSURE),
+      };
+    }
+    if (res.fresh) mergeFresh(res.fresh);
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: '',
+        warnings: res.warnings ?? [],
+        unchanged: false,
+        recalc: false,
+        adjustments: [],
+        code: res.code ? String(res.code) : undefined,
+        error: String(res.error || 'Chưa lưu được. Vui lòng thử lại.'),
+        conflicts: Array.isArray(res.conflicts) ? res.conflicts : undefined,
+      };
+    }
+    return {
+      ok: true,
+      message: String(res.message || ''),
+      warnings: res.warnings ?? [],
+      unchanged: Boolean(res.unchanged),
+      savedAt: typeof res.savedAt === 'number' ? res.savedAt : undefined,
+      recalc: Boolean(res.recalc),
+      adjustments: Array.isArray(res.adjustments)
+        ? res.adjustments.map((a: Record<string, any>) => ({
+            name: String(a?.name ?? ''),
+            month: String(a?.month ?? ''),
+            total: Number(a?.total) || 0,
+          }))
+        : [],
+    };
+  });
+}
+
+export interface WeekTable {
+  key: string;
+  onSheet: boolean;
+  lich: Record<string, any>;
+  savedAt?: number;
+}
+
+/** Đọc bảng lịch tuần này (back = 0) hoặc 1..4 tuần trước. Không đặt `busy`. */
+export async function readWeekTable(back: number): Promise<WeekTable> {
+  const res = await send('adminGetWeekTable', { back });
+  if (!res?.ok || !res.weekTable) {
+    throw new ScheduleError(res?.error || 'Chưa đọc được bảng lịch tuần này. Kiểm tra mạng rồi thử lại.', res ?? {});
+  }
+  const wt = res.weekTable;
+  return {
+    key: String(wt.key ?? ''),
+    onSheet: Boolean(wt.onSheet),
+    lich: wt.lich ?? {},
+    savedAt: typeof wt.savedAt === 'number' ? wt.savedAt : typeof res.savedAt === 'number' ? res.savedAt : undefined,
+  };
+}
+
+export interface RecalcReply {
+  message: string;
+  warnings: string[];
+  hasFresh: boolean;
+}
+
+/** Tính lại số ca và ngày công sau khi sửa ô ca. Đi qua làn chung, KHÔNG đặt `busy`. */
+export async function recalcAttendance(): Promise<RecalcReply> {
+  return runInLane(async () => {
+    const res = await send('adminRecalcAttendance', {});
+    if (!res || res.maybeSaved) {
+      throw new ScheduleError(String(res?.error || 'Hệ thống đang tự tính lại công.'), { maybeSaved: true });
+    }
+    if (res.fresh) mergeFresh(res.fresh);
+    if (!res.ok) {
+      throw new ScheduleError(res.error || 'Chưa tính lại được ngày công. Bấm "Tính lại ngay" để thử lại.', res);
+    }
+    if (!res.fresh) void rereadSchedule().catch(() => {});
+    return {
+      message: String(res.message || ''),
+      warnings: res.warnings ?? [],
+      hasFresh: Boolean(res.fresh),
+    };
+  });
+}
+
+export interface DropAdjustmentReply {
+  message: string;
+  warnings: string[];
+  hasFresh: boolean;
+}
+
+/** Bỏ 1 khoản sửa công bằng tay (chỉ Admin). Đi qua làn chung, KHÔNG đặt `busy`. */
+export async function dropAdjustment(name: string, month: string, id: string): Promise<DropAdjustmentReply> {
+  return runInLane(async () => {
+    const res = await send('adminDropAdjustment', { name, month, id });
+    if (!res || res.maybeSaved) {
+      throw new ScheduleError(UNSURE, { maybeSaved: true });
+    }
+    if (res.fresh) mergeFresh(res.fresh);
+    if (!res.ok) {
+      throw new ScheduleError(res.error || 'Chưa bỏ được khoản sửa công. Vui lòng thử lại.', res);
+    }
+    if (!res.fresh) void rereadSchedule().catch(() => {});
+    return {
+      message: String(res.message || 'Đã bỏ khoản sửa công.'),
+      warnings: res.warnings ?? [],
+      hasFresh: Boolean(res.fresh),
+    };
+  });
 }
 
 /* ---------- Khóa AI ---------- */
@@ -262,18 +443,20 @@ export async function writeAiKey(
   const mine = epoch;
   setBusy(doing);
   try {
-    const res = await send(action, data);
-    if (!res || res.maybeSaved) {
-      setBusy('Hệ thống trả lời chậm. Đang đọc lại danh sách khóa AI để kiểm tra, không gửi lần hai...');
-      const keys = await readAiKeys().catch((err) => {
-        if (mine !== epoch) throw err;
-        return null;
-      });
-      if (keys && landed(keys)) return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], keys };
-      throw new ScheduleError('Hệ thống trả lời quá lâu nên chưa rõ đã lưu hay chưa. Chờ khoảng 1 phút rồi bấm "Đọc lại danh sách" để xem.', { maybeSaved: true, aiKeys: keys });
-    }
-    if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được khóa AI. Vui lòng thử lại.', res);
-    return { message: String(res.message || ''), warnings: res.warnings ?? [], keys: res.aiKeys ?? null };
+    return await runInLane(async () => {
+      const res = await send(action, data);
+      if (!res || res.maybeSaved) {
+        setBusy('Hệ thống trả lời chậm. Đang đọc lại danh sách khóa AI để kiểm tra, không gửi lần hai...');
+        const keys = await readAiKeys().catch((err) => {
+          if (mine !== epoch) throw err;
+          return null;
+        });
+        if (keys && landed(keys)) return { message: 'Đã kiểm tra lại: thay đổi đã được lưu.', warnings: [], keys };
+        throw new ScheduleError('Hệ thống trả lời quá lâu nên chưa rõ đã lưu hay chưa. Chờ khoảng 1 phút rồi bấm "Đọc lại danh sách" để xem.', { maybeSaved: true, aiKeys: keys });
+      }
+      if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được khóa AI. Vui lòng thử lại.', res);
+      return { message: String(res.message || ''), warnings: res.warnings ?? [], keys: res.aiKeys ?? null };
+    });
   } finally {
     if (mine === epoch) setBusy('');
   }
@@ -330,29 +513,31 @@ export async function saveScheduleMail(next: ScheduleMail, from: ScheduleMail): 
   };
   setBusy(unsureKey === key ? 'Đang kiểm tra xem lần bấm trước đã lưu chưa...' : doing);
   try {
-    if (unsureKey === key) {
-      const done = await check();
-      if (done) return done;
-      setBusy(doing);
-    }
-    unsureKey = '';
-    const res = await send('adminSaveScheduleMail', payload);
-    if (!res || res.maybeSaved) {
-      unsureKey = key;
-      setBusy('Hệ thống trả lời chậm. Đang đọc lại mẫu Email báo lịch để kiểm tra, không gửi lần hai...');
-      const done = await check().catch((err) => {
-        if (mine !== epoch) throw err;
-        return null;
-      });
-      if (done) return done;
-      throw new ScheduleError(UNSURE, { maybeSaved: true });
-    }
-    if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được mẫu Email báo lịch. Vui lòng thử lại.', res);
-    return {
-      message: String(res.message || 'Đã lưu mẫu Email báo lịch.'),
-      warnings: res.warnings ?? [],
-      mail: res.scheduleMail ? parseScheduleMail(res.scheduleMail) : null,
-    };
+    return await runInLane(async () => {
+      if (unsureKey === key) {
+        const done = await check();
+        if (done) return done;
+        setBusy(doing);
+      }
+      unsureKey = '';
+      const res = await send('adminSaveScheduleMail', payload);
+      if (!res || res.maybeSaved) {
+        unsureKey = key;
+        setBusy('Hệ thống trả lời chậm. Đang đọc lại mẫu Email báo lịch để kiểm tra, không gửi lần hai...');
+        const done = await check().catch((err) => {
+          if (mine !== epoch) throw err;
+          return null;
+        });
+        if (done) return done;
+        throw new ScheduleError(UNSURE, { maybeSaved: true });
+      }
+      if (!res.ok) throw new ScheduleError(res.error || 'Chưa lưu được mẫu Email báo lịch. Vui lòng thử lại.', res);
+      return {
+        message: String(res.message || 'Đã lưu mẫu Email báo lịch.'),
+        warnings: res.warnings ?? [],
+        mail: res.scheduleMail ? parseScheduleMail(res.scheduleMail) : null,
+      };
+    });
   } finally {
     if (mine === epoch) setBusy('');
   }
@@ -361,12 +546,14 @@ export async function saveScheduleMail(next: ScheduleMail, from: ScheduleMail): 
 /* ---------- Sửa ngày công ---------- */
 
 export interface AttendanceHistoryItem {
+  id: string;
   luc: string;
   nguoi: string;
   truoc: number;
   sau: number;
   chenh: number;
   lyDo: string;
+  ngay: string;
 }
 
 export interface AttendanceRecord {
@@ -387,12 +574,14 @@ export async function readAttendance(name: string, month: string): Promise<Atten
     cong: Number(a.cong) || 0,
     lichSu: Array.isArray(a.lichSu)
       ? a.lichSu.map((x: Record<string, any>) => ({
+          id: String(x?.id ?? ''),
           luc: String(x?.luc ?? ''),
           nguoi: String(x?.nguoi ?? ''),
           truoc: Number(x?.truoc) || 0,
           sau: Number(x?.sau) || 0,
           chenh: Number(x?.chenh) || 0,
           lyDo: String(x?.lyDo ?? ''),
+          ngay: String(x?.ngay ?? ''),
         }))
       : [],
   };
@@ -422,9 +611,11 @@ export async function readScheduleInputs(target: WeekTarget): Promise<ScheduleIn
   const mine = epoch;
   setBusy('Đang lấy đăng ký nghỉ, nhân sự và quy tắc mới nhất, có thể mất 10 đến 40 giây.');
   try {
-    const res = await send('adminGetScheduleInputs', { target });
-    if (!res?.ok || !res.inputs) throw new ScheduleError(res?.error || 'Chưa lấy được dữ liệu để xếp lịch. Kiểm tra mạng rồi bấm lại.', res ?? {});
-    return res.inputs;
+    return await runInLane(async () => {
+      const res = await send('adminGetScheduleInputs', { target });
+      if (!res?.ok || !res.inputs) throw new ScheduleError(res?.error || 'Chưa lấy được dữ liệu để xếp lịch. Kiểm tra mạng rồi bấm lại.', res ?? {});
+      return res.inputs;
+    });
   } finally {
     if (mine === epoch) setBusy('');
   }
@@ -463,18 +654,20 @@ export async function startAiRun(target: WeekTarget, knownId = ''): Promise<{ ru
   const mine = epoch;
   setBusy('Đang giao việc cho Đa AI...');
   try {
-    const res = await send('adminStartAiSchedule', { target });
-    if (!res || res.maybeSaved) {
-      setBusy('Hệ thống trả lời chậm. Đang hỏi lại xem Đa AI đã nhận việc chưa, không gửi lần hai...');
-      const run = await readAiRun().catch((err) => {
-        if (mine !== epoch) throw err;
-        return null;
-      });
-      if (run && (aiWorking(run) || (run.id && run.id !== knownId))) return { run, message: 'Đa AI đã nhận việc.' };
-      throw new ScheduleError('Hệ thống trả lời quá lâu nên chưa rõ Đa AI đã nhận việc chưa. Chờ khoảng 1 phút rồi bấm lại: nếu đang chạy, hệ thống không chạy thêm lượt nữa.', { maybeSaved: true });
-    }
-    if (!res.ok || !res.aiRun) throw new ScheduleError(res.error || 'Đa AI chưa nhận được việc. Vui lòng thử lại.', res);
-    return { run: res.aiRun, message: String(res.message || '') };
+    return await runInLane(async () => {
+      const res = await send('adminStartAiSchedule', { target });
+      if (!res || res.maybeSaved) {
+        setBusy('Hệ thống trả lời chậm. Đang hỏi lại xem Đa AI đã nhận việc chưa, không gửi lần hai...');
+        const run = await readAiRun().catch((err) => {
+          if (mine !== epoch) throw err;
+          return null;
+        });
+        if (run && (aiWorking(run) || (run.id && run.id !== knownId))) return { run, message: 'Đa AI đã nhận việc.' };
+        throw new ScheduleError('Hệ thống trả lời quá lâu nên chưa rõ Đa AI đã nhận việc chưa. Chờ khoảng 1 phút rồi bấm lại: nếu đang chạy, hệ thống không chạy thêm lượt nữa.', { maybeSaved: true });
+      }
+      if (!res.ok || !res.aiRun) throw new ScheduleError(res.error || 'Đa AI chưa nhận được việc. Vui lòng thử lại.', res);
+      return { run: res.aiRun, message: String(res.message || '') };
+    });
   } finally {
     if (mine === epoch) setBusy('');
   }

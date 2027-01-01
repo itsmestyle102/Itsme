@@ -60,6 +60,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
   </div>
 
   <div id="wt-busy" class="mb-4" role="status" hidden></div>
+  <div id="wt-recalc" class="mb-4" role="status" hidden></div>
   <div id="wt-msg" class="mb-4 scroll-mt-32 sm:scroll-mt-20" role="status" hidden></div>
 
   <div class="mb-4 flex flex-wrap items-center gap-2">
@@ -144,10 +145,10 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
 
 <script>
   import { hasUnsavedChanges, trackChanges } from '../../utils/workcal-dirty-guard';
-  import { ScheduleError, onSchedule, readAttendance, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
+  import { ScheduleError, dropAdjustment, onSchedule, readAttendance, rereadSchedule, weekKey, writeSchedule, type AdminData } from '../../utils/workcal/admin-schedule';
   import { canSchedule, isAdminMode, isReportReadOnly, manageResult, mergeFresh, plain } from '../../utils/workcal/page-store';
   import { fill as fillRole, match as matchRole } from '../../utils/workcal/role-filter';
-  import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, savedNote, showTime, todayIso, type Tone } from '../../utils/workcal/ui';
+  import { askAgain, button, byId, el, errorText, inputClass, mainClass, notice, pillClass, savedNote, showDay, showTime, todayIso, type Tone } from '../../utils/workcal/ui';
   import { downloadExcel, type ExcelCell } from '../../utils/workcal/xlsx';
 
   const TABLE_HEAD = ['Nhân sự', 'Vị trí', 'Công tuần', 'Chi tiết', 'Công đã làm trong tháng'];
@@ -351,7 +352,25 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     return [cur, `${String(prevMonth).padStart(2, '0')}/${prevYear}`];
   }
 
-  function openAdjustDialog(personName: string) {
+  function yesterdayIso(): string {
+    const [y, m, d] = todayIso().split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  }
+
+  function monthDateBounds(mmYyyy: string): { min: string; max: string; allowed: boolean } {
+    const m = mmYyyy.match(/^(\d{2})\/(\d{4})$/);
+    const yest = yesterdayIso();
+    if (!m) return { min: '', max: yest, allowed: true };
+    const month = Number(m[1]);
+    const year = Number(m[2]);
+    const first = `${year}-${String(month).padStart(2, '0')}-01`;
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const last = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    if (yest < first) return { min: first, max: last, allowed: false };
+    return { min: first, max: yest < last ? yest : last, allowed: true };
+  }
+
+  function openAdjustDialog(personName: string, initialMonth = '') {
     if (!data || !isAdminMode() || busy) return;
     if (!adjDialog) {
       adjDialog = el(
@@ -372,6 +391,8 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     }
     const dialog = adjDialog;
     const months = monthChoices();
+    if (initialMonth && /^\d{2}\/\d{4}$/.test(initialMonth) && !months.includes(initialMonth)) months.push(initialMonth);
+    const startMonth = initialMonth && months.includes(initialMonth) ? initialMonth : months[0];
     let loadedCong = 0;
     let loadedReady = false;
     let loading = false;
@@ -380,6 +401,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     title.id = 'wt-adj-title';
 
     const monthSelect = el('select', `${inputClass} max-sm:min-h-[44px]`, ...months.map((mm) => Object.assign(el('option', '', `Tháng ${mm}`), { value: mm })));
+    monthSelect.value = startMonth;
     monthSelect.setAttribute('aria-label', 'Chọn tháng cần sửa công');
 
     const currentLine = el('p', 'text-sm font-semibold text-ink', '⏳ Đang đọc số công...');
@@ -393,6 +415,10 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     toInput.inputMode = 'decimal';
 
     const diffLine = el('p', 'text-xs font-semibold text-muted');
+
+    const dayInput = el('input', `${inputClass} max-sm:min-h-[44px]`);
+    dayInput.type = 'date';
+    const dayHint = el('p', 'text-xs font-normal text-muted', 'Chọn ngày thì sau này sửa lịch ngày đó máy tự bù, không trừ 2 lần.');
 
     const reasonInput = el('input', `${inputClass} max-sm:min-h-[44px]`);
     reasonInput.type = 'text';
@@ -410,14 +436,29 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     const historyList = el('ul', 'space-y-1.5 text-xs text-muted');
     const historyWrap = el('div', 'border-t border-rule pt-3 space-y-1.5', el('p', 'text-xs font-bold text-ink', 'Đã sửa trước đây'), historyList);
 
+    let bounds = monthDateBounds(startMonth);
+
+    function syncDayBounds() {
+      bounds = monthDateBounds(monthSelect.value);
+      dayInput.min = bounds.min;
+      dayInput.max = bounds.max;
+      if (!bounds.allowed || (dayInput.value && (dayInput.value < bounds.min || dayInput.value > bounds.max))) {
+        dayInput.value = '';
+      }
+    }
+
     function syncControls() {
       const lockInputs = adjSaving || loading || !loadedReady;
       monthSelect.disabled = adjSaving;
       toInput.disabled = lockInputs;
+      dayInput.disabled = lockInputs || !bounds.allowed;
       reasonInput.disabled = lockInputs;
       saveBtn.disabled = lockInputs;
       closeBtn.disabled = adjSaving;
       saveBtn.textContent = adjSaving ? '⏳ Đang lưu...' : '💾 Lưu';
+      historyList.querySelectorAll<HTMLButtonElement>('button[data-drop-adj]').forEach((b) => {
+        b.disabled = adjSaving || loading;
+      });
     }
 
     function updateDiff() {
@@ -439,10 +480,33 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
       diffLine.textContent = Math.abs(diff) < 0.0001 ? 'Không thay đổi (0 công)' : `Chênh lệch: ${fmtDelta(diff)}`;
     }
 
+    async function runDrop(id: string, btn: HTMLButtonElement) {
+      if (adjSaving || loading || !data) return;
+      const month = monthSelect.value;
+      adjSaving = true;
+      notice(errBox, '');
+      btn.textContent = '⏳ Đang bỏ...';
+      syncControls();
+      try {
+        const reply = await dropAdjustment(personName, month, id);
+        if (!dialog.isConnected || !data) return;
+        adjSaving = false;
+        notice(errBox, ...savedNote(reply.message || 'Đã bỏ khoản sửa công.', reply.warnings));
+        await loadMonth(month, { keepError: true });
+      } catch (err) {
+        if (!dialog.isConnected || !data) return;
+        adjSaving = false;
+        btn.textContent = 'Bỏ khoản này';
+        notice(errBox, errorText(err));
+        syncControls();
+      }
+    }
+
     async function loadMonth(month: string, opts: { keepTyped?: boolean; keepError?: boolean } = {}) {
       const reqId = ++adjReqId;
       loading = true;
       loadedReady = false;
+      syncDayBounds();
       currentLine.textContent = '⏳ Đang đọc số công...';
       if (!opts.keepTyped) {
         toInput.value = '';
@@ -464,8 +528,21 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
           ...(rec.lichSu.length
             ? rec.lichSu.map((item) => {
                 const when = showTime(item.luc) || item.luc;
-                const line = [when, item.nguoi, `${fmtWorkday(item.truoc)} → ${fmtWorkday(item.sau)}`, item.lyDo].filter(Boolean).join(' • ');
-                return el('li', 'break-words rounded-lg border border-rule/70 bg-paper-2 px-2.5 py-1.5 text-ink', line);
+                const dayPart = item.ngay ? `Ngày ${item.ngay}` : '';
+                // Dòng máy tự bù và dòng bỏ khoản không có số trước, sau: chỉ hiện phần cộng trừ
+                const change = item.truoc || item.sau ? `${fmtWorkday(item.truoc)} → ${fmtWorkday(item.sau)}` : fmtDelta(item.chenh);
+                const line = [when, item.nguoi, dayPart, change, item.lyDo].filter(Boolean).join(' • ');
+                if (!item.id) {
+                  return el('li', 'break-words rounded-lg border border-rule/70 bg-paper-2 px-2.5 py-1.5 text-ink', line);
+                }
+                const dropBtn = button('Bỏ khoản\u00a0này', () => void runDrop(item.id, dropBtn), `${pillClass} shrink-0 max-sm:min-h-[44px]`);
+                dropBtn.dataset.dropAdj = item.id;
+                return el(
+                  'li',
+                  'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule/70 bg-paper-2 px-2.5 py-1.5 text-ink',
+                  el('span', 'min-w-0 flex-1 break-words', line),
+                  dropBtn,
+                );
               })
             : [el('li', '', 'Chưa có lần sửa nào trong tháng này.')]),
         );
@@ -493,6 +570,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
       el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Tháng'), monthSelect),
       currentLine,
       el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Số công đúng'), toInput, diffLine),
+      el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Sửa cho ngày nào (không bắt buộc)'), dayInput, dayHint),
       el('label', 'block space-y-1 text-sm font-semibold', el('span', 'block', 'Lý do (không bắt buộc)'), reasonInput),
       errBox,
       el('div', 'flex flex-wrap gap-2 pt-1', saveBtn, closeBtn),
@@ -502,6 +580,7 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
 
     monthSelect.addEventListener('change', () => {
       if (adjSaving) return;
+      dayInput.value = '';
       void loadMonth(monthSelect.value);
     });
     toInput.addEventListener('input', updateDiff);
@@ -516,19 +595,29 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
         toInput.focus();
         return;
       }
+      const pickedDay = dayInput.value.trim();
+      if (pickedDay) {
+        syncDayBounds();
+        if (!bounds.allowed || pickedDay < bounds.min || pickedDay > bounds.max) {
+          notice(errBox, 'Ngày phải nằm trong tháng đang chọn và không muộn hơn hôm qua.');
+          dayInput.focus();
+          return;
+        }
+      }
       const toVal = round2(parsed);
       if (Math.abs(toVal - loadedCong) < 0.0001) {
         dialog.close();
         return;
       }
       const month = monthSelect.value;
+      const day = pickedDay ? showDay(pickedDay) : '';
       adjSaving = true;
       notice(errBox, '');
       syncControls();
       try {
         const reply = await writeSchedule(
           'adminAdjustAttendance',
-          { name: personName, month, from: loadedCong, to: toVal, reason: reasonInput.value.trim() },
+          { name: personName, month, from: loadedCong, to: toVal, reason: reasonInput.value.trim(), day },
           { doing: `Đang lưu điều chỉnh công của ${personName}, có thể mất 5 đến 15 giây.` },
         );
         if (!dialog.isConnected || !data) return;
@@ -549,9 +638,17 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
     });
 
     dialog.replaceChildren(form);
-    dialog.showModal();
-    void loadMonth(months[0]);
+    if (!dialog.open) dialog.showModal();
+    void loadMonth(startMonth);
   }
+
+  document.addEventListener('workcal:sua-cong', (e) => {
+    const detail = (e as CustomEvent<{ name?: string; month?: string }>).detail;
+    const name = String(detail?.name ?? '').trim();
+    const month = String(detail?.month ?? '').trim();
+    if (!name || !data || !isAdminMode() || busy) return;
+    openAdjustDialog(name, month);
+  });
 
   /* ---------- Chốt công ---------- */
 
@@ -735,9 +832,11 @@ const scrollClass = 'overflow-x-auto overscroll-x-contain rounded-xl border bord
       for (const id of ['wt-table', 'wt-holiday-table', 'wt-days']) byId(id).replaceChildren();
       byId('wt-week').textContent = byId('wt-holiday-month').textContent = '';
       byId('wt-bar').hidden = true;
+      notice(byId('wt-recalc'), '');
       sayDay('');
       return say('');
     }
+    notice(byId('wt-recalc'), overview().tinhLai ? '⏳ Công đang được tính lại, số dưới đây có thể còn cũ.' : '', 'warn');
     if (!canSchedule()) {
       edits.clear();
       fromInput.value = toInput.value = '';
