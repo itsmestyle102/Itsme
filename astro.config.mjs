@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   site: 'https://itsme.style',
   base: '/',
-  prefetch: { defaultStrategy: 'hover' },
+  prefetch: false, // src/utils/page-cache.ts does it, so a tap never downloads the page twice
   vite: { plugins: [tailwindcss()] },
   image: { remotePatterns: [{ protocol: 'https' }] },
 });

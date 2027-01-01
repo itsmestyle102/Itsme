@@ -1394,7 +1394,6 @@ const siteGraphSchema = {
     </script>
 
     <script>
-      import { prefetch } from 'astro:prefetch';
       import { initAttributionTracker, shouldSkipTracking } from '../utils/attribution';
       import { initPixels } from '../utils/pixels';
       import { applyMultiCdnToContainer, describeOutage, type LiveCdnStatusSnapshot } from '../utils/cdn-failover';
@@ -1417,47 +1416,14 @@ const siteGraphSchema = {
       import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
+      import { initPageCache } from '../utils/page-cache';
       import { trackSessionOnce } from '../utils/track';
       import { withKolTag } from '../utils/zalo-message';
 
       initPixels(shouldSkipTracking); // trước bộ đếm để không lọt sự kiện đầu phiên
       initAttributionTracker();
 
-      // Prefetch same-origin links on first finger touch (hover handles mouse; avoids viewport waste on mobile)
-      if (!(window as any).__ITSME_TOUCH_PREFETCH_BOUND__) {
-        (window as any).__ITSME_TOUCH_PREFETCH_BOUND__ = true;
-        document.addEventListener(
-          'touchstart',
-          (ev: TouchEvent) => {
-            try {
-              const rawTarget = ev.target;
-              const el = rawTarget instanceof Element ? rawTarget : (rawTarget as Node | null)?.parentElement;
-              const a = el?.closest<HTMLAnchorElement>('a[href]');
-              if (!a) return;
-              if (a.hasAttribute('download')) return;
-              if ((a.getAttribute('target') || '').trim().toLowerCase() === '_blank') return;
-              if (a.getAttribute('data-astro-prefetch') === 'false') return;
-              const rawHref = (a.getAttribute('href') || '').trim();
-              if (!rawHref || rawHref.startsWith('#') || /^javascript:/i.test(rawHref)) return;
-              const url = new URL(a.href, window.location.href);
-              if (url.origin !== window.location.origin) return;
-              if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-              const p = url.pathname.toLowerCase();
-              if (
-                p.startsWith('/go/') ||
-                p.startsWith('/r/') ||
-                p.startsWith('/api/') ||
-                p.startsWith('/admin') ||
-                p.startsWith('/ql')
-              ) {
-                return;
-              }
-              prefetch(url.href);
-            } catch {}
-          },
-          { passive: true },
-        );
-      }
+      initPageCache();
 
       // One delegated capture click listener across soft navigations for Zalo / Messenger / Maps & Flash Sale CTAs
       if (!(window as any).__ITSME_LINK_TRACK_BOUND__) {

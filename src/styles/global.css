@@ -1199,3 +1199,23 @@ label.adm-sec-bar.adm-sec-bar-title > :first-child {
 #sv-mgr-root [data-svm-panel] > .grid:has(.adm-sec-bar) {
   gap: var(--adm-panel-gap) 2rem;
 }
+
+/* Thin bar while the next page is still loading (src/utils/page-cache.ts) */
+#itsme-nav-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 300;
+  height: 3px;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation: itsme-nav-bar 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  pointer-events: none;
+}
+@keyframes itsme-nav-bar {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
