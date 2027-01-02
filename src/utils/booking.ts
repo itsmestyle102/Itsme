@@ -16,6 +16,7 @@ import {
   type KolAttributionState,
 } from './attribution';
 import { rule } from './biz-rules';
+import { getLiveMapsUrl } from './maps-link';
 import { formatReadableCopyHtml, formatVietnameseInlineHtml } from './readable-copy';
 import { STORE_ZALO_PHONE, STORE_ZALO_URL, withCurrentStoreZalo } from './store-contact.mjs';
 import { trackHabit, trackSessionOnce } from './track';
@@ -1240,7 +1241,7 @@ function buildDrawerDom(): HTMLDivElement {
             <p data-bk-err="delivery" role="alert" class="hidden text-xs font-medium text-rose-400"></p>
 
             <p id="bk-shop-pickup-note" class="rounded-xl border border-rule/70 bg-paper-2/60 px-3 py-2 text-[11.5px] leading-snug text-muted">
-              📍 ${formatVietnameseInlineHtml(`Nhận trực tiếp tại cửa hàng ITSME — ${SITE_CONFIG.addressVi}.`)}
+              📍 ${formatVietnameseInlineHtml('Nhận trực tiếp tại')} <a href="${escapeHtml(getLiveMapsUrl())}" data-maps-link data-track-place="booking" target="_blank" rel="noopener noreferrer" class="font-medium text-ink underline decoration-rule underline-offset-2 transition-colors hover:text-accent">${formatVietnameseInlineHtml(`cửa hàng ITSME — ${SITE_CONFIG.addressVi}`)}</a>.
             </p>
 
             <div id="bk-address-wrap" class="hidden space-y-1">

@@ -220,7 +220,17 @@ const { BASE_URL } = import.meta.env;
           <li>Người trúng giải sẽ nhận <strong>Email thông báo chính&nbsp;thức</strong> từ&nbsp;ITSME.</li>
           <li>
             Thời hạn nhận thưởng là <strong><span data-claim-months>3</span>&nbsp;tháng</strong> kể từ ngày nhận&nbsp;Email.<br />
-            Địa điểm nhận thưởng: <strong data-store-address>Cửa hàng ITSME — 80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế</strong>.
+            Địa điểm nhận thưởng:{' '}
+            <a
+              href={SITE_CONFIG.mapsUrl}
+              data-maps-link
+              data-track-place="lucky_draw"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-current/45 underline-offset-2 transition-colors hover:text-accent"
+            >
+              <strong data-store-address>Cửa hàng ITSME — 80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế</strong>
+            </a>.
           </li>
         </ul>
         <ul class="lang-en space-y-1.5 list-disc pl-4">
@@ -230,7 +240,17 @@ const { BASE_URL } = import.meta.env;
           <li>Official winners receive a <strong>confirmation Email</strong> directly from&nbsp;ITSME.</li>
           <li>
             Claim within <strong><span data-claim-months-en>3</span>&nbsp;months</strong> from the email&nbsp;date.<br />
-            Pickup location: <strong data-store-address-en>ITSME Store — 80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City</strong>.
+            Pickup location:{' '}
+            <a
+              href={SITE_CONFIG.mapsUrl}
+              data-maps-link
+              data-track-place="lucky_draw"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-current/45 underline-offset-2 transition-colors hover:text-accent"
+            >
+              <strong data-store-address-en>ITSME Store — 80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City</strong>
+            </a>.
           </li>
         </ul>
       </div>
@@ -532,12 +552,38 @@ const { BASE_URL } = import.meta.env;
         <div class="lang-vi space-y-1">
           <p>📩 Khách hàng trúng giải sẽ nhận <strong>Email thông báo chính&nbsp;thức</strong> từ&nbsp;ITSME.</p>
           <p>⏳ Thời hạn nhận thưởng là <strong><span data-claim-months>3</span>&nbsp;tháng</strong> kể từ ngày nhận kết quả qua&nbsp;Email.</p>
-          <p>📍 Mang theo mã số &amp; Email đến <strong data-store-address>Cửa hàng ITSME — 80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế</strong> để nhận&nbsp;thưởng!</p>
+          <p>
+            📍 Mang theo mã số &amp; Email đến{' '}
+            <a
+              href={SITE_CONFIG.mapsUrl}
+              data-maps-link
+              data-track-place="lucky_draw"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-current/45 underline-offset-2 transition-colors hover:text-accent"
+            >
+              <strong data-store-address>Cửa hàng ITSME — 80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế</strong>
+            </a>{' '}
+            để nhận&nbsp;thưởng!
+          </p>
         </div>
         <div class="lang-en space-y-1">
           <p>📩 Winners receive an <strong>official Email notification</strong> from&nbsp;ITSME.</p>
           <p>⏳ Prizes must be claimed within <strong><span data-claim-months-en>3</span>&nbsp;months</strong> from the email&nbsp;date.</p>
-          <p>📍 Bring your code &amp; email to <strong data-store-address-en>ITSME Store — 80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City</strong> to&nbsp;claim!</p>
+          <p>
+            📍 Bring your code &amp; email to{' '}
+            <a
+              href={SITE_CONFIG.mapsUrl}
+              data-maps-link
+              data-track-place="lucky_draw"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-current/45 underline-offset-2 transition-colors hover:text-accent"
+            >
+              <strong data-store-address-en>ITSME Store — 80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City</strong>
+            </a>{' '}
+            to&nbsp;claim!
+          </p>
         </div>
       </div>
 
@@ -654,6 +700,7 @@ const { BASE_URL } = import.meta.env;
     formatReadableCopyHtml,
     formatVietnameseInlineHtml,
   } from '../utils/readable-copy';
+  import { getLiveMapsUrl } from '../utils/maps-link';
   import { trackSessionOnce } from '../utils/track';
   import { withCurrentStoreZalo } from '../utils/store-contact.mjs';
   import {
@@ -1271,7 +1318,7 @@ const { BASE_URL } = import.meta.env;
         const expPlain = ticket.validUntil ? ` (hiệu lực đến ${ticket.validUntil})` : '';
         const safeEmail = escapeHtml(ticket.email);
         const crossSurveyHtml = ticket.crossEnrolledSurvey
-          ? `<span class="mt-2 block rounded-xl border border-amber-400/45 bg-amber-400/12 px-3 py-2 text-[11.5px] font-medium text-amber-200">🎁 Quyền&nbsp;lợi cộng&nbsp;thêm: Bạn cũng đã được tự&nbsp;động kích&nbsp;hoạt suất quà <strong>${escapeHtml(ticket.surveyCampaignName || 'Khảo sát ITSME')}</strong> tại 80&nbsp;Bà&nbsp;Triệu${ticket.surveyPhoneLast4 ? ` (đọc 4&nbsp;số cuối: <strong>${escapeHtml(ticket.surveyPhoneLast4)}</strong>)` : ''}!</span>`
+          ? `<span class="mt-2 block rounded-xl border border-amber-400/45 bg-amber-400/12 px-3 py-2 text-[11.5px] font-medium text-amber-200">🎁 Quyền&nbsp;lợi cộng&nbsp;thêm: Bạn cũng đã được tự&nbsp;động kích&nbsp;hoạt suất quà <strong>${escapeHtml(ticket.surveyCampaignName || 'Khảo sát ITSME')}</strong> tại <a href="${escapeHtml(getLiveMapsUrl())}" data-maps-link data-track-place="lucky_draw" target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-current/55 underline-offset-2 hover:text-amber-100">80&nbsp;Bà&nbsp;Triệu</a>${ticket.surveyPhoneLast4 ? ` (đọc 4&nbsp;số cuối: <strong>${escapeHtml(ticket.surveyPhoneLast4)}</strong>)` : ''}!</span>`
           : '';
         if (ticket.crossFromSurvey && !safeEmail) {
           resultMetaEl.innerHTML = `<span class="block">Mã Khách Hàng <strong>${escapeHtml(ticket.code)}</strong> đã được tự&nbsp;động kích&nbsp;hoạt từ Khảo&nbsp;sát${expText}!</span><span class="block mt-0.5">Hãy ghé website Thứ&nbsp;6 hàng&nbsp;tuần để đối chiếu kết&nbsp;quả nhé!</span>`;

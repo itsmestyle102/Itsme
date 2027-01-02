@@ -1,6 +1,7 @@
 ---
 import { DEFAULT_SURVEY_CONFIG, SITE_CONFIG } from '../config/site';
 import { withBase } from '../utils/url';
+import { linkStoreAddressHtml } from '../utils/maps-link';
 import {
   formatReadableCopyHtml,
   formatVietnameseInlineHtml,
@@ -18,7 +19,10 @@ const days = Array.from({ length: 31 }, (_, i) => i + 1);
 const months = Array.from({ length: 12 }, (_, i) => i + 1);
 
 const initialTitleHtml = formatVietnameseTitleHtml(DEFAULT_SURVEY_CONFIG.title);
-const initialSubtitleHtml = formatReadableCopyHtml(DEFAULT_SURVEY_CONFIG.subtitle, 'block');
+const initialSubtitleHtml = linkStoreAddressHtml(
+  formatReadableCopyHtml(DEFAULT_SURVEY_CONFIG.subtitle, 'block'),
+  { place: 'survey' },
+);
 const initialGiftHtml = formatReadableCopyHtml(
   DEFAULT_SURVEY_CONFIG.giftHighlight ||
     '100% nhận Bộ 2 món quà bí mật 230.000đ\n+ đặc quyền ưu đãi tháng sinh nhật!',
@@ -429,7 +433,19 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           </div>
 
           <div class="rounded-xl border border-dashed border-amber-400/60 bg-paper px-3 py-2.5">
-            <p id="sv-counter-addr-label" class="text-[10.5px] text-muted">Đối&nbsp;chiếu nhanh tại 80&nbsp;Bà&nbsp;Triệu:</p>
+            <p id="sv-counter-addr-label" class="text-[10.5px] text-muted">
+              Đối&nbsp;chiếu nhanh tại{' '}
+              <a
+                href={SITE_CONFIG.mapsUrl}
+                data-maps-link
+                data-track-place="survey"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline decoration-current/45 underline-offset-2 transition-colors hover:text-accent"
+              >
+                80&nbsp;Bà&nbsp;Triệu
+              </a>:
+            </p>
             <p
               id="sv-pass-last4"
               class="mt-1 font-mono text-sm font-bold text-amber-400 sm:text-base"
@@ -463,6 +479,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         <a
           id="sv-maps-btn"
           href={SITE_CONFIG.mapsUrl}
+          data-maps-link
           data-track-place="survey"
           target="_blank"
           rel="noopener noreferrer"
@@ -612,6 +629,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 
 <script>
   import { getSurveyAttributionSource } from '../utils/attribution';
+  import { getLiveMapsUrl, linkStoreAddressHtml, normalizeMapsUrl } from '../utils/maps-link';
   import { trackSessionOnce } from '../utils/track';
   import {
     customerSafeMessage,
@@ -668,6 +686,13 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
 
     const webhook = dock.dataset.webhook || '';
     const cacheKey = dock.dataset.cacheKey || 'itsme-site-config-v6';
+    const defaultMapsUrl = normalizeMapsUrl(dock.dataset.mapsUrl);
+    function syncSurveyMapsLinks(rawUrl?: unknown) {
+      const href = rawUrl ? normalizeMapsUrl(rawUrl, defaultMapsUrl) : getLiveMapsUrl(defaultMapsUrl);
+      modal.querySelectorAll<HTMLAnchorElement>('[data-maps-link]').forEach((a) => {
+        a.href = href;
+      });
+    }
     let defaultCfg: any = {};
     try {
       defaultCfg = JSON.parse(dock.dataset.defaultConfig || '{}');
@@ -905,7 +930,12 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       if (floatingSub && cfg.floatingSub) floatingSub.textContent = cfg.floatingSub;
       if (campaignTagEl && cfg.campaignTag) campaignTagEl.textContent = cfg.campaignTag;
       if (modalTitle && cfg.title) modalTitle.innerHTML = formatVietnameseTitleHtml(cfg.title);
-      if (modalSub && cfg.subtitle) modalSub.innerHTML = formatReadableCopyHtml(cfg.subtitle, 'block');
+      if (modalSub && cfg.subtitle) {
+        modalSub.innerHTML = linkStoreAddressHtml(formatReadableCopyHtml(cfg.subtitle, 'block'), {
+          url: getLiveMapsUrl(defaultMapsUrl),
+          place: 'survey',
+        });
+      }
       if (giftHighlightEl && cfg.giftHighlight) {
         giftHighlightEl.innerHTML = formatReadableCopyHtml(cfg.giftHighlight, 'block');
       }
@@ -914,13 +944,15 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
       if (cfg.storeAddress) {
         const cleanAddr = String(cfg.storeAddress).trim();
         if (counterAddrLabelEl && cleanAddr) {
-          counterAddrLabelEl.innerHTML = formatVietnameseInlineHtml(`Đối chiếu nhanh tại ${cleanAddr}:`);
+          const mapsHref = escAttr(getLiveMapsUrl(defaultMapsUrl));
+          counterAddrLabelEl.innerHTML = `${formatVietnameseInlineHtml('Đối chiếu nhanh tại')} <a href="${mapsHref}" data-maps-link data-track-place="survey" target="_blank" rel="noopener noreferrer" class="underline decoration-current/45 underline-offset-2 transition-colors hover:text-accent">${formatVietnameseInlineHtml(cleanAddr)}</a>:`;
         }
         const mapsBtnEl = document.getElementById('sv-maps-btn');
         if (mapsBtnEl && cleanAddr) {
           mapsBtnEl.innerHTML = formatVietnameseInlineHtml(`📍 Chỉ đường tới ${cleanAddr}`);
         }
       }
+      syncSurveyMapsLinks();
 
       // Required field switches synced from Admin / Sheet 11!
       const reqPhone = cfg.requirePhone !== false;
@@ -1001,6 +1033,8 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         String(cfg.successBadgeText || defaultCfg.successBadgeText || DEFAULT_SURVEY_DISPLAY_COPY.successBadgeText).trim();
       successBadgeEl.textContent = info.duplicate ? dupBadge : okBadge;
 
+      const liveMapsUrl = getLiveMapsUrl(defaultMapsUrl);
+
       if (info.duplicate || info.returningCustomer) {
         returningPillEl.classList.remove('hidden');
         const ex = info.existing || {};
@@ -1008,9 +1042,12 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           const statusMsg = ex.claimed
             ? `Bạn đã nhận quà tặng chiến dịch này lúc ${ex.claimedAt || 'trước đó'}.`
             : `Khi ghé ${cfg.storeAddress || '80 Bà Triệu'}, bạn chỉ cần báo Số điện thoại, Họ tên hoặc Mã Khách Hàng để nhận quà tặng nhé!`;
-          returningPillEl.innerHTML = formatReadableCopyHtml(
-            `ITSME nhận diện SĐT/Email của bạn và duy trì nguyên Mã Khách Hàng ${info.customerCode || '--'} để chăm sóc lâu dài.\n${statusMsg}`,
-            'block',
+          returningPillEl.innerHTML = linkStoreAddressHtml(
+            formatReadableCopyHtml(
+              `ITSME nhận diện SĐT/Email của bạn và duy trì nguyên Mã Khách Hàng ${info.customerCode || '--'} để chăm sóc lâu dài.\n${statusMsg}`,
+              'block',
+            ),
+            { url: liveMapsUrl, place: 'survey' },
           );
         } else {
           returningPillEl.innerHTML = formatReadableCopyHtml(
@@ -1022,7 +1059,10 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         returningPillEl.classList.add('hidden');
       }
 
-      branchReplyEl.innerHTML = formatReadableCopyHtml(info.replyMessage || cfg.replyYes || '', 'block');
+      branchReplyEl.innerHTML = linkStoreAddressHtml(
+        formatReadableCopyHtml(info.replyMessage || cfg.replyYes || '', 'block'),
+        { url: liveMapsUrl, place: 'survey' },
+      );
       passCodeEl.textContent = info.customerCode || 'ITSME-KH';
       passLast4El.textContent = info.phoneLast4 && info.phoneLast4 !== '----'
         ? `Báo SĐT (...${info.phoneLast4}) hoặc Mã KH`
@@ -1051,11 +1091,15 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
           : '';
         if (renderedGiftNote && cfg.showGiftValidityNote !== false) {
           giftSavedBox.classList.remove('hidden');
-          giftSavedBox.innerHTML = formatReadableCopyHtml(renderedGiftNote, 'block');
+          giftSavedBox.innerHTML = linkStoreAddressHtml(
+            formatReadableCopyHtml(renderedGiftNote, 'block'),
+            { url: liveMapsUrl, place: 'survey' },
+          );
         } else {
           giftSavedBox.classList.add('hidden');
         }
       }
+      syncSurveyMapsLinks(liveMapsUrl);
 
       if (info.targetEmailMasked) {
         emailStatusEl.classList.remove('hidden');
@@ -1195,8 +1239,7 @@ const initialFooterHtml = formatVietnameseInlineHtml(DEFAULT_SURVEY_CONFIG.foote
         }
       }
       if (ev?.detail?.marketing?.contact?.mapsUrl) {
-        const mb = document.getElementById('sv-maps-btn') as HTMLAnchorElement | null;
-        if (mb) mb.href = ev.detail.marketing.contact.mapsUrl;
+        syncSurveyMapsLinks(ev.detail.marketing.contact.mapsUrl);
       }
     };
     document.addEventListener('keydown', onKeyDown);

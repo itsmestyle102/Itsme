@@ -500,7 +500,7 @@ export const SITE_CONFIG = {
   zaloUrl: STORE_ZALO_URL,
   addressVi: '80 Bà Triệu, TP. Huế',
   addressEn: '80 Ba Trieu, Hue City',
-  mapsUrl: 'https://maps.google.com/?q=80+Ba+Trieu+Hue+Vietnam',
+  mapsUrl: 'https://maps.app.goo.gl/pQS2yVY9ePmPjdoY7',
   openHours: '08:30 – 21:30 hàng ngày',
   edgeConfigUrl: 'https://img.itsme.style/config/site-config.json',
   googleSheetWebhookUrl:

@@ -20,6 +20,7 @@ import { getCategoryCounts } from '../data/styles';
 import { maskedClass } from '../utils/pw-field';
 import { withBase } from '../utils/url';
 import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
+import { linkStoreAddressHtml } from '../utils/maps-link';
 import '../styles/global.css';
 
 interface Props {
@@ -110,6 +111,7 @@ const siteGraphSchema = {
         addressRegion: 'Thừa Thiên Huế',
         addressCountry: 'VN',
       },
+      hasMap: SITE_CONFIG.mapsUrl,
       sameAs: [SITE_CONFIG.zaloUrl],
     },
     {
@@ -733,8 +735,28 @@ const siteGraphSchema = {
       class="relative z-20 hidden border-b border-accent/25 bg-accent/12 px-3 py-1 text-center text-xs text-ink md:block sm:px-6"
     >
       <div class="mx-auto flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pr-6">
-        <span data-ann-vi class="lang-vi font-normal">{DEFAULT_MARKETING_CONFIG.announcement.vi}</span>
-        <span data-ann-en class="lang-en font-normal">{DEFAULT_MARKETING_CONFIG.announcement.en}</span>
+        <span
+          data-ann-vi
+          class="lang-vi font-normal"
+          set:html={linkStoreAddressHtml(
+            DEFAULT_MARKETING_CONFIG.announcement.vi
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;'),
+            { place: 'header' },
+          )}
+        />
+        <span
+          data-ann-en
+          class="lang-en font-normal"
+          set:html={linkStoreAddressHtml(
+            DEFAULT_MARKETING_CONFIG.announcement.en
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;'),
+            { place: 'header' },
+          )}
+        />
         <span
           id="itsme-flash-countdown"
           class="hidden items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300"
@@ -787,14 +809,23 @@ const siteGraphSchema = {
         <!-- Right: Shop Info (xl+) + Wishlist + Animated Zalo + Messenger (auto) + VI/EN + Theme -->
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {!hideCategoryNav && (
-            <p class="hidden text-[11px] font-normal text-muted xl:block">
+            <a
+              href={SITE_CONFIG.mapsUrl}
+              data-maps-link
+              data-track-place="header"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Chỉ đường Google Maps tới ITSME — 80 Bà Triệu, TP. Huế"
+              class="hidden items-center gap-1 text-[11px] font-normal text-muted transition-colors hover:text-accent xl:inline-flex"
+            >
+              <span aria-hidden="true">📍</span>
               <span class="lang-vi">
-                <strong class="font-medium text-ink">{SITE_CONFIG.addressVi}</strong>
+                <strong class="font-medium text-ink underline decoration-rule/70 underline-offset-2 transition-colors hover:text-accent">{SITE_CONFIG.addressVi}</strong>
               </span>
               <span class="lang-en">
-                <strong class="font-medium text-ink">{SITE_CONFIG.addressEn}</strong>
+                <strong class="font-medium text-ink underline decoration-rule/70 underline-offset-2 transition-colors hover:text-accent">{SITE_CONFIG.addressEn}</strong>
               </span>
-            </p>
+            </a>
           )}
 
           <!-- Saved Favorites Quick Button -->
@@ -912,13 +943,37 @@ const siteGraphSchema = {
             <p>Chỉ cần chia sẻ ý tưởng — từ câu nói tâm đắc, nhân vật yêu thích đến bức ảnh kỷ&nbsp;niệm.</p>
             <p>Đội ngũ Itsme sẽ thiết kế miễn phí cho đến khi bạn thật sự ưng&nbsp;ý.</p>
             <p class="pt-1">Công nghệ in DTG trực tiếp lên vải cho hình in sắc nét, mềm mịn và bền&nbsp;màu.</p>
-            <p>Nhận in từ&nbsp;1&nbsp;chiếc đến đồng phục nhóm tại <strong class="font-medium text-ink">80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế</strong>.</p>
+            <p>
+              Nhận in từ&nbsp;1&nbsp;chiếc đến đồng phục nhóm tại{' '}
+              <a
+                href={SITE_CONFIG.mapsUrl}
+                data-maps-link
+                data-track-place="footer"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-medium text-ink underline decoration-rule underline-offset-2 transition-colors hover:text-accent"
+              >
+                80&nbsp;Bà&nbsp;Triệu, TP.&nbsp;Huế
+              </a>.
+            </p>
           </div>
           <div id="footer-story-en" class="lang-en copy-balance space-y-1.5 text-xs font-light leading-relaxed text-muted">
             <p>At Itsme, we believe the best shirt is one that truly expresses who&nbsp;you&nbsp;are.</p>
             <p>Share your idea — a quote, favorite character, or cherished photo — and we design it free until you love every&nbsp;detail.</p>
             <p class="pt-1">Direct-to-Garment (DTG) printing delivers sharp, soft, breathable prints from&nbsp;1&nbsp;tee to full group&nbsp;sets.</p>
-            <p>Visit our studio at <strong class="font-medium text-ink">80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City</strong>.</p>
+            <p>
+              Visit our studio at{' '}
+              <a
+                href={SITE_CONFIG.mapsUrl}
+                data-maps-link
+                data-track-place="footer"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-medium text-ink underline decoration-rule underline-offset-2 transition-colors hover:text-accent"
+              >
+                80&nbsp;Ba&nbsp;Trieu, Hue&nbsp;City
+              </a>.
+            </p>
           </div>
           <div class="mt-2.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 border-t border-rule/50 pt-2 text-[11px] text-muted">
             <a href={`mailto:${SITE_CONFIG.email}`} data-company-email-link class="font-medium text-ink/90 transition-colors hover:text-accent">
@@ -992,6 +1047,7 @@ const siteGraphSchema = {
           <a
             id="footer-maps-link"
             href={SITE_CONFIG.mapsUrl}
+            data-maps-link
             data-track-place="footer"
             target="_blank"
             rel="noopener noreferrer"
@@ -1416,6 +1472,7 @@ const siteGraphSchema = {
       import { PROVIDER_LABELS, resolveInitialImage, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
+      import { linkStoreAddressHtml, normalizeMapsUrl } from '../utils/maps-link';
       import { initPageCache } from '../utils/page-cache';
       import { trackSessionOnce } from '../utils/track';
       import { withKolTag } from '../utils/zalo-message';
@@ -2579,6 +2636,10 @@ const siteGraphSchema = {
       function applyMarketingToLayout(marketing: any) {
         if (!marketing) return;
 
+        const liveMapsUrl = normalizeMapsUrl(marketing.contact?.mapsUrl);
+        const escAnn = (s: string) =>
+          String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
         // 1. Top Announcement Bar (Desktop md+ only; F5 always restores if enabled in Admin/Sheet; hidden when KolWelcomeBar owns the slot)
         const annBar = document.getElementById('itsme-announcement-bar');
         if (annBar && marketing.announcement) {
@@ -2595,8 +2656,18 @@ const siteGraphSchema = {
           const ctaVi = annBar.querySelector('[data-ann-cta-vi]');
           const ctaEn = annBar.querySelector('[data-ann-cta-en]');
           const ctaLink = document.getElementById('itsme-announcement-cta') as HTMLAnchorElement | null;
-          if (vi && marketing.announcement.vi) vi.textContent = marketing.announcement.vi;
-          if (en && marketing.announcement.en) en.textContent = marketing.announcement.en;
+          if (vi && marketing.announcement.vi) {
+            vi.innerHTML = linkStoreAddressHtml(escAnn(marketing.announcement.vi), {
+              url: liveMapsUrl,
+              place: 'header',
+            });
+          }
+          if (en && marketing.announcement.en) {
+            en.innerHTML = linkStoreAddressHtml(escAnn(marketing.announcement.en), {
+              url: liveMapsUrl,
+              place: 'header',
+            });
+          }
           if (ctaVi && marketing.announcement.ctaVi) ctaVi.textContent = marketing.announcement.ctaVi;
           if (ctaEn && marketing.announcement.ctaEn) ctaEn.textContent = marketing.announcement.ctaEn;
           if (ctaLink && marketing.announcement.ctaUrl) ctaLink.href = marketing.announcement.ctaUrl;
@@ -2629,10 +2700,9 @@ const siteGraphSchema = {
               msgLink.classList.remove('inline-flex');
             }
           }
-          const mapsLink = document.getElementById('footer-maps-link') as HTMLAnchorElement | null;
-          if (mapsLink && marketing.contact.mapsUrl) {
-            mapsLink.href = marketing.contact.mapsUrl;
-          }
+          document.querySelectorAll<HTMLAnchorElement>('[data-maps-link]').forEach((a) => {
+            a.href = liveMapsUrl;
+          });
           const hoursEl = document.getElementById('footer-open-hours');
           if (hoursEl && marketing.contact.openHours) {
             hoursEl.textContent = marketing.contact.openHours;
@@ -2789,8 +2859,14 @@ const siteGraphSchema = {
           document.querySelectorAll('[data-brand-slogan-en]').forEach((el) => applyCopy(el, sloganEnVal, renderBrandSlogan, el.parentElement));
           document.querySelectorAll('[data-header-tagline-vi]').forEach((el) => applyCopy(el, wc.headerTaglineVi, asText, el.parentElement));
           document.querySelectorAll('[data-header-tagline-en]').forEach((el) => applyCopy(el, wc.headerTaglineEn, asText, el.parentElement));
-          applyCopy(document.getElementById('footer-story-vi'), wc.footerStoryVi, asBlock);
-          applyCopy(document.getElementById('footer-story-en'), wc.footerStoryEn, asBlock);
+          const asFooterBlock = (el: Element, text: string) => {
+            el.innerHTML = linkStoreAddressHtml(formatReadableCopyHtml(text, 'block'), {
+              url: liveMapsUrl,
+              place: 'footer',
+            });
+          };
+          applyCopy(document.getElementById('footer-story-vi'), wc.footerStoryVi, asFooterBlock);
+          applyCopy(document.getElementById('footer-story-en'), wc.footerStoryEn, asFooterBlock);
           const promoCtaLink = document.getElementById('itsme-promo-toast-cta') as HTMLAnchorElement | null;
           if (promoCtaLink) {
             const customUrl = String(wc.promoToastCtaUrl || '').trim();

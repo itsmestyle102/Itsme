@@ -3,39 +3,39 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (3433 dòng, 156.5 KB)
+## `src/layouts/Layout.astro` (3509 dòng, 159.2 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
-- `138: <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>`
-- `139: <script is:inline>`
-- `145: <script is:inline>`
-- `215: <script is:inline>`
-- `370: <style is:inline>`
-- `374: <style is:global>`
-- `732: id="itsme-announcement-bar"`
-- `767: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
-- `896: <footer`
-- `897: id="itsme-site-footer"`
-- `1199: id="itsme-promo-toast"`
-- `1252: id="itsme-trust-ticker"`
-- `1319: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
-- `1396: <script>`
-- `3419: <script>`
-- `3427: <script>`
+- `140: <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-5QNN3HFS"></script>`
+- `141: <script is:inline>`
+- `147: <script is:inline>`
+- `217: <script is:inline>`
+- `372: <style is:inline>`
+- `376: <style is:global>`
+- `734: id="itsme-announcement-bar"`
+- `789: <header class="sticky top-0 z-30 border-b border-rule/80 bg-paper/88 backdrop-blur-md">`
+- `927: <footer`
+- `928: id="itsme-site-footer"`
+- `1255: id="itsme-promo-toast"`
+- `1308: id="itsme-trust-ticker"`
+- `1375: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
+- `1452: <script>`
+- `3495: <script>`
+- `3503: <script>`
 
 **Hàm JS/TS (42 hàm — `dòng:tênHàm`):**
-- `141:gtag` · `1327:sGet` · `1334:sSet` · `1340:isPrivateTrackPath` · `1359:trackSessionPageViewOnce` · `1366:trackAreaOnce`
-- `1596:getCatalogCache` · `1604:getCatalogLookup` · `1643:ensureCatalog` · `1679:normalizeCodeSimple` · `1683:getAdminHeartSession` · `1693:getLivePinnedList`
-- `1708:getLiveDemotedList` · `1723:updateLocalDemotedCache` · `1746:flushAdminDemotedBatch` · `1799:commitAdminDemotedList` · `1810:getLiveDesignMoves` · `1814:getLiveHiddenDesigns`
-- `1818:getLiveSaleTags` · `1822:updateLocalSaleTagsCache` · `1848:updateLocalDesignDisplayCache` · `1892:flushAdminDesignDisplayBatch` · `2013:commitAdminDesignMove` · `2049:getLivePinnedSet`
-- `2053:setPinSyncBanner` · `2060:updateLocalPinnedCache` · `2078:flushAdminPinnedBatch` · `2143:commitAdminPinnedList` · `2172:updateAdminCdnPill` · `2213:syncFloatingBottomLeftStack`
-- `2260:renderPromoToastVisibility` · `2275:renderTrustTicker` · `2324:startTrustTickerLoop` · `2339:getWishlist` · `2348:saveWishlist` · `2352:showToast`
-- `2365:updateLangPills` · `2374:applyLang` · `2382:syncWishlistUI` · `2579:applyMarketingToLayout` · `2827:bindCardButtons` · `2956:setupLayoutControls`
+- `143:gtag` · `1383:sGet` · `1390:sSet` · `1396:isPrivateTrackPath` · `1415:trackSessionPageViewOnce` · `1422:trackAreaOnce`
+- `1653:getCatalogCache` · `1661:getCatalogLookup` · `1700:ensureCatalog` · `1736:normalizeCodeSimple` · `1740:getAdminHeartSession` · `1750:getLivePinnedList`
+- `1765:getLiveDemotedList` · `1780:updateLocalDemotedCache` · `1803:flushAdminDemotedBatch` · `1856:commitAdminDemotedList` · `1867:getLiveDesignMoves` · `1871:getLiveHiddenDesigns`
+- `1875:getLiveSaleTags` · `1879:updateLocalSaleTagsCache` · `1905:updateLocalDesignDisplayCache` · `1949:flushAdminDesignDisplayBatch` · `2070:commitAdminDesignMove` · `2106:getLivePinnedSet`
+- `2110:setPinSyncBanner` · `2117:updateLocalPinnedCache` · `2135:flushAdminPinnedBatch` · `2200:commitAdminPinnedList` · `2229:updateAdminCdnPill` · `2270:syncFloatingBottomLeftStack`
+- `2317:renderPromoToastVisibility` · `2332:renderTrustTicker` · `2381:startTrustTickerLoop` · `2396:getWishlist` · `2405:saveWishlist` · `2409:showToast`
+- `2422:updateLangPills` · `2431:applyLang` · `2439:syncWishlistUI` · `2636:applyMarketingToLayout` · `2903:bindCardButtons` · `3032:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (3):** `adminSaveDemoted`, `adminSavePinned`, `adminSetDesignDisplay`
 
-## `src/components/AdminDashboard.astro` (13747 dòng, 760.5 KB)
+## `src/components/AdminDashboard.astro` (13747 dòng, 760.6 KB)
 _Bảng điều khiển /admin & /admin1 (dùng chung 100%)_
 
 **Mốc khung HTML / Tab / Script:**
