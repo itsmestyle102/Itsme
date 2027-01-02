@@ -32,6 +32,7 @@ const pages = new Map<string, Entry>();
 const warmedScripts = new Set<string>();
 let designDetailsData: Record<string, any> | null = null;
 let heldThumb: { path: string; src: string } | null = null;
+let pickedPrint = '';
 let clearActiveHold: (() => void) | null = null;
 
 /** Same-origin customer page with its final address (the host redirects /a to /a/), null for anything else */
@@ -280,7 +281,9 @@ async function warmNext(): Promise<void> {
     return;
   }
   if (arrow) {
-    void warmPage(arrow.href);
+    await warmPage(arrow.href);
+    // A tap on a print opens the 3D design page
+    if (document.getElementById('p2d-grid')) void warmPage('/tu-thiet-ke/');
     return;
   }
   if (/^\/(image|xem|tu-thiet-ke)(\/|$)/.test(location.pathname)) {
@@ -445,30 +448,60 @@ export function holdDetailStage(): void {
   if (isReady()) onLoad();
 }
 
-/** Runs once #detail-main-img is there (or after maxMs), so nothing competes with it on a slow phone connection */
+/** Tapped print of "Kho hình in 2D": shown above the spinner of /tu-thiet-ke while its 3D garment is on the way */
+export function rememberPickedPrint(src: string): void {
+  pickedPrint = src;
+}
+
+function showPickedPrint(): void {
+  const src = pickedPrint;
+  pickedPrint = '';
+  if (!src || !new URLSearchParams(location.search).has('print')) return;
+  document.querySelectorAll('#cps-root :is(.cps-loading-only, .cps-stage-loading)').forEach((box) => {
+    const img = document.createElement('img');
+    img.className = 'cps-picked';
+    img.alt = '';
+    img.decoding = 'sync';
+    img.src = src;
+    box.prepend(img);
+  });
+}
+
+/** What the visitor came for: the shirt picture, or the 3D garment of /tu-thiet-ke */
+function mainOfPage(): HTMLElement | null {
+  return document.getElementById('detail-main-img') || document.getElementById('cps-root');
+}
+function isMainThere(main: HTMLElement): boolean {
+  return main instanceof HTMLImageElement ? main.complete && main.naturalWidth > 0 : main.dataset.stage !== 'loading';
+}
+
+/** Runs once the main picture is there (or after maxMs), so nothing competes with it on a slow phone connection */
 function afterMainPicture(run: () => void, maxMs = 6000): void {
-  const img = document.getElementById('detail-main-img') as HTMLImageElement | null;
+  const main = mainOfPage();
   let over = false;
   const go = () => {
-    if (over || (img && !(img.complete && img.naturalWidth > 0) && performance.now() < end)) return;
+    if (over || (main && !isMainThere(main) && performance.now() < end)) return;
     over = true;
     window.clearTimeout(timer);
-    img?.removeEventListener('load', go);
+    main?.removeEventListener('load', go);
+    stage?.disconnect();
     run();
   };
   const end = performance.now() + maxMs - 50;
   const timer = window.setTimeout(go, maxMs);
-  img?.addEventListener('load', go);
+  const stage = main && !(main instanceof HTMLImageElement) ? new MutationObserver(go) : null;
+  stage?.observe(main!, { attributes: true, attributeFilter: ['data-stage'] });
+  main?.addEventListener('load', go);
   go();
 }
 
-const openPages = new WeakSet<HTMLImageElement>();
-let waiting: { main: HTMLImageElement; items: [HTMLImageElement, (late: boolean) => void][] } | null = null;
+const openPages = new WeakSet<HTMLElement>();
+let waiting: { main: HTMLElement; items: [HTMLImageElement, (late: boolean) => void][] } | null = null;
 
 /** Small pictures around a shirt (suggested prints) start when the shirt itself is visible; elsewhere they start at once */
 export function startAfterMainPicture(img: HTMLImageElement, start: (late: boolean) => void): void {
-  const main = document.getElementById('detail-main-img') as HTMLImageElement | null;
-  if (!main || openPages.has(main) || (main.complete && main.naturalWidth > 0)) {
+  const main = mainOfPage();
+  if (!main || openPages.has(main) || isMainThere(main)) {
     start(false);
     return;
   }
@@ -585,6 +618,7 @@ export function initPageCache(): void {
   document.addEventListener('astro:after-swap', () => {
     showBar(false);
     holdDetailStage();
+    showPickedPrint();
   });
   document.addEventListener('astro:page-load', () => {
     showBar(false);

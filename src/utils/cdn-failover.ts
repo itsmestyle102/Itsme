@@ -30,6 +30,9 @@ const CDN_STALL_CHECK_MS = 2_500;
  * NEVER use 2-3s: slow 4G connections can take 5-8s for a first load.
  */
 export const CDN_STALL_TIMEOUT_MS = 12_000;
+/** A picture still on its way over a weak connection is left alone this long before another copy is tried. */
+const SLOW_NETWORK_MAX_MS = 45_000;
+const SLOW_NETWORK_RECHECK_MS = 4_000;
 
 /** How long a dead platform is skipped before it is checked again. */
 const OUTAGE_MS = 120_000;
@@ -323,6 +326,8 @@ interface ImgState {
 }
 
 const states = new WeakMap<HTMLImageElement, ImgState>();
+/** When a picture last arrived from each platform: pictures still coming in mean a weak connection, not a fault. */
+const lastArrival = new Map<string, number>();
 const waitingImages = new Set<HTMLImageElement>();
 const pendingStallCallbacks = new WeakMap<Element, () => void>();
 let viewportObserver: IntersectionObserver | null = null;
@@ -385,6 +390,7 @@ function watch(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
     if (!isCurrent()) return;
     clearTimer(state);
     state.retries = 0;
+    lastArrival.set(cand.provider, Date.now());
     setPending(img, false);
     // A picture came through from a platform we believed dead: check whether the outage is over.
     if (isDown(cand.provider)) void verifyPlatform(cand.provider);
@@ -407,17 +413,21 @@ function watch(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
       // A dead platform moves this picture on by itself (see markDown).
       await verifyPlatform(cand.provider);
       if (!stillWaiting()) return;
-      state.timer = window.setTimeout(
-        () => {
-          if (!stillWaiting()) return;
-          // Alive but very slow: try another copy. The last source is never interrupted.
-          if (state.candidates.some((c) => c !== cand && !state.failed.has(c.url))) {
-            state.failed.add(cand.url);
-            advance(img, state);
-          }
-        },
-        Math.max(0, CDN_STALL_TIMEOUT_MS - (Date.now() - startedAt)),
-      );
+      const giveUp = () => {
+        if (!stillWaiting()) return;
+        // Starting a second (often much bigger) copy on a crowded weak connection only makes every picture later.
+        const moving = img.naturalWidth > 0 || Date.now() - (lastArrival.get(cand.provider) || 0) < SLOW_NETWORK_RECHECK_MS + 1_000;
+        if (moving && !isDown(cand.provider) && Date.now() - startedAt < SLOW_NETWORK_MAX_MS) {
+          state.timer = window.setTimeout(giveUp, SLOW_NETWORK_RECHECK_MS);
+          return;
+        }
+        // Alive but very slow: try another copy. The last source is never interrupted.
+        if (state.candidates.some((c) => c !== cand && !state.failed.has(c.url))) {
+          state.failed.add(cand.url);
+          advance(img, state);
+        }
+      };
+      state.timer = window.setTimeout(giveUp, Math.max(0, CDN_STALL_TIMEOUT_MS - (Date.now() - startedAt)));
     }, CDN_STALL_CHECK_MS);
   });
 }

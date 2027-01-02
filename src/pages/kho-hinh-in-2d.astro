@@ -582,8 +582,9 @@ const pickSelect =
   import printsData from '../data/prints.json';
   import { findStyleMeta, getStyleSlug, STYLE_GROUPS } from '../data/styles';
   import type { PrintGraphicItem } from '../types';
-  import { applyMultiCdnToContainer } from '../utils/cdn-failover';
+  import { applyMultiCdnToContainer, attachSafeCdnFailover } from '../utils/cdn-failover';
   import { applyMoves, hiddenSetOf, isHidden, sanitizeDesignMoves } from '../utils/design-display';
+  import { rememberPickedPrint } from '../utils/page-cache';
   import { printDoc } from '../utils/print-doc';
   import {
     bilingualHtml,
@@ -805,7 +806,11 @@ const pickSelect =
       pinnedSet = new Set(pinRankMap.keys());
       demotedSet = new Set(demoteRankMap.keys());
 
-      const allEntries = mergePrintsWithLiveOverrides(printsData as PrintGraphicItem[], cfg, { live: displaySource })
+      const allEntries = mergePrintsWithLiveOverrides(
+        printsData as PrintGraphicItem[],
+        hasLive ? cfg : { ...cfg, printOverrides: buildDisplay?.printOverrides || cfg.printOverrides },
+        { live: displaySource },
+      )
         .filter((p) => {
           if (!(p.r2Key || p.src || p.driveId)) return false;
           const code = normalizePrintCode(p.code) || p.code;
@@ -910,6 +915,7 @@ const pickSelect =
       img.width = 720;
       img.height = 720;
       img.loading = index < 10 ? 'eager' : 'lazy';
+      if (index < 4) img.fetchPriority = 'high'; // the first phone screen
       img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
       if (oldImg) oldImg.replaceWith(img);
       else picBox?.prepend(img);
@@ -930,6 +936,42 @@ const pickSelect =
         });
       }
       decorateSale(card, normalizePrintCode(print.code) || print.code);
+    }
+
+    // Phones: the pictures on the first screen come first, the ones below wait for them (or for the first scroll)
+    const FIRST_SCREEN = 8;
+    let firstOver = !window.matchMedia('(max-width: 639px)').matches;
+    let firstLeft = FIRST_SCREEN;
+    let below: [HTMLImageElement, string][] = [];
+    function endFirstScreen() {
+      if (firstOver) return;
+      firstOver = true;
+      window.removeEventListener('scroll', endFirstScreen);
+      for (const [img, src] of below) {
+        img.removeAttribute('data-cdn-wait');
+        if (!img.isConnected) continue;
+        img.src = src;
+        attachSafeCdnFailover(img, storage());
+      }
+      below = [];
+    }
+    function queueTilePicture(img: HTMLImageElement, index: number) {
+      if (firstOver) return;
+      if (index < FIRST_SCREEN) {
+        const one = () => {
+          firstLeft -= 1;
+          if (firstLeft <= 0) endFirstScreen();
+        };
+        img.addEventListener('load', one, { once: true });
+        return;
+      }
+      if (!below.length) {
+        window.setTimeout(endFirstScreen, 8000);
+        window.addEventListener('scroll', endFirstScreen, { passive: true, once: true });
+      }
+      below.push([img, img.src]);
+      img.setAttribute('data-cdn-wait', ''); // read by attachSafeCdnFailover and global.css
+      img.removeAttribute('src');
     }
 
     /** Same look as the cards of the home page */
@@ -966,7 +1008,9 @@ const pickSelect =
       img.width = 720;
       img.height = 720;
       img.loading = index < 10 ? 'eager' : 'lazy';
+      if (index < 4) img.fetchPriority = 'high'; // the first phone screen
       img.className = 'product-cutout-img h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105';
+      queueTilePicture(img, index);
       card.querySelector('[data-pic]')!.prepend(img);
       decorateCardForAdmin(card);
       decorateSale(card, code);
@@ -987,6 +1031,7 @@ const pickSelect =
           window.open(href, '_blank', 'noopener');
           return;
         }
+        rememberPickedPrint(shownTile(latest.print.code));
         void navigate(href);
       });
       card.querySelector<HTMLButtonElement>('[data-p2d-zoom]')!.addEventListener('click', (ev) => {
@@ -1532,12 +1577,34 @@ const pickSelect =
       all('[data-p2d-step]').forEach((b) => b.classList.toggle('hidden', at === -1 || !found[at + Number(b.dataset.p2dStep)]));
     }
 
+    /** Address of the small picture already on screen for this print, '' when there is none */
+    function shownTile(printCode: string): string {
+      const code = normalizePrintCode(printCode) || printCode;
+      const img = grid.querySelector<HTMLImageElement>(`[data-p2d-code="${CSS.escape(code)}"] [data-pic] img`);
+      return img && img.complete && img.naturalWidth > 0 ? img.currentSrc || img.src : '';
+    }
+
     function renderViewerEntry(entry: Entry) {
       const { print } = entry;
       $('p2d-v-code').textContent = !print.title || print.title === print.code ? print.code : `${print.code} – ${print.title}`;
       $('p2d-v-styles').innerHTML = stylesHtml(print.categories);
       const box = $('p2d-v-picture');
-      box.replaceChildren(picture(print, 1200));
+      const big = picture(print, 1200);
+      big.fetchPriority = 'high';
+      box.replaceChildren(big);
+      // The small picture stays until the big one can be painted, so the viewer is never empty
+      const small = shownTile(print.code);
+      if (small) {
+        box.style.background = `url("${small}") center / contain no-repeat`;
+        big.style.opacity = '0';
+        const show = () => {
+          big.style.opacity = '';
+          if (big.isConnected) box.style.background = '';
+        };
+        big.addEventListener('load', () => big.decode().then(show, show), { once: true });
+      } else {
+        box.style.background = '';
+      }
       applyMultiCdnToContainer(box, storage());
 
       const try3d = $<HTMLAnchorElement>('p2d-v-3d');

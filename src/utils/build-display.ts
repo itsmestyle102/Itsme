@@ -17,6 +17,8 @@ export interface BuildDisplayConfig {
   /** The print studio card is switched on in /admin: its place is kept from the first paint, so the grid does not jump */
   studioCard: boolean;
   studioCardOnCategories: boolean;
+  /** Prints replaced in /admin: known from the first paint, so phones do not download the old picture first */
+  printOverrides: Record<string, Record<string, unknown>>;
 }
 
 export interface OrderedDisplayItem<T> {
@@ -34,7 +36,24 @@ const emptyBuildDisplay = (): BuildDisplayConfig => ({
   hiddenDesigns: [],
   studioCard: false,
   studioCardOnCategories: false,
+  printOverrides: {},
 });
+
+const OVERRIDE_FIELDS = ['title', 'categories', 'parentCode', 'src', 'r2Key', 'driveId', 'uploadedAt', 'hidden'];
+
+/** Same content as the live list, without the empty fields */
+function compactOverrides(raw: unknown): Record<string, Record<string, unknown>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [key, meta] of Object.entries(raw as Record<string, Record<string, unknown> | null>)) {
+    if (!meta || typeof meta !== 'object') continue;
+    const code = String(meta.code || key);
+    out[code] = Object.fromEntries(
+      OVERRIDE_FIELDS.filter((f) => (Array.isArray(meta[f]) ? (meta[f] as unknown[]).length : meta[f])).map((f) => [f, meta[f]]),
+    );
+  }
+  return out;
+}
 
 const toStringArray = (raw: unknown): string[] =>
   Array.isArray(raw) ? raw.map((v) => String(v ?? '').trim()).filter(Boolean) : [];
@@ -70,6 +89,7 @@ export function getBuildDisplay(): Promise<BuildDisplayConfig> {
         hiddenDesigns: sanitizeHiddenDesigns(data.hiddenDesigns),
         studioCard: studio?.galleryCardEnabled === true,
         studioCardOnCategories: studio?.showCardOnCategoryPages === true,
+        printOverrides: compactOverrides(studio?.printOverrides),
       };
     } catch {
       return emptyBuildDisplay();
