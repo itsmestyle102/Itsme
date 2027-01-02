@@ -6,8 +6,9 @@ import { findStyleMeta, getStyleSlug } from '../data/styles';
 import { isFreeCode, type FreePrintItem } from '../data/free-library';
 import type { BrushOp } from './bg-brush-editor';
 import type { BgRemovalSession, SolidBgReason } from './bg-removal';
-import { applyMultiCdnToContainer } from './cdn-failover';
+import { applyMultiCdnToContainer, attachSafeCdnFailover } from './cdn-failover';
 import { bindSliderDoubleClickReset } from './dblclick-reset';
+import { startAfterMainPicture } from './page-cache';
 import { bilingualHtml, buildDownloadFileName, loadPrintImage } from './print-studio';
 import { fetchFreeHdUrl, isValidFreeHdExt } from './print-hd';
 import { printDoc } from './print-doc';
@@ -1129,7 +1130,10 @@ export function mountPrintLibrary(options: {
     img.dataset.driveId = p.driveId || '';
     img.dataset.r2Key = p.r2Key || '';
     if (thumbKey) img.dataset.thumbKey = thumbKey;
-    if (first) img.src = first.url;
+    startAfterMainPicture(img, (late) => {
+      if (first) img.src = first.url;
+      if (late) attachSafeCdnFailover(img, storage());
+    });
     const cleanTitle = (p.title || '').trim();
     const caption = free ? cleanTitle || p.code : p.code;
     const tooltip = free && cleanTitle ? `${cleanTitle} · ${p.code}` : p.code;

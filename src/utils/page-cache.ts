@@ -1,24 +1,38 @@
+import { normalizeDesignCode } from './url';
+
 /**
  * Keeps customer pages in memory so that going from one to another does not wait for the network.
- * - the page behind the side arrow (or the gallery, on a product page) is fetched while the visitor looks around
- * - any other link is fetched at the first touch / mouse over; the tap then joins that same request
+ * - the /xem shell + design table (on a gallery) and the page behind the side arrow are fetched while the visitor looks around
+ * - any other link is fetched at the first touch / mouse over; a tap upgrades a slow background request to high priority
  * - a thin bar at the top shows that the tap was noticed when the page is not there yet
  * All customer pages are static files: the query string only matters to the scripts, never to the HTML.
  */
 const TTL_MS = 10 * 60_000;
 const MAX_PAGES = 8;
-/** A product page nobody opened since the last publish can be stuck at the host for 10-40 s: then /xem shows the shirt */
-const STUCK_MS = 1500;
+/** When /xem and the design table are already in memory, wait briefly for the shirt's own page before using /xem */
+const READY_XEM_WAIT_MS = 250;
+const COLD_EARLY_START_MS = 300;
+const COLD_XEM_WAIT_MS = 900;
+const WARM_LOAD_MAX_WAIT_MS = 4000;
+const HOLD_MAX_MS = 15_000;
 const LAST_GALLERY_URL_KEY = 'itsme-last-gallery-url-v1';
 const PRIVATE_PATH = /^\/(admin|ql|kol|go|r|api|lich-lam-viec)([\d/.]|$)/i;
+const SHIRT_PAGE_PATH = /^\/image\/([^/]+)\/$/i;
 
 interface Entry {
   at: number;
+  background: boolean;
+  done: boolean;
+  value: string | null;
   html: Promise<string | null>;
+  promote?: (second: Promise<string | null>) => void;
 }
 
 const pages = new Map<string, Entry>();
 const warmedScripts = new Set<string>();
+let designDetailsData: Record<string, any> | null = null;
+let heldThumb: { path: string; src: string } | null = null;
+let clearActiveHold: (() => void) | null = null;
 
 /** Same-origin customer page with its final address (the host redirects /a to /a/), null for anything else */
 function customerPage(raw: string | URL | null | undefined): URL | null {
@@ -35,51 +49,174 @@ function customerPage(raw: string | URL | null | undefined): URL | null {
   return url;
 }
 
+function shirtTargetKey(raw: string | URL | null | undefined): string {
+  const url = customerPage(raw);
+  if (!url) return '';
+  if (SHIRT_PAGE_PATH.test(url.pathname)) return url.pathname.toLowerCase();
+  if (url.pathname.toLowerCase() === '/xem/') {
+    const code = normalizeDesignCode(url.searchParams.get('code') || '');
+    return code ? `/xem/?code=${code}` : '';
+  }
+  return '';
+}
+
+function fetchHtml(path: string, priority: 'low' | 'high'): Promise<string | null> {
+  return fetch(path, { priority } as RequestInit)
+    .then((res) => (res.ok && /text\/html/i.test(res.headers.get('content-type') || '') ? res.text() : null))
+    .catch(() => null);
+}
+
+/** Resolves with the first non-empty HTML; if one request fails, waits for the other */
+function firstGood(a: Promise<string | null>, b: Promise<string | null>): Promise<string | null> {
+  return new Promise((resolve) => {
+    let pending = 2;
+    let settled = false;
+    const onOne = (html: string | null) => {
+      if (settled) return;
+      if (html) {
+        settled = true;
+        resolve(html);
+        return;
+      }
+      pending -= 1;
+      if (pending === 0) resolve(null);
+    };
+    void a.then(onOne);
+    void b.then(onOne);
+  });
+}
+
+function cachedHtml(pathname: string): string | null {
+  const known = pages.get(pathname);
+  if (!known || !known.done || Date.now() - known.at >= TTL_MS) return null;
+  return known.value;
+}
+
 function loadPage(url: URL, background = false): Promise<string | null> {
   const key = url.pathname;
   const known = pages.get(key);
-  if (known && Date.now() - known.at < TTL_MS) return known.html;
+  if (known && Date.now() - known.at < TTL_MS) {
+    // A tap while a low-priority background fetch is still queued sends one high-priority request and races both
+    if (!background && known.background && !known.done) {
+      known.background = false;
+      known.promote?.(fetchHtml(key, 'high'));
+    }
+    return known.html;
+  }
+
+  const first = fetchHtml(key, background ? 'low' : 'high');
+  let promote: ((second: Promise<string | null>) => void) | undefined;
   const entry: Entry = {
     at: Date.now(),
-    html: fetch(key, { priority: background ? 'low' : 'high' } as RequestInit)
-      .then((res) => (res.ok && /text\/html/i.test(res.headers.get('content-type') || '') ? res.text() : null))
-      .catch(() => null)
-      .then((html) => {
-        if (!html && pages.get(key) === entry) pages.delete(key);
-        return html;
-      }),
+    background,
+    done: false,
+    value: null,
+    html: Promise.resolve(null),
   };
+  entry.html = new Promise<string | null>((resolve) => {
+    let pending = 1;
+    const onResult = (res: string | null) => {
+      if (entry.done) return;
+      if (res) {
+        entry.done = true;
+        entry.value = res;
+        resolve(res);
+        return;
+      }
+      pending -= 1;
+      if (pending === 0) {
+        entry.done = true;
+        entry.value = null;
+        if (pages.get(key) === entry) pages.delete(key);
+        resolve(null);
+      }
+    };
+    promote = (second) => {
+      if (entry.done) return;
+      pending += 1;
+      void second.then(onResult);
+    };
+    void first.then(onResult);
+  });
+  entry.promote = promote;
+
   pages.delete(key);
   pages.set(key, entry);
   if (pages.size > MAX_PAGES) pages.delete(pages.keys().next().value!);
   return entry.html;
 }
 
+/** Synchronous peek when the design table has already been downloaded */
+export function peekDesignDetails(): Record<string, any> | null {
+  return designDetailsData;
+}
+
 /** All shirts of the gallery, read by /xem too (one download per visit) */
 export function loadDesignDetails(): Promise<Record<string, any> | null> {
+  if (designDetailsData) return Promise.resolve(designDetailsData);
   const w = window as any;
   w.__ITSME_DESIGN_DETAILS__ ||= fetch('/design-details.json')
     .then((res) => (res.ok ? res.json() : null))
     .catch(() => null)
     .then((all) => {
-      if (!all) w.__ITSME_DESIGN_DETAILS__ = null;
-      return all;
+      if (all && typeof all === 'object') designDetailsData = all;
+      else w.__ITSME_DESIGN_DETAILS__ = null;
+      return designDetailsData;
     });
   return w.__ITSME_DESIGN_DETAILS__;
 }
 
-async function pageOrShared(to: URL, mayReplace: boolean): Promise<{ to: URL; html: string | null }> {
-  const own = loadPage(to).then((html) => ({ to, html }));
-  const id = to.pathname.match(/^\/image\/(itsme-[\w-]+)\/$/i)?.[1];
-  if (!id || !mayReplace) return own;
-  const early = window.setTimeout(() => void loadDesignDetails(), STUCK_MS / 3);
-  const first = await Promise.race([own, new Promise<null>((done) => setTimeout(() => done(null), STUCK_MS))]);
-  if (first) {
-    window.clearTimeout(early);
-    return first;
+/** In-flight or cached HTML of a shirt's own static page, kept alive so /xem can append #detail-related */
+export function ownPageHtml(pathname = location.pathname): Promise<string | null> {
+  const url = customerPage(pathname);
+  if (!url || !SHIRT_PAGE_PATH.test(url.pathname)) return Promise.resolve(null);
+  return pages.get(url.pathname)?.html || loadPage(url, true);
+}
+
+async function pageOrShared(to: URL): Promise<string | null> {
+  const readyOwn = cachedHtml(to.pathname);
+  if (readyOwn) return readyOwn;
+
+  const own = loadPage(to);
+  const rawId = to.pathname.match(SHIRT_PAGE_PATH)?.[1];
+  if (!rawId) return own;
+
+  let decodedId = rawId;
+  try {
+    decodedId = decodeURIComponent(rawId);
+  } catch {}
+  const code = normalizeDesignCode(decodedId);
+  const xemUrl = new URL('/xem/', location.href);
+  const readyXem = cachedHtml('/xem/');
+  const hasInTable = Boolean(designDetailsData && (designDetailsData[code] || designDetailsData[decodedId.toUpperCase()]));
+
+  if (readyXem && hasInTable) {
+    const fast = await Promise.race([
+      own,
+      new Promise<null>((done) => window.setTimeout(() => done(null), READY_XEM_WAIT_MS)),
+    ]);
+    if (fast) return fast;
+    const xemEntry = pages.get('/xem/');
+    if (xemEntry) {
+      pages.delete('/xem/');
+      pages.set('/xem/', xemEntry);
+    }
+    return readyXem;
   }
-  const shared = new URL(`/xem/?code=${encodeURIComponent(id.toUpperCase())}`, location.href);
-  return Promise.race([own, loadPage(shared).then((html) => (html ? { to: shared, html } : own))]);
+
+  const early = window.setTimeout(() => {
+    void loadDesignDetails();
+    void loadPage(xemUrl);
+  }, COLD_EARLY_START_MS);
+  const first = await Promise.race([
+    own,
+    new Promise<null>((done) => window.setTimeout(() => done(null), COLD_XEM_WAIT_MS)),
+  ]);
+  window.clearTimeout(early);
+  if (first) return first;
+
+  void loadDesignDetails();
+  return firstGood(own, loadPage(xemUrl));
 }
 
 /** The styles must be there before the new page is shown, as the router itself does it */
@@ -122,10 +259,10 @@ async function warmPage(raw: string | null | undefined): Promise<void> {
   const html = await loadPage(url, true);
   if (!html) return;
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  void loadStyles(doc);
-  doc.querySelectorAll('script[type="module"][src]').forEach((el) => {
-    void warmScript(new URL(el.getAttribute('src') || '', location.href).href);
-  });
+  const scripts = Array.from(doc.querySelectorAll('script[type="module"][src]'), (el) =>
+    warmScript(new URL(el.getAttribute('src') || '', location.href).href),
+  );
+  await Promise.all([loadStyles(doc), ...scripts]);
 }
 
 function saveData(): boolean {
@@ -133,13 +270,20 @@ function saveData(): boolean {
   return Boolean(net?.saveData || /2g/.test(net?.effectiveType || ''));
 }
 
-/** Where a visitor most likely goes next: the other gallery, or back to the gallery from a product page */
-function warmNext(): void {
+/** Where a visitor most likely goes next: a shirt (/xem + table first), the other gallery, or back to the gallery */
+async function warmNext(): Promise<void> {
   if (saveData()) return;
   const arrow = document.querySelector<HTMLAnchorElement>('#itsme-side-arrow');
-  if (arrow) void warmPage(arrow.href);
-  if (document.getElementById('gallery-grid')) void warmPage('/xem/'); // its scripts are those of every product page
-  if (!arrow && /^\/(image|xem|tu-thiet-ke)(\/|$)/.test(location.pathname)) {
+  if (document.getElementById('gallery-grid')) {
+    await Promise.all([warmPage('/xem/'), loadDesignDetails()]);
+    if (arrow) void warmPage(arrow.href);
+    return;
+  }
+  if (arrow) {
+    void warmPage(arrow.href);
+    return;
+  }
+  if (/^\/(image|xem|tu-thiet-ke)(\/|$)/.test(location.pathname)) {
     let last = '';
     try {
       last = sessionStorage.getItem(LAST_GALLERY_URL_KEY) || '';
@@ -149,16 +293,39 @@ function warmNext(): void {
 }
 
 let warmTimer = 0;
+let warmLoadCleanup: (() => void) | null = null;
 function scheduleWarm(): void {
   window.clearTimeout(warmTimer);
-  const later = () => {
+  warmLoadCleanup?.();
+  warmLoadCleanup = null;
+  if (saveData()) return;
+
+  let scheduled = false;
+  const later = (delayMs: number) => {
+    if (scheduled) return;
+    scheduled = true;
+    warmLoadCleanup?.();
+    warmLoadCleanup = null;
     warmTimer = window.setTimeout(() => {
-      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warmNext, { timeout: 3000 });
-      else warmNext();
-    }, 1200);
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(() => void warmNext(), { timeout: 3000 });
+      } else {
+        void warmNext();
+      }
+    }, delayMs);
   };
-  if (document.readyState === 'complete') later();
-  else window.addEventListener('load', later, { once: true });
+
+  if (document.readyState === 'complete') {
+    later(1200);
+    return;
+  }
+  const onLoad = () => later(1200);
+  const maxWait = window.setTimeout(() => later(0), WARM_LOAD_MAX_WAIT_MS);
+  window.addEventListener('load', onLoad, { once: true });
+  warmLoadCleanup = () => {
+    window.clearTimeout(maxWait);
+    window.removeEventListener('load', onLoad);
+  };
 }
 
 let barTimer = 0;
@@ -183,6 +350,164 @@ function linkOf(ev: Event): HTMLAnchorElement | null {
   return a;
 }
 
+function rememberShirtThumb(ev: Event): void {
+  const a = linkOf(ev);
+  if (!a) return;
+  const path = shirtTargetKey(a.href);
+  if (!path) {
+    if (ev.type === 'click') heldThumb = null;
+    return;
+  }
+  const img =
+    a.querySelector('img') || a.closest('[data-gallery-item], [data-related-code]')?.querySelector('img') || null;
+  const rawSrc = img && img.complete && img.naturalWidth > 0 ? img.currentSrc || img.src : '';
+  const src = rawSrc && !rawSrc.startsWith('data:') ? rawSrc : '';
+  heldThumb = { path, src };
+}
+
+/** Keeps .detail-stage height steady and overlays the tapped card picture (or a soft spinner) until #detail-main-img loads */
+export function holdDetailStage(): void {
+  const stage = document.querySelector<HTMLElement>('.detail-stage');
+  const mainImg = document.getElementById('detail-main-img') as HTMLImageElement | null;
+  if (!stage || !mainImg || stage.closest('.hidden')) return;
+
+  const isReady = () => Boolean(mainImg.getAttribute('src')) && mainImg.complete && mainImg.naturalWidth > 0;
+  if (isReady()) {
+    clearActiveHold?.();
+    stage.querySelectorAll('.detail-hold').forEach((el) => el.remove());
+    delete stage.dataset.hold;
+    return;
+  }
+  if (stage.dataset.hold) return;
+
+  clearActiveHold?.();
+  const currentKey = shirtTargetKey(location.href);
+  const thumbSrc = heldThumb && currentKey && heldThumb.path === currentKey ? heldThumb.src : '';
+
+  let holdImg: HTMLImageElement | null = null;
+  if (thumbSrc) {
+    holdImg = document.createElement('img');
+    holdImg.className = 'detail-hold';
+    holdImg.alt = '';
+    holdImg.setAttribute('aria-hidden', 'true');
+    holdImg.src = thumbSrc;
+    stage.append(holdImg);
+    stage.dataset.hold = 'img';
+  } else {
+    stage.dataset.hold = 'spin';
+  }
+
+  const initialCode = mainImg.dataset.code || '';
+  const canvas = document.getElementById('detail-recolor-canvas');
+  let cleared = false;
+
+  const clear = () => {
+    if (cleared) return;
+    cleared = true;
+    if (clearActiveHold === clear) clearActiveHold = null;
+    window.clearTimeout(timer);
+    observer.disconnect();
+    mainImg.removeEventListener('load', onLoad);
+    window.removeEventListener('itsme:studio-source-updated', onSourceChange);
+    window.removeEventListener('itsme-swap-print-active', onPrintSwap);
+    document.removeEventListener('astro:before-swap', clear);
+    holdImg?.remove();
+    stage.querySelectorAll('.detail-hold').forEach((el) => el.remove());
+    delete stage.dataset.hold;
+  };
+
+  const onLoad = () => {
+    if (mainImg.naturalWidth > 0) clear();
+  };
+  const onSourceChange = (ev: Event) => {
+    const nextCode = (ev as CustomEvent)?.detail?.code;
+    if (nextCode && initialCode && nextCode !== initialCode) clear();
+  };
+  const onPrintSwap = (ev: Event) => {
+    if ((ev as CustomEvent)?.detail?.code) clear();
+  };
+  const observer = new MutationObserver(() => {
+    if (initialCode && (mainImg.dataset.code || '') !== initialCode) clear();
+    else if (canvas && !canvas.classList.contains('hidden')) clear();
+  });
+  observer.observe(mainImg, { attributes: true, attributeFilter: ['data-code'] });
+  if (canvas) observer.observe(canvas, { attributes: true, attributeFilter: ['class'] });
+
+  const timer = window.setTimeout(clear, HOLD_MAX_MS);
+  mainImg.addEventListener('load', onLoad);
+  window.addEventListener('itsme:studio-source-updated', onSourceChange);
+  window.addEventListener('itsme-swap-print-active', onPrintSwap);
+  document.addEventListener('astro:before-swap', clear, { once: true });
+  clearActiveHold = clear;
+
+  if (isReady()) clear();
+}
+
+/** Runs once #detail-main-img is there (or after maxMs), so nothing competes with it on a slow phone connection */
+function afterMainPicture(run: () => void, maxMs = 6000): void {
+  const img = document.getElementById('detail-main-img') as HTMLImageElement | null;
+  let over = false;
+  const go = () => {
+    if (over || (img && !(img.complete && img.naturalWidth > 0) && performance.now() < end)) return;
+    over = true;
+    window.clearTimeout(timer);
+    img?.removeEventListener('load', go);
+    run();
+  };
+  const end = performance.now() + maxMs - 50;
+  const timer = window.setTimeout(go, maxMs);
+  img?.addEventListener('load', go);
+  go();
+}
+
+const openPages = new WeakSet<HTMLImageElement>();
+let waiting: { main: HTMLImageElement; items: [HTMLImageElement, (late: boolean) => void][] } | null = null;
+
+/** Small pictures around a shirt (suggested prints) start when the shirt itself is visible; elsewhere they start at once */
+export function startAfterMainPicture(img: HTMLImageElement, start: (late: boolean) => void): void {
+  const main = document.getElementById('detail-main-img') as HTMLImageElement | null;
+  if (!main || openPages.has(main) || (main.complete && main.naturalWidth > 0)) {
+    start(false);
+    return;
+  }
+  img.setAttribute('data-cdn-wait', ''); // read by attachSafeCdnFailover
+  if (waiting?.main !== main) {
+    const mine = { main, items: [] as [HTMLImageElement, (late: boolean) => void][] };
+    waiting = mine;
+    window.setTimeout(() =>
+      afterMainPicture(() => {
+        openPages.add(main);
+        if (waiting === mine) waiting = null;
+        for (const [pic, run] of mine.items) {
+          pic.removeAttribute('data-cdn-wait');
+          if (pic.isConnected) run(true);
+        }
+      }),
+    );
+  }
+  waiting!.items.push([img, start]);
+}
+
+/** Stops the unfinished pictures of the current page, so the tapped page gets the whole connection. Returns the undo. */
+function pausePictures(): () => void {
+  const paused: [HTMLImageElement, string, string | null][] = [];
+  document.querySelectorAll<HTMLImageElement>('img[src]').forEach((img) => {
+    if (img.complete || img.closest('[data-astro-transition-persist]')) return;
+    const src = img.getAttribute('src') || '';
+    if (!src) return;
+    paused.push([img, src, img.getAttribute('srcset')]);
+    img.removeAttribute('srcset');
+    img.removeAttribute('src');
+  });
+  return () => {
+    for (const [img, src, srcset] of paused) {
+      if (!img.isConnected || img.getAttribute('src')) continue;
+      if (srcset) img.setAttribute('srcset', srcset);
+      img.setAttribute('src', src);
+    }
+  };
+}
+
 export function initPageCache(): void {
   const w = window as any;
   if (w.__ITSME_PAGE_CACHE__ || PRIVATE_PATH.test(location.pathname)) return;
@@ -201,7 +526,15 @@ export function initPageCache(): void {
       img.src = src.replace(/&amp;/g, '&');
     });
   };
-  document.addEventListener('touchstart', early, { passive: true });
+  document.addEventListener(
+    'touchstart',
+    (ev) => {
+      rememberShirtThumb(ev);
+      early(ev);
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener('click', rememberShirtThumb, { capture: true, passive: true });
   let hoverTimer = 0;
   document.addEventListener(
     'mouseover',
@@ -218,28 +551,39 @@ export function initPageCache(): void {
     const wanted = customerPage(ev.to);
     if (!wanted) return;
     const original = ev.loader;
+    const resume = wanted.pathname === customerPage(location.href)?.pathname ? () => {} : pausePictures();
+    ev.signal?.addEventListener?.('abort', resume, { once: true });
     ev.loader = async () => {
-      const { to, html } = await pageOrShared(wanted, ev.navigationType !== 'traverse');
+      const html = await pageOrShared(wanted);
       if (ev.signal?.aborted) return;
       const doc = html ? new DOMParser().parseFromString(html, 'text/html') : null;
       if (!doc?.querySelector('[name="astro-view-transitions-enabled"]')) return original();
       doc.querySelectorAll('noscript').forEach((el) => el.remove());
       await loadStyles(doc);
       if (ev.signal?.aborted) return;
-      ev.to = to;
       ev.newDocument = doc;
     };
   });
 
-  // Phones: show the new page at once. Photographing two long galleries for a fade can leave a blank screen.
   document.addEventListener('astro:before-swap', (ev: any) => {
+    // Abort unfinished pictures of the old page so the new page gets the connection at once
+    document.querySelectorAll('img').forEach((img) => {
+      if (img.complete && img.naturalWidth > 0) return;
+      if (img.closest('[data-astro-transition-persist]')) return;
+      img.removeAttribute('srcset');
+      img.removeAttribute('src');
+    });
+    // Phones: show the new page at once. Photographing two long galleries for a fade can leave a blank screen.
     if (!window.matchMedia('(pointer: coarse)').matches) return;
     try {
       ev.viewTransition?.ready?.catch?.(() => {});
       ev.viewTransition?.skipTransition?.();
     } catch {}
   });
-  document.addEventListener('astro:after-swap', () => showBar(false));
+  document.addEventListener('astro:after-swap', () => {
+    showBar(false);
+    holdDetailStage();
+  });
   document.addEventListener('astro:page-load', () => {
     showBar(false);
     scheduleWarm();

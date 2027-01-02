@@ -58,10 +58,15 @@ const SHOP_TEXT =
 
 export function searchTextOf(parts: unknown[], categories: string[]): string {
   // Joined by "|" first, so the end of one part and the start of the next never form a phrase
-  return [...parts, ...getStyleKeywords(categories)]
-    .map((p) => words(p).replace(SHOP_TEXT, ' ').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' | ');
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [...parts, ...getStyleKeywords(categories)]) {
+    const clean = words(raw).replace(SHOP_TEXT, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out.join(' | ');
 }
 
 // ==================== Style names, aliases, hints & initials ====================

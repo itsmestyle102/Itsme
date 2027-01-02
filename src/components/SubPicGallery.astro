@@ -227,6 +227,7 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
   import printsData from '../data/prints.json';
   import type { PrintGraphicItem } from '../types';
   import { applyMultiCdnToContainer, attachSafeCdnFailover } from '../utils/cdn-failover';
+  import { startAfterMainPicture } from '../utils/page-cache';
   import { isStudioPreview, resolveStudioConfig } from '../utils/print-studio';
   import {
     getActiveSwapPrintCode,
@@ -439,7 +440,11 @@ const printsLibraryUrl = withBase(BASE_URL, 'kho-hinh-in-2d');
       img.dataset.driveId = item.driveId || '';
       img.dataset.r2Key = item.r2Key || '';
       if (thumbKey) img.dataset.thumbKey = thumbKey;
-      if (first) img.src = first.url;
+      // On a slow phone connection the suggested prints took the share of the shirt itself
+      startAfterMainPicture(img, (late) => {
+        if (first) img.src = first.url;
+        if (late) attachSafeCdnFailover(img, storage());
+      });
       stage.append(img);
 
       const caption = document.createElement('span');

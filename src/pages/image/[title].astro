@@ -238,7 +238,7 @@ const productSchema = {
             >
               <img
                 id="detail-main-img"
-                src={detailSrc}
+                src={detailSrc || undefined}
                 srcset={detailSrcSet}
                 sizes={detailSrcSet ? '(max-width: 1024px) 95vw, 55vw' : undefined}
                 alt={image.alt}
@@ -425,7 +425,7 @@ const productSchema = {
 
     {
       related.length > 0 && (
-        <div data-detail-keep-open class="mt-14">
+        <div id="detail-related" data-detail-keep-open class="mt-14">
           <h2 class="font-display mb-6 text-2xl font-medium tracking-wide text-ink">
             <span class="lang-vi">Các mẫu tương tự</span>
             <span class="lang-en">Related Designs</span>
@@ -533,6 +533,7 @@ const productSchema = {
   import { applyMultiCdnToContainer } from '../../utils/cdn-failover';
   import { isHidden } from '../../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../../data/styles';
+  import { holdDetailStage } from '../../utils/page-cache';
   import { describePrintSwap } from '../../utils/print-swap-bridge';
   import { resolveStudioConfig } from '../../utils/print-studio';
   import { decorateSale, saleLevelOf, salePercentOf, SALE_TAGS_UPDATED_EVENT } from '../../utils/sale-tags';
@@ -668,6 +669,7 @@ const productSchema = {
 
     const cachedCfg = (window as any).__ITSME_LIVE_CONFIG__;
     applyDetailMultiCdn(cachedCfg?.storage || null);
+    holdDetailStage();
     if (cachedCfg?.categoryOverrides) applyDetailCategoryOverride(cachedCfg.categoryOverrides);
     if (cachedCfg) syncRelatedHidden(cachedCfg);
     const onDetailCfg = (ev: any) => {

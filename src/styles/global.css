@@ -1219,3 +1219,66 @@ label.adm-sec-bar.adm-sec-bar-title > :first-child {
     transform: scaleX(0.94);
   }
 }
+
+/* Keep the shirt frame steady and show the tapped card photo (or a soft spinner) until #detail-main-img loads */
+.detail-stage[data-hold] {
+  min-height: min(46vh, calc(85vw + 3.375rem));
+}
+@media (min-width: 40rem) {
+  .detail-stage[data-hold] {
+    min-height: min(54vh, 88vw);
+  }
+}
+@media (min-width: 64rem) {
+  .detail-stage[data-hold] {
+    min-height: min(calc(100vh - 9.5rem), 44vw);
+  }
+}
+.detail-stage[data-hold='img'] #detail-main-img {
+  opacity: 0;
+}
+.detail-stage > .detail-hold {
+  position: absolute;
+  inset: 0.625rem;
+  z-index: 2;
+  width: calc(100% - 1.25rem);
+  height: calc(100% - 3.25rem); /* the zoom bar sits below the picture */
+  border-radius: 0.75rem;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
+}
+.light .detail-stage > .detail-hold {
+  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
+}
+@media (min-width: 40rem) {
+  .detail-stage > .detail-hold {
+    inset: 1rem;
+    width: calc(100% - 2rem);
+    height: calc(100% - 2rem);
+  }
+}
+.detail-stage[data-hold='spin']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--color-muted) 28%, transparent);
+  border-top-color: var(--color-accent);
+  animation: itsme-hold-spin 0.8s linear infinite;
+  pointer-events: none;
+}
+@keyframes itsme-hold-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Suggested prints waiting for the main picture: no broken-picture icon (page-cache.ts startAfterMainPicture) */
+img[data-cdn-wait] {
+  visibility: hidden;
+}

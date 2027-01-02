@@ -3,7 +3,7 @@
 > **Tự động sinh bởi `node ../Upload-Tools/update-code-maps.mjs`** — Chỉ số dòng chính xác 100% cho 4 file `.astro` lớn (>100 KB), `site.ts` và Cloudflare Worker.
 > **Cách đọc tiết kiệm token nhất:** Tra bảng mục lục & danh sách `dòng:tênHàm` bên dưới (hoặc `Grep` tên hàm ngay trong file này) → sau đó chỉ `Read` đúng `offset` + `limit <= 350` trên file lớn. Xem thêm `CODE-MAP.md` (danh sách toàn bộ file nhỏ <100 KB) và `../Google-Apps-Script/GAS_MAP.md` (dòng `1–185` cho toàn cảnh 14 file `.gs` & 17 Google Sheets).
 
-## `src/layouts/Layout.astro` (3417 dòng, 155.8 KB)
+## `src/layouts/Layout.astro` (3433 dòng, 156.5 KB)
 _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking sớm_
 
 **Mốc khung HTML / Tab / Script:**
@@ -21,8 +21,8 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 - `1252: id="itsme-trust-ticker"`
 - `1319: <script define:vars={{ webhookForTrack: SITE_CONFIG.googleSheetWebhookUrl }}>`
 - `1396: <script>`
-- `3403: <script>`
-- `3411: <script>`
+- `3419: <script>`
+- `3427: <script>`
 
 **Hàm JS/TS (42 hàm — `dòng:tênHàm`):**
 - `141:gtag` · `1327:sGet` · `1334:sSet` · `1340:isPrivateTrackPath` · `1359:trackSessionPageViewOnce` · `1366:trackAreaOnce`
@@ -31,7 +31,7 @@ _Khung trang chung, SEO/GTM, Header/Footer, Promo Toast, Wishlist & Tracking s�
 - `1818:getLiveSaleTags` · `1822:updateLocalSaleTagsCache` · `1848:updateLocalDesignDisplayCache` · `1892:flushAdminDesignDisplayBatch` · `2013:commitAdminDesignMove` · `2049:getLivePinnedSet`
 - `2053:setPinSyncBanner` · `2060:updateLocalPinnedCache` · `2078:flushAdminPinnedBatch` · `2143:commitAdminPinnedList` · `2172:updateAdminCdnPill` · `2213:syncFloatingBottomLeftStack`
 - `2260:renderPromoToastVisibility` · `2275:renderTrustTicker` · `2324:startTrustTickerLoop` · `2339:getWishlist` · `2348:saveWishlist` · `2352:showToast`
-- `2365:updateLangPills` · `2374:applyLang` · `2382:syncWishlistUI` · `2579:applyMarketingToLayout` · `2827:bindCardButtons` · `2940:setupLayoutControls`
+- `2365:updateLangPills` · `2374:applyLang` · `2382:syncWishlistUI` · `2579:applyMarketingToLayout` · `2827:bindCardButtons` · `2956:setupLayoutControls`
 
 **API `action` gọi sang Apps Script (3):** `adminSaveDemoted`, `adminSavePinned`, `adminSetDesignDisplay`
 
@@ -186,7 +186,7 @@ _Quầy /ql & Khung quản trị Khảo sát 230K / Thẻ khách / Check-in quà
 - `7422:setCrmNoteStatus` · `7430:isCrmNoteSaved` · `7435:saveNoteNow` · `7458:commitPendingNote` · `7472:stashRecoverableDraft` · `7480:readLocalDraft`
 - `7500:resetCrmFormState` · `7630:openCrmModal` · `7658:closeCrmModal` · `7663:jumpToCustomerSearch`
 
-## `src/components/ShirtInteractiveStudio.astro` (2987 dòng, 129.4 KB)
+## `src/components/ShirtInteractiveStudio.astro` (3004 dòng, 130.3 KB)
 _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Camera AR_
 
 **Mốc khung HTML / Tab / Script:**
@@ -197,21 +197,21 @@ _Studio đổi màu vải 2D, Bút chỉnh tay, Lưu màu Admin, 3D Catwalk & Ca
 - `449: [Mục] Modal Stage Body`
 - `594: <style>`
 - `726: <script>`
-- `1465: [Route] ADMIN INTERACTIVE BRUSH & BLUR STUDIO`
-- `1721: [Route] ADMIN PERMANENT RECOLOR & RESTORE HANDLERS`
-- `1850: [Route] PRINT SWAP BOX (DetailPrintSwapDock.astro)`
-- `2143: [Route] 3D CATWALK RUNWAY (THREE.JS LAZY LOADED!)`
-- `2665: [Route] LIVE CAMERA AR TRY-ON (MEDIAPIPE POSE)`
+- `1481: [Route] ADMIN INTERACTIVE BRUSH & BLUR STUDIO`
+- `1737: [Route] ADMIN PERMANENT RECOLOR & RESTORE HANDLERS`
+- `1866: [Route] PRINT SWAP BOX (DetailPrintSwapDock.astro)`
+- `2160: [Route] 3D CATWALK RUNWAY (THREE.JS LAZY LOADED!)`
+- `2682: [Route] LIVE CAMERA AR TRY-ON (MEDIAPIPE POSE)`
 
 **Hàm JS/TS (47 hàm — `dòng:tênHàm`):**
 - `762:setupShirtInteractiveStudio` · `894:normalizeHexColor` · `905:getAdminToken` · `913:hasPermanentOverride` · `920:resolveTrueOriginalUrl` · `930:syncBrushUIState`
 - `962:syncAdminBarUI` · `983:isEn` · `986:toast` · `992:getCurrentImgUrl` · `996:invalidateSourceCache` · `1009:buildStorageWithoutOverride`
-- `1021:ensureSourceCanvas` · `1092:tryStudioOverlayComposite` · `1125:getFabricMask` · `1136:applyShirtColor` · `1142:announceShirt` · `1150:paintShirtColor`
-- `1246:rerenderLiveBrushPreview` · `1296:syncSwatchHighlights` · `1304:renderSwatches` · `1338:downloadCanvasWithWatermark` · `1466:ensureBrushCursor` · `1479:updateStageBrushBanner`
-- `1513:setBrushModeActive` · `1551:mapPointerToCanvasXY` · `1560:updateBrushCursorRing` · `1722:persistLocalOverrideInBrowserCache` · `1770:encodeCanvasForPermanentUpload` · `1802:renderHighResPermanentCanvas`
-- `1812:loadHighResShirt` · `1854:currentShirt` · `1891:callAdminEndpoint` · `1908:runAdminSavePermanentColor` · `2022:runAdminRestoreOriginal` · `2177:createShirtTextureCanvas`
-- `2230:update3DShirtTexture` · `2246:isThreePanelOpen` · `2256:stopThreeLoop` · `2263:startThreeLoop` · `2270:initThreeStudio` · `2683:stopArCamera`
-- `2697:startArCamera` · `2847:switchStudioModalTab` · `2862:open3dModal` · `2870:close3dModal` · `2889:applyStudioConfig`
+- `1021:ensureSourceCanvas` · `1108:tryStudioOverlayComposite` · `1141:getFabricMask` · `1152:applyShirtColor` · `1158:announceShirt` · `1166:paintShirtColor`
+- `1262:rerenderLiveBrushPreview` · `1312:syncSwatchHighlights` · `1320:renderSwatches` · `1354:downloadCanvasWithWatermark` · `1482:ensureBrushCursor` · `1495:updateStageBrushBanner`
+- `1529:setBrushModeActive` · `1567:mapPointerToCanvasXY` · `1576:updateBrushCursorRing` · `1738:persistLocalOverrideInBrowserCache` · `1786:encodeCanvasForPermanentUpload` · `1818:renderHighResPermanentCanvas`
+- `1828:loadHighResShirt` · `1870:currentShirt` · `1907:callAdminEndpoint` · `1924:runAdminSavePermanentColor` · `2038:runAdminRestoreOriginal` · `2194:createShirtTextureCanvas`
+- `2247:update3DShirtTexture` · `2263:isThreePanelOpen` · `2273:stopThreeLoop` · `2280:startThreeLoop` · `2287:initThreeStudio` · `2700:stopArCamera`
+- `2714:startArCamera` · `2864:switchStudioModalTab` · `2879:open3dModal` · `2887:close3dModal` · `2906:applyStudioConfig`
 
 **API `action` gọi sang Apps Script (2):** `adminPermanentRecolor`, `adminRestoreOriginalImage`
 

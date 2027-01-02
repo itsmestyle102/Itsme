@@ -224,7 +224,7 @@ const siteGraphSchema = {
           window.addEventListener(
             'error',
             function (ev) {
-              if (!isShopImg(ev.target)) return;
+              if (!isShopImg(ev.target) || !ev.target.getAttribute('src')) return;
               window.__ITSME_EARLY_IMG_ERRORS__.add(ev.target);
               ev.target.setAttribute('data-cdn-pending', '');
             },
@@ -1413,7 +1413,7 @@ const siteGraphSchema = {
       import { getPrintImageCandidates } from '../utils/prints';
       import { adminLogin } from '../utils/admin-login';
       import { clearSecret, secretValue, setupSecret } from '../utils/pw-field';
-      import { PROVIDER_LABELS, type StorageProvider } from '../utils/url';
+      import { PROVIDER_LABELS, resolveInitialImage, type StorageProvider } from '../utils/url';
       import { buildMetaKeywordsValue, parseSeoKeywordTiers } from '../utils/seo-keywords';
       import { formatReadableCopyHtml } from '../utils/readable-copy';
       import { initPageCache } from '../utils/page-cache';
@@ -2861,6 +2861,22 @@ const siteGraphSchema = {
 
             const list = getWishlist();
             const exists = list.some((x) => x.code === code);
+            const cardImg = exists
+              ? null
+              : btn.closest('.gallery-card')?.querySelector<HTMLImageElement>('img[data-multi-cdn-img]') || null;
+            const cldSrc = btn.dataset.favCldSrc ?? cardImg?.dataset.cldSrc ?? '';
+            const driveId = btn.dataset.favDriveId ?? cardImg?.dataset.driveId ?? '';
+            const r2Key = btn.dataset.favR2Key ?? cardImg?.dataset.r2Key ?? '';
+            const favSrc =
+              btn.dataset.favSrc ||
+              (cardImg
+                ? resolveInitialImage({
+                    src: cldSrc,
+                    r2Key,
+                    driveId,
+                    width: Number(cardImg.dataset.width || 720) || 720,
+                  }).src
+                : '');
             const next = exists
               ? list.filter((x) => x.code !== code)
               : [
@@ -2868,10 +2884,10 @@ const siteGraphSchema = {
                   {
                     code,
                     id: btn.dataset.favId || '',
-                    src: btn.dataset.favSrc || '',
-                    cldSrc: btn.dataset.favCldSrc || '',
-                    driveId: btn.dataset.favDriveId || '',
-                    r2Key: btn.dataset.favR2Key || '',
+                    src: favSrc,
+                    cldSrc,
+                    driveId,
+                    r2Key,
                     url: btn.dataset.favUrl || '',
                   },
                 ];

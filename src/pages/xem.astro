@@ -85,7 +85,6 @@ const { BASE_URL } = import.meta.env;
             >
               <img
                 id="detail-main-img"
-                src=""
                 alt="Mẫu áo ITSME"
                 crossorigin="anonymous"
                 data-multi-cdn-img
@@ -195,7 +194,7 @@ const { BASE_URL } = import.meta.env;
   import { isHidden } from '../utils/design-display';
   import { findStyleMeta, getStyleSlug } from '../data/styles';
   import { formatReadableCopyHtml } from '../utils/readable-copy';
-  import { loadDesignDetails } from '../utils/page-cache';
+  import { holdDetailStage, loadDesignDetails, ownPageHtml, peekDesignDetails } from '../utils/page-cache';
   import { describePrintSwap } from '../utils/print-swap-bridge';
   import { resolveStudioConfig } from '../utils/print-studio';
   import { decorateSale, saleLevelOf, salePercentOf, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
@@ -271,7 +270,12 @@ const { BASE_URL } = import.meta.env;
     }
 
     const params = new URLSearchParams(window.location.search);
-    const targetCode = normalizeDesignCode(params.get('code') || '');
+    const pathMatch = window.location.pathname.match(/^\/image\/([^/]+)\/?$/i);
+    let pathId = pathMatch?.[1] || '';
+    try {
+      pathId = decodeURIComponent(pathId);
+    } catch {}
+    const targetCode = normalizeDesignCode(params.get('code') || pathId);
     const loadingEl = document.getElementById('live-detail-loading')!;
     const notFoundEl = document.getElementById('live-detail-notfound')!;
     const contentEl = document.getElementById('live-detail-content')!;
@@ -303,14 +307,35 @@ const { BASE_URL } = import.meta.env;
       }
     };
 
-    // Mẫu có sẵn trong kho của web (trang riêng của mẫu đang bị máy chủ giữ lâu, xem utils/page-cache.ts)
+    const lookupBuiltIn = (all: Record<string, any> | null | undefined) =>
+      all?.[targetCode] || (pathId ? all?.[pathId.toUpperCase()] : null) || null;
+
+    // Built-in gallery shirt (used when the shirt's own static page is slow at the host, see utils/page-cache.ts)
     if (!design) {
-      const builtIn = (await loadDesignDetails())?.[targetCode];
+      const builtIn = lookupBuiltIn(peekDesignDetails()) || lookupBuiltIn(await loadDesignDetails());
       if (builtIn) {
         design = builtIn;
         if (!cfg?.fetchedAt && root.dataset.edgeConfig) {
-          const edge = await loadJson(`${root.dataset.edgeConfig}?_t=${Math.floor(Date.now() / 60000)}`, 3500);
-          if (edge) cfg = edge;
+          void loadJson(`${root.dataset.edgeConfig}?_t=${Math.floor(Date.now() / 60000)}`, 3500).then((edge) => {
+            if (!edge || !root.isConnected) return;
+            edge.fetchedAt ||= Date.now();
+            cfg = edge;
+            (window as any).__ITSME_LIVE_CONFIG__ = edge;
+            const adminNow = Boolean(
+              (window as any).__ITSME_ADMIN_DISPLAY__?.getAdminHeartSession?.().active ||
+                localStorage.getItem('itsme-admin-token-v1') ||
+                sessionStorage.getItem('itsme-admin-token-v1'),
+            );
+            if (!adminNow && isHidden(targetCode, edge)) {
+              window.location.replace(root.dataset.homeUrl || '/');
+              return;
+            }
+            const sr = document.getElementById('shirt-studio-root');
+            const mm = edge?.storage?.mediaMap?.[normalizeDesignCode(design.title)];
+            if (sr && !sr.dataset.hdKey && mm?.h) sr.dataset.hdKey = mm.h;
+            applyMultiCdnToContainer(document, edge?.storage || null);
+            window.dispatchEvent(new CustomEvent('itsme:config-updated', { detail: edge }));
+          });
         }
       }
     }
@@ -368,8 +393,12 @@ const { BASE_URL } = import.meta.env;
 
     const mainImg = document.getElementById('detail-main-img') as HTMLImageElement;
     const zoomImg = document.getElementById('ld-zoom-img') as HTMLImageElement;
+    const earlyErrors: WeakSet<HTMLImageElement> | undefined = (window as any).__ITSME_EARLY_IMG_ERRORS__;
     [mainImg, zoomImg].forEach((imgEl) => {
-      imgEl.src = bestSrc;
+      if (!imgEl) return;
+      earlyErrors?.delete(imgEl);
+      imgEl.removeAttribute('data-cdn-pending');
+      if (bestSrc) imgEl.src = bestSrc;
       imgEl.alt = design.alt || design.title;
       imgEl.dataset.cdnProvider = bestProv;
       imgEl.dataset.code = design.title;
@@ -500,8 +529,69 @@ const { BASE_URL } = import.meta.env;
     }
 
     applyMultiCdnToContainer(document, cfg?.storage || null);
+    holdDetailStage();
     window.dispatchEvent(new CustomEvent('itsme:detail-main-ready'));
     (window as any).__ITSME_SYNC_BOOKING_TRIGGERS__?.();
+
+    if (pathId) {
+      const activePath = window.location.pathname;
+      const waitMainLoaded = () =>
+        mainImg && mainImg.complete && mainImg.naturalWidth > 0
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              if (!mainImg) {
+                resolve();
+                return;
+              }
+              const onDone = () => {
+                if (mainImg.naturalWidth > 0 || !root.isConnected) {
+                  mainImg.removeEventListener('load', onDone);
+                  document.removeEventListener('astro:before-swap', onDone);
+                  resolve();
+                }
+              };
+              mainImg.addEventListener('load', onDone);
+              document.addEventListener('astro:before-swap', onDone, { once: true });
+            });
+
+      void (async () => {
+        await waitMainLoaded();
+        if (!root.isConnected || window.location.pathname !== activePath) return;
+        const html = await ownPageHtml(activePath);
+        if (!html || !root.isConnected || window.location.pathname !== activePath) return;
+        if (document.getElementById('detail-related')) return;
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const sourceRelated = parsed.getElementById('detail-related');
+        if (!sourceRelated) return;
+        const relatedEl = document.importNode(sourceRelated, true);
+        root.append(relatedEl);
+
+        const syncRelated = () => {
+          const liveCfg = (window as any).__ITSME_LIVE_CONFIG__ || cfg;
+          applyMultiCdnToContainer(relatedEl, liveCfg?.storage || null);
+          relatedEl.querySelectorAll<HTMLElement>('[data-related-code]').forEach((el) => {
+            const c = el.dataset.relatedCode || '';
+            el.classList.toggle('hidden', Boolean(c && isHidden(c, liveCfg)));
+            decorateSale(el, c);
+          });
+        };
+        syncRelated();
+        window.addEventListener('itsme:config-updated', syncRelated);
+        window.addEventListener('itsme:design-display-updated', syncRelated);
+        window.addEventListener(SALE_TAGS_UPDATED_EVENT, syncRelated);
+        window.addEventListener('itsme:lang-change', syncRelated);
+        document.addEventListener(
+          'astro:before-swap',
+          () => {
+            window.removeEventListener('itsme:config-updated', syncRelated);
+            window.removeEventListener('itsme:design-display-updated', syncRelated);
+            window.removeEventListener(SALE_TAGS_UPDATED_EVENT, syncRelated);
+            window.removeEventListener('itsme:lang-change', syncRelated);
+          },
+          { once: true },
+        );
+      })();
+    }
 
     if (root.isConnected) {
       const detailStage = contentEl.querySelector<HTMLElement>('.detail-stage');

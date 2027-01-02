@@ -2,7 +2,6 @@
 import { findStyleMeta, getStyleSlug } from '../data/styles';
 import { searchTextOf } from '../utils/smart-search';
 import { DEFAULT_MARKETING_CONFIG, SITE_CONFIG } from '../config/site';
-import { adminCardToolsHtml } from '../utils/admin-card-tools';
 import { getBuildDisplay, orderLikeLive } from '../utils/build-display';
 import StudioCard from './StudioCard.astro';
 import StudioPin from './StudioPin.astro';
@@ -277,14 +276,6 @@ function formatLocalizedCategories(img: ImageItem) {
               driveId: image.driveId,
               width: 720,
             });
-            const favImg = image.thumbKey
-              ? resolveInitialImage({
-                  src: image.src,
-                  r2Key: image.r2Key,
-                  driveId: image.driveId,
-                  width: 720,
-                })
-              : initialImg;
             const detailUrl = withBase(BASE_URL, 'image', image.id);
 
             return (
@@ -302,7 +293,7 @@ function formatLocalizedCategories(img: ImageItem) {
                 data-styles={labels.cats.map(getStyleSlug).join(' ')}
               >
                 <a
-                  href={detailUrl}
+                  href={`${detailUrl}/`}
                   class="product-card-stage group relative block overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500"
                 >
                   <div class="relative aspect-square w-full overflow-hidden p-2.5 pb-11 sm:p-3.5 sm:pb-12">
@@ -338,29 +329,11 @@ function formatLocalizedCategories(img: ImageItem) {
                   </div>
                 </a>
 
-                <!-- Admin-Only Vertical ▲ ▼ ⋯ Card Controls (100% hidden for normal customers!) -->
-                <Fragment set:html={adminCardToolsHtml(image.title)} />
-
-                <!-- Admin-Only Silent Demote-to-Bottom Toggle (100% hidden for normal customers!) -->
-                <button
-                  type="button"
-                  data-demote-toggle={image.title}
-                  aria-label={`Lùi mẫu ${image.title} về nhóm sau cùng`}
-                  title="Admin: Đẩy mẫu này lùi về nhóm sau cùng (âm thầm, không gắn sao)"
-                  class="on-dark demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"
-                >
-                  <span data-demote-icon>⬇</span>
-                </button>
-
-                <!-- Wishlist / Admin Heart-Pin Quick Toggle -->
+                {/* Wishlist / Admin Heart-Pin Quick Toggle */}
                 <button
                   type="button"
                   data-fav-toggle={image.title}
                   data-fav-id={image.id}
-                  data-fav-src={favImg.src}
-                  data-fav-cld-src={image.src}
-                  data-fav-drive-id={image.driveId || ''}
-                  data-fav-r2-key={image.r2Key || ''}
                   data-fav-url={detailUrl}
                   aria-label={`Lưu mẫu yêu thích ${image.title}`}
                   title="Lưu mẫu yêu thích"
@@ -439,25 +412,25 @@ function formatLocalizedCategories(img: ImageItem) {
   }
 </div>
 
-<style>
-  :global(#hot-keywords-list > :nth-child(n + 6)) {
+<style is:global>
+  #hot-keywords-list > :nth-child(n + 6) {
     display: none;
   }
 
-  .hot-kw-pill.is-active {
+  #gallery-root .hot-kw-pill.is-active {
     background-color: var(--color-accent);
     border-color: var(--color-accent);
     color: var(--color-on-accent);
     font-weight: 600;
   }
 
-  .page-size-btn {
+  #gallery-root .page-size-btn {
     color: var(--color-muted);
   }
-  .page-size-btn:hover {
+  #gallery-root .page-size-btn:hover {
     color: var(--color-ink);
   }
-  .page-size-btn.is-active {
+  #gallery-root .page-size-btn.is-active {
     background-color: var(--color-accent);
     color: var(--color-paper);
     font-weight: 600;
@@ -478,13 +451,13 @@ function formatLocalizedCategories(img: ImageItem) {
     }
   }
 
-  :global(.gallery-card-return-focus) {
+  .gallery-card-return-focus {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
     animation: galleryReturnPulse 2.1s ease-out forwards;
   }
 
-  :global(.gallery-card:has([data-admin-move-wrap]:not(.hidden)) [data-live-new-badge]) {
+  .gallery-card:has([data-admin-move-wrap]:not(.hidden)) [data-live-new-badge] {
     left: 2.75rem;
   }
 </style>
@@ -501,7 +474,7 @@ function formatLocalizedCategories(img: ImageItem) {
     sanitizeHiddenDesigns,
     type DesignMove,
   } from '../utils/design-display';
-  import { adminCardToolsHtml, mountAdminCardTools } from '../utils/admin-card-tools';
+  import { adminCardToolsHtml, isAdminModeActive, mountAdminCardTools } from '../utils/admin-card-tools';
   import { decorateSale, SALE_TAGS_UPDATED_EVENT } from '../utils/sale-tags';
   import { applyMultiCdnToContainer } from '../utils/cdn-failover';
   import { normalizePrintCode } from '../utils/print-code.mjs';
@@ -978,6 +951,57 @@ function formatLocalizedCategories(img: ImageItem) {
       else window.addEventListener('load', schedule, { once: true });
     }
 
+    function escAttr(raw: unknown): string {
+      return String(raw ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function demoteButtonHtml(code: string): string {
+      const safe = escAttr(code);
+      return `<button
+  type="button"
+  data-demote-toggle="${safe}"
+  aria-label="Lùi mẫu ${safe} về nhóm sau cùng"
+  title="Admin: Đẩy mẫu này lùi về nhóm sau cùng (âm thầm, không gắn sao)"
+  class="on-dark demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"
+>
+  <span data-demote-icon>⬇</span>
+</button>`;
+    }
+
+    function ensureAdminControls(cards: Iterable<HTMLElement>) {
+      if (!isAdminModeActive()) return;
+      let added = false;
+      for (const card of cards) {
+        const code = card.dataset.title || '';
+        if (!code) continue;
+        const hasMove = Boolean(card.querySelector('[data-admin-move-wrap]'));
+        const hasDemote = Boolean(card.querySelector('[data-demote-toggle]'));
+        if (hasMove && hasDemote) continue;
+
+        const html = `${hasMove ? '' : adminCardToolsHtml(code)}${hasDemote ? '' : demoteButtonHtml(code)}`;
+        const anchor =
+          card.querySelector(':scope > [data-live-new-badge]') ||
+          card.querySelector(':scope > a');
+        if (anchor) {
+          anchor.insertAdjacentHTML('afterend', html);
+          added = true;
+        } else {
+          const favBtn = card.querySelector(':scope > [data-fav-toggle]');
+          if (favBtn) {
+            favBtn.insertAdjacentHTML('beforebegin', html);
+            added = true;
+          }
+        }
+      }
+      if (added) {
+        window.dispatchEvent(new CustomEvent('itsme:dynamic-cards-added'));
+      }
+    }
+
     function syncSaleBadges(cards?: Iterable<HTMLElement>) {
       const targets = cards ?? root.querySelectorAll<HTMLElement>('[data-gallery-item]:not(.hidden)');
       for (const card of targets) {
@@ -1008,6 +1032,7 @@ function formatLocalizedCategories(img: ImageItem) {
         }
       }
 
+      ensureAdminControls(pageItems);
       adminTools?.syncMoveButtons(pageItems);
       syncSaleBadges(pageItems);
       syncCustomStudioCard();
@@ -1141,12 +1166,6 @@ function formatLocalizedCategories(img: ImageItem) {
       );
 
       let addedCount = 0;
-      const escAttr = (s: any) =>
-        String(s ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
 
       for (let i = liveDesigns.length - 1; i >= 0; i--) {
         const d = liveDesigns[i];
@@ -1217,16 +1236,6 @@ function formatLocalizedCategories(img: ImageItem) {
             </div>
           </a>
           <span data-live-new-badge class="pointer-events-none absolute top-2 left-2 z-[5] rounded-full border border-emerald-400/50 bg-emerald-500/85 px-2 py-0.5 text-[9px] font-bold text-stone-950">✨ Mới</span>
-          ${adminCardToolsHtml(code)}
-          <button
-            type="button"
-            data-demote-toggle="${escAttr(code)}"
-            aria-label="Lùi mẫu ${escAttr(code)} về nhóm sau cùng"
-            title="Admin: Đẩy mẫu này lùi về nhóm sau cùng (âm thầm, không gắn sao)"
-            class="on-dark demote-btn hidden absolute top-2 right-10 z-10 h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[11px] text-white/85 backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:border-amber-400 hover:text-amber-300"
-          >
-            <span data-demote-icon>⬇</span>
-          </button>
           <button
             type="button"
             data-fav-toggle="${escAttr(code)}"

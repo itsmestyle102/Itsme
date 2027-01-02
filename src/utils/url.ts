@@ -4,6 +4,9 @@ import {
   SITE_CONFIG,
   type StorageProviderId,
 } from '../config/site';
+import shirtOverrideThumbs from '../data/shirt-override-thumbs.json';
+
+const SHIRT_OVERRIDE_THUMBS = shirtOverrideThumbs as Record<string, string>;
 
 export type StorageProvider = StorageProviderId;
 
@@ -204,6 +207,19 @@ function r2FileStem(key?: string): string {
   return clean.slice(clean.lastIndexOf('/') + 1).replace(/\.webp$/i, '');
 }
 
+export function shirtOverrideThumbKey(r2KeyOrUrl?: string): string {
+  let clean = String(r2KeyOrUrl || '').trim();
+  if (/^https?:\/\//i.test(clean)) {
+    clean = clean.replace(/^https?:\/\/[^/]+/i, '');
+  }
+  clean = clean.replace(/^\/+/, '').split(/[?#]/)[0];
+  if (!clean) return '';
+  const stem = clean.slice(clean.lastIndexOf('/') + 1).replace(/\.[^./]+$/, '');
+  const hash =
+    stem && Object.prototype.hasOwnProperty.call(SHIRT_OVERRIDE_THUMBS, stem) ? SHIRT_OVERRIDE_THUMBS[stem] : '';
+  return typeof hash === 'string' && hash ? `designs/thumb/${stem}_${hash}.webp` : '';
+}
+
 /**
  * Builds an ordered list of `{ provider, url }` candidates across Cloudflare R2,
  * Cloudinary, and Google Drive (+ optional Cloudflare Worker Cache).
@@ -280,13 +296,31 @@ export function buildStorageCandidates(opts: {
   // Nếu ảnh vừa được Thay thế trực tiếp (Web Change-Pic hoặc Sheet 09 cột H), ưu tiên hiển thị bản mới nhất #0 ngay lập tức!
   // Bản sao Cloudinary của chính ảnh đó đứng kế tiếp, để khi R2 lỗi khách vẫn thấy đúng màu áo đã đổi.
   if (ovUrl && /^https?:\/\//i.test(ovUrl) && !isPrivateR2S3Endpoint(ovUrl)) {
-    const variants: StorageCandidate[] = [{ provider: providerOfUrl(ovUrl, r2Base), url: ovUrl, isOverride: true }];
+    const ovProvider = providerOfUrl(ovUrl, r2Base);
+    if (
+      ovProvider === 'r2' &&
+      order[0] === 'r2' &&
+      r2Base &&
+      typeof opts.width === 'number' &&
+      opts.width > 0 &&
+      opts.width <= 720
+    ) {
+      const ovThumbKey = shirtOverrideThumbKey(ovUrl);
+      if (ovThumbKey) {
+        const thumbUrl = `${r2Base}/${ovThumbKey}`;
+        seenUrls.add(thumbUrl);
+        out.push({ provider: 'r2', url: thumbUrl, isThumb: true, isOverride: true });
+      }
+    }
+    const variants: StorageCandidate[] = [{ provider: ovProvider, url: ovUrl, isOverride: true }];
     const mirror = cloudinaryMirrorUrl(ovUrl, r2Base, opts.width);
     if (mirror) variants.push({ provider: 'cloudinary', url: mirror, isOverride: true });
     variants.sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
     for (const v of variants) {
-      seenUrls.add(v.url);
-      out.push(v);
+      if (!seenUrls.has(v.url)) {
+        seenUrls.add(v.url);
+        out.push(v);
+      }
     }
   }
 

@@ -1035,7 +1035,23 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
 
       const version = sourceVersion;
       let an: ShirtSourceAnalysis | null = null;
-      const currentUrl = getCurrentImgUrl();
+      let currentUrl = getCurrentImgUrl();
+      if (!wantOrigBase && mainImg && !mainImg.complete && mainImg.getAttribute('src')) {
+        // The page is downloading this very picture: wait for it instead of downloading it a second time
+        await new Promise<void>((done) => {
+          const end = () => {
+            window.clearTimeout(limit);
+            mainImg.removeEventListener('load', end);
+            mainImg.removeEventListener('error', end);
+            done();
+          };
+          const limit = window.setTimeout(end, 8000);
+          mainImg.addEventListener('load', end);
+          mainImg.addEventListener('error', end);
+        });
+        if (version !== sourceVersion) return ensureSourceCanvas(maxDim, forceOriginalBase);
+        currentUrl = getCurrentImgUrl();
+      }
       const mainSrc = mainImg?.currentSrc || mainImg?.src || '';
       if (
         !wantOrigBase &&
@@ -2136,7 +2152,8 @@ const printSwapTitleEnLines = splitTabLines(printStudio.detailBtnTitleEn || 'Swa
       if (tEn) tEn.textContent = c;
       syncAdminBarUI();
       if (selectedColor) applyShirtColor(selectedColor, false);
-      else ensureSourceCanvas().then(update3DShirtTexture).catch(() => {}).finally(announceShirt);
+      else if (threeInitialized) ensureSourceCanvas().then(update3DShirtTexture).catch(() => {}).finally(announceShirt);
+      else announceShirt(); // reading the fabric freezes a phone for most of a second: the color and 3D buttons do it when needed
     };
     window.addEventListener('itsme:studio-source-updated', onSourceUpdated);
 

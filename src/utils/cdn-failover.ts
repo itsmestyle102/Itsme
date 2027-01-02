@@ -390,14 +390,14 @@ function watch(img: HTMLImageElement, state: ImgState, cand: StorageCandidate) {
     if (isDown(cand.provider)) void verifyPlatform(cand.provider);
   };
   img.onerror = () => {
-    if (!isCurrent()) return;
+    if (!isCurrent() || !img.isConnected || !img.getAttribute('src')) return;
     state.failed.add(cand.url);
     if (!cand.isThumb) noteFailure(cand);
     advance(img, state);
   };
   if (isLoaded(img)) return;
 
-  const stillWaiting = () => isCurrent() && !isLoaded(img);
+  const stillWaiting = () => isCurrent() && img.isConnected && !isLoaded(img);
   whenVisible(img, () => {
     if (!stillWaiting()) return;
     const startedAt = Date.now();
@@ -521,6 +521,7 @@ if (typeof window !== 'undefined') {
  * nothing happens while the picture already follows the same list of sources.
  */
 export function attachSafeCdnFailover(img: HTMLImageElement, storage?: StorageRuntimeConfig | null) {
+  if (img.hasAttribute('data-cdn-wait')) return; // starts later, after the main picture (SubPicGallery.astro)
   const effectiveStorage: StorageRuntimeConfig = { ...DEFAULT_STORAGE_CONFIG, ...(storage || {}) };
   effectiveStorage.activeProvider = configuredProviderOf(effectiveStorage);
   if (storage) currentStorage = effectiveStorage;
