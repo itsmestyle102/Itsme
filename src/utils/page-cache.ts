@@ -389,6 +389,7 @@ export function holdDetailStage(): void {
     holdImg = document.createElement('img');
     holdImg.className = 'detail-hold';
     holdImg.alt = '';
+    holdImg.decoding = 'sync';
     holdImg.setAttribute('aria-hidden', 'true');
     holdImg.src = thumbSrc;
     stage.append(holdImg);
@@ -416,8 +417,9 @@ export function holdDetailStage(): void {
     delete stage.dataset.hold;
   };
 
+  // "load" comes before the picture can be painted: dropping the placeholder then left an empty frame on slow phones
   const onLoad = () => {
-    if (mainImg.naturalWidth > 0) clear();
+    if (mainImg.naturalWidth > 0) mainImg.decode().then(clear, clear);
   };
   const onSourceChange = (ev: Event) => {
     const nextCode = (ev as CustomEvent)?.detail?.code;
@@ -440,7 +442,7 @@ export function holdDetailStage(): void {
   document.addEventListener('astro:before-swap', clear, { once: true });
   clearActiveHold = clear;
 
-  if (isReady()) clear();
+  if (isReady()) onLoad();
 }
 
 /** Runs once #detail-main-img is there (or after maxMs), so nothing competes with it on a slow phone connection */
